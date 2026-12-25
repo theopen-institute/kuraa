@@ -398,7 +398,7 @@ export class HostApi {
   beginAgain() { return this.call(PEERS.beginAgain); }
   makeOwner(id: string) { return this.call(PEERS.owner, { params: { id } }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
-  /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686); or who says they go on as `id` (1010). */
+  /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686). */
   recognise(id: string, lost: string) { return this.call(PEERS.continues, { params: { id }, body: { lost } }); }
   /** Say you are someone here (`lost`) who lost their identity (0689): an admin gives you their place. */
   removePerson(id: string, closeLinks?: boolean) { return this.call(PEERS.removePerson, { params: { id }, body: closeLinks ? { closeLinks } : undefined }); }
@@ -415,9 +415,9 @@ export class HostApi {
   revokeLink(id: string) { return this.call(PEERS.revokeLink, { params: { id } }); }
   /**
    * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to
-   * keep your identity (`move`), or ready to have another identity retired into yours (1010: `succeed`). Its id, its words, and when it ends.
+   * keep your identity (`move`). Its id, its words, and when it ends.
    */
-  offerPairing(kind: 'invite' | 'device' | 'move' | 'succeed', line?: string) { return this.call(PAIRING.offer, { body: { kind, line } }); }
+  offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.call(PAIRING.offer, { body: { kind, line } }); }
   /** A pairing code about to be asked for (0837): the host makes ready for it ahead, so the words come sooner. */
   async pairAhead(): Promise<void> { await this.call(PAIRING.ahead); }
   /** How a pairing code shown here is going. */
@@ -501,16 +501,7 @@ export class HostApi {
   /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer (0473 W4). */
   moveIdentity(words: string) { return this.call(PERSON.move, { body: { line: words } }); }
   /** A device's request answered (0473 W4): yes, what it is called and its signing key once added (or moved to); no, `declined`. */
-  answerAsking(asking: string, yes: boolean, leave?: string[]) { return this.call(PERSON.answer, { body: { asking, yes, ...(leave ? { leave } : {}) } }); }
-  /** Your identity being retired into another (1010), and those retired into yours; and no longer retiring it. */
-  retiring() { return this.call(PERSON.retiring); }
-  retireStop() { return this.call(PERSON.retireStop); }
-  /** The device showing these words, whose identity yours is to be retired into (1010): its name and key, for the plan and your answer. */
-  retireWords(words: string) { return this.call(PERSON.retireWords, { body: { line: words } }); }
-  /** What retiring into someone signed in here, or whose device's words were typed here, would do (1010). */
-  retirePlan(into: { folder?: string; key?: string }) { return this.call(PERSON.retirePlan, { body: into }).then((r) => r.plan); }
-  /** Your identity retired into someone signed in on this device (1010). */
-  retire(folder: string, leave: string[]) { return this.call(PERSON.retire, { body: { folder, leave } }); }
+  answerAsking(asking: string, yes: boolean) { return this.call(PERSON.answer, { body: { asking, yes } }); }
   /** Keep your identity on this device alone (0454), moved to a key made here. */
   /** Stop a move of your identity this device never made (0702, M6), by a move of its own at the same place. */
   stopMove() { return this.call(PERSON.stopMove); }

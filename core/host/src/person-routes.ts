@@ -12,9 +12,9 @@ import { PERSON, type CoreRoute } from '@kuraa-writer/core-routes';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
-import { RETIRING, hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
+import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
-import { isPairCode, readSuccessorLine } from './peers/index.js';
+import { isPairCode } from './peers/index.js';
 import { recoverIdentity } from './recovery.js';
 import { recoveryChoice } from './recoveryChoice.js';
 import { boxKeys } from './sealing.js';
@@ -24,16 +24,6 @@ import { forServerDevice } from './you-source.js';
 
 /** A core route served from its definition (0831 R10e), answering through your identity's part of the host. */
 const served = servedBy<PersonHere, PersonGate>();
-
-export { RETIRING };
-
-/** Your identity's retirement here (1010): the hub's, never a host's on its own. `begins`: what is asked begins one. */
-function retiringOr404(host: PersonHere, begins = true) {
-  if (begins && !RETIRING.offered) throw new HttpError(404, 'Retiring an identity is not offered in this version of Kuraa');
-  const r = host.person.retiring?.();
-  if (!r) throw new HttpError(404, 'An identity is retired from the app, where all its workspaces are');
-  return r;
-}
 
 /** One of your identity's routes, served from its definition, behind its gate (`person`: personGate), checked before it runs. */
 const gated = <D extends CoreRoute>(def: D, handle: (c: Served<PersonHere, D>) => Promise<CoreAnswer<D>>): Route<PersonHere, PersonGate> => served(def, { gate: 'person' }, handle);
@@ -119,54 +109,14 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     });
     return SENT;
   }),
-  // Your identity retired into another of yours (1010: hub-retire.ts): how it stands; the words another device shows,
-  // answered as a new device's are (below); what it would do, said first; and the act, into someone signed in here.
-  gated(PERSON.retiring, async ({ host }) => {
-    const r = host.person.retiring?.();
-    return { retiring: (await r?.retire.shown()) ?? null, taken: (await r?.takenOver.shown()) ?? [] };
-  }),
-  gated(PERSON.retireWords, async ({ host, res, body: read }) => {
-    const { line: typed } = await read(LineIn);
-    if (!isPairCode(typed)) throw new HttpError(400, 'The words the other device shows');
-    const { retire } = retiringOr404(host);
-    await askByWords(host, res, typed, 'succeed', {
-      read: (line) => {
-        const s = readSuccessorLine(line);
-        retire.meet(s);
-        return { signing: s.key, name: s.vouched.name, s };
-      },
-      reply: async (r, leave) => (await retire.retire({ key: r.signing }, leave)).answer!,
-      finish: async (r) => {
-        await retire.start();
-        return { key: r.signing, name: r.name };
-      },
-    });
-    return SENT;
-  }),
-  gated(PERSON.retirePlan, async ({ host, body: read }) => {
-    const into = await read(body({ folder: z.string().optional(), key: z.string().optional() }));
-    return { plan: await retiringOr404(host).retire.plan({ ...(into.folder !== undefined ? { folder: into.folder } : {}), ...(into.key !== undefined ? { key: into.key } : {}) }) };
-  }),
-  gated(PERSON.retire, async ({ host, res, body: read }) => {
-    const { folder, leave } = await read(body({ folder: z.string({ error: 'Who takes over (folder)' }), leave: z.array(z.string()) }));
-    const { retire } = retiringOr404(host);
-    await retire.retire({ folder }, leave);
-    // Answered first: what follows may close this hub, and the page waits for the next.
-    res.once('finish', () => void retire.start());
-    return { retiring: await retire.shown() };
-  }),
-  gated(PERSON.retireStop, async ({ host }) => {
-    await retiringOr404(host, false).retire.stop();
-    return { retiring: null };
-  }),
   // A device's request answered by its person (0473 W4): yes, and it is vouched for (or the identity moved to it), and
   // what Add a device… or Move… gives comes back; no, and nothing is signed for it (`declined`).
   gated(PERSON.answer, async ({ host, body: read }) => {
-    const { asking, yes, leave } = await read(body({ asking: given('asking'), yes: z.boolean({ error: 'Yes or no' }), leave: z.array(z.string()).optional() }));
+    const { asking, yes } = await read(body({ asking: given('asking'), yes: z.boolean({ error: 'Yes or no' }) }));
     const a = host.person.pairings.askings.get(asking);
     if (!a) throw new HttpError(404, 'Nothing is asking now. Type the words again.');
     host.person.pairings.askings.delete(asking);
-    a.answer(yes, leave);
+    a.answer(yes);
     if (!yes) {
       await a.result.catch(() => undefined);
       return { declined: true as const };

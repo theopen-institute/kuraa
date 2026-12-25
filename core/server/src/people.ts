@@ -195,24 +195,6 @@ export class ServerPeople {
     this.o.log?.(`people: ${a.name} (${id.slice(0, 8)}) made the owner`);
   }
 
-  /**
-   * Someone with a role here retired into another identity (1010): their role is the other's, and they have none. The
-   * higher of the two, where the other had one. Throws where whoever asks has none.
-   */
-  async succeed(id: string, to: { id: string; name: string; events: unknown[] }): Promise<ServerPeopleRole> {
-    const role = this.roleOf(id);
-    if (!role) throw new Error('only its owner and admins have a role here to pass on');
-    if (id === to.id) return role;
-    const k: Kept = this.kept(to.id) ?? { ...to, since: Date.now() };
-    await this.changed(() => {
-      this.admins = this.admins.filter((a) => a.id !== id && a.id !== to.id);
-      if (role === 'owner') this.owner = k;
-      else if (this.owner?.id !== to.id) this.admins.push(k);
-    });
-    this.o.log?.(`people: ${id.slice(0, 8)} retired into ${k.name} (${to.id.slice(0, 8)}), who is ${this.roleOf(to.id) === 'owner' ? 'the owner' : 'an admin'} now`);
-    return this.roleOf(to.id)!;
-  }
-
   /** Someone taken off: an admin, or the owner (by the shell, or leaving: the server then has none). False where they had no role. */
   async remove(id: string): Promise<boolean> {
     if (!this.roleOf(id)) return false;

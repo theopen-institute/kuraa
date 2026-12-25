@@ -56,8 +56,6 @@ export interface PersonScope {
    * and its workspaces here with its place in each; null where it took none. None on a host on its own.
    */
   succeeds?(): Promise<import('./succession.js').SucceedsInfo | null>;
-  /** Your identity retired into another of yours, and others into it (1010). None on a host on its own, which holds one workspace alone. */
-  retiring?(): { retire: import('./hub-retire.js').HubRetire; takenOver: import('./takenOver.js').TakenOver };
   /**
    * The server keeping your identity kept among your servers, where it keeps your workspaces too, and handed those you
    * own (0697), in the background. None on a host on its own, which keeps no servers of yours.

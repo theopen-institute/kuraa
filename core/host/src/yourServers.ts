@@ -336,7 +336,7 @@ export class YourServers {
     const { askServer, ServerAskError, identityOnly } = await talk();
     // Its owner and admins as last said are not shown again once a request may change them (a claim, an admin taken
     // off, the owner handed on).
-    if (request.t === 'claim' || request.t === 'remove-admin' || request.t === 'owner' || request.t === 'succeed') this.saidPeople.delete(s.at);
+    if (request.t === 'claim' || request.t === 'remove-admin' || request.t === 'owner') this.saidPeople.delete(s.at);
     await this.keepWarm();
     try {
       // What the server takes from your identity alone (0451: an admin's words, the owner handed on, another admin taken
@@ -536,28 +536,6 @@ export class YourServers {
     const a = await this.ask(s, o.person, { t: 'device-open', vault: vault.toString('hex') });
     if (a.t !== 'device-open') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
     return { until: a.until };
-  }
-
-  /** Your servers where you have a role, each as it is reached: what passes on with your identity (1010). */
-  async withRole(): Promise<{ line: ServerLine; role: ServerPeopleRole }[]> {
-    return ((await this.open())?.servers ?? []).flatMap((s) => (s.role ? [{ line: { name: s.name, key: s.key, at: s.at }, role: s.role }] : []));
-  }
-
-  /** Your role on a server passed to the identity yours retires into (1010), in the act in hand: once passed, done. */
-  async passOn(serverKey: string, to: { id: string; name: string; events: unknown[] }): Promise<void> {
-    const { s, person } = await this.one(serverKey);
-    try {
-      await this.ask(s, person, { t: 'succeed', ...to });
-    } catch (e) {
-      // Passed on by an act cut short since: no role left there to pass.
-      if (!(e instanceof ServerRefused && e.refusal === 'no-role')) throw e;
-    }
-  }
-
-  /** A server of an identity retired into yours (1010), your role there theirs: kept among yours. */
-  async keepGiven(line: ServerLine, role: ServerPeopleRole): Promise<void> {
-    const o = await this.opened();
-    await this.keep(o, line, (before) => (before ? { ...(before.at !== line.at ? { at: line.at } : {}), role: before.role === 'owner' ? 'owner' : role } : { role, new: true }));
   }
 
   /** A workspace it gives you (0698), its own id, joined or found in: not joined again. */

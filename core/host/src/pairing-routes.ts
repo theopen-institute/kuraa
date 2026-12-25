@@ -7,11 +7,11 @@ import { HttpError } from './base/errors.js';
 import { send, servedBy, withStatus, type Route } from './http-core.js';
 import { PAIRING } from '@kuraa-writer/core-routes';
 import { body } from './input.js';
-import { RETIRING, hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';
+import { hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { keepSealKey } from './sealing.js';
 import type { Offered } from './pairings.js';
-import { loadInvite, loadPairing, successorLine, type PairKind, type PairOptions } from './peers/index.js';
+import { loadInvite, loadPairing, type PairKind, type PairOptions } from './peers/index.js';
 
 /** A core route served from its definition (0831 R10e), answering through your identity's part of the host. */
 const served = servedBy<PersonHere>();
@@ -28,10 +28,9 @@ export const bootstrapOf = (host: Pick<PersonHere, 'options'>) => (typeof host.o
  * its `name` and signing `key`), and once /api/person/asking says yes, `reply` answers it and `finish` gives what
  * comes back there. Refused (400, 404) where the words are wrong, of another kind, or no one shows them.
  */
-export async function askByWords<R extends { signing: string; name: string }>(host: PersonHere, res: ServerResponse, typed: string, kind: 'device' | 'move' | 'succeed', o: {
+export async function askByWords<R extends { signing: string; name: string }>(host: PersonHere, res: ServerResponse, typed: string, kind: 'device' | 'move', o: {
   read: (line: string) => R;
-  /** `leave`: what its person said stays behind, where the answer retires an identity (1010). */
-  reply: (r: R, leave: readonly string[]) => Promise<string>;
+  reply: (r: R) => Promise<string>;
   finish: (r: R, last: string | undefined) => Promise<Record<string, unknown>>;
 }): Promise<void> {
   const { ASK_MS, PairError, redeemPairing } = await pairing();
@@ -41,7 +40,6 @@ export async function askByWords<R extends { signing: string; name: string }>(ho
   const asked = new Promise<R>((resolve) => (shown = resolve));
   let answer!: (how: 'yes' | 'no' | 'late') => void;
   const answered = new Promise<'yes' | 'no' | 'late'>((resolve) => (answer = resolve));
-  let left: readonly string[] = [];
   // Set as the request is read: a box, as a closure's assignment is not followed by the checker.
   const request: { r: R | null } = { r: null };
   const result = redeemPairing(typed, {
@@ -61,7 +59,7 @@ export async function askByWords<R extends { signing: string; name: string }>(ho
       host.person.pairings.askings.delete(id);
       if (how === 'late') throw new HttpError(408, 'No answer in time. Show the words again on the other device, and type them here.');
       if (how === 'no') throw new HttpError(409, 'Not added: nothing was signed for it');
-      return o.reply(r, left);
+      return o.reply(r);
     },
   }).then(async (got) => {
     if (got.kind !== kind || !request.r) throw new HttpError(400, wrongPlace(got.kind, kind));
@@ -73,7 +71,7 @@ export async function askByWords<R extends { signing: string; name: string }>(ho
   result.catch(() => undefined);
   const r = await Promise.race([asked, result.then(() => null)]);
   if (!r) throw new HttpError(400, wrongPlace(kind === 'device' ? 'move' : 'device', kind));
-  host.person.pairings.askings.set(id, { answer: (yes, leave = []) => { left = leave; answer(yes ? 'yes' : 'no'); }, result });
+  host.person.pairings.askings.set(id, { answer: (yes) => answer(yes ? 'yes' : 'no'), result });
   // Kept no longer than the other device waits for it.
   setTimeout(() => host.person.pairings.askings.delete(id), ASK_MS + 10_000).unref?.();
   send(res, 202, { asking: id, name: r.name, key: r.signing });
@@ -119,15 +117,13 @@ export function wrongPlace(got: PairKind, wanted: PairKind): string {
   if (got === 'server') return 'Those words are a server’s. Type them under Settings › You › Your servers › Pair a server…';
   if (wanted === 'server') return 'Those words are not a server’s. On the server, run kuraa server pair, and type its words.';
   if (got === 'device') return 'Those words are from a device asking to be yours. Type them under Add a device…, on the device with your identity key.';
-  if (got === 'succeed') return 'Those words are from an identity ready to take another’s place. Type them under Retire this identity…, signed in as the one to retire.';
   if (got === 'move') return 'Those words are from a device asking for your identity key. Type them under Move your identity key…, on the device that has it.';
   return 'Those words are an invite link’s. Type them in Add workspace › Join.';
 }
 
 export const pairingRoutes: Route<PersonHere>[] = [
   served(PAIRING.offer, async ({ host, body: read }) => {
-    const { kind, line } = await read(body({ kind: z.enum(['invite', 'device', 'move', 'succeed'], { error: 'An invite link, this device asking to be yours, asking to keep your identity, or ready to have another retired into it' }), line: z.string().optional() }));
-    if (kind === 'succeed' && !RETIRING.offered) throw new HttpError(404, 'Retiring an identity is not offered in this version of Kuraa');
+    const { kind, line } = await read(body({ kind: z.enum(['invite', 'device', 'move'], { error: 'An invite link, this device asking to be yours, or asking to keep your identity' }), line: z.string().optional() }));
     let shown: string;
     let answer: ((reply: string) => Promise<string>) | undefined;
     if (kind === 'device') {
@@ -169,18 +165,6 @@ export const pairingRoutes: Route<PersonHere>[] = [
         await personChanged(host);
         host.log('your identity is kept on this device now, moved here by the device that had it (0454)');
         return JSON.stringify({ event });
-      };
-    } else if (kind === 'succeed') {
-      // This identity ready to have another retired into it (1010): the retiring one's device types the words, and
-      // answers with what passes on.
-      await hostPerson(host);
-      const into = host.person.retiring?.().takenOver;
-      if (!into) throw new HttpError(404, 'Another identity is retired into yours from the app');
-      shown = successorLine(await into.said());
-      answer = async (reply) => {
-        const { name } = await into.answered(reply);
-        host.log(`${name} retired into this identity (1010)`);
-        return JSON.stringify({ ok: true });
       };
     } else {
       // A link made here, by whoever may make them.

@@ -1,10 +1,12 @@
 ---
-status: in progress
+status: withdrawn
 area: people
 changes: [0686, 0752, 1002]
 replaces: [1003]
 ---
 # 1010 · An identity retired without a new rule
+
+**Withdrawn (the owner, 24 December): built on protocol-34, never released, and deleted there; its code is gone.**
 
 **Status: in progress** (steps 1–6 built; not yet tried on real devices; **not offered in 0.37**: its button is not
 shown, the owner's decision of 23 December after that day's reviews, [1013](1013-one-log-read-from-the-top.md); and since 24 December the host refuses to begin one (`person-routes.ts`, `RETIRING`), so no untried path is live; one begun goes on and can be stopped. Offered or deleted at 0.38. Before it is

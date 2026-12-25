@@ -7,7 +7,6 @@
 // rest, Hyperswarm's peers, live editing, a server's talk, pairing, is loaded as it is first asked for (`loadPeers` and the
 // others below).
 export { checkVouched, logGoesOn, readVouched, resolveLog } from './approvals.js';
-export { readSuccessorLine, successorLine, type Successor } from './successor.js';
 export { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './backupKey.js';
 export { backupXwingHere } from './backupXwing.js';
 export { DEVICE_NAME_MAX, deviceLabel, unnamedDevice } from './config.js';
@@ -32,9 +31,8 @@ export { offeredFor, offeredList, offeredWord, offeredWords, offersForMe, type O
 export { onlyHereAt } from './onlyHere.js';
 export type { OfferEnd, OpaqueRunner, PairKind, PairOffer, PairOptions } from './pairing.js';
 export type { ApartDevice, DeviceInfo, PeerOptions, Peers, PeersStatus } from './peers.js';
-export { LINE_RETIRED, IdentityKeyNeeded, backupXwingNameable, backupsOfLine, createPerson, deleteKeys, holdsIdentity, homePersonFile, identityAct, identityUnderApp, keysTogether, kuraaHome, nameBackupXwingHere, personFile, personHere, readPerson, readRecoveryLine, recoveryKeyOf, severalPeople, signingFile, signingKey, statementNumber, vouchedHere, whileIdentityHeld, type KeysKnown, type Person, type Vouched } from './person.js';
+export { LINE_RETIRED, backupXwingNameable, backupsOfLine, createPerson, deleteKeys, homePersonFile, identityAct, identityUnderApp, keysTogether, kuraaHome, nameBackupXwingHere, personFile, personHere, readPerson, readRecoveryLine, recoveryKeyOf, severalPeople, signingFile, signingKey, statementNumber, vouchedHere, whileIdentityHeld, type KeysKnown, type Person, type Vouched } from './person.js';
 export { PersonKeys, deviceFor, personOf } from './personKeys.js';
-export { hasPlace } from './continuity.js';
 export { WORKSPACE, hashedPath, type Publication } from './policy.js';
 export type { SignedEntry } from './policyOps.js';
 export type { SettledRecords } from './policyOrder.js';

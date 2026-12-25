@@ -72,10 +72,7 @@ const deviceName = ref<string | null>(null);
 const connection = useTemplateRef<InstanceType<typeof SettingsForm>>('connection');
 /** The host and access code changed here, to use as the window closes (SettingsForm.pending). */
 const pending = () => connection.value?.pending() ?? null;
-const keys = useTemplateRef<InstanceType<typeof YourKeys>>('keys');
-/** How your identity's retirement stands (1010), read again as its dialog closes. */
-const retired = () => keys.value?.loadRetiring();
-defineExpose({ pending, retired });
+defineExpose({ pending });
 </script>
 
 <template>
@@ -113,7 +110,7 @@ defineExpose({ pending, retired });
     <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
          asked and named, Add a device… (a computer, a phone or a browser), Sign out…, and folded recovery, signing in here and the keys. -->
     <div v-show="!serverSub" class="settings-you-keys">
-      <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" :at="at ?? null" ref="keys" @sub="(open) => (keysSub = open)" />
+      <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" :at="at ?? null" @sub="(open) => (keysSub = open)" />
     </div>
     <!-- Reports (0936): where reports of what went wrong go, one each day, and Send a report…; where this device runs its hub,
          whose logs a report holds. -->

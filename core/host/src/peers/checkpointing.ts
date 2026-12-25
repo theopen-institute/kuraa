@@ -229,7 +229,7 @@ export class Checkpointing {
   }
 
   /**
-   * Everything held placed by this device now, where it is the writer (1010): one who hands the workspace on writes the
+   * Everything held placed by this device now, where it is the writer: one who hands the workspace on writes the
    * checkpoint their handover is in. Whether no handover waits any more: one does where a record placed before it is
    * not here yet, or this device may write none now (another of its person's is the writer).
    */

@@ -13,7 +13,6 @@ import { eventHash, type KeyEvent } from './kel.js';
 import { identityKeyOf, statementNumber, type Person, type Vouched } from './person.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
-import type { Successor } from './successor.js';
 import { ownWrapped, person0, type Who } from './who.js';
 import type { SigningKey } from '../signer.js';
 import { readXwingStatement, type XwingStatement } from './xwingNamed.js';
@@ -152,24 +151,9 @@ export class KeyRecords {
    * key's own signature, and the identity's log first.
    */
   async vouchFrom(v: Vouched, key: KeyPair): Promise<void> {
-    const k = key.publicKey.toString('hex');
-    await this.vouchGiven(v, k, () => sign(vouchMessage(k, v.id, v.name, v.held === true, v.box), key, 'device'));
-  }
-
-  /**
-   * Whoever this device's person goes on as (1010), put on record here before they are in: their log, the key of the
-   * device of theirs that said it, vouched for by their identity, and the X-Wing keys to wrap the spaces' keys for.
-   */
-  async introduce(s: Successor): Promise<void> {
-    await this.vouchGiven(s.vouched, s.key, () => s.keyProof);
-    if (s.xwing) await this.xwingNamed(s.xwing);
-    if (s.backup) await this.backupXwingNamed(s.backup);
-  }
-
-  /** An identity's vouch for the key `k`, given whole, put on record with the key's own word for it (`keyProof`). */
-  private async vouchGiven(v: Vouched, k: string, keyProof: () => string): Promise<void> {
     if (!(await this.ctx.workspace())) return;
     await this.publishIdentity(v.events);
+    const k = key.publicKey.toString('hex');
     const held = v.held === true;
     const stated = v.n !== undefined && v.box !== undefined ? { n: v.n, ...(v.keyName !== undefined ? { keyName: v.keyName } : {}), ...(v.server !== undefined ? { server: v.server } : {}) } : {};
     const theirs = (await this.ctx.records()).filter((r) => r.kind === 'vouch' && r.person === v.id && r.personKey === v.personKey && r.subject === k);
@@ -179,7 +163,7 @@ export class KeyRecords {
     if (theirs.some((r) => (r.n ?? 0) > (v.n ?? 0))) return;
     // Marked held where the identity said so (0174: a server device approved from the app): the mark is in what it signed. As a
     // device, naming its box key, where it said so (0702), numbered where it is a statement (0713).
-    await this.ctx.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: keyProof(), ...(held ? { held: true as const } : {}), ...(v.box !== undefined ? { box: v.box } : {}), ...stated });
+    await this.ctx.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name, held, v.box), key, 'device'), ...(held ? { held: true as const } : {}), ...(v.box !== undefined ? { box: v.box } : {}), ...stated });
   }
 
   /**

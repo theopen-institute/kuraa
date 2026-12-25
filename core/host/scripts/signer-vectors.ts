@@ -111,7 +111,6 @@ const acts: { act: ActSaid; words?: string; checks: { message: string; permits: 
   { act: { t: 'remove', name: 'old laptop', key: other }, checks: [] },
   { act: { t: 'owner', name: 'Bo', to: other }, checks: [] },
   { act: { t: 'owner', name: 'Ada', to: 'l:0123456789abcdef' }, checks: [] },
-  { act: { t: 'retire', name: 'Bo', to: other }, checks: [] },
   { act: { t: 'server', server: 'kuraa.example', what: 'invite cy@example.org' }, checks: [] },
   { act: { t: 'server-device', server: 'kuraa.example' }, checks: [] },
 ];
@@ -127,10 +126,6 @@ const messages = {
   handOther: nul('kuraa-handover', 'ws', 'genesis', other, '1', devicePub),
   handNew: nul('kuraa-handover', 'ws', 'genesis', newKey, '1', devicePub),
   handLink: nul('kuraa-handover', 'ws', 'genesis', 'l:0123456789abcdef', '2', devicePub),
-  // An identity that goes on as another (1010), or as itself after all.
-  goesOnOther: nul('kuraa-goes-on', 'ws', 'id', other, '1'),
-  goesOnNew: nul('kuraa-goes-on', 'ws', 'id', newKey, '1'),
-  goesOnItself: nul('kuraa-goes-on', 'ws', 'id', 'id', '2'),
   moveToNew: nul('kuraa-identity', '1', 'mov', 'id', '2', 'prior', hex(ada.publicKey), newKey, 'next', '', '0'),
   moveElsewhere: nul('kuraa-identity', '1', 'mov', 'id', '2', 'prior', hex(ada.publicKey), other, 'next', '', '0'),
   rotation: nul('kuraa-identity', '1', 'rot', 'id', '2', 'prior', newKey, 'next', '', '0'),

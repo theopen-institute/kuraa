@@ -101,10 +101,9 @@ export interface PeopleInfo {
    * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their
    * identity ID, where someone else here goes by the same name; `continues` (0686): someone who lost their identity,
    * whose place an admin gave this one; `invitedBack` (0740): when a link of this device's, not used yet, was made to invite
-   * their new identity back in their place (0738); `goesOn` (1010): the identity they say they go on as, and whether you may
-   * give it their place.
+   * their new identity back in their place (0738).
    */
-  people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; invitedBack?: number; goesOn?: { id: string; name: string | null; may: boolean } }[];
+  people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; invitedBack?: number }[];
   /**
    * Who can change the workspace as a whole (0508): everyone in it; the people chosen (each person's `changes` says
    * whether they are; an admin always), the rest reading only; or as its permission for everything says otherwise.

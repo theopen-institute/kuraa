@@ -24,8 +24,7 @@ export interface Held {
   said: Map<string, MemberRecord[]>;
 }
 
-// Whom an identity goes on as (1010) is what it says, not whose word it is: one word of each identity's kept.
-export const saidKey = (r: MemberRecord) => `${r.kind}\0${r.kind === 'goes-on' ? '' : r.person}\0${r.subject}\0${r.personKey}`;
+export const saidKey = (r: MemberRecord) => `${r.kind}\0${r.person}\0${r.subject}\0${r.personKey}`;
 
 export function heldAdd(held: Held, r: MemberRecord): void {
   held.sigs.add(r.sig);

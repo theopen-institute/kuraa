@@ -303,32 +303,6 @@ export class SpaceKeyring {
     });
   }
 
-  /**
-   * Whether each space this device's person and `person` both read opens for them (1010: before this device leaves, for
-   * whoever its person goes on as): a latest epoch sealed for a key of theirs, sealed by this device now where it opens
-   * it, a new one made where that takes one (prepare). One that does not open here is left to its other readers.
-   */
-  async reaches(person: string): Promise<boolean> {
-    await this.sealToNamed();
-    let all = true;
-    for (const space of new Set((await this.records()).map((x) => x.space))) {
-      const r = await this.readers();
-      const readers = r.policy.audienceReaders(space);
-      const mine = r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
-      if (!mine || !readers.has(mine) || !readers.has(person)) continue;
-      const theirs = (r.people.get(person)?.seals ?? []).map(lockboxFor);
-      const sealed = async () => {
-        const keys = this.keysOf(r, space, await this.records(space));
-        const heads = keys.heads();
-        return (heads.length ? heads : keys.tips()).some((h) => theirs.some((t) => keys.sealedFor(h.id).has(t)));
-      };
-      if (await sealed()) continue;
-      const opens = await this.prepare(space);
-      if (opens ? !(await sealed()) : readers.size <= 2) all = false;
-    }
-    return all;
-  }
-
   /** An epoch's key, opened with this device's box key or X-Wing key (and `also`: a backup key in hand); null where none opens it. */
   async open(space: string, epoch: string, also: BoxPair[] = []): Promise<EpochKey | null> {
     const known = this.opened.get(epoch);

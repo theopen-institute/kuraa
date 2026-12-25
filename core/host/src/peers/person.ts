@@ -15,7 +15,7 @@
 import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { goesOnMessage, keyNameMessage, revokeKeyMessage, statementMessage, statementNumber, vouchMessage } from './records.js';
+import { keyNameMessage, revokeKeyMessage, statementMessage, statementNumber, vouchMessage } from './records.js';
 import { handoverMessage } from './policyOps.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
@@ -1114,7 +1114,7 @@ export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: it
 // (from another device, or with the recovery key) finds them and uses them again, with a new signing key.
 
 /** The files of a person's keys, in their folder; each with any copy of it kept aside (`.replaced-<time>`). */
-const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'retiring.json'];
+const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json'];
 
 /**
  * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each
@@ -1152,13 +1152,6 @@ export async function handoverWord(ask: { workspace: string; genesis: string; wh
   if (!p) throw new IdentityKeyNeeded();
   const m = handoverMessage(ask.workspace, ask.genesis, { who: ask.who, ...(ask.link ? { link: ask.link } : {}) }, ask.n, ask.signer);
   return { personKey: p.publicKey.toString('hex'), given: signHex('identity', await identityKey(p), m) };
-}
-
-/** An identity's word that it goes on in a workspace as `to` (1010), or as itself after all, signed by its key in the act in hand (handoverWord). */
-export async function goesOnWord(ask: { workspace: string; to: string; n: number }, file = personFile(), given?: Person | null): Promise<{ personKey: string; proof: string }> {
-  const p = given ?? (await readPerson(file));
-  if (!p) throw new IdentityKeyNeeded();
-  return { personKey: p.publicKey.toString('hex'), proof: signHex('identity', await identityKey(p), goesOnMessage(ask.workspace, p.id, ask.to, ask.n)) };
 }
 
 /** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */

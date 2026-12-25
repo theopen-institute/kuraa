@@ -111,41 +111,6 @@ export interface RecoveryPreview {
   revoked?: { key: string; names: string[] }[];
 }
 
-/**
- * What retiring your identity into another would do (1010), said before any of it: your place in each workspace here,
- * whether they are in it already (`there`), whether an admin is asked to give them your place (`asks`; else it passes
- * now), and, where it cannot pass on, why it stays (`stays`: not shared, and so only in its folder here; not open now; or
- * you are out of it). The workspaces of yours on other devices alone (`elsewhere`), your servers (`stays`: not reached
- * now), and how many devices of yours it signs out.
- */
-export interface RetirePlan {
-  to: { id: string; name: string };
-  workspaces: { id: string; name: string; place: 'owner' | 'admin' | 'member' | null; there: boolean; asks?: true; stays?: 'only-here' | 'closed' | 'out' }[];
-  elsewhere: { id: string; name: string; on: string[] }[];
-  servers: { key: string; name: string; role: 'owner' | 'admin'; stays?: 'unreached' }[];
-  devices: number;
-}
-
-/**
- * What a workspace or server waits for as your identity is retired (1010): `admin`, an admin to give the other identity
- * your place; `way`, its work to reach the other; `closed`, to be open on this device; `again`, you, to try it again.
- */
-export type RetireWait = 'admin' | 'way' | 'closed' | 'again';
-
-/** Your identity being retired into another (1010), and what is still to be passed on before this device signs out of it. */
-export interface RetiringShown {
-  to: { id: string; name: string };
-  waiting: { id: string; name: string; why: RetireWait }[];
-}
-
-/** An identity retired into yours (1010): what was carried over, and the workspaces still on their way here. */
-export interface TakenOverShown {
-  name: string;
-  at: number;
-  carried: { settings: number; themes: number; credentials: number } | null;
-  waiting: string[];
-}
-
 /** You on this computer, as you stand after. */
 const AFTER = wire<{ person: PersonInfo }>();
 /** A line of words, or of keys (an identity's, or its recovery key). */
@@ -163,17 +128,7 @@ export const PERSON = {
   /** The device showing these words, asking to keep your identity (202): what it is called, for you to answer. */
   move: coreRoute({ method: 'POST', path: '/api/person/move', body: LINE, reply: wire<DeviceAsking>() }),
   /** A device's request answered: yes, what it is called and its signing key once added (or moved to); no, `declined`. */
-  answer: coreRoute({ method: 'POST', path: '/api/person/asking', body: wire<{ asking: string; yes: boolean; /** What you said stays behind, where the answer retires your identity (1010). */ leave?: string[] }>(), reply: wire<{ key: string; name: string; person?: PersonInfo } | { declined: true }>() }),
-  /** Your identity being retired (1010), and those retired into yours. */
-  retiring: coreRoute({ method: 'GET', path: '/api/person/retire', reply: wire<{ retiring: RetiringShown | null; taken: TakenOverShown[] }>() }),
-  /** The device showing these words, whose identity yours is to be retired into (202): its name and key, for the plan and your answer. */
-  retireWords: coreRoute({ method: 'POST', path: '/api/person/retire/words', body: LINE, reply: wire<DeviceAsking>() }),
-  /** What retiring into someone signed in here (`folder`), or whose device's words were typed here (`key`), would do. */
-  retirePlan: coreRoute({ method: 'POST', path: '/api/person/retire/plan', body: wire<{ folder?: string; key?: string }>(), reply: wire<{ plan: RetirePlan }>() }),
-  /** Your identity retired into someone signed in on this device; `leave`: the workspaces and servers you said stay behind. */
-  retire: coreRoute({ method: 'POST', path: '/api/person/retire', body: wire<{ folder: string; leave: string[] }>(), reply: wire<{ retiring: RetiringShown | null }>() }),
-  /** No longer retiring it: no admin is asked any more, and what has passed on stays so. */
-  retireStop: coreRoute({ method: 'DELETE', path: '/api/person/retire', reply: wire<{ retiring: null }>() }),
+  answer: coreRoute({ method: 'POST', path: '/api/person/asking', body: wire<{ asking: string; yes: boolean }>(), reply: wire<{ key: string; name: string; person?: PersonInfo } | { declined: true }>() }),
   /** The credentials kept here, by component and account (0454): never the credential itself. */
   credentials: coreRoute({ method: 'GET', path: '/api/person/credentials', reply: wire<{ credentials: LostCredential[] }>() }),
   /** A move of your identity this device never made, stopped by a move of its own at the same place (0702, M6). */

@@ -13,8 +13,6 @@ import { HttpError, NotAllowed } from '../base/errors.js';
 import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
 import { NotCounted, OWNER_STAYS } from './policyMaking.js';
 import { handoverGiver } from './handover.js';
-import type { HandoverGiver } from './policyMaking.js';
-import type { Successor } from './successor.js';
 import type { IssuedLink } from './invite.js';
 import { notCountedWords } from './clashes.js';
 import { foundedMessage, joinedMessage, sign, statementNumber, type MemberRecord } from './records.js';
@@ -22,12 +20,9 @@ import { saidLater } from './recordIndex.js';
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
 import { withHistoryKey } from './invite.js';
-import { continuing, givePlace, goingOn, handBack, hasPlace, mayGivePlace, mayHandBack, nameIn, recognise, sayContinues, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
+import { continuing, handBack, mayGivePlace, mayHandBack, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
 import { Reacting, type LostRevocation } from './reacting.js';
 import { foundedRecords, founding, genesisOf, placesToGive, type Claim, type Founding } from './founding.js';
-
-/** An identity's word that it goes on here as another (1010), or as itself after all: given in an act of its person's (person.ts, goesOnWord). */
-export type GoesOnGiver = (ask: { workspace: string; to: string; n: number }) => Promise<{ personKey: string; proof: string }>;
 
 /** How long after someone changed their name People says what it was (0292): a month. */
 export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
@@ -123,10 +118,9 @@ export interface PeopleInfo {
   /**
    * `continues` (0686): someone who lost their identity, whose place an admin gave this one; by their name, where known.
    * `invitedBack` (0740): when a link of this device's, not used yet, was made to invite their new identity back in
-   * their place (0738); only this device knows it, and gives the place. `goesOn` (1010): the identity they say they go on
-   * as, whose place here is not given yet; `may`, whether this person may give it (recognise).
+   * their place (0738); only this device knows it, and gives the place.
    */
-  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; invitedBack?: number; goesOn?: { id: string; name: string | null; may: boolean } }[];
+  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; invitedBack?: number }[];
   /**
    * Who can change the workspace as a whole (0508, changers.ts): everyone in it; the people chosen (each person's
    * `changes` says whether they are, an admin always), the rest reading only; or as a rule of another shape says,
@@ -445,8 +439,6 @@ export class Members {
     }
     const changers = changersOf(policy);
     const continues = await continuing(this.continuityWork());
-    const goesOn = policy.founded ? await goingOn(this.continuityWork()) : new Map<string, string>();
-    const entries = goesOn.size ? await id.policyEntries() : new Map();
     // Links of this device's to invite someone back in their place (0738), not used or expired yet.
     const now = Date.now();
     const backLinks = new Map((await id.links()).filter((l) => l.place && !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).map((l) => [l.place!, l.created] as const));
@@ -490,9 +482,7 @@ export class Members {
         const lost = continues.get(p.id);
         const lostOne = lost ? { id: lost, name: known.get(lost)?.name || null } : null;
         const back = backLinks.get(p.id);
-        const next = goesOn.get(p.id);
-        const asks = next && !hasPlace(policy, p.id, next) ? { id: next, name: known.get(next)?.name || null, may: !mayGivePlace(policy, entries, me, p.id) } : null;
-        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}), ...(lostOne ? { continues: lostOne } : {}), ...(back ? { invitedBack: back } : {}), ...(asks ? { goesOn: asks } : {}) };
+        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}), ...(lostOne ? { continues: lostOne } : {}), ...(back ? { invitedBack: back } : {}) };
       }),
       servers,
       managesServers: policy.founded && policy.isOwner(me),
@@ -531,68 +521,6 @@ export class Members {
       throw await this.notAllowed(e);
     }
     await this.node.membersChanged();
-  }
-
-  /**
-   * This person's place here for another identity of theirs, `s` (1010), who is put on record here first. The owner's
-   * passes at once: given by the operations there are, then handed on by their identity's own act (`word.handover`), and
-   * placed by this device, which alone may. Anyone else's is asked for: their identity says it goes on as the other
-   * (`word.goesOn`), for an admin to give the place (recognise); where the other has it already, only said by this
-   * device that they go on in it (`continues`), for their name to be shown beside the other's once they have left.
-   */
-  async goOnAs(s: Successor, word: { handover: HandoverGiver; goesOn: GoesOnGiver }): Promise<void> {
-    const { policy, me } = await this.node.policy();
-    if (!me || !policy.role(me)) throw new NotAllowed('You are not in this workspace');
-    const to = s.vouched.id;
-    await this.node.identity.introduce(s);
-    if (!policy.isOwner(me)) {
-      if (!hasPlace(policy, me, to)) await this.sayGoesOn(me, to, word.goesOn);
-      else {
-        await sayContinues(this.continuityWork(), me, to);
-        await this.node.membersChanged();
-      }
-      return;
-    }
-    // Nothing made where a handover of before still waits to be placed; and not passed on, as its caller hears
-    // (hub-retire.ts: tried again), where this one could not be placed here: no one else may place it.
-    if (!(await this.node.checkpointing.placeAll())) throw new Error('An earlier handover of this workspace is not settled here yet');
-    await givePlace(this.continuityWork(), me, to, { beside: true });
-    await sayContinues(this.continuityWork(), me, to);
-    await this.handOver(to, word.handover);
-    if (!(await this.node.checkpointing.placeAll())) throw new Error('The workspace is handed on, but that is not settled here yet');
-  }
-
-  /** That this person goes on here as themselves after all (1010): no admin is asked any more. Nothing where none was. */
-  async goOnAsMyself(word: GoesOnGiver): Promise<void> {
-    const me = (await this.node.me())?.id;
-    if (me && (await goingOn(this.continuityWork())).has(me)) await this.sayGoesOn(me, me, word);
-  }
-
-  private async sayGoesOn(me: string, to: string, word: GoesOnGiver): Promise<void> {
-    const id = this.node.identity;
-    const n = statementNumber(Math.max(0, ...(await id.records()).flatMap((r) => (r.kind === 'goes-on' && r.subject === me ? [r.n!] : []))));
-    await id.decide('goes-on', me, { person: to, n, ...(await word({ workspace: (await id.workspace())!.id, to, n })) });
-    await this.node.membersChanged();
-  }
-
-  /**
-   * What is left to do here for `to` to go on in this person's place (1010), done as far as this device may: named in the
-   * spaces this person made, agreed to where they read what someone else names them in, the handover placed, each space's
-   * key sealed for them. `gone`: this person is not here any more; `admin`: their place is not given yet; `way`: something
-   * is still to come here first; `ready`: this person may leave, once what is here is held there too.
-   */
-  async goingOnAs(to: string): Promise<'gone' | 'admin' | 'way' | 'ready'> {
-    const { policy, me } = await this.node.policy();
-    if (!me || !policy.role(me)) return 'gone';
-    if (policy.isOwner(me) || !hasPlace(policy, me, to)) return 'admin';
-    await nameIn(this.continuityWork(), me, to, { beside: true });
-    for (const space of (await this.node.policy()).policy.spaces.keys()) {
-      const now = (await this.node.policy()).policy;
-      const proposed = now.proposed(space);
-      if (proposed.size === 1 && proposed.has(to) && now.audienceReaders(space).has(me)) await this.node.identity.agree(space, await this.node.signingKeyNow());
-    }
-    if (!(await this.node.checkpointing.placeAll())) return 'way';
-    return (await this.node.spaceKeys.reaches(to)) ? 'ready' : 'way';
   }
 
   /** Make a person of the workspace an admin, or a member (an admin's to do). */
@@ -691,18 +619,13 @@ export class Members {
         await id.decide('continues', subject, extra);
       },
       records: () => id.records(),
-      identityKey: async (who) => {
-        const s = await id.identityState(who);
-        return s && !s.disputed ? s.current : null;
-      },
     };
   }
 
   /**
    * Someone who lost their identity, recognised in a new one already in the workspace (0686): an admin's to do (the
    * owner's, for someone who has been an admin), never the owner's own place. The new one takes the lost one's groups,
-   * roles, and what permissions and spaces you may change say of them; the lost one is taken out. Or someone who says they
-   * go on as another identity of theirs (1010): the same, but no one is taken out, and the other need not be in yet.
+   * roles, and what permissions and spaces you may change say of them; the lost one is taken out.
    */
   async recognise(lost: string, next: string): Promise<Recognised> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');

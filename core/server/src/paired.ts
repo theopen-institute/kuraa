@@ -21,7 +21,7 @@ import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { HttpError, dispatch, pairingWords, readEvent, readInviteLink, resolveIdentity, serve, serverAdds, withStatus, type Asked, type RouteIn, type AddAnswer, type AddRequest, type CheckedIdentity, type OfferEnd, type SecretPair, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
+import { HttpError, dispatch, pairingWords, readInviteLink, serve, serverAdds, withStatus, type Asked, type RouteIn, type AddAnswer, type AddRequest, type CheckedIdentity, type OfferEnd, type SecretPair, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
 import { checked } from '@kuraa-writer/feature-kit';
 import type { ServerRequest } from '@kuraa-writer/host-kit';
 import { SERVER_OWN } from '@kuraa-writer/core-routes';
@@ -485,13 +485,6 @@ export class Paired {
         if (e instanceof ForPeopleRefused) return { t: 'refused', message: e.message };
         throw e;
       }
-    }
-    // Whoever asks retired into another identity of theirs (1010): their role here is its, whatever the role.
-    if (r.t === 'succeed') {
-      const log = resolveIdentity(r.events.map(readEvent).filter((e) => e !== null), r.id);
-      if (!log || log.disputed) return { t: 'refused', message: 'whoever is to take your place is not an identity that can' };
-      await this.people.succeed(me.id, { id: r.id, name: r.name, events: r.events });
-      return { t: 'done' };
     }
     // Anyone may leave (0456: the owner too, leaving the server with none); the rest is the owner's.
     if (r.t === 'remove-admin' && r.id === me.id) {

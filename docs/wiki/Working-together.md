@@ -226,18 +226,7 @@ member: on the lost identity's view, an admin sure it is them chooses **Lost the
 place…**, a link for one person whose holder takes the old one's place as they join: its groups, roles and what it
 could read and change, the old identity taken out, and the new one shown as *continues …*. Where the new identity is
 in the workspace already, the same section gives it the place there and then (*Already here with a new identity key?*,
-**Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). That is for an identity that is lost.
-*Not offered in 0.37: built, and waiting to be tried on real devices and reviewed; its button is not shown.* Someone with two identities they still have (one made on each of two devices, say) retires one into the other:
-**Retire this identity…**, in Settings › You, on the device with that identity's key
-([1010](../decisions/1010-an-identity-retired-without-a-new-rule.md)). They choose which one stays: one signed in on
-this device too, or one on another device, which chooses *This one: retire another into it* and shows four words to
-type. A list then says what becomes of each workspace, before anything is done. One they own passes at once. In any
-other, an admin is asked: the person's page in People says *Bo goes on as Bo B.*, with **Give them the place…** (an
-admin's place is the owner's to give). They stay in it as they were until then, or tick *Just leave it, without asking*. In
-each, the old identity leaves once the other has all that is held here. Their roles on servers pass too, and their
-settings, themes and saved accounts. What cannot pass (a workspace on another device alone, or not open; a server not
-reached) is left behind only once ticked. Settings › You says what is still waited for, with **Stop…**. At the end the
-device signs out of the old identity and deletes its key; its recovery key still opens it, in no workspace. The owner gives an admin's place; the owner's own is never given
+**Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). Two identities of one person (one made on each of two devices, say) are not merged: they keep one, and in each workspace where the other has a place, an admin gives that place to the one kept the same way, the other then signed out of its devices ([1002](../decisions/1002-a-testers-reports-of-21-december.md)). The owner gives an admin's place; the owner's own is never given
 ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): ownership passes only by someone **claiming**
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts a new beginning of it, with the
 claimant its owner and its permissions and spaces as their copy has them; their copy leaves the workspace for good,

@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 69 records
 - [How Kuraa is made](#how-kuraa-is-made): 60 records
-- [Open](#open): 51 records proposed, decided or in progress
+- [Open](#open): 50 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -879,7 +879,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | replaced by [1010](1010-an-identity-retired-without-a-new-rule.md) |
 | [1004](1004-a-device-listed-once-and-told-it-was-removed.md) | A device listed once, and told it was removed | done |
 | [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md) | Unsent work put back by a device signed in again | done |
-| [1010](1010-an-identity-retired-without-a-new-rule.md) | An identity retired without a new rule | in progress |
+| [1010](1010-an-identity-retired-without-a-new-rule.md) | An identity retired without a new rule | withdrawn |
 | [1011](1011-three-weaknesses-in-the-policys-reading.md) | Three weaknesses in the policy's reading | done |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md) |
@@ -1252,7 +1252,6 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md) |
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md) |
-| [1010](1010-an-identity-retired-without-a-new-rule.md) | An identity retired without a new rule | in progress |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md) |
 | [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress |

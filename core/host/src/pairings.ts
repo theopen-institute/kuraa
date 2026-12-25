@@ -7,7 +7,7 @@ import { loadPairing, type OfferEnd, type PairOffer } from './peers/index.js';
  * A device's request, opened by the words typed here, waiting for its person to say it is theirs (0473 W4), by id: what
  * it is called is said to them first, and nothing is signed for it before. Its answer, and what follows it.
  */
-export interface Asking { answer: (yes: boolean, leave?: readonly string[]) => void; result: Promise<Record<string, unknown>> }
+export interface Asking { answer: (yes: boolean) => void; result: Promise<Record<string, unknown>> }
 
 /** An offer made here (pairing-routes.ts, POST /api/pair), and how it stands: waiting, or how it ended and when. */
 export interface Offered { offer: PairOffer; state: 'waiting' | OfferEnd; at: number }

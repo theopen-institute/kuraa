@@ -787,17 +787,10 @@ export class Peers {
 
   /**
    * This device's work that no other device is known to hold (0402: before its copy is removed): onlyHere.ts. Empty:
-   * everything here is held elsewhere too, as far as this device last heard. `but`: a person whose devices do not count,
-   * nor any device not in the workspace (1010: their other devices are out as they leave, and what only those hold is
-   * held by no one who stays).
+   * everything here is held elsewhere too, as far as this device last heard.
    */
-  async onlyHere(but?: string): Promise<string[]> {
-    const links = this.workspaceLinks();
-    if (but === undefined) return onlyHere(this.host.git, await this.node.heads(), links.map((l) => l.spaces ?? {}));
-    const { in: inside } = await this.node.identity.devices();
-    const stays = (key: string) => inside.has(key) && inside.get(key)!.person !== but;
-    const remotes = new Set((await this.node.identity.members()).filter((m) => stays(m.key)).map((m) => m.name));
-    return onlyHere(this.host.git, await this.node.heads(), links.filter((l) => stays(l.key)).map((l) => l.spaces ?? {}), (remote) => remotes.has(remote));
+  async onlyHere(): Promise<string[]> {
+    return onlyHere(this.host.git, await this.node.heads(), this.workspaceLinks().map((l) => l.spaces ?? {}));
   }
 
   /** Which of the owner's devices confirms the changes to who is in (1013): no longer this one, or this one again (node.ts, orderHere). */
@@ -861,19 +854,6 @@ export class Peers {
 
   removePerson(person: string, o?: { closeLinks?: boolean }): Promise<void> {
     return this.members.removePerson(person, o);
-  }
-
-  /** This person going on here as another identity of theirs, or as themselves after all, and what is left to do (1010: members.ts). */
-  goOnAs(...a: Parameters<Members['goOnAs']>): Promise<void> {
-    return this.members.goOnAs(...a);
-  }
-
-  goOnAsMyself(...a: Parameters<Members['goOnAsMyself']>): Promise<void> {
-    return this.members.goOnAsMyself(...a);
-  }
-
-  goingOnAs(to: string): ReturnType<Members['goingOnAs']> {
-    return this.members.goingOnAs(to);
   }
 
   /** Someone who lost their identity, recognised in a new one (0686: continuity.ts). */

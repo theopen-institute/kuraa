@@ -56,7 +56,7 @@ describe('work held only here', () => {
     expect(await onlyHere(r, { main: head })).toEqual([]);
   });
 
-  it('counts a space as held by a device connected that says so, though it was never fetched from (1010)', async () => {
+  it('counts a space as held by a device connected that says so, though it was never fetched from', async () => {
     const { git, commit, repo: r } = repo();
     const first = commit('one');
     const head = commit('two');
@@ -67,20 +67,5 @@ describe('work held only here', () => {
     // Ahead of here by work not here yet: not known to hold this.
     expect(await onlyHere(r, { main: head }, [{ [`${SPACE}/main`]: 'ab'.repeat(20) }])).toEqual(only);
     expect(await onlyHere(r, { main: head }, [{}, { [`${SPACE}/main`]: head }])).toEqual([]);
-  });
-
-  it('counts only the devices it is told to: not one that leaves with this one (1010)', async () => {
-    const { git, commit, repo: r } = repo();
-    const head = commit('one');
-    git('update-ref', 'refs/remotes/phone/main', head);
-    git('update-ref', `refs/spaces/${SPACE}/heads/main`, head);
-    git('update-ref', `refs/kuraa/peer-spaces/phone/${SPACE}/heads/main`, head);
-    expect(await onlyHere(r, { main: head })).toEqual([]);
-    const staying = (remote: string) => remote !== 'phone';
-    expect(await onlyHere(r, { main: head }, [], staying)).toEqual(['main', `space ${SPACE}/main`]);
-    git('update-ref', 'refs/remotes/laptop/main', head);
-    expect(await onlyHere(r, { main: head }, [], staying)).toEqual([`space ${SPACE}/main`]);
-    git('update-ref', `refs/kuraa/peer-spaces/laptop/${SPACE}/heads/main`, head);
-    expect(await onlyHere(r, { main: head }, [], staying)).toEqual([]);
   });
 });

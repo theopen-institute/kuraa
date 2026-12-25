@@ -44,16 +44,15 @@ import { isHexKey } from './shapes.js';
 export const PAIR_PROTOCOL = 'kuraa-pair/2';
 
 /** What a code can hand over, by the line's prefix. */
-export type PairKind = 'invite' | 'server' | 'device' | 'move' | 'succeed';
+export type PairKind = 'invite' | 'server' | 'device' | 'move';
 /**
  * A server's line (0442): its name, where to reach it, and a pairing with it (serverAdd.ts). A device's (0454): a new
- * device asking your identity's holder to vouch for its key; one asking to hold your identity from now on. Someone
- * another identity is to be retired into (1010: successor.ts).
+ * device asking your identity's holder to vouch for its key; one asking to hold your identity from now on.
  */
-const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', server: 'kuraa-server:', device: 'kuraa-device:', move: 'kuraa-move:', succeed: 'kuraa-succeed:' };
+const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', server: 'kuraa-server:', device: 'kuraa-device:', move: 'kuraa-move:' };
 const KINDS = new Set<string>(Object.keys(PREFIX));
 /** The kinds answered (0454): the line a request, the redeemer's reply to it, and the offerer's last word to that. */
-const ANSWERED = new Set<PairKind>(['device', 'move', 'succeed']);
+const ANSWERED = new Set<PairKind>(['device', 'move']);
 /** Whether a code of this kind asks for an answer from whoever types it (redeemPairing's `respond`). */
 export const isAnswered = (kind: PairKind): boolean => ANSWERED.has(kind);
 

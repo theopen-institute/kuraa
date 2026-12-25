@@ -164,19 +164,6 @@ const newIdentities = computed<{ id: string; name: string }[]>(() => {
   return (x?.people?.people ?? []).filter((p) => p.id !== lost && !p.you && p.role !== 'owner').map((p) => ({ id: p.id, name: nameOf(p) }));
 });
 const nextChosen = ref('');
-/** Someone who says they go on as another identity of theirs (1010): their place given to it, no one taken out. */
-async function giveGoesOn() {
-  if (m.value?.kind !== 'person' || !m.value.p.goesOn) return;
-  const { p } = m.value;
-  const next = p.goesOn!;
-  if (!(await askConfirm(S.people.goesOnAsk(nameOf(p), next.name ?? S.people.continuesSomeone), S.people.givePlaceButton.replace(/…$/, '')))) return;
-  note.value = null;
-  let left = 0;
-  await act(async () => {
-    left = (await props.api.recognise(next.id, p.id)).spacesLeft;
-  });
-  if (!error.value && left) note.value = S.people.takesPlaceLeft(left);
-}
 async function givePlace() {
   if (m.value?.kind !== 'person') return;
   const lost = m.value.p;
@@ -276,15 +263,9 @@ async function rename(current: string) {
       <p v-if="note" class="menu-facts" role="status" data-testid="device-note">{{ note }}</p>
       <RemoveDeviceDialog v-if="removingOwn" :name="removingOwn.name" :seen="removingOwn.lastSeen ?? null" :remove="removeOwn" :device-key="removingOwn.key" :person="ownPerson" @cancel="removingOwn = null" @removed="ownRemoved" />
 
-      <!-- Someone who goes on as another identity of theirs, by their own word (1010): its place given here. -->
-      <div v-if="m.kind === 'person' && m.p.goesOn" class="member-place" data-testid="member-goes-on">
-        <p class="menu-facts">{{ m.p.you ? S.people.goesOnYou(m.p.goesOn.name ?? S.people.continuesSomeone) : S.people.goesOn(nameOf(m.p), m.p.goesOn.name ?? S.people.continuesSomeone) }}</p>
-        <div v-if="m.p.goesOn.may" class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="member-goes-on-give" @click="giveGoesOn">{{ S.people.givePlaceButton }}</button></div>
-        <p v-else-if="!m.p.you && isAdmin(i)" class="menu-facts">{{ S.people.goesOnOwner }}</p>
-      </div>
       <!-- Someone here who lost their identity: invited back in their place by a link whose holder takes it (0738), or
            their place given to their new identity already here (0686). Both on their page, in one place (0752). -->
-      <details v-if="m.kind === 'person' && mayInviteBack && !m.p.goesOn" class="member-place" data-testid="member-invite-back" :open="!!backLink || !!m.p.invitedBack">
+      <details v-if="m.kind === 'person' && mayInviteBack" class="member-place" data-testid="member-invite-back" :open="!!backLink || !!m.p.invitedBack">
         <summary class="menu-subhead">{{ S.people.inviteBack }}</summary>
         <p class="menu-facts">{{ S.people.inviteBackAbout(nameOf(m.p)) }}</p>
         <!-- A link already made for it, not used yet (0740): said, so that another is made only when it is meant. -->

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-329 not decided and 495 left for later, in 390 records.
+328 not decided and 495 left for later, in 390 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
-- [Identity, keys and permissions](#identity-keys-and-permissions): 114
+- [Identity, keys and permissions](#identity-keys-and-permissions): 113
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60
@@ -2227,7 +2227,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether the owner may make a server of theirs the writer (always on: what is not placed would last seconds).
 - Whether an appointment made with the recovery key outranks one made without, which would keep a recovery over a thief who signs the owner's devices out, for one more rule.
-- Whether retiring an identity (1010) is offered or deleted, at 0.38.
 - The kinds left in step 5, each the owner's.
 - Whether the app offers, as a key is revoked, to undo what it did since
 

@@ -11,8 +11,6 @@
 //   - `move` the identity: its move, to the key moved to;
 //   - `remove` a device: its key's revocation, and the server keeping the identity told of it;
 //   - `owner`: a workspace handed on (0979), to the one it names (`to`: their identity's ID, or `l:` and a link's);
-//   - `retire`: the identity retired into another (1010), the one it names (`to`): each workspace of its
-//     handed on to it, its word that it goes on as it, its servers handed on, and this device's own key let go of;
 //   - `server`: a request to one of your servers, as you (its proof on the connection);
 //   - `server-device`: a server made one of your devices (its requests, and the key it gives vouched for: not known
 //     before it is given);
@@ -30,7 +28,6 @@ export type ActSaid =
   | { t: 'move'; name: string; key: string }
   | { t: 'remove'; name: string; key: string }
   | { t: 'owner'; name: string; to: string }
-  | { t: 'retire'; name: string; to: string }
   | { t: 'server'; server: string; what: string }
   | { t: 'server-device'; server: string };
 
@@ -73,8 +70,6 @@ export function actOf(v: unknown): ActSaid | null {
       return text('name') !== null && key && KEY.test(key) ? { t: o.t, name: text('name')!, key } : null;
     case 'owner':
       return text('name') !== null && HANDED_TO.test(text('to') ?? '') ? { t: 'owner', name: text('name')!, to: text('to')! } : null;
-    case 'retire':
-      return text('name') !== null && ED25519.test(text('to') ?? '') ? { t: 'retire', name: text('name')!, to: text('to')! } : null;
     case 'server':
       return text('server') !== null && text('what') !== null ? { t: 'server', server: text('server')!, what: text('what')! } : null;
     case 'server-device':
@@ -97,8 +92,6 @@ export function actWords(a: ActSaid): string {
       return `remove “${plain(a.name)}” (${short(a.key)}) from your devices`;
     case 'owner':
       return `make “${plain(a.name)}” the owner of a workspace`;
-    case 'retire':
-      return `retire your identity, “${plain(a.name)}” (${short(a.to)}) taking its place`;
     case 'server':
       return `act as you on ${plain(a.server)}: ${plain(a.what)}`;
     case 'server-device':
@@ -118,12 +111,10 @@ export function actPermits(a: ActSaid, message: Buffer, own: (key: string) => bo
   const [kind, subject] = f;
   if (kind && ABOUT_A_KEY.has(kind)) return (!!subject && own(subject)) || (a.t === 'add' && subject === a.key) || a.t === 'server-device';
   if (kind === 'kuraa-xwing') return xwingSaidByKey(f);
-  if (kind === 'kuraa-revoke-key') return (a.t === 'remove' && subject === a.key) || (a.t === 'retire' && !!subject && own(subject));
-  if (kind === 'kuraa-handover') return (a.t === 'owner' || a.t === 'retire') && f.length === 6 && f[3] === a.to;
-  // That it goes on as the one it names (1010); or as itself, taking that back, in any act.
-  if (kind === 'kuraa-goes-on') return f.length === 5 && (f[3] === f[2] || (a.t === 'retire' && f[3] === a.to));
+  if (kind === 'kuraa-revoke-key') return a.t === 'remove' && subject === a.key;
+  if (kind === 'kuraa-handover') return a.t === 'owner' && f.length === 6 && f[3] === a.to;
   if (kind === 'kuraa-account-gone') return a.t === 'remove' && f[3] === a.key;
   if (kind === 'kuraa-identity') return a.t === 'move' && f[2] === 'mov' && f[7] === a.key;
-  if (kind === 'kuraa-server-add/1') return a.t === 'server' || a.t === 'server-device' || a.t === 'retire';
+  if (kind === 'kuraa-server-add/1') return a.t === 'server' || a.t === 'server-device';
   return false;
 }

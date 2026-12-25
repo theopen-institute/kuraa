@@ -84,12 +84,15 @@ describe('of several words, the higher number counts (1013)', () => {
   it('whose place a new identity takes: the higher numbered word, not the later dated', async () => {
     const [lostA, lostB, next] = [id(), id(), id()];
     const [devA, devB] = [crypto.keyPair(), crypto.keyPair()];
-    const persons = new Map([[hex(devA), lostA], [hex(devB), lostB]]);
+    // Each lost one taken out by an admin's device, whose word it then is that `next` continues them.
+    const persons = new Map([[hex(devA), 'admin'], [hex(devB), 'admin']]);
+    const removals = new Map([[lostA, 'a'.repeat(64)], [lostB, 'b'.repeat(64)]]);
+    const removed = (lost: string, dev: typeof devA) => [removals.get(lost)!, { id: removals.get(lost)!, op: { t: 'revoke', group: 'workspace', who: lost }, signer: hex(dev) }] as const;
     const continues = (lost: string, dev: typeof devA, n: number, at: number) =>
-      signRecord({ kind: 'continues', workspace: WS, subject: lost, person: next, signer: hex(dev), n, proof: sign(continuesMessage(WS, lost, next, n), dev, 'device'), at }, relay);
+      signRecord({ kind: 'continues', workspace: WS, subject: removals.get(lost)!, person: next, signer: hex(dev), n, proof: sign(continuesMessage(WS, removals.get(lost)!, next, n), dev, 'device'), at }, relay);
     const work = (records: MemberRecord[]) => ({
-      policy: async () => ({ policy: { role: (p: string) => (p === next ? 'member' : null), isAdmin: () => false, isOwner: () => false, geneses: new Set(), counted: new Set() } as never, me: next }),
-      entries: async () => new Map(), personOfKey: async (k: string) => persons.get(k) ?? null, records: async () => records, identityKey: async () => null,
+      policy: async () => ({ policy: { role: (p: string) => (p === next ? 'member' : null), counted: new Set(removals.values()) } as never, me: next }),
+      entries: async () => new Map([removed(lostA, devA), removed(lostB, devB)]) as never, personOfKey: async (k: string) => persons.get(k) ?? null, records: async () => records,
     });
     const [a, b] = [continues(lostA, devA, 5, now + DAY), continues(lostB, devB, 6, now)];
     for (const list of [[a, b], [b, a]]) expect(await continuing(work(list))).toEqual(new Map([[next, lostB]]));

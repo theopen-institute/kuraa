@@ -507,7 +507,6 @@ export class DeviceHub {
       ...(alongside ? { alongside: true } : {}),
       whose: (o) => this.whose(folder, o),
       forget: (f, o) => this.forget(f, o),
-      successorHere: async (f) => (await this.hubOf(f))?.hub.takenOver ?? null,
     };
     return { folder, file, data: DevicePeople.dataOf(this.o.data, folder), ...(first ? { first: true } : {}), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control, ...(alongside ? { alongside: true } : {}) };
   }

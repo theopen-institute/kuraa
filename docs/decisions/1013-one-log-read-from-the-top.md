@@ -384,7 +384,7 @@ In full in this file's history. In short:
 - **Whether retiring an identity (1010) is offered or deleted**, at 0.38. *The owner, 24 December:* it stays in
   0.37 as it is, built and not offered (its button hidden, the host refusing to begin one), though three audits
   listed it as code that could go: its record kind is read from this protocol on, so offering it later breaks
-  nothing.
+  nothing. *Settled, 24 December: deleted.*
 - **The kinds left in step 5**, each the owner's.
 - **Whether the app offers, as a key is revoked, to undo what it did since.**
 

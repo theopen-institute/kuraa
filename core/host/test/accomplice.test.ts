@@ -212,7 +212,7 @@ describe('a handover is final (0942)', () => {
   });
 
   // The review of 23 December: a revocation that had seen the handover rests on it, so the handover does not wait for
-  // it (each waited for the other, and the log never settled: what retiring an identity, 1010, makes).
+  // it (each waited for the other, and the log never settled).
   it('a handover its key’s revocation had seen stands, and both settle', () => {
     const w = workspace();
     const phone = device();

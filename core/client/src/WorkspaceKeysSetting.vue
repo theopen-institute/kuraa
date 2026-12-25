@@ -5,7 +5,8 @@
 // ticked, has it in the menu, and unticked leaves it out (0880: greyed here, no key, still on this device). Where
 // workspaces have no keys (a browser off a Mac, whose tabs have them), it says so, and they are still arranged here. A setting of yours, kept in step among your
 // computers (0205); set differently on this device where it is (0241). One section with your workspaces on your other
-// devices and not here (0484), given beneath the order as its slot (YourWorkspacesSetting).
+// devices and not here (0484), given beneath the order as its slot (YourWorkspacesSetting). Under each name, where else
+// the workspace is (1025): your other devices and its servers, or only here.
 import { computed, inject, onBeforeUnmount, ref, type Directive } from 'vue';
 import type { HubWorkspace } from './api.js';
 import DeviceOverride from './DeviceOverride.vue';
@@ -16,7 +17,12 @@ import { S } from './strings.js';
 import { WORKSPACE_KEYS } from './workspaceKeys.js';
 import type { DeviceOverrides } from './you.js';
 
-defineProps<{ here?: DeviceOverrides | null }>();
+/** `where`: where else each workspace is (1025), by its id on the list; none said where it cannot be told. */
+const props = defineProps<{ here?: DeviceOverrides | null; where?: Record<string, string[]> | null }>();
+const whereSaid = (w: HubWorkspace) => {
+  const at = props.where?.[w.id];
+  return at ? (at.length ? S.workspaceKeys.alsoOn(at) : S.workspaceKeys.onlyHere) : null;
+};
 
 const wk = inject(WORKSPACE_KEYS, null);
 /** Workspaces on this device's list, to arrange. */
@@ -119,7 +125,10 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
         :data-testid="`workspace-row:${w.id}`"
       >
         <svg class="workspace-grip" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4" /><circle cx="15" cy="6" r="1.4" /><circle cx="9" cy="12" r="1.4" /><circle cx="15" cy="12" r="1.4" /><circle cx="9" cy="18" r="1.4" /><circle cx="15" cy="18" r="1.4" /></svg>
-        <span class="workspace-key-name" :title="S.workspaceKeys.drag">{{ w.name }}</span>
+        <span class="workspace-key-words">
+          <span class="workspace-key-name" :title="S.workspaceKeys.drag">{{ w.name }}</span>
+          <span v-if="whereSaid(w)" class="workspace-where" :title="whereSaid(w)!" :data-testid="`workspace-where:${w.id}`">{{ whereSaid(w) }}</span>
+        </span>
         <span class="workspace-move">
           <button type="button" :disabled="i === 0" :title="S.workspaceKeys.up(w.name)" :aria-label="S.workspaceKeys.up(w.name)" :data-testid="`workspace-up:${w.id}`" @click="nudge(w, -1)">↑</button>
           <button type="button" :disabled="i === wk.workspaces.value.length - 1" :title="S.workspaceKeys.down(w.name)" :aria-label="S.workspaceKeys.down(w.name)" :data-testid="`workspace-down:${w.id}`" @click="nudge(w, 1)">↓</button>

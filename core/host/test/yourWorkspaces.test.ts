@@ -1,14 +1,14 @@
 // Your workspaces on all your computers (0376): listed in your settings' store, sealed with a key made from your
 // identity; each computer saying what it holds, offering what it does not, and copying one when asked, with no invite.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { seal, readSealKey } from '../src/sealing.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces, withLater, holderSetting, workspaceSetting } from '../src/you.js';
-import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, openingAgain, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
+import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, HOLDER_STALE_MS, metIn, noting, offered, openingAgain, type ComputersKnown, type HeldHere, unmet } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import type { YouKeeper } from '../src/youStore.js';
@@ -533,6 +533,80 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(existsSync(back)).toBe(true);
   });
 
+  // The iPhone of 21 December, by the routes the app uses: removed, signed in again, and left by the Kuraa of then with
+  // the secret of before. Reconnect… (YourKeys.vue) shows the device's words, though it is signed in.
+  it('offers what was made since on a device whose settings had lost the others, once it is reconnected by its words (1025)', async () => {
+    /** A computer whose person is its own file's, as the app's hub is. */
+    const own = async (name: string, home = temp(`kuraa-yours-${name}-`)) => {
+      const h = await startHub({
+        defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name, personFile: join(home, 'person.json'),
+        hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 } },
+        peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: name },
+        log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
+      });
+      hubs.push(h);
+      const call = async <T>(path: string, b?: unknown): Promise<{ status: number; body: T }> => {
+        const r = await fetch(h.url + path, { ...(b === undefined ? {} : { method: 'POST', body: JSON.stringify(b) }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+        return { status: r.status, body: (await r.json()) as T };
+      };
+      const close = async () => {
+        await h.close();
+        hubs.splice(hubs.indexOf(h), 1);
+      };
+      return { h, home, call, close, you: () => (h.hub as unknown as { you: YouKeeper | null }).you };
+    };
+    type Own = Awaited<ReturnType<typeof own>>;
+    const secretOf = async (c: Own) => (await c.you()?.host?.host.peers?.node.identity.workspace())?.secret ?? null;
+    /** `device` shows its words; typed on `holder`, whose person says it is theirs. Its signing key from then on. */
+    const byWords = async (holder: Own, device: Own) => {
+      const offered = await device.call<{ id: string; code: string }>('/api/pair', { kind: 'device' });
+      expect([offered.status, offered.body]).toEqual([201, expect.anything()]);
+      const asks = await holder.call<{ asking: string }>('/api/person/devices/add', { line: offered.body.code });
+      expect([asks.status, asks.body]).toEqual([202, expect.anything()]);
+      const added = await holder.call<{ key: string }>('/api/person/asking', { asking: asks.body.asking, yes: true });
+      expect([added.status, added.body]).toEqual([200, expect.anything()]);
+      await until(async () => (await device.call<{ state: string }>(`/api/pair/${offered.body.id}`)).body.state === 'paired', 20_000, 'the words to be taken');
+      return added.body.key;
+    };
+    const offeredOn = async (c: Own) => (await c.call<{ workspaces?: { name: string }[] }>('/hub/api/yours')).body.workspaces?.map((w) => w.name) ?? [];
+
+    const laptop = await own('Laptop');
+    expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
+    await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
+    let phone = await own('iPhone');
+    const first = await byWords(laptop, phone);
+    await until(async () => !!(await secretOf(phone)) && (await secretOf(phone)) === (await secretOf(laptop)), 30_000, 'the phone to take Ada’s settings');
+    const before = (await secretOf(phone))!;
+    const { home } = phone;
+    await phone.close();
+    const kept = join(home, 'you-as-it-was');
+    cpSync(join(home, 'you'), kept, { recursive: true });
+
+    // Removed on the laptop, not as lost, while it is off: the settings' secret made anew all the same.
+    expect((await laptop.call('/api/person/revoke', { key: first })).status).toBe(200);
+    await until(async () => (await secretOf(laptop)) !== before, 20_000, 'the secret to be made anew');
+    phone = await own('iPhone', home);
+    await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings');
+    await byWords(laptop, phone);
+    await until(async () => (await secretOf(phone)) === (await secretOf(laptop)), 30_000, 'the phone to take the new secret');
+    await phone.close();
+
+    // As the Kuraa of then left it: signed in, its key good, and nothing taken into its settings, neither the secret nor
+    // the records that say it was made anew.
+    rmSync(join(home, 'you'), { recursive: true, force: true });
+    renameSync(kept, join(home, 'you'));
+    phone = await own('iPhone', home);
+    await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings again');
+    expect((await laptop.call('/hub/api/workspaces', { kind: 'new', name: 'Aging Project' })).status).toBe(201);
+    await new Promise((r) => setTimeout(r, 4000 * SLOW));
+    expect(await secretOf(phone)).toBe(before);
+    expect(await offeredOn(phone)).toEqual([]);
+
+    await byWords(laptop, phone);
+    await until(async () => (await offeredOn(phone)).includes('Aging Project'), 60_000, 'the phone to be offered the laptop’s workspace');
+    expect(await secretOf(phone)).toBe(await secretOf(laptop));
+  });
+
   it('copies two workspaces asked for at once, each from the computer that holds it', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
@@ -657,5 +731,40 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     await until(() => atBackup('from-desktop.md').includes('Written on the desktop.'), 30_000, 'the desktop’s commit at the backup');
     // Held here now: not offered again.
     expect((await desktop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
+  });
+});
+
+// The iPhone of 21 December: its workspaces synced with the laptop every day, its settings with nothing, unsaid.
+describe('a computer your settings have lost, and where each workspace is (1025)', () => {
+  const now = Date.UTC(2026, 11, 25, 12);
+  const days = (n: number) => now - n * 24 * 60 * 60 * 1000;
+  const k = (key: string, name: string, seen: number | null, within: string | null = null) => ({ key, names: [name], held: false, seen, within });
+
+  it('is one your workspaces met a day or more after your settings last did', () => {
+    const settings = { keys: [k('lap', 'Laptop', days(4)), k('tab', 'Tablet', days(0.5)), k('old', 'Old Mac', days(30))], cut: [] };
+    const workspaces = { keys: [k('lap', 'Laptop', now), k('tab', 'Tablet', now), k('old', 'Old Mac', days(30)), k('me', 'iPhone', now)], cut: [] };
+    expect(unmet(settings, workspaces, 'me', now)).toEqual([{ name: 'Laptop', since: days(4) }]);
+  });
+
+  it('is not one removed, one your settings never met, nor a browser on a server', () => {
+    const settings = { keys: [k('gone', 'Lost', days(9)), k('web', 'Browser', days(9), 'srv')], cut: [] };
+    const workspaces = { keys: [k('gone', 'Lost', now), k('web', 'Browser', now, 'srv'), k('new', 'Tablet', now)], cut: ['gone'] };
+    expect(unmet(settings, workspaces, 'me', now)).toEqual([]);
+  });
+
+  it('is not one back under a new key, signed in again, though its old key’s times stay apart; nor one your workspaces no longer meet', () => {
+    const apart = k('old', 'iPhone', days(4));
+    const last = k('old', 'iPhone', days(0.1));
+    expect(unmet({ keys: [apart], cut: [] }, { keys: [last], cut: [] }, 'me', now)).toHaveLength(1);
+    // Your settings met it since, by its new key: at once no longer said.
+    expect(unmet({ keys: [apart, k('new', 'iPhone', now)], cut: [] }, { keys: [last, k('new', 'iPhone', now)], cut: [] }, 'me', now)).toEqual([]);
+    // Another of yours met since says nothing of it.
+    expect(unmet({ keys: [apart, k('mac', 'Mac', now)], cut: [] }, { keys: [last], cut: [] }, 'me', now)).toHaveLength(1);
+    // And in time, whatever its new name.
+    expect(unmet({ keys: [apart], cut: [] }, { keys: [k('old', 'iPhone', days(2))], cut: [] }, 'me', now)).toEqual([]);
+  });
+
+  it('a workspace says which of your other computers it met in the last fortnight, by name', () => {
+    expect(metIn({ keys: [k('lap', 'Laptop', days(1)), k('old', 'Old Mac', days(30)), k('gone', 'Lost', now), k('me', 'iPhone', now)], cut: ['gone'] }, 'me', now)).toEqual(['Laptop']);
   });
 });

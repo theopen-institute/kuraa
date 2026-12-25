@@ -231,6 +231,40 @@ test('your workspaces on your other devices are offered in Settings › You alon
   }
 });
 
+// The iPhone of 21 December: its workspaces synced with the laptop, its settings did not, and nothing said so.
+test('Settings › You says where else each workspace is, and when your settings have lost a device, with the way back (1025)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const grant = await hub.hub.create('Grant');
+  const notes = await hub.hub.create('Field notes');
+  // The hub's answer, as the test sets it.
+  const answer = {
+    workspaces: [], arriving: false, computers: [{ name: 'MacBook', online: false, lastSeen: Date.now() - 4 * 86_400_000 }],
+    unmet: [{ name: 'MacBook', since: Date.now() - 4 * 86_400_000 }], where: { [grant.id]: ['MacBook', 'kuraa.example.org'], [notes.id]: [] },
+  };
+  await page.route('**/hub/api/yours', (route) => route.fulfill({ json: answer }));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await openYourSettings(page);
+    await expect(page.getByTestId(`workspace-where:${grant.id}`)).toHaveText('Also on MacBook and kuraa.example.org');
+    await expect(page.getByTestId(`workspace-where:${notes.id}`)).toHaveText('Not on your other devices');
+    // This device has the identity's key here: it says where to reconnect, and shows no words of its own.
+    const lost = page.getByTestId('settings-unmet');
+    await expect(lost).toContainText('Your settings last synced with MacBook 4 days ago.');
+    await expect(lost).toContainText('choose Reconnect… there');
+    await expect(lost.getByTestId('unmet-words')).toHaveCount(0);
+    if (process.env.KURAA_SHOTS) {
+      await page.getByTestId('settings-workspace-keys').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(process.env.KURAA_SHOTS, 'where.png') });
+      await lost.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(process.env.KURAA_SHOTS, 'unmet.png') });
+    }
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('people are invited from the app: a link for anyone, joined elsewhere, then revoked', async ({ page }) => {
   test.setTimeout(120_000);
   const testnet = await createTestnet(3);

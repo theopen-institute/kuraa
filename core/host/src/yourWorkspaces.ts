@@ -22,7 +22,7 @@
 // - A server device of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
 //   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
 import type { DeviceSource } from './hub-types.js';
-import { isHexKey, type Person, type PersonKeys } from './peers/index.js';
+import { isHexKey, type KeysKnown, type Person, type PersonKeys } from './peers/index.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { deletedSetting, holderSetting, workspaceSetting, type Kept, type StoredBackup, type StoredWorkspace, type WorkspacesChange } from './you.js';
 
@@ -75,11 +75,44 @@ export interface YoursNow {
   arriving: boolean;
   /** Your other computers, as your settings' syncing knows them: connected now, else when last (ms since 1970; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
+  /** Those your workspaces here meet and your settings do not (unmet, 1025), with when your settings last did. */
+  unmet?: Unmet[];
+  /** Where else each workspace on this hub's list is (1025), by its id there: your other computers, then its servers, by name. */
+  where?: Record<string, string[]>;
   /**
    * On a server device (0467), which cannot read your list: `ask`, your computers are to be asked, as you confirm with your
    * passkey (none listed yet); `asked`, the list is as they answered; `no-key`, this browser cannot confirm, so cannot ask.
    */
   ask?: 'ask' | 'asked' | 'no-key';
+}
+
+/** A computer of yours that syncs your workspaces with this one, but not your settings (1025): its name, and when they last did (ms). */
+export interface Unmet {
+  name: string;
+  since: number;
+}
+
+/** How much later your workspaces must have met a computer than your settings, for the two to be apart (unmet): not a moment's difference, nor a day's. */
+export const UNMET_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The computers of yours your settings have lost (1025): each met by a workspace here in the last day, a day or more
+ * after your settings last met it, though both look for it alike (the iPhone of 21 December, whose settings looked by
+ * a secret made anew since). One your settings never met is not told of: it may have been added a moment ago. Nor a
+ * key its computer has no more: signed in again it signs by a new one, and the two times of the one before stay apart
+ * for good, so not one your settings have since met by another key under the same name. `settings` and `workspaces`:
+ * what each knows of your keys (keysOf); `self`: this computer's key. A browser on a server is no computer (`within`).
+ */
+export function unmet(settings: KeysKnown, workspaces: KeysKnown, self: string, now = Date.now()): Unmet[] {
+  const cut = new Set([...settings.cut, ...workspaces.cut, self]);
+  const last = new Map(settings.keys.map((k) => [k.key, k.seen]));
+  return workspaces.keys.flatMap((k) => {
+    const { seen } = k;
+    const since = last.get(k.key) ?? null;
+    if (cut.has(k.key) || k.within || seen === null || since === null || seen - since < UNMET_MS || now - seen >= UNMET_MS) return [];
+    const back = settings.keys.some((x) => x.key !== k.key && !cut.has(x.key) && x.seen !== null && x.seen >= seen && x.names.some((n) => k.names.includes(n)));
+    return back ? [] : [{ name: k.names[0] ?? 'a device of yours', since }];
+  });
 }
 
 /** A workspace offered to a server device of yours that asked (0467): by name, and the computers of yours that hold it. */
@@ -384,6 +417,20 @@ export function offered(key: Keys, stored: Record<string, StoredWorkspace>, held
   return out.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
 }
 
+/** Your other computers a workspace has met in the last fortnight (1025), by name, as it knows your keys (keysOf); `self`: this one's. */
+export function metIn(workspace: KeysKnown, self: string, now = Date.now()): string[] {
+  return workspace.keys.filter((k) => k.key !== self && !workspace.cut.includes(k.key) && !k.within && k.seen !== null && now - k.seen < HOLDER_STALE_MS).flatMap((k) => k.names.slice(0, 1));
+}
+
+/** Where else a workspace held here is, as your settings list it (1025): your other computers that hold it, then its servers, by name, each once; null: not listed. */
+export function elsewhere(key: Keys, stored: Record<string, StoredWorkspace>, id: string, known: ComputersKnown): string[] | null {
+  const s = stored[id];
+  const entry = s && opened(key, id, s);
+  if (!entry) return null;
+  const servers = Array.isArray(entry.servers) ? entry.servers.map((x) => x.name).filter(isString) : [];
+  return [...new Set([...holdersOf(key, id, s, known).map((h) => h.name), ...servers])];
+}
+
 /** A workspace's entry in your store, where it opens, is not marked out and was not deleted. */
 export function entryOf(key: Keys, stored: Record<string, StoredWorkspace>, id: string): YourWorkspace | null {
   return opened(key, id, stored[id]);
@@ -557,6 +604,18 @@ export class YourWorkspaces {
     const backups = new Map<string, string[]>();
     for (const b of await this.backups(store)) backups.set(b.workspace, [...(backups.get(b.workspace) ?? []), shownBackup(b.url)]);
     return offered(key, stored, await this.o.heldIds(), backups, await this.known());
+  }
+
+  /** Where else each of these workspaces is (elsewhere), by its own id, those your settings list; null where that cannot be told here. */
+  async where(ids: Iterable<string>): Promise<Map<string, string[]> | null> {
+    const key = await this.key();
+    const stored = await this.o.store()?.workspaces();
+    const known = await this.known();
+    if (!key || !stored || !known) return null;
+    return new Map([...ids].flatMap((id) => {
+      const at = elsewhere(key, stored, id, known);
+      return at ? [[id, at] as const] : [];
+    }));
   }
 
   /** Those your store says were deleted (0545), by id: offered from nowhere else either (hub-yours.ts, foundOffered). */

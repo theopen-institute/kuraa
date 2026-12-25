@@ -1,0 +1,24 @@
+Kuraa-Release: v0.37.2
+
+**Reconnect…** now finishes, and a Khaani has favorites.
+
+## Reconnecting a device
+
+**If Reconnect… failed with "The other device did not finish"**, update the device that shows the words, then choose **Reconnect…** there again, under **Settings › You**. Type the words on another of your devices, under **Add a device…**. The words now stay on screen until they are answered (1035). Your settings may take a minute to catch up afterwards.
+
+This version syncs with 0.37.0 and 0.37.1.
+
+## New
+
+- **Favorites in a Khaani** (1033). Choose the star beside a document's title to put it first in its lists and on the dashboard. Favorites are the same for everyone in the project, and marking one doesn't change the document. They show on each device once it has this version.
+
+## Fixed
+
+- **Reconnect… works** (1035). The device showing the words cut the other one off just as it was answered, and the button was gone until Kuraa was opened again. Its words should also appear sooner.
+- **A workspace you claimed stays in your list as you claimed it** (1030), even when another of your devices still has it as it was before.
+- **A component updated between releases of Kuraa keeps its page** (1034). Its page could disappear until the next release.
+- **A device turned away by another stops trying again every few seconds** (1032), and the log of the one that turned it away says why.
+
+## Kuraa Notes
+
+- **A device turned away by another stops trying again every few seconds** (1032).

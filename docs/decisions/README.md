@@ -889,7 +889,6 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md) |
 | [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md) |
 | [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress; changed by [1026](1026-the-reports-of-25-december.md) |
-| [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress |
 | [1025](1025-settings-met-again-and-where-each-workspace-is.md) | Your settings met again by a device signed in again, and where each workspace is | done |
 
 ## Hosts, hubs and servers

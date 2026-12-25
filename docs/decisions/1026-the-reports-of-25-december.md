@@ -43,7 +43,8 @@ tried on an iPhone.
 ## What to know
 
 - The phone in report 4 had not had your settings since 21 December, which is why it had nowhere to send to though the
-  laptop had: it was removed that day and signed in again. That is a record of its own, being built apart from this one.
+  laptop had: it was removed that day and signed in again. That is
+  mended in [1025](1025-settings-met-again-and-where-each-workspace-is.md).
 
 ## Later
 

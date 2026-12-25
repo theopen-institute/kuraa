@@ -60,7 +60,10 @@ const records = computed(() => {
   if (!r) return null;
   const line = r.order ? S.kept.recordsLine(r.held, r.order.settled, r.order.records) : S.diskUse.recordCount(r.held);
   const began = r.checkpoints.first ? `${S.kept.orderBegan(at(r.checkpoints.first))} ${S.kept.checkpoints(r.checkpoints.count)}` : S.kept.noOrder;
-  return { line, began, kinds: r.kinds };
+  // Which device confirms the changes to who is in (1013): this one, another by its name, or none said.
+  const s = peers.value?.settling;
+  const confirmed = s?.writer === 'here' ? S.kept.confirmedHere : s?.writer === 'elsewhere' ? (s.writerName ? S.kept.confirmedOn(s.writerName) : S.kept.confirmedElsewhere) : '';
+  return { line, began, kinds: r.kinds, confirmed };
 });
 
 const people = computed(() => {
@@ -140,6 +143,7 @@ const split = (path: string) => {
             <template v-if="records">
               <span>{{ records.line }}</span>
               <span>{{ records.began }}</span>
+              <span v-if="records.confirmed" data-testid="kept-confirmed">{{ records.confirmed }}</span>
             </template>
             <span v-else>{{ S.kept.noSync }}</span>
           </dd>

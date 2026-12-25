@@ -51,6 +51,8 @@ export interface Settling {
   dispute?: boolean;
   /** The writer (1013): this device, another, or none yet; and whether this device is the owner's and not the writer (it goes on once the writer is signed out). */
   writer: 'here' | 'elsewhere' | 'none';
+  /** Where it is another device: its name, as that device says it (How it is kept says which device confirms the changes). */
+  writerName?: string;
   ownersOther: boolean;
   /** The writer is this device, and its owner has another device here that could be: the writing can be moved (endTerm). */
   canMove?: boolean;
@@ -103,7 +105,9 @@ export class Checkpointing {
     const here = !!key && read.writer === key && !read.open;
     const ownersOther = !here && !!key && (await this.ownersDevice(read, key));
     const canMove = here && (await this.another(read, key!));
-    return { ...settling, writer: here ? 'here' : read.writer && !read.open ? 'elsewhere' : 'none', ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(ownersOther && (!!read.writer || !read.waitingFor) && (await this.vacant(read)) ? { canTake: true } : {}), ...(await this.ctx.identity.begunSaid()) };
+    const elsewhere = !here && !!read.writer && !read.open;
+    const writerName = elsewhere ? (await this.ctx.identity.namesSigningWith(read.writer!))[0] : undefined;
+    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(ownersOther && (!!read.writer || !read.waitingFor) && (await this.vacant(read)) ? { canTake: true } : {}), ...(await this.ctx.identity.begunSaid()) };
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */

@@ -409,6 +409,10 @@ export const settingsStrings = {
     noOrder: 'No order settled yet. The owner’s devices haven’t opened it since this version.',
     orderBegan: message('The order began {when}.', 'when'),
     checkpoints: message('Settled in {count, plural, one {# checkpoint} other {# checkpoints}}.', 'count'),
+    /** 1013: which of the owner's devices confirms the changes to who is in, said on every device. */
+    confirmedHere: 'Changes to who is in are confirmed on this device.',
+    confirmedOn: message('Changes to who is in are confirmed on {device}.', 'device'),
+    confirmedElsewhere: 'Changes to who is in are confirmed on one of the owner’s devices.',
     byKind: 'Records by kind',
     kindRow: message('{held} here, {inOrder} settled, {week} in the last week', 'held', 'inOrder', 'week'),
     kinds: {

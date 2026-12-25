@@ -9,6 +9,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { createPerson, personFile, readPerson, youOf, type Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
+import { revokeKeyMessage } from '../src/peers/records.js';
 import { bootedAt } from '../src/processLock.js';
 import { readSignedSince, signer } from '../src/settingsSigned.js';
 import { YouKeeper } from '../src/youStore.js';
@@ -254,6 +255,42 @@ describe('your settings’ workspace (0205)', () => {
     await until(async () => (await laptop.read())?.color === '#8e4ec6', 30_000, 'the laptop to take the desktop’s change');
     await until(() => laptopTold > toldBefore, 10_000, 'the laptop to say your settings changed');
     expect((await laptop.read())?.editorsOff).toEqual(['text']);
+  });
+
+  // The owner's iPhone of 21 December: removed while it was off, its removal carrying the secret anew (0916), and signed
+  // in again. It held your settings already, so it took nothing of what it was handed, and looked for the others by the
+  // secret of before: turned away for four days, saying nothing.
+  it('meets your other computer again, removed while it was off and signed in again: the secret made anew since taken with the vouch (1025)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    await laptop.change({ color: '#30a46c', name: 'Ada' });
+    const phoneDir = join(temp('kuraa-you-phone-'), 'you');
+    const phone = computer(ada, 'phone', undefined, { dir: phoneDir });
+    await phone.start();
+    await phone.join(youOf(JSON.parse(JSON.stringify(await laptop.source())))!);
+    await until(async () => (await phone.read())?.name === 'Ada', 30_000, 'the phone to take the laptop’s settings');
+    const old = (await phone.host!.host.peers!.node.signingKeyNow()).publicKey.toString('hex');
+    const secretOf = async (k: YouKeeper) => (await k.host!.host.peers!.node.identity.workspace())!.secret;
+    const before = await secretOf(laptop);
+    await phone.close();
+
+    // Removed on the laptop: the phone's key revoked by Ada's identity, the secret made anew.
+    const node = laptop.host!.host.peers!.node;
+    await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart());
+    await node.membersChanged();
+    expect(await secretOf(laptop)).not.toBe(before);
+    await laptop.change({ color: '#0090ff' });
+
+    // Signed in again, with a key of its own anew (computer(), each time it opens): its store here is the same one.
+    const again = computer(ada, 'phone', undefined, { dir: phoneDir });
+    await again.start();
+    expect(await secretOf(again)).toBe(before);
+    await again.change({ editorsOff: ['text'] });
+    await again.join(youOf(JSON.parse(JSON.stringify(await laptop.source())))!);
+    expect(await secretOf(again)).toBe(await secretOf(laptop));
+    await until(async () => (await again.read())?.color === '#0090ff', 30_000, 'the phone to take what the laptop changed meanwhile');
+    await until(async () => (await laptop.read())?.editorsOff?.[0] === 'text', 30_000, 'the laptop to take what the phone changed');
   });
 
   it('stops taking them from your other computer as it closes, not looking on for the copy’s two minutes (0613 M7)', async () => {

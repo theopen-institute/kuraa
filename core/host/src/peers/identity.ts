@@ -471,6 +471,11 @@ export class Identity {
     return this.secret.handed(secret);
   }
 
+  /** Whether the secret held here is the one the last counted removal carries (workspaceSecret.ts); false where none carries one. */
+  secretCounts(): Promise<boolean> {
+    return this.secret.counts();
+  }
+
   /** The workspace's secret before the one it has now (0916), for the keys of the week the others may still be under; null where none. */
   secretBefore(): Promise<string | null> {
     return this.settings.secretBefore();

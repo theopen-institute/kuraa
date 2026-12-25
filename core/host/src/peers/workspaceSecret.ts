@@ -197,6 +197,14 @@ export class WorkspaceSecret {
     return true;
   }
 
+  /** Whether the secret held here is the last counted removal's, as the records say; false where none carries one. */
+  async counts(): Promise<boolean> {
+    const ws = await this.ctx.workspace();
+    if (!ws) return false;
+    const current = await this.current(await this.ctx.records(), ws.id, await this.ctx.pin());
+    return !!current && current.sealed.hash === secretHashOf(ws.secret);
+  }
+
   /**
    * Whether a secret a welcome hands a device joining is the workspace's (0916): the one the last counted removal
    * carries, as the records it brought say (its hash); where none carries one, from a server (0099), the one the link's

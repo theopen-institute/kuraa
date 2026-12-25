@@ -4,7 +4,7 @@
 // together as `S`.
 import { message, messages } from '@kuraa-writer/language-kit';
 import { syncTroubleWords } from '@kuraa-writer/core-routes';
-import { either, quote } from './wording.js';
+import { either, list, quote } from './wording.js';
 
 export const workspacesStrings = {
   /** Renaming the workspace for everyone in it (0061). */
@@ -226,6 +226,9 @@ export const workspacesStrings = {
     order: 'Workspace order and keys',
     about: 'The first nine in the menu open with ⌘1 to ⌘9 (Ctrl on Windows and Linux, ⌃⌘ in a browser on a Mac). An unticked workspace stays on this device, out of the menu. Your other devices follow.',
     intro: 'Drag to reorder. Untick to leave one out of the menu.',
+    /** Under a workspace's name (1025): where else it is, your other devices and its servers; or on none (others' devices may have it). */
+    alsoOn: (where: string[]) => `Also on ${list(where)}`,
+    onlyHere: 'Not on your other devices',
     drag: 'Drag to change where it is in the menu',
     up: message('Move {name} up', 'name'),
     down: message('Move {name} down', 'name'),

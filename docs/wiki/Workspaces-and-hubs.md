@@ -107,6 +107,11 @@ then *Opening…*. Chosen, it opens once ready. The notice at the foot of the wi
 [0562](../decisions/0562-a-workspace-not-ready-greyed-with-a-sync-icon.md)). A large workspace takes as long as it takes: its
 copy stops only once nothing has come for five minutes.
 
+**When your settings lose a device.** Your settings can stop syncing with a device while your workspaces go on, so
+workspaces made since are not listed. Settings › You then says when they last synced, with **Reconnect…**: type the
+words it shows on the device that has your identity key, under **Add a device…**
+([1025](../decisions/1025-settings-met-again-and-where-each-workspace-is.md)).
+
 As Kuraa starts, it opens the workspace you had on screen first, then the others together once its first screen is
 shown, a few seconds at most; what changed in their folders while Kuraa was not running is looked for after that too,
 one workspace at a time. The menu shows them as it shows any other, not as loading: they are on the device already. One
@@ -133,7 +138,8 @@ again; **Ask again…** there brings the list up to date
 ([0649](../decisions/0649-a-seat-keeps-your-workspaces-listed.md)).
 
 **Settings › You › Your workspaces** arranges the menu ([0484](../decisions/0484-your-name-chosen-where-you-export.md): one section with those on your other devices): drag a workspace to its place (or move it by its ↑
-and ↓). The first nine in the menu open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on
+and ↓). Under each name is where else the workspace is: your other devices and its servers, or *Not on your other
+devices* ([1025](../decisions/1025-settings-met-again-and-where-each-workspace-is.md)). The first nine in the menu open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on
 Windows and Linux; ⌃⌘ in a browser on a Mac; none in other browsers, whose tabs have those keys), in Settings too, which
 stays open on the workspace opened ([0552](../decisions/0552-another-workspace-from-settings.md)), and in Go to file,
 which closes as the workspace opens. Each row shows its

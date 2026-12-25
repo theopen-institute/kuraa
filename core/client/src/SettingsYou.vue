@@ -26,6 +26,7 @@ import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorDialog from './ThemeEditorDialog.vue';
 import WorkspaceKeysSetting from './WorkspaceKeysSetting.vue';
 import YourWorkspacesSetting from './YourWorkspacesSetting.vue';
+import { useYoursNow } from './yoursNow.js';
 import YourServersSetting from './YourServersSetting.vue';
 import ReportsSetting from './ReportsSetting.vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
@@ -33,7 +34,7 @@ import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
 import type { YouPlace } from './settingsWindow.js';
 
-defineProps<{
+const props = defineProps<{
   api: HostApi;
   /** The hub, for this device's name (0332), where the shell runs it. */
   hub?: HubApi;
@@ -61,6 +62,9 @@ const emit = defineEmits<{
   /** One of your workspaces on your other devices, to copy here (0376): the app asks, then copies it. */
   openYours: [w: YourWorkspace];
 }>();
+
+/** Where else your workspaces are (1025), as the hub has it with those not here: one answer for all that show it. */
+const { now: yours } = useYoursNow(() => props.hub ?? null);
 
 /** A subpanel of your keys open (Add a device…), or a server's own view (0647): the rest of You hidden meanwhile, not gone. */
 const keysSub = ref(false);
@@ -98,7 +102,7 @@ defineExpose({ pending });
     <!-- Your workspaces (0484): their order and keys (0394, 0463), and, beneath, those on your other devices and not here
          (0376): the one place they are offered (0880). -->
     <section v-show="!sub" class="settings-part">
-      <WorkspaceKeysSetting :here="here ?? null">
+      <WorkspaceKeysSetting :here="here ?? null" :where="yours?.where ?? null">
         <template v-if="hub && canAdd" #default>
           <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />
         </template>

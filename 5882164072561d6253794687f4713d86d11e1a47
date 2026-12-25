@@ -1,0 +1,39 @@
+Kuraa-Release: v0.37.0
+
+Who is in a workspace, and what each person may do, is now worked out from one record of changes that every device reads the same way, and documents can open as Markdown source.
+
+## Update every device
+
+**Devices on 0.36 and devices on this version can't sync with each other.** Update every device, Kuraa Notes too, to keep syncing. Servers update themselves within hours.
+
+After the update:
+
+- **Open each workspace you own on one of your devices.** That device brings the workspace's record of changes to the new form, and the others follow by themselves. Until it has, changes to who is in wait.
+- **Invite links made before the update and not used yet stop working.** Make them again.
+- **A workspace handed to a new owner with 0.35.1 or earlier** may show its earlier owner again. If it does, that person hands it on again.
+- **If you own a workspace on several devices** and the one you made it on is no longer in it, choose **Confirm changes on this device** under People on one of them.
+
+## New
+
+- **Documents open as formatted text or as Markdown source** (1019). **Open documents as**, in **Settings › Editor**, sets it for each format, everywhere, on this device or in one workspace. **Source** in a document's ⋯ menu (⌥⌘S) switches the document you are in. It takes the place of **Formatting as you type**: if you had turned that off, your documents now open as source, and what you type is no longer escaped in the file.
+- **One device of the owner's confirms changes to who is in** (1013, 1021). A change counts at once on every device that has it; the owner's device then fixes its order for everyone. **How it is kept**, in **Settings › Workspace**, says which device that is. **Confirm changes on another device…** there moves it off a device that is seldom open. If that device is lost, sign it out in **Settings › You**; with several devices left, choose **Confirm changes on this device** on one of them.
+- **Tidy the record of changes…** (1020), under **How it is kept**, begins a workspace's record again from how it stands now. Nothing changes for anyone, and no one joins again. The app does it by itself once the record has grown long.
+
+## Changed
+
+- **What someone does later no longer changes what counted before** (1012, 1013). Each change to who is in is judged once, by how things stood just before it. Moving or recovering your identity can no longer undo a handover you made earlier, or put anyone out.
+- **No limit on how many people a workspace or a server lets in** (1020). The limits on each person's changes are gone: a server stopped letting people in after 1,000, and a member's changes past their 1,000th counted for nothing.
+- **A workspace whose record of who is in is missing lets no one in and takes no work until it arrives** (1012). Before, it was read as a workspace anyone may change.
+- **A card opens wherever you click it** (1022), on the corkboard and in the outline, except where you are writing on it.
+- **Who can edit documents** in place of **Who can change things** (1022), in a folder's and a file's permissions.
+- **Links' button says what it saves**: **Save a file for Pandoc and Quarto**.
+
+## Fixed
+
+- **Recovering your identity on a new computer brings back the end-to-end encrypted work your lost device made** (1018). The workspace could arrive empty.
+- **A new device that could not reach your other one no longer starts settings of its own** (1018). It tries again until your settings arrive.
+- **Undoing a move puts a file or folder back in its place** (1022), not at the top of its folder, and undoes an arranging within a folder.
+- **Check for Updates… shows what it finds when an older update is already downloaded** (1022), and **Restart Now** then takes the newer one.
+- **A link granted by a device removed before it was used lets no one in** (1012).
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.36.4...v0.37.0

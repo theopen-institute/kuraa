@@ -128,7 +128,12 @@ describe('joining, and staying connected', () => {
     // Ada's device, back: his history has none of the workspace's, so none of it is brought in, and Health says which device.
     const a2 = await start(dirA);
     await until(async () => ((await apart(a2)) ?? []).length > 0, 30_000, 'Ada’s Health says bee is not in step');
-    expect(await apart(a2)).toEqual([{ name: 'bee', person: 'Bo', server: false, older: false, yours: false }]);
+    const bee = [{ name: 'bee', person: 'Bo', server: false, older: false, yours: false }];
+    expect(await apart(a2)).toEqual(bee);
+    // His sealed packs, behind what his device itself says, bring a commit of his from before, held here: not in step by that.
+    const bringing = (a2.host.peers as unknown as { sync: { bringBranch(branch: string, oid: string, from: { key: string; name: string; link: null; packs: true }, forwardOnly: boolean): Promise<boolean> } }).sync;
+    await bringing.bringBranch('main', head(dirA), { key: b.host.peers!.node.myKey, name: 'bee’s sealed packs', link: null, packs: true }, false);
+    expect(await apart(a2)).toEqual(bee);
     expect(existsSync(join(dirA, 'visit.md'))).toBe(false);
     // His device carries its work onto the workspace's once it may (its next sync, as Ada's work comes): in step again, and nothing said.
     delete sync.apart;

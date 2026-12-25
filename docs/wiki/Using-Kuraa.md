@@ -944,7 +944,8 @@ far down. What you copy, link or cite from there names the workspace it goes int
 the files (⇧⌘E), with a quiet bar above them, their name (a menu of the workspace's views, where a component adds one) and
 a magnifier at its right for Search (⇧⌘F); ‹ in the bar goes back from Search to the view it was opened over. Where
 the window is a phone's width, the sidebar is a drawer, opened from the button at the page's top left, level with ⋯, or
-drawn out from the window's left edge, where a short grip shows it is; it goes once something is opened from it, and
+drawn out by a finger moved to the right on the page ([1024](../decisions/1024-the-drawer-swiped-out-from-anywhere-on-the-page.md)); from the window's left edge, where a short grip shows it is, also while
+you type or over a wide table; it goes once something is opened from it, and
 stays open when another workspace is chosen in it
 ([0190](../decisions/0190-the-sidebar-without-its-strip.md), [0294](../decisions/0294-the-page-at-a-phones-width.md),
 [0994](../decisions/0994-the-drawers-button-at-the-pages-top.md)).

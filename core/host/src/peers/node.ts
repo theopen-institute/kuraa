@@ -72,6 +72,9 @@ export const STILL_ARRIVING = 'This copy of the workspace is still arriving. Try
 const SERVER_HELLO_MS = 15_000;
 const MAX_UNACCEPTED = 64;
 
+/** How long closing waits for one of its steps (1035): well over what each takes where it ends at all. */
+const CLOSE_STEP_MS = 40_000;
+
 export class PeerNode {
   readonly identity: Identity;
   /** Replaced when a joining node goes on as the workspace's device (becomeMember). */
@@ -1249,9 +1252,13 @@ export class PeerNode {
   private async closeNow(o: { quitting?: boolean; took?: (step: string, ms: number) => void }): Promise<void> {
     this.closing = true;
     this.quitting = !!o.quitting;
+    // Each waited for CLOSE_STEP_MS at most (1035): one that never ended kept a copy started again from ever syncing.
     const timed = async (step: string, under: Promise<unknown>): Promise<void> => {
       const since = Date.now();
-      await under;
+      let timer: NodeJS.Timeout | undefined;
+      const ended = await Promise.race([under.then(() => true), new Promise<false>((r) => (timer = setTimeout(() => r(false), CLOSE_STEP_MS)))]);
+      clearTimeout(timer);
+      if (!ended) this.o.log(`peers: closing: ${step} not done after ${CLOSE_STEP_MS / 1000} s, gone on without`);
       o.took?.(step, Date.now() - since);
     };
     this.membership.close();

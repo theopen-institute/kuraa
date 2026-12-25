@@ -6,7 +6,7 @@ changes: [0433, 0880, 0916]
 # 1025 · Your settings met again by a device signed in again, and where each workspace is
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1029](1029-a-workspaces-new-secret-from-your-list.md).
+> Changed by [1029](1029-a-workspaces-new-secret-from-your-list.md) and [1035](1035-reconnect-answered-before-syncing-starts-again.md).
 <!-- /made -->
 
 > Changes [0433](0433-your-devices-and-a-device-removed-comes-back.md) (what a device signed in again takes),

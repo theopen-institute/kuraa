@@ -22,6 +22,8 @@ export interface SyncTargetInfo {
 
 /** Where a pairing code comes from and is watched: for an invite link, or your identity. */
 export interface PairingSource {
+  /** One about to be asked for: made ready, so its words come sooner (0837). */
+  ahead?(): Promise<void>;
   start(): Promise<PairingOffer>;
   state(id: string): Promise<PairingState>;
   cancel(id: string): Promise<void>;

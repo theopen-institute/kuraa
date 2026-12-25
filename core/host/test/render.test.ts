@@ -371,6 +371,40 @@ describe('renders at once', () => {
     expect(asked.map((r) => r.comments)).toEqual([comments]);
   });
 
+  it('made for another device, stops once that no longer wants it, nothing of it kept; not while someone else wants it too (1000 A11)', async () => {
+    let begun = 0;
+    // One that goes on until it is stopped, and one that makes its file however late it is stopped.
+    const renders = setup((ctx, req) => new Promise<RenderResult>((r) => {
+      begun++;
+      ctx.signal.addEventListener('abort', () => void (req.format === 'html' ? Promise.resolve({ ok: false, message: 'Stopped.', log: '' }) : made(ctx)).then(r));
+    }));
+    const device = () => {
+      const stop = new AbortController();
+      return { stop: () => stop.abort(), render: (format: string) => renders.render('a.md', format, null, undefined, undefined, { mayRunCode: false, signal: stop.signal }) };
+    };
+    for (const [i, format] of ['html', 'docx'].entries()) {
+      const one = device();
+      const { done } = await one.render(format);
+      await until(() => begun === i + 1);
+      one.stop();
+      expect(await done).toMatchObject({ state: 'failed', message: 'The render was stopped.' });
+      expect(await renders.output('a.md', format)).toBeNull();
+      expect((await renders.info('a.md')).renders).toEqual([]);
+    }
+    // Waiting behind one under way, asked for by a device and a person here: made for the person.
+    const first = device();
+    const holding = await first.render('html');
+    await until(() => begun === 3);
+    const other = device();
+    const joined = await other.render('docx');
+    expect(await renders.render('a.md', 'docx', null)).toBe(joined);
+    other.stop();
+    first.stop();
+    await holding.done;
+    await until(() => begun === 4);
+    expect(joined.state.state).toBe('rendering');
+  });
+
   it('asked again once it has begun, render again after it: what was changed meanwhile is rendered', async () => {
     const read: string[] = [];
     let release!: () => void;

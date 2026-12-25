@@ -26,6 +26,7 @@ function setup(o: { keeps: boolean }) {
     open() {
       let state: string[] = [];
       const kept = new Map<string, string[]>();
+      let stop: () => void = () => undefined;
       const session: EngineSession = {
         ready: Promise.resolve('fake 1'),
         ended: new Promise(() => undefined),
@@ -38,11 +39,13 @@ function setup(o: { keeps: boolean }) {
             if (back) state = [...back];
           }
           if (req.code === 'fail') return { outputs: [{ type: 'error', text: 'failed' }], interrupted: false, ...(o.keeps ? { kept: [...kept.keys()] } : {}) };
+          // One that runs until it is interrupted.
+          if (req.code === 'wait') return new Promise((r) => (stop = () => r({ outputs: [{ type: 'text', text: 'so far' }], interrupted: true })));
           state.push(req.code);
           if (req.keep !== undefined) kept.set(req.keep, [...state]);
           return { outputs: [{ type: 'text', text: state.join(',') }], interrupted: false, ...(restored !== undefined ? { restored } : {}), ...(o.keeps ? { kept: [...kept.keys()] } : {}) };
         },
-        interrupt: () => undefined,
+        interrupt: () => stop(),
         stop: async () => undefined,
         ...(o.keeps ? { keeps: () => true } : {}),
       };
@@ -68,7 +71,7 @@ function setup(o: { keeps: boolean }) {
     return record;
   };
   const text = (r: RunRecord) => (r.outputs[0] as { text: string }).text;
-  return { runner, run, asked, text, at: () => runner.session('doc.Rmd').at };
+  return { runner, engine, run, asked, text, at: () => runner.session('doc.Rmd').at };
 }
 
 describe('the state a session holds (0842)', () => {
@@ -105,6 +108,35 @@ describe('the state a session holds (0842)', () => {
     await t.run(1);
     await t.run(2, { partial: true });
     expect(t.at()).toBe(key(1));
+  });
+});
+
+describe('a run its asker no longer wants (1000 A11)', () => {
+  it('is stopped alone, waiting or running, what it made thrown away: the chunk keeps the output it had', async () => {
+    const t = setup({ keeps: false });
+    const by = { name: 'Bo', email: '', color: '#000' };
+    const queue = (n: number, code: string, id?: string) => t.runner.run('doc.Rmd', { engine: t.engine, code, header: 'fake', chunk: { label: null, index: n - 1, codeHash: `c${n}` }, by, ...(id ? { id } : {}) });
+    const told: string[] = [];
+    await t.run(1);
+    t.runner.onRun((r) => told.push(`${r.id} ${r.state}`));
+    const running = queue(1, 'wait', 'mj1x2k-a1b2c3');
+    const waiting = queue(2, 'c2', 'mj1x2k-a1b2c4');
+    const mine = queue(3, 'c3');
+    for (let i = 0; i < 300 && !t.asked.some((r) => r.code === 'wait'); i++) await new Promise((r) => setTimeout(r, 10));
+    t.runner.dropRun('doc.Rmd', waiting.id);
+    expect(waiting.state).toBe('cancelled');
+    expect(running.state).toBe('running');
+    t.runner.dropRun('doc.Rmd', running.id);
+    // The run beside them, of someone here, goes on.
+    for (let i = 0; i < 300 && mine.state !== 'done'; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(mine.state).toBe('done');
+    expect(running).toMatchObject({ state: 'cancelled', outputs: [] });
+    expect(told).toContain(`${running.id} cancelled`);
+    expect(t.asked.map((r) => r.code)).toEqual(['c1', 'wait', 'c3']);
+    await expect.poll(async () => (await t.runner.outputs('doc.Rmd')).map((r) => [r.chunk.index, t.text(r)])).toEqual([[0, 'c1'], [2, 'c1,c3']]);
+    // Ended: nothing to stop.
+    t.runner.dropRun('doc.Rmd', mine.id);
+    expect(mine.state).toBe('done');
   });
 });
 

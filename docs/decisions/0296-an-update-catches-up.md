@@ -5,6 +5,10 @@ changes: [0051, 0127, 0145, 0262]
 ---
 # 0296 · An update catches up, and shows every release's notes
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1022](1022-a-testers-reports-of-23-december.md).
+<!-- /made -->
+
 Changes [0051](0051-the-app-updates-itself.md), [0127](0127-a-tauri-shell.md) and [0145](0145-code-only-updates.md)
 (when the app looks for updates), and [0262](0262-release-notes-shown-in-the-app.md) (the notes it shows).
 

@@ -8,7 +8,7 @@
 // taken; a laptop asleep, or a phone's app put away, would lose it on waking. And it takes a stale one away and makes
 // its own in two steps, so two taking over at once can each take the other's away (the race takeLock closes).
 import { readFileSync } from 'node:fs';
-import { link, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { link, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { uptime } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
@@ -167,7 +167,29 @@ export async function holdShared(file: string, refused: (heldBy: number) => Erro
 export async function holdFolder(gitDir: string): Promise<() => Promise<void>> {
   if (process.env.KURAA_SHARE_FOLDERS === '1') return async () => undefined;
   await mkdir(join(gitDir, 'kuraa'), { recursive: true });
-  return holdShared(join(gitDir, 'kuraa', 'host.lock'), (pid) => new Error(`This workspace is open in another Kuraa on this computer (process ${pid}). Close it there, then open it here.`));
+  const letGo = await holdShared(join(gitDir, 'kuraa', 'host.lock'), (pid) => new Error(`This workspace is open in another Kuraa on this computer (process ${pid}). Close it there, then open it here.`));
+  await clearRefLocks(gitDir);
+  return letGo;
+}
+
+/** A lock of git's older than this was left by one that stopped: git holds a ref's lock for a moment only. */
+const REF_LOCK_STALE_MS = 10_000;
+
+/**
+ * Git's locks on HEAD and the branches, left by a Kuraa killed in the middle of a commit, taken away as the folder is
+ * held (the audit of 24 December): git never clears them, and every commit after failed for good ("failed to lock
+ * file"), in your settings' store too. Only those of a while ago: a git outside the app may be writing now.
+ */
+export async function clearRefLocks(gitDir: string): Promise<void> {
+  const heads = join(gitDir, 'refs', 'heads');
+  // eslint-disable-next-line kuraa/read-not-absent -- no branches yet: nothing locked
+  const names = await readdir(heads).catch(() => [] as string[]);
+  const locks = [join(gitDir, 'HEAD.lock'), join(gitDir, 'packed-refs.lock'), ...names.filter((n) => n.endsWith('.lock')).map((n) => join(heads, n))];
+  for (const file of locks) {
+    // eslint-disable-next-line kuraa/read-not-absent -- most often none is there
+    const at = await stat(file).catch(() => null);
+    if (at?.isFile() && Date.now() - at.mtimeMs > REF_LOCK_STALE_MS) await rm(file, { force: true });
+  }
 }
 
 /**

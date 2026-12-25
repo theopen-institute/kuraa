@@ -4,19 +4,21 @@ import crypto from 'hypercore-crypto';
 import { hashedPath, pathsAbove, permissionPaths, type Role } from '../src/peers/policy.js';
 import { makeOp, readOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate, joinOp, newSpace } from './policyOf.js';
+import { evaluate, handoverOp, joinOp, newSpace } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 
-/** People: each a signing key, and the identity it is (as vouches would say). */
+/** People: each a signing key, the identity it is (as vouches would say), and that identity's own key (0979). */
 const person = () => {
   const key = crypto.keyPair();
-  return { key, id: crypto.keyPair().publicKey.toString('hex') };
+  return { key, id: crypto.keyPair().publicKey.toString('hex'), identity: crypto.keyPair() };
 };
 const [ada, bo, cy, dee] = [person(), person(), person(), person()];
 const people = [ada, bo, cy, dee];
 const personOf = (k: string) => people.find((p) => p.key.publicKey.toString('hex') === k)?.id ?? null;
+const identityKey = (who: string, k: string) => people.find((p) => p.id === who)?.identity.publicKey.toString('hex') === k;
+type Person = (typeof people)[number];
 
 /**
  * A history being made: each operation after all before it. Its genesis (the first added) is what it is pinned to and
@@ -25,7 +27,7 @@ const personOf = (k: string) => people.find((p) => p.key.publicKey.toString('hex
 function history(pin = true) {
   const entries: PolicyEntry[] = [];
   let pinned: string | null = null;
-  const ctx = () => ({ workspace: WS, pin: pin ? pinned : null, personOf });
+  const ctx = () => ({ workspace: WS, pin: pin ? pinned : null, personOf, identityKey });
   const now = () => evaluate(entries, ctx());
   const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
     const e = makeOp(WS, op, parents, by.key);
@@ -33,7 +35,9 @@ function history(pin = true) {
     if (op.t === 'genesis' && !pinned) pinned = e.id;
     return e;
   };
-  return { entries, ctx, now, add };
+  /** A handover by its giver's identity's own act (0979): the `n`th of the workspace's, made with `by`'s signing key. */
+  const handover = (by: Person, to: Person, n = 1): PolicyOp => handoverOp(WS, pinned ?? '', by.identity, by.key.publicKey.toString('hex'), to.id, n);
+  return { entries, ctx, now, add, handover };
 }
 
 const grant = (who: { id: string }, role: Role, group = 'workspace'): PolicyOp => ({ t: 'grant', group, who: who.id, role });
@@ -58,7 +62,7 @@ describe('a workspace’s policy', () => {
     h.add(grant(bo, 'admin'), ada);
     h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada);
     expect(h.now().role(ada.id)).toBe('admin');
-    h.add({ t: 'owner', who: bo.id }, ada);
+    h.add(h.handover(ada, bo), ada);
     expect(h.now().owner).toBe(bo.id);
     h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada);
     expect(h.now().role(ada.id)).toBeNull();
@@ -212,9 +216,9 @@ describe('a workspace’s policy', () => {
     const h = history();
     const g = h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     // Many made at the same time, all after the genesis alone; then one after all of them, and some after that.
-    const side = Array.from({ length: 60 }, (_, i) => h.add({ t: 'rule', path: `d${i}/`, by: ['admins'] }, ada, [g.id]));
+    const side = Array.from({ length: 60 }, (_, i) => h.add({ t: 'perm', path: `d${i}/`, write: ['admins'] }, ada, [g.id]));
     const join = h.add({ t: 'perm', path: 'x/', write: ['admins'] }, ada, side.map((e) => e.id));
-    const after = Array.from({ length: 20 }, (_, i) => h.add({ t: 'rule', path: `e${i}/`, by: ['admins'] }, ada, [join.id]));
+    const after = Array.from({ length: 20 }, (_, i) => h.add({ t: 'perm', path: `e${i}/`, write: ['admins'] }, ada, [join.id]));
     const want = [g, ...[...side].sort((a, b) => (a.id < b.id ? -1 : 1)), join, ...[...after].sort((a, b) => (a.id < b.id ? -1 : 1))].map((e) => e.id);
     let seed = 7;
     const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
@@ -234,7 +238,7 @@ describe('a workspace’s policy', () => {
     expect(readOp({ t: 'verifier', key: 'ab'.repeat(32), url: 'https://verify.example.org' })).toBeNull();
     expect(readOp({ t: 'witness', who: bo.id, on: true })).toBeNull();
     expect(readOp({ t: 'grant', group: 'workspace', who: 'email:bo@uni.edu', role: 'member' })).toBeNull();
-    expect(readOp({ t: 'rule', path: '', by: ['email:bo@uni.edu'] })).toBeNull();
+    expect(readOp({ t: 'perm', path: '', write: ['email:bo@uni.edu'] })).toBeNull();
     const join = { t: 'join', group: 'workspace', role: 'member', link: '0123456789abcdef', once: true, granter: ada.id, grant: 'ab'.repeat(64) };
     expect(readOp(join)).toBeNull();
     expect(readOp({ ...join, expires: 0, issuer: bo.id })).toEqual({ ...join, expires: 0, issuer: bo.id });
@@ -249,11 +253,11 @@ describe('a workspace’s policy', () => {
     expect(h.now().mayWrite(bo.id, 'notes.md')).toBe(true);
     expect(h.now().mayWrite(null, 'notes.md')).toBe(true);
     // A member may not make rules; an admin may.
-    h.add({ t: 'rule', path: '', by: ['admins'] }, bo);
+    h.add({ t: 'perm', path: '', write: ['admins'] }, bo);
     expect(h.now().rules.size).toBe(0);
-    h.add({ t: 'rule', path: '', by: ['admins'] }, ada);
-    h.add({ t: 'rule', path: 'chapters/', by: ['group:editors'] }, ada);
-    h.add({ t: 'rule', path: 'chapters/bo.md', by: [bo.id] }, ada);
+    h.add({ t: 'perm', path: '', write: ['admins'] }, ada);
+    h.add({ t: 'perm', path: 'chapters/', write: ['group:editors'] }, ada);
+    h.add({ t: 'perm', path: 'chapters/bo.md', write: [bo.id] }, ada);
     const p = h.now();
     expect(p.mayWrite(ada.id, 'notes.md')).toBe(true);
     expect(p.mayWrite(bo.id, 'notes.md')).toBe(false);
@@ -265,7 +269,7 @@ describe('a workspace’s policy', () => {
     expect(p.mayWrite(cy.id, 'chapters/bo.md')).toBe(false);
     expect(p.ruleFor('chapters/sub/x.md')).toMatchObject({ path: 'chapters/', by: ['group:editors'] });
     // A rule naming no one is taken away.
-    h.add({ t: 'rule', path: 'chapters/', by: [] }, ada);
+    h.add({ t: 'perm', path: 'chapters/' }, ada);
     expect(h.now().ruleFor('chapters/one.md')).toMatchObject({ path: '', by: ['admins'] });
   });
 
@@ -284,7 +288,7 @@ describe('a workspace’s policy', () => {
     const inOrder = (h: ReturnType<typeof history>, order: PolicyEntry[]) => evaluateInOrder([...linearOrder(h.entries.filter((e) => !order.includes(e))), ...order], h.ctx());
     /** Two made at the same time, as a device with no base puts them: the lower ID first. */
     const noBase = (a: PolicyEntry, b: PolicyEntry) => (a.id < b.id ? [a, b] : [b, a]);
-    const refused = (refusal: string, ...lost: PolicyEntry[]) => lost.map((e) => ({ lost: e.id, won: null, why: 'refused', refused: refusal })).sort((x, y) => (x.lost < y.lost ? -1 : 1));
+    const refused = (refusal: string, ...lost: PolicyEntry[]) => lost.map((e) => ({ lost: e.id, refused: refusal })).sort((x, y) => (x.lost < y.lost ? -1 : 1));
 
     it('are put in one order with no base, the lower ID first, whatever order they came in', () => {
       const { h, base } = start();
@@ -302,7 +306,7 @@ describe('a workspace’s policy', () => {
       const out = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, ada, base);
       // Bo, at the same time, makes Dee a member and a rule.
       const letIn = h.add(grant(dee, 'member'), bo, base);
-      const rule = h.add({ t: 'rule', path: '', by: [bo.id] }, bo, base);
+      const rule = h.add({ t: 'perm', path: '', write: [bo.id] }, bo, base);
       const p = inOrder(h, [out, letIn, rule]);
       expect(p.role(bo.id)).toBeNull();
       expect(p.role(dee.id)).toBeNull();
@@ -352,8 +356,8 @@ describe('a workspace’s policy', () => {
       const { h, base } = start();
       h.add(grant(dee, 'member'), ada, base);
       const after = h.now().heads;
-      const a = h.add({ t: 'owner', who: bo.id }, ada, after);
-      const b = h.add({ t: 'owner', who: dee.id }, ada, after);
+      const a = h.add(h.handover(ada, bo), ada, after);
+      const b = h.add(h.handover(ada, dee), ada, after);
       const [first, second] = noBase(a, b);
       const p = h.now();
       expect(p.owner).toBe(first!.op.t === 'owner' ? first!.op.who : null);
@@ -363,8 +367,8 @@ describe('a workspace’s policy', () => {
 
     it('rules made at the same time: the later in the order says, none narrowed', () => {
       const { h, base } = start();
-      const wide = h.add({ t: 'rule', path: 'notes/', by: [bo.id, cy.id].sort() }, ada, base);
-      const narrow = h.add({ t: 'rule', path: 'notes/', by: [cy.id] }, bo, base);
+      const wide = h.add({ t: 'perm', path: 'notes/', write: [bo.id, cy.id].sort() }, ada, base);
+      const narrow = h.add({ t: 'perm', path: 'notes/', write: [cy.id] }, bo, base);
       expect(inOrder(h, [wide, narrow]).ruleFor('notes/a.md')?.by).toEqual([cy.id]);
       expect(inOrder(h, [narrow, wide]).ruleFor('notes/a.md')?.by).toEqual([bo.id, cy.id].sort());
       expect(inOrder(h, [narrow, wide]).clashes).toEqual([]);
@@ -378,8 +382,8 @@ describe('a workspace’s policy', () => {
       expect(h.now().readFor('secret/x.md')?.audience).toEqual(last!.op.t === 'perm' ? last!.op.read : null);
       // A rule taken away at the same time as one is made: likewise, the later.
       const then = h.now().heads;
-      const gone = h.add({ t: 'rule', path: 'notes/', by: [] }, ada, then);
-      const made = h.add({ t: 'rule', path: 'notes/', by: [bo.id] }, bo, then);
+      const gone = h.add({ t: 'perm', path: 'notes/' }, ada, then);
+      const made = h.add({ t: 'perm', path: 'notes/', write: [bo.id] }, bo, then);
       expect(inOrder(h, [made, gone]).ruleFor('notes/a.md')).toBeNull();
       expect(inOrder(h, [gone, made]).ruleFor('notes/a.md')?.by).toEqual([bo.id]);
       expect(evaluate([...h.entries].reverse(), h.ctx()).perms).toEqual(h.now().perms);
@@ -396,7 +400,7 @@ describe('a workspace’s policy', () => {
 
     it('giving someone the owner’s role as they leave: one owner, an admin, whichever comes first', () => {
       const { h, base } = start();
-      const give = h.add({ t: 'owner', who: bo.id }, ada, base);
+      const give = h.add(h.handover(ada, bo), ada, base);
       const leave = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
       // Given first: Bo is the owner, who does not leave (he hands the role on first).
       const p = inOrder(h, [give, leave]);
@@ -431,7 +435,7 @@ describe('a workspace’s policy', () => {
 
     it('the owner leaving after a handover its taker left at the same time as: one owner, an admin, in any order', () => {
       const { h, base } = start();
-      const handover = h.add({ t: 'owner', who: bo.id }, ada, base);
+      const handover = h.add(h.handover(ada, bo), ada, base);
       const boLeaves = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
       const adaLeaves = h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada, [handover.id]);
       // Bo gone first: the handover is refused (he is out), so Ada is still the owner, who does not leave.
@@ -494,8 +498,8 @@ describe('a workspace’s policy', () => {
     expect(p.readFor('plans/sub/new.md')?.path).toBe('plans/');
     expect(p.readFor('plans/')?.path).toBe('plans/');
     expect(p.readFor('notes.md')).toBeNull();
-    // A rule made as before is the same as a perm's write, keeping what the perm says of reading.
-    h.add({ t: 'rule', path: 'plans/', by: [cy.id] }, ada);
+    // A permission says instead of what was: its writers, and its readers again.
+    h.add({ t: 'perm', path: 'plans/', write: [cy.id], read: [ada.id, bo.id] }, ada);
     expect(h.now().permAt('plans/')?.perm).toEqual({ write: [cy.id], read: [ada.id, bo.id] });
     h.add({ t: 'perm', path: 'plans/' }, ada);
     expect(h.now().permAt('plans/')).toBeNull();
@@ -537,7 +541,7 @@ describe('a workspace’s policy', () => {
     h.add({ t: 'revoke', group: 'workspace', who: dee.id }, bo);
     expect(h.now().role(dee.id)).toBeNull();
     // Nor give the owner's role, which is not his.
-    h.add({ t: 'owner', who: bo.id }, bo);
+    h.add(h.handover(bo, bo), bo);
     expect(h.now().owner).toBe(ada.id);
     // Ada makes Cy an admin, and Bo a member.
     h.add(grant(cy, 'admin'), ada);
@@ -545,7 +549,7 @@ describe('a workspace’s policy', () => {
     expect(h.now().role(cy.id)).toBe('admin');
     expect(h.now().role(bo.id)).toBe('member');
     // She gives the role to Bo (a member): he is the owner and an admin; she stays an admin.
-    h.add({ t: 'owner', who: bo.id }, ada);
+    h.add(h.handover(ada, bo), ada);
     const p = h.now();
     expect(p.owner).toBe(bo.id);
     expect(p.role(bo.id)).toBe('admin');

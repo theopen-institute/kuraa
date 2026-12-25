@@ -48,6 +48,7 @@ const { busy, error, act } = useAction(load);
 
 /** Add a server… open (0507): your servers, and an invite link for any other. */
 const addingServer = ref(false);
+/** Go back to an earlier point… (1020) is open. */
 /** Your servers handed the workspace there, said to be joining until they are in it. */
 const handed = ref<YourServer[]>([]);
 const joining = (i: Info) => handed.value.filter((s) => !i.people?.servers?.some((x) => x.key === s.key));
@@ -97,7 +98,8 @@ const UNSETTLED_MS = 60 * 60_000;
 /** Since when, as words, changes to who is in have not settled, once that is long. */
 const unsettled = (i: Info) => {
   const s = i.removed ? null : i.settling;
-  if (!s || s.unmovedSince === null || Date.now() - s.unmovedSince < UNSETTLED_MS) return null;
+  // Said at once where it waits for this person to choose which of their devices confirms the changes.
+  if (!s || s.unmovedSince === null || (!s.canTake && Date.now() - s.unmovedSince < UNSETTLED_MS)) return null;
   return time(new Date(s.unmovedSince).toISOString());
 };
 
@@ -160,7 +162,8 @@ const noContact = (i: Info) =>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->
     <p v-for="h in info.writesHeld ?? []" :key="`${h.settings ? 's' : 'r'}:${h.kind}`" class="menu-facts warn" role="status" data-testid="writes-held">{{ S.devices.writesHeld(h.made, S.devices.writesHeldWhat(h.kind, !!h.settings)) }}</p>
-    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.lacksHandover ? S.devices.unsettledHandover(unsettled(info)!) : info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
+    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : info.settling?.canTake ? S.devices.unsettledChoose : info.settling?.ownersOther ? S.devices.unsettledYours(unsettled(info)!) : info.settling?.notBegun ? S.devices.unsettledNotBegun : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
+    <p v-if="!info.removed && info.settling?.disagrees" class="menu-facts warn" role="status" data-testid="disagrees">{{ S.devices.disagrees }}</p>
     <p v-if="!info.removed && networkSaid(info)" class="menu-facts warn" data-testid="this-network">{{ networkSaid(info) }}</p>
 
     <!-- Claims of ownership (0753): each a new beginning someone made, which you join by their link or not. -->
@@ -216,6 +219,9 @@ const noContact = (i: Info) =>
       <button v-if="isAdmin(info)" type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button>
       <button v-if="!hasServers(info) && addsServers(info)" type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
       <button v-if="!info.people?.founded" type="button" :disabled="busy" data-testid="rename-device" @click="rename(info.device.name)">{{ S.devices.rename }}</button>
+      <!-- The owner's device, where none of theirs confirms the changes to who is in (1013, 1021): taken up here. Moving
+           it off the device that does, and tidying the record, are How it is kept's (WorkspaceKept; the owner, 25 December). -->
+      <button v-if="info.settling?.canTake" type="button" :disabled="busy" data-testid="order-here" @click="act(() => api.orderHere(true))">{{ S.devices.orderHere }}</button>
     </div>
 
     <FormerServers v-if="!hasServers(info) && info.people?.formerServers?.length && managesServers(info)" :formers="info.people.formerServers" :busy="busy" @block="blockFormer" />

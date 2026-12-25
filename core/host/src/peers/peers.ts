@@ -261,6 +261,8 @@ export interface PeerRooms {
   disconnected(link: PeerLink): void;
   /** Where another device's spaces are, or this one's, moved (1000 A17: which devices have a file's move into a space). */
   spacesMoved?(): void;
+  /** Who may change what, as this device knows it, may have changed (1000 R1). */
+  rulesMoved?(): void;
   message(link: PeerLink, raw: { type: 'room'; [k: string]: unknown }): void;
   /** The devices in a session of this path now. */
   devicesWith(path: string): PeerLink[];
@@ -377,6 +379,7 @@ export class Peers {
     // Records came (the policy work waits for may be among them): what waits is tried again now.
     members: () => {
       this.sync.retryNow();
+      this.rooms?.rulesMoved?.();
       this.statusChanged();
       // What the change brings about here (0919, reacting.ts): places given back or by links, a lost key's links closed,
       // stale links unlinked; each once per change.
@@ -787,7 +790,17 @@ export class Peers {
    * everything here is held elsewhere too, as far as this device last heard.
    */
   async onlyHere(): Promise<string[]> {
-    return onlyHere(this.host.git, await this.node.heads());
+    return onlyHere(this.host.git, await this.node.heads(), this.workspaceLinks().map((l) => l.spaces ?? {}));
+  }
+
+  /** Which of the owner's devices confirms the changes to who is in (1013): no longer this one, or this one again (node.ts, orderHere). */
+  orderHere(here: boolean): Promise<boolean> {
+    return this.node.orderHere(here);
+  }
+
+  /** The log begun again by hand (1020; node.ts). */
+  beginAgain(): Promise<string> {
+    return this.node.beginAgain();
   }
 
   /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */
@@ -1292,7 +1305,6 @@ export class Peers {
    */
   async close(judging?: Promise<unknown>, o: { quitting?: boolean; took?: (step: string, ms: number) => void } = {}): Promise<void> {
     this.closed = true;
-    this.members.reacting.close();
     this.yours.close();
     clearTimeout(this.announceTimer);
     this.holdingClock.stop();

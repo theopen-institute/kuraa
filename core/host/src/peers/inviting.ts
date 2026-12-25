@@ -35,14 +35,15 @@ const LINKS_EACH = 8;
  */
 const MAX_SPENT_LINK_TOPICS = 8;
 const SPENT_LINK_MS = 7 * 24 * 3_600_000;
-/** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
-export const GRACE_MS = 3600_000;
 
 /**
  * What a device in the workspace says to one joining by a link it may not let it in by (0711): only a device of someone
  * who could have made the link does. Not a refusal of the link: the joining device waits for such a device (join.ts).
  */
 export const NOT_MINE_TO_LET_IN = 'only a device of someone who may invite people lets people in by a link';
+
+/** Why no device lets anyone in while the policy it is pinned to is not here (1012: Policy.awaits). */
+const POLICY_AWAITED = 'it is still waiting for the workspace’s policy: try again in a moment';
 
 /**
  * What a server says to one joining by a link for anyone (0112): it lets people in only by a link for one person. Not a
@@ -66,8 +67,6 @@ export interface InvitingContext {
   deviceKey(): Promise<SecretPair>;
   deviceName(): Promise<string>;
   pin(): Promise<string | null>;
-  /** The latest handover this device followed (0942), which a link names; null: none. */
-  handover(): Promise<string | null>;
   policy(list?: MemberRecord[]): Promise<Policy>;
   records(): Promise<MemberRecord[]>;
   who(list: MemberRecord[]): Promise<Who>;
@@ -75,7 +74,7 @@ export interface InvitingContext {
   revokedLinks(): Promise<string[]>;
   /** Keys revoked as lost or dropped (Identity.cutKeys): what they signed after their cutoff counts for nothing. */
   cutKeys(): Promise<Map<string, unknown>>;
-  makePolicy(op: PolicyOp, key: KeyPair): Promise<string>;
+  makePolicy(op: PolicyOp, key: KeyPair, o?: { named?: boolean }): Promise<string>;
   decide(kind: RecordKind, subject: string, extra?: { name?: string; topic?: string; expires?: number }): Promise<MemberRecord>;
   /** Said where a workspace with no genesis pinned is asked to change its policy (identity.ts). */
   readonly noPolicy: string;
@@ -169,15 +168,13 @@ export class Inviting {
     const tip = (await this.ctx.git.commitAt('HEAD')) ?? undefined;
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
-    // The latest handover this device followed (0942), where the workspace has a policy: the device joining keeps it.
-    const followed = (granted ? await this.ctx.handover() : null) ?? undefined;
-    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, followed));
+    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom));
     await makeFolderIn(this.ctx.stateDir);
     await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}), ...(handover ? { handover } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     // How it is read, said before anyone joins (0073, step 5).
     const reading = policy.founded && policy.sealed ? (policy.ownerReads ? 'owner' as const : 'readers' as const) : undefined;
-    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}), ...(followed ? { handover: followed } : {}) });
+    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}) });
   }
 
   /**
@@ -188,6 +185,7 @@ export class Inviting {
    */
   async refuseGrant(l: InviteLink): Promise<string | null> {
     const policy = await this.ctx.policy();
+    if (policy.awaits) return POLICY_AWAITED;
     if (!policy.founded) return null;
     const g = l.grant;
     if (!g || !g.linkKey) return 'the link was made by an older kuraa: ask for a new one';
@@ -197,8 +195,8 @@ export class Inviting {
     if (!signed(boundGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key, g.linkKey, g.role === 'server' ? 'all' : ''))) return 'the link is not signed by the person it names';
     // Unlinked in the policy (revoked by an admin, wherever): it lets no one in.
     if (policy.unlinks(l.id, g.group)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
-    // Made on a computer removed since (0702, H7, M12): its links close with it.
-    if (policy.out.keys.has(g.granter) || policy.out.keys.has(l.issuer.key)) return 'the computer the link was made on was removed';
+    // Made on a computer removed since (0702, H7, M12): its links close with it (its maker's device out: checkLink).
+    if (policy.out.keys.has(g.granter)) return 'the computer the link was made on was removed';
     const who = (await this.ctx.who(await this.ctx.records())).personOf.get(g.granter)?.key ?? null;
     if (!policy.isAdmin(who, g.group)) return 'the person who made the link may no longer invite people';
     // A link for a server (0099): the owner's, for one.
@@ -215,6 +213,7 @@ export class Inviting {
   async refuseLetIn(l: InviteLink, signer: string): Promise<string | null> {
     const records = await this.ctx.records();
     const policy = await this.ctx.policy(records);
+    if (policy.awaits) return POLICY_AWAITED;
     if (!policy.founded) return null;
     const g = l.grant;
     if (!g) return null;
@@ -240,7 +239,7 @@ export class Inviting {
       t: 'join', group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key,
       ...(g.linkKey && proof ? { linkKey: g.linkKey, linkProof: proof } : {}),
       ...(g.linkKey && g.role === 'server' ? { reads: 'all' as const } : {}),
-    }, key);
+    }, key, g.role === 'server' ? {} : { named: true });
   }
 
   /**
@@ -273,30 +272,22 @@ export class Inviting {
   }
 
   /**
-   * Unlink in the policy what no longer lets anyone in but its join could still
-   * count by: links this device revoked on record, links it made that have
-   * expired, and (0112) any link for anyone that the joins by it say has expired,
-   * whoever made it. A link's expiry is checked only by the clock of the device
-   * letting someone in (admit), and every join by a link carries its grant, so
-   * anyone in the workspace could let someone in by an old one: unlinked, its
-   * grant lets no one in, whoever holds it. Only an admin's device may (unlink). And (0670) a link for anyone revoked on
-   * record, by any device in, that a key now cut (lost, stolen) joined by: its person revokes it as they remove the lost
-   * device (0659), but only an admin may unlink it, and they need not be one; an admin's device does, seeing it.
+   * Unlink in the policy what no longer lets anyone in but its join could still count by: links this device revoked
+   * on record. Only an admin's device may (unlink). And (0670) a link for anyone revoked on record, by any device in,
+   * that a key now cut (lost, stolen) joined by: its person revokes it as they remove the lost device (0659), but only
+   * an admin may unlink it, and they need not be one; an admin's device does, seeing it.
+   *
+   * Not a link that has expired (0112 did, its maker's device and any that held a join by one for anyone; the audit of
+   * 24 December): the unlink, made by a device that had been asleep and settled by it at once, fell before the join
+   * of someone another device had let in in time, who was then out. A link's expiry is checked by the device letting
+   * someone in (admit), and only one who could make the link anew lets anyone in by it (0711).
    */
-  async unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
+  async unlinkStale(key: KeyPair): Promise<void> {
     const policy = await this.ctx.policy();
     if (!(await this.ctx.workspace()) || !(await this.ctx.pin()) || !policy.founded) return;
     const records = await this.ctx.records();
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
-    const used = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject));
     const stale = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name !== 'used' && r.by === self).map((r) => r.subject));
-    // An hour's grace (0121): an expired link unlinked at once could beat the join of someone let in just before it expired.
-    const expired = (at: number | undefined) => !!at && at + GRACE_MS <= now;
-    for (const l of await this.links()) if (expired(l.expires) && !used.has(l.id)) stale.add(l.id);
-    for (const r of records) {
-      const op = r.kind === 'policy' ? r.op : undefined;
-      if (op?.t === 'join' && !op.once && op.role !== 'server' && expired(op.expires)) stale.add(op.link);
-    }
     const revoked = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name !== 'used').map((r) => r.subject));
     const cut = revoked.size ? await this.ctx.cutKeys() : new Map<string, unknown>();
     for (const r of records) {
@@ -318,11 +309,16 @@ export class Inviting {
 
   /**
    * Whether a device has said in the policy that it let the holder of `signer` in by the link (admit): a join by it
-   * counts only after one (0711). Read where a device in already joins by a link (0883, hearing.ts): let in by it
+   * counts only after one (0711), and uses it up. Read where a device in already joins by a link (0883, hearing.ts): let in by it
    * before (a server's join tried again, 0099), nothing is said again.
    */
   async letInBy(link: string, signer: string): Promise<boolean> {
-    return (await this.ctx.records()).some((r) => r.kind === 'policy' && r.op?.t === 'admit' && r.op.link === link && r.op.key === signer);
+    const records = (await this.ctx.records()).filter((r) => r.kind === 'policy');
+    // One that counts: anyone can make one that does not (the third full audit: it kept a device that may from saying so).
+    const counted = (await this.ctx.policy()).counted;
+    if (!records.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer && counted.has(r.subject))) return false;
+    // Not where a join by it has counted since: that used the word up (judging.ts, join), and the next needs one anew.
+    return !records.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && counted.has(r.subject));
   }
 
   /** A link for one person has let them in: on record, so no device lets anyone else in by it. */

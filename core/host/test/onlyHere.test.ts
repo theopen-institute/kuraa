@@ -55,4 +55,17 @@ describe('work held only here', () => {
     git('update-ref', `refs/kuraa/peer-spaces/laptop/${SPACE}/heads/main`, head);
     expect(await onlyHere(r, { main: head })).toEqual([]);
   });
+
+  it('counts a space as held by a device connected that says so, though it was never fetched from', async () => {
+    const { git, commit, repo: r } = repo();
+    const first = commit('one');
+    const head = commit('two');
+    git('update-ref', 'refs/remotes/laptop/main', head);
+    git('update-ref', `refs/spaces/${SPACE}/heads/main`, head);
+    const only = [`space ${SPACE}/main`];
+    expect(await onlyHere(r, { main: head }, [{ [`${SPACE}/main`]: first }])).toEqual(only);
+    // Ahead of here by work not here yet: not known to hold this.
+    expect(await onlyHere(r, { main: head }, [{ [`${SPACE}/main`]: 'ab'.repeat(20) }])).toEqual(only);
+    expect(await onlyHere(r, { main: head }, [{}, { [`${SPACE}/main`]: head }])).toEqual([]);
+  });
 });

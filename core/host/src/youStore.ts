@@ -17,6 +17,7 @@ import type { DocumentType, FormatType } from '@kuraa-writer/kernel';
 import { HttpError } from './base/errors.js';
 import { lockForProcess } from './processLock.js';
 import { readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
+import { writePrivate } from './base/keys.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
@@ -24,14 +25,15 @@ import type { Device } from './device.js';
 import { copyFromDevice, deviceFor, isHexKey, type PastVersionsSetting, type PeerOptions, type Peers, type PersonKeys, personOf } from './peers/index.js';
 import { startHost, type KeptHost } from './host-start.js';
 import type { Turn } from './base/serial.js';
-import { readSealKey } from './sealing.js';
-import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { keyId, readSealKey, sealKeys } from './sealing.js';
+import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
-import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, type Judge } from './settingsTaken.js';
+import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, takenFile, type Judge } from './settingsTaken.js';
 import type { YouSource } from './you-source.js';
 import { signHex, type SigningKey } from './signer.js';
 import { carrySettings } from './carries/index.js';
+import type { SettingsStore } from './carries/carry.js';
 
 /**
  * A setting signed again by this computer (0673, 0830): a sealed one unopened, its sealed text signed with its name and
@@ -61,6 +63,10 @@ const DEV_READ_ONLY = 'pnpm dev only reads your settings: change them in the Kur
 const READ_POLL_MS = 2_000;
 /** The git config naming whose store this is: an identity replaced by another's leaves it for the new one's. */
 const OWNER_KEY = 'kuraa.youperson';
+/** The longest pause between two tries at taking your store from another device of yours (1018). */
+const TAKE_AGAIN_MOST_MS = 15 * 60_000;
+/** How many other devices of yours, of those the store's records were passed on by, are asked for it beside the one that vouched. */
+const ALSO_MOST = 8;
 
 export interface YouKeeperOptions {
   /** The store's folder (~/.kuraa/you). */
@@ -77,8 +83,10 @@ export interface YouKeeperOptions {
   pastVersions?: PastVersionsSetting;
   timings?: Partial<HostTimings>;
   log: (m: string) => void;
-  /** How often to try again for the lock another process holds. Default a minute. */
+  /** How often to try again for the lock another process holds, and for a store still to be taken (1018). Default a minute. */
   retryMs?: number;
+  /** How long one try at taking the store from another device of yours looks for it. Default copyFromDevice's (two minutes). */
+  copyMs?: number;
   /** Your settings changed: here, or merged from another computer of yours (the hub tells its pages). */
   changed?: () => void;
   /**
@@ -110,8 +118,23 @@ export interface YouKeeperOptions {
   };
 }
 
+/**
+ * A store being taken from another device of yours (1018), kept beside it (`you.taking.json`) from before the copy
+ * begins until it is in and filled: whose it is, where it comes from (as a server device keeps its own, you-source.ts:
+ * never the key what you share is sealed with, nor an address on the other device's loopback), the store that was here,
+ * put aside (null: none), and whether the copy is whole. While it is there nothing founds a store here.
+ */
+interface Taking {
+  person: string;
+  source: YouSource;
+  aside: string | null;
+  copied?: boolean;
+}
+
 export class YouKeeper {
   private running: KeptHost | null = null;
+  /** A store is still to be taken from another device of yours (Taking), as far as this process has seen. */
+  private awaited = false;
   /** How to let go of the lock beside the store, while this process holds it. */
   private locked: (() => Promise<void>) | null = null;
   private closed = false;
@@ -122,6 +145,9 @@ export class YouKeeper {
   /** One opening at a time. */
   private opening: Promise<void> = Promise.resolve();
   private retry: ReturnType<typeof setInterval> | undefined;
+  /** How many tries at taking the store have failed in a row, and when the next may begin (takeAgain). */
+  private failed = 0;
+  private notBefore = 0;
   /**
    * What your settings commit by themselves (0745): which workspaces your computers hold (a thousand commits a minute
    * once, 0737's day), what your computers write signed, a new key asked for; held back past the most in an hour.
@@ -178,15 +204,89 @@ export class YouKeeper {
     this.carry();
   }
 
-  /** Your settings' carries (0754), as they open here and as they change: each asks its own whether it is needed. */
-  private carry(): void {
+  /**
+   * Your settings' carries (0754), as they open here, as they change, and as your settings key reaches this computer (the
+   * hub's, SettingsKeys `changed`: a carry that reads what is sealed waits for it): each asks its own whether it is needed.
+   */
+  carry(): void {
     const r = this.running;
     if (!r || this.closed) return;
-    void carrySettings({ dir: this.o.dir, host: r.host, log: (m) => this.o.log(`[${this.logAs}] ${m}`), server: false });
+    void carrySettings({ dir: this.o.dir, host: r.host, log: (m) => this.o.log(`[${this.logAs}] ${m}`), server: false, store: this.toCarry(r) });
+  }
+
+  /** Your settings as a carry reads and changes them (SettingsStore). */
+  private toCarry(r: KeptHost): SettingsStore {
+    return {
+      file: () => this.fileText(),
+      taken: async () => (await this.judged()).text,
+      keys: async () => {
+        if (this.o.serverDevice) return null;
+        const now = await readSealKey(this.o.keys.file);
+        if (!now || readKeys(await this.fileText()).current?.id !== keyId(now)) return null;
+        return [now, ...(await sealKeys(this.o.keys.file)).filter((k) => !k.equals(now))];
+      },
+      set: async (settings, message) => {
+        const fn = (before: string) => withLater(before, settings);
+        if (this.o.serverDevice) await this.changeOnServerDevice(r, fn, message);
+        else await this.write(r, fn, message);
+      },
+    };
   }
 
   private get lockFile(): string {
     return `${this.o.dir}.lock`;
+  }
+
+  private get takingFile(): string {
+    return `${this.o.dir}.taking.json`;
+  }
+
+  /** The store still to be taken here (Taking), or null: none, or a file that says none. */
+  private async taking(): Promise<Taking | null> {
+    const text = await readIfThere(this.takingFile);
+    if (text === null) return null;
+    try {
+      const v = JSON.parse(text) as Partial<Taking> | null;
+      if (v && typeof v.person === 'string' && typeof v.source?.workspace?.id === 'string' && typeof v.source.from?.key === 'string') {
+        return { person: v.person, source: v.source, aside: typeof v.aside === 'string' ? v.aside : null, ...(v.copied === true ? { copied: true } : {}) };
+      }
+    } catch {
+      // Not read: as none.
+    }
+    return null;
+  }
+
+  /**
+   * A store still to be taken from another device of yours (1018: the first try did not reach it, or the app stopped
+   * meanwhile) taken again, in the background, and none founded here meanwhile: whether there is one. One meant for an
+   * identity this device no longer has is given up, what was put aside for it put back.
+   */
+  private async takeAgain(): Promise<boolean> {
+    if (this.o.serverDevice || this.o.readOnly || this.closed || this.running) return false;
+    if (this.joining) return true;
+    const t = await this.taking();
+    this.awaited = !!t;
+    if (!t) return false;
+    const person = await this.person();
+    if (!person) return false;
+    // Kept by another process here: it takes it.
+    if (!(await this.lock())) return true;
+    if (person.id !== t.person) {
+      if (t.aside && isThereFollowing(t.aside)) {
+        await rm(this.o.dir, { recursive: true, force: true });
+        await rename(t.aside, this.o.dir);
+      } else if (!t.aside || t.copied) {
+        // Nothing was here before it but what was copied of it.
+        await rm(this.o.dir, { recursive: true, force: true });
+      }
+      await rm(this.takingFile, { force: true });
+      this.awaited = false;
+      return false;
+    }
+    // Not yet, after tries that failed (joinNow): still awaited, and none founded.
+    if (Date.now() < this.notBefore) return true;
+    void this.joinNext(t.source).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
+    return true;
   }
 
   /** The store's host, while it is open here. */
@@ -228,7 +328,10 @@ export class YouKeeper {
         if (src && !this.joining && !this.running) void this.join(src).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
       });
     }
-    const next = this.opening.then(() => this.openNow());
+    // A store still to be taken from another device of yours is taken, and none founded meanwhile (1018).
+    const next = this.opening.then(async () => {
+      if (!(await this.takeAgain())) await this.openNow();
+    });
     this.opening = next.catch(() => undefined);
     return next;
   }
@@ -315,6 +418,7 @@ export class YouKeeper {
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
     this.o.changed?.();
     if (aside) await this.fillFrom(aside);
+    this.carry();
   }
 
   /**
@@ -503,10 +607,13 @@ export class YouKeeper {
     await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of', 'workspaces');
   }
 
-  /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0661). */
-  async servers(): Promise<Record<string, string> | null> {
+  /**
+   * The servers paired with you (0442) and their fields (1000 R5), sealed, by name, null where taken away; null where this
+   * host does not keep your settings. Only those a computer of yours said (0661).
+   */
+  async servers(): Promise<Record<string, SealedEntry> | null> {
     if (!this.running || this.o.serverDevice) return null;
-    return readServers((await this.judged()).text);
+    return readServerEntries((await this.judged()).text);
   }
 
   /**
@@ -561,7 +668,7 @@ export class YouKeeper {
   async seen(): Promise<{ credentials: string[]; servers: string[] } | null> {
     if (!this.running) return null;
     const text = await readIfThere(join(this.o.dir, YOU_FILE)).then((t) => t ?? '');
-    return { credentials: Object.keys(readSealed(text).sealed), servers: Object.keys(readServers(text)) };
+    return { credentials: Object.keys(readSealed(text).sealed), servers: readServers(text) };
   }
 
   /**
@@ -605,33 +712,23 @@ export class YouKeeper {
   }
 
   /** Servers sealed (added, or changed) or removed (null) in your store (0442), committed at once. */
-  async changeServers(change: Record<string, string | null>): Promise<void> {
-    const r = this.running;
-    if (!r || this.o.serverDevice) throw this.notKept();
-    const sign = (await this.saying())?.sign;
-    await r.host.serial(async (turn) => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await this.textToChange(file);
-      const after = changeServers(before, change, Date.now(), sign);
-      if (after === before) return;
-      await this.commitFile(r, turn, after, 'Change which servers your computers know of');
-    });
+  async changeServers(change: Record<string, ServerWrite>): Promise<void> {
+    await this.changeServersBy(() => change);
   }
 
   /**
-   * Your servers changed as `fn` says of them as they are now (1000 R5), read and written in one turn of the store's:
-   * a server's entry is one value of many fields, written whole, so two changes made at once (the hub's hourly work and
-   * a page's) each find the other's field there, where read apart the later would put back what the earlier changed.
-   * `fn` is given them as `servers` gives them (only what a computer of yours said), and gives what to seal or remove.
+   * Your servers changed as `fn` says of them as they are now (1000 R5), read and written in one turn of the store's, so
+   * that what is written follows from what is there (which pairing a field is of, whether it says so already). `fn` is
+   * given them as `servers` gives them (only what a computer of yours said), and gives what to seal or take away.
    */
-  async changeServersBy(fn: (servers: Record<string, string>) => Record<string, string | null>): Promise<void> {
+  async changeServersBy(fn: (servers: Record<string, SealedEntry>) => Record<string, ServerWrite>): Promise<void> {
     const r = this.running;
     if (!r || this.o.serverDevice) throw this.notKept();
     const sign = (await this.saying())?.sign;
     await r.host.serial(async (turn) => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await this.textToChange(file);
-      const change = fn(readServers((await this.judged()).text));
+      const change = fn(readServerEntries((await this.judged()).text));
       if (!Object.keys(change).length) return;
       const after = changeServers(before, change, Date.now(), sign);
       if (after === before) return;
@@ -705,9 +802,18 @@ export class YouKeeper {
   /**
    * Take your store from another computer of yours (its source came with the holder's vouch for this one, 0454):
    * the one here, if any, put aside, and what it had filled in where yours has nothing yet. Started at once; done
-   * in the background, as the other computer is reached.
+   * in the background, as the other computer is reached. Where it is not reached, or the app stops meanwhile, the
+   * source is kept beside the store (Taking) and tried again, as the store is next opened and now and then (start),
+   * and no store is founded here meanwhile (1018): a second one would never meet yours.
    */
   join(src: YouSource): Promise<void> {
+    // Asked for anew (a vouch, a sign-in): tried at once, whatever failed before.
+    this.failed = 0;
+    this.notBefore = 0;
+    return this.joinNext(src);
+  }
+
+  private joinNext(src: YouSource): Promise<void> {
     const next = (this.joining ?? Promise.resolve()).then(() => this.joinNow(src)).finally(() => {
       if (this.joining === next) this.joining = null;
     });
@@ -717,7 +823,33 @@ export class YouKeeper {
 
   /** Being taken from another computer of yours now (join): what it holds is not here yet. */
   get arriving(): boolean {
-    return !!this.joining;
+    return !!this.joining || this.awaited;
+  }
+
+  /** Awaited still after a try that did not reach any device holding it: the page offers to go on without it (startHere). */
+  get stalled(): boolean {
+    return this.awaited && this.failed > 0;
+  }
+
+  /**
+   * Go on without the store awaited from another device of yours, as you ask (the review of 24 December: where the
+   * device it was to come from was gone for good, this one kept no settings and refused every change, however long
+   * it waited, after a recovery too): the note of it dropped, the store that was here put back, or one founded.
+   * Yours is taken again where a device that holds it vouches for this one anew (join).
+   */
+  async startHere(): Promise<void> {
+    await this.joining?.catch(() => undefined);
+    const t = await this.taking();
+    if (!t || this.running || this.closed || this.o.readOnly) return;
+    if (!(await this.lock())) throw new HttpError(409, READ_ONLY);
+    await rm(this.o.dir, { recursive: true, force: true });
+    if (t.aside && isThereFollowing(t.aside)) await rename(t.aside, this.o.dir);
+    await rm(this.takingFile, { force: true });
+    this.awaited = false;
+    this.failed = 0;
+    this.notBefore = 0;
+    this.o.log('your settings: no longer awaited from another device of yours, as you asked: this device goes on with its own');
+    await this.open();
   }
 
   /** Its syncing with your other devices, while it is open: renamed with the device (0332). */
@@ -740,31 +872,77 @@ export class YouKeeper {
       return;
     }
     await this.shut();
-    const aside = isThereFollowing(this.o.dir) ? await this.putAside() : null;
+    const person = await this.person();
+    if (!person) return;
+    // Kept on the disk before anything moves (1018): where it comes from, and where what is here goes.
+    const had = await this.taking();
+    if (had?.copied && had.person === person.id && had.source.workspace.id === src.workspace.id && this.made) return this.taken(had.aside);
+    let aside = had?.aside ?? null;
+    if (had) {
+      // Tried before: what is here is what was to be put aside, where it was not yet, else a copy cut short. But a
+      // store opened here since (one founded on a server device after a try that failed, 0384; one a version of
+      // before made) is no copy cut short: put aside too, never removed (the review of 1018, 24 December).
+      if (aside && !isThereFollowing(aside) && isThereFollowing(this.o.dir)) await rename(this.o.dir, aside);
+      else if (isThereFollowing(this.o.dir) && (await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => null))) {
+        const kept = `${this.o.dir}.replaced-${Date.now()}`;
+        await rename(this.o.dir, kept);
+        if (!aside || !isThereFollowing(aside)) aside = kept;
+      } else await rm(this.o.dir, { recursive: true, force: true });
+      if (aside && !isThereFollowing(aside)) aside = null;
+    } else if (isThereFollowing(this.o.dir)) {
+      aside = `${this.o.dir}.replaced-${Date.now()}`;
+    }
+    const taking: Taking = { person: person.id, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } }, aside };
+    await writePrivate(this.takingFile, JSON.stringify(taking));
+    this.awaited = true;
+    if (!had && aside) await rename(this.o.dir, aside);
     const given = this.o.peers();
     const { bootstrap, relays, lan } = given;
+    // Any device that holds the store gives it, not the one that vouched alone (the review of 24 December: with that
+    // one gone, your others, holding the same store, were never asked): those its records were passed on by.
+    const others = [...new Set((src.workspace.records as { by?: unknown }[]).map((r) => r?.by).filter((k): k is string => typeof k === 'string' && isHexKey(k) && k !== src.from.key))];
+    const also = others.slice(-ALSO_MOST).map((key) => ({ key, name: 'another device of yours' }));
     let copied;
     try {
       copied = await copyFromDevice({
-        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
+        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, also, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
         ...deviceFor(given, this.o.keys), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
+        ...(this.o.copyMs ? { timeoutMs: this.o.copyMs } : {}),
       });
     } catch (e) {
-      // Not reached: the store here as it was, to try again with your identity copied again.
+      // Not reached (or this app closing): nothing of the copy left, what was here left aside, and no store founded,
+      // on a server device (0384) or any other (1018). Tried again as it is opened again.
       await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
-      if (aside) await rename(aside, this.o.dir).catch(() => undefined);
-      this.o.log(`your settings: could not take them from ${src.from.name}: ${(e as Error).message}`);
-      // A server device founds none of its own (0384): it tries again as it is opened again, and meanwhile keeps none.
-      if (!this.o.serverDevice) await this.openNow();
+      // Tried again after a pause that doubles with each try that failed, a quarter of an hour at most: one that
+      // refuses, or is gone for good, was asked every minute for ever, each try two minutes of looking.
+      this.failed++;
+      this.notBefore = Date.now() + Math.min((this.o.retryMs ?? 60_000) * 2 ** this.failed, TAKE_AGAIN_MOST_MS);
+      this.o.log(`your settings: could not take them from ${src.from.name}, to be tried again: ${(e as Error).message}`);
       return;
     }
-    await this.openNow(copied.node);
-    if (aside) await this.fillFrom(aside);
+    await writePrivate(this.takingFile, JSON.stringify({ ...taking, copied: true }));
+    await this.taken(aside, copied.node);
+  }
+
+  /** The store copied whole from another device of yours: opened, what was put aside filled in, and no longer awaited. */
+  private async taken(aside: string | null, node?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
+    // What this computer kept of the store before (settings-taken.json, by identity, not by store) is not laid over
+    // this one: signed by a key no other device counts, it stayed for good, and the devices read different settings
+    // (the audit of 24 December). What the store put aside had is filled in below, as changes of now.
+    if (this.o.said) await rm(takenFile(this.o.said.person), { force: true });
+    await this.openNow(node);
+    if (!this.running) return;
+    if (aside && isThereFollowing(aside)) await this.fillFrom(aside);
+    await rm(this.takingFile, { force: true });
+    this.awaited = false;
+    this.failed = 0;
   }
 
   /** Your identity changed (made, or replaced): the store opened, or made anew for it. */
   async personChanged(): Promise<void> {
     if (this.joining) return;
+    this.failed = 0;
+    this.notBefore = 0;
     const person = await this.person();
     const owner = this.running ? ((await this.running.host.git.setting(OWNER_KEY)) ?? '') : '';
     if (this.running && person && owner && owner !== person.id) await this.shut();

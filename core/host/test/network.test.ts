@@ -53,18 +53,18 @@ describe('records, as devices compare them', () => {
     expect(one.sig).not.toBe(two.sig);
     expect(digestOf([one])).toBe(digestOf([two]));
     // Other records, by their signature.
-    const a = signRecord({ kind: 'secret', workspace: ws, subject: 'cd'.repeat(32) }, crypto.keyPair());
+    const a = signRecord({ kind: 'ack', workspace: ws, subject: 'cd'.repeat(32), policyHeads: [] }, crypto.keyPair());
     expect(digestOf([one, a])).not.toBe(digestOf([one]));
   });
 
   it('dated far ahead of this device’s clock, waits until it no longer is', () => {
     const by = crypto.keyPair();
     const ws = 'ab'.repeat(16);
-    const r = signRecord({ kind: 'secret', workspace: ws, subject: 'ee'.repeat(32), at: Date.now() + 365 * 86_400_000 }, by);
+    const r = signRecord({ kind: 'ack', workspace: ws, subject: 'ee'.repeat(32), policyHeads: [], at: Date.now() + 365 * 86_400_000 }, by);
     const standing = { workspace: ws, self: 'ff'.repeat(32), members: new Set([hex(by)]), removed: new Set<string>(), managers: null };
     expect(judge(r, standing)).toBe('wait');
     expect(judge(r, { ...standing, now: r.at - FUTURE_MS + 1 })).toBe('take');
-    expect(judge(signRecord({ kind: 'secret', workspace: ws, subject: 'ee'.repeat(32), at: Date.now() + 60_000 }, by), standing)).toBe('take');
+    expect(judge(signRecord({ kind: 'ack', workspace: ws, subject: 'ee'.repeat(32), policyHeads: [], at: Date.now() + 60_000 }, by), standing)).toBe('take');
   });
 });
 

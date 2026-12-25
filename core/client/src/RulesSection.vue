@@ -59,7 +59,7 @@ const choices = computed(() => [
 const nameOf = (w: string) => choices.value.find((c) => c.value === w)?.label ?? (w.startsWith('group:') ? w.slice(6) : `${w.slice(0, 8)}…`);
 
 const newPath = ref('');
-/** The permissions to list: every file's and folder's. The whole workspace's is Who can change things, above (0508). */
+/** The permissions to list: every file's and folder's. The whole workspace's is Who can edit documents, above (0508). */
 const listed = computed(() => (rules.value?.permissions ?? []).filter((p) => p.path !== ''));
 /** Who the whole workspace's permission names, where it names them in a way of its own (not the people chosen: 0508). */
 const setWords = computed(() => S.rules.by(rules.value?.permissions?.find((p) => p.path === '')?.write?.map(nameOf) ?? []));
@@ -115,7 +115,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
       </template>
       <ErrorBanner v-if="error && errorIn === 'reading'" :error="error" inline />
     </div>
-    <!-- Every file's and folder's permission (0069), by path; each changed in its Permissions… The whole workspace's is Who can change things. -->
+    <!-- Every file's and folder's permission (0069), by path; each changed in its Permissions… The whole workspace's is Who can edit documents. -->
     <ul v-if="listed.length" class="menu-devices permissions-list" data-testid="permission-list">
       <li v-for="(p, i) in listed" :key="p.path ?? `private-${i}`" :data-testid="`permission:${p.path ?? 'private'}`">
         <code v-if="p.path" class="device-who">{{ p.path }}</code>

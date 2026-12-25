@@ -147,7 +147,7 @@ async function claimed() {
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->
       <PrivacySection :api="api" @changed="loadPeers" />
-      <WorkspaceKept v-if="health" :facts="facts" />
+      <WorkspaceKept v-if="health" :api="api" :facts="facts" @changed="() => { void loadHealth(); void loadPeers(); }" />
       <!-- The commands (0876): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's. Seal… is
            Privacy's; Duplicate… is beside Rename… in the heading (0953); that sealed refs are used, WorkspaceKept's Sync. -->
       <section v-if="mayClaim || (sealed && youOwn && !sealed.sealedRefs)" class="settings-part">

@@ -48,7 +48,7 @@ export class DeviceWork implements WorkGiven {
   }
 
   /** Chunk runs (run-work.ts). */
-  private readonly runKind = runKind({ runner: () => this.runner, run: (asker, run, anyPart) => this.runFor(asker, run, anyPart) });
+  private readonly runKind = runKind({ runner: () => this.runner, run: (asker, run, anyPart, signal) => this.runFor(asker, run, anyPart, signal) });
 
   /** Renders (render-work.ts). */
   private readonly renderKind = renderKind({ runner: () => this.runner, render: (asker, ask, mayRunCode, progress, signal) => this.renderFor(asker, ask, mayRunCode, progress, signal) });
@@ -112,8 +112,8 @@ export class DeviceWork implements WorkGiven {
   /** The device each document's runs were last taken by (0368): asked first again, as its session holds their state. */
   private readonly runsTakenBy = new Map<string, string>();
 
-  /** A chunk run asked of the devices online that would run its language for this one, in turn: the run as it was queued there, named as that device's; or why none took it. */
-  private async askRun(elsewhere: WorkElsewhere, run: WorkRun): Promise<{ record: RunRecord } | { why: string | null }> {
+  /** A chunk run asked of the devices online that would run its language for this one, in turn: the run as it was queued there, named as that device's; or why none took it (`stopped`: a person here stopped it meanwhile). */
+  private async askRun(elsewhere: WorkElsewhere, run: WorkRun): Promise<{ record: RunRecord } | { why: string | null; stopped?: true }> {
     const asked = await elsewhere.ask(RUN, run, (o) => enginesOf([o]).some((e) => e.handles.includes(run.language)), this.runsTakenBy.get(run.path));
     if (!('record' in asked)) return asked;
     this.runsTakenBy.set(run.path, asked.device.key);
@@ -200,8 +200,12 @@ export class DeviceWork implements WorkGiven {
     if (!this.host.peers) return { why: null };
     await this.port.writeForRender(run.path).catch((e: Error) => this.host.log(`could not write ${run.path} before asking another device to run it: ${e.message}`));
     // Under an id of its own from the start: one that waits keeps it once taken (0368, step 5).
-    const asked = await this.askRun(this.host.peers.elsewhere, { ...run, id: run.id ?? newRunId() });
+    const id = run.id ?? newRunId();
+    const queuedAt = new Date().toISOString();
+    const asked = await this.askRun(this.host.peers.elsewhere, { ...run, id });
     if ('record' in asked) return { record: this.askedHere(run.path, asked.record) };
+    // Stopped here before any took it: cancelled, as a run stopped before its turn is here; not run here instead either.
+    if (asked.stopped) return { record: { id, path: run.path, chunk: run.chunk, engine: run.language, state: 'cancelled', outputs: [], by, queuedAt, finishedAt: new Date().toISOString(), ms: null } };
     if (asked.why) return asked;
     // None online that would run it for this one: it waits here for the first that would, once online (step 5).
     const later = (await this.runningFor(run.language, run.path))[0];
@@ -221,9 +225,9 @@ export class DeviceWork implements WorkGiven {
    * works for it and that its person may read the document): run as a person here would run it, but only where
    * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, whole lines of one,
    * or any piece of one where `anyPart`: chunkHolding), and only sandboxed. Waits a while for the document to reach it
-   * (the asking device committed it just before).
+   * (the asking device committed it just before). No longer wanted there (`signal`), it is not run, or stopped (1000 A11).
    */
-  private async runFor(asker: Asker, run: WorkRun, anyPart: boolean): Promise<WorkAnswer> {
+  private async runFor(asker: Asker, run: WorkRun, anyPart: boolean, signal: AbortSignal): Promise<WorkAnswer> {
     let abs: string;
     try {
       abs = this.host.resolvePath(run.path);
@@ -244,11 +248,13 @@ export class DeviceWork implements WorkGiven {
       const text = await readFile(abs, 'utf8').catch(() => null);
       const type = this.host.typeFor(run.path);
       if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial, anyPart);
+      if (signal.aborted) return { ok: false, why: 'No longer wanted.' };
       if (header !== null || Date.now() > end) break;
       await new Promise((r) => setTimeout(r, 500));
     }
     if (header === null) return { ok: false, why: `${run.path} has not synced that code to this device yet. Try again soon.` };
     const record = this.host.runner.run(run.path, { engine, code: run.code, header, chunk: run.chunk, by: { name: asker.name, email: '', color: run.color ?? '#888888' }, ...(run.id ? { id: run.id } : {}) });
+    signal.addEventListener('abort', () => this.host.runner.dropRun(run.path, record.id), { once: true });
     return { ok: true, record: { ...record } };
   }
 
@@ -260,6 +266,7 @@ export class DeviceWork implements WorkGiven {
    * host renders for it and that its person may read the document): made as a person here would have it made, by this
    * host's own renderers, once this host's copy of the document is the one the asker committed; with code only where
    * `mayRunCode`. Its progress told as it goes; what it made, or why not. Waits a while for the document to reach it.
+   * No longer wanted there (`signal`: its stream closed), the render is stopped, unless one here wants it too.
    */
   private async renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<WorkMade> {
     let abs: string;
@@ -289,7 +296,7 @@ export class DeviceWork implements WorkGiven {
       const output = await this.host.renders.output(ask.path, ask.format);
       if (output && hashing('sha256').update(output).digest('hex') === kept.output) return { ok: true, message: kept.message, log: kept.log, output };
     }
-    const { state, done } = await this.host.renders.render(ask.path, ask.format, { name: asker.name, email: '', color: '#888888' } as PresenceUser, undefined, comments.data, { mayRunCode }, ask.author);
+    const { state, done } = await this.host.renders.render(ask.path, ask.format, { name: asker.name, email: '', color: '#888888' } as PresenceUser, undefined, comments.data, { mayRunCode, signal }, ask.author);
     // Its progress, as it goes, to the device that asked.
     let said = '';
     const tell = setInterval(() => {

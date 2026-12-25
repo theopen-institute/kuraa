@@ -15,7 +15,8 @@ import { NotCounted, OWNER_STAYS } from './policyMaking.js';
 import { handoverGiver } from './handover.js';
 import type { IssuedLink } from './invite.js';
 import { notCountedWords } from './clashes.js';
-import { foundedMessage, joinedMessage, sign } from './records.js';
+import { foundedMessage, joinedMessage, sign, statementNumber, type MemberRecord } from './records.js';
+import { saidLater } from './recordIndex.js';
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
 import { withHistoryKey } from './invite.js';
@@ -160,6 +161,9 @@ export interface LinkInfo {
   by?: string;
 }
 
+/** A handover is made only on the device that settles it at once (1013, checkpointing.ts mayPlace). */
+const NOT_SETTLED_HERE = 'Another of your devices confirms changes to who is in this workspace. Hand it on from that device, or choose “Confirm changes on another device…” in People there first; if it is lost, sign it out in Settings › You.';
+
 /** The workspace's people and devices, as this person manages them. */
 export class Members {
   constructor(
@@ -183,10 +187,11 @@ export class Members {
       adminOp: (op) => this.adminOp(op),
       recognise: (lost, next) => this.recognise(lost, next),
       handBack: (next, link) => this.handBack(next, link),
+      mayPlace: () => this.node.checkpointing.placesHere(),
       continuity: () => this.continuityWork(),
       signingKeyNow: () => this.node.signingKeyNow(),
-      unlinkStale: (key, now) => id().unlinkStale(key, now),
-      revokeKey: async (r, o) => id().revokeKey(r.person!, r.personKey!, r.subject, r.proof!, await this.node.branchTips(), { lost: true, ...(o.admin ? { admin: true } : {}) }),
+      unlinkStale: (key) => id().unlinkStale(key),
+      revokeKey: async (r, o) => id().revokeKey(r.person!, r.personKey!, r.subject, r.proof!, await this.node.tipsApart(), { lost: true, ...(o.admin ? { admin: true } : {}) }),
       signedWithHere: async (key) => (await id().devicesSigningWith(key)).length > 0,
       cutKeys: () => id().cutKeys(),
       closeLinks: (before) => this.closeLinks({ before }),
@@ -226,6 +231,8 @@ export class Members {
       const here = (await this.founded()).here;
       const why = mayHandBack(policy, me, here);
       if (why) throw new NotAllowed(why);
+      // As a handover made here (makeOwner): this device carries the link's out, so it is the one that settles it.
+      if (!(await this.node.checkpointing.placesHere())) throw new NotAllowed(NOT_SETTLED_HERE);
       owner = here!.owner!;
     }
     const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
@@ -383,8 +390,8 @@ export class Members {
     if (!policy.isOwner(me)) throw new NotAllowed('Only the workspace’s owner removes a server');
     const devices = (await this.node.identity.servers()).find((s) => s.key === key)?.devices.map((d) => d.key) ?? [];
     // Nothing a server signs counts (0099): no space left to its readers.
-    if (o.forGood) await this.node.identity.dropKey(key, { cutoff: await this.node.branchTips() }, await this.node.signingKeyNow());
-    else await this.adminOp({ t: 'revoke', group: WORKSPACE, who: key, cutoff: await this.node.branchTips() });
+    if (o.forGood) await this.node.identity.dropKey(key, await this.node.cutoffFor(null), await this.node.signingKeyNow());
+    else await this.adminOp({ t: 'revoke', group: WORKSPACE, who: key, ...(await this.node.cutoffFor(null)) });
     // Links for a server this device made and not yet used: unlinked, so the server does not come back by one (the
     // owner makes a new one to invite it back).
     for (const l of await this.links()) {
@@ -495,7 +502,13 @@ export class Members {
   async makeOwner(person: string, headers: Record<string, string | string[] | undefined> = {}): Promise<void> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     const name = (await this.node.identity.people()).find((p) => p.key === person)?.name || 'someone';
+    // Only where it is settled at once (1013, the audit of 24 December): on the device that confirms the changes.
+    // One made on another device waited for that one, and was lost with it.
+    // To someone with a device here: with none, no device could ever confirm a change again (the owner's alone do).
+    if (!(await this.node.identity.hasDeviceIn(person))) throw new NotAllowed(`${name} has no device in this workspace. Hand it on once they have opened it on one.`);
+    if (!(await this.node.checkpointing.placesHere())) throw new NotAllowed(NOT_SETTLED_HERE);
     await this.handOver(person, handoverGiver(this.opts.keys, name, headers, this.opts.person));
+    if (!(await this.node.checkpointing.placeAll())) throw new Error('The workspace is handed on, but that is not settled here yet');
   }
 
   /** The owner's role handed to `person` by a giver's word, or a link's given as it was made (0979). */
@@ -644,6 +657,7 @@ export class Members {
         await this.handOver(who, { link: link!.id, word });
       };
       const r = await handBack(this.continuityWork(), owner, here!, next);
+      await this.node.checkpointing.placeAll();
       await this.node.membersChanged();
       return r;
     } catch (e) {
@@ -692,7 +706,7 @@ export class Members {
     await this.node.membersChanged();
   }
 
-  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>): Promise<void> {
+  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>): Promise<void> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     try {
       await this.node.identity.adminOp(op, await this.node.signingKeyNow());
@@ -813,7 +827,8 @@ export class Members {
   private async sayFounded(workspace: string, genesis: string, f: Founding, key: KeyPair): Promise<void> {
     const signer = key.publicKey.toString('hex');
     const owner = f.owner!;
-    await this.node.identity.decide('founded', genesis, { person: owner, signer, places: f.roles, ...(f.reclaims ? {} : { contests: true as const }), proof: sign(foundedMessage(workspace, genesis, owner, f.roles, !f.reclaims), key, 'device') });
+    const n = await this.claimNumber();
+    await this.node.identity.decide('founded', genesis, { person: owner, signer, places: f.roles, n, ...(f.reclaims ? {} : { contests: true as const }), proof: sign(foundedMessage(workspace, genesis, owner, f.roles, !f.reclaims, n), key, 'device') });
     // Said to the devices connected now: the device leaves right after.
     await this.node.membersChanged();
   }
@@ -830,7 +845,8 @@ export class Members {
     if (!person || !ws) throw new NotAllowed('This computer has no identity');
     const genesis = (await this.claimGenesis(link.granter)) ?? link.genesis;
     const key = await this.node.signingKeyNow();
-    await this.node.identity.decide('joined', genesis, { person: person.id, signer: key.publicKey.toString('hex'), proof: sign(joinedMessage(ws.id, genesis, person.id), key, 'device') });
+    const n = await this.claimNumber();
+    await this.node.identity.decide('joined', genesis, { person: person.id, signer: key.publicKey.toString('hex'), n, proof: sign(joinedMessage(ws.id, genesis, person.id, n), key, 'device') });
     await this.node.membersChanged();
   }
 
@@ -839,13 +855,17 @@ export class Members {
     const id = this.node.identity;
     const by = await id.personOfKey(granter);
     if (!by) return null;
-    let genesis: string | null = null;
-    let at = 0;
+    let last: MemberRecord | null = null;
     for (const r of await id.records()) {
       const theirs = r.kind === 'joined' ? r.person === by : r.kind === 'founded' && (await id.personOfKey(r.signer!)) === by;
-      if (theirs && r.at > at) [genesis, at] = [r.subject, r.at];
+      if (theirs && (!last || saidLater(r, last))) last = r;
     }
-    return genesis;
+    return last?.subject ?? null;
+  }
+
+  /** The number of the next word of a claim said here (`founded`, `joined`): past every one held (1013), so the latest said counts, whatever the clocks. */
+  private async claimNumber(): Promise<number> {
+    return statementNumber(Math.max(0, ...(await this.node.identity.records()).flatMap((r) => (r.kind === 'founded' || r.kind === 'joined' ? [r.n ?? 0] : []))));
   }
 
   /** The claim of ownership a link is for (0753), as this copy's notices say it, for the hub to ask by; null, none known. */

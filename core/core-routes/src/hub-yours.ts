@@ -22,8 +22,6 @@ export type YouSettings = {
   personFeatures?: Record<string, boolean>;
   /** Exceptions to that (0657): by workspace (its id where it syncs, else its id on the hub's list), each feature on or off there. */
   personFeaturesIn?: Record<string, Record<string, boolean>>;
-  /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
-  formatBar?: boolean;
   /**
    * Your shortcuts (0526): by slot (`core:settings`, `<feature>:<command>`, `editor:<its key>`), the keys you gave it, as
    * key bindings write them ('Mod-Shift-b'), or '' for none. Absent, or empty: every key as at first.
@@ -81,6 +79,8 @@ export interface YoursNow {
   workspaces: YourWorkspace[];
   /** Your settings are still being brought from another device of yours: none of your workspaces are known yet. */
   arriving: boolean;
+  /** They are awaited still after a try that reached no device holding them: this device may go on without them (startHere). */
+  stalled?: boolean;
   /** Your other devices, as your settings' syncing knows them: connected now, else when last (ms; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
   /**
@@ -115,6 +115,8 @@ export const HUB_YOURS = {
   removeTheme: coreRoute({ method: 'DELETE', path: '/hub/api/you/themes/:id', params: THEME, reply: THEMES }),
   /** The workspaces you are in that another computer of yours holds and this one does not (0376, 0461). */
   yours: coreRoute({ method: 'GET', path: '/hub/api/yours', reply: wire<YoursNow>() }),
+  /** Your settings, awaited from another device of yours and not reached, awaited no longer: this device goes on with its own (1018). */
+  startHere: coreRoute({ method: 'POST', path: '/hub/api/yours/start-here', reply: wire<{ ok: true }>() }),
   /** In a browser signed in to a server (0467): your computers connected to it asked for your workspaces, as you confirm with your passkey. */
   ask: coreRoute({ method: 'POST', path: '/hub/api/yours/ask', reply: wire<YoursNow>() }),
   /**

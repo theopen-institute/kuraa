@@ -5,15 +5,17 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate, joinOp, newSpace } from './policyOf.js';
+import { evaluate, handoverOp, joinOp, newSpace } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 
-const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex') });
+/** People: each a signing key, the identity it is, and that identity's own key (what a handover is signed with: 0979). */
+const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex'), identity: crypto.keyPair() });
 const [ada, bo, cy] = [person(), person(), person()];
 const people = [ada, bo, cy];
 const personOf = (k: string) => people.find((p) => p.key.publicKey.toString('hex') === k)?.id ?? null;
+const identityKey = (who: string, k: string) => people.find((p) => p.id === who)?.identity.publicKey.toString('hex') === k;
 /** A server: a signing key, no identity. */
 const server = () => {
   const key = crypto.keyPair();
@@ -24,7 +26,7 @@ const ISSUER = 'ee'.repeat(32);
 
 function history() {
   const entries: PolicyEntry[] = [];
-  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf, identityKey });
   const now = () => evaluate(entries, ctx());
   const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
     const e = makeOp(WS, op, parents, by.key);
@@ -43,7 +45,9 @@ function history() {
   };
   /** The policy with `order` last, in that order (as a base might put them), and the rest before it, parents first. */
   const inOrder = (order: PolicyEntry[]) => evaluateInOrder([...linearOrder(entries.filter((e) => !order.includes(e))), ...order], ctx());
-  return { entries, ctx, now, add, join, genesis, inOrder };
+  /** A handover by its giver's identity's own act (0979), made with their signing key. */
+  const handover = (by: (typeof people)[number], to: { id: string }) => handoverOp(WS, genesis.id, by.identity, hexOf(by), to.id);
+  return { entries, ctx, now, add, join, genesis, inOrder, handover };
 }
 
 describe('servers in the policy (0099)', () => {
@@ -98,7 +102,7 @@ describe('servers in the policy (0099)', () => {
     const s = server();
     h.join(s, ada);
     h.add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, s);
-    h.add({ t: 'rule', path: '', by: [s.id] }, s);
+    h.add({ t: 'perm', path: '', write: [s.id] }, s);
     const before = h.now().applied.length;
     expect(h.now().role(cy.id)).toBeNull();
     expect(h.now().rules.size).toBe(0);
@@ -139,7 +143,7 @@ describe('servers in the policy (0099)', () => {
     expect(p.mayRead(s.id, 'e5'.repeat(16))).toBe(false);
     // Nothing written: where no rule says, where a rule names it, its "own" files.
     expect(p.mayWrite(s.id, 'a.md')).toBe(false);
-    h.add({ t: 'rule', path: 'notes/', by: [s.id] }, ada);
+    h.add({ t: 'perm', path: 'notes/', write: [s.id] }, ada);
     p = h.now();
     expect(p.mayWrite(s.id, 'notes/a.md')).toBe(false);
     expect(p.mayWrite(s.id, `a.md.notes/@${s.id}.json`)).toBe(false);
@@ -244,7 +248,7 @@ describe('servers in the policy (0099)', () => {
     // The drop first: the join, by a key dropped, is refused. The join first: the drop takes the server out after it.
     const p = h.inOrder([drop, join]);
     expect(p.isServer(s.id)).toBe(false);
-    expect(p.clashes).toEqual([{ lost: join.id, won: null, why: 'refused', refused: 'droppedKey' }]);
+    expect(p.clashes).toEqual([{ lost: join.id, refused: 'droppedKey' }]);
     expect(h.inOrder([join, drop]).isServer(s.id)).toBe(false);
     expect(h.now().isServer(s.id)).toBe(false);
     const again = evaluate([...h.entries].reverse(), h.ctx());
@@ -261,7 +265,7 @@ describe('servers in the policy (0099)', () => {
     const join = h.join(s, ada, { link: '5678567856785678', admitter: null, parents: at });
     const p = h.inOrder([unlink, join]);
     expect(p.isServer(s.id)).toBe(false);
-    expect(p.clashes).toEqual([{ lost: join.id, won: null, why: 'refused', refused: 'unlinked' }]);
+    expect(p.clashes).toEqual([{ lost: join.id, refused: 'unlinked' }]);
     // An unlink takes back no join before it (0504; with no base, 0616).
     expect(h.inOrder([join, unlink]).isServer(s.id)).toBe(true);
   });
@@ -279,7 +283,7 @@ describe('servers in the policy (0099)', () => {
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, ada);
     const s = server();
     h.join(s, ada);
-    h.add({ t: 'owner', who: bo.id }, ada);
+    h.add(h.handover(ada, bo), ada);
     expect(h.now().isServer(s.id)).toBe(true);
     h.add({ t: 'drop', key: s.id }, ada);
     expect(h.now().isServer(s.id)).toBe(true);
@@ -343,7 +347,7 @@ describe('the owner, in control of the workspace (0110)', () => {
     // An admin who is not the owner: only what names them.
     expect(p.mayRead(bo.id, cys)).toBe(false);
     // The owner's role handed to Bo: Bo reads it, Ada no longer.
-    h.add({ t: 'owner', who: bo.id }, ada);
+    h.add(h.handover(ada, bo), ada);
     p = h.now();
     expect(p.mayRead(bo.id, cys)).toBe(true);
     expect(p.mayRead(ada.id, cys)).toBe(false);
@@ -366,14 +370,14 @@ describe('the owner, in control of the workspace (0110)', () => {
     expect(p.mayRead(ada.id, cys)).toBe(true);
     expect(p.mayChangeSpace(bo.id, cys)).toBe(false);
     expect(p.mayChangeSpace(cy.id, cys)).toBe(true);
-    expect(p.clashes).toEqual([{ lost: bos.id, won: null, why: 'refused', refused: 'notTheirs' }]);
+    expect(p.clashes).toEqual([{ lost: bos.id, refused: 'notTheirs' }]);
     // Put first (not placed yet, his ID ground lower): no space is made without a nonce, which makes its ID its
     // maker's, so his makes none and hers stands. Before 0932 it was his, and hers refused.
     const q = h.inOrder([bos, cys1]);
     expect(q.mayChangeSpace(bo.id, cys)).toBe(false);
     expect(q.mayChangeSpace(cy.id, cys)).toBe(true);
     expect(q.mayRead(bo.id, cys)).toBe(false);
-    expect(q.clashes).toEqual([{ lost: bos.id, won: null, why: 'refused', refused: 'other' }]);
+    expect(q.clashes).toEqual([{ lost: bos.id, refused: 'other' }]);
     // Nor with a nonce of his own: the ID is not his.
     const forged = h.add({ t: 'space', id: cys, audience: [bo.id], nonce: 'ab'.repeat(16) }, bo, before);
     expect(h.inOrder([forged, cys1]).mayChangeSpace(bo.id, cys)).toBe(false);

@@ -133,9 +133,9 @@ describe('the link a lost device joined by (0670)', () => {
   const admin = crypto.keyPair();
   const lost = 'dd'.repeat(32);
   const LINK = '0123456789abcdef';
-  function inviting(o: { cut: boolean; revoked?: boolean; admin?: boolean }) {
+  function inviting(o: { cut: boolean; revoked?: boolean; admin?: boolean; expires?: number }) {
     const records = [
-      { kind: 'policy', subject: 'j1', signer: lost, op: { t: 'join', group: 'workspace', role: 'member', link: LINK, once: false, granter: 'aa'.repeat(32), grant: 'bb'.repeat(64), expires: 0, issuer: 'cc'.repeat(32), linkKey: 'ee'.repeat(32) } },
+      { kind: 'policy', subject: 'j1', signer: lost, op: { t: 'join', group: 'workspace', role: 'member', link: LINK, once: false, granter: 'aa'.repeat(32), grant: 'bb'.repeat(64), expires: o.expires ?? 0, issuer: 'cc'.repeat(32), linkKey: 'ee'.repeat(32) } },
       ...(o.revoked === false ? [] : [{ kind: 'revoke-link', subject: LINK, by: 'ff'.repeat(32) }]),
     ] as unknown as MemberRecord[];
     const makePolicy = vi.fn(async () => 'h');
@@ -154,6 +154,12 @@ describe('the link a lost device joined by (0670)', () => {
     const { inviting: i, makePolicy } = inviting({ cut: true });
     await i.unlinkStale(admin);
     expect(makePolicy).toHaveBeenCalledWith({ t: 'unlink', link: LINK, group: 'workspace' }, admin);
+  });
+
+  it('is not unlinked for having expired: whoever was let in by it in time, on a device not heard from yet, stays in (the audit of 24 December)', async () => {
+    const { inviting: i, makePolicy } = inviting({ cut: false, revoked: false, expires: 1 });
+    await i.unlinkStale(admin);
+    expect(makePolicy).not.toHaveBeenCalled();
   });
 
   it('is not where the key that joined by it is not cut, the link is not revoked, or the device is no admin’s', async () => {

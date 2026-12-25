@@ -10,9 +10,9 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { commitSigned, signCommitObject } from '../src/signing.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
-import { commitUnder } from '../src/peers/cuts.js';
-import { firstState, makeOp, readOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
-import { cutoffsToSay, openSpaces } from '../src/peers/spaceCutoffs.js';
+import { commitUnder, withCutoff } from '../src/peers/cuts.js';
+import { entrySigned, firstState, makeOp, policyMessage, readOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { cutoffHere, cutoffsToSay, openSpaces } from '../src/peers/spaceCutoffs.js';
 import { evaluate, newSpace } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { NotBrought, WaitingForPolicy } from '../src/merging.js';
@@ -225,5 +225,120 @@ describe('a new reader bringing the space (space-moves.ts, bringSpace; 0959)', (
     } finally {
       await running.close();
     }
+  });
+});
+
+describe('a removal by someone who holds spaces another device does not (1000 A1, protocol 34)', () => {
+  /**
+   * Eve's device: the workspace's history, with Cy's change before the removal and one after; and S, with Cy's before and
+   * after (Eve's stands for any device: which spaces it reads is no matter to the gate). Ada's: the workspace's as she
+   * takes Cy out (`tip`), S up to Cy's before, and T, which no one else here holds (`plans`).
+   */
+  async function devices() {
+    const r = await histories();
+    const write = async (dir: string, path: string, text: string, key: { publicKey: Buffer; secretKey: Buffer }) => {
+      writeFileSync(join(dir, path), text);
+      return commitSigned(repositoryAt(dir), [path], path, key);
+    };
+    const before = await write(r.dir, 'notes.md', '# Notes\n\nCy’s, before.\n', cy.key);
+    const tip = await write(r.dir, 'more.md', 'Ada’s, as she takes Cy out.\n', ada.key);
+    const adas = mkdtempSync(join(tmpdir(), 'kuraa-space-cutoffs-ada-'));
+    dirs.push(adas);
+    run(adas, 'clone', '-q', '-b', 'main', r.dir, '.');
+    run(adas, 'config', 'user.name', 'Test');
+    run(adas, 'config', 'user.email', 'test@example.org');
+    run(adas, 'fetch', '-q', r.dir, `${r.before}:refs/spaces/${S.id}/heads/main`);
+    run(adas, 'checkout', '-q', '--orphan', 'space');
+    run(adas, 'rm', '-rfq', '--cached', '.');
+    const plans = await write(adas, 'private.md', 'Bo’s and Ada’s.\n', bo.key);
+    run(adas, 'update-ref', `refs/spaces/${T.id}/heads/main`, plans);
+    run(adas, 'checkout', '-q', '-f', 'main');
+    run(adas, 'branch', '-q', '-D', 'space');
+    const after = await write(r.dir, 'notes.md', '# Notes\n\nCy’s, after.\n', cy.key);
+    expect(await r.git.has(plans)).toBe(false);
+    return { ...r, adas: repositoryAt(adas), inS: { before: r.before, after: r.after }, before, tip, after, plans };
+  }
+  const judged = (h: ReturnType<typeof history>, space: string | null): GateContext => ({ policy: h.policy(), known: h.known(), personOf, nameOf, space, waitForCommit: () => true, waitForCutoff: () => true });
+
+  it('judges the workspace’s own history by its own commits alone: a tip of a space this device does not read is never waited for', async () => {
+    const d = await devices();
+    const h = history();
+    h.add({ t: 'revoke', group: 'workspace', who: cy.id, ...(await cutoffHere(d.adas, h.policy(), cy.id)) }, ada);
+    // Everything of the workspace's own that Ada had is here: Cy's later change is refused at once, not after an hour.
+    expect(await gate(d.git, d.tip, d.after, judged(h, null))).toMatchObject({ waitFor: [], refused: [{ commit: d.after, path: 'notes.md', by: 'Cy' }] });
+    expect(await gate(d.git, d.base, d.tip, judged(h, null))).toMatchObject({ waitFor: [], refused: [] });
+  });
+
+  it('waits still for a commit of the workspace’s own that is not here, and judges a space by the spaces’ commits, not the workspace’s', async () => {
+    const d = await devices();
+    const { cutoff, inSpaces } = await cutoffHere(d.adas, history().policy(), cy.id);
+    expect(cutoff).toEqual([d.tip]);
+    expect(inSpaces).toEqual([d.inS.before, d.plans].sort());
+    // A commit of the workspace's own Ada had, not here: Cy's change may be in its history.
+    const absent = 'ee'.repeat(20);
+    let h = history();
+    h.add({ t: 'revoke', group: 'workspace', who: cy.id, cutoff: [absent], inSpaces: [d.inS.before] }, ada);
+    expect((await gate(d.git, d.tip, d.after, judged(h, null))).waitFor).toEqual([`commit:${absent}`]);
+    // S's own are all here: what Cy did there after is refused at once, what they did before counts.
+    expect(await gate(d.git, d.inS.before, d.inS.after, judged(h, S.id))).toMatchObject({ waitFor: [], refused: [{ commit: d.inS.after, by: 'Cy' }] });
+    expect(await gate(d.git, d.first, d.inS.before, judged(h, S.id))).toMatchObject({ waitFor: [], refused: [] });
+    // And a commit named among the spaces' counts nowhere in the workspace's own, nor the other way.
+    h = history();
+    h.add({ t: 'revoke', group: 'workspace', who: cy.id, cutoff: [d.inS.before], inSpaces: [d.before] }, ada);
+    const cut = h.policy().out.people.get(cy.id)!;
+    expect(await commitUnder(d.git, d.before, cut, null)).toBe('cut');
+    expect(await commitUnder(d.git, d.inS.before, cut, S.id)).toBe('cut');
+    // Which space a tip is of is not said: in S, one of T's not here is waited for, as before.
+    h = history();
+    h.add({ t: 'revoke', group: 'workspace', who: cy.id, cutoff: [d.tip], inSpaces: [d.inS.before, d.plans].sort() }, ada);
+    expect((await gate(d.git, d.inS.before, d.inS.after, judged(h, S.id))).waitFor).toEqual([`commit:${d.plans}`]);
+  });
+
+  it('reads one made before, its commits in one list, as it did: of the workspace’s own history and the spaces’ alike', async () => {
+    const d = await devices();
+    const h = history();
+    const before: PolicyOp = { t: 'revoke', group: 'workspace', who: cy.id, cutoff: [d.tip, d.inS.before, d.plans].sort() };
+    h.add(before, ada);
+    const cut = h.policy().out.people.get(cy.id)!;
+    expect(cut).toEqual({ person: cy.id, commits: before.cutoff, ops: null, why: 'takenOut' });
+    expect((await gate(d.git, d.tip, d.after, judged(h, null))).waitFor).toEqual([`commit:${d.plans}`]);
+    expect((await gate(d.git, d.inS.before, d.inS.after, judged(h, S.id))).waitFor).toEqual([`commit:${d.plans}`]);
+    expect(await commitUnder(d.git, d.before, cut, null)).toBe('counts');
+    expect(await commitUnder(d.git, d.inS.before, cut, S.id)).toBe('counts');
+    // Signed as it was: with no word of the spaces', which one made now always says, held or not.
+    expect(makeOp(WS, before, ['ab'.repeat(32)], ada.key).id).not.toBe(makeOp(WS, { ...before, inSpaces: [] }, ['ab'.repeat(32)], ada.key).id);
+    expect(policyMessage(WS, before, ['ab'.repeat(32)], hex(ada.key)).toString()).toBe(['kuraa-policy', WS, 'revoke', 'workspace', cy.id, before.cutoff!.join(','), 'ab'.repeat(32), hex(ada.key)].join('\0'));
+  });
+
+  it('counts with every other cutoff of the same person or key, one made before among them', () => {
+    const [a, b, c, e] = ['aa', 'bb', 'cc', 'ee'].map((x) => x.repeat(20)) as [string, string, string, string];
+    // Said in one list, then apart; and the other way.
+    expect(withCutoff(withCutoff(undefined, [a]), [b], [c])).toEqual({ commits: [a, b], inSpaces: [a, c] });
+    expect(withCutoff(withCutoff(undefined, [b], [c]), [a])).toEqual({ commits: [a, b], inSpaces: [a, c] });
+    expect(withCutoff(withCutoff(undefined, [a], []), [b], [e])).toEqual({ commits: [a, b], inSpaces: [e] });
+    expect(withCutoff(withCutoff(undefined, [a]), [b])).toEqual({ commits: [a, b] });
+    // Out, back, and out again: both removals' together, each history's apart.
+    const h = history();
+    h.add({ t: 'revoke', group: 'workspace', who: cy.id, cutoff: [a], inSpaces: [c] }, ada);
+    h.add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, ada);
+    h.add({ t: 'revoke', group: 'workspace', who: cy.id, cutoff: [b], inSpaces: [e] }, ada);
+    expect(h.policy().out.people.get(cy.id)).toMatchObject({ commits: [a, b], inSpaces: [c, e] });
+    // A key blocked, likewise.
+    h.add({ t: 'drop', key: hex(bo.key), cutoff: [a], inSpaces: [c] }, ada);
+    expect(h.policy().out.keys.get(hex(bo.key))).toMatchObject({ commits: [a], inSpaces: [c] });
+  });
+
+  it('travels in its shape: the spaces’ sorted, said only beside a cutoff', () => {
+    const [a, b] = ['aa'.repeat(20), 'bb'.repeat(20)];
+    expect(readOp({ t: 'revoke', group: 'workspace', who: cy.id, cutoff: [], inSpaces: [] })).not.toBeNull();
+    expect(readOp({ t: 'drop', key: hex(cy.key), cutoff: [a], inSpaces: [a, b] })).not.toBeNull();
+    expect(readOp({ t: 'revoke', group: 'workspace', who: cy.id, inSpaces: [a] })).toBeNull();
+    expect(readOp({ t: 'drop', key: hex(cy.key), cutoff: [], inSpaces: [b, a] })).toBeNull();
+    // Part of what is signed: taken away, or added to one from before, it is not the operation its maker signed.
+    const made = makeOp(WS, { t: 'revoke', group: 'workspace', who: cy.id, cutoff: [a], inSpaces: [b] }, ['ab'.repeat(32)], ada.key);
+    expect(entrySigned(WS, made)).toBe(true);
+    expect(entrySigned(WS, { ...made, op: { t: 'revoke', group: 'workspace', who: cy.id, cutoff: [a] } })).toBe(false);
+    const before = makeOp(WS, { t: 'revoke', group: 'workspace', who: cy.id, cutoff: [a] }, ['ab'.repeat(32)], ada.key);
+    expect(entrySigned(WS, { ...before, op: { t: 'revoke', group: 'workspace', who: cy.id, cutoff: [a], inSpaces: [] } })).toBe(false);
   });
 });

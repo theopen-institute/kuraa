@@ -1,7 +1,8 @@
 // The formatting bar over the text faded while you type (decision 0525), as each person wants it: on unless they turn
 // it off. Kept in the editor's settings for them (`ctx.you`, as smart punctuation is: theirs on each of their devices),
 // and turned on and off in the editor's own panel of them (Settings › Editor, 1009), the bar being
-// the editor's. The bar itself fades and comes back (FormatBar.vue); this only says whether it does.
+// the editor's. The bar itself fades and comes back (FormatBar.vue); this only says whether it does. And whether it is
+// shown at all (0396), a setting beside it (1000 M5), turned on and off by the shell's command and the ⋯ menu's line.
 import type { PageYou } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 
@@ -11,6 +12,11 @@ const KEY = 'formatBarFades';
 /** Whether the bar over the text fades while this person types: it does unless they turned it off. */
 export function formatBarFades(you: PageYou): boolean {
   return you.get()[KEY] !== false;
+}
+
+/** Whether the bar over the text is shown to this person: it is unless they hid it. The shell writes it, by this name (its formatBar.ts). */
+export function formatBarShown(you: PageYou): boolean {
+  return you.get().formatBar !== false;
 }
 
 /** Turn it on or off, for this person, wherever they are. */

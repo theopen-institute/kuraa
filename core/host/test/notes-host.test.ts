@@ -14,6 +14,7 @@ import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.
 import { NOTES } from '../src/workspaceFormat.js';
 import { LET_GO_MS } from '../src/base/paces.js';
 import { redeemPairing } from '../src/peers/pairing.js';
+import { signRecord } from '../src/peers/records.js';
 import { createPerson, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { readDeviceRequest } from '../src/peers/holder.js';
@@ -156,18 +157,19 @@ describe('the notes host (0601)', () => {
     mkdirSync(notesDir);
     writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was out.\n');
     await initWorkspace(notesDir, 'Notes', { kind: NOTES });
-    // As before 0903 left it: the base's store, and its order written down (nothing in it to place).
+    // As a version before 1013 left it: a checkpoint that says no state, read by no device, among its records.
     const state = join(git(notesDir, 'rev-parse', '--absolute-git-dir'), 'kuraa');
-    mkdirSync(join(state, 'base'), { recursive: true });
-    writeFileSync(join(state, 'base', 'db'), 'x');
-    writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: 0, records: [] }));
+    mkdirSync(state, { recursive: true });
+    const file = join(state, 'records.json');
+    const held = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as unknown[]) : [];
+    writeFileSync(file, JSON.stringify([...held, signRecord({ kind: 'checkpoint', workspace: 'ab'.repeat(16), subject: 'a1'.repeat(32), placed: [`p:${'cd'.repeat(32)}`] }, crypto.keyPair())]));
+    const checkpoints = () => (JSON.parse(readFileSync(file, 'utf8')) as { kind: string }[]).filter((r) => r.kind === 'checkpoint').length;
     const bo = await createPerson('Bo', join(temp('bo'), 'person.json'));
     const signing = crypto.keyPair();
     const start = () => startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing, person: bo }, commitMs: 200, log: log('notes') });
     notes = await start();
-    expect(await notes.carried).toMatchObject([{ id: 'checkpoint-from-base', carried: true }]);
-    expect(existsSync(join(state, 'base'))).toBe(false);
-    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
+    expect(await notes.carried).toMatchObject([{ id: 'log-begun-again', carried: true }]);
+    expect(checkpoints()).toBe(0);
     // Started again: nothing needed, nothing carried.
     await notes.close();
     notes = await start();

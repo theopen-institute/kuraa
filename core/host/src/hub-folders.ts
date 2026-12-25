@@ -23,6 +23,7 @@ import type { HubNodes } from './hub-nodes.js';
 import { DUPLICATE, NOWHERE, TakenElsewhere, type WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
+import type { YourWorkspaces } from './yourWorkspaces.js';
 
 /** The folders the hubs of this process have open, each by the hub that last opened it (0479: one hub to a folder). */
 const heldFolders = new Map<string, HubFolders>();
@@ -74,6 +75,8 @@ export interface HubFoldersPort {
   mayOwn(): void;
   mayAdd(): void;
   peerOptions(): PeerOptions;
+  /** Your workspaces' list (0376), where the hub keeps one. */
+  yours(): Pick<YourWorkspaces, 'openedAgain'> | null;
   /** Workspaces about to be closed and opened again (Hub.reopening). */
   reopening(ids: string[]): { one(id: string): void; all(): void };
   log(m: string): void;
@@ -273,6 +276,14 @@ export class HubFolders {
         await dropPointer(dir, this.p.repositories);
         await initWorkspace(dir, name?.trim() || basename(dir));
         await this.repositoryBeside(dir);
+      }
+      // One of yours that you deleted (0545), its folder taken back from the Trash and opened: deleted no longer, or it
+      // would be put away again as it opens (1000 B10).
+      const workspace = await repositoryAt(dir).setting('kuraa.workspace').catch(() => null);
+      if (workspace) {
+        await this.p.yours()?.openedAgain(workspace).catch((e: Error) => {
+          throw new HttpError(409, e.message, e);
+        });
       }
       const label = name?.trim() || basename(dir);
       const id = this.p.freeId(label);

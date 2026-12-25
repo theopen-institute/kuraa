@@ -37,6 +37,8 @@ export interface HealthLine {
   redo?: string;
   /** What making it again does, where it is not the same change (0923: a join made again lets its person in). */
   redoWords?: string;
+  /** Where a change that had no effect fell in the workspace's log, and the entry before it that made it so (1013): said under the line. */
+  detail?: string;
   /** A change that had no effect, whose line may be dismissed on this device (0937): its ID. */
   dismiss?: string;
 }
@@ -67,8 +69,16 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   if (p && !p.removed) {
     // Not settled for long (0903): the owner's devices have not seen the changes, or one of them placed a change not here yet.
     const s = p.settling;
-    if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.lacksHandover ? S.health.unsettledHandover(at(s.unmovedSince)) : s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
+    if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : s.canTake ? S.health.unsettledChoose : s.notBegun ? S.health.unsettledNotBegun : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
+    // The owner's device says another state than this one works out from the same records (1013): said at once, as waiting mends nothing.
+    // Two branches of checkpoints with as many writers that end with two owners (1013): the people's to settle.
+    if (s?.dispute) out.push({ level: 'failing', text: S.health.dispute, where: 'people' });
+    if (s?.disagrees) out.push({ level: 'failing', text: S.health.disagrees, where: 'people' });
     if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
+    // The log's last beginning (1020): changes of this device's not kept; one this device cannot follow.
+    if (s?.differs) out.push({ level: 'failing', text: S.health.beginningDiffers, where: 'people' });
+    if (s?.missed) out.push({ level: 'failing', text: S.health.missed, where: 'people' });
+    if (s?.begun?.mine) out.push({ level: 'delayed', text: S.health.notKept(s.begun.mine), where: 'people' });
     const proposed = p.people?.proposed;
     if (proposed && proposed.spaces + proposed.places > 0) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });
     // Kept by your own devices alone (0862): no one else in it, no server, no personal backup. A recovery finds copies of
@@ -124,7 +134,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   // Changes that did not count (0078, 0504): each with why, made again by whoever may (0876: here, from a tile of their own).
   // Each may be dismissed (0937): nothing changes but that it is no longer said here.
-  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, dismiss: c.lost, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) });
+  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.where ? { detail: c.where } : {}), dismiss: c.lost, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) });
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
 }
 

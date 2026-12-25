@@ -89,7 +89,7 @@ const HERE_KEY = 'kuraa:you-here';
 /** Changes made here while the hub only reads your settings (0582): laid over them, in this browser alone. */
 const READ_ONLY_KEY = 'kuraa:you-read-only';
 /** A feature's settings for you, where the hub does not keep your settings: in this browser (0205, part 4). */
-const featureKey = (id: string) => `kuraa:you-feature:${id}`;
+export const featureKey = (id: string) => `kuraa:you-feature:${id}`;
 /** A component's settings for you set otherwise on this device (0669), by component: what differs from your default. */
 const FEATURES_HERE_KEY = 'kuraa:you-features-here';
 /**
@@ -189,6 +189,11 @@ export function useYou(o: YouOptions) {
    * answer and sent then, or they were undone by it (the settings this browser filled it with read before them).
    */
   let early: YouSettings | null = null;
+  /**
+   * The same of components' settings, by component: only what was changed, laid over what the hub answers, as it is not
+   * known yet what else it keeps of them (sent whole, it would take the rest away).
+   */
+  let earlyFeatures: Record<string, Differences> = {};
   /** Askings of the hub on their way. */
   let onItsWay = 0;
   /** Components' settings set otherwise on this device (0669). */
@@ -259,6 +264,22 @@ export function useYou(o: YouOptions) {
     browserStorage().local.set(HERE_KEY, JSON.stringify(here.value));
   }
 
+  /** What was changed here before the hub answered with `s`, as one change to that; null where nothing was. */
+  function earlyOver(s: YouSettings): YouSettings | null {
+    const features = Object.fromEntries(Object.entries(earlyFeatures).map(([id, d]) => {
+      const now = layered((s.features?.[id] ?? {}) as FeatureSettings, d);
+      return [id, Object.keys(now).length ? now : null];
+    }));
+    return Object.keys(features).length ? { ...early, features } : early;
+  }
+
+  /** Changed here before the hub said that it does not keep your settings: components' settings kept in this browser, as those are. */
+  function keepEarly() {
+    const changed = earlyFeatures;
+    earlyFeatures = {};
+    for (const [id, d] of Object.entries(changed)) keepInBrowser(id, layered(defaultSettings(id), d));
+  }
+
   /** Not kept by the hub: components' settings as last kept there no longer read, but those of this browser (0205). */
   function forgetKnown() {
     if (!known) return;
@@ -277,6 +298,7 @@ export function useYou(o: YouOptions) {
     }
     if (asking !== hub) {
       early = null;
+      earlyFeatures = {};
       unanswered.clear();
       unsent.clear();
     }
@@ -291,14 +313,16 @@ export function useYou(o: YouOptions) {
         readOnly.value = false;
         early = null;
         forgetKnown();
+        keepEarly();
         return;
       }
       kept.value = true;
       readOnly.value = r.readOnly;
       if (JSON.stringify(r.setBy) !== JSON.stringify(setBy.value)) setBy.value = r.setBy;
       // Changed here before it was known to keep them: over its answer, and sent to it now.
-      const meanwhile = early;
+      const meanwhile = earlyOver(r.settings);
       early = null;
+      earlyFeatures = {};
       // Asked before a change made here: older than it, so not shown (it would undo the change until the next).
       if (n >= newestChange) {
         const answer = r.readOnly ? withChange(r.settings, readHere) : withUnanswered(r.settings);
@@ -317,6 +341,7 @@ export function useYou(o: YouOptions) {
         readOnly.value = false;
         early = null;
         forgetKnown();
+        keepEarly();
       }
     } finally {
       onItsWay--;
@@ -372,6 +397,9 @@ export function useYou(o: YouOptions) {
       else unsent.add(n);
     });
   }
+
+  /** The hub asked, not yet having said whether it keeps your settings: a change to a component's waits for it (`earlyFeatures`). */
+  const waitsForHub = (id: string) => !kept.value && !!asking && asking === hubApi.value && (onItsWay > 0 || id in earlyFeatures);
 
   /** Whether a component's settings may be set otherwise here (0669): where your settings follow you. */
   const placed = () => kept.value && !readOnly.value;
@@ -447,7 +475,11 @@ export function useYou(o: YouOptions) {
   /** Your default for a feature's settings: the store's where the hub keeps your settings, else this browser's. */
   function defaultSettings(id: string): FeatureSettings {
     if (kept.value) return (yours.features?.[id] ?? {}) as FeatureSettings;
-    if (known) return (known.features?.[id] ?? {}) as FeatureSettings;
+    return layered(known ? ((known.features?.[id] ?? {}) as FeatureSettings) : inBrowser(id), earlyFeatures[id]);
+  }
+
+  /** A feature's settings for you as this browser keeps them, where the hub keeps none of yours. */
+  function inBrowser(id: string): FeatureSettings {
     try {
       const v = JSON.parse(browserStorage().local.get(featureKey(id)) ?? '{}') as unknown;
       return v && typeof v === 'object' && !Array.isArray(v) ? (v as FeatureSettings) : {};
@@ -473,9 +505,15 @@ export function useYou(o: YouOptions) {
   /** Your default for a feature's settings set, whole (null: none), and it told. */
   function setFeatureSettingsAs(id: string, settings: FeatureSettings | null): void {
     if (kept.value) change({ features: { [id]: settings } });
-    else if (settings && Object.keys(settings).length) browserStorage().local.set(featureKey(id), JSON.stringify(settings));
-    else browserStorage().local.remove(featureKey(id));
+    else if (waitsForHub(id)) earlyFeatures = { ...earlyFeatures, [id]: { ...earlyFeatures[id], ...differences(defaultSettings(id), settings) } };
+    else keepInBrowser(id, settings);
     told([id]);
+  }
+
+  /** A feature's settings for you kept in this browser alone, where the hub keeps none of yours. */
+  function keepInBrowser(id: string, settings: FeatureSettings | null): void {
+    if (settings && Object.keys(settings).length) browserStorage().local.set(featureKey(id), JSON.stringify(settings));
+    else browserStorage().local.remove(featureKey(id));
   }
 
   function onFeatureSettings(fn: (id: string) => void): () => void {

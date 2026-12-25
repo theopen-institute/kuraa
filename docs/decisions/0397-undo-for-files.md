@@ -6,7 +6,7 @@ changes: [0374]
 # 0397 · Undo for files
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0814](0814-narrower-losses-closed.md) and [0989](0989-several-deleted-together.md).
+> Changed by [0814](0814-narrower-losses-closed.md), [0989](0989-several-deleted-together.md) and [1022](1022-a-testers-reports-of-23-december.md).
 <!-- /made -->
 
 > Revises [0374](0374-delete-from-the-documents-menu.md) and the file tree's Delete… (asked first: now

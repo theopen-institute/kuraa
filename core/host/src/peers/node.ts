@@ -22,8 +22,9 @@ import type { Ref } from '../repository.js';
 import { Identity } from './identity.js';
 import type { WorkspaceIdentity } from './config.js';
 import { addressGroup } from './tcp.js';
-import { branchTips } from './tips.js';
+import { branchTips, tipsApart, type TipsApart } from './tips.js';
 import { cutoffHere, cutoffsToSay, heldSpaces } from './spaceCutoffs.js';
+import { HttpError } from '../base/errors.js';
 import { SPACES, spaceOfRef } from '../base/spaceRefs.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
@@ -63,6 +64,9 @@ function addressOf(conn: unknown): string {
   const addr = raw?.remoteHost ?? raw?.remoteAddress ?? '';
   return addr ? addressGroup(addr) : '';
 }
+
+/** A removal asked of a copy that does not hold the workspace yet (cutoffFor). */
+export const STILL_ARRIVING = 'This copy of the workspace is still arriving. Try again once it is here.';
 
 /** On a server, whose port anyone reaches (0112): a stranger's time to be let in, and how many may wait at once. */
 const SERVER_HELLO_MS = 15_000;
@@ -349,7 +353,10 @@ export class PeerNode {
       heads: () => this.heads(),
       helloFor: (link, same) => this.helloFor(link, same),
       members: () => this.events.members?.(),
-      sameRecords: (link) => this.membership.confirmHeld(link),
+      sameRecords: async (link) => {
+        await this.membership.compared(link);
+        await this.membership.confirmHeld(link);
+      },
     });
   }
 
@@ -512,6 +519,16 @@ export class PeerNode {
     return this.membership.checkpointing.settling();
   }
 
+  /** The writing of the checkpoints (1013) moved off this device (`here` false: its term ended), or taken up here again after that; whether done. */
+  orderHere(here: boolean): Promise<boolean> {
+    return here ? this.membership.checkpointing.takeTerm() : this.membership.checkpointing.endTerm();
+  }
+
+  /** The log begun again by hand (1020): the owner's, on the device that confirms the changes. */
+  beginAgain(): Promise<string> {
+    return this.membership.checkpointing.beginAgain();
+  }
+
   /** The policy's checkpoints (0903): the first written from the base's order by its carry. */
   get checkpointing() {
     return this.membership.checkpointing;
@@ -555,6 +572,8 @@ export class PeerNode {
     // What the records say, applied, in case a record was kept and this device stopped before applying it.
     steps.begin('reading the workspace’s policy: applying its records');
     await this.identity.reconcile();
+    // A beginning of the log held and not gone on under yet, or a move under one that was cut short (1020).
+    await this.identity.goOnIfBegun().catch((e: Error) => this.log(`peers: the workspace's log begun again: ${e.message}`));
     steps.begin('reading the workspace’s policy: its records');
     this.gossiping.told(await this.identity.records());
     await this.refresh(steps);
@@ -773,7 +792,7 @@ export class PeerNode {
     Object.assign(this.o, o, { joining: false, copying: false, ticket: undefined });
     this.events = events;
     this.history.followSetting();
-    await this.membership.self.syncPerson();
+    await this.saysWhose();
     // The members the join learned of: just paired, so dialled.
     for (const m of await this.identity.members()) this.dial(m.key);
     // How it merges, and the records, which the join's hello did not carry.
@@ -825,16 +844,28 @@ export class PeerNode {
    */
   async historyCame(): Promise<void> {
     if (!this.membership.historyCame() || this.closing) return;
-    if (await this.membership.self.syncPerson()) await this.membersChanged();
+    if (await this.saysWhose()) await this.membersChanged();
   }
 
-  /** The commits this device's branches, and the spaces it holds, are at: a cutoff's heads (0066). */
-  branchTips(): Promise<string[]> {
-    return branchTips(this.o.git);
+  /** Whose this device is said where that changed, and a join that waited for it made (welcomes.ts, joinAgain). Whether either was. */
+  private async saysWhose(): Promise<boolean> {
+    const said = await this.membership.self.syncPerson();
+    return (await this.welcomes.joinAgain()) || said;
   }
 
-  /** A removal's cutoff made here (0066, 0959): the commits this device has, and the spaces of `person`'s it holds nothing of. */
-  async cutoffFor(person: string | null): Promise<{ cutoff: string[]; open?: string[] }> {
+  /** The commits this device's branches, and the spaces it holds, are at, apart: a cutoff's heads (0066, 1000 A1). */
+  tipsApart(): Promise<TipsApart> {
+    return tipsApart(this.o.git);
+  }
+
+  /**
+   * A removal's cutoff made here (0066, 0959): the commits this device has, the spaces' apart (1000 A1), and the spaces of
+   * `person`'s it holds nothing of (null: of no one's, a server's key). None from a copy that does not hold the
+   * workspace yet (joining, copying, waiting for its history), as for revocations (self.ts, 0806): of the little it has,
+   * its cutoff would void all the person did (1013, the review's 13). The removal is refused, to be made once it is here.
+   */
+  async cutoffFor(person: string | null): Promise<{ cutoff: string[]; inSpaces: string[]; open?: string[] }> {
+    if (!this.membership.holdsWorkspace()) throw new HttpError(409, STILL_ARRIVING);
     return cutoffHere(this.o.git, (await this.policy()).policy, person);
   }
 
@@ -878,13 +909,18 @@ export class PeerNode {
    * keeps it. A host is one person, whoever edits through it.
    */
   async signingKey(): Promise<SigningKey> {
-    if (await this.membership.self.syncPerson()) void this.membersChanged().catch(() => undefined);
+    if (await this.saysWhose()) void this.membersChanged().catch(() => undefined);
     return this.signingKeyNow();
   }
 
-  /** Whether a device's person may change a file, by the workspace's write rules (access.ts, mayWrite). */
-  mayWrite(device: string, path: string): boolean {
-    return this.membership.access.mayWrite(device, path);
+  /** Whether a device's person may change a file, as the gate will judge it, in the space it is in (access.ts, mayWrite). */
+  mayWrite(device: string, path: string, space: string | null, beside?: boolean): boolean {
+    return this.membership.access.mayWrite(device, path, space, beside);
+  }
+
+  /** The policy who may do what is asked of now (mayWrite): another once it has changed; null before it is first read. */
+  get policyVersion(): string | null {
+    return this.membership.access.policy?.version ?? null;
   }
 
   /** Whether a device (this one too) is a server's, as the policy said when the members last changed (0099). */

@@ -121,6 +121,7 @@ const kinds = {
   work: z.looseObject({ type: z.literal('work'), id }),
   worked: z.looseObject({ type: z.literal('worked'), id, ok: z.boolean(), why: z.string().optional(), record: z.record(z.string(), z.unknown()).optional() }),
   'work-stop': z.looseObject({ type: z.literal('work-stop'), path: z.string().min(1) }),
+  'work-unwanted': z.looseObject({ type: z.literal('work-unwanted'), id }),
   yours: z.looseObject({ type: z.literal('yours'), id: z.string().max(40), ask: z.unknown() }),
   'yours-answer': z.looseObject({ type: z.literal('yours-answer'), id: z.string().max(40), ok: z.boolean(), why: z.string().optional(), answer: z.unknown().optional() }),
   bye: z.looseObject({ type: z.literal('bye'), reason: z.string() }),

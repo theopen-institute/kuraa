@@ -146,7 +146,7 @@ export interface PermissionsInfo {
 
 /** What the path rules are given of Peers' own: an admin's operation, as this person, told to the others. */
 export interface PathRulesPort {
-  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>): Promise<void>;
+  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>): Promise<void>;
 }
 
 /** Who may change and read each path, and its pages published (0066, 0069, 0268). */
@@ -184,7 +184,7 @@ export class PathRules {
       you: me,
       // Who reads it: everyone in the workspace (null), or a space's audience (0066).
       // Of them, in a sealed workspace, whom someone who did not read it added, not agreed to by a reader yet (0073, 2b).
-      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...(policy.proposed(space).size ? { proposed: [...policy.proposed(space)], ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
+      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...([...policy.proposed(space)].length ? { proposed: [...policy.proposed(space)], ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
       notKept: await this.notKeptOf(path, me),
       ...((await this.notYours(policy, me, path, space)) ? { notYours: true as const } : {}),
     };
@@ -683,7 +683,7 @@ export class PathRules {
     const ws = await id.workspace();
     const made = new Map((await id.records()).filter((r) => r.kind === 'policy' && r.workspace === ws?.id).map((r) => [r.subject, r.at]));
     const dismissed = new Set(await id.dismissedClashes());
-    const all = await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown, (op) => made.get(op));
+    const all = await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown, (op) => made.get(op), await id.refusals());
     return all.filter((c) => !dismissed.has(c.lost));
   }
 
@@ -692,7 +692,7 @@ export class PathRules {
     const by = new Map<string, string[]>();
     for (const path of files) {
       const space = this.host.spaceOf(path);
-      if (!space || path.endsWith('/.gitkeep') || !policy.spaceHolds(space, me) || !policy.proposed(space).size) continue;
+      if (!space || path.endsWith('/.gitkeep') || !policy.spaceHolds(space, me) || ![...policy.proposed(space)].length) continue;
       by.set(space, [...(by.get(space) ?? []), path]);
     }
     return [...by].map(([space, paths]) => {

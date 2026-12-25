@@ -10,6 +10,7 @@
 // `node dev/scripts/transitions.mjs` lists and `--check` holds to the carry's own.
 import type { HostPorts } from '../host-ports.js';
 import type { Person } from '../peers/index.js';
+import type { Kept } from '../you.js';
 
 /**
  * Where a carry applies:
@@ -57,10 +58,24 @@ export interface WorkspaceContext extends Place {
   host: Pick<HostPorts, 'git' | 'peers'>;
 }
 
+/** Your settings themselves, for a carry that moves one of them (1000 B10, M5): their keeper's (youStore.ts). */
+export interface SettingsStore {
+  /** Their file as it is, whoever wrote it: to tell at once that there is nothing to carry. */
+  file(): Promise<string>;
+  /** Their file as this computer takes it, only what a key of yours said (0673): what is carried is read here, never from `file`. */
+  taken(): Promise<string>;
+  /** The keys what is sealed opens with, the one sealed with now first; null where this device has not that one (a server device; one waiting for it). */
+  keys(): Promise<Buffer[] | null>;
+  /** Settings said, each dated as given, where there is none as late; signed by this device, committed at once. */
+  set(settings: Record<string, Pick<Kept, 'value' | 'at'>>, message: string): Promise<void>;
+}
+
 /** Your settings' store, open where this process keeps it. */
 export interface SettingsContext extends Place {
   dir: string;
   host: Pick<HostPorts, 'git' | 'peers'>;
+  /** None as its peer layer starts (carryWhereSyncing): their keeper runs the carries again with it, and as they change. */
+  store?: SettingsStore;
 }
 
 /** An act on the device holding your identity, the identity's key held for it: `identityKey(person)` gives it, asking nothing more. */

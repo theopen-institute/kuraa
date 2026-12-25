@@ -19,7 +19,9 @@
 //   over: it may be a computer of yours this one does not know yet, or a Kuraa from before this; so it is passed over
 //   here, and the one kept taken, until a key of yours writes the setting again.
 // - A setting signed by a key of yours since removed (cut or revoked) is no longer taken from the store; where this
-//   computer kept that same setting, taken while the key was yours, it signs it again as its own. So does the computer
+//   computer kept that same setting, taken while the key was yours, it signs it again as its own: a server too (1000 R5),
+//   whose fields are each written once, by one computer, and would go one by one with whichever computer wrote them; not
+//   a credential, which the computer it was given to seals again (0661). So does the computer
 //   a recovery from your recovery key alone was made on (0830), for the keys that recovery let go of, while it holds the
 //   backup key after: it kept nothing, and every computer that wrote your settings was lost.
 //
@@ -35,7 +37,7 @@ import { stable } from './featureFiles.js';
 import { writePrivate } from './base/keys.js';
 import { personFile } from './peers/index.js';
 import { entrySaid, type Said } from './settingsSigned.js';
-import { readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';
+import { isServerSetting, readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';
 import { signHex, type SigningKey } from './signer.js';
 
 /** Who judges here (0661's `Said`), and, of keys not yours now, those known here surely not to be (held, cut, revoked). */
@@ -147,7 +149,8 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge): Ta
     const mTaken = !!m && taken(name, m, j);
     let r = sTaken && mTaken ? later(s, m) : sTaken ? s : mTaken ? m : undefined;
     // Kept here, as the store still has it, signed by a key of yours since removed: signed again here, as it is.
-    if (!r && m && same(s, m) && settingKind(name) !== 'sealed' && m.by && j.gone?.has(m.by)) {
+    const keptBy = m && (settingKind(name) !== 'sealed' ? m.by : isServerSetting(name) ? sealedEntryOf(name, m)?.by : undefined);
+    if (!r && m && same(s, m) && keptBy && j.gone?.has(keptBy)) {
       r = { ...m, at: m.at + 1 };
       out.back[name] = r;
       out.signs.add(name);

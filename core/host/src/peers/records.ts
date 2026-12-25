@@ -7,7 +7,7 @@
 // and the policy has that person in the workspace, the key not dropped or
 // revoked. Records signed in themselves by people's and keys' own signatures
 // (key-event, vouch, revoke-key, signs, policy) are taken whoever made or
-// passed them on; the rest (link, revoke-link, secret, rekey) only from a device in. From
+// passed them on; the rest (link, revoke-link) only from a device in. From
 // a device not known to be in, only those about it, and only if they show it is
 // in (Identity.proven): nothing else a stranger sends is kept, or passed on.
 // Pairing records and removals from before 0072 (add, remove), keys held by a
@@ -29,13 +29,9 @@
 // Finding each other (0050): an invite link a member made, and the topic its
 // holders look the workspace up by (link: no secret in it, so a link revoked or
 // expired says nothing of where the devices are), which every member announces
-// while the link lets people in; and the workspace's secret, made anew (secret)
-// when a device is removed, so the removed device can no longer find the
-// others. Never passed to a removed device. Which secret counts is said by the policy's order (0517, 0903): with each
-// secret its maker marks that it made one (rekey: the secret record named by a hash of its signature, the secret not
-// in it, and, since 0903, the policy's heads its maker had seen), and the checkpoints order the marks; the secret the
-// last of them made under the latest policy names counts. Where there is no order yet, the
-// latest by its maker's clock.
+// while the link lets people in. The workspace's secret, made anew when a device
+// is removed so that it can no longer find the others, is carried sealed by the
+// removal itself (0916, workspaceSecret.ts): the last removal that counts in the log says it.
 //
 // Attestations (attest: email checks by a verifier) are no longer taken since
 // 0078: one from an older device is refused, as any record of no known kind.
@@ -53,14 +49,14 @@ import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
 import { backupXwingHolds } from './backupXwing.js';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'rekey' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing';
 
 export interface MemberRecord {
   v: 1;
   kind: RecordKind;
   /** The workspace it is about (a record of one workspace means nothing in another, or in a fork). */
   workspace: string;
-  /** revoke-link, link: a link id. signs, vouch, revoke-key: a signing key. secret: the workspace's secret. rekey: the secret record it marks (rekeyOf). key-event: the identity's ID. policy: the operation's hash. */
+  /** revoke-link, link: a link id. signs, vouch, revoke-key: a signing key. key-event: the identity's ID. policy: the operation's hash. */
   subject: string;
   /** vouch: what the person is called. revoke-link: 'used', for a link for one person that let them in. */
   name?: string;
@@ -72,6 +68,8 @@ export interface MemberRecord {
   event?: KeyEvent;
   /** revoke-key: the commits (branch tips) its maker's device had when it said so: what the key signed among them still counts (its cutoff, 0066). */
   heads?: string[];
+  /** revoke-key: of those, the spaces' tips, said apart since protocol 34 (1000 A1, as a removal's `inSpaces`): `heads` is then the workspace's own alone. */
+  inSpaces?: string[];
   /** revoke-key: the policy operations its maker's device had: those the key signed among them still count (0072). ack: the policy operations its maker's device holds (all they descend from too). */
   policyHeads?: string[];
   /** policy: the operation (policy.ts), the operations its maker had seen, the signing key that signed it (`proof`), and its maker's statement (0918: `person`, `n`). */
@@ -123,6 +121,8 @@ export interface MemberRecord {
    * workspace signs with the key revoked (the removal carries the secret: workspaceSecret.ts).
    */
   secret?: SealedSecret;
+  /** ack, link, revoke-link: the genesis the workspace was pinned to where it was made (1020): one of a log of before is not taken again where the log has begun again (judge). */
+  under?: string;
   /** link: the topic the link's holders look the workspace up by, hex. */
   topic?: string;
   /** link: when it stops letting people in (ms since 1970); 0: never. */
@@ -133,6 +133,8 @@ export interface MemberRecord {
   previous?: string;
   /** checkpoint: the records it places after `previous`, in order, each by its key (recordKey). */
   placed?: string[];
+  /** checkpoint: what it says the log makes up to its last place (1013; log.ts, logState). One from before says none, and is read by no device. */
+  state?: string;
   /**
    * continues (0686): `subject`, a removal from the workspace (a policy operation's hash) that took out someone who lost
    * their identity; `person`, the identity that takes their place; `signer`, a signing key of whoever recognised it,
@@ -169,6 +171,7 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   // A policy operation is signed in itself, and named by its hash (the subject), which covers it.
   const policy = r.signer !== undefined ? ['signer', r.signer] : [];
   const heads = r.heads !== undefined ? ['heads', signedList(r.heads)] : [];
+  const inSpaces = r.inSpaces !== undefined ? ['inSpaces', signedList(r.inSpaces)] : [];
   const policyHeads = r.policyHeads !== undefined ? ['policyHeads', signedList(r.policyHeads)] : [];
   const held = r.held ? ['held'] : [];
   const box = r.box !== undefined ? ['box', r.box] : [];
@@ -187,16 +190,10 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const xwing = r.xwing !== undefined ? ['xwing', r.xwing] : [];
   // The secret a revocation carries (0916), likewise.
   const secret = r.secret !== undefined ? ['secret', ...sealedSecretText(r.secret)] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret));
+  // The genesis an ack, a link or its revocation was made under (1020), likewise.
+  const under = r.under !== undefined ? ['under', r.under] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret, ...under));
 }
-
-/**
- * What names a secret record in its mark (rekey, 0517): a hash of the record's signature, which is all the base (read
- * by every device ever let in, a removed one too) learns of it. Not the secret's hash (secretHashOf): that one is the
- * secret's alone, in links handed to outsiders; this one names one record, its maker and its date, and a signature
- * says nothing of what it signs to whoever lacks it.
- */
-export const rekeyOf = (secret: Pick<MemberRecord, 'sig'>) => hashing('sha256').update(signedText('kuraa-rekey', secret.sig)).digest('hex');
 
 /** What a signing key signed to say a device signs with it, before bindings were numbered (0713: read, never made). */
 export const signsMessage = (device: string) => Buffer.from(signedText('kuraa-signs', device));
@@ -213,6 +210,12 @@ export const vouchMessage = (key: string, person: string, name: string, held = f
  * the signer knows of), so a later statement is never numbered below an earlier one by a clock set back.
  */
 export const statementNumber = (after = 0) => Math.max(Date.now(), Math.floor(after) + 1);
+/**
+ * The number in what a signing key signs for a `continues`, `founded` or `joined` (1013, the seventh audit: of several
+ * the higher counts, as with a statement, where the date its passer-on gave had decided); none in one made before.
+ */
+// TRANSITION(1013, until 0.39): the forms with no number read, the later by date between two of them (recordIndex.ts, saidLater).
+const numbered = (n: number | undefined): (string | number)[] => (n !== undefined ? ['n', n] : []);
 /** A device's statement (0713): what a person's identity signs, numbered, to say a key is one of its person's devices, with its box key, key name and server device. */
 export const statementMessage = (key: string, person: string, name: string, box: string, keyName: string | undefined, server: string | undefined, n: number) =>
   Buffer.from(statementText(key, person, name, box, keyName, server, n));
@@ -232,14 +235,14 @@ export const keyNameMessage = (key: string, person: string, name: string, server
  * What a signing key signs to say that a removal from the workspace (`removal`, a policy operation's hash) took out
  * someone whose place an identity (`person`) takes (0686): they lost their identity, and this is theirs now.
  */
-export const continuesMessage = (workspace: string, removal: string, person: string) => Buffer.from(signedText('kuraa-continues', workspace, removal, person));
+export const continuesMessage = (workspace: string, removal: string, person: string, n?: number) => Buffer.from(signedText('kuraa-continues', workspace, removal, person, ...numbered(n)));
 /**
  * What a signing key signs to say the workspace was founded again under `genesis` in the place of its owner (`owner`),
  * with the places to give back (0689).
  */
-export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][], contests = false) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places), ...(contests ? ['contests'] : [])));
+export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][], contests = false, n?: number) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places), ...(contests ? ['contests'] : []), ...numbered(n)));
 /** What a signing key signs to say its person goes on in the claim under `genesis`, leaving the workspace for it (0753). */
-export const joinedMessage = (workspace: string, genesis: string, person: string) => Buffer.from(signedText('kuraa-joined', workspace, genesis, person));
+export const joinedMessage = (workspace: string, genesis: string, person: string, n?: number) => Buffer.from(signedText('kuraa-joined', workspace, genesis, person, ...numbered(n)));
 /** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON, `at` when (0709). */
 export const accountYouMessage = (server: string, email: string, you: string, at: number) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex'), at));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
@@ -292,38 +295,52 @@ export function recordKey(r: MemberRecord): string {
 }
 
 /**
- * An identity's claim on a signing key (0939), as a checkpoint places it: the claim, not the statement that makes it,
- * as a later statement of the same key by the same identity replaces the one before in the store (saidLater).
+ * An identity's claim on a signing key (0939), as a checkpoint places it: the identity, the signing key and the
+ * identity's key that states it. Not the statement itself, as a later statement of the same three replaces the one
+ * before in the store (saidLater) and changes only a name or a box key. A statement under another of the identity's
+ * keys is another claim, with a place of its own (1013, the review of 22 December): it can make the signing key the
+ * identity's again after a change that left it behind, so it counts from where it is placed, not from the first.
  */
-export const claimKey = (r: Pick<MemberRecord, 'person' | 'subject'>): string => `c:${r.person}${r.subject}`;
+export const claimKey = (r: Pick<MemberRecord, 'person' | 'subject' | 'personKey'>): string => `c:${r.person}${r.subject}${r.personKey ?? ''}`;
 
 /** The identity and the signing key a claim's key names (claimKey); null: no claim's key. */
 export function claimOf(key: string): { person: string; key: string } | null {
-  return /^c:[0-9a-f]{128}$/.test(key) ? { person: key.slice(2, 66), key: key.slice(66) } : null;
+  return /^c:[0-9a-f]{128}(?:(?:0[23])?[0-9a-f]{64})?$/.test(key) ? { person: key.slice(2, 66), key: key.slice(66, 130) } : null;
 }
 
 /** A record's key, short (node.ts, want): 64 bits of its hash. */
 export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(r)).digest('hex').slice(0, 16);
 
 /**
- * How far ahead of this device's clock a record may say it was made (0071):
- * further, and it waits until it is no longer ahead. The latest of some records
- * counts (the secret where the base has no order yet, 0517; which key a device signs with, a person's name), so one
- * dated years ahead would count for good.
+ * How far ahead of this device's clock a record whose date can decide something may say it was made (0071): further,
+ * and it waits until it is no longer ahead, as one dated years ahead would count for good. Those are few (DATED,
+ * below). Every other record is taken whatever its date (1013, the seventh audit: a device whose clock ran a day fast
+ * had its removals, its key events and, where it was the writer, its checkpoints left out by every other for that
+ * day, though nothing reads their date: their order is the chain's, and what each rests on).
  */
 export const FUTURE_MS = 10 * 60_000;
+/**
+ * The kinds of which the latest counts, by date where neither of two is numbered (recordIndex.ts, saidLater): made so
+ * before 0713 (signs, vouch) and before 0.37 (ack, continues, founded, joined).
+ */
+// TRANSITION(1013, until 0.39): unnumbered records of these kinds held back by their date; a link's stays (below).
+const DATED = new Set<RecordKind>(['signs', 'vouch', 'ack', 'continues', 'founded', 'joined']);
+/**
+ * Whether a record's date can decide something between devices: an unnumbered one of a kind the latest of which
+ * counts; and a link's, which is set against the date of a lost device's revocation (members.ts, closeLinks) and
+ * against this device's clock for what a spent link's topic is kept (inviting.ts).
+ */
+export const dateDecides = (r: Pick<MemberRecord, 'kind' | 'n'>) => r.kind === 'link' || (r.n === undefined && DATED.has(r.kind));
 
 const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 /** An X-Wing key (0755): its public half, 1216 bytes, hex. */
 const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
-/** How many records one checkpoint places at most (0903): more wait for the next (checkpointing.ts writes again at once). */
-export const MOST_PLACED = 500;
 /**
  * What a checkpoint places, by its key: an operation by its hash, another record by its signature (recordKey); an
  * identity's claim on a signing key by the two (claimKey, 0939).
  */
-const placedKey = z.string().regex(/^(?:[ps]:[0-9a-f]{64,128}|c:[0-9a-f]{128})$/);
+const placedKey = z.string().regex(/^(?:[pse]:[0-9a-f]{64,128}|c:[0-9a-f]{128}(?:(?:0[23])?[0-9a-f]{64})?)$/);
 /**
  * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
  * workspace (refused later unless it is this one). Never one holding the text's separator.
@@ -333,22 +350,21 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent, under: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
 const memberRecord = z.discriminatedUnion('kind', [
-  // TRANSITION(0916, until 0.36): the secret as a record of its own, and the mark that one was made (0517), made no more
-  // (the removal carries the secret): read and kept, as a checkpoint from before places marks.
-  anyRecord.extend({ kind: z.literal('secret') }),
-  anyRecord.extend({ kind: z.literal('rekey'), policyHeads: policyHeads.optional() }),
-  anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
-  anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
+  anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId, under: hexKey.optional() }),
+  anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0), under: hexKey.optional() }),
   // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
   anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
-  // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys.
+  // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys
+  // (as many as wait: one that appoints must place what lets it, wherever that falls; a record's size is the transport's to bound).
   // The signing key it is said with, and that key's signature of it (0940: checkpointMessage); one from before names none.
-  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
+  // `state`: what it says the log makes up to its last place (1013; log.ts, logState); a check, and optional: one that says none is read all the same (checkpoints.ts).
+  // `n`: it makes its signing key the writer, the chain's n-th (1013; checkpoints.ts).
+  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey), signer: hexKey.optional(), state: hexKey.optional(), n: z.int().positive().optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a server device only with them.
   // Numbered (0713): a statement, naming its box key, its key name and server device in what the identity signed (no proof of their own).
@@ -359,18 +375,19 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('xwing'), person: hexKey, personKey: identityKey, proof: signature, keyProof: signature, xwing: xwingKey, n: z.int().positive() }),
   // A person's backup key's X-Wing half (0806), named by the backup key itself: whose (`subject`), the backup key (`box`).
   anyRecord.extend({ kind: z.literal('backup-xwing'), box: hexKey, xwing: xwingKey, proof: z.string().regex(/^[0-9a-f]{128}$/) }),
-  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional(), secret: sealedSecret.optional() }),
+  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), inSpaces: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional(), secret: sealedSecret.optional() })
+    .refine((r) => r.inSpaces === undefined || r.heads !== undefined),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
-  anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature }),
+  anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
   // The workspace founded again (0689): its new genesis, the owner whose place was taken, the places to give back.
-  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional() }),
+  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional(), n: z.int().positive().optional() }),
   // Someone gone on in a claim of ownership (0753): its genesis, the person, their signing key.
-  anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature }),
+  anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
   // Its maker's statement (0918): the person and the statement's number, both or neither (entrySigned checks them against the operation's signature).
   anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature, n: z.int().positive().optional() }).refine((r) => (r.person === undefined) === (r.n === undefined)),
-  anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
+  anyRecord.extend({ kind: z.literal('ack'), policyHeads, n: z.int().positive().optional(), under: hexKey.optional() }),
 ]);
 
 /** A record from another device, checked for shape and signature; null if it is not one. */
@@ -400,9 +417,9 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'xwing' && (!proven(xwingStatementMessage(rec.subject, rec.person!, rec.xwing!, rec.n!, rec.keyProof!), rec.personKey!) || !proven(xwingKeyMessage(rec.subject, rec.xwing!), rec.subject, rec.keyProof))) return null;
   // Its backup key's word alone (whether the identity's log names that backup key is for whoever reads it with the log).
   if (kind === 'backup-xwing' && !backupXwingHolds({ person: rec.subject, backup: rec.box!, xwing: rec.xwing!, proof: rec.proof! })) return null;
-  if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
-  if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true), rec.signer!)) return null;
-  if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
+  if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!, rec.n), rec.signer!)) return null;
+  if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true, rec.n), rec.signer!)) return null;
+  if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!, rec.n), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, signedEntry(rec))) return null;
   if (kind === 'checkpoint' && rec.signer !== undefined && !proven(checkpointMessage(rec.workspace, rec.subject), rec.signer)) return null;
@@ -446,9 +463,71 @@ export interface Standing {
    * from one of them (P-4, 0974). None given: from an admin's (`managers`).
    */
   linkMakers?: Set<string>;
+  /**
+   * What the checkpoints held place, by key (recordKey): a key's revocation among them is taken whoever passes it on,
+   * as every device that reads the chain must hold what it places. None given: nothing is known placed.
+   */
+  placed?: ReadonlySet<string>;
+  /** The checkpoints held of the form since the log began again (1013), by ID. */
+  formNow?: ReadonlySet<string>;
   /** Now, as this device's clock says (ms). */
   now?: number;
+  /**
+   * The log begun again here (1020: the pinned genesis goes on from another): that genesis; the operations and
+   * checkpoints held that follow from it, by ID (policyOrder.ts, followsFrom); `from`, what the pinned genesis goes on
+   * from; `before`, what each genesis held up to the pinned one goes on from. Nothing of before is taken again from
+   * a device still behind (judge, underBegun).
+   */
+  begun?: Begun;
+  /** How many operations this device holds, and the keys the owner and the admins sign with: what a full device still takes (HELD_MOST). */
+  held?: number;
+  trusted?: ReadonlySet<string>;
+  /** The signing keys that are, or were, of someone who could own the workspace (`owners`): whose beginning of the log beside the pinned one is held (genesisHeld). */
+  ownerKeys?: ReadonlySet<string>;
 }
+
+/**
+ * The most operations a device holds under one genesis before it takes only the owner's and the admins', and what a
+ * checkpoint places (1020): so whoever floods it can still be taken out, and the log begun again without theirs. A
+ * guard of this device, not a rule on anyone: no share of the log is counted (the shares of 0702 H6 and 0941 and the
+ * stop of 0136 were for the life of the workspace, and met by use), and the writer tidies the log long before
+ * (TIDIED_AT, judging.ts).
+ */
+export const HELD_MOST = 20_000;
+
+export interface Begun { pin: string; from?: string; ops: Set<string>; checkpoints: Set<string>; before: Set<string> }
+
+/**
+ * Whether a genesis is one a device pinned to a log begun again holds (1020): the pinned one, one of those before it,
+ * one that goes on from it, or one beside it (it goes on from what the pinned one goes on from) signed by a key that
+ * is or was a possible owner's (`owned`): of two beginnings the one by a key the owner's now is followed, then the
+ * lesser (Identity.goOnIfBegun), so the greater is held too (the third full audit: a writer that began the log again
+ * and was then signed out left the devices under its beginning there for good, where the next writer's had the
+ * greater ID). Anyone else's beside it is not held: a member's, made by the thousand, stayed on every device.
+ */
+export const genesisHeld = (subject: string, after: string | undefined, b: Pick<Begun, 'pin' | 'from' | 'before'>, owned: boolean): boolean =>
+  subject === b.pin || b.before.has(subject) || after === b.pin || (!!b.from && after === b.from && owned);
+
+/**
+ * Whether a record is of the log as it stands where the log has begun again (1020), this device's own too: a genesis
+ * only where it is one a device holds under this one (genesisHeld); an operation only once its parents are held and
+ * follow from the pinned genesis (one of before names some that never do); a checkpoint only after one held, the first
+ * placing the pinned genesis; an acknowledgement, a link or its revocation only where made under the pinned genesis.
+ * Else it waits: what it waits for may yet come.
+ */
+function underBegun(r: MemberRecord, b: Begun, ownerKeys?: ReadonlySet<string>): boolean {
+  if (r.kind === 'policy') {
+    const e = policyEntry(r);
+    return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b, !ownerKeys || ownerKeys.has(r.signer ?? '')) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
+  }
+  if (r.kind === 'checkpoint') return r.previous ? b.checkpoints.has(r.previous) : !!r.placed?.includes(`p:${b.pin}`);
+  if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under === b.pin;
+  return true;
+}
+
+/** Whether a device holding `held` operations is full, and so passes this one over for now. */
+export const fullFor = (r: MemberRecord, s: Pick<Standing, 'held' | 'trusted' | 'placed'>): boolean =>
+  r.kind === 'policy' && (s.held ?? 0) >= HELD_MOST && !s.trusted?.has(r.signer ?? '') && !s.placed?.has(`p:${r.subject}`);
 
 /** What a device that may come back (0433) says of who it is now: the key it signs with, its vouch, its person's log. */
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
@@ -466,6 +545,12 @@ export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' 
  */
 export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' {
   if (r.workspace !== s.workspace) return 'refuse';
+  // A checkpoint of before the log began again, this device's own too (below; before its own word is taken: it took
+  // its own old ones back from a device that still had them, and Health said the update could not finish).
+  if (r.kind === 'checkpoint' && (!r.signer || (!r.state && r.n === undefined && !(r.previous && s.formNow?.has(r.previous))))) return 'refuse';
+  // Where the log has begun again (1020), nothing of before, this device's own neither (a device still behind
+  // gave back all this one had made under the log of before, and with it the whole of that log: the second full audit).
+  if (s.begun && !underBegun(r, s.begun, s.ownerKeys)) return 'wait';
   if (r.by === s.self) return 'take';
   // Where the workspace went on (0689), and who joined a claim (0753), is said by someone leaving it: taken however late
   // it comes; from someone taken out by another, not (0702, M15).
@@ -473,8 +558,13 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // from anyone (selfProven): from a device out too (0792, A2), as from one never seen, which it can make itself be with a
   // key of its own. Refused, they reached the devices that took them before it was out, and no others: an identity in
   // dispute on some and not on others, an operation its revoker had seen counting on some alone.
+  // A key's revocation a checkpoint places is taken whoever passes it on, its maker out since or its passer-on signed
+  // out: a device that joins later held the chain's checkpoint and not what it placed, and its chain ended there for
+  // good (the audit of 24 December). Not placed, one from a device out waits (a later checkpoint may place it).
+  if (r.kind === 'revoke-key' && s.placed?.has(recordKey(r))) return 'take';
+  if (r.kind === 'revoke-key' && s.placed && s.removed.has(r.by) && !s.back?.has(r.by)) return 'wait';
   if (s.removed.has(r.by) && !OWN_WORD.has(r.kind) && !(s.back?.has(r.by) && (COMING_BACK.has(r.kind) || r.kind === 'revoke-key')) && !((r.kind === 'founded' || r.kind === 'joined') && s.left?.has(r.by))) return 'refuse';
-  if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
+  if (dateDecides(r) && r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
   // one else may wrap their signature with commits of their own choosing. An admin's device too (0708), which may drop
   // any device with its commits as the cutoff already: so a revocation reaches a workspace where the person has no
@@ -483,12 +573,19 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // A checkpoint (0903) is a device's word of the owner's: taken from a device that is, or was, of someone who could
   // own the workspace (which chain it counts in, and whether it counts, is the order's to say: checkpoints.ts), from a
   // member's, a server's or a stranger's not (0974: a member wrote thousands, each judged on every device).
+  // One naming no key is read by no device: not taken. One saying no state is taken (the state is a check, and
+  // optional since 24 December, so that a later version may say none) where it appoints a writer or follows one
+  // held of the form since the log began again (1013). Those of before said none either, and a device that has let
+  // go of them (carries/log-begun-again.ts) took them back from any that had not yet, and Health said for good
+  // that the update could not finish (the audit of 24 December). Refused above.
+  // A device full (HELD_MOST) takes only the owner's and the admins' operations, and those a checkpoint places.
+  if (fullFor(r, s)) return 'wait';
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a
   // server lets no one in, and must not hand out, or change, where the others are found).
-  if ((r.kind === 'secret' || r.kind === 'rekey' || r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
+  if ((r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
   // An invite link, from a device of someone who may make one (0974): a member's links let no one in (inviting.ts,
   // refuseGrant), and announced they pushed the others' out of what every device announces. One that may later waits.
   if (r.kind === 'link' && s.managers && !(s.linkMakers ?? s.managers).has(r.by)) return 'wait';

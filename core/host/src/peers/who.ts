@@ -5,10 +5,8 @@
 import { hashing } from '../base/crypto.js';
 import { claimOf, policyEntry, type MemberRecord } from './records.js';
 import type { Policy } from './policy.js';
-import type { PolicyEntry } from './policyOps.js';
-import { evaluateInOrder, type PolicyContext } from './judging.js';
-import { keyNow, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
-import { together, type Cut } from './cuts.js';
+import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { withCutoff, type Cut } from './cuts.js';
 import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
@@ -64,6 +62,30 @@ export function ownWrapped(r: MemberRecord, w: Pick<Who, 'signsWith' | 'personOf
 /** Whose a key's word is, now or before (its cut: 0072); null, no one's. */
 export function personOfKey(w: Pick<Who, 'personOf' | 'cut'>, key: string): string | null {
   return w.personOf.get(key)?.key ?? w.cut.get(key)?.person ?? null;
+}
+
+/**
+ * What one entry of the log says of who is who, and no more (1013): what the state a checkpoint says covers of it
+ * (log.ts, logState). An identity's change, whole; a claim on a signing key, by which identity and which of its keys,
+ * as a device (0702: a vouch of before is no entry); a revocation of one, by which; a key that signed a server's join
+ * (`server`: its key the subject). No name, box key or signature: nothing of who is in turns on the first two (a later
+ * statement of the same claim changes them).
+ */
+export interface WhoFact {
+  kind: 'key-event' | 'vouch' | 'revoke-key' | 'server';
+  subject: string;
+  person?: string;
+  personKey?: string;
+  event?: KeyEvent;
+}
+
+/** What a record says of who is who (WhoFact); null, nothing. */
+export function whoFact(r: MemberRecord): WhoFact | null {
+  if (r.kind === 'key-event') return { kind: r.kind, subject: r.subject, event: r.event! };
+  if (r.kind === 'vouch') return r.box === undefined ? null : { kind: r.kind, subject: r.subject, person: r.person!, personKey: r.personKey! };
+  if (r.kind === 'revoke-key') return { kind: r.kind, subject: r.subject, ...(r.person ? { person: r.person } : {}), personKey: r.personKey! };
+  if (r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server' && r.signer) return { kind: 'server', subject: r.signer };
+  return null;
 }
 
 /** Each identity's log, as the events on record show it (kel.ts), by ID. */
@@ -240,7 +262,7 @@ export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>,
   // Dropped here (0072): its cutoff the commits the dropper had.
   for (const [key, dropped] of policy.out.keys) {
     const person = personOfKey(w, key);
-    if (person) out.set(key, { ...dropped, person, commits: together(dropped.commits) });
+    if (person) out.set(key, { ...dropped, person, ...withCutoff(undefined, dropped.commits ?? undefined, dropped.inSpaces) });
   }
   // Revoked: the commits its revokers had, together. Where a device of its own person said so, theirs alone (0708): a
   // revocation passed on by someone else's device (an admin's, where the person has none in) cuts as an admin's drop
@@ -258,14 +280,20 @@ export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>,
   for (const [key, rs] of [...others].filter(([k]) => !own.has(k)).concat([...own])) {
     const had = out.get(key);
     // A dropped key's spaces left to their readers (0959) kept beside.
-    out.set(key, { ...had, person: rs[0]!.person!, commits: together(had?.commits, ...rs.map((r) => r.heads)), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
+    out.set(key, { ...had, person: rs[0]!.person!, ...rs.reduce<Pick<Cut, 'commits' | 'inSpaces'> | undefined>((all, r) => withCutoff(all, r.heads, r.inSpaces), had)!, ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
   }
   // Left behind when its identity was recovered, and not revoked yet (0830): its person's past word, all of it, until a
   // device of theirs says a cutoff (self.ts, droppedKeys). Not among them before, its commits were no one's meanwhile,
   // refused: a recovery on a computer with nothing of yours, whose history came from a carrier, lost what the devices it
   // let go of wrote. Its device is out meanwhile (devicesFrom): what it wrote comes only by
   // others, a carrier's copy of its packs or a member's history.
-  for (const [key, c] of w.cut) if (!out.has(key)) out.set(key, c);
+  // Its person out of the workspace: to their cutoff, where one is said, as what their other keys signed is, or whoever was
+  // taken out would go on writing with it (1000 A1).
+  for (const [key, c] of w.cut) {
+    if (out.has(key)) continue;
+    const gone = policy.out.people.get(c.person!);
+    out.set(key, gone?.commits ? { ...gone, ops: c.ops, why: c.why } : c);
+  }
   return out;
 }
 
@@ -337,8 +365,8 @@ export function recordsAbout(device: string, list: MemberRecord[]): MemberRecord
 }
 
 /**
- * The order with each of the workspace's operations after the operations it names as its parents (0504). The base
- * orders what devices append as they append it, and an operation can reach it before one it was made after (made
+ * The order with each of the workspace's operations after the operations it names as its parents (0504). A checkpoint
+ * places what its writer held as it held it, and an operation can be placed before one it was made after (made
  * while the base was still opening, its parent appended later; taken from a device before its parent was). Such an
  * operation waits until right after the last of its parents, and those waiting on it after it: the same on every
  * device, as it follows from the order alone, and nothing before it is judged otherwise. One whose parents never come
@@ -380,15 +408,6 @@ export function parentsFirst(order: readonly MemberRecord[], workspace: string):
   return left.size ? [...out, ...order.filter((r) => left.has(r))] : out;
 }
 
-/** Whether `test` holds of the identity as it stood at an earlier point of its log than `state` (its events before the last). */
-function countedEarlier(state: IdentityState, id: string, test: (st: IdentityState) => boolean): boolean {
-  for (let k = state.events.length - 1; k >= 1; k--) {
-    const st = resolve(state.events.slice(0, k), id);
-    if (st && test(st)) return true;
-  }
-  return false;
-}
-
 /**
  * The statements on record (0702, 0713), by a key ever their identity's, each person's (`of`); and the highest number
  * held of each person's for a key (`numbers`, by person and key), as an operation names the one it was made under or
@@ -397,106 +416,17 @@ function countedEarlier(state: IdentityState, id: string, test: (st: IdentitySta
  * in dispute too: its log stops before the fork, so what was said under it still is, and whether its key is still the
  * person's is whoOf's to say (0712, 3.3); 0.34.0 and 0.34.1 left a disputed person's numbered operations no one's.
  * A statement from before 0713 has no number: an operation can name none of it, but it states its key as a device all
- * the same, so a recovery leaving that key behind ends its word there (policyInOrder), not from the start.
+ * the same, so a recovery leaving that key behind ends its word there (log.ts, policyByLog), not from the start.
  */
-export function statementsOn(list: readonly MemberRecord[], ids: Map<string, IdentityState>): { numbers: Map<string, number>; of: Map<string, MemberRecord[]> } {
+export function statementsOn(list: readonly MemberRecord[], ids: Map<string, IdentityState>): { numbers: Map<string, number> } {
   const numbers = new Map<string, number>();
-  const of = new Map<string, MemberRecord[]>();
   for (const r of list) {
     if (r.kind !== 'vouch' || r.box === undefined) continue;
     const state = ids.get(r.person!);
     if (!state || !state.events.some((e) => e.key === r.personKey)) continue;
-    add(of, r.person!, r);
     if (r.n === undefined) continue;
     const k = `${r.person}\0${r.subject}`;
     numbers.set(k, Math.max(numbers.get(k) ?? 0, r.n));
   }
-  return { numbers, of };
-}
-
-/**
- * The policy from records in one order (0504, 0903, 0918): each operation judged by everything before it, in one pass.
- * Its maker is the person whose statement for the signing key it names (0918: `person`, `n`, a statement on record by a
- * key ever that identity's; one naming none, from before, is its key's person as the whole order says). A key revoked,
- * or left behind when its identity was recovered, cuts what it signs after the revocation or the change in the order,
- * and nothing before it; where its revocation by a device of its own person reaches back (0708), what the revoker had
- * not seen counts for nothing wherever it fell. A revocation from before 0903, which said no `policyHeads`, falls last
- * in the order (policyOrder.ts) and so cuts nothing. `final`: the handovers the order's chain made final (0942;
- * recordOrder's `final`), which count whatever is said since of the keys that signed them.
- */
-export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null, final: readonly string[] = []): Policy {
-  const none: PolicyContext = { workspace, pin, personOf: () => null };
-  if (!pin) return evaluateInOrder([], none);
-  const list = order.filter((r) => r.workspace === workspace);
-  const ids = identitiesOf(list);
-  const w = whoOf(list, ids);
-  const { numbers: statements, of: statementsOf } = statementsOn(list, ids);
-  // Where each key's word ends in the order: its first revocation that counts; and where its identity's changes stop it
-  // and start it again (`off`, alternating: 0702, a recovery or a move listing fewer stops it; 0801, a later recovery
-  // keeping it starts it again); and where each operation falls.
-  const ends = new Map<string, number>();
-  const off = new Map<string, number[]>();
-  const counting = new Set(revocationsCounting(list, ids));
-  const logs = new Map<string, KeyEvent[]>();
-  const entries: PolicyEntry[] = [];
-  const place = new Map<string, number>();
-  let i = 0;
-  for (const r of parentsFirst(list, workspace)) {
-    i++;
-    if (r.kind === 'policy') {
-      const e = policyEntry(r);
-      if (place.has(e.id)) continue;
-      place.set(e.id, i);
-      entries.push(e);
-    } else if (r.kind === 'revoke-key') {
-      const key = `${r.person}\0${r.subject}`;
-      if (counting.has(r) && !ends.has(key)) ends.set(key, i);
-    } else if (r.kind === 'key-event' && r.event) {
-      const log = [...(logs.get(r.subject) ?? []), r.event];
-      logs.set(r.subject, log);
-      const state = resolve(log, r.subject);
-      if (!state) continue;
-      // Only a key a statement counted for at an earlier point of the log itself, and counts for no longer: one stated
-      // by a key further on in the log counts for nothing yet, and its word has not ended (0.34.0 ended every such key
-      // at its identity's first event, so a key revoked since lost all it had signed, 0918). The log's own points, not
-      // the order its events came in: a move placed before the inception it follows still left behind what it left.
-      const counts = (st: IdentityState, subject: string) => statementsOf.get(r.subject)!.some((x) => x.subject === subject && vouchCounts(st, x.personKey!, x.subject));
-      for (const subject of new Set((statementsOf.get(r.subject) ?? []).map((v) => v.subject))) {
-        const key = `${r.subject}\0${subject}`;
-        const marks = off.get(key) ?? [];
-        const stopped = marks.length % 2 === 1;
-        const now = counts(state, subject);
-        if (now === stopped && (now || countedEarlier(state, r.subject, (st) => counts(st, subject)))) off.set(key, [...marks, i]);
-      }
-    }
-  }
-  const ctx: PolicyContext = {
-    workspace,
-    pin,
-    ...(final.length ? { final: new Set(final) } : {}),
-    identityKeyNow: (person, key) => {
-      const state = ids.get(person);
-      return !!state && keyNow(state, key);
-    },
-    personOf: (key, e) => {
-      if (e?.person === undefined) return personOfKey(w, key);
-      return (statements.get(`${e.person}\0${key}`) ?? 0) >= e.n! && personOfKey(w, key) === e.person ? e.person : null;
-    },
-    cutKey: (key, e) => {
-      const c = w.personOf.has(key) ? undefined : w.cut.get(key);
-      if (!c) return undefined;
-      // Revoked before it, left behind and not kept again, or never stated as a device (a vouch from before 0702
-      // alone): nothing it signs there counts, as a dropped key's (0504).
-      const here = e ? place.get(e.id) : undefined;
-      const end = ends.get(`${c.person}\0${key}`);
-      const marks = off.get(`${c.person}\0${key}`);
-      const stopped = end === undefined && !marks ? true : (end !== undefined && end < here!) || (marks ?? []).filter((m) => m < here!).length % 2 === 1;
-      if (here !== undefined && stopped) return { ...c, ops: [] };
-      // After it, by a device of its own person (0708): it counts only where the revoker had seen it, wherever it fell
-      // in the order, so what a stolen device did before its revocation reached the order is cut too. Where no device
-      // of the person said what it had seen (one passed on by an admin's device), the order alone says.
-      return c.ops ? c : undefined;
-    },
-  };
-  return evaluateInOrder(entries, ctx);
+  return { numbers };
 }

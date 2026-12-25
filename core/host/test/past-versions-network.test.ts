@@ -208,6 +208,9 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     expect(item).toMatchObject({ space, commit: made, path: 'photo.bin', sealed: { log: core } });
 
     // Her device keeps none of her log's blocks the server proves it holds: cleared here, carried there.
+    // (What it held before: not every block of the log where the log has taken a second snapshot by now, which lets
+    // go of the blocks between the two; counted by the log's length, the blocks never came "back" one run in four.)
+    const had = (await a.host.peers!.node.sealedPacks.held(core))!.held;
     expect(await copies!.lend!()).toBeGreaterThan(2);
     const kept = (await a.host.peers!.node.sealedPacks.held(core))!;
     expect(kept.held).toEqual([]);
@@ -229,7 +232,7 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     // seven, once, and on CI none more in 60 s, as nothing asked for them again).
     await until(async () => {
       await copies!.lend!();
-      return (await a.host.peers!.node.sealedPacks.held(core))!.held.length === kept.length;
+      return (await a.host.peers!.node.sealedPacks.held(core))!.held.length >= had.length;
     }, 30_000, 'her log’s blocks back');
   }, 150_000);
 });

@@ -4,6 +4,8 @@ import { duplexPair } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import type { ControlMessage, PeerLink } from '../src/peers/link.js';
 import type { OfferedFor } from '../src/peers/offers.js';
+import { WorkElsewhere, type OfferingDevice } from '../src/peers/workElsewhere.js';
+import { DeviceWork } from '../src/device-work.js';
 import { answerReader, Work, type Asker, type WorkAnswer, type WorkContext, type WorkMade } from '../src/peers/work.js';
 import { readRenderAsk, renderKind, type RendersHere } from '../src/render-work.js';
 import { readWorkRun, runKind, type WorkRun } from '../src/run-work.js';
@@ -15,7 +17,7 @@ const RUN: WorkRun = { path: 'notes.Rmd', language: 'r', code: 'x + 1', chunk: {
 /** What a device's Work is given in these tests: chunk runs (run-work.ts) and renders (render-work.ts). */
 interface Doer extends Partial<Omit<WorkContext, 'kinds'>> {
   forWhom?: OfferedFor;
-  run?: (asker: Asker, run: WorkRun, anyPart: boolean) => Promise<WorkAnswer>;
+  run?: (asker: Asker, run: WorkRun, anyPart: boolean, signal: AbortSignal) => Promise<WorkAnswer>;
   stop?: (path: string) => void;
   renderFor?: OfferedFor;
   render?: RendersHere['render'];
@@ -223,6 +225,142 @@ describe('a run asked of another device', () => {
     unread.asking.stopAsked('notes.Rmd', () => unread.toDoer);
     await new Promise((r) => setTimeout(r, 0));
     expect(unread.stopped).toEqual([]);
+  });
+});
+
+describe('a run its asker gave up waiting for (1000 A11)', () => {
+  const ID = 'mj1x2k-a1b2c3';
+
+  /** A doer whose runs are taken when the test says, and a link to it as often as the test makes one: `open` false, nothing goes over it. */
+  function slow() {
+    const taking: { run: WorkRun; signal: AbortSignal; take: (a?: WorkAnswer) => void }[] = [];
+    const sent: ControlMessage[] = [];
+    const doing = workOf({
+      forWhom: 'members', myPerson: () => 'p-ada', asker: async (key) => ({ key, person: 'p-bo', name: 'Bo' }),
+      run: (_asker, run, _any, signal) => new Promise((r) => taking.push({ run, signal, take: (a = { ok: true, record: { id: run.id } }) => r(a) })),
+    });
+    const asking = workOf({}, { backWithinMs: 20 });
+    const connect = (from = ADA) => {
+      const ends = { toDoer: { key: BO, closed: false }, toAsker: { key: from, closed: false } } as unknown as Record<'toDoer' | 'toAsker', { key: string; closed: boolean; send: (m: ControlMessage) => void }>;
+      const link = (l: object) => l as unknown as PeerLink;
+      ends.toDoer.send = (m) => !ends.toDoer.closed && (sent.push(m), queueMicrotask(() => doing.received(link(ends.toAsker), m as never)));
+      ends.toAsker.send = (m) => !ends.toAsker.closed && queueMicrotask(() => asking.received(link(ends.toDoer), m as never));
+      return { link: link(ends.toDoer), close: () => (ends.toDoer.closed = ends.toAsker.closed = true), send: (m: ControlMessage) => ends.toDoer.send(m) };
+    };
+    return { asking, taking, sent, connect };
+  }
+  const settled = () => new Promise((r) => setTimeout(r, 5));
+
+  it('is told so under the ask’s id, and stops as it is taken, its answer never given', async () => {
+    const { asking, taking, sent, connect } = slow();
+    const to = connect();
+    expect(await asking.ask(to.link, 'run', { ...RUN, id: ID }, 20)).toEqual({ ok: false, why: 'The other device did not answer in time.' });
+    await settled();
+    expect(sent).toEqual([{ type: 'work', id: expect.any(String), run: { ...RUN, id: ID } }, { type: 'work-unwanted', id: (sent[0] as { id: string }).id }]);
+    expect(taking[0]!.signal.aborted).toBe(true);
+    // Asked again under the run's own id: done anew, not joined to the one that stops.
+    const again = asking.ask(to.link, 'run', { ...RUN, id: ID });
+    await settled();
+    expect(taking).toHaveLength(2);
+    expect(taking[1]!.signal.aborted).toBe(false);
+    taking[0]!.take({ ok: true, record: { id: 'the first' } });
+    taking[1]!.take();
+    expect(await again).toEqual({ ok: true, record: { id: ID } });
+  });
+
+  it('goes on where the two crossed: its answer went on the same link; and is stopped by no one else', async () => {
+    const { asking, taking, sent, connect } = slow();
+    const to = connect();
+    const answer = asking.ask(to.link, 'run', { ...RUN, id: ID });
+    await settled();
+    const { id } = sent[0] as { id: string };
+    // Another device saying it no longer wants it: it never asked.
+    connect('c'.repeat(64)).send({ type: 'work-unwanted', id });
+    await settled();
+    expect(taking[0]!.signal.aborted).toBe(false);
+    taking[0]!.take();
+    expect(await answer).toMatchObject({ ok: true });
+    to.send({ type: 'work-unwanted', id });
+    await settled();
+    expect(taking[0]!.signal.aborted).toBe(false);
+  });
+
+  it('is told as it connects again, where it was gone when given up; stopped though it had taken it, its answer lost with the link', async () => {
+    const { asking, taking, sent, connect } = slow();
+    const first = connect();
+    const answer = asking.ask(first.link, 'run', { ...RUN, id: ID });
+    await settled();
+    first.close();
+    taking[0]!.take();
+    asking.lost(BO);
+    expect(await answer).toEqual({ ok: false, why: 'The other device went offline.' });
+    expect(sent.map((m) => m.type)).toEqual(['work']);
+    expect(taking[0]!.signal.aborted).toBe(false);
+    asking.back(connect().link);
+    await settled();
+    expect(sent.map((m) => m.type)).toEqual(['work', 'work-unwanted']);
+    expect(taking[0]!.signal.aborted).toBe(true);
+  });
+
+  it('is told again on the next link, where the one it was told on went soon after', async () => {
+    const { asking, taking, sent, connect } = slow();
+    const first = connect();
+    const given = asking.ask(first.link, 'run', { ...RUN, id: ID }, 30);
+    await settled();
+    // The connection is gone, not yet known to be: nothing sent on it comes.
+    (first.link as unknown as { send: () => void }).send = () => undefined;
+    expect(await given).toMatchObject({ ok: false });
+    asking.back(connect().link);
+    await settled();
+    expect(sent.map((m) => m.type)).toEqual(['work', 'work-unwanted']);
+    expect(taking[0]!.signal.aborted).toBe(true);
+  });
+
+  it('asked again under another ask’s id (its asker started again), is that ask’s to stop', async () => {
+    const { asking, taking, sent, connect } = slow();
+    const to = connect();
+    void asking.ask(to.link, 'run', { ...RUN, id: ID });
+    await settled();
+    const again = asking.ask(to.link, 'run', { ...RUN, id: ID }, 30);
+    await settled();
+    expect(taking).toHaveLength(1);
+    const [first] = sent as { id: string }[];
+    to.send({ type: 'work-unwanted', id: first!.id });
+    await settled();
+    expect(taking[0]!.signal.aborted).toBe(false);
+    expect(await again).toMatchObject({ ok: false });
+    await settled();
+    expect(taking[0]!.signal.aborted).toBe(true);
+  });
+
+  it('a person’s Stop reaches what no device has taken yet, and no other is asked; one not connected is told as it comes back', async () => {
+    const { asking, taking, sent, connect } = slow();
+    const to = connect();
+    const elsewhere = new WorkElsewhere({ log: () => undefined, spaceOf: () => null } as never, { links: new Map<string, object>([[BO, Object.assign(to.link, { accepted: true })], ['c'.repeat(64), { accepted: true, closed: false }]]) } as never, '', { closed: () => false, savingBattery: () => false }, null);
+    Object.assign(elsewhere, { work: asking, offeredForMe: async () => [{ key: BO, name: 'Mac', online: true }, { key: 'c'.repeat(64), name: 'PC', online: true }] as OfferingDevice[] });
+    const asked = elsewhere.ask('run', { ...RUN, id: ID } as never, () => true);
+    await settled();
+    elsewhere.stopAsked(RUN.path);
+    expect(await asked).toEqual({ why: 'It was stopped.', stopped: true });
+    await settled();
+    expect(taking[0]!.signal.aborted).toBe(true);
+    expect(sent.map((m) => m.type)).toEqual(['work', 'work-unwanted', 'work-stop']);
+
+    const taken = asking.ask(to.link, 'run', { ...RUN, id: 'mj1x2k-a1b2c4' });
+    await settled();
+    taking[1]!.take();
+    expect(await taken).toMatchObject({ ok: true });
+    to.close();
+    elsewhere.stopAsked(RUN.path);
+    asking.back(connect().link);
+    await settled();
+    expect(taking[1]!.signal.aborted).toBe(true);
+  });
+
+  it('is said to be cancelled, as a run stopped before its turn is, and not run here instead', async () => {
+    const work = new DeviceWork({ peers: { elsewhere: { ask: async () => ({ why: 'It was stopped.', stopped: true }) } }, log: () => undefined } as never, { writeForRender: async () => undefined, broadcastPath: () => undefined });
+    expect(await work.runElsewhere({ ...RUN, id: ID })).toMatchObject({ record: { id: ID, path: RUN.path, state: 'cancelled', outputs: [] } });
+    expect(work.askedOf(RUN.path)).toEqual([]);
   });
 });
 

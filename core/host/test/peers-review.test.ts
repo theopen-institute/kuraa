@@ -198,7 +198,7 @@ describe('what a device not known to be in sends', () => {
     const eve = deviceOf(ws.id, identity(), 'Eve');
     const eveId = (eve.records.find((r) => r.kind === 'vouch')!).person!;
     const g = makeOp(ws.id, { t: 'genesis', state: firstState(eveId) }, [], eve.signing);
-    const s = makeOp(ws.id, { t: 'rule', path: '', by: [eveId] }, [g.id], eve.signing);
+    const s = makeOp(ws.id, { t: 'perm', path: '', write: [eveId] }, [g.id], eve.signing);
     const proof = [...eve.records, policyRecord(ws.id, g, eve.device), policyRecord(ws.id, s, eve.device)];
     const before = readFileSync(join(dir, '.git', 'kuraa', 'records.json'), 'utf8');
     expect(await id.proven(hex(eve.device), proof)).toEqual([]);
@@ -237,7 +237,7 @@ describe('what a device not known to be in sends', () => {
     await id.admit(l.id, hex(dee.signing), adaKey);
     const join = makeOp(ws.id, { t: 'join', group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key, linkKey: g.linkKey!, linkProof: linkProofFor(l, hex(dee.signing))! }, (await id.policy()).heads, dee.signing);
     // With her proof: an operation of hers that counts for nothing, and someone else's records.
-    const junk = makeOp(ws.id, { t: 'rule', path: '', by: [deeId] }, [join.id], dee.signing);
+    const junk = makeOp(ws.id, { t: 'perm', path: '', write: [deeId] }, [join.id], dee.signing);
     const other = deviceOf(ws.id, identity(), 'Other');
     const proof = [...dee.records, policyRecord(ws.id, join, dee.device), policyRecord(ws.id, junk, dee.device), ...other.records];
     const kept = await id.proven(hex(dee.device), proof);
@@ -739,7 +739,7 @@ describe('the gate, on what a commit brings', () => {
   it('refuses a link (a symlink) a commit brings, whatever the rules, keeping the rest', async () => {
     const r = repo();
     const theirs = commitOf(r.dir, r.base, [['120000', 'escape.md', '/etc/passwd'], ['100644', 'ok.md', 'fine\n']]);
-    for (const c of [ctx(), ctx({ t: 'rule', path: 'notes.md', by: ['admins'] })]) {
+    for (const c of [ctx(), ctx({ t: 'perm', path: 'notes.md', write: ['admins'] })]) {
       const g = await gate(r.git, r.base, theirs, c);
       expect([...g.keeps]).toEqual([['escape.md', null]]);
       expect(g.refused.map((x) => x.path)).toEqual(['escape.md']);
@@ -753,7 +753,7 @@ describe('the gate, on what a commit brings', () => {
     expect([...(await gate(r.git, r.base, upper, ctx())).keeps.keys()]).toEqual(['NOTES.md']);
     // A rule on secret/ (nothing in it yet): Secret/ is the same folder there, round the rule.
     const round = commitOf(r.dir, r.base, [['100644', 'Secret/plan.md', 'Mine.\n']]);
-    expect([...(await gate(r.git, r.base, round, ctx({ t: 'rule', path: 'secret/', by: ['admins'] }))).keeps.keys()]).toEqual(['Secret/plan.md']);
+    expect([...(await gate(r.git, r.base, round, ctx({ t: 'perm', path: 'secret/', write: ['admins'] }))).keeps.keys()]).toEqual(['Secret/plan.md']);
     // One spelt in another Unicode form (é as e and a combining accent).
     const base2 = commitOf(r.dir, r.base, [['100644', 'café.md', 'One.\n']]);
     const nfd = commitOf(r.dir, base2, [['100644', 'café.md', 'Two.\n']]);
@@ -768,7 +768,7 @@ describe('the gate, on what a commit brings', () => {
     // protected\doc.md is protected/doc.md where a backslash parts names (Windows, the host's paths), round the rule on
     // protected/; \notes.md, the workspace's own notes.md.
     const odd = commitOf(r.dir, r.base, [['100644', 'protected\\doc.md', 'Mine.\n'], ['100644', '\\notes.md', 'Mine.\n'], ['100644', 'tab\there.md', 'Mine.\n'], ['100644', 'other.md', 'Fine.\n']]);
-    const g = await gate(r.git, r.base, odd, ctx({ t: 'rule', path: 'protected/', by: ['admins'] }));
+    const g = await gate(r.git, r.base, odd, ctx({ t: 'perm', path: 'protected/', write: ['admins'] }));
     expect([...g.keeps.keys()].sort()).toEqual(['\\notes.md', 'protected\\doc.md', 'tab\there.md']);
   });
 });
@@ -888,8 +888,8 @@ describe('a device its own person removed comes back (0433)', () => {
       expect(await id.removed()).toContain(hex(d.device));
       expect((await id.devices()).in.has(hex(again.signing))).toBe(false);
     }
-    // What the phone makes, but its word of who it is, waits as a stranger's does: its secret is not taken.
-    const secret = signRecord({ kind: 'secret', workspace: ws.id, subject: 'cd'.repeat(32) }, phone.device);
+    // What the phone makes, but its word of who it is, waits as a stranger's does: its acknowledgement is not taken.
+    const secret = signRecord({ kind: 'ack', workspace: ws.id, subject: 'cd'.repeat(32), policyHeads: [] }, phone.device);
     expect(await id.takeRecords([secret])).toEqual([]);
 
     // The phone signed in again: its new key, vouched for by Ada, is proven, taken, and it is in again.

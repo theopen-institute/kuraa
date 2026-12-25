@@ -6,7 +6,8 @@ import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Me
 import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { identitiesOf, policyInOrder, whoOf } from '../src/peers/who.js';
+import { identitiesOf, whoOf } from '../src/peers/who.js';
+import { policyByLog as policyInOrder } from '../src/peers/log.js';
 import { PolicyMaking, type PolicyMakingContext } from '../src/peers/policyMaking.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -66,20 +67,21 @@ describe('the policy in one order (0504, 0918)', () => {
     expect(q.groups.get(WORKSPACE)!.has(bo.id)).toBe(false);
   });
 
-  it('counts an operation by the statement for its key, wherever the statement falls, and nothing by a key no one stated (0918)', () => {
+  it('counts an operation by the statement for its key before it in the log, and nothing by a key no one had stated yet (0918, 1013)', () => {
     const h = history([member(cy), boKey]);
     const withBo = history([member(bo), laptop], [{ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, laptop], [member(cy), boKey]);
     const [g, toBo, admin, byBo] = withBo.records as MemberRecord[];
     const unknown = known.filter((r) => !(r.kind === 'vouch' && r.subject === hex(boKey)));
-    // Bo's key stated: his operation counts, the statement before or after it in the order; not stated: it counts for nothing.
-    expect(policyInOrder([...unknown, g!, toBo!, admin!, byBo!, device(boKey, bo, 'Bo')], WS, withBo.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
+    // Bo's key stated before his operation: it counts; stated after it, or not at all: it counts for nothing (the log
+    // has an operation after the claim on its key, logOrder).
+    expect(policyInOrder([...unknown, g!, toBo!, admin!, byBo!, device(boKey, bo, 'Bo')], WS, withBo.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
     expect(policyInOrder([...unknown, g!, toBo!, admin!, device(boKey, bo, 'Bo'), byBo!], WS, withBo.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
     expect(policyInOrder([...unknown, g!, toBo!, admin!, byBo!], WS, withBo.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
     // Bo never let in: refused wherever it falls.
     expect(policyInOrder([...known, ...h.records], WS, h.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
   });
 
-  it('an operation naming its maker’s statement (0918) counts by it, and not by a statement not on record, nor one of another person’s', () => {
+  it('an operation naming its maker’s statement (0918) counts by a statement of its person’s before it, and not with none on record, nor by another person’s', () => {
     const statement = (p: Person, key: Key, n: number) => signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'X', proof: 'ab'.repeat(64), keyProof: 'cd'.repeat(64), box: 'cd'.repeat(32), n }, relay);
     const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
     const admin = makeOp(WS, { t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, [genesis.id], laptop);
@@ -90,8 +92,9 @@ describe('the policy in one order (0504, 0918)', () => {
     expect(has([statement(bo, boKey, 7)])).toBe(true);
     // A later statement of the key by its person, which replaced the one named in the store (0713): still by it.
     expect(has([statement(bo, boKey, 9)])).toBe(true);
-    // The statement it names not on record (one before it alone, or none): not yet.
-    expect(has([statement(bo, boKey, 6)])).toBe(false);
+    // One before the one it names: by it too, as the key is its maker's by an entry before the operation, and a later
+    // statement of the same claim must change nothing placed (1013, the review of 22 December). None: not yet.
+    expect(has([statement(bo, boKey, 6)])).toBe(true);
     expect(has([])).toBe(false);
     // A statement of that number by another identity for the key: no one's.
     expect(has([statement(ada, boKey, 7)])).toBe(false);
@@ -173,24 +176,27 @@ describe('the policy in one order (0504, 0918)', () => {
   });
 });
 
-// 0708: a key revoked by a device of its own person counts only where that device had seen what it
-// did, wherever it fell in the order: what a stolen device did before its revocation reached the order is cut too.
-describe('a revocation by its own person, reaching back (0708)', () => {
+// 0708, as 1013 has it: a key revoked counts for nothing after its revocation in the log, and what it did before stands.
+// What a stolen device did that its revoker had not seen comes after the revocation where neither is placed yet
+// (logOrder: log.test.ts, identity-regressions.test.ts).
+describe('a revocation by its own person, where it is in the log (0708, 1013)', () => {
   const laptopDevice = crypto.keyPair();
   const signs = signRecord({ kind: 'signs', workspace: WS, subject: hex(laptop), proof: sign(signsMessage(hex(laptopDevice)), laptop, 'device') }, laptopDevice);
   const stated = [device(laptop, ada, 'Ada'), device(phone, ada, 'Ada'), device(boKey, bo, 'Bo'), signs];
   const revokedBy = (key: Key, p: Person, by: Key, policyHeads: string[]) =>
     signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key, 'identity'), policyHeads }, by);
 
-  it('cuts what the revoked key did that its revoker had not seen, though it came first in the order', () => {
+  it('cuts what the revoked key did after it in the log, and nothing before it', () => {
     const h = history([member(bo), phone], [member(cy), phone]);
     const [genesis, toBo, toCy] = h.records as MemberRecord[];
     const has = (p: ReturnType<typeof policyInOrder>, who: Person) => p.groups.get(WORKSPACE)!.has(who.id);
     // Ada's phone stolen: her laptop had seen Bo let in by it, not Cy.
     const revocation = revokedBy(phone, ada, laptopDevice, [h.ops[1]!.id]);
-    const p = policyInOrder([...known, ...stated, genesis!, toBo!, toCy!, revocation], WS, h.pin);
+    const p = policyInOrder([...known, ...stated, genesis!, toBo!, revocation, toCy!], WS, h.pin);
     expect(has(p, bo)).toBe(true);
     expect(has(p, cy)).toBe(false);
+    // Placed after both, it undoes neither: undoing is a new entry.
+    expect(has(policyInOrder([...known, ...stated, genesis!, toBo!, toCy!, revocation], WS, h.pin), cy)).toBe(true);
     // No revocation: both.
     expect(has(policyInOrder([...known, ...stated, genesis!, toBo!, toCy!], WS, h.pin), cy)).toBe(true);
     // Passed on by a device not hers (an admin's, where she has none in): by the order alone, both before it counting.

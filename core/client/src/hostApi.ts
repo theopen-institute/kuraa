@@ -393,6 +393,9 @@ export class HostApi {
   /** Make someone of the workspace an admin or a member (an admin's to do, 0066). */
   setRole(id: string, role: 'admin' | 'member') { return this.call(PEERS.setRole, { params: { id }, body: { role } }); }
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
+  orderHere(here: boolean) { return this.call(PEERS.order, { body: { here } }); }
+  /** Where the workspace can be taken back to (1020), and taking it back there. */
+  beginAgain() { return this.call(PEERS.beginAgain); }
   makeOwner(id: string) { return this.call(PEERS.owner, { params: { id } }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
   /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686). */
@@ -441,6 +444,7 @@ export class HostApi {
   fork(o: { reclaims?: boolean; offer?: boolean } = {}) { return this.call(PEERS.fork, { body: o }); }
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
   acceptProposals() { return this.call(PEERS.proposals); }
+  /** This device, the owner's, made the one that confirms changes to who is in (1013). */
   /**
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.

@@ -4,8 +4,22 @@
 import type { Repository } from '../repository.js';
 import { SPACES } from '../base/spaceRefs.js';
 
-/** The commits the branches, and the spaces held, are at: a cutoff's heads (0066), each once, sorted. */
-export async function branchTips(git: Repository): Promise<string[]> {
-  const refs = await git.refs('refs/heads', SPACES);
-  return [...new Set(refs.map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid)))].sort();
+/** The commits a device had, as a cutoff says them (1000 A1): of the workspace's own branches, and of the spaces', together. */
+export interface TipsApart {
+  cutoff: string[];
+  inSpaces: string[];
 }
+
+const tipsUnder = async (git: Repository, ...prefixes: string[]) =>
+  [...new Set((await git.refs(...prefixes)).map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid)))].sort();
+
+/** The commits the branches, and the spaces held, are at, in one list: a cutoff's heads (0066), each once, sorted. */
+export const branchTips = (git: Repository): Promise<string[]> => tipsUnder(git, 'refs/heads/', SPACES);
+
+/**
+ * The same, the workspace's own branches' and the spaces' apart (1000 A1): a device that does not read a space never
+ * holds its tips, so what is judged in the workspace's own history must not wait for them. The spaces' together: which is
+ * whose would tell everyone in the workspace what a space's history holds, and when it moves.
+ */
+export const tipsApart = async (git: Repository): Promise<TipsApart> =>
+  ({ cutoff: await tipsUnder(git, 'refs/heads/'), inSpaces: await tipsUnder(git, SPACES) });

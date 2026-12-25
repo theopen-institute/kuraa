@@ -95,9 +95,10 @@ export interface RunsHere {
   runner(): Pick<Runner, 'enabled' | 'describe' | 'runFor' | 'interrupt'> | undefined;
   /**
    * Run it, where this device's copy of the document holds the code; in part, whole lines of a chunk, or any piece of
-   * one where `anyPart` (the asker's person may change the document: PA-4).
+   * one where `anyPart` (the asker's person may change the document: PA-4). Stopped, itself and no other, once `signal`
+   * is aborted: before it is taken here, waiting its turn or running.
    */
-  run(asker: Asker, run: WorkRun, anyPart: boolean): Promise<WorkAnswer>;
+  run(asker: Asker, run: WorkRun, anyPart: boolean, signal: AbortSignal): Promise<WorkAnswer>;
 }
 
 /** Chunk runs as a kind of work, asked by a message: the run as it was queued there answers, its outputs shared as any run's there (0062, 0319). */
@@ -119,7 +120,7 @@ export const runKind = (here: RunsHere): MessageWork<WorkRun> => ({
   read: readWorkRun,
   forWhom: () => here.runner()?.runFor ?? 'nobody',
   doing: (run) => `running ${run.language} in ${run.path}`,
-  do: (asker, run, may) => here.run(asker, run, !!run.chunk.partial && may.write()),
+  do: (asker, run, may, signal) => here.run(asker, run, !!run.chunk.partial && may.write(), signal),
   stop: (path) => {
     const runner = here.runner();
     if (runner?.enabled) runner.interrupt(path);

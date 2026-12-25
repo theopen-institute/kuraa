@@ -1,5 +1,5 @@
 // Who may change what, where work comes in: cutoffs, and merges made again (gate.ts, decision 0066 step 4).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +10,12 @@ import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
 import { gate, mayChange, mayChangeHere, policyWaits, type GateContext } from '../src/peers/gate.js';
+import { firstCopyRefused } from '../src/peers/join.js';
+import { Bringing } from '../src/peers/bringing.js';
+import { POLICY_WAIT_MS } from '../src/peers/policyWaiting.js';
+import { PeerNode, STILL_ARRIVING } from '../src/peers/node.js';
+import { personFile } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 import { startHost } from './kuraa-host.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluate } from './policyOf.js';
@@ -70,7 +76,7 @@ describe('the gate, step 4', () => {
     const unsigned = run(r.dir, 'rev-parse', 'HEAD');
     const stranger = await commit(r, 'notes.md', '# Notes\n\nA stranger’s.\n', crypto.keyPair());
     const server = hex(crypto.keyPair());
-    const p = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
+    const p = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
     const judged = (from: string | null | undefined, servers = new Set<string>([server])) => gate(r.git, r.base, stranger, { ...p, servers, from });
     // From a server: both refused, rules or none (free.md has no rule).
     expect((await judged(server)).refused.map((x) => x.path).sort()).toEqual(['free.md', 'notes.md']);
@@ -163,7 +169,7 @@ describe('the gate, step 4', () => {
   it('keeps each commit’s verdict, and gives the same from it as judging afresh; not across other records (0099)', async () => {
     const r = repo();
     const left = await commit(r, 'notes.md', '# Notes\n\nBo’s.\n', bo.key);
-    const p = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
+    const p = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
     const cache = new Map<string, [string, { commit: string; by: string | null } | null][]>();
     const fresh = await gate(r.git, r.base, left, p);
     const first = await gate(r.git, r.base, left, { ...p, cache, cacheKey: 'v1' });
@@ -195,7 +201,7 @@ describe('the gate, step 4', () => {
     const lost = crypto.keyPair();
     const before = await commit(r, 'notes.md', '# Notes\n\nBo’s, from the laptop he later lost.\n', lost);
     const after = await commit(r, 'notes.md', '# Notes\n\nWhoever found the laptop.\n', lost);
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [bo.id] }), cutKeys: new Map([[hex(lost), { person: bo.id, commits: [before], ops: null, why: 'revoked' as const }]]) };
+    const ctx: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [bo.id] }), cutKeys: new Map([[hex(lost), { person: bo.id, commits: [before], ops: null, why: 'revoked' as const }]]) };
     expect((await gate(r.git, r.base, before, ctx)).keeps.size).toBe(0);
     const g = await gate(r.git, r.base, after, ctx);
     expect([...g.keeps.keys()]).toEqual(['notes.md']);
@@ -213,11 +219,31 @@ describe('the gate, step 4', () => {
     const before = unsigned('# Notes\n\nBo’s, from the laptop he later lost, signed by no one.\n');
     const after = unsigned('# Notes\n\nWhoever found the laptop, signed by no one.\n');
     // A first history from the lost laptop (a carrier's copy of its packs, 0830): the device is no one's now.
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [bo.id] }), cutKeys: new Map([[hex(lost), { person: bo.id, commits: [before], ops: null, why: 'revoked' as const }]]), from: null, fromKey: hex(lost) };
+    const ctx: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [bo.id] }), cutKeys: new Map([[hex(lost), { person: bo.id, commits: [before], ops: null, why: 'revoked' as const }]]), from: null, fromKey: hex(lost) };
     expect((await gate(r.git, r.base, before, ctx)).keeps.size).toBe(0);
     expect([...(await gate(r.git, r.base, after, ctx)).keeps.keys()]).toEqual(['notes.md']);
     // Without its key, no one's: refused, as from any device that is no one in the workspace.
     expect([...(await gate(r.git, r.base, before, { ...ctx, fromKey: undefined })).keeps.keys()]).toEqual(['notes.md']);
+  });
+
+  // The reviews of 23 December: asked as the policy stands now, someone taken out reads nothing, so their own notes,
+  // made while they were in, were refused by a device bringing them in for the first time after.
+  it('takes the own notes of someone taken out since, made within what their cutoff keeps; not those made after', async () => {
+    const r = repo();
+    const own = `notes.md.annotations/@${bo.id}.jsonld`;
+    mkdirSync(join(r.dir, 'notes.md.annotations'));
+    const before = await commit(r, own, '{"said":"Bo’s, while he was in"}\n', bo.key);
+    const after = await commit(r, own, '{"said":"Bo’s, after he was taken out"}\n', bo.key);
+    const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [before] });
+    expect(p.policy.role(bo.id)).toBeNull();
+    expect(await gate(r.git, r.base, before, p)).toMatchObject({ refused: [], waitFor: [] });
+    expect((await gate(r.git, r.base, after, p)).refused).toEqual([{ commit: after, path: own, by: 'Bo' }]);
+    // Someone else's notes are no more his for it: Ada's, changed by him within his cutoff, refused as ever.
+    const r2 = repo();
+    const adas = `notes.md.annotations/@${ada.id}.jsonld`;
+    mkdirSync(join(r2.dir, 'notes.md.annotations'));
+    const others = await commit(r2, adas, '{"said":"Bo’s, in Ada’s"}\n', bo.key);
+    expect((await gate(r2.git, r2.base, others, policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [others] }))).refused).toEqual([{ commit: others, path: adas, by: 'Bo' }]);
   });
 
   it('waits for a cutoff’s commits not held here, and judges again once they come: never cut, nor counted, before (1000, A1)', async () => {
@@ -271,9 +297,102 @@ describe('the gate, step 4', () => {
     expect(await gate(r.git, r.base, before, p)).toMatchObject({ refused: [], waitFor: [] });
   });
 
+  // The last review of 23 December: a key's cut was asked in place of its person's, so a revocation of his key said after
+  // he was taken out, naming more, counted what his removal does not.
+  it('judges what someone taken out made under their removal and their key’s cut both: a later cut of the key keeps no more', async () => {
+    const r = repo();
+    const before = await commit(r, 'free.md', 'Bo’s, before he was taken out.\n', bo.key);
+    const after = await commit(r, 'free.md', 'Bo’s, after.\n', bo.key);
+    const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [before] });
+    const cutKeys = new Map([[hex(bo.key), { person: bo.id, commits: [after], ops: null, why: 'revoked' as const }]]);
+    expect((await gate(r.git, r.base, after, { ...p, cutKeys })).refused).toEqual([{ commit: after, path: 'free.md', by: 'Bo' }]);
+    expect((await gate(r.git, r.base, before, { ...p, cutKeys })).refused).toEqual([]);
+  });
+
+  // And a merge saying it kept his own notes out was believed, as the merge's question was not the commit's.
+  it('does not believe a merge that says it kept out the own notes of someone taken out since, made within their cutoff', async () => {
+    const r = repo();
+    const own = `notes.md.annotations/@${bo.id}.jsonld`;
+    run(r.dir, 'checkout', '-q', '-b', 'bos', r.base);
+    mkdirSync(join(r.dir, 'notes.md.annotations'));
+    const bos = await commit(r, own, '{"said":"Bo’s"}\n', bo.key);
+    run(r.dir, 'checkout', '-q', '-f', '-B', 'main', r.base);
+    rmSync(join(r.dir, 'notes.md.annotations'), { recursive: true, force: true });
+    const adas = await commit(r, 'free.md', 'Ada’s.\n', ada.key);
+    const merge = run(r.dir, 'commit-tree', `${adas}^{tree}`, '-p', adas, '-p', bos, '-m', `Merge\n\nKept ${own} as it was: not Bo to change\n\nKuraa-Merge: ${MERGE_VERSION}`);
+    const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [bos] });
+    const g = await gate(r.git, bos, merge, { ...p, from: ada.id });
+    expect(g.refused.map((x) => [x.path, x.commit])).toEqual([[own, merge]]);
+  });
+
+  // For a day it waited with no limit (1013, the review's 12): one tip no device connected here would ever bring (the
+  // remover's, of a space this device does not read) then held back everything brought with it, for good (the reviews
+  // of 23 December). An hour, as before, and as for policy a commit names.
+  it('waits an hour of asking for a cutoff’s commit not here as work is brought in, then judges by what is here, said once', async () => {
+    // Bo's change from before he was taken out, and a removal whose cutoff names a commit this device does not hold.
+    const r = repo();
+    const before = await commit(r, 'free.md', 'Bo’s, before he was taken out.\n', bo.key);
+    const absent = 'ee'.repeat(20);
+    const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [absent] });
+    const said: string[] = [];
+    // As a device brings work in (Bringing.gate), with only what that reads: the policy held, and this repository.
+    const sync = Object.assign(Object.create(Bringing.prototype) as object, {
+      host: { git: r.git, log: (line: string) => said.push(line) }, node: { ws: { id: WS, forkedFrom: null } }, bringing: null, gateCache: null, verdicts: new Map(), unheld: new Map(),
+      policyWaiting: { givenUp: new Set() }, waited: new Map(), gateContext: async () => p,
+    }) as unknown as Bringing;
+    const now = vi.spyOn(Date, 'now');
+    try {
+      const began = Date.now();
+      now.mockReturnValue(began);
+      expect(await sync.gate(r.base, before)).toMatchObject({ refused: [], waitFor: [`commit:${absent}`] });
+      // Asleep for two hours: five minutes of it count as waited, no more.
+      let at = began + 2 * POLICY_WAIT_MS;
+      now.mockReturnValue(at);
+      expect(await sync.gate(r.base, before)).toMatchObject({ refused: [], waitFor: [`commit:${absent}`] });
+      // Asking every minute: waiting still just short of the hour, given up at it.
+      for (let asked = 0; asked < 54; asked++) {
+        now.mockReturnValue((at += 60_000));
+        expect((await sync.gate(r.base, before)).waitFor).toEqual([`commit:${absent}`]);
+      }
+      now.mockReturnValue((at += 60_000));
+      expect(await sync.gate(r.base, before)).toMatchObject({ refused: [{ commit: before, path: 'free.md', by: 'Bo' }], waitFor: [] });
+      expect((await sync.gate(r.base, before)).waitFor).toEqual([]);
+      expect(said.filter((l) => l.includes('waited an hour'))).toHaveLength(1);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('makes no removal’s cutoff on a copy of the workspace still arriving, which would cut all the person did (1013, the review’s 13)', async () => {
+    const r = repo();
+    const node = (o: { copying?: boolean; joining?: boolean }) => new PeerNode({ dir: r.dir, git: r.git, stateDir: join(r.dir, '.git', 'kuraa'), branch: async () => 'main', keys: new PersonKeys(personFile()), log: () => undefined, ...o });
+    // Holding the workspace: the commits it has, as before.
+    expect(await node({}).cutoffFor(null)).toEqual({ cutoff: [r.base], inSpaces: [] });
+    // Copying or joining it still (or waiting for its history: holdsWorkspace): refused, saying so.
+    await expect(node({ copying: true }).cutoffFor(null)).rejects.toThrow(STILL_ARRIVING);
+    await expect(node({ joining: true }).cutoffFor(null)).rejects.toThrow(STILL_ARRIVING);
+  });
+
+  it('says of a first copy whose verdict rests on a cutoff’s commit it lacks that it may count yet, never that no one who may made it (1000, A1)', async () => {
+    // Bo's change, in the copy a device offers someone joining; and a removal naming a commit that device does not hold.
+    const r = repo();
+    const bos = await commit(r, 'free.md', 'Bo’s.\n', bo.key);
+    const offered = async (cutoff: string[], inSpaces: string[]) => {
+      // The base is signed by no one: a device of Ada's offers the copy.
+      const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff, inSpaces });
+      const identity = { records: async () => [], policy: async () => p.policy, people: async () => [{ key: ada.id, keys: [hex(ada.key)], name: 'Ada' }, { key: bo.id, keys: [hex(bo.key)], name: 'Bo' }], whoIs: async () => ada.id, everServers: async () => new Set(), cutKeys: async () => new Map() };
+      return firstCopyRefused(r.git, { identity, ws: { id: WS, forkedFrom: null } } as unknown as Parameters<typeof firstCopyRefused>[1], bos, 'ada', {} as Parameters<typeof firstCopyRefused>[4], { server: false });
+    };
+    const absent = 'ee'.repeat(20);
+    expect(await offered([absent], [])).toMatch(/^free\.md as someone since taken out left it.*try again/);
+    // All the workspace's own the removal names is here: settled either way, whatever it names of spaces.
+    expect(await offered([r.base], [absent])).toBe('free.md as a change no one who may made');
+    expect(await offered([bos], [absent])).toBeNull();
+  });
+
   it('makes merges again: one holding a change of its own is judged as that change; an honest one, or one that kept a side, is not', async () => {
     const r = repo();
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
+    const ctx: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
     const left = await commit(r, 'free.md', 'Ada’s.\n', ada.key);
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
     const right = await commit(r, 'free.md', 'Anyone may.\n\nBo’s line.\n', bo.key);
@@ -333,7 +452,7 @@ describe('the gate, step 4', () => {
     expect((await gate(r.git, r.base, elsewhere, { ...ctx, from: ada.id })).keeps.size).toBe(0);
     // Where only Bo may change free.md, Ada's merge saying it kept his change out is not believed (this device would
     // take his change): dropping it is her change, which she may not make.
-    const bosOnly: GateContext = { ...policy({ t: 'rule', path: 'free.md', by: [bo.id] }), servers: new Set(), remake, mergeTrailer: String(MERGE_VERSION) };
+    const bosOnly: GateContext = { ...policy({ t: 'perm', path: 'free.md', write: [bo.id] }), servers: new Set(), remake, mergeTrailer: String(MERGE_VERSION) };
     expect([...(await gate(r.git, r.base, claimed, { ...bosOnly, from: ada.id })).keeps.keys()]).toEqual(['free.md']);
   });
 
@@ -341,7 +460,7 @@ describe('the gate, step 4', () => {
     const r = repo();
     const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`);
     // Only Ada changes notes.md. She does; Bo changes free.md on another side, as he may.
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), servers: new Set(), remake, mergeTrailer: String(MERGE_VERSION) };
+    const ctx: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [ada.id] }), servers: new Set(), remake, mergeTrailer: String(MERGE_VERSION) };
     const adas = await commit(r, 'notes.md', '# Notes\n\nAda’s, as only she may.\n', ada.key);
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
     const bos = await commit(r, 'free.md', 'Bo’s, as he may.\n', bo.key);
@@ -360,7 +479,7 @@ describe('the gate, step 4', () => {
 
   it('keeps out the same changes whichever side of a merge a device is on, so both make the same merge (0025)', async () => {
     const r = repo();
-    const ctx: GateContext = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
+    const ctx: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
     // Ada, on her device, changes what anyone may; Bo, on his, what only Ada may.
     const left = await commit(r, 'free.md', 'Ada’s.\n', ada.key);
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
@@ -383,7 +502,7 @@ describe('the gate, step 4', () => {
 
   it('keeps a refused change out though it comes merged with an allowed change to the same file, whichever parent is first (0136)', async () => {
     const r = repo();
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
+    const ctx: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
     // Ada changes her file; Bo, who may not, changes it too, from the same start.
     const adas = await commit(r, 'notes.md', '# Field notes\n\nThe tide was out.\n', ada.key);
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
@@ -409,7 +528,7 @@ describe('the gate, step 4', () => {
 
   it('takes a merge that kept a file as it was where both sides’ changes to it were kept out', async () => {
     const r = repo();
-    const ctx: GateContext = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
+    const ctx: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
     // Bo changes what only Ada may, on two devices apart.
     const left = await commit(r, 'notes.md', '# Notes\n\nBo’s tide, on the laptop.\n', bo.key);
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
@@ -433,7 +552,7 @@ describe('the gate, step 4', () => {
 
   it('keeps a refused change out of where the other side moved the file, and a device making the merge again takes it (0222)', async () => {
     const r = repo();
-    const ctx: GateContext = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
+    const ctx: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
     // Ada moves her file (the same content under a new name); Bo, who may not change it, changes it where it was.
     renameSync(join(r.dir, 'notes.md'), join(r.dir, 'field.md'));
     const left = await commitSigned(r.git, ['notes.md', 'field.md'], 'Rename notes.md to field.md', ada.key);
@@ -463,7 +582,7 @@ describe('the gate, step 4', () => {
     const server = crypto.keyPair();
     const typeFor = (p: string, h: string) => registry.resolve(p, h);
     const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor })).commit}^{tree}`);
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), servers: new Set([hex(server)]), remake, mergeTrailer: String(MERGE_VERSION) };
+    const ctx: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [ada.id] }), servers: new Set([hex(server)]), remake, mergeTrailer: String(MERGE_VERSION) };
     // Bo, who may not change notes.md, changes it where it was.
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
     const bos = await commit(r, 'notes.md', '# Notes\n\nBo’s tide.\n', bo.key);
@@ -538,7 +657,7 @@ describe('the gate, step 4', () => {
     // A name no Kuraa will ever know: taken, it would pause saving on every device, for good.
     const never = '{"requires":["kuraa-fields","zz-never"]}\n';
     const bos = await commit(r, '.kuraa/format.json', never, bo.key);
-    for (const p of [policy(), policy({ t: 'rule', path: '', by: [ada.id, bo.id] })]) {
+    for (const p of [policy(), policy({ t: 'perm', path: '', write: [ada.id, bo.id] })]) {
       // Bo, a member who may change everything else: refused, the file kept as this device has it (none).
       const g = await gate(r.git, r.base, bos, { ...p, from: bo.id });
       expect(g.refused.map((x) => [x.path, x.by])).toEqual([['.kuraa/format.json', 'Bo']]);
@@ -572,7 +691,7 @@ describe('the gate, step 4', () => {
   it('counts a commit as its signer’s only in the workspace it was made in (0975, PA-5)', async () => {
     const r = repo();
     // notes.md is Bo's alone to change; Ada, in another workspace with him too, brings in his commits from there.
-    const p = policy({ t: 'rule', path: 'notes.md', by: [bo.id] });
+    const p = policy({ t: 'perm', path: 'notes.md', write: [bo.id] });
     const heads = [...p.known].slice(-1);
     const elsewhere = 'cd'.repeat(16);
     const theirOps = ['ef'.repeat(32)];
@@ -617,7 +736,7 @@ describe('the gate, step 4', () => {
 // 1000 R1: what the host asks before it commits is what the gate will ask of the commit.
 describe('may this person change this path, asked here (1000 R1)', () => {
   it('is the gate’s own mayChange where a policy counts, with the space and what lies beside; anything where none does', () => {
-    const p = policy({ t: 'rule', path: 'notes.md', by: [ada.id] }, { t: 'rule', path: 'chapters/', by: [ada.id] }).policy;
+    const p = policy({ t: 'perm', path: 'notes.md', write: [ada.id] }, { t: 'perm', path: 'chapters/', write: [ada.id] }).policy;
     const own = (who: { id: string }) => `notes.md.annotations/@${who.id}.jsonld`;
     // [who, path, space, beside, may]
     const cases: [string | null, string, string | null, boolean | undefined, boolean][] = [
@@ -649,7 +768,7 @@ describe('may this person change this path, asked here (1000 R1)', () => {
 
   it('agrees with the gate on a commit made as it allows and one it refuses', async () => {
     const r = repo();
-    const p = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
+    const p = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
     for (const [path, may] of [['notes.md', false], ['free.md', true]] as const) {
       run(r.dir, 'reset', '-q', '--hard', r.base);
       expect(mayChangeHere(p.policy, bo.id, path)).toBe(may);

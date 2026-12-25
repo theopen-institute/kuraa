@@ -5,7 +5,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Policy, WORKSPACE } from '../src/peers/policy.js';
 import { Reacting, type ReactingWork } from '../src/peers/reacting.js';
-import { GRACE_MS } from '../src/peers/inviting.js';
 import type { MemberRecord } from '../src/peers/records.js';
 import type { IssuedLink } from '../src/peers/invite.js';
 import type { Places } from '../src/peers/founding.js';
@@ -44,6 +43,7 @@ function fake(o: { me?: string | null; policy?: Policy; here?: Places | null; fo
     adminOp: async (op) => void did.ops.push(op),
     recognise: async (lost, next) => void did.recognised.push([lost, next]),
     handBack: async () => undefined,
+    mayPlace: async () => true,
     continuity: () => ({ policy: work.policy, entries: work.entries, records: work.records, personOfKey: async () => null, space: async () => undefined }) as never,
     signingKeyNow: async () => ({}) as never,
     unlinkStale: async () => void did.unlink++,
@@ -73,7 +73,6 @@ describe('the reactions in one place (0919)', () => {
     // Three calls at once: the run under way, and one waiting that the others join.
     await Promise.all([r.changed(), r.changed(), r.changed()]);
     expect(f.did.unlink).toBe(2);
-    r.close();
   });
 
   it('a lost key’s revocation is said here once, by its person or as an admin’s, and its links closed where it counts (0454, 0708)', async () => {
@@ -90,7 +89,6 @@ describe('the reactions in one place (0919)', () => {
     // From another workspace of this person's (the hub): said here too, whether it counts here.
     expect(await r.lostHere(lostRecord(key('1'), ada, 's9'))).toBe(true);
     expect(await r.lostHere(lostRecord(key('5'), ada, 's5'))).toBe(false);
-    r.close();
   });
 
   it('gives a place by a link as its holder’s join counts, each once, and lets go of one no longer this person’s to give (0738)', async () => {
@@ -112,7 +110,6 @@ describe('the reactions in one place (0919)', () => {
     await r.changed();
     expect(f.did.done).toEqual(['l1', 'l2']);
     expect(f.did.recognised).toHaveLength(1);
-    r.close();
   });
 
   it('gives back the places of those come to the workspace founded again: by itself on the founder’s devices, else as this person accepts (0688, 0702 H5)', async () => {
@@ -127,21 +124,17 @@ describe('the reactions in one place (0919)', () => {
     const g = fake({ here, foundedByMe: true });
     await new Reacting(g.work).changed();
     expect(g.did.ops).toEqual([{ t: 'grant', group: 'editors', who: bo, role: 'member' }]);
-    r.close();
   });
 
-  it('unlinks stale links at each change, and again as a link’s grace runs out, with no change (0121)', async () => {
+  it('unlinks revoked links at each change, and nothing as a link expires with no change (the audit of 24 December)', async () => {
     vi.useFakeTimers();
     const f = fake();
     const r = new Reacting(f.work);
     f.links.push({ id: 'l1', expires: Date.now() + 60_000, once: false, created: 1 } as IssuedLink);
     await r.changed();
     expect(f.did.unlink).toBe(1);
-    await vi.advanceTimersByTimeAsync(60_000 + GRACE_MS - 1000);
+    await vi.advanceTimersByTimeAsync(2 * 3600_000);
     expect(f.did.unlink).toBe(1);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(f.did.unlink).toBe(2);
-    r.close();
   });
 
   it('does nothing without an identity here, nor while joining, nor once closing', async () => {

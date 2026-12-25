@@ -4,13 +4,31 @@
 // said in a sentence and counted; the longer lists folded under one Details, each a name and its count side by side
 // (0900), so the part stays under a window high (0722).
 // For its owner and admins; the facts are its section's, read as it opens (workspaceHealth.ts).
+// And what its owner does to the record of who is in it, on their device that confirms the changes (the owner, 25
+// December: here, not among People's buttons): the confirming moved to another device of theirs (1013), and the record
+// tidied (1020), each asked first.
 import { computed } from 'vue';
+import type { HostApi } from './api.js';
+import { askConfirm } from './ask.js';
+import { useAction } from './actions.js';
+import ErrorBanner from './ErrorBanner.vue';
 import { time } from './labels.js';
 import { S } from './strings.js';
 import { wholeKeptLine, type HealthFacts } from './workspaceHealth.js';
 import { blockedSaid } from './peopleView.js';
 
-const props = defineProps<{ facts: HealthFacts | null }>();
+const props = defineProps<{ api: HostApi; facts: HealthFacts | null }>();
+const emit = defineEmits<{ changed: [] }>();
+const { busy, error, act } = useAction(async () => emit('changed'));
+
+/** The confirming of changes moved off this device (1013): asked first, as changes wait until another of yours is open. */
+async function orderElsewhere() {
+  if (await askConfirm(S.devices.orderElsewhereAsk, S.devices.orderElsewhereButton)) await act(() => props.api.orderHere(false));
+}
+/** The record of changes tidied by hand (1020): asked first, as invitation links not used yet stop working. */
+async function beginAgain() {
+  if (await askConfirm(S.devices.tidyAsk, S.devices.tidyButton)) await act(() => props.api.beginAgain());
+}
 
 const at = (ms: number) => time(new Date(ms).toISOString());
 const counted = computed(() => props.facts?.counted ?? null);
@@ -42,7 +60,10 @@ const records = computed(() => {
   if (!r) return null;
   const line = r.order ? S.kept.recordsLine(r.held, r.order.settled, r.order.records) : S.diskUse.recordCount(r.held);
   const began = r.checkpoints.first ? `${S.kept.orderBegan(at(r.checkpoints.first))} ${S.kept.checkpoints(r.checkpoints.count)}` : S.kept.noOrder;
-  return { line, began, kinds: r.kinds };
+  // Which device confirms the changes to who is in (1013): this one, another by its name, or none said.
+  const s = peers.value?.settling;
+  const confirmed = s?.writer === 'here' ? S.kept.confirmedHere : s?.writer === 'elsewhere' ? (s.writerName ? S.kept.confirmedOn(s.writerName) : S.kept.confirmedElsewhere) : '';
+  return { line, began, kinds: r.kinds, confirmed };
 });
 
 const people = computed(() => {
@@ -122,6 +143,7 @@ const split = (path: string) => {
             <template v-if="records">
               <span>{{ records.line }}</span>
               <span>{{ records.began }}</span>
+              <span v-if="records.confirmed" data-testid="kept-confirmed">{{ records.confirmed }}</span>
             </template>
             <span v-else>{{ S.kept.noSync }}</span>
           </dd>
@@ -150,6 +172,11 @@ const split = (path: string) => {
           </dd>
         </div>
       </dl>
+      <ErrorBanner v-if="error" :error="error" inline />
+      <div v-if="peers?.settling?.writer === 'here'" class="menu-actions">
+        <button v-if="peers.settling.canMove" type="button" :disabled="busy" data-testid="order-elsewhere" @click="orderElsewhere">{{ S.devices.orderElsewhere }}</button>
+        <button type="button" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.tidy }}</button>
+      </div>
       <!-- The longer lists, under one Details (0900): each a name on the left, its count on the right. -->
       <details v-if="files?.largest.length || history?.by.length || records?.kinds.length || sync" class="kept-details" data-testid="kept-details">
         <summary>{{ S.kept.details }}</summary>

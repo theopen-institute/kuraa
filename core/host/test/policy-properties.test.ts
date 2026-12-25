@@ -21,9 +21,9 @@ import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
 import { clashWords } from '../src/peers/clashes.js';
 import { WORKSPACE, type Policy, type Role } from '../src/peers/policy.js';
-import { boundGrantMessage, makeOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { evaluateInOrder, linearOrder, type PolicyContext } from '../src/peers/judging.js';
-import { evaluate, joinOp } from './policyOf.js';
+import { boundGrantMessage, genesisStateHolds, makeOp, stateText, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { evaluateInOrder, judgeNext, judgingAt, judgingFrom, linearOrder, policyNow, stateSaid, type PolicyContext } from '../src/peers/judging.js';
+import { evaluate, handoverOp, joinOp } from './policyOf.js';
 
 /** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
 const grantBefore = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
@@ -32,7 +32,11 @@ const grantBefore = (workspace: string, genesis: string | null, link: string, gr
 const WS = 'cd'.repeat(16);
 const ISSUER = 'ee'.repeat(32);
 /** People with identities: Ada (the owner), Bo, Cy, Dee, Fay; then Eve, who has one but is never let in by anyone in. */
-const people = Array.from({ length: 6 }, () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex') }));
+/** Each with a signing key and an identity, whose key its ID is here (no log of key events: the judging asks only whether a key is the identity's). */
+const people = Array.from({ length: 6 }, () => {
+  const identity = crypto.keyPair();
+  return { key: crypto.keyPair(), identity, id: identity.publicKey.toString('hex') };
+});
 const HONEST = 5;
 const EVE = 5;
 /** Keys no identity vouched for: strangers. */
@@ -72,7 +76,7 @@ type OpSpec =
   | { t: 'nest' }
   | { t: 'revoke'; group: number; who: number }
   | { t: 'leave'; group: number }
-  | { t: 'owner'; who: number }
+  | { t: 'owner'; who: number; n: number }
   | { t: 'perm'; path: number; write: number[]; read: number[] }
   | { t: 'space'; id: number; audience: number[] }
   | { t: 'join'; group: number; role: JoinRole; granter: number; link: number; once: boolean; admitted: boolean }
@@ -97,7 +101,7 @@ const opSpec: fc.Arbitrary<OpSpec> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ t: fc.constant('nest' as const) }) },
   { weight: 4, arbitrary: fc.record({ t: fc.constant('revoke' as const), group, who: honest }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('leave' as const), group }) },
-  { weight: 1, arbitrary: fc.record({ t: fc.constant('owner' as const), who: honest }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('owner' as const), who: honest, n: fc.integer({ min: 1, max: 3 }) }) },
   { weight: 2, arbitrary: fc.record({ t: fc.constant('perm' as const), path: fc.integer({ min: 0, max: PATHS.length - 1 }), write: fc.uniqueArray(honest, { maxLength: 2 }), read: fc.uniqueArray(honest, { maxLength: 2 }) }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('space' as const), id: fc.integer({ min: 0, max: SPACES.length - 1 }), audience: fc.uniqueArray(honest, { minLength: 1, maxLength: 3 }) }) },
   { weight: 2, arbitrary: fc.record({ t: fc.constant('join' as const), group, role: joinRole, granter: anyone, link: fc.integer({ min: 0, max: LINKS.length - 1 }), once: fc.boolean(), admitted: fc.boolean() }) },
@@ -147,7 +151,7 @@ function begin(): { entries: PolicyEntry[]; ctx: PolicyContext } {
   const ws: [string, Role][] = [[ada.id, 'admin'], [bo.id, 'admin'], [cy.id, 'admin'], [dee.id, 'member']];
   const groups: [string, [string, Role][]][] = [[WORKSPACE, ws.sort(byFirst)], ['team', [[bo.id, 'admin']]]];
   const genesis = makeOp(WS, { t: 'genesis', state: { ...firstState(ada.id), groups: groups.sort(byFirst) } }, [], ada.key);
-  return { entries: [genesis], ctx: { workspace: WS, pin: genesis.id, personOf } };
+  return { entries: [genesis], ctx: { workspace: WS, pin: genesis.id, personOf, identityKey: (person, key) => person === key } };
 }
 
 const headsOf = (held: Map<string, PolicyEntry>) => {
@@ -165,7 +169,8 @@ function toOp(spec: OpSpec, by: number, ctx: PolicyContext, signer: string, serv
     case 'nest': return { t: 'grant', group: 'team', who: 'group:readers', role: 'member' };
     case 'revoke': return { t: 'revoke', group: GROUPS[spec.group]!, who: ids[spec.who]! };
     case 'leave': return { t: 'revoke', group: GROUPS[spec.group]!, who: ids[by]! };
-    case 'owner': return { t: 'owner', who: ids[spec.who]! };
+    // By its giver's identity's own act (0979), the `n`th handover as its maker supposes: one by a device's key alone counts for nothing.
+    case 'owner': return handoverOp(WS, ctx.pin!, people[by]!.identity, signer, ids[spec.who]!, spec.n);
     case 'perm': {
       const write = spec.write.map((i) => ids[i]!).sort();
       const read = spec.read.map((i) => ids[i]!).sort();
@@ -285,7 +290,7 @@ function summary(p: Policy) {
     out: sorted([...p.out.people]),
     clashes: p.clashes,
     counted: [...p.counted].sort(),
-    usedLinks: [...p.usedLinks].sort(),
+    usedLinks: [...p.usedBy.keys()].sort(),
     dropped: sorted([...p.out.keys]),
     servers: [...p.servers].sort(),
   };
@@ -414,8 +419,8 @@ function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): st
   // Every one judged that did not count is on record, refused.
   const lost = new Set(p.clashes.map((c) => c.lost));
   for (const id of p.judged) if (!p.counted.has(id) && !lost.has(id)) out.push(`${byId.get(id)!.op.t} did not count, with no clash on record`);
-  for (const c of p.clashes) if (c.why === 'refused' && p.counted.has(c.lost)) out.push('a refused operation counted');
-  for (const c of p.clashes) if (c.why === 'refused' && !c.refused) out.push('a refused operation says not why');
+  for (const c of p.clashes) if (p.counted.has(c.lost)) out.push('a refused operation counted');
+  for (const c of p.clashes) if (!c.refused) out.push('a refused operation says not why');
   return out;
 }
 
@@ -447,6 +452,57 @@ describe('the policy in one order (0504, its spike)', () => {
         }), { numRuns: RUNS, seed: SEED + 4 });
       });
 
+      it('taken up from its state said in full at any place, goes on as if it had read all before (1013)', () => {
+        fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {
+          const { ctx, all } = play(steps);
+          const order = causalOrder(all, seed);
+          const genesis = order.find((e) => e.op.t === 'genesis' && e.id === ctx.pin);
+          if (!genesis || genesis.op.t !== 'genesis') return;
+          const whole = judgingFrom(genesis.id, genesis.op.state, ctx);
+          for (const e of order) judgeNext(whole, e);
+          for (let k = 0; k <= order.length; k += Math.max(1, Math.floor(order.length / 6))) {
+            const before = judgingFrom(genesis.id, genesis.op.state, ctx);
+            for (const e of order.slice(0, k)) judgeNext(before, e);
+            const after = judgingAt(genesis.id, stateSaid(before), ctx);
+            for (const e of order.slice(k)) judgeNext(after, e);
+            expect(stateSaid(after)).toBe(stateSaid(whole));
+            const [p, q] = [policyNow(after), policyNow(whole)];
+            expect({ ...summary(p), clashes: 0 }).toEqual({ ...summary(q), clashes: 0 });
+            expect([...p.counted].sort()).toEqual([...q.counted].sort());
+          }
+        }), { numRuns: RUNS, seed: SEED + 6 });
+      });
+
+      it('begun again from the state it says at any place, stands as it stood, but for its links and which operations there were (1020)', () => {
+        // What a new genesis does not carry: the links (each names its genesis, and ends with it), and the operations.
+        const LEFT = ['applied', 'known', 'heads', 'usedLinks', 'unlinked', 'admitters', 'shares', 'others', 'strangers'];
+        const lasting = (said: string) => Object.fromEntries(Object.entries(JSON.parse(said) as Record<string, unknown>).filter(([k]) => !LEFT.includes(k)));
+        const NEXT = 'ab'.repeat(32);
+        fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {
+          const { ctx, all } = play(steps);
+          const order = causalOrder(all, seed);
+          const genesis = order.find((e) => e.op.t === 'genesis' && e.id === ctx.pin);
+          if (!genesis || genesis.op.t !== 'genesis') return;
+          for (let k = 0; k <= order.length; k += Math.max(1, Math.floor(order.length / 6))) {
+            const before = judgingFrom(genesis.id, genesis.op.state, ctx);
+            for (const e of order.slice(0, k)) judgeNext(before, e);
+            const was = policyNow(before);
+            const state = was.state!(genesis.id);
+            // Said one way, and read as a genesis's state is.
+            expect(JSON.parse(stateText(state))).toEqual(state);
+            expect(genesisStateHolds(state)).toBe(true);
+            const again = judgingFrom(NEXT, state, { ...ctx, pin: NEXT });
+            expect(lasting(stateSaid(again))).toEqual(lasting(stateSaid(before)));
+            const now = policyNow(again);
+            const { applied: _a, heads: _h, counted: _c, usedLinks: _u, clashes: _x, ...lastingNow } = summary(now);
+            const { applied: _a2, heads: _h2, counted: _c2, usedLinks: _u2, clashes: _x2, ...lastingWas } = summary(was);
+            expect(lastingNow).toEqual(lastingWas);
+            // And says the same state again.
+            expect(now.state!(genesis.id)).toEqual(state);
+          }
+        }), { numRuns: RUNS, seed: SEED + 7 });
+      });
+
       it('is the same from the same order, any operation repeated', () => {
         fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {
           const { ctx, all } = play(steps);
@@ -464,7 +520,7 @@ describe('the policy in one order (0504, its spike)', () => {
     const cyOut = makeOp(WS, { t: 'revoke', group: WORKSPACE, who: dee.id }, [head], cy.key);
     const boOut = makeOp(WS, { t: 'revoke', group: WORKSPACE, who: dee.id }, [head], bo.key);
     const policy = evaluateInOrder([...entries, cyOut, boOut], ctx);
-    expect(policy.clashes).toEqual([{ lost: boOut.id, won: null, why: 'refused', refused: 'alreadyOut' }]);
+    expect(policy.clashes).toEqual([{ lost: boOut.id, refused: 'alreadyOut' }]);
     const byId = new Map([...entries, cyOut, boOut].map((e) => [e.id, e]));
     const names = new Map([[cy.id, 'Cy'], [dee.id, 'Dee']]);
     // Dee is out, as Bo's would have had it: nothing to say, nor to make again (0883), though the clash stays on record.
@@ -492,7 +548,7 @@ describe('the policy with no base, in the order parents first then by ID (0616)'
       const counted = p.applied.slice(1);
       applied += counted.length;
       if (counted.some((a) => counted.some((b) => a !== b && !past.get(a)!.has(b) && !past.get(b)!.has(a)))) withConcurrent++;
-      for (const c of p.clashes) whys.add(c.refused ?? c.why);
+      for (const c of p.clashes) whys.add(c.refused ?? 'refused');
       if (p.servers.size) withServer++;
       const ops = all.filter((e) => p.applied.includes(e.id));
       if (ops.some((r) => r.op.t === 'revoke' && serverIds.includes(r.op.who))) serverOut++;

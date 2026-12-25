@@ -246,7 +246,8 @@ export async function peerCommand(argv: string[]): Promise<void> {
       for (const [path, by] of [...policy.rules].sort()) say(`  ${path || '(everything)'}  ${by.map(words).join(', ')}`);
       for (const [g, entries] of policy.groups) if (g !== WORKSPACE) say(`group ${g}: ${[...entries].map(([w, r]) => `${words(w)} (${r})`).join(', ')}`);
       // Changes that did not count where they fell in the order (0078, 0504).
-      if (policy.clashes.length) say(`${policy.clashes.length} change${policy.clashes.length === 1 ? '' : 's'} did not count where ${policy.clashes.length === 1 ? 'it' : 'they'} fell in the order: Settings › Workspace says which and why, and can make each again.`);
+      const clashes = (await id.refusals()).clashes;
+      if (clashes.length) say(`${clashes.length} change${clashes.length === 1 ? '' : 's'} did not count where ${clashes.length === 1 ? 'it' : 'they'} fell in the order: Settings › Workspace says which and why, and can make each again.`);
       return;
     }
     case 'rule': {
@@ -256,7 +257,9 @@ export async function peerCommand(argv: string[]): Promise<void> {
       const { key } = await asPerson(git, id, false);
       const by: string[] = [];
       for (const w of more) by.push(w === 'admins' || w.startsWith('group:') ? w : await personNamed(id, w));
-      await id.adminOp({ t: 'rule', path: arg, by: [...new Set(by)].sort() }, key);
+      // A permission that says its writers, and of reading what the path's said before (1013: no kind of its own).
+      const had = (await id.policy()).perms.get(arg);
+      await id.adminOp({ t: 'perm', path: arg, ...(by.length ? { write: [...new Set(by)].sort() } : {}), ...(had?.read ? { read: had.read } : {}), ...(had?.space ? { space: had.space } : {}) }, key);
       return say(by.length ? `Only ${more.join(', ')} can change ${arg || 'anything'} now; others' changes are kept out.` : `No rule for ${arg || 'everything'} now.`);
     }
     case 'group': {

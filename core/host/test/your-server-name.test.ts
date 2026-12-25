@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import type { AddAnswer } from '../src/serverAdmin.js';
 import type { Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
+import type { ServerKeys } from '../src/serverEntry.js';
+import type { ServerWrite } from '../src/you.js';
 
 const answers: AddAnswer[] = [];
 vi.mock('../src/peers/serverAdd.js', async (original) => {
@@ -26,8 +28,10 @@ vi.mock('../src/peers/serverAdd.js', async (original) => {
   };
 });
 
-const { YourServers, openServer, sealServer } = await import('../src/yourServers.js');
-const { ensureSealKey } = await import('../src/sealing.js');
+const { YourServers } = await import('../src/yourServers.js');
+const { openServers } = await import('../src/serverEntry.js');
+const { ensureSealKey, seal } = await import('../src/sealing.js');
+const { changeServers, readServerEntries, serverSetting } = await import('../src/you.js');
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -44,15 +48,12 @@ async function setUp() {
   dirs.push(dir);
   const personFile = join(dir, 'person.json');
   const key = await ensureSealKey(personFile);
-  const kept: Record<string, string> = {};
-  const changes: Record<string, string | null>[] = [];
-  const apply = (change: Record<string, string | null>) => {
+  let kept = '';
+  const changes: Record<string, ServerWrite>[] = [];
+  const apply = (change: Record<string, ServerWrite>) => {
     if (!Object.keys(change).length) return;
     changes.push(change);
-    for (const [k, v] of Object.entries(change)) {
-      if (v === null) delete kept[k];
-      else kept[k] = v;
-    }
+    kept = changeServers(kept, change, Date.now());
   };
   // As the store's host has it: its changes one at a time, each reading the file as its turn comes; a read takes a
   // moment, as the file is read from the disk.
@@ -66,19 +67,19 @@ async function setUp() {
   const store = {
     servers: async () => {
       await moment();
-      return { ...kept };
+      return readServerEntries(kept);
     },
-    changeServers: (change: Record<string, string | null>) => inTurn(async () => apply(change)),
-    changeServersBy: (fn: (servers: Record<string, string>) => Record<string, string | null>) => inTurn(async () => {
+    changeServersBy: (fn: (servers: ServerKeys) => Record<string, ServerWrite>) => inTurn(async () => {
       await moment();
-      apply(fn({ ...kept }));
+      apply(fn(readServerEntries(kept)));
     }),
   };
-  kept[KEY] = sealServer(key, { name: 'kuraa.mateo.lol', key: KEY, at: AT, newWorkspaces: true, paired: 1, role: 'owner' });
+  // As a Kuraa before 0.37 kept it, all in one value.
+  kept = changeServers('', { [KEY]: seal(key, { name: 'kuraa.mateo.lol', key: KEY, at: AT, newWorkspaces: true, paired: 1, role: 'owner' }, serverSetting(KEY)) }, 1000);
   const ada = { name: 'Ada', id: 'ee'.repeat(32), publicKey: Buffer.alloc(32), secretKey: Buffer.alloc(64, 1) } as unknown as Person;
   const servers = new YourServers({ store: () => store, person: async () => ada, keys: new PersonKeys(personFile), redeem: async () => '', bootstrap: () => undefined, log: () => undefined });
   /** The entry as sealed in the store, opened. */
-  const sealed = () => openServer(key, KEY, kept[KEY]!);
+  const sealed = () => openServers([key], readServerEntries(kept))[0];
   return { servers, sealed, changes };
 }
 

@@ -8,7 +8,7 @@ export type { SetBy, YourWorkspace, YoursNow } from '@kuraa-writer/core-routes';
 
 /** Your workspaces as the hub answered, what an older one leaves out filled in. */
 const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): YoursNow => ({
-  workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [], ...(r.ask ? { ask: r.ask } : {}),
+  workspaces: r.workspaces, arriving: r.arriving ?? false, ...(r.stalled ? { stalled: true } : {}), computers: r.computers ?? [], ...(r.ask ? { ask: r.ask } : {}),
 });
 
 /** Your settings where a hub keeps them (`hub.yourSettings`). */
@@ -41,6 +41,11 @@ export class HubYourSettings {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
+  }
+
+  /** Your settings awaited from another device no longer (1018): this device goes on with its own. */
+  async startHere(): Promise<void> {
+    await this.hub.call(HUB_YOURS.startHere);
   }
 
   /**

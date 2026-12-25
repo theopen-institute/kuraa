@@ -6,6 +6,7 @@
 // make a base. The membership and policy part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it
 // reaches through MembershipContext.
 import { join } from 'node:path';
+import { isThere } from '../base/files.js';
 import { writeAllowedSigners } from '../signing.js';
 import type { SigningKey } from '../signer.js';
 import type { StepTimer } from '../slowSteps.js';
@@ -18,7 +19,7 @@ import { Checkpointing } from './checkpointing.js';
 import { Self } from './self.js';
 import { digestOf } from './gossip.js';
 import type { MemberRecord } from './records.js';
-import { branchTips } from './tips.js';
+import { tipsApart } from './tips.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
@@ -129,7 +130,7 @@ export class NodeMembership {
       signing: () => o().signing,
       revokedFile: () => o().revokedFile,
       keys: () => o().keys,
-      branchTips: () => branchTips(o().git),
+      tipsApart: () => tipsApart(o().git),
       holdsWorkspace: () => this.holdsWorkspace(),
       unsealed: () => !!o().unsealed,
       sealedRefs: () => !!o().sealedRefs,
@@ -147,7 +148,6 @@ export class NodeMembership {
     });
     this.checkpointing = new Checkpointing({
       identity: ctx.identity,
-      stateDir: o().stateDir,
       self: () => ctx.myKey(),
       signing: () => this.signingKeyNow(),
       // Not while joining, nor copying: what this device holds is not the workspace's yet.
@@ -162,6 +162,7 @@ export class NodeMembership {
       identity: ctx.identity,
       closing: () => ctx.closing(),
       sayHealth: () => ctx.sayHealth(),
+      isThere: (path) => isThere(join(o().dir, path)),
     });
   }
 
@@ -295,6 +296,16 @@ export class NodeMembership {
   /** The records a device sent taken: a copy waiting for them (awaitRecordsOf) waits no more once it holds the same. */
   async recordsTaken(link: PeerLink): Promise<void> {
     if (this.recordsAwaited && this.recordsAwaited.keys.has(link.key) && typeof link.hello?.digest === 'string' && link.hello.digest === digestOf(await this.ctx.identity.records())) this.recordsAwaited.keys.clear();
+  }
+
+  /**
+   * Records compared with a device in the workspace: it holds the same, or none this device lacks (gossip.ts,
+   * sameRecords; not after each part of the records it sends, as a large log comes in several: the second full
+   * audit). Whom a log from before protocol 34 has met is noted (Identity.metAll).
+   */
+  async compared(link: PeerLink): Promise<void> {
+    if (!link.accepted || link.closed || link.hello?.workspace !== this.ctx.ws().id) return;
+    await this.ctx.identity.metNow(link.key);
   }
 
   /** The policy's order read again, and its next checkpoint written where this device may (0903): after records taken or made here. */

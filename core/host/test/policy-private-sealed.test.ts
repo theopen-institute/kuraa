@@ -48,7 +48,7 @@ describe('private files sealed (0938, step 2)', () => {
   it('is the owner’s word alone, in a workspace not sealed, and only where it changes', () => {
     const w = workspace();
     w.add({ t: 'private-sealed', on: true }, w.B.key);
-    expect(w.lastClash()).toMatchObject({ why: 'refused', refused: 'ownersOnly' });
+    expect(w.lastClash()).toMatchObject({ refused: 'ownersOnly' });
     expect(w.now().privateSealed).toBe(false);
     w.add({ t: 'private-sealed', on: true }, w.O.key);
     expect(w.now().privateSealed).toBe(true);

@@ -314,9 +314,10 @@ export class Inviting {
    */
   async letInBy(link: string, signer: string): Promise<boolean> {
     const records = (await this.ctx.records()).filter((r) => r.kind === 'policy');
-    if (!records.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer)) return false;
-    // Not where a join by it has counted since: that used the word up (judging.ts, join), and the next needs one anew.
+    // One that counts: anyone can make one that does not (the third full audit: it kept a device that may from saying so).
     const counted = (await this.ctx.policy()).counted;
+    if (!records.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer && counted.has(r.subject))) return false;
+    // Not where a join by it has counted since: that used the word up (judging.ts, join), and the next needs one anew.
     return !records.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && counted.has(r.subject));
   }
 

@@ -135,8 +135,8 @@ the chain's writer (`Identity.beginInPlace`): its state then carries all the pol
 drops that applied, what was left open, the handovers counted, keys once a server's), the order the entries of who is
 who had been settled in (`who`), the end of the chain of before, where it stood so (`at`), and beside the state the workspace's secret sealed to every device in. A device follows
 one signed by the writer as it reads the chain, or by a key that is the owner's now (`goOnIfBegun`, tried after every
-batch of records and as the device starts; of several, the least ID, and of two that go on from the same genesis, both
-by the owner's keys, the lesser even where the other is pinned already), and where it holds what
+batch of records and as the device starts; of several, the least ID, and of two that go on from the same genesis, the one
+by a key that is the owner's now, then the lesser, even where the other is pinned already), and where it holds what
 `at` names and all its chain places, only one whose state is the state it works out at its chain's end (`checked`). It pins the genesis first, then lets go of all it
 holds that does not follow from it (`leaveBefore`; `policyOrder.ts`, `followsFrom`: the operations that descend from
 the pinned genesis, the checkpoints from the one that places it, and the acknowledgements, links and link revocations

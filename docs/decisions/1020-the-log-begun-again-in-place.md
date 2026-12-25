@@ -39,15 +39,14 @@ Two uses of the one act:
 
 - **Tidied.** The writer begins the log again from the state as it stands, by itself, once the log has grown
   (`TIDIED_AT` operations). Nothing changes for anyone.
-- **Rewound.** The owner, by hand, begins it again from the state as it stood at an earlier checkpoint, or at an
-  earlier beginning their device kept: what was made after counts for nothing, and is made again if it was meant. The
-  answer to a flood, to a fraud, and to what a fault of the app has written. The dialog says what is undone.
+- **Rewound.** *Removed the same day (The rewind removed, below): there is no going back to an earlier state; what
+  is to be undone is undone by a change, and a flood is cleared by a tidying.*
 
 **No share is counted.** The shares, the totals and the stop at 20,000 go from the judging. What is left is one
 number that protects a device, not a rule on anyone: a device holds no more than `HELD_MOST` operations of other
 makers than the owner and the admins under one genesis, and past it takes theirs alone (and what a checkpoint
-places), so whoever floods it can be taken out and the log rewound. Use never meets it, as the log is tidied long
-before; and it refuses nothing for good, as a new beginning puts every device on the same state again.
+places), so whoever floods it can be taken out and the log begun again. Use never meets it, as the log is tidied long
+before (other geneses held count toward the tidying too, since the third full audit); and it refuses nothing for good, as a new beginning puts every device on the same state again.
 
 ### What it costs, said to the owner
 
@@ -65,7 +64,8 @@ before; and it refuses nothing for good, as a new beginning puts every device on
    writer then, and may. A stolen device of the owner's that is the writer can rewind too: that is fraud, and the
    workspace claimed again.
 5. **A device that was away across both a change of writer and a beginning** cannot tell that the new genesis is
-   the writer's: it is told to ask for a new invite link (0933's way back).
+   the writer's: it is told to ask for a new invite link (0933's way back). (Across a handover it was told nothing
+   until the third full audit, below.)
 6. **Not carried over**: who took whose place by a `continues` naming a removal of before (the places given stay).
 
 ### The state checked (the audit of 24 December, after step 2)
@@ -277,6 +277,49 @@ forms.
    run in two).
 
 Tried in `begun-again.test.ts` (*the second full audit*). Not tried on real devices.
+
+### The third full audit (25 December; the owner: build the mends, the join behind an unlink left as a known limit)
+
+1. **A key signed out takes no chain by length** (1013, *What is left to a fork*; `readChain`): a branch whose
+   writer's key is no longer a possible owner's by their identity's word, over all the records held, is read after
+   every other.
+2. **Of two beginnings from one genesis, first the one by a key that is the owner's now, then the lesser ID.** By
+   the lesser ID alone, a writer that tidied and was then signed out kept the devices its beginning had reached
+   under it for good where the next writer's beginning had the greater ID: they read no writer and saw no later
+   change. A device holds a beginning beside its own whichever is the greater, where a key that is or was a
+   possible owner's signed it (`genesisHeld`, at the door and in the letting go), and moves to it where its own
+   beginning's key is the owner's no more.
+3. **Anyone's geneses do not stay.** A member's, saying they go on from the pinned genesis, were taken by every
+   device, counted toward `HELD_MOST` and not toward `TIDIED_AT`, and the lesser of them were kept across a tidying.
+   Now every genesis held but the pinned one and those before it counts toward the tidying (`grown`), and one
+   beside the pinned genesis is held only from a key that is or was a possible owner's, so a tidying lets go of
+   the rest. (The audit offered the door closed to any beginning by a key not a possible owner's. Not built: a
+   device away across a handover does not know the new owner, and would hold nothing to say so by: 4.)
+4. **A device away across a handover and a beginning is told** (`missed`): it holds the new genesis alone (the
+   handover was let go of by every other device, and the new owner's checkpoints are not taken from an owner it
+   does not know), so it is told where it holds a genesis going on from its own, by a key of the one that genesis
+   names the owner, that the chain it reads does not place. A member's forged beginning naming themselves says the
+   same on each device until the writer places it. That the former owner, with a changed app, can then capture
+   such a device by a beginning of their own is left: what a device cannot check it follows, and fraud is a fork's
+   to answer.
+5. **Ordering a join after its admits walks once for each join** (log.ts), not once for each join and admit: a
+   stranger's 2,000 admits of one link and key and 200 joins took every device 78 seconds in the test, and take
+   under two. `letInBy` asks for an admit that counts, so a junk one does not keep a device from saying it anew.
+
+**Left, and known:**
+
+- **A changed writer's beginning naming an `at` no one holds**, adding itself to a sealed space's readers, is
+  followed by every device (the readers held back went with the second full audit). The partial mend offered (a
+  device holding the chain's end refuses) cannot be built as said: a device cannot tell holding the chain's end
+  from being behind, as the others have let go of what it would lack. A fraud by the owner's device; a fork's.
+- **A stranger's admit of the same link and key, made beside an unlink, puts a join behind that unlink**, and the
+  person is not in: a join waits for every admit of its link and key held, counting or not, and the order cannot
+  ask which will count. They are let in again. In [Known limits](../wiki/Known-limits.md).
+- Each server join works who-is-who out again, and any drop placed judges the chain from the top: slow under junk,
+  not wrong. `beginInPlace` reads the chain outside the device's one queue (its checkpointing calls it in turn).
+
+Tried in `third-audit-1224.test.ts` (1 to 4; 1 and 5 failed before their mends) and `log.test.ts` (5). Not tried
+on real devices.
 
 ### Settled by the owner after it was built (24 December)
 

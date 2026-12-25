@@ -19,11 +19,13 @@
 // too; but its own key going on is no new writer, and its number stays as it was. One placing what is placed already
 // counts for nothing.
 //
-// At a fork (readChain, its end): the branch with the most writers appointed, then the longest, then the least ID.
-// Nothing else is asked: a recovery, a handover, a term the writer ended are each followed by the next
+// At a fork (readChain, its end): a branch whose writer's key its owner has signed out since (by their identity's
+// word, anywhere on record) after every other; then the branch with the most writers appointed, then the longest,
+// then the least ID. A recovery, a handover, a term the writer ended are each followed by the next
 // appointment, which goes on over a branch the writer of before writes beside it (and that writer's key alone
 // cannot outnumber it: ending its term and taking it again adds nothing to its number; two keys that were both the
-// owner's can, each appointed after the other, which is fraud and a fork's to answer). Two branches with as many, that end
+// owner's can, each appointed after the other, which is fraud and a fork's to answer). A key signed out that writes a
+// branch of its own from the top, however long, is read after the writer's (the third full audit). Two branches with as many, that end
 // with two owners, are a dispute (`dispute`): every device reads the same one, and the people settle it, by the next
 // appointment (or the workspace claimed again, if need be). Two with as many and one owner are none: two devices of
 // theirs each became the writer while apart (each opening after an update, or left after a lost writer), one is read,
@@ -108,6 +110,12 @@ export interface ChainJudge {
    * such key is passed over before anything is judged for it. None: every key could be (a test's judge).
    */
   mayWrite?(key: string): boolean;
+  /**
+   * Whether a signing key is no longer anyone's who could own the workspace, by their identity's word over all the
+   * records held, placed by this chain or not (revoked, or left behind by a recovery): a branch whose writer's key is
+   * so is read after every other (readChain, its end). None: no key is (a test's judge).
+   */
+  cut?(key: string): boolean;
 }
 
 export interface Chain {
@@ -154,7 +162,7 @@ const cutsKey = (r: MemberRecord, writer: string, owner: string | null) => (r.ki
 
 /**
  * The chain as the checkpoints held say it, over the records held (`held`, by recordKey): of the valid chains from the
- * start, the one with the most writers appointed, then the longest, then the one whose first differing checkpoint has
+ * start, one whose writer's key is not signed out before one whose is, then the one with the most writers appointed, then the longest, then the one whose first differing checkpoint has
  * the least ID. Which checkpoints count is said at the top of this file. The policy is judged for it only where a
  * checkpoint appoints, or places a handover.
  */
@@ -281,9 +289,21 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   };
   // Which chain is read, of the branches held: a function of the set of them, whatever order the records came in.
   const paths = new Map(ends.map((e) => [e, stepsOf(e.step)]));
+  // First, a branch whose writer's key its owner has signed out goes last, wherever that is on record (the third full
+  // audit: a key signed out that was never the writer wrote a first checkpoint of its own, over places from before
+  // its cut, and as many after as made its branch the longer; with one writer each, the longer was read). The one
+  // thing asked of records a branch does not place: the owner's word on their own key, which no branch can unsay.
+  const gone = new Map<string, boolean>();
+  const cut = (e: { step: Step }): number => {
+    const k = e.step.writer;
+    if (!k || !judge.cut) return 0;
+    let is = gone.get(k);
+    if (is === undefined) gone.set(k, (is = judge.cut(k)));
+    return is ? 1 : 0;
+  };
   const left = [...ends].sort((a, b) => {
     const [x, y] = [paths.get(a)!, paths.get(b)!];
-    return b.step.n - a.step.n || y.length - x.length || compareIds(x.map((st) => st.c!.id), y.map((st) => st.c!.id)) || compareIds([a.waitingFor ?? ''], [b.waitingFor ?? '']);
+    return cut(a) - cut(b) || b.step.n - a.step.n || y.length - x.length || compareIds(x.map((st) => st.c!.id), y.map((st) => st.c!.id)) || compareIds([a.waitingFor ?? ''], [b.waitingFor ?? '']);
   });
   const best = left[0] ?? { step: root, waitingFor: null };
   const keys = keysOf(best.step);

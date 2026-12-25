@@ -225,6 +225,8 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
   };
   return {
     mayWrite: (key) => (owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => holds(key, p)),
+    // No longer a possible owner's by their identity's word, over all held: theirs once (mayWrite), and not now.
+    cut: (key) => !(owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => view(key, p).personOf.get(key)?.key === p),
     policy: (keys) => policyByLog(placedOnly(keys), workspace, pin),
     is: (keys, key, person) => whoAt(keys).personOf.get(key)?.key === person,
     // Worked out once for each checkpoint (`agreed`, kept by whoever reads again and again: Identity): its ID says

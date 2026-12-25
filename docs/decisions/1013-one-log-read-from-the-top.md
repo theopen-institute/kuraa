@@ -118,7 +118,11 @@ conventions are still the most important."* So:
 - **Someone taken out, with a changed app, can add beside their removal** until the writer places it.
 - **A former owner, with a changed app, can write a branch from before the handover**; with as many writers it is
   the dispute above, and with more it is read. One key alone cannot make it more: a stolen device signed out, or a
-  former owner's one device, stays at the number it had, and the branch that cut it is read (since 24 December an
+  former owner's one device, stays at the number it had, and the branch that cut it is read; and a branch whose
+  writer's key its owner has signed out is read after every other, however long (the third full audit: a key signed
+  out that had never been the writer wrote a first checkpoint of its own from the top and made its branch the
+  longer, and with one writer each the longer was read. The mend asks one thing of records a branch does not
+  place, which this record had set out not to do: the owner's identity's word on its own key.) (Since 24 December an
   appointment needs the writer's term ended, and a key that ends its own term and goes on keeps its number; and
   since the second full audit a writer's term is ended by another's appointing checkpoint only where that places
   the writer's key cut by its identity's own word, not by a drop, which any key of the owner's can make). Two

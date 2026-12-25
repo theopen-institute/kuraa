@@ -158,11 +158,12 @@ names the signing key it is said with and carries that key's signature
   **The owner moves the writing** off a device seldom open, on that device (People, **Confirm changes on another
   device…**): it ends its term, and the owner chooses **Confirm changes on this device** on another of theirs, or on
   the first again. A workspace taken off the writer's computer says the same.
-- **Which branch is read, of several.** The one with the most writers appointed, then the longest, then the one
+- **Which branch is read, of several.** One whose writer's key its owner has signed out since goes after every
+  other; then the one with the most writers appointed, then the longest, then the one
   whose first differing checkpoint has the least ID: one rule, of all the branches held at once, the same
   whatever order the records came in. A recovery, a handover and a lost writer signed out are each the next
   appointment, and so go on over whatever the writer of before writes beside them. Nothing else is asked: not who
-  gave the workspace away, not whose key is cut. **Two branches with as many writers are a dispute.** Every device
+  gave the workspace away, nor whose key is cut but the writer's own at a branch's end. **Two branches with as many writers are a dispute.** Every device
   reads the same one of them. Where both end with the same owner (two of their own devices, apart for a while), there
   is nothing to settle and nothing is said. Where they end with two owners, Health says so, and the people settle it: these rules keep order among people who trust each other,
   and where that trust is gone (a change of mind, a theft) the answer is the workspace claimed again (Claim

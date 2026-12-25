@@ -211,17 +211,33 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     const of = `${r.op.link}\0${r.op.key}`;
     admits.set(of, [...(admits.get(of) ?? []), `p:${id}`]);
   }
-  /** Whether an operation rests on another, through the parents held and not placed. */
-  const restsOn = (id: string, on: string): boolean => {
-    const seen = new Set<string>();
-    for (const todo = [id]; todo.length;) {
-      const at = todo.pop()!;
-      if (at === on) return true;
-      if (seen.has(at) || done.has(`p:${at}`)) continue;
-      seen.add(at);
-      todo.push(...(ops.get(at)?.parents ?? []));
+  /**
+   * The operations that rest on one, through the parents held and not placed: walked once for each join asked about
+   * (the third full audit: asked of each admit of a join's link and key apart, a stranger's 2,000 admits and 200
+   * joins took every device 14 seconds to order).
+   */
+  let kids: Map<string, string[]> | undefined;
+  const restingOn = (on: string): Set<string> => {
+    if (!kids) {
+      kids = new Map();
+      for (const [id, r] of ops) {
+        if (done.has(`p:${id}`)) continue;
+        for (const p of r.parents ?? []) {
+          const list = kids.get(p);
+          if (list) list.push(id);
+          else kids.set(p, [id]);
+        }
+      }
     }
-    return false;
+    const seen = new Set<string>();
+    for (const todo = [on]; todo.length;) {
+      for (const c of kids.get(todo.pop()!) ?? []) {
+        if (seen.has(c)) continue;
+        seen.add(c);
+        todo.push(c);
+      }
+    }
+    return seen;
   };
   // What each rests on, of the tail; and the joins that wait for each admit.
   const next = new Map<string, Node[]>();
@@ -242,8 +258,11 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       // Waited for apart (below): two such joins, each with an admit that rests on the other, are a ring too.
       if (r.op?.t === 'join') {
         on.push(...claimsOn(r.op.granter, r.n));
-        for (const a of new Set(admits.get(`${r.op.link}\0${r.signer}`) ?? [])) {
-          if (!nodes.has(a) || on.includes(a) || restsOn(a.slice(2), r.subject)) continue;
+        const said = admits.get(`${r.op.link}\0${r.signer}`);
+        const after = said ? restingOn(r.subject) : undefined;
+        const rests = new Set(on);
+        for (const a of new Set(said ?? [])) {
+          if (!nodes.has(a) || rests.has(a) || after!.has(a.slice(2))) continue;
           (n.admits ??= new Set()).add(a);
           n.needs++;
           letting.set(a, [...(letting.get(a) ?? []), n]);

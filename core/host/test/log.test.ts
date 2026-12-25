@@ -374,5 +374,23 @@ describe('the second full audit of 24 December', () => {
     const read = logOrder([...w.start, cut, device(tablet, w.ada), ...ops], WS, []);
     expect(read.tail.length).toBeGreaterThan(12_000);
   });
+
+  it('the third full audit, F: a stranger\u2019s thousands of admits of one link and key, and joins by it, are ordered without a walk for each pair', () => {
+    const w = workspace();
+    const [k, link] = [crypto.keyPair(), 'ab'.repeat(8)];
+    const join = { t: 'join', group: WORKSPACE, role: 'member', link, once: false, granter: hex(w.laptop), grant: 'cd'.repeat(64) } as PolicyOp;
+    const ops: PolicyEntry[] = [];
+    let tip = w.pin;
+    for (let i = 0; i < 2000; i++) {
+      ops.push(makeOp(WS, { t: 'admit', link, key: hex(k) }, [tip], k));
+      tip = ops.at(-1)!.id;
+    }
+    for (let i = 0; i < 200; i++) ops.push(makeOp(WS, join, [ops[i * 7]!.id], k));
+    const began = Date.now();
+    const read = logOrder([...w.start, ...ops.map(record)], WS, []);
+    expect(Date.now() - began).toBeLessThan(4000);
+    const at = new Map(read.tail.map((key, i) => [key, i]));
+    for (const e of ops) for (const parent of e.parents) if (at.has(`p:${parent}`)) expect(at.get(`p:${parent}`)!).toBeLessThan(at.get(`p:${e.id}`)!);
+  });
 });
 

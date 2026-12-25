@@ -1064,8 +1064,9 @@ export class Identity {
   /**
    * What to say of the log's last beginning here (1020), for a week after: how many changes made on this device it
    * had not seen placed (`mine`: not kept, unless the checkpoint that placed them had not reached it). A beginning that lost nothing of this device's changes nothing for anyone and is not said.
-   * `missed`: this device holds a genesis that goes on from its own, by a key of the owner's (one cut since too) or
-   * placed by a first checkpoint, and does not follow it, as it cannot tell its maker is the writer (it was away
+   * `missed`: this device holds a genesis that goes on from its own, by a key of the owner's (one cut since too),
+   * placed by a first checkpoint, or by a key of the one it names the owner and not placed by the chain read (handed
+   * on while this device was away), and does not follow it, as it cannot tell its maker is the writer (it was away
    * while the writer changed, or holds that key's removal already): it joins again by a link. `differs`: the writer signed one whose state is not what this device works out from the log it
    * holds (checked), which it does not follow.
    */
@@ -1086,8 +1087,18 @@ export class Identity {
       const read = await this.settled();
       const w = await this.who(await this.records());
       const owner = read.chain.length ? read.owner : (await this.policy()).owner;
+      const placed = new Set(read.keys);
       for (const r of records) {
-        if (r.kind !== 'policy' || !next.has(r.subject) || !(r.signer === read.writer || (!!owner && personOfKey(w, r.signer ?? '') === owner))) continue;
+        if (r.kind !== 'policy' || !next.has(r.subject)) continue;
+        if (!(r.signer === read.writer || (!!owner && personOfKey(w, r.signer ?? '') === owner))) {
+          // By a key of the one it names the owner, whom this device does not read as the owner, and the chain it
+          // reads does not place it: the workspace was handed on and its log begun again while this device was away
+          // (the third full audit: it holds that genesis alone, the handover let go of by every other device, and
+          // was told nothing). One a member makes of themselves says the same until the writer places it.
+          const op = policyEntry(r).op;
+          if (op.t === 'genesis' && !placed.has(`p:${r.subject}`) && w.personOf.get(r.signer ?? '')?.key === op.state.owner) missed = true;
+          continue;
+        }
         if ((await this.checked(r, read)) === 'differs') differs = true;
         else missed = true;
       }
@@ -1112,18 +1123,25 @@ export class Identity {
   /** Whether the log has grown to where its writer tidies it (1020, TIDIED_AT; checkpointing.ts). */
   async grown(at = TIDIED_AT): Promise<boolean> {
     const ws = await this.workspace();
-    let n = 0;
-    // Not the genesis of each beginning before, kept: what the log holds since it last began.
-    for (const r of await this.records()) if (r.kind === 'policy' && r.workspace === ws?.id && r.op?.t !== 'genesis' && ++n >= at) return true;
-    return false;
+    const pin = await this.pin();
+    const ops = (await this.records()).filter((r) => r.kind === 'policy' && r.workspace === ws?.id);
+    if (ops.length < at) return false;
+    // Not the pinned genesis nor that of each beginning before it, kept: what the log holds since it last began. Any
+    // other genesis held counts (the third full audit: a member's, made by the thousand, filled every device and
+    // the writer never tidied): the log begun again, they are let go of.
+    const after = new Map(ops.filter((r) => r.op?.t === 'genesis').map((r) => [r.subject, goesOnFrom(r)]));
+    const kept = new Set<string>();
+    for (let g = pin ?? undefined; g && !kept.has(g); g = after.get(g)) kept.add(g);
+    return ops.filter((r) => !kept.has(r.subject)).length >= at;
   }
 
   /**
    * Go on under a genesis held that goes on from the pinned one (1020), signed by the chain's writer as this device
    * reads the chain, or by a key that is the owner's now: the chain a device reads may be one that another of the
    * owner's began apart, which says nothing of who began the log again (the full audit, 1). Of several, the least ID;
-   * and where the pinned genesis is itself a beginning, one that goes on from the same, by a key of the owner's, with
-   * a lesser ID (two of the owner's each began the log again: every device ends under the same one). Again, for one
+   * and where the pinned genesis is itself a beginning, one that goes on from the same, by a key of the owner's, where
+   * the pinned one's key is the owner's no more, or with a lesser ID (two of the owner's each began the log again:
+   * every device ends under the same one). Again, for one
    * that goes on from that. Tried as records are taken and as the device starts; each time, what is held and does not
    * follow from the pinned genesis is let go of (leaveBefore: a move cut short, or records taken before the genesis
    * was). Whether it went on.
@@ -1138,18 +1156,22 @@ export class Identity {
       const policies = (await this.records()).filter((r) => r.kind === 'policy' && r.workspace === ws.id && !!r.signer);
       const pinned = policies.find((r) => r.subject === pin);
       const from = pinned ? goesOnFrom(pinned) : undefined;
-      // Not one this device found to differ from the log it held as it went on (below): it holds that log no more.
-      const differed = new Set((await this.beginnings.get()).filter((b) => b.under === pin).flatMap((b) => b.differed ?? []));
-      const beside = (r: MemberRecord) => !!from && r.subject < pin && goesOnFrom(r) === from && !differed.has(r.subject);
-      const least = (a: MemberRecord, b: MemberRecord) => (a.subject < b.subject ? -1 : 1);
-      const next = [...policies.filter(beside).sort(least), ...policies.filter((r) => goesOnFrom(r) === pin).sort(least)];
-      if (!next.length) return went;
+      if (!policies.some((r) => r.subject !== pin && (goesOnFrom(r) === pin || (!!from && goesOnFrom(r) === from)))) return went;
       const read = await this.settled();
       // Whose the workspace is at the chain's end; with no chain, over all that is held (as who may be the writer).
       const owner = read.chain.length ? read.owner : (await this.policy()).owner;
       const who = await this.who(await this.records());
       // A key that is the owner's now, not one that was.
       const owners = (key: string) => !!owner && who.personOf.get(key)?.key === owner;
+      // Not one this device found to differ from the log it held as it went on (below): it holds that log no more.
+      const differed = new Set((await this.beginnings.get()).filter((b) => b.under === pin).flatMap((b) => b.differed ?? []));
+      // Of two beginnings from one genesis: the one by a key that is the owner's now, then the lesser ID (the third
+      // full audit: by the lesser ID alone, a writer that began the log again and was signed out after kept the
+      // devices under its beginning there for good, half the time).
+      const beside = (r: MemberRecord) => !!from && r.subject !== pin && goesOnFrom(r) === from && !differed.has(r.subject) && owners(r.signer!) && (!owners(pinned!.signer!) || r.subject < pin);
+      const least = (a: MemberRecord, b: MemberRecord) => (a.subject < b.subject ? -1 : 1);
+      const next = [...policies.filter(beside).sort(least), ...policies.filter((r) => goesOnFrom(r) === pin).sort(least)];
+      if (!next.length) return went;
       let by: MemberRecord | undefined;
       const differs: string[] = [];
       for (const r of next) {
@@ -1257,13 +1279,14 @@ export class Identity {
     const records = await this.records();
     const follows = followsFrom(records, ws.id, pin);
     if (!follows.from) return;
+    const { ownerKeys } = await this.managers(records);
     const gone = (r: MemberRecord): boolean => {
       if (r.workspace !== ws.id) return false;
       if (r.kind === 'checkpoint') return !follows.checkpoints.has(r.subject);
       if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under !== pin;
       if (r.kind !== 'policy') return false;
       const op = policyEntry(r).op;
-      return op.t === 'genesis' ? !genesisHeld(r.subject, op.state.after, { pin, ...follows }) : !follows.ops.has(r.subject);
+      return op.t === 'genesis' ? !genesisHeld(r.subject, op.state.after, { pin, ...follows }, ownerKeys.has(r.signer ?? '')) : !follows.ops.has(r.subject);
     };
     const past = records.filter(gone);
     if (!past.length) return;
@@ -1419,7 +1442,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string>; trusted: Set<string> }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string>; trusted: Set<string>; ownerKeys: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -1448,7 +1471,9 @@ export class Identity {
     const owners = possibleOwners(records, ws?.id ?? '', (await this.pin()) ?? pinIn(records, ws?.id ?? ''), (key, person) => personOfKey(w, key) === person);
     // The keys the owner and the admins sign with: what a device full of operations still takes (records.ts, HELD_MOST).
     const trusted = new Set([...w.personOf].filter(([, p]) => policy.isAdmin(p.key)).map(([key]) => key));
-    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted };
+    // The keys that are or were theirs: whose beginning of the log beside the pinned one is held (records.ts, genesisHeld).
+    const ownerKeys = new Set([...[...w.personOf].filter(([, p]) => owners.has(p.key)).map(([key]) => key), ...[...w.cut].filter(([, c]) => !!c.person && owners.has(c.person)).map(([key]) => key)]);
+    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted, ownerKeys };
   }
 
   /**

@@ -482,6 +482,8 @@ export interface Standing {
   /** How many operations this device holds, and the keys the owner and the admins sign with: what a full device still takes (HELD_MOST). */
   held?: number;
   trusted?: ReadonlySet<string>;
+  /** The signing keys that are, or were, of someone who could own the workspace (`owners`): whose beginning of the log beside the pinned one is held (genesisHeld). */
+  ownerKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -495,9 +497,16 @@ export const HELD_MOST = 20_000;
 
 export interface Begun { pin: string; from?: string; ops: Set<string>; checkpoints: Set<string>; before: Set<string> }
 
-/** Whether a genesis is one a device pinned to a log begun again holds (1020): the pinned one, one of those before it, one that goes on from it, or one that goes on from what it goes on from with a lesser ID (the lesser of two is followed). */
-export const genesisHeld = (subject: string, after: string | undefined, b: Pick<Begun, 'pin' | 'from' | 'before'>): boolean =>
-  subject === b.pin || b.before.has(subject) || after === b.pin || (!!b.from && after === b.from && subject < b.pin);
+/**
+ * Whether a genesis is one a device pinned to a log begun again holds (1020): the pinned one, one of those before it,
+ * one that goes on from it, or one beside it (it goes on from what the pinned one goes on from) signed by a key that
+ * is or was a possible owner's (`owned`): of two beginnings the one by a key the owner's now is followed, then the
+ * lesser (Identity.goOnIfBegun), so the greater is held too (the third full audit: a writer that began the log again
+ * and was then signed out left the devices under its beginning there for good, where the next writer's had the
+ * greater ID). Anyone else's beside it is not held: a member's, made by the thousand, stayed on every device.
+ */
+export const genesisHeld = (subject: string, after: string | undefined, b: Pick<Begun, 'pin' | 'from' | 'before'>, owned: boolean): boolean =>
+  subject === b.pin || b.before.has(subject) || after === b.pin || (!!b.from && after === b.from && owned);
 
 /**
  * Whether a record is of the log as it stands where the log has begun again (1020), this device's own too: a genesis
@@ -506,10 +515,10 @@ export const genesisHeld = (subject: string, after: string | undefined, b: Pick<
  * placing the pinned genesis; an acknowledgement, a link or its revocation only where made under the pinned genesis.
  * Else it waits: what it waits for may yet come.
  */
-function underBegun(r: MemberRecord, b: Begun): boolean {
+function underBegun(r: MemberRecord, b: Begun, ownerKeys?: ReadonlySet<string>): boolean {
   if (r.kind === 'policy') {
     const e = policyEntry(r);
-    return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
+    return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b, !ownerKeys || ownerKeys.has(r.signer ?? '')) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
   }
   if (r.kind === 'checkpoint') return r.previous ? b.checkpoints.has(r.previous) : !!r.placed?.includes(`p:${b.pin}`);
   if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under === b.pin;
@@ -541,7 +550,7 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (r.kind === 'checkpoint' && (!r.signer || (!r.state && r.n === undefined && !(r.previous && s.formNow?.has(r.previous))))) return 'refuse';
   // Where the log has begun again (1020), nothing of before, this device's own neither (a device still behind
   // gave back all this one had made under the log of before, and with it the whole of that log: the second full audit).
-  if (s.begun && !underBegun(r, s.begun)) return 'wait';
+  if (s.begun && !underBegun(r, s.begun, s.ownerKeys)) return 'wait';
   if (r.by === s.self) return 'take';
   // Where the workspace went on (0689), and who joined a claim (0753), is said by someone leaving it: taken however late
   // it comes; from someone taken out by another, not (0702, M15).

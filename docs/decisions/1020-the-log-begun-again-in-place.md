@@ -230,6 +230,11 @@ rewind and use begin again"*.
    `serverEntry.ts` reads an entry of before 0.37 with no end said, on purpose (its header: converted as the
    server is paired again, and no carry made), so it carries no mark with a date.
 
+After it the audit read the mends and found them right, with two notes (the owner: do both, and the archive):
+a device that leaves one of two beginnings for the lesser **says what it made under its own as not kept**, placed
+or not (`Beginning.under`; Health's line); and the case under *Not decided*. **The logs kept beside go with the
+workspace**: deleted as a device lets go of its policy (it leaves for a claim, or claims the workspace itself).
+
 Tried in `begun-again.test.ts` (one test for each finding). Not tried: on real devices, nor with a log of the old
 forms.
 
@@ -284,7 +289,12 @@ forms.
 
 ## Not decided
 
-- Whether the logs kept beside (`logs-before/`) are ever pruned, or removed as a device lets go of the workspace.
+- Whether the logs kept beside (`logs-before/`) are ever pruned while the device stays in the workspace (they go
+  as it lets go of it).
+- **Two beginnings apart, and one of them begun again before the two meet**: the lesser of two is followed only
+  by a device pinned to one of the two, so a device already under a third that goes on from the greater does not
+  take the lesser, and the workspace stays in two, unsaid. It takes two of the owner's devices each tidying by
+  hand without having met (by itself none begins before it has compared records with another). Not built.
 
 ## Later
 

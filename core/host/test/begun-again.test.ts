@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { another, clean, found, give, grant, hex, letIn, meet, removeP, revokeBy, role, someone, type Dev, type P } from './policySim.js';
 import { parentsFirst } from '../src/peers/intake.js';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOGS_BEFORE, NOT_ALL_PLACED, NOT_THE_WRITER } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
@@ -409,9 +409,15 @@ describe('the full audit of 24 December (1020)', () => {
     await meet(w.laptop, w.bos);
     const b = await w.phone.cp.beginAgain();
     expect(a).not.toBe(b);
-    await all(w.devices);
     const least = a < b ? a : b;
+    // What the device that ends under the other's had made under its own is said as not kept, placed or not.
+    const [loser, under] = a < b ? [w.phone, b] : [w.laptop, a];
+    expect(await loser.id.pin()).toBe(under);
+    await letIn(loser, someone('Fay'));
+    await loser.cp.writeNow();
+    await all(w.devices);
     for (const d of w.devices) expect(await d.id.pin(), d.label).toBe(least);
+    expect((await loser.id.begunSaid()).begun?.mine).toBeGreaterThan(0);
     const eve = someone('Eve');
     const eves = (await letIn(w.laptop, eve))!;
     await w.laptop.cp.writeNow();
@@ -490,6 +496,16 @@ describe('the full audit of 24 December (1020)', () => {
     expect(await roles(w.phone, w.people)).toEqual(['admin', 'admin', 'member', null]);
     const kept = JSON.parse(readFileSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${pin}.json`), 'utf8')) as { records: unknown[] };
     expect(kept.records.length).toBeGreaterThan(8);
+  });
+
+  it('the logs kept beside go as the device lets go of the workspace', async () => {
+    const w = await workspace();
+    await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await give(w.laptop, w.phone);
+    const dir = join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE);
+    expect(existsSync(dir)).toBe(true);
+    await w.phone.id.leaveFor('ab'.repeat(32));
+    expect(existsSync(dir)).toBe(false);
   });
 
   it('6: a beginning by a key of the owner\u2019s that this device holds the removal of is not followed, and said', async () => {

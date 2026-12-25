@@ -345,7 +345,8 @@ that confirms the changes (the writer) can make a new genesis that carries the p
 with everything confirmed, and says which genesis it goes on from. Every device goes on under it by itself: it pins
 it and lets go of the operations, checkpoints and invitation links of before, keeping each beginning's genesis, so
 that a device away across several walks forward through them; no one joins again. The log let go of is kept beside
-on each device, as signed, in `logs-before/` in the workspace's state there: for the record, read by nothing. A
+on each device, as signed, in `logs-before/` in the workspace's state there: for the record, read by nothing, and
+deleted when the device leaves the workspace. A
 device that holds the log to its end works the state out itself first, and follows only where it is the state said
 (Health says where it is not); none follows a beginning less sealed than the policy it holds. At a beginning a
 device makes no key of a sealed space for anyone who did not read it by what the device held just before, until a

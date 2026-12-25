@@ -68,6 +68,8 @@ type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: strin
 /** A beginning of the log a device has gone on from (1020): its genesis, and when that was made. */
 export interface Beginning {
   genesis: string;
+  /** The genesis gone on under: one that goes on from `genesis` or, the lesser of two, from what `genesis` goes on from. */
+  under?: string;
   began: number;
   /** When this device went on from it (ms), and how many changes made here were not counted by then, and so not kept. */
   left?: number;
@@ -1084,7 +1086,7 @@ export class Identity {
     }
     const last = (await this.beginnings.get()).at(-1);
     const genesis = records.find((r) => r.kind === 'policy' && r.subject === pin);
-    const said = !!last?.mine && last.left !== undefined && now - last.left < BEGUN_SAID_MS && !!genesis && goesOnFrom(genesis) === last.genesis;
+    const said = !!last?.mine && last.left !== undefined && now - last.left < BEGUN_SAID_MS && !!genesis && (last.under ? last.under === pin : goesOnFrom(genesis) === last.genesis);
     return { ...(said ? { begun: { at: last.left!, mine: last.mine! } } : {}), ...(differs ? { differs: true as const } : missed ? { missed: true as const } : {}) };
   }
 
@@ -1282,8 +1284,12 @@ export class Identity {
       if (pin && was && op?.t === 'genesis') {
         // What this device made and the writer had not counted: not kept (said, begunSaid).
         const self = (await this.deviceKey()).publicKey.toString('hex');
-        const mine = (await this.settled()).tail.filter((r) => r.kind === 'policy' && r.by === self && r.subject !== genesis).length;
-        await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, began: was.at, left: Date.now(), ...(mine ? { mine } : {}) }]));
+        // Left for another that goes on from the same (goOnIfBegun, the lesser of two): all it made under this one,
+        // placed or not, as none of it follows from the other.
+        const next = ours.find((r) => r.kind === 'policy' && r.subject === genesis);
+        const beside = !!next && goesOnFrom(next) !== pin;
+        const mine = (beside ? ours.filter((r) => r.kind === 'policy' && r.subject !== pin && !goesOnFrom(r)) : (await this.settled()).tail).filter((r) => r.kind === 'policy' && r.by === self && r.subject !== genesis).length;
+        await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, under: genesis, began: was.at, left: Date.now(), ...(mine ? { mine } : {}) }]));
       }
       // The genesis of each beginning up to this one stays (one record each), passed on as any record: a device that
       // was away across several walks forward through them (goOnIfBegun), each going on from the one it holds.
@@ -1335,6 +1341,8 @@ export class Identity {
       await this.forgetChain();
       await rm(this.inviting.linksFile, { force: true });
       await rm(join(this.stateDir, 'beginnings.json'), { force: true });
+      // The logs of before kept beside (goOnUnder) go with the workspace they were of (the owner, 24 December).
+      await rm(join(this.stateDir, LOGS_BEFORE), { recursive: true, force: true });
       await rm(join(this.stateDir, 'readers-held.json'), { force: true });
       await rm(join(this.stateDir, LOG_FROM_BEFORE), { force: true });
       await rm(join(this.stateDir, MET_SINCE), { force: true });

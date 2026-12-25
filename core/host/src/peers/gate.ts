@@ -58,7 +58,7 @@
 import { renamesFollowed } from '../merging.js';
 import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
-import { documentsBeside, type Policy } from './policy.js';
+import { companionShaped, documentsBeside, type Policy } from './policy.js';
 import { cutOf, judgeUnder, type Cut } from './cuts.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isHexKey } from './shapes.js';
@@ -74,6 +74,18 @@ import { FORMAT_FILE } from '../base/formatFile.js';
 export function mayChange(policy: Policy, by: string | null, path: string, space: string | null = null, beside?: boolean): boolean {
   if (path === FORMAT_FILE && policy.founded && !policy.isAdmin(by)) return false;
   return policy.mayWrite(by, path, space, beside);
+}
+
+/**
+ * Whether a change in a commit that counts (attribute: not cut) is its maker's to make: as mayChange says, and, for
+ * someone out of the workspace since, their own file (0082), theirs as it was. Asked as the policy stands now they
+ * read nothing, and a device bringing their notes in for the first time after they were taken out refused them (the
+ * reviews of 23 December). The one question for a commit (judgeOne) and for what a merge says it kept out
+ * (wouldRefuse), or a merge could undo what the gate takes.
+ */
+function mayChangeCounted(policy: Policy, by: string | null, path: string, space: string | null, beside?: boolean): boolean {
+  if (by && ownerOf(path) === by && policy.out.people.has(by) && (beside ?? companionShaped(path))) return true;
+  return mayChange(policy, by, path, space, beside);
 }
 
 /**
@@ -168,14 +180,16 @@ export interface GateContext {
   waitForPerson?(person: string): boolean;
   /**
    * Whether to wait still for a reader's cutoff of a space a removal left open (0959), rather than refuse what the
-   * removed person did there; asked once for each (`<person or key>/<space>`), it says no once waited on long enough.
-   * None: never waited for, refused.
+   * removed person did there (`<person or key>/<space>`). Bringing work in waits an hour (bringing.ts), as for a commit
+   * below. None: never waited for, refused.
    */
   waitForCutoff?(wait: string): boolean;
   /**
-   * Whether to wait still for a commit a cut names that is not here (1000, A1: its remover had it; it comes as their work
-   * does), rather than judge what the person did by what is here; asked once for each, it says no once waited on long
-   * enough. None: never waited for, judged by what is here (cut, unless a commit held here keeps it).
+   * Whether to wait for a commit a cut names that is not here (1000, A1: its remover had it; it comes as their work
+   * does), rather than judge what the person did by what is here. Bringing work in waits an hour (bringing.ts: a
+   * refusal resting on a commit not here is written into a merge, for everyone; but a commit no device connected here
+   * will bring would hold everything back for good). None: never waited for, judged by what is here (cut, unless a
+   * commit held here keeps it), for who writes no refusal by it (a join's first copy, join.ts).
    */
   waitForCommit?(commit: string): boolean;
   /** As membersOnly found it: the person a key is, in the workspace or not (0121). */
@@ -297,7 +311,15 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
   // cutoff, it waits (0959); and is cut where it waits no longer.
   const gone = as ? ctx.cutKeys?.get(as) : undefined;
   const out = cutOf(ctx.cutKeys, ctx.policy.out.people, as, by);
-  const under = out ? await judgeUnder(git, c, out, ctx.space ?? null) : null;
+  let under = out ? await judgeUnder(git, c, out, ctx.space ?? null) : null;
+  // Its key out and its person too: under both. A key's cut alone, said after its person was taken out and naming
+  // more, would else count what their removal does not (the review of 23 December, last).
+  const theirs = gone?.person ? ctx.policy.out.people.get(gone.person) : undefined;
+  if (under && theirs && theirs !== out) {
+    const too = await judgeUnder(git, c, theirs, ctx.space ?? null);
+    const is = under.is === 'cut' || too.is === 'cut' ? 'cut' : under.is === 'waits' || too.is === 'waits' ? 'waits' : 'counts';
+    under = { is, absent: [...new Set([...under.absent, ...too.absent])], open: under.open || too.open };
+  }
   if (under?.is === 'waits') {
     heads = under.absent.filter((h) => ctx.waitForCommit?.(h));
     if (!heads.length && under.open && ctx.waitForCutoff?.(`${gone ? as : by}/${ctx.space}`)) waits = `${gone ? as : by}/${ctx.space}`;
@@ -318,6 +340,14 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
     if (ctx.from !== null) by = ctx.from;
   }
   return { by, cut, stranger, waits, heads, unsure };
+}
+
+/**
+ * Whether what the gate says of a commit rests on a commit its maker's cut names that is not here (1000, A1): refused by
+ * what is here, it may count once that comes. For who refuses more than the change by it (a join: join.ts).
+ */
+export async function restsOnAbsent(git: Repository, commit: string, ours: string | null, given: GateContext): Promise<boolean> {
+  return (await attribute(git, commit, { ...membersOnly(given), whole: ours === null })).unsure;
 }
 
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
@@ -487,7 +517,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       // Someone's own file counts as theirs only beside a document that is there (in the commit, or before it: one deleted).
       const beside = ownerOf(path) ? await besideDocument(git, c, parents[0] ?? null, path) : undefined;
       // By someone who may: taken, and whatever was refused before it with it.
-      if (!cut && !unsafe.has(path) && (mayChange(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
+      if (!cut && !unsafe.has(path) && (mayChangeCounted(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
       else set(path, { commit: c, by });
     }
     return sure;
@@ -679,7 +709,7 @@ async function mergeChanges(git: Repository, merge: string, parents: string[], m
       attributed?.(a);
       const { by: who, cut } = a;
       if (cut || !who) continue;
-      if (mayChange(ctx.policy, who, path, ctx.space ?? null)) return false;
+      if (mayChangeCounted(ctx.policy, who, path, ctx.space ?? null)) return false;
     }
     return true;
   };

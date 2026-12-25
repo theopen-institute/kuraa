@@ -5,7 +5,7 @@
 import type { Repository } from '../repository.js';
 import { SPACES, spaceOfRef } from '../base/spaceRefs.js';
 import type { Policy } from './policy.js';
-import { branchTips } from './tips.js';
+import { tipsApart } from './tips.js';
 
 /** The spaces this device holds, each with the commits its branches of it are at, sorted. */
 export async function heldSpaces(git: Repository): Promise<Map<string, string[]>> {
@@ -24,11 +24,14 @@ export function openSpaces(policy: Policy, person: string | null, held: Readonly
   return [...policy.spaces.keys()].filter((space) => space !== policy.everyone && !held.has(space) && policy.mayRead(person, space)).sort();
 }
 
-/** A removal's cutoff, made on this device (0066, 0959): the commits it has, and the spaces of `person`'s it leaves open, if any. */
-export async function cutoffHere(git: Repository, policy: Policy, person: string | null): Promise<{ cutoff: string[]; open?: string[] }> {
-  const cutoff = await branchTips(git);
+/**
+ * A removal's cutoff, made on this device (0066, 0959): the commits it has, of the workspace's own history and of the
+ * spaces' apart (1000 A1), and the spaces of `person`'s it leaves open, if any.
+ */
+export async function cutoffHere(git: Repository, policy: Policy, person: string | null): Promise<{ cutoff: string[]; inSpaces: string[]; open?: string[] }> {
+  const tips = await tipsApart(git);
   const open = openSpaces(policy, person, await heldSpaces(git));
-  return open.length ? { cutoff, open } : { cutoff };
+  return open.length ? { ...tips, open } : tips;
 }
 
 /**

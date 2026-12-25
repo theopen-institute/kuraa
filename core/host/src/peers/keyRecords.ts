@@ -4,6 +4,7 @@
 // a server device's person's present key), what a key is among their devices, and a key's revocation passed on. What each
 // record says, and who takes it, is records.ts's; who is who from them, who.ts's. Part of Identity (identity.ts), which
 // it reaches through KeyRecordsContext.
+import type { TipsApart } from './tips.js';
 import { latestBy, saidLater } from './recordIndex.js';
 import { sign, bindingMessage, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
 import type { Policy } from './policy.js';
@@ -18,7 +19,7 @@ import { readXwingStatement, type XwingStatement } from './xwingNamed.js';
 import { readBackupXwing, type BackupXwing } from './backupXwing.js';
 
 /** What a record of a key made here carries besides its kind and subject (Identity.decide). */
-type Said = { xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
+type Said = { xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
 
 /**
  * How a key is named (nameKey, 0550 and 0713) by the identity in hand: a statement anew for a key whose latest names its
@@ -70,18 +71,6 @@ export class KeyRecords {
     if (latest?.subject === key.publicKey.toString('hex') && latest.name === name) return;
     // With this device's name (0072): what the others call it; and its log in the base, as it said (0504).
     await this.bind(self, key, name, latest);
-  }
-
-  /**
-   * Say this device's log in the workspace's base (0504): bound again (0713), naming it, so that it writes there once it
-   * is in. Nothing where it already says so, or where this device signs with no key yet.
-   */
-  async nameWriter(writer: string, key: KeyPair): Promise<void> {
-    if (!(await this.ctx.workspace())) return;
-    const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
-    const latest = latestBy('signs', self, await this.ctx.records());
-    if (!latest || (latest.writer === writer && latest.subject === key.publicKey.toString('hex'))) return;
-    await this.bind(self, key, latest.name, latest, writer);
   }
 
   /**
@@ -216,7 +205,7 @@ export class KeyRecords {
   /**
    * Pass on a person's revocation of one of their signing keys (signed by
    * `personKey`, one of their identity's keys), in this workspace, with the
-   * commits this device has (`heads`): what the key signed among them still
+   * commits this device has (`had`; the spaces' said apart, 1000 A1): what the key signed among them still
    * counts, and nothing else it signs (its cutoff, 0066).
    *
    * Once by the person's devices; by an admin's device (`admin`, 0708: where the person has none in) only where none
@@ -227,7 +216,7 @@ export class KeyRecords {
    * (its own key rotated: the others would go on finding it by the new one), unless `secret` is false (0433: a device
    * retired, which may come back by signing in again).
    */
-  async revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean; admin?: boolean; secret?: boolean } = {}): Promise<void> {
+  async revokeKey(person: string, personKey: string, key: string, proof: string, had: string[] | TipsApart = [], o: { lost?: boolean; admin?: boolean; secret?: boolean } = {}): Promise<void> {
     if (!(await this.ctx.workspace())) return;
     const list = await this.ctx.records();
     const said = list.filter((r) => r.kind === 'revoke-key' && r.person === person && r.subject === key && r.personKey === personKey && (r.lost === true || !o.lost));
@@ -239,7 +228,9 @@ export class KeyRecords {
     const secret = o.secret !== false && signing.length && !signing.includes(self) ? await this.ctx.sealedSecret(new Set(signing)) : null;
     // With the policy as this device has it: what the key signed of it still counts, and nothing after (0072). Lost or
     // stolen (0454): said in it, for every device here to close the links it may hold.
-    await this.ctx.decide('revoke-key', key, { person, personKey, proof, heads: [...new Set(heads)].sort(), policyHeads: (await this.ctx.policy()).heads, ...(o.lost ? { lost: true as const } : {}), ...(secret ? { secret } : {}) });
+    const sorted = (list: string[]) => [...new Set(list)].sort();
+    const heads = Array.isArray(had) ? { heads: sorted(had) } : { heads: sorted(had.cutoff), inSpaces: sorted(had.inSpaces) };
+    await this.ctx.decide('revoke-key', key, { person, personKey, proof, ...heads, policyHeads: (await this.ctx.policy()).heads, ...(o.lost ? { lost: true as const } : {}), ...(secret ? { secret } : {}) });
   }
 
   /**

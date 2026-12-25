@@ -287,6 +287,11 @@ export class Runner {
     this.sessions.interrupt(path);
   }
 
+  /** Stop one run of a document's, by its id, and forget what it made: the device it was run for no longer wants it (1000 A11). */
+  dropRun(path: string, id: string): void {
+    this.sessions.dropRun(path, id);
+  }
+
   /** Fresh sessions for a document: everything defined so far is gone. */
   restart(path: string): Promise<void> {
     return this.sessions.restart(path);

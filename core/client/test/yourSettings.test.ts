@@ -21,7 +21,6 @@ const ROWS = {
   editingIn: { none: {}, some: { ws: { text: false } }, at: 'kuraa:editing-in', kept: '{"ws":{"text":false}}' },
   personFeatures: { none: {}, some: { theme: false }, at: 'kuraa:features-person', kept: '{"theme":false}' },
   personFeaturesIn: { none: {}, some: { ws: { theme: true } }, at: 'kuraa:features-person-in', kept: '{"ws":{"theme":true}}' },
-  formatBar: { none: true, some: false, at: 'kuraa:format-bar', kept: 'hidden' },
   nameInFiles: { none: true, some: false, at: 'kuraa:name-in-files', kept: 'off' },
   workspaceOrder: { none: [], some: ['b', 'a'], at: 'kuraa:workspace-order', kept: '["b","a"]' },
   workspaceHidden: { none: [], some: ['b'], at: 'kuraa:workspace-hidden', kept: '["b"]' },

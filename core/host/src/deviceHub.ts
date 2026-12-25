@@ -543,20 +543,22 @@ export class DeviceHub {
     return started;
   }
 
+  /** The hub of someone signed in, the window's or beside it, started again first where it was closed for memory; null where they are not. */
+  private async hubOf(folder: string): Promise<RunningHub | null> {
+    const people = this.o.people!;
+    if (folder === people.signedIn()) return this.whenRunning();
+    if (!people.alsoSignedIn().includes(folder)) return null;
+    if (this.asleep.has(folder)) await this.wake(folder);
+    return this.others.get(folder) ?? null;
+  }
+
   /**
    * The page of someone signed in (PeopleOnHub.pageOf): the window's person's (none given), or one beside them, their
    * hub started again first where it was closed while memory was short.
    */
   private async pageOf(folder?: string): Promise<{ url: string; token: string } | null> {
     const people = this.o.people!;
-    const window = people.signedIn();
-    if (folder === undefined || folder === window) {
-      const h = await this.whenRunning();
-      return h ? { url: h.url, token: h.token } : null;
-    }
-    if (!people.alsoSignedIn().includes(folder)) return null;
-    if (this.asleep.has(folder)) await this.wake(folder);
-    const h = this.others.get(folder);
+    const h = await this.hubOf(folder ?? people.signedIn());
     return h ? { url: h.url, token: h.token } : null;
   }
 

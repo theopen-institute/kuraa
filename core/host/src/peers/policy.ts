@@ -8,93 +8,15 @@
 // alike. Each is signed by the signing key of a person (the identity that
 // vouched for that key is who made it), and checked against the policy as the
 // operations before it in one order left it: what the chain of the owner's checkpoints places (0903), and after it
-// what has come that is not placed yet, parents first, then by hash (policyOrder.ts). So every device holding the
-// same records reaches the same policy, whatever order they arrived in.
+// what has come that is not placed yet, each after what it rests on, what cuts a key last (log.ts, logOrder). So
+// every device holding the same records reaches the same policy, whatever order they arrived in.
 //
-// - genesis: the first, carrying the policy as its founder signs it (0915: its owner, groups, permissions, spaces,
-//   servers, keys dropped, publications, sealed or not), from which every device judges what follows by one set of
-//   rules (0712). A workspace is pinned to its genesis (`kuraa.genesis`, and every invite link carries it): nothing
-//   else counts.
-// - grant, revoke: a person put in a group (as admin or member) or taken out.
-//   An admin of the group, or of the workspace, may. Taking someone out of the
-//   workspace takes them out of every group. Anyone may leave a group.
-// - join: whoever was let in by an invite link puts themselves in the group the
-//   link names, as it says, signed by an admin of it (the link's grant). A link
-//   for one person puts one in. A join counts only for whom a device in the
-//   workspace let in by the link (`admit`, in the join's past): that device
-//   checked, by its clock, that the link had not expired, so the policy needs
-//   none.
-// - unlink: an invite link lets no one in any more: no join by it counts after it in the order. An admin of the
-//   workspace's shuts it for every group, whatever group the unlink names; an admin of one group's, for that group
-//   (0931).
-//
-// - rule: who may change what (0066, step 3): a path (the whole workspace `''`,
-//   a folder `dir/`, or a file) and who may write there: people, groups
-//   (`group:<name>`), or the workspace's admins (`admins`). The most specific
-//   rule for a file counts; with none, anyone may. Only the workspace's admins
-//   make rules; a rule naming no one is taken away.
-//
-// - space: who may read a set of files (0066, step 5): a space's ID and its
-//   audience (people, `group:<name>`, `admins`), like a rule's. Anyone in the
-//   workspace may make one they are in themselves; its audience may be changed
-//   by whoever made it, or by the owner (0110). The owner, and the workspace's
-//   servers, read every space besides its audience. Files not in a space are
-//   the workspace's: everyone in it reads them.
-//
-// - perm: a file's or folder's permission (0069): who may change it (`write`,
-//   as a rule's), and, for a folder, who reads what is made in it (`read`, an
-//   audience: its files' space). Either may be absent; with neither, the
-//   permission is taken away. The nearest up the tree counts, for each. An
-//   admin's to make. A private path (in a space, or under a folder others may
-//   not read) is named by its hash (`h:<hex>`, hashedPath): those who know the
-//   path match it; others learn only that a permission exists. `rule` is the
-//   same as a perm's `write`, as made before perms.
-//
-// - owner (0070): one person above the admins. Only the owner makes someone an
-//   admin, makes an admin a member, or takes an admin out (an invite link that
-//   makes admins too); the owner cannot be made a member, taken out, or leave,
-//   but gives the role to someone in the workspace (`owner`), staying an admin.
-//   The genesis's admin is the first owner.
-//
-// - drop (0072): a person's signing key (one computer of theirs) no longer counts
-//   here, with the commits the dropper had (`cutoff`): its devices stop syncing,
-//   and what it signs from then on counts for nothing. Its own person's to make,
-//   or an admin's (the owner's, for an admin's computer). For good.
-//
-// - cutoff (0959): a removal (a `revoke` of the workspace, a `drop`) says which spaces its cutoff leaves open, those
-//   the person reads of which the remover held nothing (`open`); a reader of such a space says its cutoff, the space's
-//   tips as their device held them (`cutoff`, naming the removal). Anyone in the workspace who reads the space may;
-//   several count together.
-//
-// - servers (0099): a key no person vouched for, in the workspace as itself,
-//   by its own `join` with an owner's invite link for a server (role `server`,
-//   for one). Of a key that is no one's, only that counts, a server's `admit`
-//   (it lets people in by their links), and its `drop` of its own key (0112). A
-//   server reads everything in the workspace, every space too (0110), changes
-//   nothing, and is in no group. The owner takes it out as a person
-//   is taken out (`revoke`, of the workspace): it may be invited back, by a new
-//   link. A `drop` of its key (lost or stolen) is for good, as a computer's.
-//
-// - publish, unpublish (0268): a page published from the workspace's servers, for anyone with its link: its ID
-//   (the link's), the file (by its hash where it is in a space, with that space), and the commit it shows (its
-//   snapshot). Publishing it again with the same ID is an update (the same file, another commit). The right to say
-//   who reads the file: for the workspace's own files, an admin's; for a space's, its maker's or the owner's. An
-//   unpublished ID is gone for good, whatever is said of it after. A publication outlives its
-//   publisher's place: it was judged when it was made.
-//
-// - a signing key is a person's only by their identity's statement for it as a device (0702: a vouch naming its box
-//   key); none is held by a server (0174's marks are gone with the old judging, 0712).
-//
-// An operation not allowed where it falls in the order is refused, on record
-// (a clash, 0078); two made at the same time are ordered, by no merit (0504, 0616).
-//
-// Groups: `workspace` (everyone in it), and any an admin of the workspace makes
-// by putting someone in it. A group may hold people (identity IDs) and, as
-// members, other groups (`group:<name>`).
+// What each operation is, who may make it and when it counts is said once, in docs/wiki/Policy-in-full.md (its
+// table), and judged in judging.ts (refusal, effect): not said again here, where it had gone stale.
 import { hashing } from '../base/crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
 import { noCuts, type Cuts } from './cuts.js';
-import type { SpaceEntry } from './policyOps.js';
+import type { GenesisState, PolicyOp, SpaceEntry } from './policyOps.js';
 
 export type Role = 'admin' | 'member';
 
@@ -109,19 +31,12 @@ export interface Publication { id: string; path: string; space: string | null; v
 export interface Perm { write?: string[]; read?: string[]; space?: string }
 
 /**
- * Why an operation did not count (0078, judged in one order since 0504; where there is no base too since 0616):
- * refused, its maker could not make it where it fell in the order (`refused` says why). (A join by a link for one
- * person used before it is refused too, `linkUsed`.)
+ * A clash (0078, judged in one order since 0504): an operation that did not count, as its maker could not make it
+ * where it fell in the order. Nothing wins over it: it was refused.
  */
-export type ClashWhy = 'refused';
-
-/** A clash (0078): the operation that did not count, the one it lost to, and why. */
 export interface Clash {
   lost: string;
-  /** None: nothing wins over a refused operation, it was not allowed where it fell (kept for the clash's shape). */
-  won: string | null;
-  why: ClashWhy;
-  /** Where it was refused in the one order (0504): why its maker could not make it there. */
+  /** Why its maker could not make it there (none: it was passed over, made on a device no longer theirs). */
   refused?: Refusal;
 }
 
@@ -130,7 +45,6 @@ export interface Clash {
  * - droppedKey: the computer it was signed on had been removed, or, for a join, the one its link was made on (0702, M12);
  * - notIn / notAdmin: its maker was not in the workspace, or not an admin (of the group), by then;
  * - ownersOnly: only the owner makes it (admins made and unmade, the owner's role handed on, a server out);
- * - wasAdmin: it is about someone who has been an admin, whom only the owner (or they themselves) changes;
  * - theOwner: the owner is not taken out, nor made a member only;
  * - alreadyOut: whom it takes out was no longer in;
  * - notMember: whom it puts in a group, or gives the owner's role, was not in the workspace;
@@ -144,7 +58,7 @@ export interface Clash {
  * - notTheirs: a space or a publication not its maker's to change;
  * - other: none of these (a malformed operation, say).
  */
-export type Refusal = 'droppedKey' | 'notIn' | 'notAdmin' | 'ownersOnly' | 'wasAdmin' | 'theOwner' | 'alreadyOut' | 'notMember' | 'aServer'
+export type Refusal = 'droppedKey' | 'notIn' | 'notAdmin' | 'ownersOnly' | 'theOwner' | 'alreadyOut' | 'notMember' | 'aServer'
   | 'unlinked' | 'linkUsed' | 'notLetIn' | 'badLink' | 'linkMaker' | 'takenOut' | 'groupLink' | 'noGroup' | 'alreadyDone' | 'notTheirs' | 'other';
 
 export const WORKSPACE = 'workspace';
@@ -219,7 +133,7 @@ export function permissionPaths(path: string): string[] {
  * wrong: what a reading of the rules makes of the records, so a change in it after an update is what Health asks about
  * (0.34.0 passed over App Testing's first admits as `cut`, silently).
  */
-export type PassedOver = 'parents' | 'maker' | 'cut' | 'share';
+export type PassedOver = 'parents' | 'maker' | 'cut';
 
 /** What a Policy is made of. */
 export interface PolicyParts {
@@ -227,15 +141,15 @@ export interface PolicyParts {
   groups: Map<string, Map<string, Role>>;
   /** The genesis that counts (the pin), if any. */
   geneses: string[];
-  /** The operations that counted and changed something, in the order they were applied. */
+  /** The genesis pinned and not held here (1012): a policy there is, but not to be read yet, unlike no policy at all. */
+  awaits?: string | null;
+  /** The operations that counted (refused by nothing where they fell), in the order, the genesis first. */
   applied: string[];
   /** The operations no other names as a parent: what a new one names. */
   heads: string[];
   /** How many handovers have counted (0979): the next one's identity signs the number after. */
   handovers?: number;
-  /** Links for one person that let someone in. */
-  usedLinks?: Set<string>;
-  /** Of those, whom each let in: a person, or a server (0099). */
+  /** Whom each link for one person that let someone in let in: a person, or a server (0099). */
   usedBy?: Map<string, string>;
   /** Files' and folders' permissions (0069): path (or its hash) → who may change it, and who reads what is made in it. */
   perms?: Map<string, Perm>;
@@ -261,7 +175,7 @@ export interface PolicyParts {
   owner?: string | null;
   /** Operations judged (their key counting where they fell), whether or not they counted, in the one order. */
   judged?: string[];
-  /** Operations that counted (changing something or not). */
+  /** Operations that counted, where they are not `applied` (a test's). */
   counted?: Set<string>;
   /** Operations passed over before they were judged, and why (PassedOver). */
   passedOver?: Map<string, PassedOver>;
@@ -287,14 +201,21 @@ export interface PolicyParts {
   publications?: Map<string, Publication>;
   /** Their IDs unpublished, gone for good (0268): said again by a genesis founded again (0915). */
   unpublished?: Set<string>;
+  /** Why `by`, signing with `signer`, may not make `op` as the policy stands now: the rules themselves (judging.ts, refusal). */
+  refuses?: (op: PolicyOp, by: string, signer: string) => Refusal | null;
+  /** All the entries after are judged by, said in full, one way (judging.ts, stateSaid). */
+  said?: () => string;
+  /** The state a genesis would carry for the log to begin again from here, going on from `after` (1020; judging.ts, stateOf). */
+  state?: (after: string) => GenesisState;
 }
 
 export class Policy {
   readonly groups: Map<string, Map<string, Role>>;
   readonly geneses: string[];
+  /** The genesis this device is pinned to and does not hold (its records damaged, or not come yet: 1012); null otherwise. */
+  readonly awaits: string | null;
   readonly applied: string[];
   readonly heads: string[];
-  readonly usedLinks: Set<string>;
   /** Whom each link for one person let in. */
   readonly usedBy: Map<string, string>;
   readonly perms: Map<string, Perm>;
@@ -342,12 +263,26 @@ export class Policy {
   /** How many handovers have counted (0979): the next one's identity signs the number after. */
   readonly handovers: number;
 
+  /**
+   * Why `by` (a person, or a server's key), signing with `signer`, may not make `op` now, by the rules every device
+   * judges the log by (1013: said once, in judging.ts; what the app asks before making a change, and before offering to
+   * make one again). Null: they may, as far as the log has come here. With no policy, nothing is refused.
+   */
+  readonly refuses: (op: PolicyOp, by: string, signer?: string) => Refusal | null;
+  /** All the entries after are judged by, said in full, one way (judging.ts, stateSaid); '' with no policy. */
+  readonly said: () => string;
+  /** The state a genesis would carry for the log to begin again from this policy, going on from `after` (1020); null with no policy. */
+  readonly state: ((after: string) => GenesisState) | null;
+
   constructor(p: PolicyParts) {
+    this.refuses = (op, by, signer = '') => p.refuses?.(op, by, signer) ?? null;
+    this.said = () => p.said?.() ?? '';
+    this.state = p.state ?? null;
     this.groups = p.groups;
     this.geneses = p.geneses;
+    this.awaits = p.awaits ?? null;
     this.applied = p.applied;
     this.heads = p.heads;
-    this.usedLinks = p.usedLinks ?? new Set();
     this.usedBy = p.usedBy ?? new Map();
     this.perms = p.perms ?? new Map();
     this.clashes = p.clashes ?? [];
@@ -599,7 +534,7 @@ export class Policy {
     return rule.by.some((w) => this.holds(w, id));
   }
 
-  /** Whether there is a policy at all (a genesis that counts). */
+  /** Whether there is a policy at all (a genesis that counts). Where not, `awaits` says whether one is to come. */
   get founded(): boolean {
     return this.geneses.length > 0;
   }

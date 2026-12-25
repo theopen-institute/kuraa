@@ -127,7 +127,7 @@ export const peopleStrings = {
       servers: 'This network blocks direct connections. Syncing through your servers.',
       lan: 'This network blocks direct connections. Only devices on this network sync.',
     },
-    tooLarge: 'This device no longer gets changes to who is in the workspace. You can still edit everything.',
+    tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. You can still edit everything.',
     removed: 'This device was removed from the workspace and no longer syncs. Your work is still here. To rejoin, ask for a new invite link.',
     /** Removed from another device of yours (0433): it comes back by signing in again. */
     removedComeBack: 'This device was removed from your workspaces. Your work is still here. Sign in again to sync.',
@@ -138,9 +138,24 @@ export const peopleStrings = {
     rejoin: 'Join again…',
     /** 0504, 0903: changes to who is in it and what they may do, not settled for long. */
     unsettled: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for the owner’s devices.`,
+    unsettledNotBegun: 'Changes to who is in this workspace are waiting for the owner to open it with this version of Kuraa.',
     unsettledAwaiting: (since: string) => `Since ${since}, a change to who is in this workspace has not arrived here.`,
-    unsettledHandover: (since: string) => `Since ${since}, this device has not been shown the handover of this workspace it followed. If it stays so, join again with a new invite link.`,
-    unsettledHelp: 'The owner’s devices put these changes in one order for everyone. Until they do, a late change from a device that was offline could come first.',
+    /** 1013: on a device of the owner's that is not the one confirming them. */
+    unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for another of your devices. If it is lost, sign it out in Settings › You, then choose Confirm changes on this device.`,
+    /** The owner's device, where none of theirs confirms the changes: the owner says which does. */
+    unsettledChoose: 'Changes to who is in this workspace are waiting for you to choose which of your devices confirms them: Confirm changes on this device, here or on another.',
+    /** 1013: on the owner's device that confirms them, where they have another: moved off it; and taken up again on one that stopped. */
+    orderElsewhere: 'Confirm changes on another device…',
+    orderElsewhereAsk: 'This device confirms changes to who is in this workspace, for everyone. Changes then wait until you choose Confirm changes on this device on another of your devices.',
+    orderElsewhereButton: 'Stop on this device',
+    orderHere: 'Confirm changes on this device',
+    /** 1020: the owner tidies the record of changes by hand, on their device that confirms the changes. */
+    tidy: 'Tidy the record of changes…',
+    tidyAsk: 'This clears the record of past changes to who is in this workspace. Who is in, and what they can do, stays exactly as it is now. Invitation links not used yet stop working. Use it after taking out someone who flooded the workspace with changes.',
+    tidyButton: 'Tidy',
+    /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
+    disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
+    unsettledHelp: 'One of the owner’s devices puts these changes in one order for everyone. Until it does, a late change from a device that was offline could come first.',
     /** 0745: something Kuraa writes by itself, made too often lately, held back. */
     writesHeld: (made: number, what: string) => `Kuraa wrote ${what} ${made} times in the last hour, so it is pausing. Your work is not affected.`,
     writesHeldWhat: (kind: string, settings: boolean) => (settings ? `your settings (${kind})` : `this workspace’s shared records (${kind})`),
@@ -355,17 +370,17 @@ export const peopleStrings = {
     dismiss: 'Dismiss',
     dismissTitle: 'Stop showing this here. Nothing in the workspace changes.',
     /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
-    changers: 'Who can change things',
-    changersAbout: 'Everyone, or only people you choose. The others can read and comment. Admins can always change things.',
+    changers: 'Who can edit documents',
+    changersAbout: 'Everyone, or only people you choose. The others can read and comment. Admins can always edit.',
     everyone: 'Everyone',
     chosen: 'Only people you choose',
-    canChange: 'Can change',
-    adminAlways: 'Admins can always change things.',
+    canChange: 'Can edit',
+    adminAlways: 'Admins can always edit.',
     changersSetAbout: 'Set by groups or names, which the switch can’t show. Use Change… to edit it.',
-    toEveryoneAsk: 'Let everyone in this workspace change everything, including those who only read now?',
+    toEveryoneAsk: 'Let everyone in this workspace edit documents, including those who only read now?',
     toEveryone: 'Let everyone',
     /** The group of those chosen, wherever it is named (0508), never by its own name. */
-    changersWords: 'whoever can change the workspace',
+    changersWords: 'whoever can edit documents',
   }, 'rules'),
 
   people: messages('core', {

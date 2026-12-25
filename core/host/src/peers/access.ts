@@ -5,7 +5,9 @@
 // AccessContext.
 import type { Ref, Repository } from '../repository.js';
 import { SPACES } from '../base/spaceRefs.js';
-import type { Capability, Policy } from './policy.js';
+import { ownerOf } from '@kuraa-writer/kernel/references';
+import { documentsBeside, type Capability, type Policy } from './policy.js';
+import { mayChangeHere } from './gate.js';
 import type { Identity } from './identity.js';
 import { DATA } from './data.js';
 
@@ -15,6 +17,8 @@ export interface AccessContext {
   myKey(): string;
   readonly identity: Identity;
   closing(): boolean;
+  /** Whether a file of the workspace is on the disk here. */
+  isThere(path: string): boolean;
   /** A server says how it stands (transfer.ts, sayHealth). */
   sayHealth(): Promise<void>;
 }
@@ -50,23 +54,28 @@ export class Access {
    * (0112: the second was taken from anyone accepted).
    */
   hintsFrom(key: string): boolean {
+    if (this.now?.policy.awaits) return false;
     return !this.now?.policy.founded || this.now.personOf.has(key);
   }
 
   /**
-   * Whether a device's person may change a file, by the workspace's write rules
-   * (0066): for live rooms, which take edits only from devices that may make
-   * them. Anyone may where there is no policy, or no rule for the file; a
-   * server's device, nowhere (0099).
+   * Whether a device's person may change a file (0066): for live rooms, which take edits only from devices that may
+   * make them, and work asked of this one. As the gate will judge a commit of it (1000 R1: gate.ts, mayChangeHere), so
+   * that a room takes nothing a commit of it would be refused: in the space it is in (`space`; null, the workspace's
+   * own), a person's own file by whether a document is beside it, on the disk here (asked at every edit, so nothing is
+   * waited for). Anyone may where there is no policy; a server's device, nowhere (0099).
    */
-  mayWrite(device: string, path: string): boolean {
+  mayWrite(device: string, path: string, space: string | null, beside?: boolean): boolean {
     const a = this.now;
     if (a?.policy.isServer(a.personOf.get(device) ?? null)) return false;
     // A device that is no one yet (0099: let in by a link, its join not come; a server's before its join counts):
     // no edit of it is taken, nor does it lead a room, where there is a policy.
     if (a?.policy.founded && device !== this.ctx.myKey() && !a.personOf.get(device)) return false;
-    if (!a || !a.policy.founded || !a.policy.rules.size) return true;
-    return a.policy.mayWrite(a.personOf.get(device) ?? null, path);
+    // The policy not here yet (1012): no one's edits but this device's own, until it is.
+    if (a?.policy.awaits) return device === this.ctx.myKey();
+    if (!a?.policy.founded) return true;
+    const by = beside ?? (ownerOf(path) ? documentsBeside(path).some((d) => this.ctx.isThere(d)) : undefined);
+    return mayChangeHere(a.policy, a.personOf.get(device) ?? null, path, space, by);
   }
 
   /** Whether a device (this one too) is a server's, as the policy said when the members last changed (0099). */

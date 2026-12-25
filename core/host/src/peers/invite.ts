@@ -100,11 +100,7 @@ export interface InviteLink {
    * device or held by a server (withoutSecret, boundTo), as the link's secret half is not.
    */
   historyKey?: string;
-  /**
-   * The latest handover of the workspace its maker had followed (0942), an `owner` operation's ID, signed with the
-   * rest: the device joining keeps it as it keeps the genesis, and reads only a chain of checkpoints that makes it
-   * final, so a former owner's chain from before it is no chain to it either. None: never handed over, as its maker knew.
-   */
+  // TRANSITION(1013, until 0.39): the handover a link of before 0.37 named as followed (0942). No device reads by it, but the link's signature covers it, so it is kept as it came.
   handover?: string;
 }
 
@@ -208,7 +204,7 @@ export const linkMessage = (workspace: string, id: string, expires: number, once
   Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList([]), topic, ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : []),
     // The workspace it was forked from (0665): the device joining takes it as its own, and fetches from that one's devices.
     ...(forkedFrom ? [`fork:${forkedFrom}`] : []),
-    // The latest handover its maker had followed (0942).
+    // TRANSITION(1013, until 0.39): the handover a link of before 0.37 named (0942), which its maker signed with the rest.
     ...(handover ? [`handover:${handover}`] : [])));
 
 // A link written compactly (0761): its fields as bytes, not as hex in text, by compact-encoding (Holepunch's, as the
@@ -323,6 +319,7 @@ function decodeCompact(bytes: Buffer): InviteLink {
   const secretHash = flags & HASHED ? key32.decode(s) : undefined;
   const bound = flags & BOUND ? { signer: key32.decode(s), proof: signature.decode(s) } : undefined;
   const historyKey = flags & HISTORY_KEYED ? key32.decode(s) : undefined;
+  // TRANSITION(1013, until 0.39): a link of before 0.37 named the handover its maker had followed (0942): kept for its signature alone (linkSigned).
   const handover = flags & HANDED_OVER ? key32.decode(s) : undefined;
   if (!id || !hex.test(id) || !Number.isSafeInteger(expires) || (tip !== undefined && !/^[0-9a-f]{40,64}$/.test(tip)) || (seed && !grant?.linkKey)) throw new Error('damaged');
   return {

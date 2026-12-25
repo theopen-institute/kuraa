@@ -53,6 +53,12 @@ copy.
   person's earlier, rightful edits undone at the tip for everyone. *Plausible*: not settled whether a sync can merge
   before it holds every cutoff head. First the test that tries to make that state; if it can be made, an absent head is
   `'waits'`, as a space with no reader's cutoff is. See `## Not decided` 2 (the protocol). *Done (r1221-cutoff-held).*
+  *Built for protocol 34 (branch protocol-34), not merged until its release: a removal (`revoke`, `drop`, `revoke-key`) says
+  the spaces' commits apart from the workspace's own (`inSpaces` beside `cutoff`, `heads`), so work in the workspace's
+  history never waits for a tip of a space the device does not read; one from before says one list and is read as it
+  was. In a space, a tip of another space not read here is still waited for (`## Not decided`, the last), and a new
+  genesis's state still says its cutoffs in one list. A key a recovery left
+  behind, not revoked, counts to its person's cutoff too once they are out: before, all it signed went on counting.*
 - **A2. The Notes app's host runs no carries.** They are called from `hub.ts:533`, `:1081` and `youStore.ts:190` alone;
   `notes-host.ts` starts `Peers` without them, though the three workspace carries change what the peer layer reads, and
   `peers/checkpointing.ts:82` writes no checkpoint while `base-order.json` is there. **Before the `until 0.36` carries
@@ -109,7 +115,9 @@ copy.
   made; a chunk run asked at once has no id, so it runs twice. An id on every run; the guard on the device, not the link.
   *Done (r1221-wire-fields): every run had its id already (`host.ts` `runElsewhere`, since 0368's step 5); the doer
   joins a run asked again under its id; the asker waits ten seconds for the device to connect again, and asks it again
-  there.*
+  there.* The first device told to stop, where the asker gives it up for the next, and a person's Stop said to one still
+  being asked:
+  *Built for protocol 34 (branch protocol-34), not merged until its release.*
 - **A12. A room opened while the peers start is not said to devices let in already.** `host.peerRooms` is set after
   `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before. *Done (r1221-peers-lows).*
 - **A13. A document's conflict count, once said by its editor, stands over the host's for the page's life.**
@@ -133,6 +141,9 @@ copy.
   transfer's thin-pack retry (and a stream asked of a closed link), bringing's and sealedRefs' newest link, downloads'
   fetch refused during a removal. objectCheck.ts and repositoryHome.ts left.* *Done (r1221-git-bare): the tree's
   names carried as bytes (two that read the same were one entry, the rest lost), and the history's way out resumable.*
+  A tree's order judged by its names' own bytes, and one refused whose mode git reads as a folder's or a link's and the
+  checks as a file's:
+  *Built for protocol 34 (branch protocol-34), not merged until its release.*
 - **A17. A file just given to fewer people could still be written for everyone.** The move is two commits, one in each
   history: into the space, then out of the workspace's own. A reader's device that had the first and not the second kept
   the file as everyone's (0066: of two at one path, the wider shows), so what was written there meanwhile went into
@@ -202,7 +213,8 @@ copy.
   (`libgitWorker.ts:21`). A pack's stream that fails is told to the worker as its end (`repositoryThreaded.ts:228`).
   A repository opened for each commit not on HEAD with no `collectSoon` (`repositoryLibgit.ts:1274`). *Done in part
   (r1221-hub-lows): all but the workspace deleted everywhere, which needs a design and the protocol raise (`## Not
-  decided`).*
+  decided`).* *Built for protocol 34 (branch protocol-34), not merged until its release: that one, said apart from the entry
+  (`deleted:<id>`), so that no later writer of the entry undoes it; opened again on purpose, it is deleted no longer.*
 
 ### 1c. The page
 
@@ -322,7 +334,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   gates keep theirs, the maker's file goes back when the merge returns), but the person learns after, by `notKept`,
   not as they save. One `mayChangeHere`, on every local way to a commit. *Done in part (r1221-may-change-here): the
   live sessions' `Access.mayWrite`, which edits a device takes from another, left as it is: made `mayChange`, it
-  needs the protocol raise.*
+  needs the protocol raise.* That too, and the rooms brought to one text once every device has heard of a changed rule; what its
+  person wrote before their device heard, and no one took, is kept on that device among the file's changes not kept, and they are told (asked again where the others are too busy to answer):
+  *Built for protocol 34 (branch protocol-34), not merged until its release.*
 - **R2. The host's routes gated by their declaration**, as the hub's are: `managePerson` for credentials, invites,
   running code, "a shared workspace" and "owner or admin" are lines in handlers. Six handlers read a body with no
   schema (a `null` body is a 500); `Taking` lets a schema ask more than the declaration; path parameters decoded once.
@@ -349,7 +363,8 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   an entry made on what it is in the store's turn (`changeServersBy`), so this device's writers no longer write over each
   other. Left: a key for each field, for two computers of yours writing one entry at once: its keys sealed and signed
   as the entry is (0661), the carry given the settings key, and two versions reading the store apart, so with the
-  protocol raise (`## Not decided`).*
+  protocol raise (`## Not decided`).* *Built for protocol 34 (branch protocol-34), not merged until its release: that one too
+  (`serverEntry.ts`), as said there.*
 - **R6. What is the open workspace's, owned by one thing made again as the workspace changes.** It is reset by hand in
   `leaveWorkspace`, which misses `lastClosed`, held reveals, carried edits and the live maps, and `chosen` can change
   without it (`workspaces.ts:126,143`). This ends A14, C1 and their kind, and goes on with `ShellState` (0635): the
@@ -429,7 +444,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   `keep-settings` and `claim`. The fixed keys wait for the protocol's next raise: a device before reads the old key alone.
   Only `formatBar` has a feature that reads it.* *Done in part (r1221-contracts-out): the shapes' language in Shapes'
   contract (`shapes.definitions` 1.2), its old name served until 0.39 for Khaani 0.1.1; a tablet's marks in References'
-  contract, given by Devices' too, as Devices depends on References and not the other way.*
+  contract, given by Devices' too, as Devices depends on References and not the other way.* *Built for protocol 34
+  (branch protocol-34), not merged until its release: `formatBar`, the text editor's setting for you. Its command and its line
+  in the document's menu stay the shell's: a component's command cannot say a place in the menu bar, nor a line there its
+  tick. `theme` and `shortcuts` stay the core's.*
 
 **Into the core:**
 
@@ -557,7 +575,9 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   offline that rewrites the entry later (a rename, its servers, the hourly `heldHere`) offers it again everywhere. A
   key of its own (`deleted:<id>`, never overwritten by a writer of the entry), or a rule that a deletion wins the merge
   (which the merge cannot see without the keys, the values being sealed). Either has two versions judge one store
-  apart: with the protocol raise.
+  apart: with the protocol raise. *Settled (owner, 2026-12-22): a key of its own. Built for protocol 34 (branch protocol-34),
+  not merged until its release: sealed as the entry is and signed by the computer that says it, kept for good; a carry says
+  those from before so.*
 
 - When a server's entry in your settings is split into a key for each field (R5's rest). An older computer of yours
   reads the fields in the entry and writes it whole, a newer one reads the keys: what one writes the other does not see
@@ -566,10 +586,28 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   paired, account, keeps, device); `server:<key>/role` (with `recovered`), `/handed`, `/joined`, `/kept`, `/sets`,
   `/new`, `/name` apart, each sealed and signed as the entry is (`sealedEntryOf`, `serversSaid`, settingsTaken.ts read
   them); read from its key where there is one, else from the entry (a TRANSITION), `handed` and `joined` as the union of
-  both; a carry splitting old entries, its `settings` context given the settings key and the signer.
+  both; a carry splitting old entries, its `settings` context given the settings key and the signer. *Built for
+  protocol 34 (branch protocol-34), not merged until its release, but for this: each field is under the pairing it was
+  written for (`server:<key>/<when paired>/<field>`; where it is reached, `recovered`, what it keeps of yours and
+  whether it is your device apart too), and a removal is said under a key of its own (`server:<key>/off`), so that what
+  a computer that was off writes late of a server removed neither brings it back, nor counts once it is paired again. A
+  workspace handed or joined is a key of its own, only ever added, so two at once both stay. Old entries are read, not
+  carried: nothing waits for the settings key, and at no moment is what was handed not known yet. A server written by a
+  computer of yours since removed stays (0673, point 6), signed again by one that had taken it (owner, 2026-12-22:
+  a server a stolen computer added stays too, until taken off your list).*
+- Whether a removal says which space each tip is of (A1). `inSpaces` is one list for all of them, so someone who reads
+  one space may wait up to an hour on a tip of another they do not read, before a removed person's work there is
+  refused (since 1013's review of 22 December it waits with no end, and is not refused: a refusal resting on a commit
+  not here took the person's work out for everyone). Said per space there is no such wait, but every member, and a server carrying the workspace, is told which
+  space each tip is of; 0959's `cutoff` tells that already, of the spaces a removal leaves open alone. It changes what
+  is signed: with protocol 34 or at a later raise. *Settled (owner, 2026-12-22): not said; one list, as built.*
 
 ## Later
 
+- A removal made on a device still waiting for the workspace's history names no commits, so nothing of the removed
+  person's counts by it (A1): made to wait, or refused there, without stopping someone from leaving such a copy.
+- A first copy refused for want of a commit that says whether a removed person's work still counts (A1) stays refused
+  if that commit never comes; it could be taken as its sender holds it.
 - What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`,
   `sealing.ts`, `boxKey.ts` and most of `core/signer`; the transports (relay, TCP, LAN, tunnels, wake) and
   `peers/letGo.ts`; recovery, succession, spaces and the hub's server files; parts of `server/src/accounts.ts`; the

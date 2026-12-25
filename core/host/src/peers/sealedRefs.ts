@@ -166,6 +166,12 @@ export interface SealedRefsContext {
   /** Whether a device's person reads a space now (the everyone-space: everyone in the workspace). */
   reads(device: string, space: string): boolean;
   /**
+   * Whether a device that is no one's now had a key once a person's who reads the space still (revoked, or left behind
+   * in a recovery), and this device reads the space: a reader takes what such a device sealed while theirs, which
+   * reaches it from carriers, and judges each plain commit in it by the cut (*A key cut since*); a carrier does not.
+   */
+  readOnce(device: string, space: string): Promise<boolean>;
+  /**
    * A fetch given the most it may bring, in bytes: the room on the disk, measured once its turn has come, in the turns
    * fetches of branches take while room is short (transfer.ts, inRoomTurn: 1000 R9).
    */
@@ -897,9 +903,14 @@ export class SealedRefs {
     return taken;
   }
 
+  /** Whether a device's chain of a space may be taken here: its person reads the space now, or, for a reader, did by a key cut since. */
+  private async readBy(device: string, space: string): Promise<boolean> {
+    return this.ctx.reads(device, space) || this.ctx.readOnce(device, space);
+  }
+
   /** Why a device's chain of a space is not taken, before anything of it is fetched; null where it may be. */
   private async notTaken(space: string, device: string): Promise<string | null> {
-    if (!this.ctx.reads(device, space)) return 'its person does not read the space';
+    if (!(await this.readBy(device, space))) return 'its person does not read the space';
     if (!(await this.ctx.signingKeyOf(device))) return 'it is no one’s here';
     if ((await this.heldOf(device)) >= this.carryMost) return this.overSaid;
     return null;
@@ -941,7 +952,7 @@ export class SealedRefs {
   /**
    * A device's chain of a space taken onto its ref where it is sound (*Taking a sealed ref*): a fast-forward of what is
    * held, or a whole pack of its own; each new commit signed by that device's signing key now; that device's person
-   * reading the space now. Whether it was taken. Its own device's own chain too, where another holds it further (item 8).
+   * reading the space now (or, taken by a reader, by a key cut since: readOnce). Whether it was taken. Its own device's own chain too, where another holds it further (item 8).
    */
   async take(space: string, device: string, oid: string): Promise<boolean> {
     return this.writing(async () => {
@@ -954,7 +965,7 @@ export class SealedRefs {
         if (lasting) this.refusedTip.set(`${space}/${device}`, oid);
         return false;
       };
-      if (!this.ctx.reads(device, space)) return refused('its person does not read the space');
+      if (!(await this.readBy(device, space))) return refused('its person does not read the space');
       const signer = await this.ctx.signingKeyOf(device);
       if (!signer) return refused('it is no one’s here');
       const tip = await sealed.commit(oid);

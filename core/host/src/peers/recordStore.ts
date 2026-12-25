@@ -268,18 +268,6 @@ export class RecordStore {
     }
   }
 
-  /**
-   * The records as they were (intake.ts, setBack: some taken made the policy too large to work out, or people's
-   * records too many): kept as the records being taken, if they are (batch), else written down.
-   */
-  async restore(was: MemberRecord[]): Promise<void> {
-    // A list of its own to keep records to: `was` may be one handed out (records), which never changes.
-    if (this.pending) {
-      this.pending = { list: [...was], changed: true };
-      this.changed();
-    } else await this.writeRecords(was);
-  }
-
   /** The records being taken (batch), as they are, not copied; null if none are. */
   get batchList(): MemberRecord[] | null {
     return this.pending?.list ?? null;

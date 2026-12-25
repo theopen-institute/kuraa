@@ -8,7 +8,7 @@ checkpoints place ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md
 that is not placed yet; where no checkpoint is on record, all of them ([0616](../decisions/0616-one-evaluator-where-there-is-no-base.md)).
 Devices that hold the same order reach the same policy, whatever order the operations arrived in. This
 is the whole of how they do it; `core/host/src/peers/judging.ts` (`evaluateInOrder`) and
-`core/host/src/peers/who.ts` (`policyInOrder`) are the code, and
+`core/host/src/peers/log.ts` (`logOrder`, `policyByLog`) are the code, and
 `core/host/test/policy-properties.test.ts` checks what *What always holds* says, over histories made
 at random, honest and adversarial.
 
@@ -25,16 +25,18 @@ person's, whatever vouches for it).
 | --- | --- | --- |
 | `genesis` | the policy as it stands when the workspace is founded (owner, groups, permissions, spaces (and, sealed, what their readers agreed to), whether it is sealed, servers, keys dropped and their cutoffs, those taken out, publications), which the policy is judged from ([0915](../decisions/0915-the-genesis-carries-its-state.md); [0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) | no one: it is the root (below), signed by its owner |
 | `grant` | someone is in a group, as admin or member | an admin of the group, or of the workspace (a new group: the workspace's admins). Making or unmaking a workspace admin, only the owner. Into a group other than the workspace, only someone in it. Never the owner made a member |
-| `revoke` | someone is out of a group (`cutoff`: the commits the remover had; `open`: the spaces they read of which the remover held nothing, whose readers say their cutoff, [0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)); or a server out of the workspace | an admin of the group, or the person themselves (leaving). A workspace admin, only the owner (or themselves). Never the owner. A server, only the owner |
-| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](../decisions/0121-server-review.md)), and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
+| `revoke` | someone is out of a group (`cutoff`: the commits the remover had of the workspace's own history; `inSpaces`: those they had of the spaces', which is whose not said (one made before protocol 34 says both in `cutoff`: [1000](../decisions/1000-what-the-review-of-21-december-found.md), A1); `open`: the spaces they read of which the remover held nothing, whose readers say their cutoff, [0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)); or a server out of the workspace | an admin of the group, or the person themselves (leaving). A workspace admin, only the owner (or themselves). Never the owner. A server, only the owner |
+| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, which the join that counts uses up (taken out of the group after, the same join made again counts for nothing until someone is let in anew), by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](../decisions/0121-server-review.md)), and the link key's signature of the join's signing key. Not by a grant signed with a key dropped, or revoked by its person, before it (1012). With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
 | `admit` | a device let the holder of a signing key in by an invite link (it checked, by its own clock, that the link had not expired nor been revoked) | anyone in the workspace; or a server (0099), whose admit counts only for a link for one person (0112) |
 | `unlink` | an invite link lets no one in any more: into any group where an admin of the workspace made it, whatever group it names; into the group it names where an admin of that group alone did ([0931](../decisions/0931-three-holes-in-the-policys-reading-mended.md)) | an admin of the group |
-| `owner` | someone in the workspace is the owner now | the owner, by their identity's own act: its key signs the handover (the workspace, its genesis, to whom, which handover, the key making it), asked with them there as a revocation is ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)); one by a device's key alone, as made before, read until 0.37 |
-| `sealed` | the workspace is judged by sealing's rules from now on; devices sync in it only in protocol 25 ([0073](../decisions/0073-encrypted-spaces.md), *Decided* 15) | the owner, once |
+| `owner` | someone in the workspace is the owner now | the owner, by their identity's own act: its key signs the handover (the workspace, its genesis, to whom, which handover, the key making it), asked with them there as a revocation is ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)); signed by a key the identity has moved from since, it counts still, but not by one a recovery replaced, unless this device followed the handover ([1012](../decisions/1012-the-policy-reviewed-settled-work-judged-once.md)); one by a device's key alone, as made before, counts for nothing since 0.37 |
+| `sealed` | the workspace is judged by sealing's rules from now on, for good ([0073](../decisions/0073-encrypted-spaces.md), *Decided* 15) | the owner, once |
+| `owner-reads` | in a sealed workspace, whether the owner reads everything (`on`): on, every space made after it names the owner at once, and each already there has the owner proposed to its readers, who say yes or no; off, the owner taken from every space, each sealed anew without them (0073, step 5) | the owner, in a sealed workspace, where it changes the rule |
+| `sealed-refs` | a sealed workspace's sealed work is carried on refs of its own from now on, for good ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md)) | the owner, in a sealed workspace, once |
 | `private-sealed` | whether private files are sealed in a workspace that is not (`on`): on, every space there and each made after it, kept from the servers, the owner reading them still; off, those sealed stay so and new ones are not ([0938](../decisions/0938-private-files-sealed-in-an-unsealed-workspace.md)) | the owner, in a workspace not sealed |
-| `rule`, `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
+| `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
 | `space` | a space's audience | anyone in the workspace who is in that audience (to make it: only with a `nonce`, the space's ID the hash of the workspace, its maker and the nonce, so no one else makes it: 0121, [0932](../decisions/0932-a-space-made-only-with-a-nonce.md)); whoever made it, or the owner (to change it; [0110](../decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, someone who reads it may also say its audience again unchanged, agreeing to it; and whom a change by someone who does not read it adds reads only once a reader has agreed, while whom it takes out goes at once ([0073](../decisions/0073-encrypted-spaces.md), step 2b) |
-| `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had; `open`, as for `revoke`) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
+| `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had; `inSpaces` and `open`, as for `revoke`) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
 | `cutoff` | a space's cutoff for a removal that left it open: the space's tips as the reader's device held them as it took the removal in ([0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)). Several count together; until one has come, the removed person's work there waits, neither counted nor refused | anyone in the workspace who reads the space |
 | `publish` | a page published for anyone with its link ([0268](../decisions/0268-pages-published-from-a-server.md)): its ID, the file (in the clear for the workspace's own; by its hash, with its `space`, for a space's), and the commit it shows. Again with the same ID: an update, of the same file in the same space | whoever may say who reads the file, an admin for the workspace's own, its space's maker or the owner for a space's. Not an ID unpublished |
 | `unpublish` | a page is taken away, its ID for good: no `publish` of it after brings it back | whoever may publish its file |
@@ -51,35 +53,48 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
 
 1. **Which count at all.** An operation counts only if its signature is good, its signing key is a
    person's (by the statement for it as a device that the operation names, signed into it: the person's identity
-   and the statement's number, that one or a later of the same person's for the key,
-   [0918](../decisions/0918-an-operation-names-its-person.md), 0702, 0713; an operation
-   from before names none, and is its key's person's as all the records say; or it
+   and the statement's number, that one or a later of the same person's for the key, before it in the order,
+   [0918](../decisions/0918-an-operation-names-its-person.md), 0702, 0713, [1013](../decisions/1013-one-log-read-from-the-top.md); an operation
+   from before names none, and is its key's person's as the order before it says; or it
    is a server's join, by the key itself), and it descends from the genesis the workspace is pinned to (every
    invite link carries the pin). A
    key its person revoked (or left behind recovering their identity) cuts off what it signs after the
    revocation in the order, and nothing before it; a revocation from before, which says no
    `policyHeads`, falls last and cuts nothing. One whose parents are not all before it waits until right
-   after the last of them, the same on every device; one whose parents never come is left out. A key
-   revoked by a device of its own person counts only where that device had seen what it signed
-   ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
-2. **One order.** What the chain of checkpoints places, and after it what has come that is not placed yet.
-   The chain places whose each signing key is too ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of
-   several identities' claims on one key (only whoever holds it can make a second), the first placed stands, and
-   the key is that identity's, or was, whatever is stated for it later; where none is placed yet, it is no one's.
-   What is not placed (and everything, where no checkpoint is on record) is read as the tail (`recordOrder`):
-   who is who first; the operations parents first, then the lowest ID among those ready (`linearOrder`); each
-   revocation right after the last operation its maker had seen (`policyHeads`). The workspace's secret rides in
+   after the last of them, the same on every device; one whose parents never come is left out. Nothing
+   after an operation in the order is asked about it: who was who, and which keys counted, are read from what is
+   before it ([1013](../decisions/1013-one-log-read-from-the-top.md)).
+2. **One order: the log.** The operations, each person's changes of their identity, their claims on their
+   devices' signing keys and their revocations of those keys, in what the chain of checkpoints places, and after
+   it what has come that is not placed yet ([1013](../decisions/1013-one-log-read-from-the-top.md)).
+   Of several identities' claims on one key (only whoever holds it can make a second), the first in the log
+   stands ([0939](../decisions/0939-a-keys-first-claim-stands.md)), and the key is that identity's, or was,
+   whatever is stated for it later; where none is placed yet, the first by the claim's key.
+   What is not placed (and everything, where no checkpoint is on record) is read as the tail (`logOrder`), each
+   entry after what it rests on: an operation after its parents and after the claim on its key; a join after the
+   `admit` of its link and key, where held and while anything else is free to go (of joins and admits that wait for
+   each other in a ring, the join with the least ID goes first); a claim or a
+   revocation after the change of the identity that brought in the key that signed it; a revocation after the
+   operations its maker had seen (`policyHeads`). An operation that names its maker waits for a claim of theirs on its key to be
+   held. Of those free to go: the identities that begin, then claims, then operations by the lowest
+   ID, then what takes away (`revoke`, `drop`, `unlink`), then what cuts a key (a revocation; an identity's recovery
+   or move), and last a handover. Nothing is taken away from what was made beside it: what someone did beside their
+   removal, or a key signed beside its revocation or its person's recovery, not placed, counts, and is undone by a new operation if it should not; a handover alone
+   falls after a cut of its key made beside it, and counts for nothing
+   ([1013](../decisions/1013-one-log-read-from-the-top.md)). The workspace's secret rides in
    the removal that counts last in this order ([0916](../decisions/0916-the-removal-carries-the-secret.md)).
 3. **Each judged by all before it.** Going through that order, each operation is judged against the
    policy everything before it makes. It counts if its maker was allowed to make it there (the table
    above), and its key was not dropped before it. Nothing is "at the same time" in one order: two made
    apart are simply one after the other, and what comes later never changes how one before it was
-   judged. Whom anyone was ever made an admin, or the owner, before it in the order (and the admins its
-   genesis names): a `grant`, `revoke` or `drop` naming such a person (or their key) counts only from the
-   owner, or from that person themselves. One exception, a handover made final
-   ([0942](../decisions/0942-a-handover-is-final.md)): an `owner` operation that counted as the policy stood at
-   the end of the checkpoint placing it (`readChain`'s `final`) is applied where it falls, asked nothing again,
-   so no revocation that comes after, saying its maker had not seen it, undoes it.
+   judged. An admin's place is the owner's to give and take (0070); who was an admin once
+   and is one no more is changed as anyone else is (1013: the rule that only the owner changes them went with
+   the order no one chooses). A handover that counts where a checkpoint places it
+   ends that checkpoint's writer's term where the writer's key is the new owner's no more
+   ([0942](../decisions/0942-a-handover-is-final.md), 1013): the new owner's device appoints itself the writer in
+   the next. A device made the writer while behind (it signed the lost writer out before it had heard all
+   that one settled) goes on from the end of that writer's chain once it holds it, appointed again there, so what
+   was settled stays.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,
    with why (`refused`: its maker no longer in, or not an admin, by then; the person already out; the
    link revoked, or for one person and used before; …).
@@ -92,11 +107,14 @@ handovers, rules narrowed together). Each device now judges by the one order ins
 The result: groups and roles, the owner, the servers, permissions, spaces and their audiences, the links for one
 person used, the operations allowed (`judged`), that counted (`counted`) and that changed something
 (`applied`), the clashes, the heads (what a new operation names: of the operations judged alone, never one
-passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
+passed over, nor one refused of a key that is no one's here, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
-other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits,
+other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits, an hour at most,
 [0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md); a commit of theirs that none of the cutoff's
-commits held on a device has in its past waits there, up to an hour, while some of them have not come,
+commits held on a device has in its past waits there while some of them have not come, an hour at most too, counted
+only while the device is asking, and is then judged by what is here (the reviews of 23 December: with no limit, one
+commit no device connected would ever bring held back everything brought with it, for good); what is in the
+workspace's own history waits for commits of that history alone, never for those of a space the device does not read,
 [1000](../decisions/1000-what-the-review-of-21-december-found.md), A1).
 
 There is no step for keeping an admin: the owner cannot be made a member, taken out or leave, so the
@@ -112,9 +130,26 @@ carries the permissions and spaces as they were, the lost owner's place given to
 device pins the genesis (`kuraa.genesis`), and every invite link names it. Its ID is foreseen from its state and its
 signer, so a claim's notice can name the genesis before it is made.
 
+A genesis may go on from another ([1020](../decisions/1020-the-log-begun-again-in-place.md): `state.after`), made by
+the chain's writer (`Identity.beginInPlace`): its state then carries all the policy is judged from (the removals and
+drops that applied, what was left open, the handovers counted, keys once a server's), the order the entries of who is
+who had been settled in (`who`), the end of the chain of before, where it stood so (`at`), and beside the state the workspace's secret sealed to every device in. A device follows
+one signed by the writer as it reads the chain, or by a key that is the owner's now (`goOnIfBegun`, tried after every
+batch of records and as the device starts; of several, the least ID, and of two that go on from the same genesis, the one
+by a key that is the owner's now, then the lesser, even where the other is pinned already), and where it holds what
+`at` names and all its chain places, only one whose state is the state it works out at its chain's end (`checked`). It pins the genesis first, then lets go of all it
+holds that does not follow from it (`leaveBefore`; `policyOrder.ts`, `followsFrom`: the operations that descend from
+the pinned genesis, the checkpoints from the one that places it, and the acknowledgements, links and link revocations
+made under it, each of which names its genesis, `under`), keeping the genesis of each beginning before; what goes is
+written to `logs-before/<the genesis before>.json` in the workspace's state on the device. That letting go is done
+again at each start and after each batch of records, so a move cut short is finished. The door then takes nothing of
+before, a device's own records neither (`records.ts`, `underBegun`). A device makes itself the writer only where its person says so, where it made the pinned genesis, or where it is the
+owner's one device in the workspace ([1021](../decisions/1021-the-writer-is-the-device-its-owner-says.md)); and what waits for a record no one holds does not stop a beginning. No share of the log is counted in the judging; a device holding `HELD_MOST`
+operations takes only those of keys the owner or an admin signs with, and what a checkpoint held places (`fullFor`).
+
 A workspace from before 0.34 began with a genesis of an older form, naming its owner alone, and a fresh start from it
 (0712: `start`, saying the policy as it stood), which every device followed by a rule of its own copy. Both are still
-read (`policyOps.ts`, `readEntry`, until 0.36): the start as the genesis it is, with its state and no parents, under
+read (`policyOps.ts`, `readEntry`, until 0.39): the start as the genesis it is, with its state and no parents, under
 its own ID; the old genesis as one whose state is its owner alone. A device still pinned to the old genesis moves its
 pin to the start it followed once, as the workspace starts syncing, and your settings' store as theirs does (`carries/genesis-from-start.ts`, `settings-genesis-from-start.ts`, by 0712's rule: the owner's,
 going on from that genesis, lifting no drop; of two, the lower ID); where no start is one to follow, the pin stays, and
@@ -234,12 +269,26 @@ Nothing here reads a device's clock: devices that read theirs differently would 
 policies. An invite link's expiry is checked by the device that lets its holder in, by its clock,
 when it does (`admit`), and a link revoked is unlinked.
 
+Nor does a device hold a record back for its date, where the date decides nothing: an operation, a key's
+revocation, a change of an identity, a checkpoint and anything numbered are taken whenever their maker's clock
+says they were made, so a device whose clock runs ahead is heard like any other
+([1013](../decisions/1013-one-log-read-from-the-top.md)). Where the latest of several words counts (which key a
+device signs with, a person's statement for a device, what a device has seen of the policy, a claim of ownership
+and who went on in it, whose place a new identity takes), the higher number its maker signed counts, not the later
+date. Only two dates are still set against a clock: a record of those kinds made before they were numbered (till
+0.37), which waits while it is dated more than ten minutes ahead, and an invite link's, as when a lost device is
+signed out the links made before then are closed.
+
 ## No genesis pinned
 
 A workspace with no genesis pinned has no policy: it counts no operation, and none can be made in
 it. Workspaces from before 0066 were such, and were founded again by their owners (0078); since
 [0163](../decisions/0163-legacy-gone-and-libraries.md) nothing reads what they kept, and they are
 not founded again.
+
+A genesis pinned but not held (the records damaged and set aside, or not come yet) is not the same (1012): there is a
+policy, which the device cannot read. Until it comes, work from other devices waits, their live edits are not taken, and
+no one is let in; what its own person writes is kept.
 
 ## What it does not decide
 

@@ -40,13 +40,14 @@ describe('a workspace’s health', () => {
 
   it('says each change that did not count, failing, with the one to make again where you may (0078, 0876)', () => {
     const rules = { admin: true, rules: [], groups: [], clashes: [
-      { lost: 'a'.repeat(64), won: null, why: 'out', words: 'You took Bo out: it did not count, as they were already out', redo: false },
-      { lost: 'b'.repeat(64), won: null, why: 'revoked', words: 'Cy took Di out: it did not count, as the link was revoked', redo: true },
-      { lost: 'c'.repeat(64), won: null, why: 'refused', words: 'Mateo used an invite link that lets them change things, but it didn’t go through', redo: true, redoWords: 'Let Mateo change things' },
+      { lost: 'a'.repeat(64), words: 'You took Bo out: it did not count, as they were already out', redo: false, place: 12, cause: { id: 'd'.repeat(64), place: 9 }, where: 'Entry 12 in the workspace’s log. Before it, entry 9: Cy took Bo out.' },
+      { lost: 'b'.repeat(64), words: 'Cy took Di out: it did not count, as the link was revoked', redo: true },
+      { lost: 'c'.repeat(64), words: 'Mateo used an invite link that lets them change things, but it didn’t go through', redo: true, redoWords: 'Let Mateo change things' },
     ] };
     expect(healthLines(facts({ rules }), NOW)).toEqual([
       // Each may be dismissed on this device (0937).
-      { level: 'failing', text: rules.clashes[0]!.words, dismiss: rules.clashes[0]!.lost },
+      // With where it fell in the log and what made it so (1013), under the line.
+      { level: 'failing', text: rules.clashes[0]!.words, detail: 'Entry 12 in the workspace’s log. Before it, entry 9: Cy took Bo out.', dismiss: rules.clashes[0]!.lost },
       { level: 'failing', text: rules.clashes[1]!.words, dismiss: rules.clashes[1]!.lost, redo: rules.clashes[1]!.lost },
       // A join made again is said by what it does (0923).
       { level: 'failing', text: rules.clashes[2]!.words, dismiss: rules.clashes[2]!.lost, redo: rules.clashes[2]!.lost, redoWords: 'Let Mateo change things' },
@@ -57,8 +58,10 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 10 * 60_000, waitingFor: null } }) }), NOW)).toEqual([]);
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: null } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettled(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: 'p:' + 'a'.repeat(64) } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettledAwaiting(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
-    // Waiting for the handover it followed (0945): the way out said.
-    expect(healthLines(facts({ peers: peers({ settling: { settled: 0, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: 'p:' + 'a'.repeat(64), lacksHandover: true } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettledHandover(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
+    // Another state than the owner's device says (1013): said at once, failing.
+    expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 3, unmovedSince: null, waitingFor: null, disagrees: 1 } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.disagrees, where: 'people' }]);
+    // A dispute (1013): two histories that end with two owners.
+    expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 3, unmovedSince: null, waitingFor: null, dispute: true } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.dispute, where: 'people' }]);
   });
 
   it('says what the sync light says, the failing first', () => {

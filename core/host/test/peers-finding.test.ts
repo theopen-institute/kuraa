@@ -418,9 +418,15 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(records.filter((r) => r.kind === 'checkpoint' && r.by === aKey && chain.includes(r.subject)).every((r) => chain.indexOf(r.subject) <= chain.indexOf(placedIt[0]!.subject))).toBe(true);
     expect((await a.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
     expect((await b.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
-    // The handover is final (0942): both devices keep it as followed, and a link made since names it.
-    await until(async () => (await idA.handover()) === handover.subject && (await idB.handover()) === handover.subject, 10_000, 'the handover kept as followed on both');
-    expect(decodeLink(await inviteFrom(b)).handover).toBe(handover.subject);
+    const invitation = await inviteFrom(b);
+    const cy = await createPerson('Cy', join(people, 'cy', 'person.json'));
+    const dirC = join(mkdtempSync(join(tmpdir(), 'kuraa-peer-c-')), 'notes');
+    dirs.push(join(dirC, '..'));
+    signingKeys.set(dirC, crypto.keyPair());
+    await joinWorkspace({ dir: dirC, invitation, name: 'sea', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: cy, signing: signingKeys.get(dirC) });
+    const c = await start(dirC, { person: cy });
+    const idC = c.host.peers!.node.identity;
+    await until(async () => (await sameChain(idB, idC)) && (await owner(c)) === bo.id && (await role(c, ada.id)) === 'member', 20_000, 'the device that joined reads the chain, the owner and Ada’s role as the others do');
   });
 
   it('which secret counts is which removal counts (0916): the removal carries it, sealed to the devices still in, which open it, and a device out never has it', async () => {

@@ -38,27 +38,27 @@ the file's history, listed as *not kept*, to read and for someone who may change
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
 policy go into one order that every device agrees on, and each counts as everything before it in that
 order says; one refused there is listed in Workspace settings, where whoever may can **Make it
-again**. Once a device of the owner's has placed it in a checkpoint, it is settled: a late change from a
+again**. Once the owner's device that keeps the order has placed it in a checkpoint, it is settled: a late change from a
 device that was offline goes after it, never before
 ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md), after [0504](../decisions/0504-the-policy-settled.md),
-which replaced [0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). While no
-device of the owner's is open, nothing settles; Workspace settings says how far the order has settled and
-since when something waits. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
+which replaced [0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). While that
+device is away, nothing settles (the changes count all the same); People says since when something waits; if that device is
+lost, its owner signs it out in Settings › You and another of their devices takes over (where they have several left, the one they choose under People, **Confirm changes on this device**); to move it off a device seldom open, the owner chooses **Confirm changes on another device…** under How it is kept (Settings › Workspace) on that device. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
 change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 
-**Who can change things** ([0508](../decisions/0508-people-who-only-read.md)): everyone in the workspace, or
+**Who can edit documents** ([0508](../decisions/0508-people-who-only-read.md)): everyone in the workspace, or
 only the people an admin chooses, the first row of Workspace settings' **Permissions** (the whole workspace's say on
 editing, beside the line on who reads it), with **Groups** beneath. Choosing changes no
 one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
 link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
 everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
-**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. A **Read and change** link keeps its word whenever it was made:
+**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always edit. A **Read and change** link keeps its word whenever it was made:
 whoever joins by one made while everyone could change things can still change them once people are
 chosen ([0729](../decisions/0729-a-change-link-keeps-its-word.md)), so neither the choice nor a first
 **Only read** link asks first. Behind it is an ordinary group (`can-change`) and the
 whole workspace's permission naming it and the admins, which the app shows as people ticked;
-where that permission names anyone else, Who can change things says whom, with **Change…** to set it. Wherever you
+where that permission names anyone else, Who can edit documents says whom, with **Change…** to set it. Wherever you
 may not make a file (only reading, or a folder whose permission names others), ＋ is not offered, a
 folder's right-click menu has no New file…, New folder… or Add files…, and files dropped or pasted there
 say so and make nothing.
@@ -334,7 +334,8 @@ Settings › You and in each workspace's People (You says so wherever any worksp
 identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). What you wrote
 on it and it had not sent yet is put back too, on every device ([1005](../decisions/1005-unsent-work-put-back-by-a-device-signed-in-again.md)). Ticking **This device is lost or stolen**, in
-red, also gives each workspace it is in a new secret (its removal there carries it), so it can come back only by joining each again. A device that
+red, also gives each workspace it is in a new secret (its removal there carries it), so it can come back only by joining each again. The
+servers it was paired with stay on your list: after a theft, look through **Settings › You › Your servers** for one you do not know. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at
 once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-second-identity-review.md))

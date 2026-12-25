@@ -106,6 +106,10 @@ test('people on two devices edit one document; a member made owner renames their
     await expect(ada.getByTestId('devices')).not.toContainText(/[0-9a-f]{8}/);
     await expect(ada.getByTestId('devices').locator('[data-testid^="person:"]')).toHaveText([/^Ada \(you\)owner/, /^Bomember/]);
     await expect(ada.getByTestId('devices').getByRole('button', { name: /Remove|Lost/ })).toHaveCount(0);
+    // Tidy the record of changes… (1020): the owner's, on their device that confirms the changes; asked first.
+    await ada.getByTestId('begin-again').click();
+    await expect(ada.getByText('Who is in, and what they can do, stays exactly as it is now.', { exact: false })).toBeVisible();
+    await ada.getByRole('button', { name: 'Cancel' }).click();
     // A device Ada's cannot reach, which the laptop says it is connected to: online, through the laptop.
     // Bo's phone (0072: a device is in as its person is): its own key, which Bo's identity vouches for.
     const phoneDevice = await keptKey(join(keys, 'phone', 'device.json'));

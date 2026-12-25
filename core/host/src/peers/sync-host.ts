@@ -43,7 +43,7 @@ export interface SyncHost {
   /** The commit that last changed a file, as committed. */
   committedAt(path: string): Promise<string | null>;
   /** The commits of a file not kept by a merge, and the merges that left them out. */
-  notKept(path: string): Promise<{ commit: string; merge: string }[]>;
+  notKept(path: string): Promise<{ commit: string; merge: string | null }[]>;
 
   /** Bring a device's branch into the working tree (0066: judged by `gate`). */
   bringBranch(turn: Turn, branch: string, ref: string): Promise<MergeOutcome>;

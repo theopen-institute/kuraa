@@ -59,7 +59,7 @@ const commit = (r: { dir: string; git: Repository }, paths: string[], key: { pub
 
 describe('a person’s own files', () => {
   it('are theirs alone to change, wherever they read them, whatever the rules', () => {
-    const { policy: p } = policy({ t: 'rule', path: '', by: [ada.id] }, { t: 'space', id: 'e'.repeat(32), audience: [ada.id] });
+    const { policy: p } = policy({ t: 'perm', path: '', write: [ada.id] }, { t: 'space', id: 'e'.repeat(32), audience: [ada.id] });
     // The workspace's rule names only Ada: Bo may still change his own, and Ada, an admin, may not change his.
     expect(p.mayWrite(bo.id, BO_FILE)).toBe(true);
     expect(p.mayWrite(ada.id, BO_FILE)).toBe(false);
@@ -112,7 +112,7 @@ describe('a person’s own files', () => {
   });
 
   it('are their owner’s only beside a document: a file so named anywhere else keeps to the rules', async () => {
-    const ctx: GateContext = policy({ t: 'rule', path: 'board/', by: ['admins'] });
+    const ctx: GateContext = policy({ t: 'perm', path: 'board/', write: ['admins'] });
     const r = repo();
     write(r, `board/@${bo.id}.md`, '# Bo’s, in the admins’ folder\n');
     const c = await commit(r, [`board/@${bo.id}.md`], bo.key);

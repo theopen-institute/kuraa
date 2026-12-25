@@ -150,6 +150,9 @@ export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server. Its setti
 
 export { slugOf } from './hub-folders.js';
 
+/** Said where the device that confirms a workspace's changes is asked to stop using it with no other device connected. */
+const NOT_WHILE_ALONE = 'No other device with this workspace is connected now to hear that this one stops confirming changes to who is in it. Try again when one is; if your other device is lost, sign it out in Settings › You first.';
+
 export class Hub implements HubServed, HubParts {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */
   private readonly table = new WorkspaceTable({
@@ -266,7 +269,7 @@ export class Hub implements HubServed, HubParts {
     this.places = new HubFolders({
       profile: this.profile, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
       root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), whenOpen: (id) => this.whenOpen(id), freeId: (name) => this.freeId(name),
-      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
+      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), yours: () => this.yours, reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
@@ -643,6 +646,7 @@ export class Hub implements HubServed, HubParts {
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {
           await Promise.all([...this.hosts.values()].map((h) => takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`))));
+          you.carry();
           await this.yours?.note();
           await this.servers?.reseal().catch((e: Error) => this.log(`your servers: ${e.message}`));
         },
@@ -1477,7 +1481,7 @@ export class Hub implements HubServed, HubParts {
    * Take a workspace off the list and close it. Its folder stays as it is. Opening, its opening waited for outside the
    * list's turn (0831 R10d).
    */
-  remove(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
+  remove(id: string, o: { putAway?: boolean; asked?: boolean } = {}): Promise<PutAway | null> {
     return this.table.inTurnOnceOpen(this.serial, id, () => this.removeNow(id, o));
   }
 
@@ -1486,7 +1490,7 @@ export class Hub implements HubServed, HubParts {
    * host has closed (its edits written and committed): to the system's Trash, else kept by the hub for thirty days;
    * where it went said back.
    */
-  private async removeNow(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
+  private async removeNow(id: string, o: { putAway?: boolean; asked?: boolean } = {}): Promise<PutAway | null> {
     {
       this.mayAdd();
       const e = this.table.get(id);
@@ -1494,6 +1498,17 @@ export class Hub implements HubServed, HubParts {
       // Your other computers told it is no longer here (0376): the workspace's id and this device's key in it.
       const node = this.hosts.get(id)?.host.peers?.node;
       const was = node ? { workspace: node.ws.id, key: node.myKey } : null;
+      // Where this device confirms the changes to who is in (1013) and another of its owner's could, not while no
+      // device is connected to hear that it stops (the audit of 24 December): the word would go with the workspace,
+      // and the others wait for good. Only where a person asked: what the app removes by itself goes on.
+      if (o.asked && node && !node.anyConnected) {
+        // Nor where it gave the confirming up and no other device has gone on since: that word too may have been heard by none.
+        const s = await node.checkpointing.settling().catch(() => null);
+        if (s?.canMove || s?.stoodDown) throw new HttpError(409, NOT_WHILE_ALONE);
+      }
+      // Where this device is the writer of the policy's order (1013), it says its term is over: another device of its
+      // owner's goes on, which would else wait for one that no longer has the workspace.
+      await node?.checkpointing.endTerm().catch((err: Error) => this.log(`removing ${id}: the writer's term not ended: ${err.message}`));
       await this.table.closeHost(id);
       if (was) void this.yours?.removed(was.workspace, was.key);
       // Everything known of it forgotten, and the list saved.

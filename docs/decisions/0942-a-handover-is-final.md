@@ -6,7 +6,7 @@ changes: [0070, 0708, 0903]
 # 0942 · A handover is final
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) and [0979](0979-a-handover-the-identitys-own-act.md).
+> Changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [0979](0979-a-handover-the-identitys-own-act.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md) and [1013](1013-one-log-read-from-the-top.md).
 <!-- /made -->
 
 **Status: step 7 of the plan after the audit of 19 December

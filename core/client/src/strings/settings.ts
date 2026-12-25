@@ -84,6 +84,11 @@ export const settingsStrings = {
     yoursCopy: 'Copy here…',
     /** How far this device has heard from your others (0461), under the list: why one may be missing. */
     yoursArriving: 'Your workspaces show here once your settings arrive from your other device.',
+    /** 1018: awaited, and no device holding them reached. */
+    yoursStalled: 'Your settings have not arrived from your other devices yet.',
+    yoursStartHere: 'Go on without them…',
+    yoursStartHereAsk: 'This device starts with settings of its own. Yours come once you add this device again from one that has them.',
+    yoursStartHereButton: 'Go on without them',
     yoursConnected: (names: string[]) => `Connected to ${list(names)}. New workspaces can take a few minutes to show.`,
     yoursNotConnected: (names: string[], ago: string | null) =>
       `Not connected to ${list(names)}${ago ? ` (last connected ${ago})` : ''}.`,
@@ -321,10 +326,19 @@ export const settingsStrings = {
     /** 0862: no one else, no server and no backup keeps a copy: losing your devices loses it, recovery key or not. */
     yoursAlone: 'Only your own devices have a copy of this workspace. If you lose them all, it is gone, even with your recovery key. Add a server, or a personal backup, to keep a copy elsewhere.',
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
-    unsettled: message('Changes to who is in this workspace have been waiting since {since} for one of the owner’s devices to confirm them. They are confirmed once one is online.', 'since'),
+    unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s device that confirms them. They are confirmed once it is online. If that device is lost, the owner signs it out and chooses another of theirs.', 'since'),
+    unsettledChoose: 'Changes to who is in this workspace are waiting for you to choose which of your devices confirms them. In People, choose Confirm changes on this device, here or on another.',
+    unsettledNotBegun: 'Changes to who is in this workspace are waiting for the owner to open it with this version of Kuraa.',
     unsettledAwaiting: message('Changes to who is in this workspace have been waiting since {since} for one from the owner’s device that has not reached this device yet. It comes once a device that has it is online.', 'since'),
-    unsettledHandover: message('Since {since}, this device has not been shown the handover of this workspace it followed. If it stays so, join again with a new invite link.', 'since'),
-    tooLarge: 'This device has stopped taking in changes to who is in this workspace: its list of them has grown too large to work through.',
+    /** 1013: two branches of checkpoints with as many writers, that end with two owners. */
+    dispute: 'This workspace has two histories that disagree about who owns it. Every device follows the same one. If it is the wrong one, the owner can claim the workspace again.',
+    /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
+    disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
+    tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. The owner can take out whoever sent them, then tidy the record of changes in People.',
+    /** 1020: changes made on this device were not kept as the record was tidied; this device cannot follow. */
+    notKept: message('{n, plural, one {# change} other {# changes}} you made to who is in this workspace on this device may not have been kept. Check People, and make {n, plural, one {it} other {them}} again if {n, plural, one {it is} other {they are}} missing.', 'n'),
+    beginningDiffers: 'The owner’s device has restated who is in this workspace, and it does not match what this device has on record. This device has not accepted it. Update Kuraa on both; if it stays, check with the owner.',
+    missed: 'This device was away while this workspace changed and can no longer follow who is in it. Ask someone in it for a new invitation link.',
     proposed: 'Something in People is waiting for your decision.',
     recordsFast: message('{day, plural, one {# change} other {# changes}} to this workspace’s people, devices and permissions in the last day, more than in the whole week before ({week}). Each is kept for good on every device: check People for anything repeating.', 'day', 'week'),
     see: 'See People',
@@ -341,7 +355,7 @@ export const settingsStrings = {
     rereadIn: message('{names} now in', 'names'),
     rereadOut: message('{names} now out', 'names'),
     rereadRole: message('{names} in another role', 'names'),
-    rereadOps: message('Since Kuraa was updated ({at}), {count, plural, one {# change} other {# changes}} to who may do what in this workspace count differently on this device. Who is in is the same.', 'at', 'count'),
+    rereadOps: message('Since Kuraa was updated ({at}), {count, plural, one {# change to who may do what in this workspace counts} other {# changes to who may do what in this workspace count}} differently on this device. Who is in is the same.', 'at', 'count'),
     sealedNotWritten: message('This device could not send its history at {at}: a part was missing ({why}). Your files are fine, but your changes are not reaching anyone until its history is repaired. Kuraa tries again with each change, and tries to mend the history each day.', 'at', 'why'),
     /** 0870: changes to the workspace itself signed by a server someone made their device, or keeps their identity on. */
     fromServers: 'Changes made through a server in the last 30 days. If you don’t recognise one, undo it in People and block that server.',
@@ -395,6 +409,10 @@ export const settingsStrings = {
     noOrder: 'No order settled yet. The owner’s devices haven’t opened it since this version.',
     orderBegan: message('The order began {when}.', 'when'),
     checkpoints: message('Settled in {count, plural, one {# checkpoint} other {# checkpoints}}.', 'count'),
+    /** 1013: which of the owner's devices confirms the changes to who is in, said on every device. */
+    confirmedHere: 'Changes to who is in are confirmed on this device.',
+    confirmedOn: message('Changes to who is in are confirmed on {device}.', 'device'),
+    confirmedElsewhere: 'Changes to who is in are confirmed on one of the owner’s devices.',
     byKind: 'Records by kind',
     kindRow: message('{held} here, {inOrder} settled, {week} in the last week', 'held', 'inOrder', 'week'),
     kinds: {

@@ -16,7 +16,7 @@ afterEach(() => {
 const run = (id: string, path = 'notes.Rmd'): WorkRun & { id: string } => ({ id, path, language: 'r', code: 'x + 1', chunk: { label: null, index: 0, codeHash: 'h' } });
 const BO = { name: 'Bo', color: '#33d' };
 
-function setup(answer: (run: WorkRun) => { record: RunRecord } | { why: string | null } = () => ({ why: null })) {
+function setup(answer: (run: WorkRun) => { record: RunRecord } | { why: string | null; stopped?: true } = () => ({ why: null })) {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-waiting-'));
   dirs.push(dir);
   const told: RunRecord[] = [];
@@ -67,5 +67,21 @@ describe('a run waiting for a device', () => {
     expect(sent).toEqual([]);
     expect(told.at(-1)).toMatchObject({ id: 'm1-aaaaaa', state: 'failed', outputs: [{ type: 'error', text: expect.stringMatching(/^Waited a day for Mac mini/) }] });
     expect(await waiting.of('notes.Rmd')).toEqual([]);
+  });
+
+  it('is cancelled once, not failed too, where stopped as it is sent; those after it are not sent (1000 A11)', async () => {
+    const ref: { waiting?: WaitingRuns } = {};
+    let dropped: Promise<void> | undefined;
+    const { waiting, told, sent } = setup(() => {
+      dropped = ref.waiting!.drop('notes.Rmd');
+      return { why: 'It was stopped.', stopped: true };
+    });
+    ref.waiting = waiting;
+    await waiting.add(run('m1-aaaaaa'), BO, 'r', 'Mac mini');
+    await waiting.add(run('m2-bbbbbb'), BO, 'r', 'Mac mini');
+    await waiting.tryAll();
+    await dropped;
+    expect(sent).toEqual(['m1-aaaaaa']);
+    expect(told.slice(2).map((r) => [r.id, r.state])).toEqual([['m1-aaaaaa', 'cancelled'], ['m2-bbbbbb', 'cancelled']]);
   });
 });

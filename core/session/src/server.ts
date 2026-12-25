@@ -403,6 +403,17 @@ export function covers(at: Uint8Array, vector: Uint8Array): boolean {
   return true;
 }
 
+/** Whether a room's state holds anything of the document that none of `others`, states of the same session, holds (1000 R1). */
+export function documentBeyond(state: Uint8Array, others: Uint8Array[]): boolean {
+  const between = new Y.Doc();
+  try {
+    for (const o of others) Y.applyUpdate(between, o);
+    return whatChanged(between, state).doc;
+  } finally {
+    between.destroy();
+  }
+}
+
 /**
  * Encode a document as a room state without a running relay, by its engine's
  * binding: a session's first state (0077), written by a client id of its own,

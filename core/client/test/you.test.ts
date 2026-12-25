@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
 import { ApiError, type HubApi, type YouSettings } from '../src/api.js';
 import { testShellState, withShellState } from '../src/shellState.js';
@@ -267,19 +267,43 @@ describe('your settings in the page (0205)', () => {
     const { hub, calls, state } = fakeHub({ name: 'Ada', color: '#30a46c' });
     let page: YouSettings = { name: 'Ada', color: '#30a46c' };
     const you = youOn(hub, { owner: () => true, local: () => page, apply: (s) => (page = s) });
-    // The formatting bar hidden at once, the hub not yet answered (the settings it is filled with read before it).
-    page = { ...page, formatBar: false };
-    you.change({ formatBar: false });
+    // The name put in exports turned off at once, the hub not yet answered (the settings it is filled with read before it).
+    page = { ...page, nameInFiles: false };
+    you.change({ nameInFiles: false });
     expect(you.kept.value).toBe(false);
     await settle();
     expect(you.kept.value).toBe(true);
-    expect(page).toMatchObject({ name: 'Ada', formatBar: false });
-    expect(calls.at(-1)).toEqual({ change: { formatBar: false }, fill: false });
-    expect(state.kept).toMatchObject({ formatBar: false });
+    expect(page).toMatchObject({ name: 'Ada', nameInFiles: false });
+    expect(calls.at(-1)).toEqual({ change: { nameInFiles: false }, fill: false });
+    expect(state.kept).toMatchObject({ nameInFiles: false });
+  });
+
+  it('keeps a component’s setting changed before the hub first answered too, and what else the hub keeps of it (1000 M5)', async () => {
+    const { hub, calls } = fakeHub({ features: { editor: { smartPunctuation: false, formatBar: false } } });
+    const you = youOn(hub, { owner: () => true, local: () => ({}), apply: () => undefined });
+    // Not known yet what the hub keeps: hidden, then shown again, then a setting taken away that it had.
+    you.setFeatureSettings('editor', { formatBarFades: false });
+    expect(you.featureSettings('editor')).toEqual({ formatBarFades: false });
+    you.setFeatureSettings('editor', { formatBarFades: false, formatBar: true });
+    await settle();
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBarFades: false, formatBar: true });
+    expect(calls.at(-1)).toEqual({ change: { features: { editor: { smartPunctuation: false, formatBarFades: false, formatBar: true } } }, fill: false });
+  });
+
+  it('keeps a component’s setting changed before the hub said it keeps none of yours in this browser', async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const you = youOn(fakeHub(null).hub, { owner: () => true, local: () => ({}), apply: () => undefined });
+    you.setFeatureSettings('editor', { formatBar: false });
+    await settle();
+    expect(you.kept.value).toBe(false);
+    expect(you.featureSettings('editor')).toEqual({ formatBar: false });
+    expect(JSON.parse(kept.get('kuraa:you-feature:editor')!)).toEqual({ formatBar: false });
   });
 
   it('keeps a change that did not reach the hub, laid over its answer, and sends it again as it next answers; not one it refused (1000 S8)', async () => {
-    const { hub, calls, state } = fakeHub({ name: 'Ada', formatBar: true });
+    const { hub, calls, state } = fakeHub({ name: 'Ada', nameInFiles: true });
     const yourSettings = hub.yourSettings as unknown as { changeYou: (c: YouSettings, fill?: boolean) => Promise<YouSettings> };
     const reached = yourSettings.changeYou;
     let page: YouSettings = {};
@@ -290,18 +314,18 @@ describe('your settings in the page (0205)', () => {
       you.change(c);
     };
     yourSettings.changeYou = async () => { throw new ApiError(0, 'Cannot reach the host'); };
-    change({ formatBar: false, color: '#0090ff', features: { words: { target: 5 } } });
+    change({ nameInFiles: false, color: '#0090ff', features: { words: { target: 5 } } });
     await settle();
     // Set again since, and reached: the older one, sent again, does not undo it.
     yourSettings.changeYou = reached;
     change({ color: '#e5484d' });
     await settle();
-    expect(page).toMatchObject({ formatBar: false, color: '#e5484d' });
+    expect(page).toMatchObject({ nameInFiles: false, color: '#e5484d' });
     await you.load();
     await settle();
-    expect(calls.at(-1)).toEqual({ change: { formatBar: false, features: { words: { target: 5 } } }, fill: false });
-    expect(state.kept).toMatchObject({ name: 'Ada', formatBar: false, color: '#e5484d', features: { words: { target: 5 } } });
-    expect(page).toMatchObject({ name: 'Ada', formatBar: false, color: '#e5484d' });
+    expect(calls.at(-1)).toEqual({ change: { nameInFiles: false, features: { words: { target: 5 } } }, fill: false });
+    expect(state.kept).toMatchObject({ name: 'Ada', nameInFiles: false, color: '#e5484d', features: { words: { target: 5 } } });
+    expect(page).toMatchObject({ name: 'Ada', nameInFiles: false, color: '#e5484d' });
     // Sent once; and one refused is let go of: the hub's value again.
     const sent = calls.length;
     await you.load();

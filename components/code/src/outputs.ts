@@ -378,7 +378,7 @@ export class SharedOutputs {
       }
       const wasPending = live.pending.delete(run.id);
       if (run.state === 'cancelled') {
-        if (wasPending) this.d.changed(run.path, [], [run.id]);
+        if (wasPending && !this.shownStill(run)) this.d.changed(run.path, [], [run.id]);
         return;
       }
       run.outputs = run.outputs.map((o): ChunkOutput => {
@@ -422,9 +422,18 @@ export class SharedOutputs {
     const live = this.live.get(key);
     if (!live?.pending.size) return;
     const byPath = new Map<string, string[]>();
-    for (const r of live.pending.values()) byPath.set(r.path, [...(byPath.get(r.path) ?? []), r.id]);
+    const were = [...live.pending.values()];
     live.pending.clear();
+    for (const r of were) if (!this.shownStill(r)) byPath.set(r.path, [...(byPath.get(r.path) ?? []), r.id]);
     for (const [path, ids] of byPath) this.d.changed(path, [], ids);
+  }
+
+  /**
+   * Whether a run one device no longer has is another's too, under way or finished: asked of the next device, under the
+   * one id, where the first gave no answer in time (1000 A11), and stopped at the first.
+   */
+  private shownStill(run: RunRecord): boolean {
+    return [...this.live.values()].some((l) => l.pending.has(run.id)) || !!this.visible().get(run.path)?.has(run.id);
   }
 
   /** Other devices' runs of a document under way, each saying which device. */

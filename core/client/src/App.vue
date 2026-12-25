@@ -57,6 +57,7 @@ import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useElsewhere } from './elsewhere.js';
 import { useYou, walked, type YouKey } from './you.js';
+import { useFormatBar } from './formatBar.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { useWhoYouAre } from './whoYouAre.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, type AppKeyName } from './keys.js';
@@ -145,7 +146,7 @@ for (const b of props.blocks ?? []) {
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
 /** Your settings as this browser keeps them, each a row of one table (1000 S8, yourSettings.ts); changed, sent with `you`. */
 const yours = makeYourSettings({ settings, changed: (some) => you.change(some) });
-const { editorsOff, editingIn, formatBar, personFeatures, personFeaturesIn } = yours.value;
+const { editorsOff, editingIn, personFeatures, personFeaturesIn } = yours.value;
 // The formats: the app's own and components' (0196, step 7), those the host has on, which open as source for
 // this person, and a file's type by them (formats.ts).
 const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, opensAsSource, typeAt, mismatchAt } = useFormats({
@@ -238,7 +239,7 @@ const { layout, lookups: paneLookups, tabOf, pathOf, path, status, viewing, sour
 const docs = useDocumentTabs({
   layout,
   sourceIn,
-  formatBar: () => formatBar.value,
+  formatBar: () => formatBar.shown.value,
   known: () => fh.known.value,
   isDraft: (p) => drafts.value.has(p),
   placeOf: (tab, p, active) => placeOf(tab, p, active),
@@ -775,8 +776,6 @@ const header = computed(() => {
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...allEditors.value, ...fh.help.value }));
-/** The formatting bar over the text, on a computer (0396): shown or hidden by this person, on all their devices. */
-const setFormatBar = (shown: boolean) => yours.set({ formatBar: shown });
 /**
  * How a format's documents open, as formatted text (`on`) or in the Source view (1019): your default, chosen in
  * Settings › Editor (1009; kept with your settings). One chosen there is that everywhere (0662): its exceptions, for a
@@ -847,6 +846,8 @@ const you = useYou({
   // The open workspace, as a component's settings set otherwise there name it (0669).
   workspaceKey: () => openWorkspaceKey(),
 });
+/** The formatting bar over the text, on a computer (0396): the text editor's setting (formatBar.ts), for the menus. */
+const formatBar = useFormatBar(you);
 watch(() => you.setBy.value, (by) => (serverSets.value = by ? { name: by.server, components: by.sets.components } : undefined), { immediate: true });
 // Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
 // here sent as a setting of yours; your themes kept in your settings' store, this browser keeping a copy.
@@ -1297,8 +1298,8 @@ const { core, commandList } = useAppCommands({
   fileShown: () => !!(path.value && !type.value && shownAt(path.value)),
   document: () => activeDoc.value,
   showSource,
-  formatBar,
-  setFormatBar,
+  formatBar: formatBar.shown,
+  setFormatBar: formatBar.set,
   readOnly: () => readOnly.value,
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
   formatMenu: () => formatMenu(type.value?.id),
@@ -1429,7 +1430,7 @@ const paneApp = makePaneApp(shellState, {
   docMenu,
   openSync,
   narrow: oneAtATime,
-  formatBar,
+  formatBar: formatBar.shown,
   othersHere: () => bandOthers.value,
   fh,
   docs,
@@ -1773,13 +1774,13 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :type="type ?? null"
       :status="status"
       :show-source="showSource"
-      :format-bar="formatBar"
+      :format-bar="formatBar.shown.value"
       :feature-menu="featureMenu()"
       :feature-footer="featureFooter()"
       :open-in="!!openInHow && !drafts.has(path!)"
       @open-in="void openInApp(path!)"
       @toggle-source="showSource = !showSource"
-      @toggle-format-bar="setFormatBar(!formatBar)"
+      @toggle-format-bar="formatBar.set(!formatBar.shown.value)"
       @help="toggleHelp"
       @settings="openSettings('document')"
       @remove="void fileOps.remove(path!)"

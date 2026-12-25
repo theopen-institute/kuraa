@@ -1,10 +1,10 @@
 // A lock file held by one process on a computer (processLock.ts): your settings' store's (0205) and a server's folder's
 // (0121). One left by a process gone, or by one before the computer last started, is taken over; one still held is not.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { bootedAt, bootId, holdFolder, holdShared, lockForProcess, lockHolder, takeLock } from '../src/processLock.js';
+import { bootedAt, bootId, clearRefLocks, holdFolder, holdShared, lockForProcess, lockHolder, takeLock } from '../src/processLock.js';
 import { initWorkspace, startHost } from './kuraa-host.js';
 
 const dirs: string[] = [];
@@ -116,5 +116,26 @@ describe('a lock held by one process', () => {
     expect(readFileSync(join(gitDir, 'kuraa', 'host.lock'), 'utf8').split(' ')[0]).toBe(String(process.pid));
     await one.close();
     expect(readdirSync(join(gitDir, 'kuraa'))).not.toContain('host.lock');
+  });
+});
+
+describe('git’s locks on the branches, left by a Kuraa killed in the middle of a commit', () => {
+  it('are taken away as the folder is held, where they are of a while ago, and one of now left', async () => {
+    const gitDir = mkdtempSync(join(tmpdir(), 'kuraa-reflock-'));
+    dirs.push(gitDir);
+    mkdirSync(join(gitDir, 'refs', 'heads'), { recursive: true });
+    const old = [join(gitDir, 'HEAD.lock'), join(gitDir, 'refs', 'heads', 'main.lock')];
+    const before = new Date(Date.now() - 60_000);
+    for (const f of old) {
+      writeFileSync(f, '');
+      utimesSync(f, before, before);
+    }
+    const now = join(gitDir, 'refs', 'heads', 'other.lock');
+    writeFileSync(now, '');
+    writeFileSync(join(gitDir, 'refs', 'heads', 'main'), 'x');
+    await clearRefLocks(gitDir);
+    expect(old.map((f) => existsSync(f))).toEqual([false, false]);
+    expect(existsSync(now)).toBe(true);
+    expect(existsSync(join(gitDir, 'refs', 'heads', 'main'))).toBe(true);
   });
 });

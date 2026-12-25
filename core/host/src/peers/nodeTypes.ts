@@ -156,7 +156,7 @@ export interface NodeEvents {
   /** A message about rooms. */
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
   /** Work asked of this device, its answer, or a stop (0368, work.ts). */
-  work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
+  work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' | 'work-unwanted' }>): void;
   /** A server device's ask for its person's workspaces, or its answer (0467, yoursAsk.ts). */
   yours?(link: PeerLink, m: Extract<ControlMessage, { type: 'yours' | 'yours-answer' }>): void;
   /** A device of this workspace said what it offers to do (0368), in a hello. */

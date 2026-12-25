@@ -1,11 +1,15 @@
 ---
-status: decided
+status: withdrawn
 area: people
-changes: [0686, 0738, 0752, 0979, 1002]
 ---
 # 1003 · An identity retired into another
 
-**Status: decided** (nothing built yet). Asked by the owner (2026-12-21), from App Testing's *"Merge two identities?"*:
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [1010](1010-an-identity-retired-without-a-new-rule.md).
+<!-- /made -->
+
+**Status: withdrawn** (2026-12-22): built on a branch, paused by the owner as too much for the policy, and done without a
+new rule by [1010](1010-an-identity-retired-without-a-new-rule.md). Asked by the owner (2026-12-21), from App Testing's *"Merge two identities?"*:
 someone with two identities wants to retire one and have the other take it over, not keep both. 1002 answered that
 nothing merges them, and that an admin of each workspace can give one's place to the other (0686, 0752). That is the
 way for an identity that is *lost*, whose key can sign nothing; here both are alive, and the one retired can sign its

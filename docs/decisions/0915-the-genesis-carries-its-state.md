@@ -6,6 +6,10 @@ replaces: [0746, 0819]
 ---
 # 0915 · The genesis carries its state
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1020](1020-the-log-begun-again-in-place.md).
+<!-- /made -->
+
 > Changes [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), whose fresh start follows a genesis as a second
 > operation; [0747](0747-left-behind-by-the-break-said-and-mended.md), whose People says whose start is not followed;
 > [0753](0753-recovery-made-simple.md), whose claim's genesis is foreseen from its owner alone; and

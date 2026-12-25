@@ -54,7 +54,7 @@ export interface AppCommandsContext {
   document: () => OpenDocument | null;
   showSource: Ref<boolean>;
   /** The formatting bar over the text, on a computer (0396): shown. */
-  formatBar: Ref<boolean>;
+  formatBar: Readonly<Ref<boolean>>;
   setFormatBar: (shown: boolean) => void;
   readOnly: () => boolean;
   /** The open document's conflicts, as the file list has them. */

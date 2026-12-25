@@ -97,7 +97,7 @@ export class Inbox {
       this.ctx.events().refs?.(link);
     }
     else if (m.type === 'room') this.ctx.events().room?.(link, m);
-    else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop') {
+    else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop' || m.type === 'work-unwanted') {
       // Work asked of this device, or answered (0368): only between devices of this workspace, let in.
       if (link.hello?.workspace === this.ctx.ws().id) this.ctx.events().work?.(link, m);
     }

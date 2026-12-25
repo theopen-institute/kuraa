@@ -60,7 +60,7 @@ import { readOnlyGuard } from './readOnly.js';
 import { blackClipboard } from './clipboard.js';
 import { escapeUntaken } from './escape.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
-import { formatBarFades } from './barFade.js';
+import { formatBarFades, formatBarShown } from './barFade.js';
 import { changeBackItems, clipboardItems, grouped, onText, spellingItems, takeDomSelection, type TextMenuWords } from './textMenu.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
@@ -91,16 +91,15 @@ const { frame } = props;
 const readOnly = ref(true);
 /** The file's source (editable) shown instead of the rich view: its pane's, as its frame says. */
 const showSource = ref(frame.source());
-/** The formatting bar over the text on a computer (0396): shown, while the person has it so. */
-const formatBarOn = ref(frame.formatBar());
-const stopFrame = frame.onChange(() => {
-  showSource.value = frame.source();
-  formatBarOn.value = frame.formatBar();
-});
+const stopFrame = frame.onChange(() => (showSource.value = frame.source()));
 onBeforeUnmount(stopFrame);
-/** The bar over the text faded while you type (0525), as you keep it in the editor's settings. */
+/** The formatting bar over the text on a computer (0396), and it faded while you type (0525): as you keep them in the editor's settings. */
+const formatBarOn = ref(formatBarShown(props.ctx.you));
 const barFades = ref(formatBarFades(props.ctx.you));
-onBeforeUnmount(props.ctx.you.onChanged(() => (barFades.value = formatBarFades(props.ctx.you))));
+onBeforeUnmount(props.ctx.you.onChanged(() => {
+  formatBarOn.value = formatBarShown(props.ctx.you);
+  barFades.value = formatBarFades(props.ctx.you);
+}));
 
 const mount = useTemplateRef<HTMLDivElement>('mount');
 const sourceMount = useTemplateRef<HTMLDivElement>('sourceMount');

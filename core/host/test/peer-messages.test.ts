@@ -25,6 +25,7 @@ const kinds: [string, Record<string, unknown>, Record<string, unknown>][] = [
   ['work', { type: 'work', id: 'a1', run: { path: 'a.qmd' } }, { id: 'x'.repeat(65) }],
   ['worked', { type: 'worked', id: 'a1', ok: true, record: { id: 'r1' } }, { ok: 'yes' }],
   ['work-stop', { type: 'work-stop', path: 'a.qmd' }, { path: 3 }],
+  ['work-unwanted', { type: 'work-unwanted', id: 'a1' }, { id: 3 }],
   ['yours', { type: 'yours', id: 'a1', ask: { op: 'list' } }, { id: 7 }],
   ['yours-answer', { type: 'yours-answer', id: 'a1', ok: false, why: 'no' }, { ok: undefined }],
   ['bye', { type: 'bye', reason: 'another workspace' }, { reason: null }],

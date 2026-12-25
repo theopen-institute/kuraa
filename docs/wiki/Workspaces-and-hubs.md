@@ -78,7 +78,10 @@ days, then deleted); the dialog says so first where this device has work no othe
 **Delete this workspace…** (Settings › Workspace, under the other two) is there for a workspace no one else is in.
 It takes it off all your computers: this one at once, the others as they hear through your settings, and each moves
 its folder to the Trash (the Recycle Bin on Windows). A device with no Trash, such as an iPhone, keeps the folder for
-30 days in *Deleted workspaces*, beside its list of workspaces, then deletes it. Your personal backups of it are
+30 days in *Deleted workspaces*, beside its list of workspaces, then deletes it. It stays deleted, whatever a computer
+that was off at the time writes of it later. To have it back, take its folder out of the Trash and open it (**Open a
+folder…**), or join by a link to it: it is a workspace of yours again, offered to your other computers
+([1000](../decisions/1000-what-the-review-of-21-december-found.md) B10). Your personal backups of it are
 kept. A server that holds it is taken out first (People › the server › **Remove from workspace…**), so it deletes its
 own copy; until then, Delete says so and does nothing. **Leave this workspace…** chosen by its owner, alone in it,
 points to Delete (0545).

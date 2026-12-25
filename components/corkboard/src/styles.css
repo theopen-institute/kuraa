@@ -45,13 +45,16 @@
 .corkboard-card.corkboard-drop-after::after { right: -9px; }
 .corkboard-card-title { border: 0; background: none; padding: 0; text-align: left; font: inherit; font-weight: 600; cursor: pointer; color: var(--text); }
 .corkboard-card-title:hover { text-decoration: underline; }
-.corkboard-synopsis { flex: 1; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: var(--fs-13); line-height: 1.4; color: var(--text); cursor: text; white-space: pre-wrap; overflow: hidden; }
+/* Opened by a click anywhere on it but its synopsis and fields. */
+.corkboard-opens { cursor: pointer; }
+/* As tall as its words, the room under it the card's, to open it. */
+.corkboard-synopsis { flex: 0 1 auto; align-self: flex-start; max-width: 100%; border: 0; background: none; padding: 0; text-align: left; font: inherit; font-size: var(--fs-13); line-height: 1.4; color: var(--text); cursor: text; white-space: pre-wrap; overflow: hidden; }
 /* Its field: where the synopsis was, its text not moving (the field's padding and border taken back by its margin), the card no taller. */
 .corkboard-synopsis-edit {
   flex: 1; box-sizing: border-box; min-height: 0; margin: -3px -5px; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-4);
   background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-13); line-height: 1.4; resize: none;
 }
-.corkboard-card-foot { display: flex; gap: var(--sp-8); flex-wrap: wrap; align-items: baseline; font-size: var(--fs-11); color: var(--muted); }
+.corkboard-card-foot { margin-top: auto; display: flex; gap: var(--sp-8); flex-wrap: wrap; align-items: baseline; font-size: var(--fs-11); color: var(--muted); }
 .corkboard-label { color: var(--text); }
 .corkboard-words { margin-left: auto; font-variant-numeric: tabular-nums; }
 .corkboard-rows { font-size: var(--fs-13); }

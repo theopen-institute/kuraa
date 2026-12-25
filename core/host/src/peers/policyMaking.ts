@@ -70,13 +70,26 @@ export interface PolicyMakingContext {
 
 type Removal = Extract<PolicyOp, { t: 'revoke' | 'drop' }>;
 
-/** A removal's cutoff as a device makes it (0066, 0959: spaceCutoffs.ts, cutoffHere): the commits it has, and the spaces it leaves open. */
+/**
+ * A removal's cutoff as a device makes it (0066, 0959: spaceCutoffs.ts, cutoffHere): the commits it has, the spaces' tips
+ * apart (1000 A1), and the spaces it leaves open.
+ */
 export interface Cutoff {
   cutoff: string[];
+  inSpaces?: string[];
   open?: string[];
 }
 /** The cutoff this device makes for a removal of someone (a person; null, no one's: a server's key). */
 export type CutoffFor = (person: string | null) => Promise<Cutoff>;
+
+/** A cutoff's tips as an operation says them: each list sorted, each once. */
+const sortedTips = (c: Cutoff): Pick<Cutoff, 'cutoff' | 'inSpaces'> => {
+  const sorted = (list: string[]) => [...new Set(list)].sort();
+  return { cutoff: sorted(c.cutoff), ...(c.inSpaces ? { inSpaces: sorted(c.inSpaces) } : {}) };
+};
+
+/** A person's join asked for before this device's statement of whose key it signs with is on record here. */
+export const NOT_SAID_YET = 'This device has not said whose it is in this workspace yet: its join is made once it has';
 
 export class PolicyMaking {
   constructor(private readonly ctx: PolicyMakingContext) {}
@@ -85,7 +98,7 @@ export class PolicyMaking {
    * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads;
    * naming its maker's statement for the key (0918), where the workspace has one.
    */
-  async makePolicy(op: PolicyOp, key: KeyPair, o: { mustCount?: boolean; parents?: string[] } = {}): Promise<string> {
+  async makePolicy(op: PolicyOp, key: KeyPair, o: { mustCount?: boolean; parents?: string[]; named?: boolean } = {}): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const policy = op.t === 'genesis' ? null : await this.ctx.policy();
@@ -93,6 +106,9 @@ export class PolicyMaking {
     if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     const parents = o.parents ?? policy?.heads ?? [];
     const by = await this.statementFor(key.publicKey.toString('hex'));
+    // `named`: not made where it would name no one (a person's join, inviting.ts): settled before its maker's
+    // statement came, it was no one's for good (the audit of 24 December); naming it, it waits for it (0918).
+    if (o.named && !by) throw new Error(NOT_SAID_YET);
     const e = makeOp(ws.id, op, parents, key, by);
     const record = { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(by ? { person: by.person, n: by.n } : {}) };
     // `mustCount`: what a person asked for is tried first (0937), and not made where it would not count.
@@ -102,6 +118,14 @@ export class PolicyMaking {
     }
     await this.ctx.decide('policy', e.id, record);
     return e.id;
+  }
+
+  /** Make an operation only where it counts (1012): refused with `why`, and nothing left on record, where it would not. */
+  private async makeOr(op: PolicyOp, key: KeyPair, why: Error): Promise<void> {
+    const id = await this.makePolicy(op, key, { mustCount: true }).catch((e: unknown) => {
+      throw e instanceof NotCounted ? why : e;
+    });
+    if (!(await this.ctx.policy()).applied.includes(id)) throw why;
   }
 
   /**
@@ -136,22 +160,18 @@ export class PolicyMaking {
    * A change to the policy that only an admin may make (`group`'s, or the
    * workspace's): refused here first if this person may not, and checked after.
    */
-  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>, key: KeyPair): Promise<void> {
+  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>, key: KeyPair): Promise<void> {
     const policy = await this.ctx.policy();
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.founded) throw new Error(NO_POLICY);
-    // The owner's (0070): making, unmaking or taking out admins; the owner is never made a member or taken out.
-    if ((op.t === 'grant' || op.t === 'revoke') && op.group === WORKSPACE) {
-      if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error(OWNER_STAYS);
-      const admin = policy.groups.get(WORKSPACE)?.get(op.who) === 'admin';
-      if (((op.t === 'grant' && (op.role === 'admin' || admin)) || (op.t === 'revoke' && admin && op.who !== me)) && !policy.mayAssignAdmins(me)) {
-        throw new NotAllowed('Only the workspace’s owner makes, unmakes or takes out admins');
-      }
-    }
-    if (op.t === 'rule' || op.t === 'perm') {
-      if (!policy.isAdmin(me)) throw new NotAllowed('Only an admin can change who can change what');
-    } else if (!policy.isAdmin(me, op.group) && !(op.t === 'revoke' && op.who === me)) {
-      throw new NotAllowed(op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
+    // By the rules the log is judged by (Policy.refuses), said here before it is made: the owner is never made a member
+    // or taken out, admins are the owner's to make, unmake and take out (0070), the rest an admin's. Anything else it
+    // would be refused for is said as it is made (mustCount).
+    const why = me ? policy.refuses(op, me, key.publicKey.toString('hex')) : 'notIn';
+    if (why === 'theOwner') throw new Error(OWNER_STAYS);
+    if (why === 'ownersOnly') throw new NotAllowed('Only the workspace’s owner makes, unmakes or takes out admins');
+    if (why === 'notAdmin' || why === 'notIn') {
+      throw new NotAllowed(op.t === 'perm' ? 'Only an admin can change who can change what' : op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
     }
     const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key, { mustCount: true });
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
@@ -202,15 +222,15 @@ export class PolicyMaking {
     // A removal's (0959): of whom it takes out, a person (none for a server, whose signing counts for nothing anyway).
     const policy = await this.ctx.policy();
     const removed = was.t === 'revoke' ? (policy.servers.has(was.who) ? null : was.who) : was.t === 'drop' ? (who.personOf.get(was.key)?.key ?? null) : null;
-    const { cutoff, open }: Cutoff = was.t !== 'revoke' && was.t !== 'drop' ? { cutoff: [] } : Array.isArray(cutoffFor) ? { cutoff: cutoffFor } : await cutoffFor(removed);
+    const { open, ...tips }: Cutoff = was.t !== 'revoke' && was.t !== 'drop' ? { cutoff: [] } : Array.isArray(cutoffFor) ? { cutoff: cutoffFor } : await cutoffFor(removed);
     const opened = open?.length && (was.t === 'drop' || (was.t === 'revoke' && was.group === WORKSPACE)) ? { open } : {};
     // A server's join is its own to make (0099): no one makes it again for it.
     if (was.t === 'join' && was.role === 'server') throw new Error('A server’s joining is the server’s own: invite it again');
     if (was.t === 'genesis' || was.t === 'start' || was.t === 'admit') throw new Error('That change is not one to make again');
     // A removal made again carries a secret of its own (0916), never the one it lost with.
     const again: PolicyOp = was.t === 'join' ? { t: 'grant', group: was.group, who: by ?? '', role: was.role as Role }
-      : was.t === 'revoke' ? await this.withSecret({ t: 'revoke', group: was.group, who: was.who, cutoff: [...new Set(cutoff)].sort(), ...opened })
-        : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, cutoff: [...new Set(cutoff)].sort(), ...opened })
+      : was.t === 'revoke' ? await this.withSecret({ t: 'revoke', group: was.group, who: was.who, ...sortedTips(tips), ...opened })
+        : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, ...sortedTips(tips), ...opened })
           : was;
     if (again.t === 'grant' && !again.who) throw new Error('Whose that change was is not known here');
     const made = await this.makePolicy(again, key, { mustCount: true });
@@ -251,8 +271,7 @@ export class PolicyMaking {
     if (policy.sealed) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.isOwner(me)) throw new NotAllowed('Only the owner seals the workspace');
-    const id = await this.makePolicy({ t: 'sealed' }, key);
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be sealed');
+    await this.makeOr({ t: 'sealed' }, key, new Error('The workspace could not be sealed'));
   }
 
   /**
@@ -266,8 +285,7 @@ export class PolicyMaking {
     if (!policy.sealed) throw new Error('Only a sealed workspace carries its sealed work on refs of its own');
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.isOwner(me)) throw new NotAllowed('Only the owner switches the workspace to sealed refs');
-    const id = await this.makePolicy({ t: 'sealed-refs' }, key);
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be switched to sealed refs');
+    await this.makeOr({ t: 'sealed-refs' }, key, new Error('The workspace could not be switched to sealed refs'));
   }
 
   /**
@@ -282,8 +300,7 @@ export class PolicyMaking {
     if (policy.ownerReads === on) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.isOwner(me)) throw new NotAllowed('Only the owner says whether the owner reads everything');
-    const id = await this.makePolicy({ t: 'owner-reads', on }, key);
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The rule could not be changed');
+    await this.makeOr({ t: 'owner-reads', on }, key, new Error('The rule could not be changed'));
   }
 
   /**
@@ -297,8 +314,7 @@ export class PolicyMaking {
     if (policy.privateSealed === on) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.isOwner(me)) throw new NotAllowed('Only the owner says whether private files are sealed');
-    const id = await this.makePolicy({ t: 'private-sealed', on }, key);
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The setting could not be changed');
+    await this.makeOr({ t: 'private-sealed', on }, key, new Error('The setting could not be changed'));
   }
 
   /**
@@ -329,8 +345,7 @@ export class PolicyMaking {
   async makeSpace(id: string, audience: string[], key: KeyPair, nonce?: string): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const op: PolicyOp = { t: 'space', id, audience: [...new Set(audience)].sort(), ...(nonce ? { nonce } : {}) };
-    const made = await this.makePolicy(op, key);
-    if (!(await this.ctx.policy()).applied.includes(made)) throw new Error('That audience is not one you may make');
+    await this.makeOr(op, key, new Error('That audience is not one you may make'));
   }
 
   /**
@@ -364,7 +379,6 @@ export class PolicyMaking {
   async dropKey(target: string, cut: Cutoff | string[], key: KeyPair): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const c: Cutoff = Array.isArray(cut) ? { cutoff: cut } : cut;
-    const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, cutoff: [...new Set(c.cutoff)].sort(), ...(c.open?.length ? { open: c.open } : {}) }), key);
-    if (!(await this.ctx.policy()).applied.includes(made)) throw new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
+    await this.makeOr(await this.withSecret({ t: 'drop', key: target, ...sortedTips(c), ...(c.open?.length ? { open: c.open } : {}) }), key, new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.'));
   }
 }

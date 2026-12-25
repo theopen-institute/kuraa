@@ -82,7 +82,7 @@ export interface HostServed {
   askedOf(path: string): string[];
   treeEntries(paths: string[], branch: string): Promise<TreeEntry[]>;
   setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
-  notKept(path: string): Promise<{ commit: string; merge: string }[]>;
+  notKept(path: string): Promise<{ commit: string; merge: string | null }[]>;
   syncNow(): Promise<Synced>;
   /** Files deleted outside the app, many at once, held for the person (0821), and their answer. */
   heldDeletions(): string[];
@@ -656,6 +656,22 @@ const peerRoutes: Route[] = [
     // Whether it goes through a server of the workspace (0850): it names one that takes TCP, so the dialog offers it first.
     const throughServer = !!(await loadInvite()).decodeLink(link).hints?.tcp.length;
     return withStatus(201, { link, throughServer, ...(await peers.links()).at(-1)! });
+  }),
+
+  // The writer of the policy's order (1013) moved off this device, or taken up here again after that, as its owner asks on it.
+  served(PEERS.order, { gate: 'invites' }, async ({ host, body: read }) => {
+    const peers = await host.peersForInvites();
+    const { here } = await read(body({ here: z.boolean() }));
+    // Not done (the device still joining or copying, not the owner's, or not the one that confirms them): refused, so the page says so.
+    if (!(await peers.orderHere(here))) throw new HttpError(409, 'This device could not do that now. Try again once it has finished syncing.');
+    return { ok: true };
+  }),
+
+  // The log begun again by hand (1020): its owner's to do, on the device that confirms the changes.
+  served(PEERS.beginAgain, { gate: 'invites' }, async ({ host }) => {
+    const peers = await host.peersForInvites();
+    await allowed(() => peers.beginAgain());
+    return { ok: true as const };
   }),
 
   served(PEERS.revokeLink, { gate: 'invites' }, async ({ host, params }) => {

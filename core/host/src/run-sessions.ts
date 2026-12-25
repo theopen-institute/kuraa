@@ -42,6 +42,8 @@ interface Job {
   interrupted: boolean;
   /** Given to its session to run: only then is what it made the chunk's output (0136). */
   reached: boolean;
+  /** No longer wanted by the device it was run for (dropRun): cancelled however it ends, and what it made no chunk's output. */
+  dropped?: boolean;
 }
 
 const CANCELLED = Symbol('cancelled');
@@ -406,6 +408,7 @@ export class RunSessions {
     }
     record.ms = Date.now() - started;
     record.finishedAt = new Date().toISOString();
+    if (job.dropped) Object.assign(record, { state: 'cancelled', outputs: [] });
     this.active.delete(path);
     this.tellRun(path, record);
     // Only a run its session was given made the chunk's output (0136). One that never got that far (its session could
@@ -560,13 +563,32 @@ export class RunSessions {
     const active = this.active.get(path);
     const queued = this.queues.get(path)?.length ?? 0;
     this.o.log(`${path}: stop asked: ${active ? (active.reached ? 'a run its session has' : 'a run not yet at its session') : 'nothing running'}${queued ? `, ${queued} queued dropped` : ''}`);
-    for (const job of this.queues.get(path)?.splice(0) ?? []) {
-      job.record.state = 'cancelled';
-      job.record.finishedAt = new Date().toISOString();
-      this.tellRun(path, job.record);
-    }
+    for (const job of this.queues.get(path)?.splice(0) ?? []) this.cancelled(job);
     this.active.get(path)?.cancel();
     for (const s of this.sessionsOf(path)) s.session?.interrupt();
+  }
+
+  /** A run taken out of its queue: said to be cancelled. */
+  private cancelled({ record }: Job): void {
+    record.state = 'cancelled';
+    record.finishedAt = new Date().toISOString();
+    this.tellRun(record.path, record);
+  }
+
+  /**
+   * Stop one run of a document's, and none of the others: the device it was run for no longer wants it, and may have
+   * asked another (1000 A11). Waiting its turn, it is dropped; running, interrupted as Stop does. What it made is thrown
+   * away: the chunk keeps the output it had, here and on the other devices. Nothing, where it has ended.
+   */
+  dropRun(path: string, id: string): void {
+    const queue = this.queues.get(path) ?? [];
+    const at = queue.findIndex((j) => j.record.id === id);
+    if (at >= 0) return this.cancelled(queue.splice(at, 1)[0]!);
+    const active = this.active.get(path);
+    if (active?.record.id !== id) return;
+    active.dropped = true;
+    active.cancel();
+    if (active.reached) this.sessions.get(`${path}\0${active.engine.id}`)?.session?.interrupt();
   }
 
   /** Fresh sessions for a document: everything defined so far is gone. */

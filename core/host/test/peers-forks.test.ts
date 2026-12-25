@@ -590,7 +590,7 @@ describe('equal members, and forks', () => {
       const old = signingKeyFor(dirB).publicKey.toString('hex');
       const before = git(dirA, 'config', 'kuraa.secret');
       const node = a.host.peers!.node;
-      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.branchTips(), { secret: !o.retired });
+      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart(), { secret: !o.retired });
       await node.membersChanged();
       await until(async () => (await b.host.peers!.status()).removed, 20_000, 'the phone takes its removal');
       return { ada, a, b, dirA, dirB, phone, old, before };

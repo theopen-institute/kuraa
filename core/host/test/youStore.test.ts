@@ -10,9 +10,9 @@ import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { createPerson, personFile, readPerson, youOf, type Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { bootedAt } from '../src/processLock.js';
-import { readSignedSince } from '../src/settingsSigned.js';
+import { readSignedSince, signer } from '../src/settingsSigned.js';
 import { YouKeeper } from '../src/youStore.js';
-import { YOU_FILE } from '../src/you.js';
+import { changeServers, YOU_FILE } from '../src/you.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { Git } from '../src/git.js';
 
@@ -43,6 +43,8 @@ afterEach(async ({ task }) => {
   for (const d of ours) rmSync(d, { recursive: true, force: true });
 });
 
+/** What is sealed of each server's setting, by name. */
+const sealedServers = (s: Awaited<ReturnType<YouKeeper['servers']>>) => s && Object.fromEntries(Object.entries(s).map(([name, e]) => [name, e.sealed]));
 const temp = (prefix: string) => {
   const d = mkdtempSync(join(tmpdir(), prefix));
   dirs.push(d);
@@ -59,12 +61,12 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 20_000, what =
 }
 
 /** One of Ada's computers: its own signing key and store, her identity; `changed` told when her settings change there. */
-function computer(person: Person, name: string, changed?: () => void): YouKeeper {
+function computer(person: Person, name: string, changed?: () => void, o: { dir?: string; copyMs?: number } = {}): YouKeeper {
   const k = new YouKeeper({
     keys: new PersonKeys(personFile()),
-    dir: join(temp(`kuraa-you-${name}-`), 'you'),
+    dir: o.dir ?? join(temp(`kuraa-you-${name}-`), 'you'),
     peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, lan: false }),
-    types: standardTypes, timings: FAST,
+    types: standardTypes, timings: FAST, ...(o.copyMs ? { copyMs: o.copyMs } : {}),
     log: (m) => {
       logged.push(`${new Date().toISOString().slice(11, 23)} [${name}] ${m}`);
       if (process.env.PEER_LOG) console.log(`[${name}] ${m}`);
@@ -91,6 +93,26 @@ describe('your settings’ workspace (0205)', () => {
     const ws = await k.host!.host.peers!.node.identity.workspace();
     expect(ws?.secret).toBeTruthy();
     expect((await new Git(dir).run(['config', '--get', 'kuraa.youperson'])).stdout.trim()).toBe(ada.id);
+  });
+
+  it('carries what an older Kuraa kept in them as it opens (0754): the formatting bar hidden, the text editor’s setting now (1000 M5)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const k = computer(ada, 'one');
+    await k.start();
+    await k.change({ color: '#30A46C', features: { editor: { smartPunctuation: false } } });
+    const dir = k.host!.host.dir;
+    await k.close();
+    // As the older one left it, committed.
+    const file = join(dir, YOU_FILE);
+    writeFileSync(file, JSON.stringify({ ...(JSON.parse(readFileSync(file, 'utf8')) as object), formatBar: { value: false, at: 5000 } }));
+    const git = new Git(dir);
+    await git.run(['-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-qam', 'As before 0.37']);
+    const again = new YouKeeper((k as unknown as { o: ConstructorParameters<typeof YouKeeper>[0] }).o);
+    keepers.push(again);
+    await again.start();
+    await until(async () => (await again.read())?.features?.editor?.formatBar === false, 20_000, 'the formatting bar to be carried');
+    expect(await again.read()).toEqual({ color: '#30a46c', features: { editor: { smartPunctuation: false, formatBar: false } } });
+    await until(async () => (await git.run(['log', '-1', '--format=%s'])).stdout.includes('Keep the formatting bar'), 20_000, 'it to be committed');
   });
 
   it('never writes over a file of your settings it cannot read: the change refused, the file as it was (0809)', async () => {
@@ -250,8 +272,116 @@ describe('your settings’ workspace (0205)', () => {
     await desktop.close();
     await joining;
     expect(Date.now() - began).toBeLessThan(20_000);
-    // What it had, as it was: put back.
-    expect(readFileSync(join((desktop as unknown as { o: { dir: string } }).o.dir, 'settings.json'), 'utf8')).toContain('Ada');
+    // What it had, as it was: put aside, and named with where yours come from, to be taken when it next opens (1018).
+    const dir = (desktop as unknown as { o: { dir: string } }).o.dir;
+    const taking = JSON.parse(readFileSync(`${dir}.taking.json`, 'utf8')) as { aside: string; source: { workspace: { id: string } } };
+    expect(taking.source.workspace.id).toBe(src.workspace.id);
+    expect(readFileSync(join(taking.aside, 'settings.json'), 'utf8')).toContain('Ada');
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  it('founds no store of its own where your other computer is not reached: yours taken when it next opens, what was here filled in (1018)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptopDir = join(temp('kuraa-you-laptop-'), 'you');
+    const laptop = computer(ada, 'laptop', undefined, { dir: laptopDir });
+    await laptop.start();
+    await laptop.change({ color: '#30a46c', name: 'Ada' });
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
+    // The laptop's lid closed as its words are accepted: the desktop looks for it, and gives up.
+    await laptop.close();
+    const desktopDir = join(temp('kuraa-you-desktop-'), 'you');
+    const desktop = computer(ada, 'desktop', undefined, { dir: desktopDir, copyMs: 2_000 });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    await desktop.join(src);
+    // No store here now, least of all a new one of its own, which yours would never meet: still on their way.
+    expect(desktop.host).toBeNull();
+    expect(desktop.arriving).toBe(true);
+    expect(existsSync(desktopDir)).toBe(false);
+    // Opened again, as the app does now and then: still none founded, and not tried again at once (the pause
+    // doubles with each try that failed).
+    await desktop.open();
+    expect((desktop as unknown as { joining: unknown }).joining).toBeNull();
+    expect(desktop.host).toBeNull();
+    expect(desktop.arriving).toBe(true);
+    await desktop.close();
+
+    // The laptop back, and the desktop started again: yours taken, from what was kept on the disk.
+    const laptopAgain = computer(ada, 'laptop', undefined, { dir: laptopDir });
+    await laptopAgain.start();
+    expect((await laptopAgain.source())?.from.key).toBe(src.from.key);
+    const desktopAgain = computer(ada, 'desktop', undefined, { dir: desktopDir });
+    await desktopAgain.start();
+    await until(async () => (await desktopAgain.read())?.name === 'Ada', 60_000, 'the desktop to take the laptop’s settings');
+    expect((await desktopAgain.host!.host.peers!.node.identity.workspace())?.id).toBe(src.workspace.id);
+    await until(async () => (await desktopAgain.read())?.editorsOff?.[0] === 'text', 20_000, 'what the desktop had filled in');
+    await until(() => !existsSync(`${desktopDir}.taking.json`), 20_000, 'nothing awaited any longer');
+    expect(desktopAgain.arriving).toBe(false);
+  });
+
+  // The review of 24 December: with the device that vouched gone, your others, holding the same store, were never
+  // asked, and this one kept no settings and refused every change for good.
+  it('takes your store from another device that holds it, where the one that vouched is gone (1018)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    await laptop.change({ color: '#30a46c', name: 'Ada' });
+    const tablet = computer(ada, 'tablet');
+    await tablet.start();
+    await tablet.join(youOf(JSON.parse(JSON.stringify(await laptop.source())))!);
+    await until(async () => (await tablet.read())?.color === '#30a46c', 30_000, 'the tablet to take the store');
+    await until(async () => ((await laptop.source())?.workspace.records as { by: string }[]).some((r) => r.by === tablet.peers()?.node.myKey), 30_000, 'the laptop to hold the tablet’s records');
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
+    await laptop.close();
+    const desktop = computer(ada, 'desktop', undefined, { copyMs: 20_000 });
+    await desktop.start();
+    await desktop.join(src);
+    expect(desktop.arriving).toBe(false);
+    expect((await desktop.read())?.color).toBe('#30a46c');
+  });
+
+  it('goes on with the store that was here, where you ask it to wait no longer for one that does not come (1018)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
+    await laptop.close();
+    const desktop = computer(ada, 'desktop', undefined, { copyMs: 2_000 });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    expect(desktop.stalled).toBe(false);
+    await desktop.join(src);
+    expect(desktop.host).toBeNull();
+    expect(desktop.stalled).toBe(true);
+    await expect(desktop.change({ name: 'Ada' })).rejects.toThrow();
+    await desktop.startHere();
+    expect(desktop.arriving).toBe(false);
+    expect((await desktop.read())?.editorsOff).toEqual(['text']);
+    await desktop.change({ name: 'Ada' });
+    expect((await desktop.read())?.name).toBe('Ada');
+  });
+
+  // Found by the review of 1018 (24 December): a note left by a try that failed, and a store opened here since, which
+  // the next try removed as if it were a copy cut short.
+  it('puts a store opened here aside, never removes it, where a note of a store still to be taken was left (1018)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
+    await laptop.close();
+    const desktopDir = join(temp('kuraa-you-desktop-'), 'you');
+    const desktop = computer(ada, 'desktop', undefined, { dir: desktopDir });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    await desktop.close();
+    writeFileSync(`${desktopDir}.taking.json`, JSON.stringify({ person: ada.id, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } }, aside: null }));
+    const again = computer(ada, 'desktop', undefined, { dir: desktopDir, copyMs: 2_000 });
+    await again.start();
+    await until(() => !(again as unknown as { joining: unknown }).joining && !existsSync(desktopDir), 30_000, 'the try to give up');
+    const aside = (JSON.parse(readFileSync(`${desktopDir}.taking.json`, 'utf8')) as { aside: string | null }).aside;
+    expect(aside).toMatch(/\.replaced-\d+$/);
+    expect(existsSync(join(aside!, '.git')) || existsSync(join(aside!, 'HEAD'))).toBe(true);
+    await again.close();
   });
 
   it('keeps your themes with their fonts, and takes them to your other computer (0471, step 5)', async () => {
@@ -368,6 +498,34 @@ describe('your settings’ workspace (0205)', () => {
     expect(r.status).toBe(404);
   });
 
+  it('keeps your servers as a computer of yours that paired them is removed: signed again by this one (1000 R5)', async () => {
+    const folder = temp('kuraa-you-person-');
+    const ada = await createPerson('Ada', join(folder, 'person.json'));
+    const [mine, old] = [crypto.keyPair(), crypto.keyPair()];
+    const hexOf = (p: { publicKey: Buffer }) => p.publicKey.toString('hex');
+    const cut = new Set<string>();
+    const k = new YouKeeper({
+      keys: new PersonKeys(personFile()), dir: join(temp('kuraa-you-signed-'), 'you'),
+      peers: () => ({ person: ada, signing: mine, bootstrap: testnet.bootstrap as never, lan: false }),
+      types: standardTypes, timings: FAST, log: (m) => logged.push(m),
+      said: { signing: async () => mine, mine: async () => new Set([hexOf(mine), hexOf(old)].filter((x) => !cut.has(x))), cut: async () => cut, person: join(folder, 'person.json') },
+    });
+    keepers.push(k);
+    await k.start();
+    await k.change({ name: 'Ada' });
+    const file = join(k.host!.host.dir, 'settings.json');
+    // As the old computer's comes: a server paired there, and a workspace handed to it.
+    const names = ['ab'.repeat(32), `${'ab'.repeat(32)}/500/handed/${'01'.repeat(16)}`];
+    writeFileSync(file, changeServers(readFileSync(file, 'utf8'), Object.fromEntries(names.map((n) => [n, `sealed-${n.length}`])), Date.now(), signer(old)));
+    await k.signAgain();
+    cut.add(hexOf(old));
+    expect(Object.keys((await k.servers())!).sort()).toEqual([...names].sort());
+    await k.signAgain();
+    const kept = JSON.parse(readFileSync(file, 'utf8')) as Record<string, { value: { by: string } }>;
+    expect(names.map((n) => kept[`server:${n}`]!.value.by)).toEqual([hexOf(mine), hexOf(mine)]);
+    expect(Object.keys((await k.servers())!).sort()).toEqual([...names].sort());
+  });
+
   // 0661: what is sealed in it, signed by the computer that wrote it; what a server device writes there not taken.
   it('signs what it seals, signs again what was sealed before, and takes nothing a server device writes after (0661)', async () => {
     const folder = temp('kuraa-you-person-');
@@ -403,7 +561,7 @@ describe('your settings’ workspace (0205)', () => {
     await k.changeSealed({ sealed: { 'online/old': 'sealed-old', 'online/now': 'sealed-now' } });
     await k.changeServers({ ['ab'.repeat(32)]: 'sealed-server' });
     expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old', 'online/now': 'sealed-now' });
-    expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
+    expect(sealedServers(await k.servers())).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
     // Your settings themselves (0673): signed by this computer as it changes them.
     expect(await k.change({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' })).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
     expect(JSON.parse(readFileSync(file, 'utf8')).name).toMatchObject({ value: 'Ada', by: mine.publicKey.toString('hex') });
@@ -421,13 +579,13 @@ describe('your settings’ workspace (0205)', () => {
     write('name', 'Mallory', later);
     write('color', null, later);
     expect(await k.sealed()).toMatchObject({ sealed: { 'online/old': 'sealed-old', 'online/now': 'sealed-now' }, out: [] });
-    expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
+    expect(sealedServers(await k.servers())).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
     // Your servers changed as they are now (1000 R5): given them as judged (the server device's removal not taken), and
     // what it gives written in the same turn, signed by this computer.
-    let given: Record<string, string> | null = null;
+    let given: Awaited<ReturnType<typeof k.servers>> = null;
     await k.changeServersBy((now) => ((given = now), { ['cd'.repeat(32)]: 'sealed-other' }));
-    expect(given).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
-    expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server', ['cd'.repeat(32)]: 'sealed-other' });
+    expect(sealedServers(given)).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
+    expect(sealedServers(await k.servers())).toEqual({ ['ab'.repeat(32)]: 'sealed-server', ['cd'.repeat(32)]: 'sealed-other' });
     expect(JSON.parse(readFileSync(file, 'utf8'))[`server:${'cd'.repeat(32)}`].value).toMatchObject({ sealed: 'sealed-other', by: mine.publicKey.toString('hex') });
     expect(await k.read()).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
     // A server device's new entries, unsigned, dated before the time, under names not yet used (0673): neither taken, nor signed

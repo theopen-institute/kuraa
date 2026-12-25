@@ -67,6 +67,7 @@ function show(line: HealthLine) {
         <button v-if="l.where" type="button" class="link" :data-testid="`health-${l.where}`" @click="show(l)">{{ l.where === 'server' ? S.servers.add : S.health.see }}</button>
         <button v-if="l.redo" type="button" :disabled="busy" :title="l.redoWords ? undefined : S.rules.redoTitle" :data-testid="`redo:${l.redo}`" @click="redo(l.redo)">{{ l.redoWords ?? S.rules.redo }}</button>
         <button v-if="l.dismiss" type="button" class="link" :disabled="busy" :title="S.rules.dismissTitle" :data-testid="`dismiss:${l.dismiss}`" @click="dismiss(l.dismiss)">{{ S.rules.dismiss }}</button>
+        <span v-if="l.detail" class="pref-hint health-detail" data-testid="health-detail">{{ l.detail }}</span>
       </li>
     </ul>
     <ErrorBanner v-if="error" :error="error" inline />
@@ -89,5 +90,7 @@ function show(line: HealthLine) {
 .health-line::before { content: ''; position: absolute; left: 0; top: 0.45em; width: 0.6em; height: 0.6em; border-radius: 50%; }
 .health-line.failing::before { background: var(--warn); }
 .health-line.delayed::before { background: var(--text-yellow); }
+/* Where a change that had no effect fell, and what made it so (1013): a line of its own under it. */
+.health-detail { flex-basis: 100%; }
 .health-from { margin: 0; padding-left: var(--sp-12); display: grid; gap: var(--sp-4); }
 </style>

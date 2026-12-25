@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-322 not decided and 485 left for later, in 387 records.
+330 not decided and 496 left for later, in 392 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,12 +16,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 99
+- [Sync, history and backups](#sync-history-and-backups): 118
+- [Identity, keys and permissions](#identity-keys-and-permissions): 115
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60
-- [How Kuraa is made](#how-kuraa-is-made): 34
+- [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
 
@@ -1815,6 +1815,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A button on the light's lines where the warning has one (Update Kuraa, Your servers), as Health has.
 
+### [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md) A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails
+
+*Later* ([Later](1018-a-cut-keys-chain-read-and-no-second-settings-store.md#later)):
+
+- Each try copies from the one device that vouched (or the server a recovery found).
+- A try looks for two minutes of every three while none is open.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2192,13 +2199,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
 
-### [1003](1003-an-identity-retired-into-another.md) An identity retired into another
-
-*Not decided* ([Not decided](1003-an-identity-retired-into-another.md#not-decided)):
-
-- Retiring from some workspaces only: As decided, it is all or none: an identity half retired is two identities again.
-- Retiring into an identity on no device of yours (someone else's): the four words would let it.
-
 ### [1004](1004-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
 
 *Later* ([Later](1004-a-device-listed-once-and-told-it-was-removed.md#later)):
@@ -2212,6 +2212,55 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device removed as lost or stolen (0916) joins again as a new copy: work it had not sent stays in the copy before, and is not brought over.
 - Work refused for another reason, in a file never taken in, is still said nowhere in the app.
+
+### [1010](1010-an-identity-retired-without-a-new-rule.md) An identity retired without a new rule
+
+*Not decided* ([Not decided](1010-an-identity-retired-without-a-new-rule.md#not-decided)):
+
+- Whether an admin's place should pass in two parts: as a member at once, by themselves, with the owner asked for the admin's role alone.
+- Whether the old identity should say of itself that it is retired, as a note that decides nothing, so that someone who invites it by mistake is told who to invite instead.
+
+### [1012](1012-the-policy-reviewed-settled-work-judged-once.md) The policy reviewed: mends, and settled work judged once
+
+*Not decided* ([Not decided](1012-the-policy-reviewed-settled-work-judged-once.md#not-decided)):
+
+- Whether 2 is built before 0.37, whose protocol is raised anyway, or 0.37 goes out without it.
+- Whether a server may settle while the owner is away (0903, Later): it would choose the order, and nothing else.
+
+### [1013](1013-one-log-read-from-the-top.md) One log, read from the top
+
+*Not decided* ([Not decided](1013-one-log-read-from-the-top.md#not-decided)):
+
+- Whether the owner may make a server of theirs the writer (always on: what is not placed would last seconds).
+- Whether an appointment made with the recovery key outranks one made without, which would keep a recovery over a thief who signs the owner's devices out, for one more rule.
+- The kinds left in step 5, each the owner's.
+- Whether the app offers, as a key is revoked, to undo what it did since
+
+*Later* ([Later](1013-one-log-read-from-the-top.md#later)):
+
+- Health saying when what a device had read as settled is settled no more (the seventh audit): the sign that another branch was read over the one it knew, which would also show the two-key case left above.
+- A member whose own change was refused is told (the audit of 23 December): Health shows refusals to the owner and the admins alone.
+- Changes made without knowing of each other, in the order of their makers' dates: where no other rule orders them (they go by ID now): closer to what people expect, and a wrong clock would reach only what is not placed.
+- A test that opens a data folder really written by 0.36 (the audit of 23 December): there is none; records made by 0.36.4's code are read (`histories-0.36.4`).
+- The limits on records as they arrive, and the chain reader's "could this key ever be an owner's", made simpler: they are each device's own, and need no change of protocol.
+
+### [1020](1020-the-log-begun-again-in-place.md) The log begun again in place: tidied by the owner's device, and no one's share of it counted
+
+*Not decided* ([Not decided](1020-the-log-begun-again-in-place.md#not-decided)):
+
+- Whether the logs kept beside (`logs-before/`) are ever pruned while the device stays in the workspace (they go as it lets go of it).
+- Two beginnings apart, and one of them begun again before the two meet: the lesser of two is followed only by a device pinned to one of the two, so a device already under a third that goes on from the greater does not…
+
+*Later* ([Later](1020-the-log-begun-again-in-place.md#later)):
+
+- The limits on the records of who people are (peopleQuota.ts), looked at as the shares were: which are met by use over years.
+- A device's own changes not kept, made again by itself: where they still may be.
+
+### [1021](1021-the-writer-is-the-device-its-owner-says.md) The writer is the device its owner says
+
+*Not decided* ([Not decided](1021-the-writer-is-the-device-its-owner-says.md#not-decided)):
+
+- Whether a server of the owner's may be chosen as the writer (1013's open item, as before).
 
 ## Hosts, hubs and servers
 
@@ -2924,11 +2973,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1000-what-the-review-of-21-december-found.md#not-decided)):
 
-- How a workspace deleted everywhere stays deleted (B10).
 - When a server's entry in your settings is split into a key for each field (R5's rest).
 
 *Later* ([Later](1000-what-the-review-of-21-december-found.md#later)):
 
+- A removal made on a device still waiting for the workspace's history names no commits, so nothing of the removed person's counts by it (A1): made to wait, or refused there, without stopping someone from leaving such…
+- A first copy refused for want of a commit that says whether a removed person's work still counts (A1) stays refused if that commit never comes; it could be taken as its sender holds it.
 - What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`, `sealing.ts`, `boxKey.ts` and most of `core/signer`; the transports (relay, TCP, LAN, tunnels,…
 - History synced by tips alone (0227's): the tracking refs of every remote said as haves, which mends two devices that each synced through a server and never with each other.
 - No check of a page's version against its host's: a browser tab kept open across a server's update.

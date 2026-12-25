@@ -34,13 +34,16 @@ export type PolicyOp =
    * it, its owner the state's, from which every device judges what follows by one set of rules (0712). A device pins
    * it (`kuraa.genesis`), and every invite link names it: nothing else counts.
    */
-  | { t: 'genesis'; state: GenesisState }
+  /** `secret` (1020): where it goes on from another (`state.after`), the workspace's secret as it is, sealed to every device in. */
+  | { t: 'genesis'; state: GenesisState; secret?: SealedSecret }
   | { t: 'grant'; group: string; who: string; role: Role }
   /**
    * `secret` (0916): the workspace's secret made anew, where the revoke takes someone out of the workspace. `open`
    * (0959): the spaces its cutoff leaves to their readers to say, those the person reads of which the remover held nothing.
+   * `inSpaces` (1000 A1, since protocol 34): the tips of the spaces the remover held, together, which is whose not said;
+   * `cutoff` is then of the workspace's own branches alone. Without it, as made before, `cutoff` is both in one list.
    */
-  | { t: 'revoke'; group: string; who: string; cutoff?: string[]; secret?: SealedSecret; open?: string[] }
+  | { t: 'revoke'; group: string; who: string; cutoff?: string[]; inSpaces?: string[]; secret?: SealedSecret; open?: string[] }
   | {
       t: 'join'; group: string; role: JoinRole; link: string; once: boolean; granter: string; grant: string;
       /** The link's expiry and maker (0071: signed in the grant). */
@@ -54,7 +57,6 @@ export type PolicyOp =
       /** What a server joined by it reads (0121): everything, as 0110 has it (the only reading there is yet). */
       reads?: 'all';
     }
-  | { t: 'rule'; path: string; by: string[] }
   /** `nonce` (0121): the space's ID is its maker's (spaceIdFor), so no one else makes it again. */
   | { t: 'space'; id: string; audience: string[]; nonce?: string }
   | { t: 'perm'; path: string; write?: string[]; read?: string[]; space?: string }
@@ -66,7 +68,8 @@ export type PolicyOp =
    * before, until 0.37).
    */
   | { t: 'owner'; who: string; n?: number; link?: string; personKey?: string; given?: string }
-  | { t: 'drop'; key: string; cutoff?: string[]; secret?: SealedSecret; open?: string[] }
+  /** `cutoff`, `inSpaces`, `secret`, `open`: as a revoke's. */
+  | { t: 'drop'; key: string; cutoff?: string[]; inSpaces?: string[]; secret?: SealedSecret; open?: string[] }
   /**
    * A space's cutoff, said by one of its readers (0959) for a removal (`of`, a `revoke` or `drop`) that left it open: the
    * tips of the space as the reader's device held them as it took the removal in. Several count together.
@@ -103,7 +106,7 @@ export type PolicyOp =
    */
   | { t: 'private-sealed'; on: boolean };
 
-// TRANSITION(0915, until 0.36): the two operations a workspace from before began with, read as the one genesis.
+// TRANSITION(0915, until 0.39): the two operations a workspace from before began with, read as the one genesis.
 /**
  * The forms a workspace from before was signed in (0712): a genesis naming its first admin, its owner, and after it a
  * fresh start from that genesis saying the policy as it stood, which every device pinned. Still read, as the records
@@ -138,7 +141,7 @@ export interface GenesisState {
   publications: Publication[];
   /** Publications' IDs unpublished, gone for good (0268). */
   unpublished: string[];
-  /** TRANSITION(0915, until 0.36): the base a start from before named its order to go on in (0504, gone with 0903); read, never made. */
+  /** TRANSITION(0915, until 0.39): the base a start from before named its order to go on in (0504, gone with 0903); read, never made. */
   base?: string;
   /**
    * Sealed (0073, *Decided* 15): `true`, sealed as it was founded; `false`, founded unsealed by its owner's choice (0914),
@@ -155,6 +158,37 @@ export interface GenesisState {
   sealedRefs?: true;
   /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
   privateSealed?: true;
+  /**
+   * The log begun again (1020): the genesis this one goes on from, in the same workspace. With it, what else a policy
+   * is judged from that outlives its links, as the log of before had left it (judging.ts, stateOf; none where empty).
+   */
+  after?: string;
+  /** Of the keys dropped, the tips of the spaces their dropper held (1000 A1). */
+  droppedIn?: [string, string[]][];
+  /** The removals from the workspace that counted, in their order: whom, by which operation, what it said still counts. */
+  removals?: { who: string; id: string; cutoff?: string[]; inSpaces?: string[] }[];
+  /** The drops of keys that counted, in their order. */
+  drops?: { key: string; id: string }[];
+  /** The removals that left spaces to their readers (0959), and what the readers have said of each. */
+  opens?: [string, string[]][];
+  spaceCuts?: [string, [string, string[]][]][];
+  /** How many handovers have counted (0979). */
+  handed?: number;
+  /** Keys that have been a server's and are none now. */
+  wasServer?: string[];
+  /**
+   * The entries of who is who (changes of identities, claims on keys, revocations of keys) in the order the log of
+   * before had settled them, by their keys in the log (log.ts, logKey): read as placed, before the chain's places, as
+   * of several claims on one key the first in the log stands (0939).
+   */
+  who?: string[];
+  /**
+   * Where in the log of before its state stood so (1020): the checkpoint after which, or the genesis whose own state it
+   * is (the one it goes on from, with no checkpoint yet): the end of the chain its maker held. A device that holds that works the state out itself, and
+   * follows only where it is the state said (Identity.checked): the writer's word orders the log, and is taken for
+   * the policy only by a device that cannot check.
+   */
+  at?: string;
 }
 
 /**
@@ -186,6 +220,17 @@ export function stateText(s: GenesisState): string {
     ...(s.ownerReads ? { ownerReads: true } : {}),
     ...(s.sealedRefs ? { sealedRefs: true } : {}),
     ...(s.privateSealed ? { privateSealed: true } : {}),
+    // A log begun again (1020): said only where there is any, so a genesis of before is signed as it was.
+    ...(s.after ? { after: s.after } : {}),
+    ...(s.droppedIn?.length ? { droppedIn: s.droppedIn } : {}),
+    ...(s.removals?.length ? { removals: s.removals.map((r) => ({ who: r.who, id: r.id, ...(r.cutoff ? { cutoff: r.cutoff } : {}), ...(r.inSpaces ? { inSpaces: r.inSpaces } : {}) })) } : {}),
+    ...(s.drops?.length ? { drops: s.drops.map((d) => ({ key: d.key, id: d.id })) } : {}),
+    ...(s.opens?.length ? { opens: s.opens } : {}),
+    ...(s.spaceCuts?.length ? { spaceCuts: s.spaceCuts } : {}),
+    ...(s.handed ? { handed: s.handed } : {}),
+    ...(s.wasServer?.length ? { wasServer: s.wasServer } : {}),
+    ...(s.who?.length ? { who: s.who } : {}),
+    ...(s.at ? { at: s.at } : {}),
   });
 }
 
@@ -202,7 +247,7 @@ export interface PolicyEntry {
    * The statement by which the signer is its person's (0918): the person's identity ID, and the number of their statement
    * for the key as a device (0713), both signed in the operation; judged by that statement or a later of theirs for the
    * key, as a later one replaces it in the store. One naming none (from before 0918, or by a key stated
-   * no number) is its key's person's as the whole order says (who.ts, policyInOrder).
+   * no number) is its key's person's as the log says before it (log.ts, policyByLog).
    */
   person?: string;
   n?: number;
@@ -222,7 +267,7 @@ export interface SignedEntry extends Omit<PolicyEntry, 'op'> {
 /**
  * The operation judging reads (0915): as signed, but for the forms from before (OldOp), read as the one genesis: a
  * start as a genesis with its state and no parents (its ID its own, so what names it still does), a genesis of the old
- * form as one whose state is its owner alone. TRANSITION(0915, until 0.36): the conversion.
+ * form as one whose state is its owner alone. TRANSITION(0915, until 0.39): the conversion.
  */
 export function readEntry(e: SignedEntry): PolicyEntry {
   const op = e.op;
@@ -241,18 +286,20 @@ export const sealedSecretText = (s: SealedSecret | undefined): string[] => (s ? 
 /** The spaces a removal's cutoff leaves open, in a signed text (0959): `o:` and the list; nothing where it leaves none, as before. */
 const openText = (spaces: string[] | undefined): string[] => (spaces?.length ? [`o:${signedList(spaces)}`] : []);
 
+/** The spaces' tips of a removal's cutoff, in a signed text (1000 A1): `c:` and the list, said even where it holds none; nothing in one from before. */
+const inSpacesText = (tips: string[] | undefined): string[] => (tips ? [`c:${signedList(tips)}`] : []);
+
 function encodeOp(op: SignedOp): string {
   switch (op.t) {
-    // TRANSITION(0915, until 0.36): a genesis of the old form, by its admins.
-    case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state)) : signedText('genesis', signedList(op.admins), '');
+    // TRANSITION(0915, until 0.39): a genesis of the old form, by its admins.
+    case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state), ...sealedSecretText(op.secret)) : signedText('genesis', signedList(op.admins), '');
     case 'grant': return signedText('grant', op.group, op.who, op.role);
-    case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...sealedSecretText(op.secret), ...openText(op.open));
+    case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
-    case 'rule': return signedText('rule', op.path, signedList(op.by));
     case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
     case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
     case 'owner': return signedText('owner', op.who, ...(op.given !== undefined ? [`n:${op.n}`, ...(op.link ? [`l:${op.link}`] : []), `k:${op.personKey}`, `g:${op.given}`] : []));
-    case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...sealedSecretText(op.secret), ...openText(op.open));
+    case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'cutoff': return signedText('cutoff', op.of, op.space, signedList(op.heads));
     case 'unlink': return signedText('unlink', op.link, op.group);
     case 'admit': return signedText('admit', op.link, op.key);
@@ -262,7 +309,7 @@ function encodeOp(op: SignedOp): string {
     case 'owner-reads': return signedText('owner-reads', op.on ? 'on' : 'off');
     case 'sealed-refs': return signedText('sealed-refs');
     case 'private-sealed': return signedText('private-sealed', op.on ? 'on' : 'off');
-    // TRANSITION(0915, until 0.36): a start from before.
+    // TRANSITION(0915, until 0.39): a start from before.
     case 'start': return signedText('start', op.from, stateText(op.state));
   }
 }
@@ -346,6 +393,9 @@ const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 const spaceId = z.string().regex(/^[0-9a-f]{32}$/);
 const publicationId = z.string().regex(/^[0-9a-f]{32}$/);
 const cutoff = sortedUnique(commit).optional();
+/** The spaces' tips apart (1000 A1): only beside a cutoff, which is then the workspace's own alone. */
+const inSpaces = sortedUnique(commit).optional();
+const spacesBesideCutoff = (o: { cutoff?: string[]; inSpaces?: string[] }) => o.inSpaces === undefined || o.cutoff !== undefined;
 const who = z.string().regex(whoTest);
 /** The most devices a removal seals the secret to (0916): a workspace's devices, with room. */
 export const MOST_SEALED_TO = 5000;
@@ -381,6 +431,16 @@ const genesisState = z.object({
   ownerReads: z.literal(true).optional(),
   sealedRefs: z.literal(true).optional(),
   privateSealed: z.literal(true).optional(),
+  after: hexKey.optional(),
+  droppedIn: z.array(z.tuple([hexKey, heads])).refine(firstsAscending).optional(),
+  removals: z.array(z.object({ who, id: hexKey, cutoff: heads.optional(), inSpaces: heads.optional() })).optional(),
+  drops: z.array(z.object({ key: hexKey, id: hexKey })).optional(),
+  opens: z.array(z.tuple([hexKey, sortedUnique(spaceId)])).refine(firstsAscending).optional(),
+  spaceCuts: z.array(z.tuple([hexKey, z.array(z.tuple([spaceId, heads])).refine(firstsAscending)])).refine(firstsAscending).optional(),
+  handed: z.int().positive().optional(),
+  wasServer: sortedUnique(hexKey).optional(),
+  who: z.array(z.string().regex(/^[ces]:[0-9a-f:]{64,400}$/)).max(100_000).refine((list) => new Set(list).size === list.length).optional(),
+  at: hexKey.optional(),
 })
   .refine((s) => !s.ownerReads || s.sealed === true)
   .refine((s) => !s.sealedRefs || s.sealed === true)
@@ -389,9 +449,9 @@ const genesisState = z.object({
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState) }),
+  z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState), secret: z.lazy(() => sealedSecret).optional() }).refine((op) => !op.state.after || !!op.state.at).refine((op) => !op.secret || !!op.state.after),
   z.object({ t: z.literal('grant'), group, who, role }),
-  z.object({ t: z.literal('revoke'), group, who, cutoff, secret: sealedSecret.optional(), open }),
+  z.object({ t: z.literal('revoke'), group, who, cutoff, inSpaces, secret: sealedSecret.optional(), open }).refine(spacesBesideCutoff),
   z.object({
     t: z.literal('join'), group, role: z.enum(['admin', 'member', 'server']), link: linkId, once: z.boolean(), granter: hexKey, grant: signature,
     expires: z.int().nonnegative(), issuer: hexKey, linkKey: hexKey.optional(), linkProof: signature.optional(), reads: z.literal('all').optional(),
@@ -400,12 +460,11 @@ export const policyOp = z.discriminatedUnion('t', [
     .refine((o) => (o.linkKey === undefined) === (o.linkProof === undefined))
     .refine((o) => o.role !== 'server' || o.group === WORKSPACE)
     .refine((o) => o.reads === undefined || o.role === 'server'),
-  z.object({ t: z.literal('rule'), path: z.string().refine(isRulePath), by: writers() }),
   z.object({ t: z.literal('space'), id: spaceId, audience: writers({ min: 1 }), nonce: spaceId.optional() }),
   z.object({ t: z.literal('owner'), who: hexKey, n: z.int().positive().optional(), link: linkId.optional(), personKey: identityKey.optional(), given: signature.optional() })
     // The identity's word (0979): its key, signature and number together, or none (made before); a link only with them.
     .refine((o) => (o.n === undefined) === (o.personKey === undefined) && (o.n === undefined) === (o.given === undefined) && (o.link === undefined || o.n !== undefined)),
-  z.object({ t: z.literal('drop'), key: hexKey, cutoff, secret: sealedSecret.optional(), open }),
+  z.object({ t: z.literal('drop'), key: hexKey, cutoff, inSpaces, secret: sealedSecret.optional(), open }).refine(spacesBesideCutoff),
   z.object({ t: z.literal('cutoff'), of: hexKey, space: spaceId, heads: sortedUnique(commit, { min: 1 }) }),
   z.object({ t: z.literal('unlink'), link: linkId, group }),
   z.object({ t: z.literal('admit'), link: linkId, key: hexKey }),
@@ -425,7 +484,7 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('private-sealed'), on: z.boolean() }),
 ]);
 
-// TRANSITION(0915, until 0.36): the forms from before (OldOp), as records hold them signed.
+// TRANSITION(0915, until 0.39): the forms from before (OldOp), as records hold them signed.
 const oldOp = z.union([
   z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
   z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => genesisState) }),
@@ -433,6 +492,8 @@ const oldOp = z.union([
 
 /** An operation as a record holds it (0163), checked for shape (not for who may make it): today's, or a form from before. */
 export const signedOp = z.union([policyOp, oldOp]);
+/** Whether a state is one a genesis may carry: its shape, each list sorted and said once. */
+export const genesisStateHolds = (state: unknown): boolean => genesisState.safeParse(state).success;
 
 /** An operation from elsewhere, checked for shape (not for who may make it); null if it is not one. */
 export const readOp = (v: unknown): SignedOp | null => parsed(signedOp, v);

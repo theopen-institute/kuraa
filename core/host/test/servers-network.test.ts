@@ -194,8 +194,8 @@ describe('a server in a workspace (0099)', () => {
     expect(own.servers).toMatchObject([{ key: sk, you: true }]);
     expect((await s.host.peers!.access('notes.md')).canWrite).toBe(false);
     // Its device never leads a room, nor are its edits taken in one: it may change no document.
-    expect(a.host.peers!.node.mayWrite(s.host.peers!.node.myKey, 'notes.md')).toBe(false);
-    expect(a.host.peers!.node.mayWrite(a.host.peers!.node.myKey, 'notes.md')).toBe(true);
+    expect(a.host.peers!.node.mayWrite(s.host.peers!.node.myKey, 'notes.md', null)).toBe(false);
+    expect(a.host.peers!.node.mayWrite(a.host.peers!.node.myKey, 'notes.md', null)).toBe(true);
     // No identity was made for it.
     expect((await s.host.peers!.status()).device.person).toBeNull();
   });
@@ -387,6 +387,8 @@ describe('a server in a workspace (0099)', () => {
     expect((await a.host.peers!.people()).privateSealed).toBeUndefined();
     expect((await a.host.peers!.permissions('plan.md')).sealed).toBeUndefined();
     expect((await seal(a)).status).toBe(200);
+    // (Bo's file counted once her device has it said that it is private, which may be after Cy's and the server's.)
+    await until(async () => (await a.host.peers!.people()).privateSealed?.files === 1, 20_000, 'the plan known as private on the owner’s device');
     expect((await a.host.peers!.people()).privateSealed).toEqual({ on: true, files: 1 });
     expect((await a.host.peers!.permissions('plan.md')).sealed).toBe(true);
     expect((await a.host.peers!.permissions('notes.md')).sealed).toBeUndefined();

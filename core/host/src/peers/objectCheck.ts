@@ -34,6 +34,19 @@ const isDotgitmodules = (name: string) => isSpelledAs(name, '.gitmodules', /^(gi
 const MODE = /^[0-7]{5,7}$/;
 
 /**
+ * Whether a mode says a folder, a link or a submodule as git writes one, or a file. Git reads a mode by its number, so
+ * `0040000` or `40755` is a folder to it, and `0120000` a link; here each is known by how git writes it (a folder's with
+ * the zero before it that old programs wrote, 0136), and one written otherwise would be taken for a file: what is in the
+ * folder never looked at, the link let past the gate. Git writes none.
+ */
+function plainMode(mode: string): boolean {
+  const type = parseInt(mode, 8) & 0o170000;
+  if (type === 0o040000) return mode === '40000' || mode === '040000';
+  if (type === 0o120000) return mode === '120000';
+  return type !== 0o160000 || mode === '160000';
+}
+
+/**
  * An entry of a tree as stored. `bytes`: its name's own, where they are not UTF-8 (a name in an older encoding, from a
  * history made elsewhere), whose `name` is then only how it reads (U+FFFD for what is not): written back as they were
  * (1000 A16), never as the name reads.
@@ -58,9 +71,16 @@ export function readTree(data: Buffer, idBytes = 20): StoredEntry[] | string {
   return out;
 }
 
-/** The order git keeps a tree's entries in: by name's bytes, a folder's as if it ended in a slash. */
+const isFolder = (e: StoredEntry) => e.mode === '40000' || e.mode === '040000';
+
+/**
+ * The order git keeps a tree's entries in: by the name's bytes, a folder's as if it ended in a slash. Its own bytes, for
+ * a name that is not UTF-8 (1000 A16): as it reads (U+FFFD, `ef bf bd`), it could come elsewhere among the others, and a
+ * tree git wrote was taken for one out of order.
+ */
 function sortKey(e: StoredEntry): Buffer {
-  return Buffer.from(e.mode === '40000' || e.mode === '040000' ? `${e.name}/` : e.name, 'utf8');
+  const name = e.bytes ?? Buffer.from(e.name, 'utf8');
+  return isFolder(e) ? Buffer.concat([name, Buffer.from('/')]) : name;
 }
 
 /**
@@ -74,6 +94,9 @@ export function treeProblem(data: Buffer, idBytes = 20): string | null {
   const entries = readTree(data, idBytes);
   if (typeof entries === 'string') return entries;
   let before: StoredEntry | null = null;
+  // Where a name is not UTF-8, two may read the same though git tells them apart: refused as one there twice, wherever
+  // they stand, as the rules, the rooms and the pages know a file by its path as it reads, and would see one of the two.
+  const read = entries.some((e) => e.bytes) ? new Set<string>() : null;
   for (const e of entries) {
     if (!e.name) return 'a tree with an entry without a name';
     if (e.name.includes('/')) return `a tree with an entry named with a slash (${shown(e.name)})`;
@@ -83,11 +106,15 @@ export function treeProblem(data: Buffer, idBytes = 20): string | null {
     // a backslash for a folder's separator, and a new line would split a log line.
     if (unnameable(e.name)) return `a tree with an entry named with a backslash or a control character (${shown(e.name)})`;
     if (!MODE.test(e.mode)) return `a tree with an entry whose mode is not a number (${shown(e.name)})`;
+    if (!plainMode(e.mode)) return `a tree with an entry whose mode is not as git writes it (${shown(e.name)})`;
     if (isDotgitmodules(e.name) && e.mode === '120000') return 'a .gitmodules that is a link';
     if (before) {
       if (before.name === e.name) return `a tree with ${shown(e.name)} twice`;
       if (Buffer.compare(sortKey(before), sortKey(e)) > 0) return 'a tree whose entries are out of order';
     }
+    const reads = isFolder(e) ? `${e.name}/` : e.name;
+    if (read?.has(reads)) return `a tree with ${shown(e.name)} twice`;
+    read?.add(reads);
     before = e;
   }
   return null;

@@ -3,9 +3,6 @@
 // the records' one order), opened here with this device's X-Wing key and put into git config, handed to a device in that
 // could not open it, and checked as a welcome hands it to a device joining. Part of Identity (identity.ts), which it
 // reaches through SecretContext.
-//
-// Before 0916 the secret was a record of its own (`secret`, in the clear, withheld from removed devices), with a mark
-// (`rekey`) the order placed (0517). TRANSITION(0916, until 0.36): those kinds are read and kept, never counted.
 import { randomBytes } from '../base/crypto.js';
 import { openSealedTo, sealToKey } from '../boxKey.js';
 import type { SigningKey } from '../signer.js';
@@ -14,15 +11,12 @@ import { secretHashOf, type InviteLink } from './invite.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import type { SealedSecret } from './policyOps.js';
 import { pinIn, type SettledRecords } from './policyOrder.js';
-import { readRecord, type MemberRecord, type RecordKind } from './records.js';
+import { readRecord, type MemberRecord } from './records.js';
 import { lockboxFor } from './spaceKeys.js';
 import { identitiesOf, personOfKey, revocationsCounting, type DevicesInOut, type Who } from './who.js';
 
 /** What the secret is sealed for (0802, OpenedFor): the signer opens it for the host. */
 export const SECRET_PURPOSE = 'kuraa-workspace-secret' as const;
-
-/** TRANSITION(0916, until 0.36): the kinds that carried the secret and its mark before, read still (records.ts). */
-export const SECRET_KINDS = new Set<RecordKind>(['secret', 'rekey']);
 
 /** What the secret's life reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface SecretContext {
@@ -61,6 +55,8 @@ export function currentSecret(order: readonly MemberRecord[], workspace: string,
     if (r.kind === 'policy') {
       const op = r.op;
       if (op && ((op.t === 'revoke' && op.group === WORKSPACE) || op.t === 'drop') && op.secret && policy.counted.has(r.subject)) return { record: r, sealed: op.secret };
+      // The genesis the log began again with (1020) says the secret as it was then: what came before it says none.
+      if (op?.t === 'genesis' && 'secret' in op && op.secret && policy.geneses.includes(r.subject)) return { record: r, sealed: op.secret };
     } else if (r.kind === 'revoke-key' && r.secret && devicesIn.has(r.by) && carries(r)) return { record: r, sealed: r.secret };
   }
   return null;
@@ -103,9 +99,24 @@ export class WorkspaceSecret {
    */
   async sealed(outgoing: ReadonlySet<string>): Promise<SealedSecret | null> {
     if (!outgoing.size) return null;
+    const secret = randomBytes(32).toString('hex');
+    const sealed = await this.sealedTo(secret, outgoing);
+    this.drawn = secret;
+    return sealed;
+  }
+
+  /**
+   * The workspace's secret as it is, sealed to every device in (1020): what a genesis that goes on from another
+   * carries, so that a device that had missed the removal that made it reads on. Null where this device has none.
+   */
+  async sealedNow(): Promise<SealedSecret | null> {
+    const secret = (await this.ctx.workspace())?.secret;
+    return secret ? this.sealedTo(secret, new Set()) : null;
+  }
+
+  private async sealedTo(secret: string, outgoing: ReadonlySet<string>): Promise<SealedSecret> {
     const records = await this.ctx.records();
     const [devices, who] = await Promise.all([this.ctx.devices(records), this.ctx.who(records)]);
-    const secret = randomBytes(32).toString('hex');
     const to = new Map<string, string>();
     let unnamed = 0;
     for (const device of devices.in.keys()) {
@@ -119,8 +130,7 @@ export class WorkspaceSecret {
       const id = lockboxFor(xwing);
       if (!to.has(id)) to.set(id, sealToKey(xwing, Buffer.from(secret, 'hex'), SECRET_PURPOSE));
     }
-    if (unnamed) this.ctx.log(`peers: the workspace's secret made anew is sealed to no X-Wing key for ${unnamed} device(s) that named none: handed to each as it connects`);
-    this.drawn = secret;
+    if (unnamed) this.ctx.log(`peers: the workspace's secret is sealed to no X-Wing key for ${unnamed} device(s) that named none: handed to each as it connects`);
     return { hash: secretHashOf(secret), to: [...to].sort(([a], [b]) => (a < b ? -1 : 1)) };
   }
 

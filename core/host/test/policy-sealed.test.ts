@@ -7,29 +7,33 @@ import { firstState, makeOp, spaceIdFor, type PolicyEntry, type PolicyOp } from 
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
 import { foundedState, genesisStateOf } from '../src/peers/founding.js';
 import { minProtocolFor, PROTOCOL, protocolsMeet, SEALED_PROTOCOL } from '../src/peers/link.js';
-import { evaluate } from './policyOf.js';
+import { evaluate, handoverOp } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 
 function history() {
-  const people: { key: Key; id: string }[] = [];
+  const people: { key: Key; id: string; identity: Key }[] = [];
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
-  const now = () => evaluate(entries, { workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  // Each person's identity's own key: what a handover is signed with (0979).
+  const identityKey = (who: string, k: string) => { const p = people.find((x) => x.id === who); return !!p && hex(p.identity) === k; };
+  const now = () => evaluate(entries, { workspace: WS, pin: entries[0]?.id ?? null, personOf, identityKey });
   const add = (op: PolicyOp, key: Key) => {
     const e = makeOp(WS, op, op.t === 'genesis' ? [] : now().heads, key);
     entries.push(e);
     return e;
   };
   const person = () => {
-    const p = { key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex') };
+    const p = { key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex'), identity: crypto.keyPair() };
     people.push(p);
     return p;
   };
   const O = person();
   add({ t: 'genesis', state: firstState(O.id) }, O.key);
+  /** A handover by its giver's identity's own act (0979), made with their signing key. */
+  const handover = (by: { key: Key; identity: Key }, to: { id: string }) => handoverOp(WS, entries[0]!.id, by.identity, hex(by.key), to.id);
   /** A space of its maker's (a nonce of its own): its ID. */
   const space = (by: { key: Key; id: string }, audience: string[]) => {
     const nonce = crypto.randomBytes(16).toString('hex');
@@ -40,7 +44,7 @@ function history() {
   const say = (id: string, audience: string[], by: { key: Key }) => add({ t: 'space', id, audience: [...audience].sort() }, by.key);
   /** The clash of the op added last, found by its id: clashes are listed by the id of the op that lost (judging.ts), not in the order they came. */
   const lastClash = () => now().clashes.find((c) => c.lost === entries.at(-1)!.id);
-  return { now, add, person, space, say, entries, personOf, O, lastClash };
+  return { now, add, person, space, say, entries, personOf, O, lastClash, handover };
 }
 
 /** Three people besides the owner: Ann an admin, Bo and Cy members. */
@@ -58,7 +62,7 @@ describe('the sealed marker (0073, Decided 15)', () => {
     expect(h.now().sealed).toBe(false);
     h.add({ t: 'sealed' }, A.key);
     expect(h.now().sealed).toBe(false);
-    expect(h.lastClash()).toMatchObject({ why: 'refused', refused: 'ownersOnly' });
+    expect(h.lastClash()).toMatchObject({ refused: 'ownersOnly' });
     h.add({ t: 'sealed' }, h.O.key);
     expect(h.now().sealed).toBe(true);
   });
@@ -184,12 +188,12 @@ describe('readers only (0073, step 5)', () => {
   it('the owner as an audience (`owner`) is refused before the marker, and holds whoever is the owner after it', () => {
     const { h, A, B } = workspace();
     h.space(B, [B.id, 'owner']);
-    expect(h.lastClash()).toMatchObject({ why: 'refused', refused: 'other' });
+    expect(h.lastClash()).toMatchObject({ refused: 'other' });
     h.add({ t: 'sealed' }, h.O.key);
     const s = h.space(B, [B.id, 'owner']);
     expect([...h.now().audienceReaders(s)].sort()).toEqual([B.id, h.O.id].sort());
     // The role handed on: the new owner reads it, the one before no longer.
-    h.add({ t: 'owner', who: A.id }, h.O.key);
+    h.add(h.handover(h.O, A), h.O.key);
     expect([...h.now().audienceReaders(s)].sort()).toEqual([A.id, B.id].sort());
   });
 

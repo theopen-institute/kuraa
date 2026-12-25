@@ -56,8 +56,6 @@ const TABLE = {
   /** The features for you switched on or off (0417 §10), and set otherwise for a workspace (0657). */
   personFeatures: json('kuraa:features-person', switchesOf),
   personFeaturesIn: json('kuraa:features-person-in', exceptionsOf),
-  /** The formatting bar over the text, on a computer (0396): shown unless you hid it. */
-  formatBar: onUnless('kuraa:format-bar', 'shown', 'hidden'),
   /** Your name put in the files you export (0458): yes unless you said not. */
   nameInFiles: onUnless('kuraa:name-in-files', 'on', 'off'),
   /** The workspaces as you arranged them (0463), and those hidden from the menu (0880). */

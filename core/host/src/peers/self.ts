@@ -18,6 +18,7 @@ import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedH
 import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
+import type { TipsApart } from './tips.js';
 import { signHex, type SigningKey } from '../signer.js';
 
 /** A move of the identity from the key this device holds, which it never made (0702, M6): not followed. */
@@ -39,8 +40,8 @@ export interface SelfContext {
   revokedFile(): string | undefined;
   /** Whose device this is: their keys, beside their identity's file (NodeOptions.keys). */
   keys(): PersonKeys;
-  /** The commits this device's branches and spaces are at (tips.ts). */
-  branchTips(): Promise<string[]>;
+  /** The commits this device's branches and spaces are at, apart (tips.ts). */
+  tipsApart(): Promise<TipsApart>;
   /** Whether this device holds the workspace yet: not while it joins or copies it (NodeOptions.joining, copying). */
   holdsWorkspace(): boolean;
   /** A workspace made here founded unsealed (NodeOptions.unsealed: its owner's choice, 0914, or a test's). */
@@ -289,8 +290,8 @@ export class Self {
       // A browser signed out (0454): its present key revoked by its own word, kept by the server device, said here.
       const own = (await revokedKeys(revoked)).filter((r) => r.by === r.key);
       if (own.length && holds) {
-        const heads = await this.ctx.branchTips();
-        for (const r of own) await this.ctx.identity.revokeKey(vouched.id, r.key, r.key, r.proof, heads);
+        const had = await this.ctx.tipsApart();
+        for (const r of own) await this.ctx.identity.revokeKey(vouched.id, r.key, r.key, r.proof, had);
       }
     }
     // An identity recovered on another computer since it was copied here (0066): its key here no
@@ -321,13 +322,13 @@ export class Self {
       if (xwing) await this.ctx.identity.xwingNamed(xwing);
       if (backupXwing) await this.ctx.identity.backupXwingNamed(backupXwing);
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
-      const heads = holds ? await this.ctx.branchTips() : [];
+      const had = holds ? await this.ctx.tipsApart() : [];
       // Revocations kept before identities had logs were signed by the identity's first key.
-      for (const r of holds ? await revokedKeys(revoked) : []) await this.ctx.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads, { lost: r.lost === true });
+      for (const r of holds ? await revokedKeys(revoked) : []) await this.ctx.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, had, { lost: r.lost === true });
       // Keys no longer theirs since their identity was recovered: revoked here too, for their cutoff. Only with the key in
       // hand: where the key store keeps it (0578), in the recovery itself, never read for this alone.
       for (const k of inHand && holds ? await this.ctx.identity.droppedKeys(person.id) : []) {
-        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, signHex('identity', inHand!, revokeKeyMessage(k)), heads);
+        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, signHex('identity', inHand!, revokeKeyMessage(k)), had);
       }
     }
     this.saidFor = said;

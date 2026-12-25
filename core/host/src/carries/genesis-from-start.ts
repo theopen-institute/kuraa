@@ -1,4 +1,4 @@
-// TRANSITION(0915, until 0.36): the pin moved from a workspace's old genesis to the fresh start its devices followed, which is its genesis now.
+// TRANSITION(0915, until 0.39): the pin moved from a workspace's old genesis to the fresh start its devices followed, which is its genesis now.
 //
 // Until 0915 a workspace began with a genesis naming its owner and, after it, a fresh start (0712) saying its whole
 // policy, which every device followed by a rule of its own copy (0746: the owner's, by the genesis's word, going on
@@ -134,7 +134,7 @@ export default carry({
   id: 'genesis-from-start',
   record: '0915',
   version: '0.34.0',
-  until: '0.36',
+  until: '0.39',
   scope: 'workspace',
   what: 'pinned to the fresh start its devices followed, which is its genesis now, not the old genesis before it',
   ...pinToStart,

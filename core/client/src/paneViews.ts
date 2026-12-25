@@ -39,6 +39,7 @@ export interface PaneViewsOptions {
   shownAt: ShownFiles['shownAt'];
   shownMountOf: ShownFiles['shownMountOf'];
   docs: DocumentTabs;
+  sourceIn: (group: string) => boolean;
   readOnlyIn: ReturnType<typeof usePaneAccess>['readOnlyIn'];
   accessOf: ReturnType<typeof usePaneAccess>['accessOf'];
   view: Versions['view'];
@@ -58,7 +59,7 @@ export function usePaneViews(o: PaneViewsOptions) {
   const state = useShellState();
   const { layout, api, workspace } = state;
   const { tabOf, paneOf, placeKeyOf } = state.panes;
-  const { groupIds, typeAt, mismatchAt, shownAt, shownMountOf, docs, readOnlyIn, accessOf, view, restoreVersion, fh, fileAt, nameOf, liveTitles, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
+  const { groupIds, typeAt, mismatchAt, shownAt, shownMountOf, docs, sourceIn, readOnlyIn, accessOf, view, restoreVersion, fh, fileAt, nameOf, liveTitles, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
   /** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
   function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
     const { commit } = seen;
@@ -142,6 +143,7 @@ export function usePaneViews(o: PaneViewsOptions) {
         };
       })(),
       pane,
+      source: sourceIn(id),
       active: id === layout.value.active,
       known: !!fileAt(p),
       mismatch: mismatchAt(p),

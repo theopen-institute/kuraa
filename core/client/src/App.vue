@@ -147,15 +147,15 @@ const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaul
 /** Your settings as this browser keeps them, each a row of one table (1000 S8, yourSettings.ts); changed, sent with `you`. */
 const yours = makeYourSettings({ settings, changed: (some) => you.change(some) });
 const { editorsOff, editingIn, personFeatures, personFeaturesIn } = yours.value;
-// The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
-// turned off, and a file's type by them (formats.ts).
-const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
+// The formats: the app's own and components' (0196, step 7), those the host has on, which open as source for
+// this person, and a file's type by them (formats.ts).
+const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, opensAsSource, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
   fileAt: (p) => fileAt(p),
   isDraft: (p) => drafts.value.has(p),
-  // The open workspace, as your exceptions to formatting as you type name it (0662).
+  // The open workspace, as your exceptions to how documents open name it (0662).
   workspaceKey: () => openWorkspaceKey(),
   yours,
   // The contributions to a format's own points (0906), as the feature host gathers them: asked once it is there.
@@ -229,15 +229,16 @@ const historyKey = ref(0);
 // The rooms are made further down (they need the panes' paths), and given to the window's shared state as they are
 // (`rooms`): until then a pane has no standing, and the panes' status is read again once they are there.
 const roomsGiven = shallowRef<Rooms>();
-const { layout, lookups: paneLookups, paneOf, tabOf, pathOf, path, status, viewing, showSource } = usePanes({
+const { layout, lookups: paneLookups, tabOf, pathOf, path, status, viewing, sourceIn, showSource } = usePanes({
   standing: (group) => roomsGiven.value?.standing(group) ?? null,
+  opensAsSource: (p) => ((t) => !!t && opensAsSource(t.id))(typeAt(p)),
 });
 // Each pane's document, drawn by the surface that opens it (0423 §3, 0434 §5: `shell.document-surface`; Kuraa's own
 // editor a component's contribution, 0423 step 4), given its tab's frame and giving the shell back the document once it
 // is open; what the core asks of a document before it is open, held for it (documentTabs.ts).
 const docs = useDocumentTabs({
   layout,
-  paneOf,
+  sourceIn,
   formatBar: () => formatBar.shown.value,
   known: () => fh.known.value,
   isDraft: (p) => drafts.value.has(p),
@@ -774,29 +775,26 @@ const header = computed(() => {
   return t?.header?.block && activeView.value ? { type: t, version: docVersion.value, hidden: fh.ownHeaderFields() } : null;
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
-const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
+const helpEditors = computed(() => ({ ...allEditors.value, ...fh.help.value }));
 /**
- * Formatting as you type, your default for each format, switched in Settings › Editor (1009; kept with your settings).
- * A format switched there is that everywhere (0662): its exceptions, for a workspace or this device, given up.
+ * How a format's documents open, as formatted text (`on`) or in the Source view (1019): your default, chosen in
+ * Settings › Editor (1009; kept with your settings). One chosen there is that everywhere (0662): its exceptions, for a
+ * workspace or this device, given up.
  */
-function setEditorsOff(ids: string[]) {
-  const changed = [...new Set([...ids, ...editorsOff.value])].filter((id) => ids.includes(id) !== editorsOff.value.includes(id));
+function setEditing(id: string, on: boolean) {
   const was = editingIn.value;
-  let exceptions = was;
-  for (const id of changed) exceptions = withoutExceptions(exceptions, id);
-  if (changed.some((id) => id in editingHere.value)) {
-    const here = { ...editingHere.value };
-    for (const id of changed) delete here[id];
-    setEditingHere(here);
-  }
-  yours.set({ editorsOff: ids, ...(exceptions !== was ? { editingIn: exceptions } : {}) });
+  const exceptions = withoutExceptions(was, id);
+  setEditingOnDevice(id, null);
+  const others = editorsOff.value.filter((x) => x !== id);
+  yours.set({ editorsOff: on ? others : [...others, id], ...(exceptions !== was ? { editingIn: exceptions } : {}) });
 }
-/** Formatting as you type for a format set otherwise for one workspace (0662), or (null) as your default there. */
+/** How a format's documents open, set otherwise for one workspace (0662), or (null) as your default there. */
 function setEditingInWorkspace(workspace: string, id: string, on: boolean | null) {
   yours.set({ editingIn: withException(editingIn.value, workspace, id, on) });
 }
-/** Formatting as you type for a format set otherwise on this device (0662), or (null) as elsewhere: this device's alone. */
+/** How a format's documents open, set otherwise on this device (0662), or (null) as elsewhere: this device's alone. */
 function setEditingOnDevice(id: string, on: boolean | null) {
+  if (on === null && !(id in editingHere.value)) return;
   const next = { ...editingHere.value };
   if (on === null) delete next[id];
   else next[id] = on;
@@ -1262,8 +1260,8 @@ useBrowserTrail({
   switchTo: (id) => void switchWorkspace(id),
   stillThere,
 });
-/** A format's commands as its editor module lists them (1000 M3): none where that module is off where you are. */
-const formatMenu = (typeId: string | undefined) => (typeId ? (editorFor(typeId)?.menu ?? []) : []);
+/** A format's commands as its editor module lists them (1000 M3). */
+const formatMenu = (typeId: string | undefined) => (typeId ? (allEditors.value[typeId]?.menu ?? []) : []);
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { core, commandList } = useAppCommands({
   activeTab: () => tabOf(layout.value.active),
@@ -1333,6 +1331,7 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   shownAt,
   shownMountOf,
   docs,
+  sourceIn,
   readOnlyIn,
   accessOf,
   view,
@@ -1859,7 +1858,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :turn-feature="fh.turn"
       @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"
       @saved="hostSettingsSaved"
-      @editors-off="setEditorsOff"
+      @editing="setEditing"
       @rename-workspace="renameWorkspace"
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @delete-workspace="chosen && deleteWorkspace(chosen)"

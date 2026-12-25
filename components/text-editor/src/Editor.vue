@@ -32,7 +32,7 @@ import { replacedWords } from './replacedWords.js';
 import { centreOn, matchShown, showMatch } from './matchShown.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { cursorAtTextStart, cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
-import type { SourceEditor } from './SourceEditor.js';
+import type { SourceEditor, SourcePlace } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
 import { collectChunks } from './chunks.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
@@ -138,6 +138,8 @@ function previewFocus(on: boolean) {
 }
 /** Goes up with every transaction in the preview: what is on in the bar, asked again. */
 const previewTick = ref(0);
+/** The preview is shown: not where the document opens in the Source view (1019), unless it was typed in already, as that is made in the room from it. */
+const previewShown = computed(() => loading.value && !error.value && preview.value !== null && (!showSource.value || previewTick.value > 0));
 /** How typing goes for this person in the preview, as in the live editor (smart punctuation). */
 const previewTyping = () => ({ smartPunctuation: smartPunctuationOn(props.ctx.you) });
 function previewDrawn(v: EditorView, pctx: EditorContext) {
@@ -183,6 +185,10 @@ const docVersion = ref(0);
 /** Goes up with every transaction: the find bar and the outline follow the document by it. */
 const tick = ref(0);
 let source: SourceEditor | null = null;
+/** What is to be shown in the Source view once it is there (a match, a range, the start of its text). */
+let toShowInSource: ((s: SourceEditor) => void) | null = null;
+/** How the document was opened, until the Source view is there: its first opening in this tab, where the person was in it, and what had the focus. */
+let sourceOpening: { first: boolean; place: Place | null; was: Element | null } | null = null;
 /** What features do in this document (0082), with each one's state in the room (null where the room keeps none for it). */
 let featureEditors: RoomFeatureEditor[] = [];
 /** Goes up when a feature asks to be drawn again, or its state in the room changes. */
@@ -227,8 +233,8 @@ let room: Room | null = null;
 /** What the file is called, in messages: its name. */
 const name = computed(() => frame.path.slice(frame.path.lastIndexOf('/') + 1));
 
-// What its format does in it (`kuraa.formats`): its editor module, none where this person turned it off, asked again as
-// one is turned on or off, or a format's page half comes; and the languages formats give, for highlighting.
+// What its format does in it (`kuraa.formats`): its editor module, asked again as a format's page half comes; and the
+// languages formats give, for highlighting.
 const formats = props.ctx.service(KURAA_FORMATS);
 /** The contributions to its format's own points, as the page gathers them (0906: the callout kinds components add), handed on to it. */
 const formatContributions: EditorContext['contributions'] = (point) => formats.contributions?.(point) ?? [];
@@ -444,16 +450,18 @@ function reportConflicts(doc: EditorView['state']['doc'], now = false) {
 /**
  * Where the person was in a document that is opened again under them (the workspace's features
  * changed, one was seeded, the room was replaced): the selection, as its places in the document,
- * whether the text or the title had the focus, and how far it was scrolled. The document is
+ * whether the text, the title or the Source view had the focus, and how far it was scrolled. The document is
  * the same one, so they are put back once it is shown again (0136: it opened at the top, with
  * no cursor, and what was typed next went nowhere).
  */
 export interface Place {
   selection: unknown;
-  focus: 'text' | 'title' | null;
+  focus: 'text' | 'title' | 'source' | null;
   /** The caret in the title, as characters from its start. */
   title: [number, number] | null;
   scroll: number;
+  /** Where they were in the Source view, while that is shown. */
+  source: SourcePlace | null;
 }
 const titleOf = () => mount.value?.querySelector<HTMLElement>('.editor-title[contenteditable="true"]') ?? null;
 function placeNow(): Place | null {
@@ -476,12 +484,13 @@ function placeNow(): Place | null {
     const [a, h] = [upTo(s?.anchorNode ?? null, s?.anchorOffset ?? 0), upTo(s?.focusNode ?? null, s?.focusOffset ?? 0)];
     if (a !== null && h !== null) caret = [a, h];
   } else if (active && v.dom.contains(active)) focus = 'text';
-  return { selection: v.state.selection.toJSON(), focus, title: caret, scroll: scroller.value?.scrollTop ?? 0 };
+  else if (source?.focused) focus = 'source';
+  // In the Source view: as it is, or as it is to be put once it is there.
+  const inSource = showSource.value ? (source?.place() ?? sourceOpening?.place?.source ?? null) : null;
+  return { selection: v.state.selection.toJSON(), focus, title: caret, scroll: scroller.value?.scrollTop ?? 0, source: inSource };
 }
-function restorePlace(v: EditorView, place: Place) {
-  try {
-    v.dispatch(v.state.tr.setSelection(Selection.fromJSON(v.state.doc, place.selection)));
-  } catch { /* the document is shorter now, or the place is no longer one: the selection it opened with */ }
+/** Whether the focus may go back into the document shown again, and whether it was shown by a click on its tab. */
+function focusBack(): { free: boolean; tabClicked: boolean } {
   // The focus goes back only if nothing else has taken it meanwhile (a dialog, a panel's field).
   const active = document.activeElement;
   // Shown by a click on its tab, it has the focus, where it was (as in other editors with tabs): the tab took the focus
@@ -493,6 +502,13 @@ function restorePlace(v: EditorView, place: Place) {
   const tabClicked = !!active && active.getAttribute('role') === 'tab' && active.hasAttribute('data-pointed')
     && !!mount.value && groupOf(active) !== null && groupOf(active) === groupOf(mount.value);
   const free = !props.ctx.window.modalOpen() && (!active || active === document.body || tabClicked || !!mount.value?.contains(active));
+  return { free, tabClicked };
+}
+function restorePlace(v: EditorView, place: Place) {
+  try {
+    v.dispatch(v.state.tr.setSelection(Selection.fromJSON(v.state.doc, place.selection)));
+  } catch { /* the document is shorter now, or the place is no longer one: the selection it opened with */ }
+  const { free, tabClicked } = focusBack();
   const focus = place.focus ?? (tabClicked ? 'text' : null);
   if (free && focus === 'title') {
     const title = titleOf();
@@ -515,7 +531,7 @@ function restorePlace(v: EditorView, place: Place) {
         window.getSelection()?.setBaseAndExtent(a[0], a[1], h[0], h[1]);
       }
     } else v.focus();
-  } else if (free && focus === 'text') v.focus();
+  } else if (free && focus) v.focus();
   if (scroller.value) scroller.value.scrollTop = place.scroll;
   // Again once the formatting bar over the text is back (0396): drawn as the editor is, a moment after this, it makes
   // the text's box shorter and its top lower; set before it, a place near the end was clamped short of where it was.
@@ -535,7 +551,7 @@ let revealAsked = false;
  * focus as it began to open (the file list's row clicked, the field searched in), which it takes from.
  */
 function mayTakeFocus(was: Element | null): boolean {
-  if (props.embedded || !frame.active() || readOnly.value || showSource.value || props.ctx.window.modalOpen()) return false;
+  if (props.embedded || !frame.active() || readOnly.value || props.ctx.window.modalOpen()) return false;
   const active = document.activeElement;
   if (!active || active === document.body || active === was || mount.value?.contains(active)) return true;
   return !(active instanceof HTMLElement && (active.isContentEditable || active.matches('input, textarea, select')));
@@ -556,6 +572,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   const first = !openedOnce;
   openedOnce = true;
   const focusAsOpening = document.activeElement;
+  sourceOpening = { first, place, was: focusAsOpening };
   let pmView: EditorView | null = null;
   let disposeFiles = () => {};
   let disposeFeatures = () => {};
@@ -813,6 +830,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Opened again under the person, else where they were when it was last shown (a tab: 0178), once.
     const back = typingAt ? null : (place ?? firstPlace);
     firstPlace = null;
+    if (sourceOpening) sourceOpening.place = back;
     if (back) restorePlace(pmView, back);
     // Typing in the preview: on in the live editor, where the person was, the page as they had it scrolled.
     if (typingAt) {
@@ -830,10 +848,10 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     frame.opened(openDocument);
     // First opened with nothing of the kind, and no place to go back to: the cursor at the end of its text, the page
     // shown from its top all the same (0641, 0905), the engine's own scroll to the caret undone, then and a frame on.
-    if (first && !back && !typingAt && !revealAsked && mayTakeFocus(focusAsOpening)) {
+    if (first && !back && !typingAt && !revealAsked && !showSource.value && mayTakeFocus(focusAsOpening)) {
       const v = pmView;
       void nextTick(() => {
-        if (v.isDestroyed || view.value !== v || revealAsked || !mayTakeFocus(focusAsOpening)) return;
+        if (v.isDestroyed || view.value !== v || revealAsked || showSource.value || !mayTakeFocus(focusAsOpening)) return;
         cursorOnOpening(v, type);
         openedHere(v);
         const top = () => {
@@ -891,7 +909,7 @@ let close: (() => void) | null = null;
 function reopen() {
   const place = placeNow();
   // What the person types while it opens again (the editor gone for a moment) goes into it once it is there (0307).
-  const held = place?.focus ? holdTyping(() => mount.value, () => props.ctx.window.modalOpen()) : null;
+  const held = place?.focus && place.focus !== 'source' ? holdTyping(() => mount.value, () => props.ctx.window.modalOpen()) : null;
   close?.();
   close = open(place, held);
 }
@@ -1021,6 +1039,11 @@ let pendingReveal: MatchTarget | null = null;
 function applyReveal() {
   const v = view.value;
   if (!v || v.isDestroyed || !pendingReveal) return;
+  if (showSource.value) {
+    const target = pendingReveal;
+    pendingReveal = null;
+    return inSource((s) => s.showMatch(target));
+  }
   const range = locateMatch(frame.type, v.state.doc, pendingReveal);
   pendingReveal = null;
   if (!range) return;
@@ -1045,6 +1068,7 @@ function applyRange() {
   if (!v || v.isDestroyed || !pendingRange) return;
   const at = pendingRange;
   pendingRange = null;
+  if (showSource.value) return inSource((s) => s.showRange(at));
   const { doc } = v.state;
   const map = sourceMapOf(frame.type, doc, frame.type.parse(frame.type.serialize(doc)));
   const from = Math.min(map.toDoc(at.from), doc.content.size);
@@ -1063,6 +1087,11 @@ function applyConflict() {
   if (!next) return;
   v.dispatch(v.state.tr.setSelection(Selection.atStart(v.state.doc)));
   next(v.state, v.dispatch, v);
+  if (showSource.value) {
+    const at = openDocument.selection();
+    if (at) inSource((s) => s.showRange(at));
+    return;
+  }
   v.focus();
 }
 watch(view, applyConflict, { flush: 'post' });
@@ -1075,6 +1104,7 @@ function applyStart() {
   const v = view.value;
   if (!v || v.isDestroyed || !pendingStart) return;
   pendingStart = false;
+  if (showSource.value) return inSource((s) => s.toTextStart());
   void nextTick(() => {
     if (!v.isDestroyed) cursorAtTextStart(v, frame.type);
   });
@@ -1488,11 +1518,40 @@ function mayChanged(ro: boolean) {
   source?.setReadOnly(ro);
 }
 
+function inSource(show: (s: SourceEditor) => void) {
+  if (source) show(source);
+  else toShowInSource = show;
+}
+/** The Source view just drawn: what was asked for shown in it, else the person where they were, or the cursor in it. */
+function startInSource(s: SourceEditor, switched: boolean) {
+  const opening = sourceOpening;
+  sourceOpening = null;
+  s.scroller.addEventListener('scroll', onScrolled, { passive: true });
+  const show = toShowInSource;
+  toShowInSource = null;
+  if (show) return show(s);
+  // Switched to from the text: the person goes on in it, unless it was from Settings, which they are still in.
+  if (switched) {
+    if (frame.active() && !props.ctx.window.modalOpen()) s.focus();
+    return;
+  }
+  if (opening?.place) {
+    if (opening.place.source) s.restore(opening.place.source);
+    const { free, tabClicked } = focusBack();
+    if (free && (opening.place.focus || tabClicked)) s.focus();
+    return;
+  }
+  // First opened, with nothing of the kind: the cursor in it, as in the text (0641, 0905).
+  if (opening?.first && !revealAsked && mayTakeFocus(opening.was)) s.toTextEnd();
+}
+
 // The editable Source view, while it is shown. It starts from the file as it is
 // on disk, so blocks nobody has touched show exactly as written. Its code (CodeMirror's) and its format's look, which
 // may come as it is first asked for (0997), are loaded as it is first shown, with the file's text.
-watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
+watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
   if (!showSource || !v) return;
+  // Switched to over the text the person is in, or the document opened in it (1019).
+  const switched = had === v;
   const { type } = frame;
   const from = room;
   let cancelled = false;
@@ -1504,10 +1563,12 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
     source = new SourceEditor(sourceMount.value, v, type, initial, !!readOnly.value, shownLanguage, look);
-    source.focus();
+    startInSource(source, switched);
   }, (e: unknown) => console.error('[kuraa] the Source view could not be loaded', e));
   onCleanup(() => {
     cancelled = true;
+    toShowInSource = null;
+    source?.scroller.removeEventListener('scroll', onScrolled);
     source?.destroy();
     source = null;
   });
@@ -1517,9 +1578,9 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
 <template>
   <div :class="['editor-pane', { 'editor-embedded': embedded }]">
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
-    <div v-if="loading && !error && preview === null && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
-    <div v-if="loading && !error && preview !== null" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
-      <ReadOnlyDoc ref="previewDoc" :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
+    <div v-if="loading && !error && !previewShown && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
+    <div v-if="previewShown" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
+      <ReadOnlyDoc ref="previewDoc" :text="preview!" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">
@@ -1527,7 +1588,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="editor-overs" />
-    <div v-show="!showSource && !(loading && preview !== null)" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown" @contextmenu="onTextMenu">
+    <div v-show="!showSource && !previewShown" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown" @contextmenu="onTextMenu">
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
       <OverTitle v-if="view && !embedded && !frame.type.lines && frame.type.header?.block" :parts="overParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" :dialog="ctx.window.dialog" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />

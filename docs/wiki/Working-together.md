@@ -417,7 +417,7 @@ person [create | recovery [saved] | recover <recovery key> [--keep <key>]... | r
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
-email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
+email and colour, whether your name goes in the files you export, how documents open and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
 workspace is. Each setting is signed by the device of yours that changed it, so a server keeps a copy for your
 browser only as one of your devices: a change made in a browser there is signed by the server's key of yours, as on any
@@ -433,8 +433,8 @@ can take it ([0582](../decisions/0582-pnpm-dev-reads-your-settings.md)). `pnpm d
 workspaces on your other computers are offered there and your settings shown, a change made there staying in that
 browser (`KURAA_YOU=on pnpm dev` keeps it, `KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep
 it keeps your settings in the browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only
-where it is kept. Some can be kept on one device only, a change made there then staying there: in Settings ›
-Components, a feature of yours or a format's formatting as you type, set otherwise **On this device** on its page
+where it is kept. Some can be kept on one device only, a change made there then staying there: a feature of yours, set otherwise **On this device** on its
+page in Settings › Components, or how documents open, in Settings › Editor
 ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md),
 [0662](../decisions/0662-formatting-as-you-type-set-otherwise-on-its-page.md)); your email and your workspaces' keys by **Set
 differently on this device** beside them, as the pointer is on them ([0241](../decisions/0241-set-differently-on-this-device.md)).

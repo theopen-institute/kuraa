@@ -103,20 +103,16 @@ export function useFormats(ctx: FormatsContext) {
     return markRaw(r);
   });
 
-  // Each format's editor module, unless this person turned it off (Components): your default, and its exceptions (0662),
-  // on this device first, then for the open workspace.
+  // How each format's documents open, as formatted text or in the Source view (1019): your default, and its exceptions
+  // (0662), on this device first, then for the open workspace. Kept as formatting as you type's switches were: off, as source.
   const { editorsOff, editingIn } = ctx.yours.value;
   const editingHere = shallowRef<Record<string, boolean>>(loadEditingHere());
-  /** Formatting as you type for a format, where you are now. */
-  const editingOn = (typeId: string) => {
+  /** Whether a format's documents open in the Source view, where you are now: not one that has none (a file of lines). */
+  const opensAsSource = (typeId: string) => {
+    if (!allEditors.value[typeId] || registry.value.get(typeId)?.lines) return false;
     const key = ctx.workspaceKey?.() ?? null;
-    return editingHere.value[typeId] ?? (key ? editingIn.value[key]?.[typeId] : undefined) ?? !editorsOff.value.includes(typeId);
+    return !(editingHere.value[typeId] ?? (key ? editingIn.value[key]?.[typeId] : undefined) ?? !editorsOff.value.includes(typeId));
   };
-  /** The formats whose editor module is off where you are now. */
-  const editorsOffNow = computed(() => Object.keys(allEditors.value).filter((id) => !editingOn(id)));
-  const editorFor = (typeId: string) => (editorsOffNow.value.includes(typeId) ? undefined : allEditors.value[typeId]);
-  /** The editor modules that are on: their cues and keys are on the Markdown and shortcuts sheet. */
-  const editorsOn = computed(() => Object.fromEntries(Object.entries(allEditors.value).filter(([id]) => !editorsOffNow.value.includes(id))));
   function setEditingHere(switches: Record<string, boolean>) {
     editingHere.value = switches;
     saveEditingHere(switches);
@@ -153,15 +149,15 @@ export function useFormats(ctx: FormatsContext) {
 
   /** What a document's format does in an editor (`kuraa.formats` 1.1), as an editor is given it. */
   const service: FormatsService = {
-    editor: (typeId) => editorFor(typeId) ?? null,
+    editor: (typeId) => allEditors.value[typeId] ?? null,
     format: (typeId) => allPages.value[typeId] ?? null,
     source: (typeId) => allPages.value[typeId]?.source?.(formatContext) ?? null,
     type: (typeId) => registry.value.get(typeId) ?? null,
     languages: () => formatLanguages.value,
-    onChange: (fn) => watch([allPages, editorsOffNow], () => fn()),
+    onChange: (fn) => watch(allPages, () => fn()),
     // A format's own points (0906), gathered by the page for it, handed on by what edits its documents.
     contributions: (point) => ctx.contributions?.(point) ?? [],
   };
 
-  return { service, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt };
+  return { service, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, opensAsSource, typeAt, mismatchAt };
 }

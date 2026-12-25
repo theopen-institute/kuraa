@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-330 not decided and 495 left for later, in 391 records.
+330 not decided and 496 left for later, in 392 records.
 
-- [Writing in the editor](#writing-in-the-editor): 40
+- [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
 - [The window](#the-window): 149
@@ -170,6 +170,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Tried in the desktop app by hand: two windows writing in one document, ⌘W, signing out with one open.
 - Such windows opened again at the next start.
+
+### [1019](1019-documents-open-as-formatted-text-or-source.md) Documents open as formatted text, or as source
+
+*Later* ([Later](1019-documents-open-as-formatted-text-or-source.md#later)):
+
+- The cursor kept at the same words when a document is switched between its text and its source.
 
 ## Formats and files
 

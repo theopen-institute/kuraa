@@ -51,6 +51,8 @@ export interface PaneView {
   versionMount: Mount | null;
   versionKey: string;
   pane: Pane;
+  /** Its document is shown in the Source view. */
+  source: boolean;
   active: boolean;
   known: boolean;
   mismatch: boolean;
@@ -364,13 +366,13 @@ onBeforeUnmount(() => gripDown?.());
           <AccessBar v-if="v.access" :access="v.access" @show="app.showNotKept" />
           <LinkBar v-if="app.linkOf(v.path)" :link="app.linkOf(v.path)!" :act="(what) => app.linkAct(v.path!, what)" :show="(at, how) => app.showPage(at.feature, at.page, at.arg, { in: how })" />
           <!-- Conflicts kept in the text (0192): said over it while there are some, with the way to the next where its format has one (1000 M3). -->
-          <div v-if="v.active && !v.pane.showSource && (app.fileAt(v.path)?.conflicts ?? 0) > 0" class="conflicts-bar" role="status" data-testid="conflicts-bar">
+          <div v-if="v.active && !v.source && (app.fileAt(v.path)?.conflicts ?? 0) > 0" class="conflicts-bar" role="status" data-testid="conflicts-bar">
             <span>{{ S.menu.conflicts(app.fileAt(v.path)!.conflicts!) }}</span>
             <button v-if="conflictsGo" type="button" :title="conflictsGo.keys ? `${conflictsGo.label} (${keyLabel(conflictsGo.keys)})` : conflictsGo.label" data-testid="conflict-next" @click="app.documentOf(v.id)?.command(conflictsGo.id)">{{ S.menu.nextConflict }}</button>
           </div>
           <!-- The document, drawn by the surface that opens it (0423 §3), given its tab's frame; over it, features' panels (the Outline: 0089), the active pane's, over the rich view only. -->
           <div class="document-surface">
-            <template v-if="v.active && viewReady && !v.pane.showSource && !v.type.lines">
+            <template v-if="v.active && viewReady && !v.source && !v.type.lines">
               <FeaturePanel
                 v-for="o in app.overPanels"
                 :key="`${o.active.feature.id}:${o.panel.id}`"

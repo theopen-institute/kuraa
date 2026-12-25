@@ -98,7 +98,7 @@ describe('what is held for a document not yet open', () => {
     const surface = { id: 'editor', mount: (_el: HTMLElement, frame: { opened(d: OpenDocument | null): void }) => (frame.opened(doc), () => undefined) } as unknown as DocumentSurface;
     const docs = useDocumentTabs({
       layout,
-      paneOf: () => ({ showSource: false }),
+      sourceIn: () => false,
       formatBar: () => false,
       known: () => true,
       isDraft: () => false,

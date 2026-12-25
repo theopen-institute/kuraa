@@ -1338,8 +1338,9 @@ button.device-tag:disabled { cursor: progress; }
 .component-page .link, .settings-topic .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 /* A topic's cards (1009): a component off is one line, its name and its switch. */
 .settings-topic .component-page-panel > :first-child { margin-top: 0; }
-.topic-formats { display: grid; }
-.topic-formats .pref-check { align-items: center; }
+.topic-formats { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: var(--sp-6) var(--sp-16); font-size: var(--fs-13); }
+.topic-formats > label { display: contents; }
+.settings-topic .topic-formats select { width: auto; font-size: var(--fs-12_5); }
 .topic-off { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10); }
 .topic-off > h4 { margin: 0; }
 /* What serves a card's component (Zotero, the Library), beneath its own. */

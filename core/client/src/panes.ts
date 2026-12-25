@@ -6,10 +6,13 @@ import * as L from './layout.js';
 import type { RoomStatus } from './types.js';
 import type { Viewing } from './versions.js';
 
-/** Each group's own, beside its tabs: a past version shown in its place, its Source view (who may change its file: paneAccess.ts). */
+/**
+ * Each group's own, beside its tabs: a past version shown in its place; its Source view, as the person switched it for
+ * the document shown (null: as its format opens, 1019); who may change its file is paneAccess.ts'.
+ */
 export interface Pane {
   viewing: Viewing | null;
-  showSource: boolean;
+  source: boolean | null;
   viewAsked: number;
 }
 
@@ -27,7 +30,7 @@ export interface PaneLookups {
 }
 
 /** A pane of its own, nothing shown in its place. */
-export const newPane = (): Pane => reactive({ viewing: null, showSource: false, viewAsked: 0 }) as Pane;
+export const newPane = (): Pane => reactive({ viewing: null, source: null, viewAsked: 0 }) as Pane;
 
 /** The lookups of `layout`'s panes, each group's own given by `paneOf`. */
 export function paneLookups(layout: Readonly<Ref<L.Layout>>, paneOf: (group: string) => Pane, noPane: Pane): PaneLookups {
@@ -46,6 +49,8 @@ export function paneLookups(layout: Readonly<Ref<L.Layout>>, paneOf: (group: str
 export interface PanesContext {
   /** A pane's room's standing, by its group, as the core keeps it (rooms.ts): null while it has none open. */
   standing: (group: string) => RoomStatus | null;
+  /** Whether a file opens in the Source view, as its format does where you are (1019). */
+  opensAsSource: (path: string) => boolean;
 }
 
 export function usePanes(ctx: PanesContext) {
@@ -71,9 +76,14 @@ export function usePanes(ctx: PanesContext) {
   const status = computed(() => ctx.standing(layout.value.active));
   /** The active pane's, as one value to read and set. */
   const viewing = computed({ get: () => activePane.value.viewing, set: (v) => (activePane.value.viewing = v) });
-  const showSource = computed({ get: () => activePane.value.showSource, set: (v) => (activePane.value.showSource = v) });
+  /** A pane's document is shown in the Source view: as the person switched it there, else as its format opens. */
+  const sourceIn = (group: string): boolean => {
+    const p = pathOf(group);
+    return !!p && (paneOf(group).source ?? ctx.opensAsSource(p));
+  };
+  const showSource = computed({ get: () => sourceIn(layout.value.active), set: (v) => (activePane.value.source = v) });
 
-  // A pane shows another tab: what it had of the one before (a past version, the Source view) goes.
+  // A pane shows another tab: what it had of the one before (a past version, the view it was switched to) goes.
   watch(() => L.groupsShown(layout.value).map((g) => `${g}:${placeKeyOf(tabOf(g)) ?? ''}`).join('\n'), (now, was) => {
     const before = new Set((was ?? '').split('\n'));
     for (const line of now.split('\n')) {
@@ -81,9 +91,9 @@ export function usePanes(ctx: PanesContext) {
       const p = panes.get(line.slice(0, line.indexOf(':')));
       if (!p) continue;
       p.viewing = null;
-      p.showSource = false;
+      p.source = null;
     }
   });
 
-  return { layout, panes, lookups, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource };
+  return { layout, panes, lookups, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, sourceIn, showSource };
 }

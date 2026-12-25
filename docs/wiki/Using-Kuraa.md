@@ -81,7 +81,8 @@ and on a server, **All licences**: the licence of everything it carries, in full
 
 Type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and so on) and it is formatted as you type;
 Backspace straight afterwards undoes the conversion. The full list is in
-[decision 0008](../decisions/0008-markdown-cues.md). Or use the **formatting bar** over the text, shown at first,
+[decision 0008](../decisions/0008-markdown-cues.md). To write the markdown itself, set **Open documents as** to
+**Markdown source** in Settings › Editor ([1019](../decisions/1019-documents-open-as-formatted-text-or-source.md)). Or use the **formatting bar** over the text, shown at first,
 each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
 ([decision 0396](../decisions/0396-a-formatting-bar-over-the-text.md)). It fades while you type and comes back when you
 move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Editor,
@@ -309,7 +310,7 @@ Settings' list has three groups: **You, Document, Workspace, Host**, the core's 
 component brings them, before **Components**, where all of them are turned on and off
 ([1009](../decisions/1009-components-settings-by-topic.md)):
 
-- **Editor**: smart punctuation, the formatting bar, formatting as you type for each kind of document, and Composition
+- **Editor**: smart punctuation, the formatting bar, how each kind of document opens (as formatted text or as source), and Composition
   mode;
 - **Notifications**: which system notifications this device shows;
 - **Connections**: your library's sources (Zotero, a CSL JSON file), your devices, your sites and your personal backup,
@@ -373,8 +374,9 @@ page has it too, and under it, **Except**: *On this device*, and *In* each works
 **On** or **Off** ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)). Set for a workspace, it
 follows you to your other devices; set on this device, it stays here. This device's choice comes first, then the
 workspace's, then your default. Where any is set, the switch in the list shows as mixed; switching it there sets the
-feature the same everywhere again, the exceptions given up. Formatting as you type is set the
-same way for each kind of document, in Settings › Editor, **For** choosing the place ([0662](../decisions/0662-formatting-as-you-type-set-otherwise-on-its-page.md)).
+feature the same everywhere again, the exceptions given up. How documents open is set the
+same way for each kind of document, in Settings › Editor, **For** choosing the place ([0662](../decisions/0662-formatting-as-you-type-set-otherwise-on-its-page.md),
+[1019](../decisions/1019-documents-open-as-formatted-text-or-source.md)).
 
 A component's own settings for you can be set otherwise too, where the component allows it (the text editor's smart
 punctuation and the formatting bar's fading, for two): over its settings, **For** chooses *Everywhere* (your
@@ -1031,7 +1033,7 @@ closes.
 The open document's **⋯** (its top-right corner) is a menu of what to do with it
 ([0074](../decisions/0074-the-document-menu-is-a-menu.md)): **Source** (the markdown, which you
 can edit there too, alongside others editing the rich view: [decision 0015](../decisions/0015-editable-source.md);
-⌥⌘S, Ctrl+Alt+S, shows it or the text again)
+⌥⌘S, Ctrl+Alt+S, shows it or the text again; to open every document so, **Open documents as** in Settings › Editor)
 and **History**, ticked when shown; **Export…** (below); **Find and replace…**, **Outline**, **Insert
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Document settings…** and **Markdown and shortcuts**, each with its keys; below

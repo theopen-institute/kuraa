@@ -5,7 +5,7 @@ area: editor
 # 0662 · Formatting as you type set otherwise on its format's page
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1009](1009-components-settings-by-topic.md).
+> Changed by [1009](1009-components-settings-by-topic.md) and [1019](1019-documents-open-as-formatted-text-or-source.md).
 <!-- /made -->
 
 > Extends [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) (a person's feature set otherwise on its page) to

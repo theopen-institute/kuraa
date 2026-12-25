@@ -24,24 +24,31 @@
 // (not inside y-prosemirror's handling of the incoming change, which would
 // ignore it).
 import type { DocumentType, ParsedDocument } from '@kuraa-writer/format-kit';
+import { matchInText, type MatchTarget } from '@kuraa-writer/page-kit';
 import { DELIBERATE_EDIT } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import type { Transaction as PMTransaction } from 'prosemirror-state';
 import { StepMap } from 'prosemirror-transform';
 import type { EditorView as PMView } from 'prosemirror-view';
-import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, drawSelection } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { search, searchKeymap } from '@codemirror/search';
 import { minimalReplace } from './docActions.js';
 import { highlighter } from './languages.js';
-import { rebaseOnto } from './sourceMerge.js';
+import { rebaseOnto, textChanges } from './sourceMerge.js';
 
 /** Marks document transactions made from the source view, so they are not echoed back. */
 export const FROM_SOURCE = 'kuraa-from-source';
 /** Marks source changes made from the document, so they are not applied back. */
 const fromDocument = Annotation.define<boolean>();
+
+/** Where the person was in the source: its selection, and how far it was scrolled. */
+export interface SourcePlace {
+  selection: [number, number];
+  scroll: number;
+}
 
 export class SourceEditor {
   private readonly cm: EditorView;
@@ -111,6 +118,64 @@ export class SourceEditor {
   }
 
   focus(): void {
+    this.cm.focus();
+  }
+
+  get focused(): boolean {
+    return this.cm.hasFocus;
+  }
+
+  /** The element it is scrolled in. */
+  get scroller(): HTMLElement {
+    return this.cm.scrollDOM;
+  }
+
+  place(): SourcePlace {
+    const { anchor, head } = this.cm.state.selection.main;
+    return { selection: [anchor, head], scroll: this.cm.scrollDOM.scrollTop };
+  }
+
+  /** The person where they were in it, as far as it is still that long. */
+  restore(place: SourcePlace): void {
+    const within = (n: number) => Math.min(Math.max(0, n), this.cm.state.doc.length);
+    this.cm.dispatch({ selection: { anchor: within(place.selection[0]), head: within(place.selection[1]) } });
+    // Once it is measured, as its height is: scrolled before, it is clamped short.
+    this.cm.requestMeasure({ read: () => undefined, write: () => void (this.cm.scrollDOM.scrollTop = place.scroll) });
+  }
+
+  /** Selected, in the middle of the page, with the focus. */
+  private show(from: number, to: number): void {
+    this.cm.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(EditorSelection.range(from, to), { y: 'center' }) });
+    this.cm.focus();
+  }
+
+  /** A search's match, shown. */
+  showMatch(target: MatchTarget): void {
+    const found = matchInText(this.text, target);
+    if (found) this.show(found.offset, found.offset + target.query.length);
+  }
+
+  /** A range of the document's text as its format writes it, shown where the source has it. */
+  showRange(range: { from: number; to: number }): void {
+    const written = this.type.serialize(this.view.state.doc);
+    const changes = textChanges(written, this.text);
+    const at = (n: number, side: number) => changes.mapPos(Math.min(Math.max(0, n), written.length), side);
+    const from = at(range.from, 1);
+    this.show(from, Math.max(from, at(range.to, -1)));
+  }
+
+  /** The cursor at the start of its text, below its header, with the focus. */
+  toTextStart(): void {
+    const { doc, blocks } = this.parse(this.text);
+    const header = this.type.header?.block;
+    const below = !!header && !!doc.firstChild && header.is(doc.firstChild);
+    const at = below ? (blocks[1]?.from ?? this.text.length) : 0;
+    this.show(at, at);
+  }
+
+  /** The cursor at the end of its text, the page shown from its top all the same (0641), with the focus. */
+  toTextEnd(): void {
+    this.cm.dispatch({ selection: { anchor: this.text.trimEnd().length } });
     this.cm.focus();
   }
 

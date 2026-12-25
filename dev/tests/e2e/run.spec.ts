@@ -50,6 +50,7 @@ async function open(browser: Browser, name: string, path: string): Promise<Page>
   return page;
 }
 
+// stale-specs: editor-code-node-code_chunk is a code block's, by its node's name (nodeviews.ts).
 const chunk = (page: Page, i: number) => page.locator('.editor-code-node-code_chunk').nth(i);
 const output = (page: Page, i: number) => chunk(page, i).locator('.code-chunk-output');
 

@@ -846,8 +846,9 @@ they are about, its manifest names a topic of Settings instead
 behave), `"notifications"` (what tells you something happened), `"connections"` (what of yours elsewhere Kuraa reaches: a
 library, a device, a site, a backup) or `"running-code"` (what runs code, or renders, on a computer). Its panels are
 then a card there, headed by the panel's `label`, with its keys and its options for this computer; one
-that serves another feature of the topic and has only a key is a part of that feature's card. Its page links to them,
-`openSettings` at its page goes to them, and while it is off the topic has a line with its switch. The list is the core's (`SETTINGS_TOPICS` in `@kuraa-writer/feature-kit`): a topic a Kuraa does not know
+that serves another feature of the topic and has only a key is a part of that feature's card. The card says which component it is from, and is on that component's page too
+([1027](../decisions/1027-a-components-settings-on-its-page-too.md));
+`openSettings` at its page goes to the topic, and while it is off the topic has a line with its switch. The list is the core's (`SETTINGS_TOPICS` in `@kuraa-writer/feature-kit`): a topic a Kuraa does not know
 leaves the settings on the page.
 
 ## Testing

@@ -746,6 +746,29 @@ test('the drawer swiped out from anywhere on the page (1024): not up or down it,
   await expect(open).toHaveCount(1);
 });
 
+test('how the workspace is kept, in Settings (1026): its Details within the part\'s width, a long path cut short, each count beneath its name', async ({ page }) => {
+  const folder = `kept-${Date.now().toString(36)}`;
+  const name = `${'a-picture-pasted-into-a-document-with-a-long-title-'.repeat(3)}1.png`;
+  mkdirSync(join(E2E.dir, folder), { recursive: true });
+  writeFileSync(join(E2E.dir, folder, name), png(600, 4000));
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId('sidebar-settings').tap();
+  await page.getByTestId('settings-tab-workspace').tap();
+  const kept = page.getByTestId('workspace-kept');
+  await kept.getByTestId('kept-details').locator('summary').tap();
+  const row = kept.locator('.kept-list li', { hasText: '.png' }).filter({ hasText: folder });
+  await expect(row).toBeVisible();
+  const part = (await kept.boundingBox())!;
+  for (const el of await kept.locator('.kept-list li, .kept-list li > *').all()) {
+    const b = (await el.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(part.x + part.width);
+  }
+  const [path, count] = await Promise.all([row.locator('.kept-path').boundingBox(), row.locator('.kept-count').boundingBox()]);
+  expect(count!.y).toBeGreaterThanOrEqual(path!.y + path!.height - 1);
+  await kept.getByTestId('kept-details').scrollIntoViewIfNeeded();
+});
+
 test('back in Settings by a swipe (0992): drawn in from the left edge, a section back to the list and a component\'s page back to its section; a short draw or a scroll does nothing, and the drawer behind is left as it was', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
   const drawerOpen = page.locator('.panes.nav-drawer:not(.nav-hidden)');
@@ -1404,6 +1427,17 @@ test('a document in a peek on a phone (1006): its bar\'s × under a finger, no w
   const nav = (await page.getByTestId('show-navigation').boundingBox())!;
   const sheet = async () => (await peek.boundingBox())!;
   await expect.poll(async () => (await sheet()).y).toBeGreaterThanOrEqual(nav.y + nav.height);
+  // One line at its top (1026): the document's ⋯, then the peek's own two, none over another, and ⋯ opens its menu.
+  const line = await Promise.all(['document-menu-button', 'peek-open', 'peek-close'].map(async (id) => (await peek.getByTestId(id).boundingBox())!));
+  for (const [i, b] of line.entries()) {
+    expect(Math.abs(b.y + b.height / 2 - (line[0]!.y + line[0]!.height / 2))).toBeLessThanOrEqual(3);
+    if (i) expect(b.x).toBeGreaterThanOrEqual(line[i - 1]!.x + line[i - 1]!.width);
+  }
+  expect(line[2]!.y + line[2]!.height - (await sheet()).y).toBeLessThanOrEqual(72);
+  await peek.getByTestId('document-menu-button').tap();
+  await expect(page.getByTestId('menu-help')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('menu-help')).toBeHidden();
   // Drawn down by its head a little, it goes back; well down, it closes.
   const draw = async (by: number) => {
     const at = (await page.locator('.peek-bar').boundingBox())!;

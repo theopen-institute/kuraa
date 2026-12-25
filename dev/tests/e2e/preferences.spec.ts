@@ -75,11 +75,16 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await page.getByTestId('settings-tab-host').click();
     await expect(prefs.getByTestId('pref-network-advanced')).toBeVisible();
     for (const id of ['pref-installs', 'pref-run-for', 'pref-render-for', 'pref-memory']) await expect(prefs.getByTestId(id)).toHaveCount(0);
-    // Nor on its page in Components: the way there.
+    // And on its page in Components, the same cards (1027), which say in the topic whose they are.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('open-component-code').click();
-    await expect(page.getByTestId('component-page:code').getByTestId('pref-run')).toHaveCount(0);
-    await page.getByTestId('open-topic-running-code').click();
+    const own = page.getByTestId('component-page:code');
+    await expect(own.getByTestId('topic-card-code').getByTestId('pref-run')).toBeVisible();
+    await expect(own.getByTestId('topic-card-code:more')).toContainText('For everyone in “Notes”');
+    await expect(own.getByTestId('topic-from-code')).toHaveCount(0);
+    await page.getByTestId('settings-tab-running-code').click();
+    await topic.getByTestId('topic-from-render-pandoc').click();
+    await expect(page.getByTestId('component-page:render-pandoc').getByTestId('pref-render-for')).toBeVisible();
 
     // Connections: the reMarkable's pairing asked for in Your devices' card, the panel over it silent on one not paired.
     await page.getByTestId('settings-tab-connections').click();

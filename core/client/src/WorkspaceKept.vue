@@ -4,8 +4,8 @@
 // said in a sentence and counted; the longer lists folded under one Details, each a name and its count side by side
 // (0900), so the part stays under a window high (0722).
 // For its owner and admins; the facts are its section's, read as it opens (workspaceHealth.ts).
-// And what its owner does to the record of who is in it, on their device that confirms the changes (the owner, 25
-// December: here, not among People's buttons): the confirming moved to another device of theirs (1013), and the record
+// And what its owner does to the record of who is in it, on the primary device (the owner, 25
+// December: here, not among People's buttons): another device of theirs made the primary one (1013), and the record
 // tidied (1020), each asked first.
 import { computed } from 'vue';
 import type { HostApi } from './api.js';
@@ -21,7 +21,7 @@ const props = defineProps<{ api: HostApi; facts: HealthFacts | null }>();
 const emit = defineEmits<{ changed: [] }>();
 const { busy, error, act } = useAction(async () => emit('changed'));
 
-/** The confirming of changes moved off this device (1013): asked first, as changes wait until another of yours is open. */
+/** This device the primary one no longer (1013): asked first, as changes wait until another of yours is made so. */
 async function orderElsewhere() {
   if (await askConfirm(S.devices.orderElsewhereAsk, S.devices.orderElsewhereButton)) await act(() => props.api.orderHere(false));
 }
@@ -60,10 +60,10 @@ const records = computed(() => {
   if (!r) return null;
   const line = r.order ? S.kept.recordsLine(r.held, r.order.settled, r.order.records) : S.diskUse.recordCount(r.held);
   const began = r.checkpoints.first ? `${S.kept.orderBegan(at(r.checkpoints.first))} ${S.kept.checkpoints(r.checkpoints.count)}` : S.kept.noOrder;
-  // Which device confirms the changes to who is in (1013): this one, another by its name, or none said.
+  // Which device is the primary one (1013): this one, another by its name, or none said.
   const s = peers.value?.settling;
-  const confirmed = s?.writer === 'here' ? S.kept.confirmedHere : s?.writer === 'elsewhere' ? (s.writerName ? S.kept.confirmedOn(s.writerName) : S.kept.confirmedElsewhere) : '';
-  return { line, began, kinds: r.kinds, confirmed };
+  const primary = s?.writer === 'here' ? S.kept.confirmedHere : s?.writer === 'elsewhere' ? (s.writerName ? S.kept.confirmedOn(s.writerName) : S.kept.confirmedElsewhere) : '';
+  return { line, began, kinds: r.kinds, primary };
 });
 
 const people = computed(() => {
@@ -143,7 +143,7 @@ const split = (path: string) => {
             <template v-if="records">
               <span>{{ records.line }}</span>
               <span>{{ records.began }}</span>
-              <span v-if="records.confirmed" data-testid="kept-confirmed">{{ records.confirmed }}</span>
+              <span v-if="records.primary" data-testid="kept-primary">{{ records.primary }}</span>
             </template>
             <span v-else>{{ S.kept.noSync }}</span>
           </dd>
@@ -219,11 +219,11 @@ const split = (path: string) => {
 .kept dt { font-weight: 600; }
 .kept dd { margin: 0; display: grid; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
 .kept-about { font-size: var(--fs-12); color: var(--muted); }
-.kept-details { display: grid; gap: var(--sp-4); margin-top: var(--sp-12); }
+.kept-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); margin-top: var(--sp-12); }
 .kept-details summary { width: fit-content; font-size: var(--fs-13); cursor: pointer; }
 .kept-details .menu-subhead { margin-top: var(--sp-8); }
 /* A name and its count in two columns, without bullets: a path's folder muted and cut short first, its whole in the title. */
-.kept-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
+.kept-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
 .kept-list li { display: flex; align-items: baseline; gap: var(--sp-12); }
 .kept-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .kept-path { flex: 1; min-width: 0; display: flex; white-space: nowrap; }
@@ -231,6 +231,10 @@ const split = (path: string) => {
 .kept-file { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .kept-count { flex: none; margin-left: auto; text-align: right; color: var(--muted); white-space: nowrap; }
 @media (max-width: 560px) {
-  .kept > div { grid-template-columns: 1fr; }
+  .kept > div { grid-template-columns: minmax(0, 1fr); }
+  /* A name of several words, or a server's address, and what is said of it do not fit side by side: one under the other. */
+  .kept-list { gap: var(--sp-8); }
+  .kept-list li { flex-direction: column; align-items: stretch; gap: 0; }
+  .kept-count { margin-left: 0; text-align: left; white-space: normal; }
 }
 </style>

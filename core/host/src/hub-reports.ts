@@ -26,8 +26,8 @@ export interface HubReportsPort {
   readonly personFile: string;
   /** Your settings, with what the server keeping your identity sets for you (0699: where reports go); null where none are kept. */
   you(): Promise<YouSettings | null>;
-  /** Your servers that take reports (0936), as each said just now: by name, and where. */
-  places(): Promise<ReportPlace[]>;
+  /** Your servers (0936), as each said just now: by name, where it takes reports (null: it takes none, or did not answer), and whether it answered. */
+  places(): Promise<{ name: string; to: string | null; reached: boolean }[]>;
   deviceName(): Promise<string>;
   list(): HubWorkspace[];
   /**
@@ -165,10 +165,14 @@ export class HubReports {
     return { to: new URL(to).host, id };
   }
 
-  /** Where reports may go (0936): your servers that take them, and where they go now (your setting, or your account server's). */
-  async whereTo(): Promise<{ places: ReportPlace[]; to: string | null }> {
-    const [places, s] = await Promise.all([this.p.places().catch(() => []), this.settings()]);
-    return { places, to: s.to };
+  /** Where reports may go (0936): your servers that take them, those that take none or did not answer (1026: listed, saying so), and where they go now (your setting, or your account server's). */
+  async whereTo(): Promise<{ places: ReportPlace[]; without: { name: string; reached: boolean }[]; to: string | null }> {
+    const [servers, s] = await Promise.all([this.p.places().catch(() => []), this.settings()]);
+    return {
+      places: servers.flatMap((p) => (p.to ? [{ name: p.name, to: p.to }] : [])),
+      without: servers.flatMap((p) => (p.to ? [] : [{ name: p.name, reached: p.reached }])),
+      to: s.to,
+    };
   }
 
   /** A report as JSON, not sealed, for its person to read, save and send as they choose. */

@@ -785,7 +785,9 @@ export class YourServers {
       return { ...st, ...(release ? { release } : {}), ...(newer ? { newer } : {}), ...(reports ? { reports } : {}) };
     };
     const h = this.heard.get(o.s.at);
-    if (h && Date.now() - h.at < REACHED_MS && !h.noRole) {
+    // Said without asking only where its people were asked since (1026): one that answered something else alone has not said
+    // its release, nor where it takes reports, which was then left out as if it took none.
+    if (h && Date.now() - h.at < REACHED_MS && !h.noRole && (h.why || this.saidPeople.has(o.s.at))) {
       return withRelease({ name: o.s.name, reached: true, role: o.s.role ?? null, ...(h.why ? { why: h.why } : {}) });
     }
     let role: ServerPeopleRole | null = o.s.role ?? null;

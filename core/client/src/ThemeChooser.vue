@@ -7,13 +7,12 @@
 // removed too (ThemeEditorMount): one of theirs, itself; any other (Kuraa's, a host's), which cannot be changed, a
 // theme of their own based on it (0566), made as they change it, the editor saying so. A theme saved as a file is
 // opened by a button of its own beside it (0566: New theme… and its dialog gone).
-// And light or dark, or as the system has it (0302), whatever the theme: each theme has both. A menu button beside
-// Edit…, saying which, as a set's Sort is: radio buttons of their own cluttered the section.
+// And light or dark, or as the system has it (0302), whatever the theme: each theme has both. A menu of its
+// own under the buttons (1028): among them, as a button that said which, it read as one of them.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { NamedTheme } from '@kuraa-writer/theme-kit';
 import type { HostApi } from './api.js';
-import ContextMenu, { type ContextItem } from './ContextMenu.vue';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import { fileOf, usePlatform } from './webPlatform.js';
@@ -63,14 +62,6 @@ const SCHEMES: SchemeChoice[] = ['light', 'dark', 'system'];
 function setScheme(c: SchemeChoice): void {
   scheme.value = c;
   chooseScheme(c);
-}
-/** The scheme's menu, under its button while open. */
-const schemeButton = ref<HTMLButtonElement | null>(null);
-const schemeMenu = shallowRef<{ x: number; y: number; items: ContextItem[] } | null>(null);
-function showSchemes(): void {
-  const box = schemeButton.value!.getBoundingClientRect();
-  const items = SCHEMES.map((c) => ({ label: S.theme.schemes[c], checked: scheme.value === c, testid: `theme-scheme-${c}`, run: () => setScheme(c) }));
-  schemeMenu.value = { x: box.left, y: box.bottom + 4, items };
 }
 
 // A theme kept or forgotten after the chooser was drawn (the editor's last save as it was left, 0405; a theme it made, forgotten, 0409): shown as it is now.
@@ -139,13 +130,19 @@ async function add(): Promise<void> {
     <div class="menu-actions">
       <button v-for="e in edits" :key="e.editor.id" type="button" :title="e.title" :data-testid="e.testid" @click="emit('edit', e.editor, e.start)">{{ e.label }}</button>
       <button type="button" data-testid="theme-from-file" @click="add">{{ S.theme.fromFile }}</button>
-      <button ref="schemeButton" type="button" aria-haspopup="menu" :aria-expanded="!!schemeMenu" data-testid="theme-scheme" @click="showSchemes">{{ S.theme.schemeButton(S.theme.schemes[scheme]) }}</button>
     </div>
-    <ContextMenu v-if="schemeMenu" :x="schemeMenu.x" :y="schemeMenu.y" :items="schemeMenu.items" @close="schemeMenu = null" />
+    <label class="theme-scheme">
+      <span>{{ S.theme.scheme }}</span>
+      <select :value="scheme" data-testid="theme-scheme" @change="setScheme(($event.target as HTMLSelectElement).value as SchemeChoice)">
+        <option v-for="c in SCHEMES" :key="c" :value="c">{{ S.theme.schemes[c] }}</option>
+      </select>
+    </label>
   </fieldset>
 </template>
 
 <style scoped>
 .theme-choice select { max-width: 100%; }
+.theme-scheme { display: flex; align-items: center; gap: var(--sp-10); margin-top: var(--sp-6); font-size: var(--fs-13); }
+.theme-scheme select { width: auto; }
 .theme-problem { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
 </style>

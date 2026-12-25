@@ -123,7 +123,7 @@ export const HUB_DEVICE = {
    */
   sendReport: coreRoute({ method: 'POST', path: '/hub/api/report', body: wire<ReportAsked>(), reply: wire<{ to: string; id: string }>() }),
   /** Where reports may go (0936): your servers that take them, and where yours go now (null: nowhere). */
-  reportPlaces: coreRoute({ method: 'GET', path: '/hub/api/report/places', reply: wire<{ places: { name: string; to: string }[]; to: string | null }>() }),
+  reportPlaces: coreRoute({ method: 'GET', path: '/hub/api/report/places', reply: wire<{ places: { name: string; to: string }[]; /** Your servers that take none, or did not answer (1026). */ without: { name: string; reached: boolean }[]; to: string | null }>() }),
   /** The same report as JSON, not sealed (0936): for its person to read, save and send as they choose. */
   reportFile: coreRoute({ method: 'POST', path: '/hub/api/report/file', body: wire<ReportAsked>(), reply: BYTES }),
 } as const;

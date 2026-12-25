@@ -308,6 +308,10 @@ export const settingsStrings = {
     toPlaceholder: 'kuraa.example.org',
     toWrong: 'Give a server’s address, such as kuraa.example.org.',
     otherChoice: 'Other…',
+    /** Under the choices (1026), not to be chosen: your servers being asked, and those that cannot be sent to, each saying why. */
+    asking: 'Asking your servers…',
+    takesNone: message('{name} (doesn’t take reports)', 'name'),
+    notReached: message('{name} (not reached)', 'name'),
     daily: 'Send reports automatically each day and after a crash',
     open: 'Send a report…',
     title: 'Send a report',
@@ -328,8 +332,8 @@ export const settingsStrings = {
     /** 0862: no one else, no server and no backup keeps a copy: losing your devices loses it, recovery key or not. */
     yoursAlone: 'Only your own devices have a copy of this workspace. If you lose them all, it is gone, even with your recovery key. Add a server, or a personal backup, to keep a copy elsewhere.',
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
-    unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s device that confirms them. They are confirmed once it is online. If that device is lost, the owner signs it out and chooses another of theirs.', 'since'),
-    unsettledChoose: 'Changes to who is in this workspace are waiting for you to choose which of your devices confirms them. In People, choose Confirm changes on this device, here or on another.',
+    unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s primary device. It settles them once it is online. If it is lost, the owner signs it out and chooses another of theirs.', 'since'),
+    unsettledChoose: 'This workspace needs a primary device: one of yours, often on, to settle changes to who is in it. Choose it in People, on that device.',
     unsettledNotBegun: 'Changes to who is in this workspace are waiting for the owner to open it with this version of Kuraa.',
     unsettledAwaiting: message('Changes to who is in this workspace have been waiting since {since} for one from the owner’s device that has not reached this device yet. It comes once a device that has it is online.', 'since'),
     /** 1013: two branches of checkpoints with as many writers, that end with two owners. */
@@ -411,10 +415,10 @@ export const settingsStrings = {
     noOrder: 'No order settled yet. The owner’s devices haven’t opened it since this version.',
     orderBegan: message('The order began {when}.', 'when'),
     checkpoints: message('Settled in {count, plural, one {# checkpoint} other {# checkpoints}}.', 'count'),
-    /** 1013: which of the owner's devices confirms the changes to who is in, said on every device. */
-    confirmedHere: 'Changes to who is in are confirmed on this device.',
-    confirmedOn: message('Changes to who is in are confirmed on {device}.', 'device'),
-    confirmedElsewhere: 'Changes to who is in are confirmed on one of the owner’s devices.',
+    /** 1013, 1026: which of the owner's devices is the primary one, settling the changes to who is in, said on every device. */
+    confirmedHere: 'This is the primary device.',
+    confirmedOn: message('The primary device is {device}.', 'device'),
+    confirmedElsewhere: 'The primary device is one of the owner’s.',
     byKind: 'Records by kind',
     kindRow: message('{held} here, {inOrder} settled, {week} in the last week', 'held', 'inOrder', 'week'),
     kinds: {
@@ -431,6 +435,9 @@ export const settingsStrings = {
       ack: 'Devices saying what they hold',
       continues: 'Lost identity keys carried on',
       founded: 'The workspace founded again',
+      joined: 'People gone on in a workspace founded again',
+      xwing: 'Keys for encrypting to a device',
+      'backup-xwing': 'Keys for encrypting to a recovery key',
     } as Record<string, string>,
     people: 'People and permissions',
     noPeople: 'Only you. It doesn’t sync with anyone yet.',
@@ -561,8 +568,8 @@ export const settingsStrings = {
       off: 'Off',
       turnOn: 'Turn on',
       turnOnLabel: (label: string) => `Turn on ${label}`,
-      /** On a component's page, where its settings are. */
-      settingsIn: 'Its settings are in',
+      /** On a component's card, before its name (1027): the way to its page. */
+      from: 'From',
       /** How each format's documents open (1019). */
       opensAs: 'Open documents as',
       opensAsAbout: 'Source in a document’s ⋯ menu switches it while it’s open.',
@@ -897,8 +904,6 @@ export const settingsStrings = {
     copyOf: message('{label} (copy)', 'label'),
     /** Light or dark, whatever the theme (0302). */
     scheme: 'Appearance',
-    /** The button beside Edit… that drops the choice down (0302), saying which it is. */
-    schemeButton: message('Appearance · {choice}', 'choice'),
     schemes: { light: 'Light', dark: 'Dark', system: 'System' },
   }, 'theme'),
 

@@ -156,7 +156,7 @@ describe('the hub’s reports', () => {
     const said: string[] = [];
     const you = { reportsTo: o.to ?? 'kuraa.example.org', reportsDaily: o.daily };
     const reports = new HubReports({
-      logs: [log], stops: o.stops ?? true, personFile: join(d, 'person.json'), you: async () => you, places: async () => [{ name: 'Field server', to: 'https://kuraa.example.org' }],
+      logs: [log], stops: o.stops ?? true, personFile: join(d, 'person.json'), you: async () => you, places: async () => [{ name: 'Field server', to: 'https://kuraa.example.org', reached: true }, { name: 'Library', to: null, reached: true }, { name: 'Attic', to: null, reached: false }],
       deviceName: async () => 'Laptop', list: () => [], version: () => '0.34.1', log: (m) => said.push(m), fetch: box.f, ...(o.now ? { now: o.now } : {}),
     });
     return { d, reports, box, said };
@@ -201,8 +201,12 @@ describe('the hub’s reports', () => {
     await expect(h.reports.send({})).rejects.toThrow('Say where reports go first.');
   });
 
-  it('says where reports may go: your servers that take them, and where yours go now', async () => {
-    expect(await hub({ daily: false }).reports.whereTo()).toEqual({ places: [{ name: 'Field server', to: 'https://kuraa.example.org' }], to: 'https://kuraa.example.org' });
+  it('says where reports may go: your servers that take them, those that take none or did not answer, and where yours go now', async () => {
+    expect(await hub({ daily: false }).reports.whereTo()).toEqual({
+      places: [{ name: 'Field server', to: 'https://kuraa.example.org' }],
+      without: [{ name: 'Library', reached: true }, { name: 'Attic', reached: false }],
+      to: 'https://kuraa.example.org',
+    });
     expect((await hub({ daily: false, to: '' }).reports.whereTo()).to).toBeNull();
   });
 });

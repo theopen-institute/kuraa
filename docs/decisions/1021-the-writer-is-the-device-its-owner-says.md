@@ -5,6 +5,10 @@ changes: [1013, 1020]
 ---
 # 1021 · The writer is the device its owner says
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1026](1026-the-reports-of-25-december.md).
+<!-- /made -->
+
 **Status: decided by the owner (24 December: "do the explicit writer implementation"). Built in the host and People; tried between devices in tests, not on real devices.**
 
 ## What was wrong

@@ -34,7 +34,7 @@ export interface PagePanel {
 }
 
 /**
- * A component's card in a topic (1009): its settings, your keys for it, what this computer's owner sets of it, and the
+ * A component's card in a topic (1009), and on its page (1027): its settings, your keys for it, what this computer's owner sets of it, and the
  * components that serve it (Zotero, the Library); or, where they cannot be shown, why, and its switch.
  */
 export interface TopicCard {
@@ -43,6 +43,8 @@ export interface TopicCard {
   /** Every component whose settings are in it: a place asking for one of them goes here. */
   components: string[];
   title: string;
+  /** The component it is from, by its name: said in a topic, with the way to its page. */
+  from: { id: string; label: string };
   /** Whom its settings are for, where not you alone. */
   who: string | null;
   panels: PagePanel[];

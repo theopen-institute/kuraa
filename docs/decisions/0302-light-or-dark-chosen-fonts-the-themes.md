@@ -6,7 +6,7 @@ changes: [0274]
 # 0302 · Light or dark chosen in Settings › You; a document's fonts are its theme's
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0558](0558-a-page-for-writing.md).
+> Changed by [0558](0558-a-page-for-writing.md) and [1028](1028-a-choice-looks-like-a-choice.md).
 <!-- /made -->
 
 **Status: built.** Changes [0274](0274-typography-for-writing.md) (Document font and Title font in Settings › You) and

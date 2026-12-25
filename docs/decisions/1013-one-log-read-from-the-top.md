@@ -128,7 +128,12 @@ conventions are still the most important."* So:
   the writer's key cut by its identity's own word, not by a drop, which any key of the owner's can make). Two
   keys that were both the owner's at that point can, each appointed after the other: that is fraud, and the answer
   is the workspace claimed again. Where a stolen device holds the identity's key as well, its holder can sign the
-  owner's other devices out and go on as the owner would.
+  owner's other devices out and go on as the owner would. So too one device alone, where it is the one that
+  keeps the owner's identity and its key store is opened (the third full audit's second round): signed out, it
+  hands the workspace on in a branch of its own, the new owner's device is appointed there, and that branch has
+  more writers than the one that signed it out. A recovery of the identity does not close this: the old key hands
+  on twice in a branch that leaves the recovery out, and is read with no dispute said. A stolen identity is
+  answered by the workspace claimed again, not by the policy (the owner, 25 December: left so).
 - **Nothing is placed while the writer is away.**
 - **A writer made so while behind keeps what the lost writer settled only where it has not settled more itself**
   (the fifth audit, above): sign a lost device out from one that has synced.

@@ -615,6 +615,33 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(await secretOf(phone)).toBe(await secretOf(laptop));
   });
 
+  // The iPhone of 25 December: its page let go of the words as its syncing stopped to start again under its new key,
+  // which cut the laptop off ("The other device did not finish"), again at each try.
+  it('is reconnected by its words though its page lets go of them as it takes the answer (1035)', async () => {
+    const laptop = await own('Laptop');
+    expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
+    await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
+    const phone = await own('iPhone');
+    await byWords(laptop, phone);
+    await until(async () => !!(await secretOf(phone)) && (await secretOf(phone)) === (await secretOf(laptop)), 30_000, 'the phone to take Ada’s settings');
+    const settings = phone.you()!.host!.host;
+    const shown = await phone.call<{ id: string; code: string }>('/api/pair', { kind: 'device' });
+    const asks = await laptop.call<{ asking: string }>('/api/person/devices/add', { line: shown.body.code });
+    // The page lets go of them just as its syncing starts again.
+    const again = settings.comeBack.bind(settings);
+    let letGo = false;
+    settings.comeBack = async () => {
+      await fetch(`${phone.h.url}/api/pair/${shown.body.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${phone.h.token}` } });
+      letGo = true;
+      await again();
+    };
+    const got = await laptop.call<{ key?: string; error?: string }>('/api/person/asking', { asking: asks.body.asking, yes: true });
+    expect([got.status, got.body.error]).toEqual([200, undefined]);
+    // It goes on as the device vouched for, syncing again.
+    await until(() => letGo && !!phone.you()?.host?.host.peers, 60_000, 'the phone’s settings to sync again');
+    expect((await phone.call<{ person: { signing: string } }>('/api/person')).body.person.signing).toBe(got.body.key);
+  });
+
   // Removed on the laptop, its other workspaces get a new secret (0916): signed in again, the phone looked for them by the
   // one of before, and each was joined again by a link.
   it.each([['off', false], ['on', false], ['off', true]] as const)('goes on syncing a workspace whose secret was made anew by a device’s removal, once that device (%s meanwhile; another removed before it: %s) signs in again: the new one from your list (1029)', async (meanwhile, earlier) => {

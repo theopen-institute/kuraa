@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-337 not decided and 500 left for later, in 401 records.
+338 not decided and 500 left for later, in 402 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 119
+- [Sync, history and backups](#sync-history-and-backups): 120
 - [Identity, keys and permissions](#identity-keys-and-permissions): 118
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1840,6 +1840,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1032-a-device-turned-away-waits-and-says-so.md#not-decided)):
 
 - A device whose records say a member knows it, where that member lost those records (its folder put back from before, say): it shows the link it joined by without the link's key's word, and is told to go before it can…
+
+### [1035](1035-reconnect-answered-before-syncing-starts-again.md) A device reconnected by its words says so before its syncing starts again
+
+*Not decided* ([Not decided](1035-reconnect-answered-before-syncing-starts-again.md#not-decided)):
+
+- What your settings' syncing waited for as it closed on the iPhone: its log says, the next time (4).
 
 ## Identity, keys and permissions
 

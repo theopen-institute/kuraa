@@ -522,6 +522,19 @@ async function addDevice() {
 
 /** This device's words shown (0454), for the device holding your identity to type: signing in here, or again. */
 const words = ref(false);
+/**
+ * Where they are shown from (1035), kept there until they are taken or put away: what each place shows for (removed, your
+ * settings apart, no identity here) ends as the other device's answer comes, while the words are still what it answers.
+ */
+const wordsFrom = ref<'removed' | 'lost' | 'none'>('none');
+const lostSaid = ref<string | null>(null);
+function showWords(from: 'removed' | 'lost' | 'none') {
+  wordsFrom.value = from;
+  lostSaid.value = lost.value;
+  words.value = true;
+  message.value = null;
+}
+const wordsHere = (from: 'removed' | 'lost' | 'none') => words.value && wordsFrom.value === from;
 /** Your settings apart from a device your workspaces meet (1025), said; null while they are not. */
 const { now: yours } = useYoursNow(() => props.hub ?? null);
 const lost = computed(() => {
@@ -530,6 +543,11 @@ const lost = computed(() => {
   const said = me.value.identity.keyHere ? S.account.unmetHolder : S.account.unmet;
   return said(apart.map((d) => d.name), ago(Math.max(...apart.map((d) => d.since))));
 });
+// Offered here, so asked for soon: made ready ahead (0837), as a phone takes ten seconds or more to be found by them.
+const offered = computed(() => !words.value && !account.value && !!me.value && !me.value.identity?.keyHere && (!!me.value.removed || !!lost.value));
+watch(offered, (is) => {
+  if (is) void person.value?.pairing.ahead?.().catch(() => undefined);
+}, { immediate: true });
 async function paired() {
   words.value = false;
   await done(null, S.person.imported(person.value?.afterChange ?? ''));
@@ -807,21 +825,21 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <div class="menu-actions"><button type="button" class="primary" data-testid="again-server" @click="againAtServer">{{ S.account.againServer }}</button></div>
         </section>
         <!-- The words here; the recovery key in the one recovery panel (0753), not a field of its own. -->
-        <section v-else-if="me.removed" class="settings-part account-warning" data-testid="removed-here">
+        <section v-else-if="me.removed || wordsHere('removed')" class="settings-part account-warning" data-testid="removed-here">
           <p role="alert">{{ S.account.removedHere }}</p>
           <div class="menu-actions">
-            <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
+            <button v-if="!words" type="button" data-testid="again-words" @click="showWords('removed')">{{ S.person.showWordsHere }}</button>
             <button type="button" data-testid="again-recovery-key" @click="openRecovery()">{{ S.account.againWithKey }}</button>
           </div>
           <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
         </section>
         <!-- Your settings no longer meet a device your workspaces here do (1025): the two go on apart, and nothing else says so.
              Signed in again here, this device takes them up: the words, or your passkey at the server keeping your identity. -->
-        <section v-else-if="lost" class="settings-part account-warning" data-testid="settings-unmet">
-          <p role="alert">{{ lost }}</p>
+        <section v-else-if="lost || wordsHere('lost')" class="settings-part account-warning" data-testid="settings-unmet">
+          <p role="alert">{{ lost ?? lostSaid }}</p>
           <div v-if="!me.identity?.keyHere" class="menu-actions">
             <button v-if="account" type="button" data-testid="unmet-server" @click="againAtServer">{{ S.account.againServer }}</button>
-            <button v-else-if="!words" type="button" data-testid="unmet-words" @click="words = true; message = null">{{ S.account.reconnect }}</button>
+            <button v-else-if="!words" type="button" data-testid="unmet-words" @click="showWords('lost')">{{ S.account.reconnect }}</button>
           </div>
           <PairingCode v-if="words && !account && !me.identity?.keyHere" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
         </section>
@@ -946,11 +964,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         </div>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
              identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->
-        <details v-if="!me.identity" :open="signInOpen" data-testid="account-sign-in-here" @toggle="signInOpen = ($event.target as HTMLDetailsElement).open">
+        <details v-if="!me.identity || wordsHere('none')" :open="signInOpen" data-testid="account-sign-in-here" @toggle="signInOpen = ($event.target as HTMLDetailsElement).open">
           <summary>{{ S.account.signInHere }}</summary>
           <div class="pref-group subpanel-group">
             <SubpanelLink v-if="accountMode === 'sign-in'" :title="S.serverAccount.open" testid="open-account-sign-in" @open="sub = 'account'" />
-            <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
+            <button v-if="!words" type="button" data-testid="person-words" @click="showWords('none')">{{ S.person.showWordsHere }}</button>
             <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
           </div>
         </details>

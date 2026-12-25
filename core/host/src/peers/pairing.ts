@@ -284,7 +284,12 @@ export function offerPairing(kind: PairKind, line: string, o: OfferOptions & { m
   const conns = new Set<SwarmConnection>();
   let reached = 0;
   let here: string[] = [];
+  /** An answer being done (`answer`): whether it was. */
+  let answering: Promise<boolean> | null = null;
   const end = async (how: OfferEnd) => {
+    // Called off, or out of time, as its answer is done (1035): the answer stands, and is told to the other device. A
+    // page that let go of the words meanwhile cut that device off, which said this one did not finish, though it had.
+    if (how !== 'paired' && answering && (await answering)) return;
     if (ended) return;
     ended = true;
     clearTimeout(timer);
@@ -356,9 +361,16 @@ export function offerPairing(kind: PairKind, line: string, o: OfferOptions & { m
             const reply = open(keys.box, `${kind}/reply`, m.nonce, m.box);
             if (reply === null) return void conn.destroy();
             // Its answer, done here before the last word goes: thrown, the exchange ends and the offer stands.
-            const last = await o.answer(reply);
-            ch.send({ t: 'last', ...seal(keys.box, `${kind}/last`, last) });
+            const doing = o.answer(reply);
+            answering = doing.then(() => true, () => false);
+            const last = await doing.catch((e: unknown) => {
+              answering = null;
+              throw e;
+            });
             lastSent = true;
+            ch.send({ t: 'last', ...seal(keys.box, `${kind}/last`, last) });
+            // Gone before it could be told: done here all the same.
+            if (conn.destroyed) void end('paired');
           } else if (m?.t === 'got' && keys && (!o.answer || lastSent) && typeof m.mac === 'string') {
             const mac = Buffer.from(m.mac, 'base64url');
             const want = gotMac(keys.got);

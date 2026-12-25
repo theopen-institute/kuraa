@@ -88,7 +88,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       passkeyLink: () => answered(() => api.accountPasskeyLink()),
       removePasskey: (id, label) => answered(() => api.accountRemovePasskey(id, label)),
     },
-    pairing: { start: () => api.offerPairing('device'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
+    pairing: { ahead: () => api.pairAhead(), start: () => api.offerPairing('device'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     moving: { start: () => api.offerPairing('move'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     copyRecovery: () => copied(() => api.recoveryLine()),
     recoveryLine: () => api.recoveryLine().catch(() => null),

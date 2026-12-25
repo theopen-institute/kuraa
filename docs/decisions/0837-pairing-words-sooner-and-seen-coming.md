@@ -5,6 +5,10 @@ changes: [0748, 0515]
 ---
 # 0837 · Pairing words sooner, and seen coming
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1035](1035-reconnect-answered-before-syncing-starts-again.md).
+<!-- /made -->
+
 **Status: done.** The owner (2026-12-15) found the four words in *Invite people…* slow to come, above all after *Make
 another*, and nothing showing that they were coming: under the link the dialog said only *Making a code…*, in small
 grey words, where the words would be.

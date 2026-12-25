@@ -173,6 +173,13 @@ rewind and use begin again"*.
   space by the new log and did not by all it held just before, placed or not (`holdReaders`), until a reader says
   so (*A sealed space's readers*): a reader's change the writer left unplaced (a changed app; the honest one
   places all first) gives no one a key on the devices that held it.
+- **A log from before protocol 34 is begun again once** (the owner, 24 December), by its writer, as soon as all
+  of it is placed (`Identity.fromBefore`: the pinned genesis goes on from none, and the device let go of
+  checkpoints of before, or the log holds an operation of a form from before 0915). The log then holds today's
+  forms alone and the one of before is kept beside, so the reading of those forms (0915's and 1013's transitions)
+  can be dropped at 0.39; a workspace whose owner's device has not opened it on 0.37 or 0.38 by then is claimed
+  again. Invitation links made before the update and not used yet stop working with it. Tried with the carry's
+  mark in a test; not with a log of the old forms, nor on a device updated from 0.36.
 - **The log let go of is kept beside** on each device, as signed, one file for each beginning
   (`logs-before/<genesis>.json` in the workspace's state there): for the record, read by nothing. Whole on the
   writer's device; what it held, on another.
@@ -242,8 +249,7 @@ rewind and use begin again"*.
 
 ## Not decided
 
-- Whether every workspace's log is begun again once as its owner's device first runs protocol 34, so that the
-  forms of before (0915's and 1013's transitions) can be dropped two versions later.
+- Whether the logs kept beside (`logs-before/`) are ever pruned, or removed as a device lets go of the workspace.
 
 ## Later
 

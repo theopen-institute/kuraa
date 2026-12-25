@@ -181,8 +181,9 @@ export class Checkpointing {
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     if (!key) return null;
     // Tidied (1020): the writer, with nothing left to place and nothing waited for, begins the log again by itself once
-    // it has grown; every device goes on under the new genesis as it reads it, and nothing changes for anyone.
-    if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.tail.length && (await this.ctx.identity.grown(this.ctx.tidiedAt))) {
+    // it has grown, or once where it is a log from before protocol 34 (Identity.fromBefore); every device goes on under
+    // the new genesis as it reads it, and nothing changes for anyone.
+    if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.tail.length && ((await this.ctx.identity.grown(this.ctx.tidiedAt)) || (await this.ctx.identity.fromBefore()))) {
       await this.ctx.identity.beginInPlace(await this.ctx.signing());
       await this.ctx.told();
       return null;
@@ -223,7 +224,7 @@ export class Checkpointing {
     }
     await this.write(next);
     // What came while it was written: the next after another wait. Or the log to tidy, with all of it placed now.
-    if (this.note(await this.ctx.identity.settled()).read.tail.length || (await this.ctx.identity.grown(this.ctx.tidiedAt))) this.changed();
+    if (this.note(await this.ctx.identity.settled()).read.tail.length || (await this.ctx.identity.grown(this.ctx.tidiedAt)) || (await this.ctx.identity.fromBefore())) this.changed();
     return next;
   }
 

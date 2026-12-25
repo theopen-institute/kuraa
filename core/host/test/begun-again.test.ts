@@ -2,7 +2,7 @@
 // policy's state; every device that reads it goes on under it by itself, and the log of before is let go of.
 import { afterEach, describe, expect, it } from 'vitest';
 import { another, clean, found, give, grant, hex, letIn, meet, removeP, role, someone, type Dev, type P } from './policySim.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOGS_BEFORE, NOT_ALL_PLACED, NOT_THE_WRITER } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
@@ -335,5 +335,29 @@ describe('the log begun again in place (1020)', () => {
     expect(await w.cys.id.pin()).toBe(pin);
     expect((await w.cys.id.policy()).sealed).toBe(true);
     expect((await w.cys.id.begunSaid()).differs).toBe(true);
+  });
+
+  it('a log from before protocol 34 is begun again once by its writer, with all of it placed; one founded since is not', async () => {
+    const w = await workspace();
+    const pin = (await w.laptop.id.pin())!;
+    // Founded since: nothing begins again as the writer looks.
+    expect(await w.laptop.id.fromBefore()).toBe(false);
+    await w.laptop.cp.writeNow();
+    expect(await w.laptop.id.pin()).toBe(pin);
+    // As the carry leaves a device that held checkpoints of before (beginLogAgain): its mark.
+    writeFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, 'log-from-before'), '');
+    expect(await w.laptop.id.fromBefore()).toBe(true);
+    await removeP(w.bos, w.cy);
+    await meet(w.bos, w.laptop);
+    await w.laptop.cp.writeNow();
+    expect(await w.laptop.id.pin()).toBe(pin);
+    await w.laptop.cp.writeNow();
+    const genesis = (await w.laptop.id.pin())!;
+    expect(genesis).not.toBe(pin);
+    expect(await w.laptop.id.fromBefore()).toBe(false);
+    await w.laptop.cp.writeNow();
+    expect(await w.laptop.id.pin()).toBe(genesis);
+    await all([w.laptop, w.phone, w.bos]);
+    for (const d of [w.phone, w.bos]) expect(await d.id.pin(), d.label).toBe(genesis);
   });
 });

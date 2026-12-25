@@ -2243,7 +2243,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1020-the-log-begun-again-in-place.md#not-decided)):
 
-- Whether every workspace's log is begun again once as its owner's device first runs protocol 34, so that the forms of before (0915's and 1013's transitions) can be dropped two versions later.
+- Whether the logs kept beside (`logs-before/`) are ever pruned, or removed as a device lets go of the workspace.
 
 *Later* ([Later](1020-the-log-begun-again-in-place.md#later)):
 

@@ -19,6 +19,7 @@ import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
 import { hashing } from '../base/crypto.js';
 import { mkdir, rm } from 'node:fs/promises';
+import { isThereAsync } from '../base/files.js';
 import { writePrivate } from '../base/keys.js';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -79,6 +80,9 @@ const BEGUN_SAID_MS = 7 * 24 * 60 * 60_000;
 
 /** The folder, in a workspace's state on a device, of the logs it has gone on from (1020): one file each, never read by the app. */
 export const LOGS_BEFORE = 'logs-before';
+
+/** The mark, in a workspace's state on a device, of a log from before protocol 34 not begun again yet (Identity.fromBefore). */
+const LOG_FROM_BEFORE = 'log-from-before';
 
 /** Begun again with changes not confirmed yet: they would count for nothing. */
 export const NOT_ALL_PLACED = 'Some changes to who is in this workspace are not confirmed yet. Try again in a moment.';
@@ -953,8 +957,28 @@ export class Identity {
       // The handover this device followed in their chain is kept (pin; log.ts, logOrder): the first checkpoint of the
       // new form places it as it was settled.
       this.agreed.clear();
+      // A log from before protocol 34: its writer begins it again once all of it is placed (fromBefore).
+      await writePrivate(join(this.stateDir, LOG_FROM_BEFORE), '');
       return before.size;
     });
+  }
+
+  /**
+   * Whether the workspace's log is one from before protocol 34 that has not begun again since (1020): the pinned
+   * genesis goes on from none, and this device let go of checkpoints of before (beginLogAgain's mark), or the log
+   * holds an operation of a form from before 0915. Its writer begins it again once, with all of it placed
+   * (checkpointing.ts): the log then holds today's forms alone, and what is let go of is kept beside (goOnUnder).
+   */
+  // TRANSITION(1020, until 0.39): with the forms of before no longer read, no log is from before.
+  async fromBefore(): Promise<boolean> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) return false;
+    const records = (await this.records()).filter((r) => r.kind === 'policy' && r.workspace === ws.id);
+    const genesis = records.find((r) => r.subject === pin);
+    if (!genesis || goesOnFrom(genesis)) return false;
+    if (await isThereAsync(join(this.stateDir, LOG_FROM_BEFORE))) return true;
+    return records.some((r) => !!r.op && (r.op.t === 'start' || (r.op.t === 'genesis' && !('state' in r.op))));
   }
 
   /** What this device kept of the chain it read let go of: the checkpoint it agreed with (and, from before 0.37, a handover it followed). */
@@ -1220,6 +1244,7 @@ export class Identity {
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.forgetChain();
       await rm(this.inviting.linksFile, { force: true });
+      await rm(join(this.stateDir, LOG_FROM_BEFORE), { force: true });
       await this.setPin(genesis);
       this.unapplied = true;
       await this.reconcileNow().catch(() => undefined);
@@ -1241,6 +1266,7 @@ export class Identity {
       await rm(this.inviting.linksFile, { force: true });
       await rm(join(this.stateDir, 'beginnings.json'), { force: true });
       await rm(join(this.stateDir, 'readers-held.json'), { force: true });
+      await rm(join(this.stateDir, LOG_FROM_BEFORE), { force: true });
     });
   }
 

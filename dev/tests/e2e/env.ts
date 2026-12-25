@@ -33,11 +33,26 @@ const PORT = Number(process.env.KURAA_E2E_PORT || checkoutPort(4400, 4410, 580))
 export const E2E = {
   port: PORT,
   url: `http://127.0.0.1:${PORT}`,
-  token: 'e2e-token',
+  // As long as an app's own must be (a released one takes it: serve-released.ts).
+  token: 'e2e-token-of-the-tests',
   // Each checkout's own too, where they share a TMPDIR (and the R library beside it, serve.ts); named alike, as the
   // workspace's name is its folder's.
   dir: WORKTREE ? join(tmpdir(), `kuraa-e2e-${OWN.toString(16)}`, 'kuraa-e2e-workspace') : join(tmpdir(), 'kuraa-e2e-workspace'),
 };
+
+/** The release the specs run against, where they do (serve-released.ts, 1034); null for this checkout's own app. */
+export const RELEASED = process.env.KURAA_E2E_RELEASED || null;
+
+/**
+ * Whether the app the specs run against is a release before `version`: for a component's spec to pass over what it does
+ * with a part of the app that came in then (`test.skip(appBefore('0.37.0'), 'the page of shapes')`).
+ */
+export function appBefore(version: string): boolean {
+  if (!RELEASED) return false;
+  const [a, b] = [RELEASED, version].map((v) => v.split('.').map(Number)) as [number[], number[]];
+  const i = b.findIndex((n, at) => a[at] !== n);
+  return i >= 0 && a[i]! < b[i]!;
+}
 
 export const MAC = process.platform === 'darwin';
 

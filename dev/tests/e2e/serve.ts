@@ -1,6 +1,4 @@
 // Starts a shared host on a fresh workspace for the browser tests.
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../../core/host/src/index.js';
@@ -8,20 +6,10 @@ import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests,
 import { markLengthsFeature, marksFeature } from '../fixtures/feature-example/src/index.js';
 import { standardLanguages } from '../../../components/language-en/src/index.js';
 import { createPerson, readPerson } from '../../../core/host/src/peers/person.js';
-import { E2E, NOTES } from './env.js';
+import { E2E } from './env.js';
+import { freshWorkspace } from './workspace.js';
 
-const git = (...args: string[]) => execFileSync('git', args, { cwd: E2E.dir, encoding: 'utf8' });
-rmSync(E2E.dir, { recursive: true, force: true });
-// Package installs start from nothing too.
-rmSync(join(E2E.dir, '..', 'kuraa-e2e-rdata'), { recursive: true, force: true });
-mkdirSync(E2E.dir, { recursive: true });
-git('init', '-q', '-b', 'main');
-git('config', 'user.name', 'Shared Host');
-git('config', 'user.email', 'host@example.org');
-writeFileSync(join(E2E.dir, 'notes.md'), NOTES);
-writeFileSync(join(E2E.dir, 'other.md'), '# Other\n');
-git('add', '-A');
-git('commit', '-q', '-m', 'Initial');
+freshWorkspace();
 
 // The host's person has an identity, as the app makes one where it may (0038): what you annotate is your own (0082).
 if (!(await readPerson())) await createPerson('E2E');

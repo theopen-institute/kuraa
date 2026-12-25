@@ -3,6 +3,8 @@ dist/
 *.tsbuildinfo
 test-results/
 playwright-report/
+# A component's specs gathered for a released app (dev/scripts/component-tests.ts)
+dev/tests/e2e-released-*/
 .DS_Store
 .dev-workspaces/
 .try-desktop/

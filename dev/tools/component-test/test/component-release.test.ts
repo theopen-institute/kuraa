@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { readCatalogue, type CatalogueVersion } from '../../../../core/host/src/catalogue.js';
 import { OFFERED } from '../../../../core/host/src/manifest-schema.js';
-import { catalogueBytes, fromTag, nextCatalogue, publicKeyOf, renewedCatalogue, sha256, tagOf, withdrawnFrom, writeCatalogue, zipFolder } from '../../../scripts/component-release.js';
+import { catalogueBytes, fromTag, nextCatalogue, pageProblem, publicKeyOf, renewedCatalogue, sha256, tagOf, tagProblem, withdrawnFrom, writeCatalogue, zipFolder, type Run } from '../../../scripts/component-release.js';
+import { isAbout, releasesToTry } from '../../../scripts/component-tests.js';
 
 describe('a release’s tag (0944 §3)', () => {
   it('is component/<id>@<version>, read back as the workflow has it', () => {
@@ -16,6 +17,39 @@ describe('a release’s tag (0944 §3)', () => {
     expect(fromTag('component/blocks-mermaid@1.0.0-beta.1')).toEqual({ id: 'blocks-mermaid', version: '1.0.0-beta.1' });
     expect(() => fromTag('v0.34.1')).toThrow('release tag');
     expect(() => fromTag('component/khaani@latest')).toThrow();
+  });
+});
+
+describe('what a component’s release is tested by (1034)', () => {
+  it('is tried in the newest patch of each of the app’s last three minors, none before the catalogue', () => {
+    expect(releasesToTry(['0.34.1', '0.35.0', '0.35.1', '0.36.10', '0.36.4', '0.37.0', '0.37.1', '0.38.0-beta.1'])).toEqual(['0.37.1', '0.36.10', '0.35.1']);
+    expect(releasesToTry(['0.33.0', '0.34.1', '0.35.0'])).toEqual(['0.35.0']);
+    expect(releasesToTry(['0.35.0', '0.36.0', '0.37.0', '0.38.2'])).toEqual(['0.38.2', '0.37.0', '0.36.0']);
+  });
+
+  it('takes a test elsewhere that is named after it or imports it, not one of a component whose name begins alike', () => {
+    const own = { id: 'files', dir: 'files', package: '@kuraa-writer/files' };
+    expect(isAbout('core/host/test/files.test.ts', '', own)).toBe(true);
+    expect(isAbout('core/host/test/x.test.ts', "import a from '@kuraa-writer/files/contract';", own)).toBe(true);
+    expect(isAbout('core/host/test/x.test.ts', "import a from '../../../components/files/src/index.js';", own)).toBe(true);
+    expect(isAbout('core/host/test/x.test.ts', "import a from '@kuraa-writer/files-more'; import b from '../../../components/files-more/x.js';", own)).toBe(false);
+  });
+
+  it('asks, where it has a page part, for a page that starts it in the carried one’s place', () => {
+    const page = (v?: string) => pageProblem({ id: 'khaani', page: './client.js', requires: v ? { 'kuraa.page': v } : {} });
+    expect(page('6.0')).toContain('lose its page');
+    expect(page('5.4')).toContain('lose its page');
+    expect([page('6.2'), page('6.10'), page('7.0'), page()]).toEqual([null, null, null, null]);
+    expect(pageProblem({ id: 'x', requires: { 'kuraa.host': '6.0' } })).toBeNull();
+  });
+
+  it('may be given its tag again where its tests failed and main has moved on, and never where it is out or being tested', () => {
+    const run = (o: Partial<Run>): Run => ({ id: 7, head_sha: 'aaa', status: 'completed', conclusion: 'failure', created_at: '2026-12-25T10:00:00Z', html_url: 'https://example.org/7', ...o });
+    expect(tagProblem('t', 'bbb', [run({})])).toBeNull();
+    expect(tagProblem('t', 'aaa', [run({})])).toContain('gh run rerun 7 --failed');
+    expect(tagProblem('t', 'bbb', [run({ status: 'in_progress', conclusion: null })])).toContain('being tested');
+    expect(tagProblem('t', 'bbb', [run({}), run({ conclusion: 'success', created_at: '2026-12-25T11:00:00Z' })])).toContain('released already');
+    expect(tagProblem('t', 'bbb', [])).toContain('released already');
   });
 });
 

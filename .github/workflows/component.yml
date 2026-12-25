@@ -1,14 +1,17 @@
 # Kuraa's components released on their own (docs/decisions/0944-components-released-on-their-own.md §3): the catalogue
 # of them, and their zips, on GitHub Pages (the branch gh-pages, under components/), signed with the catalogue
-# environment's CATALOGUE_SIGNING_KEY (pnpm component-release --new-key). Three ways in, one job:
+# environment's CATALOGUE_SIGNING_KEY (pnpm component-release --new-key). Three ways in, one job that publishes:
 #
-# - a tag component/<id>@<version> (pushed by `pnpm component-release <id>`, which checked that CI passed on the commit):
-#   the component built at that commit, its zip and the next catalogue published;
+# - a tag component/<id>@<version> (pushed by `pnpm component-release <id>`): the component tested at that commit, by what
+#   can fail for it (1034, dev/scripts/component-tests.ts) and not the whole suite: its own tests and those every
+#   component goes through together, and it built inside the released Kuraas people have. Once all of that has passed, it
+#   is built, its zip and the next catalogue published. Where a test failed nothing is: a flaky one is run again
+#   (gh run rerun <id> --failed), and with a fix on main `pnpm component-release <id>` takes the tag there;
 # - each week: the catalogue made again as it is, so that one with no release in a month does not lapse (a host fetches
 #   nothing new by a catalogue past its time);
 # - by hand, a version withdrawn: gh workflow run component.yml -f withdraw="khaani 0.2.0".
 #
-# One at a time: each reads the catalogue the one before published.
+# One catalogue at a time: each reads the one before published.
 name: Component
 
 on:
@@ -22,13 +25,144 @@ on:
         description: 'The version to withdraw: its component id and version, as "khaani 0.2.0"'
         required: true
 
-concurrency:
-  group: component-catalogue
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 jobs:
-  catalogue:
+  # What the tag names, and what tests it.
+  what:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.tests.outputs.id }}
+      unit: ${{ steps.tests.outputs.unit }}
+      specs: ${{ steps.tests.outputs.specs }}
+      releases: ${{ steps.tests.outputs.releases }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - &install
+        run: pnpm install --frozen-lockfile
+      - id: tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm --silent component-tests --of "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+  # The whole repository's cheap checks: a minute or two, whatever the component.
+  checks:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The history and the tags: the contracts are compared with the last release's.
+          fetch-depth: 0
+          persist-credentials: false
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm compat
+
+  unit:
+    needs: what
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      # libgit2: the pinned release, put in place by pnpm install, or built here where the pin is not this checkout's.
+      - &libgit2
+        run: node core/git-native/build/pinned.mjs | grep -q '^pinned=true' || node core/git-native/build/build-es-git.mjs
+      - &committer
+        run: git config --global user.name "kuraa CI" && git config --global user.email "ci@kuraa.invalid"
+      - run: pnpm exec vitest run $UNIT
+        env:
+          UNIT: ${{ needs.what.outputs.unit }}
+          KURAA_TEST_SLOW: '2'
+
+  # In the engines the desktop app's window is, which is where a component released on its own goes (0944): Chromium
+  # (Windows) and WebKit (macOS, Linux).
+  browser:
+    needs: what
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: web, browser: chromium }
+          - { project: webkit, browser: webkit }
+    name: ${{ matrix.browser }}
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - *libgit2
+      - *committer
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm test:e2e $SPECS --project ${{ matrix.project }}
+        env:
+          SPECS: ${{ needs.what.outputs.specs }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results-${{ matrix.project }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The component as people get it, in the Kuraa they have: the released app's own code, the component's zip in it.
+  released:
+    needs: what
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.what.outputs.releases) }}
+    name: in Kuraa ${{ matrix.version }}
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - *libgit2
+      - *committer
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm component-tests "$ID" --in "$VERSION"
+        env:
+          ID: ${{ needs.what.outputs.id }}
+          VERSION: ${{ matrix.version }}
+          GH_TOKEN: ${{ github.token }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: test-results-released-${{ matrix.version }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  catalogue:
+    needs: [what, checks, unit, browser, released]
+    # A tag's once every test has passed; the week's and a withdrawal, which test nothing, always.
+    if: ${{ !cancelled() && (github.event_name != 'push' || (needs.what.result == 'success' && needs.checks.result == 'success' && needs.unit.result == 'success' && needs.browser.result == 'success' && needs.released.result == 'success')) }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: component-catalogue
+      cancel-in-progress: false
     environment:
       name: catalogue
       deployment: false

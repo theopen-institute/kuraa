@@ -145,9 +145,13 @@ is one the release means, said in its notes, or a bug. A server's or a phone's w
 
 **A component on its own** ([0944](../decisions/0944-components-released-on-their-own.md)). A component of Kuraa's
 own can go out between the app's releases. Its version is set in its `package.json` with the change that needs it, and
-merged as any change is; once `main` is pushed and CI has passed on it, `pnpm component-release <id>` pushes the tag
-`component/<id>@<version>` (refused where that version is out already, or CI has not passed: `--untested` releases all
-the same). The workflow *Component* builds it there, puts its zip on GitHub Pages
+merged as any change is; once `main` is pushed, `pnpm component-release <id>` pushes the tag `component/<id>@<version>`
+(refused where that version is out already). The workflow *Component* tests it by what can fail for it, not by the whole
+suite ([1034](../decisions/1034-a-components-release-tested-by-its-own.md)): lint, types and contracts, its own tests and
+those every component goes through together, and the component built and run inside the last releases of the app people
+have (`pnpm component-tests <id>` lists them; `pnpm component-tests <id> --in 0.37.1` tries it in one here). A flaky test
+runs again with `gh run rerun <id> --failed`; one that needs a fix, merged and pushed, takes `pnpm component-release <id>`
+again at the same version. Once all have passed it builds it there, puts its zip on GitHub Pages
 (`https://theopen-institute.github.io/kuraa/components/`) and the next catalogue beside it, signed. Each week it signs
 the catalogue again, so that it does not lapse; a version is withdrawn with
 `gh workflow run component.yml -f withdraw="<id> <version>"`. The app's next release carries the new version anyway.

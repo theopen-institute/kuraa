@@ -6,7 +6,7 @@ changes: [0196, 0221, 0291, 0925]
 # 0944 · Components released on their own, from a signed catalogue
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) and [0988](0988-the-catalogue-waits-for-the-budget.md).
+> Changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [0988](0988-the-catalogue-waits-for-the-budget.md) and [1034](1034-a-components-release-tested-by-its-own.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-19), *"Yes, start building this"*; steps 1 and 2 built, 3 and 4 on the desktop.** Asked by the owner: *"My goal would be to allow release cycles that
@@ -158,7 +158,8 @@ of each still offered:
   it with `CATALOGUE_SIGNING_KEY` and publishes it on GitHub Pages.
 - **Tested against the apps it will run in.** Its tests run against `main` and against the oldest app release still
   in use that serves its `requires` (the catalogue's floor, §4); a version whose tests fail on either is not listed.
-  0808's comparison already keeps the points' promise from the other side.
+  0808's comparison already keeps the points' promise from the other side. *Built in
+  [1034](1034-a-components-release-tested-by-its-own.md), in the last releases rather than the oldest.*
 - **The app's release carries its own copies at the versions it was tested with**, and lists them in the catalogue as
   it does now in `own-components/made/`. The app's release is then also a release of every carried component whose
   version changed.

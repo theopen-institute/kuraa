@@ -1,0 +1,35 @@
+Kuraa-Release: v0.37.1
+
+A device you removed and then signed in again syncs your settings and workspaces again, and several of the settings pages are clearer.
+
+## A device that stopped getting your settings
+
+**If you removed a device and later signed it in again**, it may have stopped getting your settings, and any workspace you made since. After updating, choose **Reconnect…** in **Settings › You** on that device, and type the words it shows on another of your devices, under **Add a device…**.
+
+**Update all your devices.** This version syncs with 0.37.0, but a device still on 0.37.0 may bring back an older secret after a device was removed, or refuse an invite link made by an updated one. Devices on 0.36 and earlier can't sync with either. Servers update themselves within hours.
+
+## New
+
+- **Each of your workspaces says where else it is** (1025), under its name in **Settings › You**: *Also on iPhone*, or *Not on your other devices*.
+- **Swipe right anywhere on the page to open the sidebar on a phone** (1024), not only from the left edge. It leaves alone text you are typing or have selected, and what scrolls sideways, such as a wide table.
+- **A component's page in Settings › Components has its settings** (1027), the same ones as in **Editor**, **Notifications**, **Connections** and **Running code**. Each card there says which component it is from.
+- **Open a recent document from Document settings** (1023) when none is open.
+
+## Changed
+
+- **A workspace has a primary device** (1026). 0.37.0 said that a device *confirms changes*; the device is the same one, and works as it did. **Make this the primary device** is under People, and **Change the primary device…** under **How it is kept**.
+- **Error logging lists all your servers** (1026), and says why one can't be chosen.
+- **Add a device says to start on the new device** (1026).
+- **Appearance is a menu of its own** (1028), under Theme in **Settings › You**. In an issue list or other set, **Filter**, **Columns**, **Sort** and **Open in** have an arrow, as each opens a menu.
+- **A document opened in a peek on a phone has its buttons on one line** (1026), and you can draw it down from anywhere along that line.
+
+## Fixed
+
+- **A device removed and signed in again gets your settings again** (1025), **and your workspaces, without a new invite link for each** (1029).
+- **An issue list or other set keeps its sort when two devices change its settings at once** (1026).
+- **Health keeps showing a device that is not in step** (0962). It could drop off the list while still behind.
+- **How it is kept fits on a phone** (1026), and each count has a plain name.
+- **On a touch screen, a link in a sentence stays in its line, and swiping over Settings no longer selects or shades what is under your finger** (1023).
+- **A document being added to a list appears in its place at once** (1023).
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.37.0...v0.37.1

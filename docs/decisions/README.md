@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 68 records
-- [The window](#the-window): 203 records, 4 replaced
+- [The window](#the-window): 204 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 152 records, 3 replaced
@@ -333,7 +333,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0278](0278-a-sets-new-document-under-its-filters.md) | A set's new document under its filters; its columns and defaults | done; changed by [0388](0388-new-documents-at-a-sets-foot.md) |
 | [0297](0297-any-file-dropped-on-the-file-list.md) | Any file dropped on the file list is added as it is | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) |
 | [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) | Folders dropped, large files asked about, other kinds opened in their own apps | done; changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0973](0973-the-rest-of-the-audit-closed.md) |
-| [0302](0302-light-or-dark-chosen-fonts-the-themes.md) | Light or dark chosen in Settings › You; a document's fonts are its theme's | done; changed by [0558](0558-a-page-for-writing.md) |
+| [0302](0302-light-or-dark-chosen-fonts-the-themes.md) | Light or dark chosen in Settings › You; a document's fonts are its theme's | done; changed by [0558](0558-a-page-for-writing.md), [1028](1028-a-choice-looks-like-a-choice.md) |
 | [0304](0304-the-sidebars-settings-open-at-you.md) | The sidebar's ⚙ opens Settings at You | done; changed by [0483](0483-settings-open-at-you.md) |
 | [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done; changed by [0780](0780-a-testers-third-round-small-faults.md) |
 | [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done; changed by [1017](1017-the-iphones-own-menus.md), [1023](1023-a-testers-reports-of-24-december.md) |
@@ -395,7 +395,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0527](0527-open-in-another-app.md) | Open in another app | done; changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) |
 | [0531](0531-a-tab-asks-while-a-workspace-opens.md) | A tab asks before it closes while a workspace is opening | done |
 | [0532](0532-workspace-keys-by-their-place.md) | Workspace keys by their place: the first ⌘1, the second ⌘2 | done; changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
-| [0535](0535-a-sets-toolbar-drops-down.md) | A set's toolbar drops down | done |
+| [0535](0535-a-sets-toolbar-drops-down.md) | A set's toolbar drops down | done; changed by [1028](1028-a-choice-looks-like-a-choice.md) |
 | [0538](0538-search-shows-properties-by-name.md) | Search shows a property by its name | done |
 | [0540](0540-a-changed-row-stays-put.md) | A changed row stays where it is; quick changes in one commit | done; changed by [0650](0650-changed-rows-settle-once-you-are-done.md) |
 | [0541](0541-a-set-opens-in-a-tab-or-pane.md) | A set opens its documents in a new tab or a new pane | done; changed by [1016](1016-the-ways-of-opening-one-list.md) |
@@ -474,6 +474,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1023](1023-a-testers-reports-of-24-december.md) | A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place | done |
 | [1026](1026-the-reports-of-25-december.md) | The reports of 25 December: a workspace's primary device, a peek's head on its document's line, where reports may go | done |
 | [1027](1027-a-components-settings-on-its-page-too.md) | A component's settings on its page too, and whose each card is | done |
+| [1028](1028-a-choice-looks-like-a-choice.md) | A choice looks like a choice, not a button | done |
 
 ## Rendering, export and publishing
 

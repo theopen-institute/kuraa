@@ -421,13 +421,12 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const theme = page.getByTestId('settings-theme');
-    // Chosen from the menu under Appearance's button, beside Edit…, which says which it is.
+    // Chosen from Appearance's menu, a select (1028).
     const schemeChoice = async (c: 'light' | 'dark' | 'system') => {
-      await theme.getByTestId('theme-scheme').click();
-      await page.getByTestId(`theme-scheme-${c}`).click();
+      await theme.getByTestId('theme-scheme').selectOption(c);
     };
     // The system's to start with: light, as the system is.
-    await expect(theme.getByTestId('theme-scheme')).toHaveText('Appearance · System');
+    await expect(theme.getByTestId('theme-scheme')).toHaveValue('system');
     expect(await token(page, '--bg')).toBe('#fbfaf8');
 
     // Dark, the system light: the app's own dark colours, every one, and the page's controls dark too.
@@ -463,7 +462,7 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
     // The system's again: dark, as the system is, and following it as it changes.
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await expect(theme.getByTestId('theme-scheme')).toHaveText('Appearance · Light');
+    await expect(theme.getByTestId('theme-scheme')).toHaveValue('light');
     await schemeChoice('system');
     await expect.poll(() => token(page, '--bg')).toBe('#171716');
     await page.emulateMedia({ colorScheme: 'light' });

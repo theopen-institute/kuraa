@@ -1,15 +1,16 @@
 <script setup lang="ts">
-// A kind's own page (0570): every document of the kind in the project, a row each (latest first, or by title), with
+// A kind's own page (0570): every document of the kind in the project, a row each (the project's favorites first, 1033; latest first, or by title), with
 // what it was written from, what it says of its kind (what a reading response reads, a concept map's code and sections,
 // a theory memo's argument), what has been written from it, and when it last changed; its next steps (a few); ＋ a new
 // one. What the method says the kind is, at the top: the page a student comes to, to write one. Observations not
 // dated, where another of their fields says when (0602: an import's `created-time`): dated from it, all at once.
 import { computed, ref } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
+import FavoriteStar from './FavoriteStar.vue';
 import KindHead from './KindHead.vue';
 import PageHead from './PageHead.vue';
 import StepList from './StepList.vue';
-import { dateFields, isKind, KIND, KINDS, latestFirst, lineOf, mapCode, stepsOf, type KhaaniDocument } from './method.js';
+import { dateFields, favoritesFirst, isKind, KIND, KINDS, latestFirst, lineOf, mapCode, stepsOf, type KhaaniDocument } from './method.js';
 import { useProject } from './project.js';
 import { S } from './strings.js';
 
@@ -30,7 +31,7 @@ const order = ref<'latest' | 'title'>('latest');
 const rows = computed(() => {
   const f = filter.value.trim().toLowerCase();
   const list = p.ofKind(kind).filter((d) => !f || d.title.toLowerCase().includes(f) || (d.argument ?? '').toLowerCase().includes(f) || (d.source ?? '').toLowerCase().includes(f));
-  return order.value === 'latest' ? latestFirst(list) : list;
+  return favoritesFirst(order.value === 'latest' ? latestFirst(list) : list);
 });
 const steps = computed(() => stepsOf(p.everyStep.value, p.kindOf, [kind]));
 const writtenOf = (d: KhaaniDocument) => d.written.filter((w) => p.kindOf(w) === writtenKind);
@@ -92,7 +93,7 @@ const when = (d: KhaaniDocument) => (d.changed ? new Date(d.changed).toLocaleDat
           </thead>
           <tbody>
             <tr v-for="d in rows" :key="d.path" :data-kind="kind">
-              <td><button type="button" class="khaani-card-title" :title="S.open(d.title)" @click="p.open(d.path, $event)">{{ d.title }}</button></td>
+              <td><button type="button" class="khaani-card-title" :title="S.open(d.title)" @click="p.open(d.path, $event)">{{ d.title }}</button><FavoriteStar :p="p" :d="d" /></td>
               <td v-if="fromKind">
                 <template v-for="(f, i) in d.from" :key="f"><template v-if="i">, </template><button type="button" class="khaani-link" @click="p.open(f, $event)">{{ p.titleOf(f) }}</button></template>
                 <span v-if="d.fromMissing" class="khaani-warn"> {{ S.fromMissing(d.fromMissing) }}</span>

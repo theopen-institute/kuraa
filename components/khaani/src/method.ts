@@ -104,6 +104,68 @@ function innerFolder(v: unknown): string | null {
   return f.split('/').some((s) => s === '..' || s === '.' || s.startsWith('.kuraa')) ? null : f;
 }
 
+// ── Its favorites (1033) ────────────────────────────────────────────────────
+
+/**
+ * A project's favorites, the same for everyone in the workspace: a file beside the project's, a document a line, by its
+ * path in the project's folder. A file of its own, not lines of the project's (a merge of two changes made at once can
+ * leave both between marks, by which the project's could not be read at all), and never the documents': marking one
+ * changes nothing of it, nor when it last changed.
+ */
+export const FAVORITES_FILE = '.kuraa-khaani-favorites';
+export const favoritesFileOf = (folder: string) => (folder ? `${folder}/${FAVORITES_FILE}` : FAVORITES_FILE);
+/** The project a favorites file is of ('' the top level), or null for any other file. */
+export const favoritesFolder = (path: string): string | null => (path === FAVORITES_FILE || path.endsWith(`/${FAVORITES_FILE}`) ? folderOf(path) : null);
+
+/**
+ * The favorites a file names, as paths in the project's folder. Two changes made at once and kept between a merge's marks
+ * are both read: what either side names is a favorite (what both began from, between `|||||||` and `=======`, is not
+ * read, so one both took away stays away).
+ */
+export function readFavorites(text: string | null): Set<string> {
+  const out = new Set<string>();
+  let base = false;
+  for (const raw of (text ?? '').split(/\r?\n/)) {
+    if (/^(<{7}|>{7})( |$)/.test(raw)) base = false;
+    else if (/^\|{7}( |$)/.test(raw)) base = true;
+    else if (/^={7}$/.test(raw)) base = false;
+    else if (!base && raw) out.add(raw);
+  }
+  return out;
+}
+
+/** A favorites file's text (in order, so that two devices write the same), or null for none: no file. */
+export const writeFavorites = (favorites: Iterable<string>): string | null => {
+  const list = [...new Set(favorites)].sort();
+  return list.length ? `${list.join('\n')}\n` : null;
+};
+
+/**
+ * Favorites as they are once a document or a folder of the workspace is renamed or moved: each that was it, or inside
+ * it, where it is now; none for one taken out of the project. The same set where nothing of it moved.
+ */
+export function favoritesMoved(favorites: ReadonlySet<string>, folder: string, from: string, to: string): ReadonlySet<string> {
+  const prefix = folder ? `${folder}/` : '';
+  let moved = false;
+  const out = new Set<string>();
+  for (const f of favorites) {
+    const at = prefix + f;
+    if (at !== from && !at.startsWith(`${from}/`)) {
+      out.add(f);
+      continue;
+    }
+    moved = true;
+    const now = to + at.slice(from.length);
+    if (now.startsWith(prefix)) out.add(now.slice(prefix.length));
+  }
+  return moved ? out : favorites;
+}
+
+/** Documents with the favorites first, each part in the order given. */
+export const favoritesFirst = <D extends { favorite?: boolean }>(documents: readonly D[]): D[] => [...documents.filter((d) => d.favorite), ...documents.filter((d) => !d.favorite)];
+
+// ── The project's file, read and written ────────────────────────────────────
+
 /** What a project's file says, read as forgivingly as it can be: what will not do is passed over. */
 export function readProject(folder: string, text: string): Project {
   const folders = Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) as Record<Kind, string>;
@@ -338,6 +400,8 @@ export interface KhaaniDocument {
   words?: number;
   /** An observation's place (`khaani-location`), or null. */
   location?: string | null;
+  /** One of the project's favorites (1033). */
+  favorite?: boolean;
 }
 
 /** The latest day a header's fields name (`2024-01-05`, a range's end, a moment's day), or null. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freeName } from '../src/arrange.js';
-import { argumentsOf, bodyFor, kindFoldersMoved, placeFor, withKindFolder, codeSteps, dateFields, datedBy, datedIn, datesSaid, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type KhaaniDocument } from '../src/method.js';
+import { argumentsOf, bodyFor, kindFoldersMoved, placeFor, withKindFolder, codeSteps, dateFields, datedBy, datedIn, datesSaid, favoritesFirst, favoritesMoved, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readFavorites, readProject, titleFrom, withKindsFrom, withProjectCode, withProjectLibrary, workflow, writeFavorites, type KhaaniDocument } from '../src/method.js';
 import { codesUnder } from '@kuraa-writer/coding/contract';
 import { checkShape } from '@kuraa-writer/shapes/contract';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
@@ -20,6 +20,36 @@ const doc = (o: Partial<KhaaniDocument> & Pick<KhaaniDocument, 'path' | 'kind'>)
   code: null,
   map: null,
   ...o,
+});
+
+describe('a project’s favorites (1033)', () => {
+  it('are a document a line, in one order whoever writes them, and no file for none', () => {
+    const text = writeFavorites(['b.md', '# a.md', 'b.md'])!;
+    expect(text).toBe('# a.md\nb.md\n');
+    expect([...readFavorites(text)]).toEqual(['# a.md', 'b.md']);
+    expect(writeFavorites([])).toBeNull();
+    expect(readFavorites(null).size).toBe(0);
+  });
+
+  it('are both sides’, where two devices changed them at once and the merge kept both', () => {
+    const merged = 'a.md\n<<<<<<< Ana, 1234567\nb.md\n||||||| both started from\nold.md\n=======\nc.md\n>>>>>>> Bo, 89abcde\nz.md\n';
+    expect([...readFavorites(merged)]).toEqual(['a.md', 'b.md', 'c.md', 'z.md']);
+  });
+
+  it('follow a document or its folder renamed or moved, and leave with one taken out of the project', () => {
+    const was = new Set(['Notes/a.md', 'b.md']);
+    expect([...favoritesMoved(was, 'study', 'study/Notes/a.md', 'study/c.md')]).toEqual(['c.md', 'b.md']);
+    expect([...favoritesMoved(was, 'study', 'study/Notes', 'study/Old')]).toEqual(['Old/a.md', 'b.md']);
+    expect([...favoritesMoved(was, 'study', 'study/b.md', 'elsewhere/b.md')]).toEqual(['Notes/a.md']);
+    // The project's own folder renamed, its file with it; another document moved: nothing to write.
+    expect(favoritesMoved(was, 'study', 'study/Notes/other.md', 'study/x.md')).toBe(was);
+    expect(favoritesMoved(was, 'thesis', 'study', 'thesis')).toBe(was);
+    expect([...favoritesMoved(new Set(['b.md']), '', 'b.md', 'x/b.md')]).toEqual(['x/b.md']);
+  });
+
+  it('are first in a list, each part in the order it had', () => {
+    expect(favoritesFirst([{ n: 1 }, { n: 2, favorite: true }, { n: 3, favorite: false }, { n: 4, favorite: true }]).map((d) => d.n)).toEqual([2, 4, 1, 3]);
+  });
 });
 
 describe('a concept map', () => {

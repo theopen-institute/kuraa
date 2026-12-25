@@ -15,7 +15,7 @@ import QuickReading from './QuickReading.vue';
 import Tidy from './Tidy.vue';
 import WrittenEntry from './WrittenEntry.vue';
 import { useFigures } from './figures.js';
-import { KIND, latestFirst, LINES, type Kind, type LineId } from './method.js';
+import { favoritesFirst, KIND, latestFirst, LINES, type Kind, type LineId } from './method.js';
 import { useProject } from './project.js';
 import { makeProject } from './store.js';
 import { S } from './strings.js';
@@ -31,9 +31,9 @@ const views = computed(() => tab.folderViews());
 
 /** The Graph component's view of documents and their links (0572), by its key. */
 const GRAPH_VIEW = 'graph:links';
-/** How many of a line's first kind the dashboard shows, the latest: the rest on the line's page. */
+/** How many of a line's first kind the dashboard shows, the favorites (1033) and then the latest: the rest on the line's page. */
 const LATEST: Record<LineId, number> = { field: 8, reading: 5, concepts: 5 };
-const latest = (k: Kind, n: number) => latestFirst(p.ofKind(k)).slice(0, n);
+const latest = (k: Kind, n: number) => favoritesFirst(latestFirst(p.ofKind(k))).slice(0, n);
 const more = (line: LineId, k: Kind) => Math.max(0, p.ofKind(k).length - LATEST[line]);
 /**
  * The project as a graph (0572 §1c): its folder, chosen alone, in the Graph view, as files chosen together are shown,

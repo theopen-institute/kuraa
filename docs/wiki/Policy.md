@@ -349,8 +349,10 @@ on each device, as signed, in `logs-before/` in the workspace's state there: for
 device that holds the log to its end works the state out itself first, and follows only where it is the state said
 (Health says where it is not); none follows a beginning less sealed than the policy it holds. At a beginning a
 device makes no key of a sealed space for anyone who did not read it by what the device held just before, until a
-reader says who reads it, or its own person agrees there. The writer does this by itself once the log holds 5,000
-operations, and the owner by hand (People › *Tidy the record of changes…*) after taking out whoever flooded it;
+reader says who reads it, or its own person agrees there. Where two of the owner's devices each began again apart, every device ends under the
+same one of the two. The writer does this by itself once the log holds 5,000
+operations (and once for a log from before protocol 34, when it has met every device in the workspace since the
+update), and the owner by hand (People › *Tidy the record of changes…*) after taking out whoever flooded it;
 nothing changes for anyone, but that invitation links not used yet stop working. There is no going back to an
 earlier state: what is to be undone is undone by a change. Because of it no one's share of the log is counted:
 there is no limit on how many operations a person makes. A device that holds 20,000 under one genesis takes only

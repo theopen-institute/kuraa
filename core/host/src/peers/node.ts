@@ -353,7 +353,10 @@ export class PeerNode {
       heads: () => this.heads(),
       helloFor: (link, same) => this.helloFor(link, same),
       members: () => this.events.members?.(),
-      sameRecords: (link) => this.membership.confirmHeld(link),
+      sameRecords: async (link) => {
+        await this.membership.compared(link);
+        await this.membership.confirmHeld(link);
+      },
     });
   }
 
@@ -569,6 +572,8 @@ export class PeerNode {
     // What the records say, applied, in case a record was kept and this device stopped before applying it.
     steps.begin('reading the workspace’s policy: applying its records');
     await this.identity.reconcile();
+    // A beginning of the log held and not gone on under yet, or a move under one that was cut short (1020).
+    await this.identity.goOnIfBegun(true).catch((e: Error) => this.log(`peers: the workspace's log begun again: ${e.message}`));
     steps.begin('reading the workspace’s policy: its records');
     this.gossiping.told(await this.identity.records());
     await this.refresh(steps);
@@ -1099,6 +1104,7 @@ export class PeerNode {
   private async takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
     await this.gossiping.takeRecords(link, records);
     await this.membership.recordsTaken(link);
+    await this.membership.compared(link);
     this.orderChanged();
     await this.membership.confirmHeld(link);
   }

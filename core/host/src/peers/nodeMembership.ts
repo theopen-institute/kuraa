@@ -152,6 +152,7 @@ export class NodeMembership {
       signing: () => this.signingKeyNow(),
       // Not while joining, nor copying: what this device holds is not the workspace's yet.
       mayWrite: () => !ctx.closing() && !o().joining && !o().copying && this.holdsWhatItCameFrom(),
+      met: () => this.hasMet(),
       told: () => ctx.told(),
       log: (m) => ctx.log(m),
     });
@@ -296,6 +297,27 @@ export class NodeMembership {
   /** The records a device sent taken: a copy waiting for them (awaitRecordsOf) waits no more once it holds the same. */
   async recordsTaken(link: PeerLink): Promise<void> {
     if (this.recordsAwaited && this.recordsAwaited.keys.has(link.key) && typeof link.hello?.digest === 'string' && link.hello.digest === digestOf(await this.ctx.identity.records())) this.recordsAwaited.keys.clear();
+  }
+
+  /** Whether records were compared with another device of the workspace since this one started (compared). */
+  private met = false;
+
+  /**
+   * Records compared with a device in the workspace: its were taken, or it holds none this device lacks. Until the
+   * first, this device takes no term as the writer of the policy's order and begins nothing by itself (checkpointing.ts,
+   * met: the full audit, 1); and whom a log from before protocol 34 has met is noted (Identity.metAll).
+   */
+  async compared(link: PeerLink): Promise<void> {
+    if (!link.accepted || link.closed || link.hello?.workspace !== this.ctx.ws().id) return;
+    await this.ctx.identity.metNow(link.key);
+    if (this.met) return;
+    this.met = true;
+    this.settle();
+  }
+
+  /** compared, once; or there is no other device in the workspace to compare with. */
+  private async hasMet(): Promise<boolean> {
+    return this.met || !(await this.ctx.identity.members()).length;
   }
 
   /** The policy's order read again, and its next checkpoint written where this device may (0903): after records taken or made here. */

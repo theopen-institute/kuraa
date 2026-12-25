@@ -23,6 +23,8 @@ export const logBegunAgain = {
 
 export default carry({
   id: 'log-begun-again',
+  // The pin moved first: what is read after the log begins again is read from the pin.
+  after: ['genesis-from-start'],
   record: '1013',
   version: '0.37.0',
   until: '0.39',

@@ -30,7 +30,8 @@ export function someone(name: string): P {
   const id = identityId(icp);
   return { name, id, key, recovery, events, person: { id, name, events, publicKey: key.publicKey, secretKey: key.secretKey } as unknown as Person };
 }
-export interface Dev { id: Identity; self: string; key: Key; p: P; cp: Checkpointing; label: string; on: boolean }
+/** `met`: whether it has compared records with another device since it started (checkpointing.ts); a test says it has not. */
+export interface Dev { id: Identity; self: string; key: Key; p: P; cp: Checkpointing; label: string; on: boolean; met: boolean }
 export async function device(p: P, label: string, ws?: WorkspaceIdentity | null, pin?: string | null): Promise<Dev> {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-s-'));
   dirs.push(dir);
@@ -40,8 +41,9 @@ export async function device(p: P, label: string, ws?: WorkspaceIdentity | null,
   if (pin) await id.setPin(pin);
   const self = hex(await id.deviceKey());
   const key = crypto.keyPair();
-  const cp = new Checkpointing({ identity: id, self: () => self, signing: async () => key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined });
-  return { id, self, key, p, cp, label, on: true };
+  const d = { id, self, key, p, label, on: true, met: true } as Dev;
+  d.cp = new Checkpointing({ identity: id, self: () => self, signing: async () => key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined, met: () => d.met });
+  return d;
 }
 const BOX = 'cd'.repeat(32);
 export async function says(d: Dev) {

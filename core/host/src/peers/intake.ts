@@ -73,6 +73,41 @@ export interface IntakeContext {
   chainRead?(list: MemberRecord[]): Promise<ReadonlySet<string>>;
 }
 
+/**
+ * A batch with each operation after the parents it names, and each checkpoint after the one before it, where they came
+ * with it (the full audit, 7): under a log begun again one is taken only with those held, and a batch sent children
+ * first took a round of judging, and a reading of the policy, for each record.
+ */
+export function parentsFirst(list: MemberRecord[]): MemberRecord[] {
+  const idOf = (r: MemberRecord) => `${r.kind === 'policy' ? 'p' : 'c'}:${r.subject}`;
+  const before = (r: MemberRecord) => (r.kind === 'policy' ? (r.parents ?? []).map((p) => `p:${p}`) : r.kind === 'checkpoint' && r.previous ? [`c:${r.previous}`] : []);
+  const by = new Map<string, MemberRecord[]>();
+  for (const r of list) if (r.kind === 'policy' || r.kind === 'checkpoint') by.set(idOf(r), [...(by.get(idOf(r)) ?? []), r]);
+  if (by.size < 2) return list;
+  const out: MemberRecord[] = [];
+  // Put already, or being put (one that names itself through others is put as it comes).
+  const seen = new Set<MemberRecord>();
+  const on = new Set<MemberRecord>();
+  // Not by calling itself: a log is as deep as it is long.
+  for (const first of list) {
+    const stack: MemberRecord[] = [first];
+    while (stack.length) {
+      const r = stack.at(-1)!;
+      on.add(r);
+      const lacks = seen.has(r) ? undefined : before(r).flatMap((k) => by.get(k) ?? []).find((d) => !seen.has(d) && !on.has(d));
+      if (lacks) {
+        stack.push(lacks);
+        continue;
+      }
+      if (!seen.has(r)) out.push(r);
+      seen.add(r);
+      on.delete(r);
+      stack.pop();
+    }
+  }
+  return out;
+}
+
 export class RecordIntake {
   /** `most`: each maker's share of records of who people are (peopleQuota.ts); smaller in tests. */
   constructor(private readonly ctx: IntakeContext, private readonly most: PeopleMost = PEOPLE_MOST) {}
@@ -108,7 +143,7 @@ export class RecordIntake {
     const op = genesis ? policyEntry(genesis).op : undefined;
     if (!pin || op?.t !== 'genesis' || !op.state.after) return {};
     const ids = (kind: RecordKind) => new Set(records.filter((r) => r.kind === kind).map((r) => r.subject));
-    return { begun: { pin, ops: ids('policy'), checkpoints: ids('checkpoint') } };
+    return { begun: { pin, from: op.state.after, ops: ids('policy'), checkpoints: ids('checkpoint') } };
   }
 
   /**
@@ -178,7 +213,7 @@ export class RecordIntake {
     const known = new Set([...(await this.ctx.records()).map((r) => r.sig), ...this.overShare]);
     // Those held already passed over before their signatures are checked: every device passes on all it has.
     const sigOf = (v: unknown) => (typeof v === 'object' && v !== null ? (v as { sig?: unknown }).sig : undefined);
-    let waiting = list.filter((v) => !known.has(sigOf(v) as string)).map(readRecord).filter((r): r is MemberRecord => !!r);
+    let waiting = parentsFirst(list.filter((v) => !known.has(sigOf(v) as string)).map(readRecord).filter((r): r is MemberRecord => !!r));
     let taken: MemberRecord[] = [];
     if (!waiting.length) return taken;
     let secret = false;

@@ -133,10 +133,15 @@ A genesis may go on from another ([1020](../decisions/1020-the-log-begun-again-i
 the chain's writer (`Identity.beginInPlace`): its state then carries all the policy is judged from (the removals and
 drops that applied, what was left open, the handovers counted, keys once a server's), the order the entries of who is
 who had been settled in (`who`), the end of the chain of before, where it stood so (`at`), and beside the state the workspace's secret sealed to every device in. A device follows
-one signed by the writer as it reads the chain (`goOnIfBegun`; of several, the least ID), and where it holds what
-`at` names, only one whose state is the state it works out at its chain's end (`checked`); the log it lets go of is
-written to `logs-before/<genesis>.json` in the workspace's state on the device. The door then takes nothing of before
-(`records.ts`, `Standing.begun`). No share of the log is counted in the judging; a device holding `HELD_MOST`
+one signed by the writer as it reads the chain, or by a key that is the owner's now (`goOnIfBegun`, tried after every
+batch of records and as the device starts; of several, the least ID, and of two that go on from the same genesis, both
+by the owner's keys, the lesser even where the other is pinned already), and where it holds what
+`at` names and all its chain places, only one whose state is the state it works out at its chain's end (`checked`); the log it lets go of is
+written to `logs-before/<genesis>.json` in the workspace's state on the device, before anything is let go of, so that
+a move cut short is finished at the next start. The door then takes nothing of before
+(`records.ts`, `Standing.begun`). A device takes no term as the writer, and begins nothing by itself, before it has
+compared records with another device since it started (`Checkpointing`, `met`), unless there is no other in the
+workspace; and what waits for a record no one holds does not stop a beginning. No share of the log is counted in the judging; a device holding `HELD_MOST`
 operations takes only those of keys the owner or an admin signs with, and what a checkpoint held places (`fullFor`).
 
 A workspace from before 0.34 began with a genesis of an older form, naming its owner alone, and a fresh start from it

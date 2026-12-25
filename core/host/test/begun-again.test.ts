@@ -1,7 +1,8 @@
 // The log begun again in place (1020): the writer makes a genesis that goes on from the pinned one, carrying the
 // policy's state; every device that reads it goes on under it by itself, and the log of before is let go of.
 import { afterEach, describe, expect, it } from 'vitest';
-import { another, clean, found, give, grant, hex, letIn, meet, removeP, role, someone, type Dev, type P } from './policySim.js';
+import { another, clean, found, give, grant, hex, letIn, meet, removeP, revokeBy, role, someone, type Dev, type P } from './policySim.js';
+import { parentsFirst } from '../src/peers/intake.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOGS_BEFORE, NOT_ALL_PLACED, NOT_THE_WRITER } from '../src/peers/identity.js';
@@ -347,6 +348,7 @@ describe('the log begun again in place (1020)', () => {
     // As the carry leaves a device that held checkpoints of before (beginLogAgain): its mark.
     writeFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, 'log-from-before'), '');
     expect(await w.laptop.id.fromBefore()).toBe(true);
+    for (const d of [w.phone, w.bos, w.cys]) await w.laptop.id.metNow(d.self);
     await removeP(w.bos, w.cy);
     await meet(w.bos, w.laptop);
     await w.laptop.cp.writeNow();
@@ -359,5 +361,152 @@ describe('the log begun again in place (1020)', () => {
     expect(await w.laptop.id.pin()).toBe(genesis);
     await all([w.laptop, w.phone, w.bos]);
     for (const d of [w.phone, w.bos]) expect(await d.id.pin(), d.label).toBe(genesis);
+  });
+});
+
+describe('the full audit of 24 December (1020)', () => {
+  /** Ada's laptop and phone and Bo's device, no checkpoint written yet: as devices stand after the update to protocol 34. */
+  async function apart() {
+    const [ada, bo] = [someone('Ada'), someone('Bo')];
+    const laptop = await found(ada);
+    const phone = await another(laptop, 'Ada-2');
+    const bos = (await letIn(laptop, bo))!;
+    await all([laptop, phone, bos]);
+    return { ada, bo, laptop, phone, bos, devices: [laptop, phone, bos] };
+  }
+
+  it('1: a device takes no term before it has compared records with another since it started', async () => {
+    const w = await apart();
+    w.phone.met = false;
+    expect(await w.phone.cp.writeNow()).toBeNull();
+    expect((await w.phone.id.settled()).chain.length).toBe(0);
+    w.phone.met = true;
+    expect(await w.phone.cp.writeNow()).not.toBeNull();
+  });
+
+  it('1: two of the owner\u2019s devices each began a chain apart; a beginning by one is followed by the other, and by a device that reads the other\u2019s chain', async () => {
+    const w = await apart();
+    await w.laptop.cp.writeNow();
+    await w.phone.cp.writeNow();
+    expect((await w.phone.id.settled()).writer).toBe(hex(w.phone.key));
+    // Bo's reads the phone's chain as the chain.
+    await meet(w.phone, w.bos);
+    expect((await w.bos.id.settled()).writer).toBe(hex(w.phone.key));
+    const genesis = await w.laptop.cp.beginAgain();
+    await all(w.devices);
+    for (const d of w.devices) {
+      expect(await d.id.pin(), d.label).toBe(genesis);
+      expect(await d.id.begunSaid(), d.label).toEqual({});
+      expect(await role(d, w.bo), d.label).toBe('member');
+    }
+  });
+
+  it('1: each began the log again apart: every device ends under the one with the lesser ID, and the workspace goes on', async () => {
+    const w = await apart();
+    await w.laptop.cp.writeNow();
+    await w.phone.cp.writeNow();
+    const a = await w.laptop.cp.beginAgain();
+    await meet(w.laptop, w.bos);
+    const b = await w.phone.cp.beginAgain();
+    expect(a).not.toBe(b);
+    await all(w.devices);
+    const least = a < b ? a : b;
+    for (const d of w.devices) expect(await d.id.pin(), d.label).toBe(least);
+    const eve = someone('Eve');
+    const eves = (await letIn(w.laptop, eve))!;
+    await w.laptop.cp.writeNow();
+    await w.phone.cp.writeNow();
+    await all([...w.devices, eves]);
+    await w.laptop.cp.writeNow();
+    await w.phone.cp.writeNow();
+    await all([...w.devices, eves]);
+    for (const d of [...w.devices, eves]) {
+      expect(await role(d, eve), d.label).toBe('member');
+      const read = await d.id.settled();
+      expect({ tail: read.tail.length, waitingFor: read.waitingFor }, d.label).toEqual({ tail: 0, waitingFor: null });
+    }
+  });
+
+  it('2: a log from before protocol 34 is not begun again by itself until every device in has been met since; by hand it is', async () => {
+    const w = await workspace();
+    const pin = (await w.laptop.id.pin())!;
+    writeFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, 'log-from-before'), '');
+    await w.laptop.id.metNow(w.phone.self);
+    await w.laptop.id.metNow(w.bos.self);
+    expect(await w.laptop.id.metAll()).toBe(false);
+    await w.laptop.cp.writeNow();
+    await w.laptop.cp.writeNow();
+    expect(await w.laptop.id.pin()).toBe(pin);
+    await w.laptop.id.metNow(w.cys.self);
+    expect(await w.laptop.id.metAll()).toBe(true);
+    await w.laptop.cp.writeNow();
+    expect(await w.laptop.id.pin()).not.toBe(pin);
+    // By hand, whoever has been met.
+    const v = await workspace();
+    writeFileSync(join((v.laptop.id as unknown as { stateDir: string }).stateDir, 'log-from-before'), '');
+    const was = await v.laptop.id.pin();
+    expect(await v.laptop.cp.beginAgain()).not.toBe(was);
+  });
+
+  it('3: an operation that can never be placed (a parent no one holds) does not stop the log beginning again', async () => {
+    const w = await workspace();
+    const before = new Set((await w.phone.id.records()).map((r) => r.sig));
+    await grant(w.phone, w.cy, 'admin');
+    const first = new Set((await w.phone.id.records()).map((r) => r.sig));
+    await grant(w.phone, w.cy, 'member');
+    // The laptop is sent the second and never the first.
+    await w.laptop.id.takeRecords(JSON.parse(JSON.stringify((await w.phone.id.records()).filter((r) => before.has(r.sig) || !first.has(r.sig)))));
+    const read = await w.laptop.id.settled();
+    expect({ tail: read.tail.length, settles: read.settles }).toEqual({ tail: 1, settles: 0 });
+    const pin = await w.laptop.id.pin();
+    await w.laptop.cp.writeNow();
+    expect(await w.laptop.id.beginInPlace(w.laptop.key as never)).not.toBe(pin);
+  });
+
+  it('4: a device that holds the chain\u2019s end and not yet all it places cannot check, and follows', async () => {
+    const w = await workspace();
+    const held = new Set((await w.laptop.id.records()).map((r) => r.sig));
+    await grant(w.laptop, w.cy, 'admin');
+    await w.laptop.cp.writeNow();
+    // Bo's is sent the checkpoint and not the operation it places.
+    await w.bos.id.takeRecords(JSON.parse(JSON.stringify((await w.laptop.id.records()).filter((r) => held.has(r.sig) || r.kind === 'checkpoint'))));
+    expect((await w.bos.id.settled()).waitingFor).not.toBeNull();
+    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await give(w.laptop, w.bos);
+    expect(await w.bos.id.pin()).toBe(genesis);
+    expect(await role(w.bos, w.cy)).toBe('admin');
+  });
+
+  it('5: a move under a beginning that was cut short is finished as the device starts', async () => {
+    const w = await workspace();
+    const pin = (await w.phone.id.pin())!;
+    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await give(w.laptop, w.phone);
+    expect(await w.phone.id.pin()).toBe(genesis);
+    // As a device stopped after the log of before was let go of and before the pin was moved.
+    await w.phone.id.setPin(pin);
+    expect(await w.phone.id.goOnIfBegun(true)).toBe(true);
+    expect(await w.phone.id.pin()).toBe(genesis);
+    expect(await roles(w.phone, w.people)).toEqual(['admin', 'admin', 'member', null]);
+    const kept = JSON.parse(readFileSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${pin}.json`), 'utf8')) as { records: unknown[] };
+    expect(kept.records.length).toBeGreaterThan(8);
+  });
+
+  it('6: a beginning by a key of the owner\u2019s that this device holds the removal of is not followed, and said', async () => {
+    const w = await apart();
+    await w.laptop.cp.writeNow();
+    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await meet(w.laptop, w.phone);
+    expect(await w.phone.id.pin()).toBe(genesis);
+    await revokeBy(w.phone, w.laptop.key);
+    await give(w.phone, w.bos);
+    expect(await w.bos.id.pin()).not.toBe(genesis);
+    expect(await w.bos.id.begunSaid()).toEqual({ missed: true });
+  });
+
+  it('7: a batch is judged parents first', () => {
+    const r = (kind: string, subject: string, extra: object = {}) => ({ kind, subject, ...extra }) as never;
+    const list = [r('policy', 'c', { parents: ['b'] }), r('checkpoint', 'y', { previous: 'x' }), r('signs', 's'), r('policy', 'b', { parents: ['a'] }), r('checkpoint', 'x'), r('policy', 'a', { parents: ['zz'] })];
+    expect(parentsFirst(list).map((x) => (x as { subject: string }).subject)).toEqual(['a', 'b', 'c', 'x', 'y', 's']);
   });
 });

@@ -79,6 +79,12 @@ export interface CheckpointingContext {
   log: (message: string) => void;
   /** How many operations the log holds when this device, its writer, tidies it (1020); TIDIED_AT where not said (a test says fewer). */
   tidiedAt?: number;
+  /**
+   * Whether this device has compared records with another since it started, or has none to compare with (the full
+   * audit, 1): until then it takes no term and begins nothing by itself, as it cannot tell that no other device of
+   * its owner's has. Not said (a test): it has.
+   */
+  met?: () => boolean | Promise<boolean>;
 }
 
 export class Checkpointing {
@@ -183,7 +189,11 @@ export class Checkpointing {
     // Tidied (1020): the writer, with nothing left to place and nothing waited for, begins the log again by itself once
     // it has grown, or once where it is a log from before protocol 34 (Identity.fromBefore); every device goes on under
     // the new genesis as it reads it, and nothing changes for anyone.
-    if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.tail.length && ((await this.ctx.identity.grown(this.ctx.tidiedAt)) || (await this.ctx.identity.fromBefore()))) {
+    // With nothing left that may be placed: what waits for a record no one holds (a maker with no claim held, a parent
+    // never sent) may never be, and would stop every tidying (the full audit, 3). A log from before only once every
+    // device in has been met since (Identity.metAll): what one still on the version before made is placed first.
+    const met = !this.ctx.met || (await this.ctx.met());
+    if (met && read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.settles && ((await this.ctx.identity.grown(this.ctx.tidiedAt)) || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll())))) {
       await this.ctx.identity.beginInPlace(await this.ctx.signing());
       await this.ctx.told();
       return null;
@@ -210,7 +220,9 @@ export class Checkpointing {
     const writer = read.writer === key && !read.open;
     // One that ended its own term takes none by itself: it would be the writer again at its next change.
     const stoodDown = await this.stoodDown(read, key);
-    const takes = !writer && (!!read.writer || !read.waitingFor) && (asked || !stoodDown) && (await this.vacant(read)) && (await this.ownersDevice(read, key));
+    // Nor by itself before it has compared records with another device since it started (the full audit, 1): two of
+    // the owner's, each updated apart, each began a chain of its own, and a beginning then left one behind.
+    const takes = !writer && (!!read.writer || !read.waitingFor) && (asked || (!stoodDown && met)) && (await this.vacant(read)) && (await this.ownersDevice(read, key));
     if (!takes && (!writer || read.waitingFor)) return null;
     if (!read.tail.length && !(takes && asked)) return null;
     const next = nextCheckpoint(read, takes ? key : undefined);
@@ -224,7 +236,7 @@ export class Checkpointing {
     }
     await this.write(next);
     // What came while it was written: the next after another wait. Or the log to tidy, with all of it placed now.
-    if (this.note(await this.ctx.identity.settled()).read.tail.length || (await this.ctx.identity.grown(this.ctx.tidiedAt)) || (await this.ctx.identity.fromBefore())) this.changed();
+    if ((await this.ctx.identity.settled()).settles || (await this.ctx.identity.grown(this.ctx.tidiedAt)) || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll()))) this.changed();
     return next;
   }
 

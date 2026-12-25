@@ -470,9 +470,10 @@ export interface Standing {
   now?: number;
   /**
    * The log begun again here (1020: the pinned genesis goes on from another): that genesis, and the operations and
-   * checkpoints held, by ID. Nothing of before is taken again from a device still behind (judge).
+   * checkpoints held, by ID; `from`, what the pinned genesis goes on from. Nothing of before is taken again from a
+   * device still behind (judge).
    */
-  begun?: { pin: string; ops: Set<string>; checkpoints: Set<string> };
+  begun?: { pin: string; from?: string; ops: Set<string>; checkpoints: Set<string> };
   /** How many operations this device holds, and the keys the owner and the admins sign with: what a full device still takes (HELD_MOST). */
   held?: number;
   trusted?: ReadonlySet<string>;
@@ -537,14 +538,15 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // held of the form since the log began again (1013). Those of before said none either, and a device that has let
   // go of them (carries/log-begun-again.ts) took them back from any that had not yet, and Health said for good
   // that the update could not finish (the audit of 24 December). Refused above.
-  // Where the log has begun again (1020), nothing of before: a genesis only where it is the pinned one or goes on from
-  // it; an operation only once its parents are held (one of before names some that never come); a checkpoint only
+  // Where the log has begun again (1020), nothing of before: a genesis only where it is the pinned one, goes on from
+  // it, or goes on from what it goes on from with a lesser ID (two of the owner's devices each began again: the
+  // lesser is followed, Identity.goOnIfBegun); an operation only once its parents are held (one of before names some that never come); a checkpoint only
   // after one held, the first placing the pinned genesis. They wait, as what they wait for may yet come.
   // A device full (HELD_MOST) takes only the owner's and the admins' operations, and those a checkpoint places.
   if (fullFor(r, s)) return 'wait';
   if (s.begun && r.kind === 'policy') {
     const e = policyEntry(r);
-    if (e.op.t === 'genesis' ? r.subject !== s.begun.pin && e.op.state.after !== s.begun.pin : !e.parents.length || !e.parents.every((p) => s.begun!.ops.has(p))) return 'wait';
+    if (e.op.t === 'genesis' ? r.subject !== s.begun.pin && e.op.state.after !== s.begun.pin && !(e.op.state.after === s.begun.from && r.subject < s.begun.pin) : !e.parents.length || !e.parents.every((p) => s.begun!.ops.has(p))) return 'wait';
   }
   if (s.begun && r.kind === 'checkpoint' && !(r.previous ? s.begun.checkpoints.has(r.previous) : r.placed?.includes(`p:${s.begun.pin}`))) return 'wait';
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';

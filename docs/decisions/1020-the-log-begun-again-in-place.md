@@ -194,6 +194,45 @@ rewind and use begin again"*.
 - Kept from the audits: `at` always said; each beginning's genesis kept, so a device away walks forward; none less
   sealed followed; a device behind and a sealed space's readers.
 
+### The full audit's findings (24 December; the owner: build them)
+
+1. **Two of the owner's devices each began a chain apart** (each updated alone, each wrote a first checkpoint
+   before meeting anyone), and a beginning by one was followed by neither the other nor any device that read the
+   other's chain; where both began again, the workspace split in two, no one told. Shown in a test, then:
+   - A device **takes no term as the writer and begins nothing by itself before it has compared records with
+     another device since it started** (their records taken, or it holds all they hold), unless no other device is
+     in the workspace. Asked to by its person (Tidy, a handover), it does.
+   - **A beginning is followed where the chain's writer signed it, or a key that is the owner's now**: the chain a
+     device reads may be one another of the owner's began apart. Only the writer begins, on an app that is not
+     changed; the owner's other devices are trusted as the writer is (any of them is the next writer).
+   - **Of two beginnings that go on from the same genesis, both by the owner's keys, the lesser ID is followed**,
+     also by a device that has pinned the other (the door takes such a genesis): every device ends under the same
+     one. What was made under the other is let go of, as at any beginning, and kept beside.
+2. **A log from before protocol 34 waits for every device** (`Identity.metAll`): versions 33 and 34 do not sync,
+   so what an admin still on 33 did would arrive after the beginning and count for nothing. The writer notes each
+   device it compares records with while its log is from before, and begins again by itself only once that is
+   every device in. A device that will not come back is taken out, or the owner tidies by hand, which does not
+   wait. Marked to go at 0.38: from then the log from before is begun again whoever has been met, so that the forms
+   of before can go at 0.39.
+3. **What can never be placed does not stop a beginning**: the tidying and `beginInPlace` ask whether anything
+   that may be placed waits (`settles`), not whether the tail is empty. An operation that names a parent or a maker
+   no one holds is let go of at the beginning, as a change in flight.
+4. **`checked` says it cannot know** where the device holds the chain's end and not yet all it places: it follows,
+   with the readers held, and does not refuse for good a beginning the others have gone on under.
+5. **A beginning held is tried after every batch of records and as the device starts**, not only as its genesis
+   first comes. And a move cut short is finished at the next start: the log of before is written beside first, and
+   says which genesis it goes on under; a device that starts pinned to a genesis with such a file, holding that
+   genesis, goes on under it (`finishBeginning`).
+6. **`missed` is said** wherever a beginning by a key of the owner's, one cut since too, is held and not followed
+   (a member's device that holds the key's removal before it reads the beginning): it joins again by a link.
+7. **Smaller**: a batch is judged parents first at the door (`intake.ts`, `parentsFirst`); the two carries that
+   begin the log again run after the ones that move the pin (`after`); comments of the rewind gone. Left:
+   `serverEntry.ts` reads an entry of before 0.37 with no end said, on purpose (its header: converted as the
+   server is paired again, and no carry made), so it carries no mark with a date.
+
+Tried in `begun-again.test.ts` (one test for each finding). Not tried: on real devices, nor with a log of the old
+forms.
+
 ### Settled by the owner after it was built (24 December)
 
 `TIDIED_AT` and `HELD_MOST` stand at 5,000 and 20,000: neither is a rule on what anyone may do.
@@ -207,7 +246,8 @@ rewind and use begin again"*.
    begun from the state a policy says stands as that policy's, but for its links and which operations there were
    (policy-properties.test.ts). *Built.*
 2. **A genesis that goes on from another** (`after`, in its state). *Built* (`begun-again.test.ts`: tidied,
-   rewound, one forged by an admin followed by no one, a device that was away). As designed:
+   one forged by an admin followed by no one, a device that was away). As designed, with what the audits changed
+   said above:
    - **What it carries beside the state.** The order the entries of who is who (changes of identities, claims on
      keys, revocations of keys) were settled in (`who`, their keys in the log): they stay on record, and of several
      claims on one key the first in the log stands (0939), so placed again in the tail's order a key could become
@@ -224,32 +264,23 @@ rewind and use begin again"*.
      some workspaces hold (a genesis of the old form beside a start) are taken as they were.
    - **Left of it:** the seventh audit's simplifications 2 and 4 are not taken with it after all. `lacks` is now
      reached (a device that does not hold yet an entry the genesis says was settled reads the log up to it and
-     waits), and `parentsFirst` still serves the logs never begun again. **To check with real devices:** someone
-     put back by a rewind after a removal that made the secret anew is not among those the genesis seals it to
-     (it is sealed to the devices in as the rewind is made), and is handed it as their device connects.
-3. **Tidied**: the writer begins again by itself past `TIDIED_AT`, with nothing left to place and nothing waited
-   for, at its next look after placing (`checkpointing.ts`, writeNext). Every device keeps, in a file of its own
-   (`beginnings.json`), each beginning it has gone on from with the state its log began with, for a rewind; let go
-   of with the policy at a claim. *Built* (`begun-again.test.ts`).
-4. **Rewound**: `GET` and `POST /api/peers/rewind`. The points, latest first: after each checkpoint of the chain but
-   the last, where this log began, and where each earlier log kept began; each with when, how many changes made
-   since count for nothing then (where known), and who is in no longer or in again by it. Asked on the owner's
-   device that confirms the changes (one that may takes up the writing first, where there is no writer since the
-   last beginning); the list names the genesis it was made under, and a choice from an older list does nothing. The
-   dialog (*Go back to an earlier point…*, in People's actions, shown to the owner) lists them and says, behind its
-   (?), that files and their history are not changed and open invitation links stop working. *Built* (host:
-   `begun-again.test.ts`; the dialog: `devices.spec.ts`).
+     waits), and `parentsFirst` still serves the logs never begun again.
+3. **Tidied**: the writer begins again by itself past `TIDIED_AT`, with nothing left that may be placed and
+   nothing waited for, at its next look after placing (`checkpointing.ts`, writeNext); and by hand (People ›
+   *Tidy the record of changes…*). Every device notes, in a file of its own (`beginnings.json`), each beginning it
+   has gone on from and how many of its own changes it lost there; let go of with the policy at a claim. *Built*
+   (`begun-again.test.ts`).
+4. **Rewound**: *removed* (the owner, 24 December; above). There is no going back to an earlier state.
 5. **No share counted**: `shares`, `others`, `strangers` and PolicyTooLarge out of the judging and the intake (with
    the records set back and those refused remembered); `HELD_MOST` at the door (records.ts, `fullFor`: a full
    device takes an operation only from a key the owner or an admin signs with, or where a checkpoint held places
    it), said as before by the People line and Health. With no share of them counted, an operation refused of a key
    that is no one's here is no head: anyone makes such keys, and each tip of theirs was a parent of the next
    operation made. *Built* (`policy-too-large.test.ts`).
-6. **Said**, in Health, for a week after a device goes on: that the owner took who is in back to an earlier point
-   (the genesis says `rewound`), and how many changes made on this device the writer had not counted and so were
-   not kept. And for as long as it is so: that this device holds a beginning it cannot follow (away while the
-   writer changed too: a new invitation link), or one whose state it works out otherwise (not accepted). A tidying
-   that lost nothing of the device's is not said: nothing changed for anyone. The wiki's Policy pages. *Built.*
+6. **Said**, in Health, for a week after a device goes on: how many changes made on this device the writer had
+   not counted, which may not have been kept. And for as long as it is so: that this device holds a beginning it
+   cannot follow (a new invitation link), or one whose state it works out otherwise (not accepted). A tidying that
+   lost nothing of the device's is not said: nothing changed for anyone. The wiki's Policy pages. *Built.*
 
 ## Not decided
 

@@ -42,6 +42,7 @@ const GATED: [method: string, path: string, gate: HostGate][] = [
   ['POST', '/api/rules', 'invites'],
   ['POST', '/api/groups/editors', 'invites'],
   ['POST', '/api/peers/name', 'invites'],
+  ['POST', '/api/peers/begin-again', 'invites'],
   ['GET', '/api/permissions', 'shared'],
   ['POST', '/api/permissions', 'shared'],
   ['POST', '/api/audience', 'shared'],

@@ -128,7 +128,7 @@ export interface GossipContext {
   helloFor(link: PeerLink, same: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string; refsSeq: number }): Promise<ControlMessage>;
   /** The members changed (NodeEvents.members). */
   members(): void;
-  /** A device said it holds the records this one holds (0670: nodeMembership.ts, confirmHeld). */
+  /** A device said it holds the records this one holds (0670: nodeMembership.ts, confirmHeld), or holds none that this one lacks. */
   sameRecords(link: PeerLink): Promise<void>;
 }
 
@@ -271,6 +271,8 @@ export class Gossip {
     if (reply) return;
     const known = new Set(mine.map(shortKey));
     if ([...theirs].some((x) => !known.has(x))) link.send({ type: 'want', have: [...known], reply: true });
+    // All it holds is here already: compared, as much as where it holds the same (nodeMembership.ts, compared).
+    else await this.ctx.sameRecords(link);
   }
 
   /**

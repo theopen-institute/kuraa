@@ -1321,6 +1321,7 @@
       "sections.noWorkspace": "Open a workspace to change its settings.",
       "sections.notifications": "Notifications",
       "sections.notificationsAbout": "What tells you, and when",
+      "sections.openRecent": "Open a recent document…",
       "sections.running-code": "Running code",
       "sections.runningCodeAbout": "Where it runs, and its limits",
       "sections.switchWorkspace": "Workspace",

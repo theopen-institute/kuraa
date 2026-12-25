@@ -5,6 +5,10 @@ changes: [0142, 0144]
 ---
 # 0546 · A set whose columns do not fit is a list of its documents
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1023](1023-a-testers-reports-of-24-december.md).
+<!-- /made -->
+
 > Revises [0142](0142-document-sets.md)'s list (a row for each document, its columns in one grid, 0144) where the
 > columns do not fit; keeps it where they do.
 

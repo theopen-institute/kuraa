@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-330 not decided and 496 left for later, in 392 records.
+333 not decided and 496 left for later, in 394 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 149
+- [The window](#the-window): 151
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
 - [Identity, keys and permissions](#identity-keys-and-permissions): 115
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 60
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 61
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -1264,6 +1264,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether Connections is the right word: it holds your library's sources, your devices, your sites and your backups, and not the servers a workspace syncs with.
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.
+
+### [1023](1023-a-testers-reports-of-24-december.md) A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place
+
+*Not decided* ([Not decided](1023-a-testers-reports-of-24-december.md#not-decided)):
+
+- What makes the iPhone's app "unbearably and unusually laggy" for the tester, on an older phone.
+- The sidebar on a phone opening behind the page, the page slid aside, in place of over it (0294): the tester asked twice.
 
 ## Rendering, export and publishing
 
@@ -2869,6 +2876,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each edge.
 - The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).
+
+### [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md) The drawer swiped out from anywhere on the page
+
+*Not decided* ([Not decided](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md#not-decided)):
+
+- The sidebar opening behind the page, the page slid aside: left until the lag a tester has on an older iPhone is understood, as it moves the whole page.
 
 ## How Kuraa is made
 

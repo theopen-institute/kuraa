@@ -14,7 +14,7 @@
 }
 .files-tree [role='treeitem'] { outline: none; }
 .files-tree [role='treeitem']:focus-visible > .files-tree-row, .files-tree [role='treeitem']:focus-visible > .files-tree-dir-row { outline: 2px solid var(--accent); outline-offset: -2px; }
-.files-tree-file > .files-tree-row:hover, .files-tree-dir-row:hover { background: color-mix(in srgb, var(--selected) 60%, transparent); }
+@media (hover: hover) { .files-tree-file > .files-tree-row:hover, .files-tree-dir-row:hover { background: color-mix(in srgb, var(--selected) 60%, transparent); } }
 .files-tree-icon { width: 12px; color: var(--muted); flex: none; }
 /* A document's own icon (0413): an emoji, in its own colours, taking an icon's width (a little wider drawn, centred
    over it), so its name starts where the others' do (0780). */

@@ -36,6 +36,11 @@
 
 /* Where the key is added, or the libraries switched on: a link in the sentence (SettingsNote.vue). */
 .library-settings-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* In a sentence, the words' size on a touch screen too, its target a finger's from around (1023). */
+@media (pointer: coarse) {
+  .library-settings-link { position: relative; min-width: 0; min-height: 0; }
+  .library-settings-link::after { content: ''; position: absolute; inset: -12px -8px; }
+}
 
 /* Notes, an item's or a library's own (NoteList.vue): as an item's files are listed, a row each, its title, then what
    can be done with it; wrapping where narrow. */

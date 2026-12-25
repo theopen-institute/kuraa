@@ -127,6 +127,44 @@ test('an R Markdown document’s header form and Source view are Pandoc’s, wit
   }
 });
 
+test('Settings › Document with none open: one opened lately chosen there, opened behind it, its settings in the window (1023)', async ({ page, browser }) => {
+  const { host } = await ownHost();
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    // Nothing opened yet: nothing to choose.
+    await page.getByTestId('sidebar-settings').click();
+    await page.getByTestId('settings-tab-document').click();
+    await expect(page.getByTestId('settings-document-none')).toBeVisible();
+    await expect(page.getByTestId('settings-open-document')).toHaveCount(0);
+    await page.getByTestId('settings-close').click();
+
+    await page.getByTestId('file:plain.md').click();
+    await expect(page.getByTestId('editor')).toContainText('No header.');
+    await page.getByTestId('file:paper.md').click();
+    await expect(page.getByTestId('editor')).toContainText('The text.');
+    // Another window, with nothing open, on the same device: what was opened lately there too.
+    const lately = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('kuraa.recent:')));
+    expect(lately).toHaveLength(1);
+    const context = await browser.newContext();
+    await context.addInitScript((kept) => kept.forEach(([k, v]) => localStorage.setItem(k, v)), lately);
+    const other = await context.newPage();
+    await other.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await expect(other.getByTestId('file:paper.md')).toBeVisible();
+    await other.getByTestId('sidebar-settings').click();
+    await other.getByTestId('settings-tab-document').click();
+    const choose = other.getByTestId('settings-open-document');
+    // The last first, by their titles.
+    await expect(choose.locator('option')).toHaveText(['Open a recent document…', 'Old title', /./]);
+    await choose.selectOption('paper.md');
+    await expect(other.getByTestId('header').getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Old title');
+    await expect(other.getByTestId('settings-window')).toBeVisible();
+    await expect(choose).toHaveCount(0);
+    await context.close();
+  } finally {
+    await host.close();
+  }
+});
+
 test('what is changed in the header is kept when the document is shown as source under it', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {

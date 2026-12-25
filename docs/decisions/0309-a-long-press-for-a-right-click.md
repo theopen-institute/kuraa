@@ -5,7 +5,7 @@ area: interface
 # 0309 · A long press for a right-click
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1017](1017-the-iphones-own-menus.md).
+> Changed by [1017](1017-the-iphones-own-menus.md) and [1023](1023-a-testers-reports-of-24-december.md).
 <!-- /made -->
 
 The first part of the rest of [0221](0221-a-host-on-phones.md)'s step 6, after

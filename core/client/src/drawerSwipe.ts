@@ -1,6 +1,8 @@
 // The drawer swiped (0342): at a phone's width navigation is a drawer over the page (0294), opened by a finger drawn in
 // from the window's left edge and closed by one drawn back to the left over it (or over the page dimmed behind it), as
-// apps do. The drawer follows the finger; let go, it opens if it was drawn more than half out or flicked out, and
+// apps do; or by one drawn to the right anywhere on the page (1024), but where a finger moved sideways is something
+// else's: text being typed in or selected, a field or a slider, what scrolls sideways, what takes such moves itself
+// (`takesSideways`). The drawer follows the finger; let go, it opens if it was drawn more than half out or flicked out, and
 // closes otherwise (and the other way round). The button at the lower left and a press on the page dimmed still do it.
 //
 // Touch events, not pointer events: once a sideways swipe is told apart from a scroll (its first move more across than
@@ -8,14 +10,41 @@
 // as the page begins to scroll). A finger that moves up or down first is a scroll, and left alone. A swipe given up (a
 // second finger put down, or the finger taken by the system's own gesture) leaves the drawer as it was before it.
 
-/** How near the left edge a finger must land to draw the drawer out (px). */
+/** How near the left edge a finger draws the drawer out whatever it lands on, but what takes its own touches (px). */
 const EDGE = 24;
+/** Away from the edge, how much more across than up or down a swipe must be: a scroll goes a little sideways too. */
+const ACROSS = 2;
+/** Away from the edge, moved within this long of landing (ms): a finger held first is a selection's, or a menu's. */
+const AT_ONCE = 300;
 /** Moved this far before it is told whether it is a swipe (px). */
 const DECIDE = 8;
 /** Faster than this as it is let go, it goes where it was flicked, however far it was drawn (px a ms). */
 const FLICK = 0.4;
 /** A finger's speed is measured over at least this long (ms). */
 const FRAME_MS = 16;
+
+/** Whether an element leaves sideways moves to the page, by its `touch-action` (`pan-y` alone, or `none`, says they are its own). */
+const leavesSideways = (action: string) => /auto|manipulation|pan-x|pan-right/.test(action);
+
+/**
+ * Whether a finger moved sideways on `target` is something else's than the drawer's (1024): a field's or a slider's, text
+ * being typed in (it moves the cursor; the keyboard up, as the text of a document just opened has the focus already), a page with something selected (it moves the selection's ends), what scrolls
+ * sideways, wherever it is scrolled to (a wide table, a line of code, the tabs), and what takes such moves itself.
+ */
+export function takesSideways(target: Element): boolean {
+  if (target.closest('input, textarea, select, [role="slider"]')) return true;
+  const doc = target.ownerDocument;
+  const focused = doc.activeElement;
+  const typing = doc.documentElement.classList.contains('keyboard');
+  if (typing && focused instanceof HTMLElement && focused.isContentEditable && focused.contains(target)) return true;
+  if (doc.getSelection()?.isCollapsed === false) return true;
+  for (let el: Element | null = target; el && el !== doc.documentElement; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (!leavesSideways(style.touchAction || 'auto')) return true;
+    if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(style.overflowX)) return true;
+  }
+  return false;
+}
 
 export interface DrawerSwipeContext {
   /** Whether navigation is a drawer now (a phone's width, with a layout that draws it). */
@@ -33,7 +62,7 @@ export interface DrawerSwipeContext {
 /** Swipes that open and close the drawer, on `root`'s page from now on; the function given stops it. */
 export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document): () => void {
   /** A finger being followed: where it landed, whether it opens or closes, and, once told, whether it is a swipe. */
-  let finger: { id: number; x: number; y: number; opening: boolean; swipe: boolean | null; width: number; last: { x: number; t: number }; speed: number } | null = null;
+  let finger: { id: number; x: number; y: number; t: number; opening: boolean; on: Element | null; swipe: boolean | null; width: number; last: { x: number; t: number }; speed: number } | null = null;
 
   /** The drawer drawn at `x` (0 open, -width closed), following the finger: its own transition off meanwhile. */
   function draw(x: number) {
@@ -77,8 +106,8 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
     const open = ctx.open();
     const target = e.target instanceof Node ? e.target : null;
     const drawer = ctx.drawer();
-    // Closed: a finger landing at the left edge. Open: one landing on the drawer or the page dimmed behind it.
-    if (!open && t.clientX > EDGE) return;
+    // Closed: a finger landing at the left edge, or anywhere on the page (told apart as it moves). Open: one landing on
+    // the drawer or the page dimmed behind it.
     // Not in a dialog over the page (Settings), nor in a component's window at its foot (a sheet, 0679): the drawer is
     // behind them, and a swipe there is theirs (0992).
     if (target instanceof Element && target.closest('dialog, .window-popover')) return;
@@ -87,7 +116,9 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
     if (!open && target instanceof Element && getComputedStyle(target).touchAction === 'none') return;
     if (open && !(target && (drawer?.contains(target) || ctx.scrim()?.contains(target)))) return;
     const width = drawer?.getBoundingClientRect().width || 320;
-    finger = { id: t.identifier, x: t.clientX, y: t.clientY, opening: !open, swipe: null, width, last: { x: t.clientX, t: e.timeStamp }, speed: 0 };
+    const away = !open && t.clientX > EDGE;
+    if (away && !(target instanceof Element)) return;
+    finger = { id: t.identifier, x: t.clientX, y: t.clientY, t: e.timeStamp, opening: !open, on: away ? (target as Element) : null, swipe: null, width, last: { x: t.clientX, t: e.timeStamp }, speed: 0 };
   };
 
   const move = (e: TouchEvent) => {
@@ -99,6 +130,9 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
       if (Math.hypot(dx, dy) < DECIDE) return;
       // A swipe the way the drawer goes, more across than up or down; anything else is a scroll, left to the page.
       finger.swipe = Math.abs(dx) > Math.abs(dy) && (finger.opening ? dx > 0 : dx < 0);
+      // Away from the edge, one plainly across, made at once, where nothing else takes it: asked only now, as it
+      // measures the page.
+      if (finger.swipe && finger.on) finger.swipe = dx > ACROSS * Math.abs(dy) && e.timeStamp - finger.t < AT_ONCE && !takesSideways(finger.on);
       if (!finger.swipe) {
         finger = null;
         return;

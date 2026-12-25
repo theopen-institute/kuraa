@@ -166,6 +166,9 @@ rewind and use begin again"*.
   changes, asked first (`POST /api/peers/begin-again`): after taking out whoever flooded the workspace.
 - **The check is one rule**: the state said is the state at the end of the chain held (`checked`). A state that
   stood earlier in it is followed by none; a device that does not hold the end cannot check, as before.
+- **What the check is for**: a state a fault of the app made. A changed writer can name an `at` no device holds
+  and be followed by all; what stands against it is that none less sealed is followed, and the readers held back,
+  below. Beyond that it is the owner's device, and a fraud by it is answered by a fork (1013).
 - **A sealed space's readers at every beginning**: each device, checked or not, makes no key for whoever reads a
   space by the new log and did not by all it held just before, placed or not (`holdReaders`), until a reader says
   so (*A sealed space's readers*): a reader's change the writer left unplaced (a changed app; the honest one

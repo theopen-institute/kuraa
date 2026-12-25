@@ -155,7 +155,11 @@ export class Checkpointing {
   beginAgain(): Promise<string> {
     const next = this.writing.then(async () => {
       if (this.closed || !this.ctx.mayWrite()) throw new Error('This device could not do that now. Try again once it has finished syncing.');
+      const pin = await this.ctx.identity.pin();
       await this.writeNext(true);
+      // Begun again already by that (the log had grown): not a second time.
+      const now = await this.ctx.identity.pin();
+      if (now && now !== pin) return now;
       const genesis = await this.ctx.identity.beginInPlace(await this.ctx.signing());
       await this.ctx.told();
       return genesis;

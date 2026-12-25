@@ -1073,6 +1073,25 @@ export class Identity {
   });
 
   /**
+   * Whether what is said of this workspace elsewhere (your list: 1026) is of the log kept here: by the same genesis, or
+   * one goes on from the other or both from one before (1020), as the genesis records held here and said there tell.
+   * Not where one of the two was claimed (0753, forkUnder): the same id, and another workspace since.
+   */
+  async sameLog(said: { genesis: string | null; records: unknown[] }): Promise<boolean> {
+    const pin = await this.pin();
+    if (!pin || !said.genesis || said.genesis === pin) return true;
+    const id = (await this.workspace())?.id;
+    const from = new Map([...(await this.records()), ...said.records.map(readRecord)].flatMap((r) => (r?.kind === 'policy' && r.workspace === id ? [[r.subject, goesOnFrom(r)] as const] : [])));
+    const chain = (genesis: string): Set<string> => {
+      const all = new Set<string>();
+      for (let at: string | undefined = genesis; at && !all.has(at); at = from.get(at)) all.add(at);
+      return all;
+    };
+    const here = chain(pin);
+    return [...chain(said.genesis)].some((g) => here.has(g));
+  }
+
+  /**
    * What to say of the log's last beginning here (1020), for a week after: how many changes made on this device it
    * had not seen placed (`mine`: not kept, unless the checkpoint that placed them had not reached it). A beginning that lost nothing of this device's changes nothing for anyone and is not said.
    * `missed`: this device holds a genesis that goes on from its own, by a key of the owner's (one cut since too),

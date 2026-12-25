@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-334 not decided and 497 left for later, in 395 records.
+333 not decided and 499 left for later, in 396 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
-- [Identity, keys and permissions](#identity-keys-and-permissions): 117
+- [Identity, keys and permissions](#identity-keys-and-permissions): 118
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -2072,7 +2072,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0916-the-removal-carries-the-secret.md#not-decided)):
 
 - Whether the leaver's and the raced device's knowledge of the secret (above) is worth a secret made by another device after the fact, as 0670 and 0659 had it, or a removal of their key by an admin.
-- Whether a retired device's revocation should carry no secret in the person's other workspaces too (it does, by default: only the asking workspace knows it was retired).
 
 *Later* ([Later](0916-the-removal-carries-the-secret.md#later)):
 
@@ -2271,13 +2270,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [1025](1025-settings-met-again-and-where-each-workspace-is.md) Your settings met again by a device signed in again, and where each workspace is
 
-*Not decided* ([Not decided](1025-settings-met-again-and-where-each-workspace-is.md#not-decided)):
-
-- Whether a device removed but not lost should keep its way back in your other workspaces and settings too, their secret not made anew (0916 left it open).
-
 *Later* ([Later](1025-settings-met-again-and-where-each-workspace-is.md#later)):
 
 - Reconnecting makes the device a new signing key, as every sign-in does; the one before stays yours, with no device signing by it, until it is removed.
+
+### [1026](1026-a-workspaces-new-secret-from-your-list.md) A workspace's new secret taken from your list, by a device signed in again
+
+*Not decided* ([Not decided](1026-a-workspaces-new-secret-from-your-list.md#not-decided)):
+
+- Two devices of yours, one with a workspace you claimed and one still with the workspace as it was, each write its entry in your list by turns, as before this record.
+
+*Later* ([Later](1026-a-workspaces-new-secret-from-your-list.md#later)):
+
+- To be tried on devices: a phone removed and signed in again, with a workspace whose secret changed meanwhile.
+- Beside a device on 0.37.0, not tried: it reads a removal the old way.
 
 ## Hosts, hubs and servers
 

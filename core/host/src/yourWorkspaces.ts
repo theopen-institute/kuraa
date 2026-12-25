@@ -53,6 +53,8 @@ export interface HeldHere extends YourWorkspace {
   signer?: string;
   /** Whether its policy has you in it; false only where it has a policy that does not. */
   inside: boolean;
+  /** Your list has another secret for it, and nothing here says its own is the newer (1026): not written over the one listed. */
+  behind?: boolean;
 }
 
 /** A workspace offered here: listed in your store, held by a computer of yours or kept in a backup of yours, not by this one. */
@@ -360,13 +362,16 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
     }
     const key = ring(keys)[0]!;
     const now = openedBy(keys, id, s);
+    // Nothing here says this computer's secret is newer than the one listed (1026): what the entry says stands, sealed
+    // again with the key now where it is not, or the secret the others find each other by would be lost from your list.
+    const entry: YourWorkspace = h.behind && now ? now.entry : h;
     // Why it is written again, by field, never what they say (0935): two computers of yours that see a workspace
     // differently write its entry by turns, each as it reads the other's.
     if (now && o.why) {
-      const differs = now.now ? entryDiffers(now.entry, h) : ['sealed with a key before the one now'];
+      const differs = now.now ? entryDiffers(now.entry, entry) : ['sealed with a key before the one now'];
       if (differs.length) o.why(id, differs.join(', '));
     }
-    if (!now || !now.now || !sameEntry(now.entry, h)) workspaces[id] = seal(key, { workspace: h.workspace, name: h.name, ...(h.servers?.length ? { servers: h.servers } : {}), ...(h.sealed ? { sealed: true } : {}) } satisfies YourWorkspace, workspaceSetting(id));
+    if (!now || !now.now || !sameEntry(now.entry, entry)) workspaces[id] = seal(key, { workspace: entry.workspace, name: entry.name, ...(entry.servers?.length ? { servers: entry.servers } : {}), ...(entry.sealed ? { sealed: true } : {}) } satisfies YourWorkspace, workspaceSetting(id));
     const says = mine ? holderBy(keys, id, mine) : null;
     if (!mine || !says || !says.now || says.name !== h.device || says.signer !== h.signer || at - mine.at >= (due ? HOLDER_REFRESH_MS / 2 : HOLDER_REFRESH_MS)) {
       holders.push({ id, key: h.key, sealed: seal(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) } satisfies HolderSays, holderSetting(id, h.key)) });
@@ -464,6 +469,8 @@ export interface YourWorkspacesOptions {
   sealKey?: () => Promise<Buffer | null>;
   /** The workspaces this computer holds that sync (shared), each as the hub knows it. */
   held: () => Promise<HeldHere[]>;
+  /** What your list says of a workspace this computer holds, by a secret other than its own, taken by it where it counts (1026): whether its own is now the one to list. */
+  take?: (w: YourWorkspace['workspace']) => Promise<boolean>;
   /** The ids of the workspaces this computer holds, shared or not. */
   heldIds: () => Promise<Set<string>>;
   /** Whether a kind of backup (`sync-git.git`) is on for you here: those a workspace may be copied from (0445). All, where not said. */
@@ -534,6 +541,29 @@ export class YourWorkspaces {
     return this.noting;
   }
 
+  /**
+   * What this computer holds, to be said in your store, once it has taken what your store says of those listed there
+   * with another secret (1026): said first, this computer's own, of before a removal, would be written over the one
+   * your others find each other by. Where it could not be taken, nor its own told to be the newer, the entry stays
+   * (`behind`).
+   */
+  private async heldTaken(keys: Keys, stored: Record<string, StoredWorkspace>): Promise<HeldHere[]> {
+    const held = await this.o.held();
+    const { take } = this.o;
+    if (!take) return held;
+    const apart = held.flatMap((h) => {
+      const listed = h.inside ? entryOf(keys, stored, h.workspace.id)?.workspace : undefined;
+      return listed && listed.secret !== h.workspace.secret ? [listed] : [];
+    });
+    if (!apart.length) return held;
+    const behind = new Set<string>();
+    for (const w of apart) {
+      const ours = await take(w).catch((e: Error) => (this.o.log(`your workspaces: ${w.id.slice(0, 8)}… not taken as your list has it: ${e.message}`), false));
+      if (!ours) behind.add(w.id);
+    }
+    return (await this.o.held()).map((h) => (behind.has(h.workspace.id) ? { ...h, behind: true } : h));
+  }
+
   private async noteNow(): Promise<void> {
     const store = this.o.store();
     if (store?.readOnly) return;
@@ -544,7 +574,7 @@ export class YourWorkspaces {
     if (keys.now) {
       const known = await this.known();
       const why = (id: string, said: string) => this.o.log(`your workspaces: ${id.slice(0, 8)}… listed again for your other computers, as this one has it otherwise: ${said}`);
-      const change = noting(keys.keys, stored, await this.o.held(), { ...(known ? { now: known.now, cut: known.cut } : {}), why });
+      const change = noting(keys.keys, stored, await this.heldTaken(keys.keys, stored), { ...(known ? { now: known.now, cut: known.cut } : {}), why });
       if (change) await store.changeWorkspaces(change);
     }
     // Deleted on another computer of yours (0545): its copy here put away too. Started, not waited for: the hub puts it

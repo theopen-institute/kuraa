@@ -12,7 +12,7 @@ import { NON_INTERACTIVE } from './git.js';
 import { repositoryAt } from './repositoryAt.js';
 import { copyFromBackup, NOT_A_COMPUTER, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom, Unreached, type YoursAsk, yoursAskMessage, yoursNonce } from './peers/index.js';
 import { backupSignIn } from './shared-credentials.js';
-import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type Unmet, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
+import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type Unmet, type YourWorkspace, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
@@ -149,6 +149,24 @@ export class HubYours {
       }
     }
     return out;
+  }
+
+  /**
+   * What your list says of a workspace open here, taken by it (1026): its records, and its secret where the last
+   * removal among them carries it (PeerNode.handedOn), so that this computer, removed and signed in again, finds the
+   * others by the one made anew meanwhile. Whether this computer's own is now the one to list: the one listed, the last
+   * removal's, or the one that took the listed one's place here.
+   */
+  async take(w: YourWorkspace['workspace']): Promise<boolean> {
+    let ours = true;
+    for (const h of this.p.hosts.values()) {
+      const node = h.host.peers?.node;
+      if ((await node?.identity.workspace())?.id !== w.id) continue;
+      // Claimed here since, or there (0753): another workspace by the same id, nothing of which is taken, and listed as before 1026.
+      if (!(await node!.identity.sameLog(w))) continue;
+      if (!(await node!.handedOn(w)) && (await node!.identity.secretBefore()) !== w.secret) ours = false;
+    }
+    return ours;
   }
 
   /** The workspaces you are in that a computer of yours holds and this one does not (0376); null where your settings are not kept here. */

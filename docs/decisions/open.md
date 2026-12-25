@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-333 not decided and 500 left for later, in 398 records.
+335 not decided and 500 left for later, in 399 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 118
 - [Identity, keys and permissions](#identity-keys-and-permissions): 118
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 68
+- [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
@@ -2673,6 +2673,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A server's components' settings on that server's page in the app, for its owner alone (Not decided's second item, settled).
 - A server's other small parts as components, where there is a reason: TLS issuance (`tls.ts`), mail (`mail.ts`), the meeting point (`meeting.ts`).
 - A server part's contributions to what a person's server device does (none today: the two are apart by design).
+
+### [1033](1033-a-khaanis-favorites.md) A Khaani's favorites, first in each list
+
+*Not decided* ([Not decided](1033-a-khaanis-favorites.md#not-decided)):
+
+- Favorites of one's own, beside the project's.
+- A star in the calendar, and under an open document's title.
 
 ## The desktop and phone apps
 

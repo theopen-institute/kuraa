@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The Concepts line's page (0606): the line's next steps (a few); beside the project's codes (each with its passages and
-// concept maps, ＋ one), every concept map, the latest first, with the code it explains (chosen here where it names
+// concept maps, ＋ one), every concept map, the favorites (1033) and then the latest first, with the code it explains (chosen here where it names
 // none of the project's), what its sections hold, and each of its arguments with the theory memos taking it up, ＋ one
 // where none does; its other theory memos under them; and the theory memos taking up no concept map, apart.
 import { computed } from 'vue';
@@ -8,7 +8,7 @@ import CodesBlock from './CodesBlock.vue';
 import KindHead from './KindHead.vue';
 import StepList from './StepList.vue';
 import WrittenEntry from './WrittenEntry.vue';
-import { argumentsOf, KIND, latestFirst, LINES, mapCode, pairsOf, stepsOf, type KhaaniDocument } from './method.js';
+import { argumentsOf, favoritesFirst, KIND, latestFirst, LINES, mapCode, pairsOf, stepsOf, type KhaaniDocument } from './method.js';
 import { indent, type ProjectView } from './project.js';
 import { S } from './strings.js';
 
@@ -16,8 +16,8 @@ const props = defineProps<{ p: ProjectView; matches: (d: KhaaniDocument) => bool
 const p = props.p;
 const line = LINES.find((l) => l.id === 'concepts')!;
 const steps = computed(() => stepsOf(p.everyStep.value, p.kindOf, line.kinds));
-const maps = computed(() => latestFirst(p.ofKind('concept-map').filter(props.matchesWith)));
-const loose = computed(() => pairsOf(p.documents.value, line).loose.filter(props.matches));
+const maps = computed(() => favoritesFirst(latestFirst(p.ofKind('concept-map').filter(props.matchesWith))));
+const loose = computed(() => favoritesFirst(pairsOf(p.documents.value, line).loose.filter(props.matches)));
 /** Each concept map's arguments, each with the theory memos taking it up, and its other theory memos. */
 const claimsOf = computed(() => new Map(p.ofKind('concept-map').map((m) => [m.path, argumentsOf(m, p.documents.value)])));
 const claims = (m: KhaaniDocument) => claimsOf.value.get(m.path) ?? { claims: [], other: [] };

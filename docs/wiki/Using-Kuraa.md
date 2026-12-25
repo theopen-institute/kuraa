@@ -741,6 +741,11 @@ of no kind yet, and the project's own steps (kinds copied from an import's field
 folded at the foot under **To tidy**, there only when there is something
 ([0606](../decisions/0606-khaani-dashboard-pared-back.md)).
 
+The star beside a document's title makes it a favorite, first in each list it is in (observations by day have theirs
+under **Favorites**, above the days). Favorites are the project's, the same for everyone in the workspace, kept in its
+folder's `.kuraa-khaani-favorites`: the document itself is not changed
+([1033](../decisions/1033-a-khaanis-favorites.md)).
+
 A line's name opens its own page. **Field**: New observation, the line's next steps, then **Observations by day**, a
 calendar of the observations, each on the day it was observed (its `khaani-date`, at its time of day where it says one):
 a **Month** (a day's first three, and *N more…*), a **Week** (each day's in full, with where it was observed) or the

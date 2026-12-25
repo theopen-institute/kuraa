@@ -120,6 +120,53 @@ test('an observation with no date shows none, and takes one from another field, 
   for (const p of [gate, tea, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });
 
+test('a document starred is first in each of its lists, for everyone, and is not changed by it (1033)', async ({ page }) => {
+  const run = Date.now().toString(36);
+  const folder = `khaani-stars-${run}`;
+  const gate = `${folder}/Observations/gate.md`;
+  const tea = `${folder}/Observations/tea.md`;
+  for (const [p, content] of [
+    [`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'],
+    [gate, '---\ntitle: At the gate\nkhaani-type: observation\nkhaani-date: 2025-12-13\n---\n\nThe stalls go up.\n'],
+    [tea, '---\ntitle: Tea at the stall\nkhaani-type: observation\nkhaani-date: 2025-12-14\n---\n\nSweet.\n'],
+  ]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content }) })).status).toBe(201);
+  }
+  const text = async (p: string) => (await api(`/api/files?path=${encodeURIComponent(p)}`)).text();
+  const before = await text(gate);
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await openComponents(page, 'workspace');
+  if (!(await page.getByTestId('feature-khaani').isChecked())) await settingsSave(page, 'feature-khaani', true, '/api/features/khaani');
+  await page.getByTestId('settings-close').click();
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(page.getByTestId('khaani-journal-favorites')).toHaveCount(0);
+
+  await page.getByTestId('khaani-show-line:field').click();
+  await page.getByTestId('khaani-show-kind:observation').click();
+  const titles = page.getByTestId('khaani-kind-table').locator('.khaani-card-title');
+  await page.getByTestId('khaani-order').selectOption('title');
+  await expect(titles).toHaveText(['At the gate', 'Tea at the stall']);
+  const star = page.getByTestId(`khaani-favorite:${tea}`);
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(titles).toHaveText(['Tea at the stall', 'At the gate']);
+  await star.click();
+  await expect(titles).toHaveText(['At the gate', 'Tea at the stall']);
+  await page.getByTestId(`khaani-favorite:${gate}`).click();
+  await expect.poll(() => text(`${folder}/.kuraa-khaani-favorites`), { timeout: 10_000 }).toBe('Observations/gate.md\n');
+
+  // On the dashboard, above the days, opened anew; and the document as it was.
+  await page.reload();
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(page.getByTestId('khaani-journal-favorites').locator('.khaani-item-title')).toHaveText(['At the gate']);
+  await expect(page.getByTestId('khaani-journal').locator('.khaani-item-title')).toHaveText(['At the gate', 'Tea at the stall']);
+  if (process.env.KURAA_SHOT) await page.screenshot({ path: process.env.KURAA_SHOT });
+  expect(await text(gate)).toBe(before);
+
+  for (const p of [gate, tea, `${folder}/.kuraa-khaani-favorites`, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
+});
+
 test('a project’s codes managed: one renamed with its concept map, one merged as a synonym with its map folded in, one split and a passage sorted (0609)', async ({ page }) => {
   // Three components turned on and off, a passage coded, three pages and four changes made: longer than one minute on a busy machine.
   test.setTimeout(120_000);

@@ -5,9 +5,9 @@
 // document of a kind (written from another, its `from` filled in), gives a document a kind, and keeps each document of
 // a kind in its kind's folder (./arrange.ts, 0599).
 //
-//   its routes   GET projects, project?folder=, words?folder=, written?path=; POST project, new, kind, project-code, project-library, map-code, copy-kinds, take-dates; DELETE project?folder=: ./routes.ts
+//   its routes   GET projects, project?folder=, words?folder=, written?path=; POST project, new, kind, project-code, project-library, favorite, map-code, copy-kinds, take-dates; DELETE project?folder=: ./routes.ts
 //   it keeps     what each commit wrote in a project's folder (./wordlog.ts), on this device
-//   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
+//   it writes    files named .kuraa-khaani.yml and .kuraa-khaani-favorites (`names`), in their folders; new documents (`create`); a document's
 //                `khaani-type` field, a concept map's `code`, an observation's `khaani-date` taken from another field (0602),
 //                and an id where one written from it has none (`setHeader`)
 //   it moves     a project's document of a kind into its kind's folder (`rename`, 0599)
@@ -16,8 +16,8 @@ import { COMMIT_LINE, contribute, defineHost, route, WORKSPACE_INDEX_SERVICE, ty
 import { foldMap, linksPointed, pathRetitled } from './codes.js';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, DATE_FIELD, dateFields, datedBy, datesSaid, isKind, KIND, KIND_FIELD, LOCATION_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
-import { COPY_KINDS, TAKE_DATES, MAKE_PROJECT, MAP_CODE, MAP_NAME, FOLD_MAP, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
+import { bodyFor, DATE_FIELD, dateFields, datedBy, datesSaid, isKind, KIND, KIND_FIELD, LOCATION_FIELD, newProjectFile, FAVORITES_FILE, favoritesFileOf, favoritesFolder, favoritesMoved, readFavorites, writeFavorites, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
+import { COPY_KINDS, FAVORITE, TAKE_DATES, MAKE_PROJECT, MAP_CODE, MAP_NAME, FOLD_MAP, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { arrange } from './arrange.js';
 import { basesOf, checkShape, inFolders, SHAPE_DEFINITIONS, shapeInPlaceOf, SHAPES_SERVICE, starterFields, type Shape } from '@kuraa-writer/shapes/contract';
@@ -250,6 +250,8 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
     if (!p) return null;
     return { shapes: shapeOf.get(p)?.ids ?? [] };
   };
+  const favorites = readFavorites(await ctx.read(favoritesFileOf(project.folder)));
+  const inProject = (p: string) => (project.folder ? p.slice(project.folder.length + 1) : p);
   const documents: KhaaniDocument[] = [];
   const unkinded: { path: string; title: string; words: number; fields: Record<string, string[]> }[] = [];
   for (const r of all) {
@@ -295,6 +297,7 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       datesSaid: kind === 'observation' ? datesSaid(r.fields) : null,
       words: r.words,
       location: kind === 'observation' ? text(r.fields[LOCATION_FIELD]) : null,
+      favorite: favorites.has(inProject(r.path)),
     });
   }
   if (changes) {
@@ -315,8 +318,10 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
 
 export const khaaniFeature = defineHost({
   id: 'khaani',
-  names: [PROJECT_FILE],
+  names: [PROJECT_FILE, FAVORITES_FILE],
   contributes: [contribute(COMMIT_LINE, { line: ({ path, before, after }) => {
+    const starred = favoritesFolder(path);
+    if (starred !== null) return `Favorites of ${starred || 'the top level'}`;
     const folder = projectFolder(path);
     if (folder === null) return null;
     const where = folder || 'the top level';
@@ -331,6 +336,19 @@ export const khaaniFeature = defineHost({
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     const one = ctx.serial();
+    // Favorites follow their documents (1033): renamed or moved here, or in a folder that was.
+    stops.push(ctx.on('rename', ({ from, to }) => {
+      void one(async () => {
+        for (const folder of await projectFolders(ctx)) {
+          const file = favoritesFileOf(folder);
+          const text = await ctx.read(file);
+          if (text === null) continue;
+          const was = readFavorites(text);
+          const now = favoritesMoved(was, folder, from, to);
+          if (now !== was) await ctx.write(file, writeFavorites(now));
+        }
+      }).catch((e) => console.warn(`[khaani] favorites not followed from ${from} to ${to}: ${(e as Error).message}`));
+    }));
     /** A concept map of the workspace, as it is now (its room's text where it is open): its text, header fields and title; refused where it is none. */
     const conceptMap = async (path: string) => {
       const type = ctx.typeOf(path);
@@ -529,6 +547,23 @@ export const khaaniFeature = defineHost({
           if (text !== was) await ctx.write(file, text, { by: person });
           ctx.tell({ changed: true });
           return { folder };
+        })),
+        // A document made a favorite, or no longer one (1033): the project's list alone written, never the document.
+        route(FAVORITE, ({ body, person }) => one(async () => {
+          const project = await projectAt(folderParam(body.folder));
+          const prefix = project.folder ? `${project.folder}/` : '';
+          const files = new Set(await ctx.list());
+          if (!body.path.startsWith(prefix) || !files.has(body.path)) throw routeError('not-found', `${body.path} is not a document of the project`);
+          const file = favoritesFileOf(project.folder);
+          const was = await ctx.read(file);
+          // Those deleted since let go of, so that another document of the name is none.
+          const now = new Set([...readFavorites(was)].filter((f) => files.has(prefix + f)));
+          if (body.favorite) now.add(body.path.slice(prefix.length));
+          else now.delete(body.path.slice(prefix.length));
+          const text = writeFavorites(now);
+          if (text !== was) await ctx.write(file, text, { by: person });
+          ctx.tell({ changed: true });
+          return { path: body.path, favorite: body.favorite };
         })),
         route(MAP_CODE, async ({ body, person }) => {
           const type = ctx.typeOf(body.path);

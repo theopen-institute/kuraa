@@ -43,6 +43,8 @@ const KhaaniDocument = z.object({
   words: z.number().optional(),
   /** An observation's place (`khaani-location`, 0598), for the dashboard's calendar (0604). */
   location: z.string().nullable().optional(),
+  /** One of the project's favorites (1033). */
+  favorite: z.boolean().optional(),
 });
 
 const Step = z.object({
@@ -166,6 +168,14 @@ export const PROJECT_LIBRARY = defineRoute({
   path: 'project-library',
   body: z.object({ folder: z.string(FOLDER_SAID), library: ProjectLibrary.nullable() }),
   reply: z.object({ folder: z.string() }),
+});
+
+/** A document of a project made one of its favorites (1033), for everyone in the workspace, or no longer one. The document is not changed. */
+export const FAVORITE = defineRoute({
+  method: 'POST',
+  path: 'favorite',
+  body: z.object({ folder: z.string(FOLDER_SAID), path: z.string('path: a document of the project'), favorite: z.boolean('favorite: whether it is one') }),
+  reply: z.object({ path: z.string(), favorite: z.boolean() }),
 });
 
 /** The code a concept map explains set (its id in the codebook). */

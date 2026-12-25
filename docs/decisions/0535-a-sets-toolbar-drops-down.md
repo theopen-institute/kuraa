@@ -5,6 +5,10 @@ changes: [0142, 0175, 0437]
 ---
 # 0535 · A set's toolbar drops down
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1028](1028-a-choice-looks-like-a-choice.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-08), of a set's toolbar (*Filter · Columns · Sort · Modified ▼ · Open in*): *"these
 > menus should trigger dropdown menus, not panels (filters, columns, etc)"*.
 

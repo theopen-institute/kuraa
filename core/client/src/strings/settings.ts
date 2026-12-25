@@ -904,8 +904,6 @@ export const settingsStrings = {
     copyOf: message('{label} (copy)', 'label'),
     /** Light or dark, whatever the theme (0302). */
     scheme: 'Appearance',
-    /** The button beside Edit… that drops the choice down (0302), saying which it is. */
-    schemeButton: message('Appearance · {choice}', 'choice'),
     schemes: { light: 'Light', dark: 'Dark', system: 'System' },
   }, 'theme'),
 

@@ -15,6 +15,8 @@
 .sets-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
 .sets-tools { display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .sets-tools > button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
+/* Each drops something down, so has a chevron (1028), as a select has: a button without one does what it says. */
+.sets-tools > button[aria-haspopup]::after { content: ''; display: inline-block; width: 4px; height: 4px; margin-left: var(--sp-6); border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 .sets-tools > button.sets-on, .sets-tools > button[aria-expanded='true'] { background: var(--selected); }
 /* New document (1002): the one to press, at the toolbar's end, in the accent; it takes you to the field. */
 .sets-chip { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-10); background: var(--panel); color: var(--text); cursor: default; }

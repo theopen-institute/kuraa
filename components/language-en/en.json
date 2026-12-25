@@ -1480,7 +1480,6 @@
       "theme.removeOk": "Remove theme",
       "theme.removed": "it was removed",
       "theme.scheme": "Appearance",
-      "theme.schemeButton": "Appearance · {choice}",
       "theme.schemes.dark": "Dark",
       "theme.schemes.light": "Light",
       "theme.schemes.system": "System",

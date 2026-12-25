@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 68 records
-- [The window](#the-window): 200 records, 4 replaced
+- [The window](#the-window): 201 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 152 records, 3 replaced
@@ -278,7 +278,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0060](0060-one-settings-window.md) | One Settings window | done |
 | [0061](0061-one-name-for-a-workspace.md) | One name for a workspace | done; changed by [0847](0847-a-folder-called-by-its-workspaces-name.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) |
 | [0063](0063-settings-keep-what-you-change.md) | Settings keep what you change; a shorter workspace menu; no Join in the app for now | done |
-| [0064](0064-four-kinds-of-settings.md) | Four kinds of settings, in one window | done; changed by [0068](0068-people-and-their-computers.md), [0076](0076-a-quieter-sidebar.md), [0079](0079-host-not-server.md), [0083](0083-host-components-by-kind.md), [0152](0152-settings-say-less.md), [0169](0169-settings-say-whose-and-where.md), [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0240](0240-settings-parts-as-cards.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0483](0483-settings-open-at-you.md), [1009](1009-components-settings-by-topic.md) |
+| [0064](0064-four-kinds-of-settings.md) | Four kinds of settings, in one window | done; changed by [0068](0068-people-and-their-computers.md), [0076](0076-a-quieter-sidebar.md), [0079](0079-host-not-server.md), [0083](0083-host-components-by-kind.md), [0152](0152-settings-say-less.md), [0169](0169-settings-say-whose-and-where.md), [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0240](0240-settings-parts-as-cards.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0483](0483-settings-open-at-you.md), [1009](1009-components-settings-by-topic.md), [1023](1023-a-testers-reports-of-24-december.md) |
 | [0065](0065-no-menu.md) | No menu: ⚙ is Settings, ⋯ is the document's | done; changed by [0074](0074-the-document-menu-is-a-menu.md), [0076](0076-a-quieter-sidebar.md), [0192](0192-one-page-tabs-and-beside.md), [0230](0230-workspace-settings-tidied.md) |
 | [0074](0074-the-document-menu-is-a-menu.md) | The document's ⋯ menu is a menu | done |
 | [0076](0076-a-quieter-sidebar.md) | A quieter sidebar, and Settings in subpanels | done; changed by [0080](0080-tester-fixes.md), [0083](0083-host-components-by-kind.md), [0156](0156-the-sidebars-header.md) |
@@ -336,12 +336,12 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0302](0302-light-or-dark-chosen-fonts-the-themes.md) | Light or dark chosen in Settings › You; a document's fonts are its theme's | done; changed by [0558](0558-a-page-for-writing.md) |
 | [0304](0304-the-sidebars-settings-open-at-you.md) | The sidebar's ⚙ opens Settings at You | done; changed by [0483](0483-settings-open-at-you.md) |
 | [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done; changed by [0780](0780-a-testers-third-round-small-faults.md) |
-| [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done; changed by [1017](1017-the-iphones-own-menus.md) |
+| [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done; changed by [1017](1017-the-iphones-own-menus.md), [1023](1023-a-testers-reports-of-24-december.md) |
 | [0310](0310-a-file-named-in-its-row.md) | A file named in its row | done |
 | [0312](0312-move-to.md) | Move to… | done |
 | [0314](0314-the-keyboard-and-the-notch.md) | The keyboard and the notch | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md) |
 | [0315](0315-a-formatting-bar-on-touch-screens.md) | A formatting bar on touch screens | done; changed by [0396](0396-a-formatting-bar-over-the-text.md), [0549](0549-no-indent-buttons.md), [0994](0994-the-drawers-button-at-the-pages-top.md) |
-| [0318](0318-a-fingers-targets.md) | A finger's targets | done; changed by [1006](1006-the-iphones-reports-of-21-december.md) |
+| [0318](0318-a-fingers-targets.md) | A finger's targets | done; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1023](1023-a-testers-reports-of-24-december.md) |
 | [0342](0342-a-long-press-is-one-things.md) | A long press is one thing's, and the drawer swiped | done; changed by [0347](0347-held-then-moved-a-drag.md), [0992](0992-back-in-settings-by-a-swipe.md), [0994](0994-the-drawers-button-at-the-pages-top.md) |
 | [0343](0343-small-screens-and-touch.md) | Small screens and touch: menus, tabs, a page that never scrolls sideways | done; changed by [0352](0352-the-tabs-plus-a-new-document.md), [0406](0406-no-tabs-for-one-on-a-phone.md), [0443](0443-one-pane-where-one-is-seen.md), [0791](0791-the-texts-right-click-menu.md), [0987](0987-codes-on-a-phone-as-comments-are.md) |
 | [0345](0345-sheets-pinches-and-what-hover-showed.md) | Sheets drawn down, a pinch of a view's own, and what hovering showed | done; changed by [0879](0879-settings-on-a-phone-a-list-then-a-section.md) |
@@ -401,7 +401,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0541](0541-a-set-opens-in-a-tab-or-pane.md) | A set opens its documents in a new tab or a new pane | done; changed by [1016](1016-the-ways-of-opening-one-list.md) |
 | [0542](0542-several-moved-together.md) | Several moved together | done |
 | [0545](0545-a-workspace-deleted.md) | A workspace deleted, and a folder put in the Trash | done; changed by [0900](0900-a-testers-fifth-round-second-quick-batch.md) |
-| [0546](0546-a-set-that-does-not-fit-is-a-list.md) | A set whose columns do not fit is a list of its documents | done |
+| [0546](0546-a-set-that-does-not-fit-is-a-list.md) | A set whose columns do not fit is a list of its documents | done; changed by [1023](1023-a-testers-reports-of-24-december.md) |
 | [0549](0549-no-indent-buttons.md) | No indent buttons on the formatting bar | done |
 | [0552](0552-another-workspace-from-settings.md) | Another workspace opened from Settings, Settings staying open | done |
 | [0555](0555-the-theme-editor-in-three-sections.md) | The theme editor in three sections | done |
@@ -471,6 +471,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md) |
 | [1014](1014-a-line-earns-its-place.md) | A line on screen earns its place: no text that repeats its label, describes the usual, or warns ahead of a confirmation | done |
 | [1022](1022-a-testers-reports-of-23-december.md) | A tester's reports of 23 December: a card opened wherever it is clicked, a move undone to its place, a look for updates shown, who can edit documents | done |
+| [1023](1023-a-testers-reports-of-24-december.md) | A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place | done |
 
 ## Rendering, export and publishing
 

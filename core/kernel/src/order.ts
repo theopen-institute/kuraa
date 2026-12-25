@@ -29,6 +29,9 @@ const untitled = (f: { title?: string | null }) => f.title === null || f.title =
  */
 export const shownName = (f: OrderedFile): string => f.title || (untitled(f) && untitledName(f.path)) || nameOf(f.path);
 
+/** Names compared as people read them, numbers in order, ignoring case: one made for all (`localeCompare` with options makes one at each comparison, ten times as slow). */
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 /**
  * Files in the order people read them: documents without a title first (0270), the newest made first; then by title
  * (or filename), numbers in order, ignoring case; then by path.
@@ -42,7 +45,7 @@ export const byShownName = (a: OrderedFile, b: OrderedFile): number => {
     const tb = createdAt(b.path)?.getTime() ?? -Infinity;
     if (ta !== tb) return tb > ta ? 1 : -1;
   }
-  return shownName(a).localeCompare(shownName(b), undefined, { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path);
+  return byName.compare(shownName(a), shownName(b)) || a.path.localeCompare(b.path);
 };
 
 /**

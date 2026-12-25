@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-330 not decided and 496 left for later, in 392 records.
+332 not decided and 496 left for later, in 393 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 149
+- [The window](#the-window): 151
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
@@ -1264,6 +1264,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether Connections is the right word: it holds your library's sources, your devices, your sites and your backups, and not the servers a workspace syncs with.
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.
+
+### [1023](1023-a-testers-reports-of-24-december.md) A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place
+
+*Not decided* ([Not decided](1023-a-testers-reports-of-24-december.md#not-decided)):
+
+- What makes the iPhone's app "unbearably and unusually laggy" for the tester, on an older phone.
+- The sidebar on a phone opening behind the page, the page slid aside, in place of over it (0294): the tester asked twice.
 
 ## Rendering, export and publishing
 

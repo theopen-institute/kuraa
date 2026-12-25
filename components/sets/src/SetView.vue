@@ -1036,7 +1036,11 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           aria-busy="true"
           :data-testid="`set-adding:${a.title}`"
         >
-          <span v-if="narrow" class="sets-item-title sets-card-title"><span class="sets-card-title-text">{{ a.title }}</span></span>
+          <!-- In the places of the row it becomes (1023), its box there: nothing moves as it is made. -->
+          <template v-if="narrow">
+            <span v-if="lead" class="sets-card-check"><input type="checkbox" disabled tabindex="-1" :aria-label="lead.name" /></span>
+            <span class="sets-item-title sets-card-title"><span class="sets-card-title-text">{{ a.title }}</span></span>
+          </template>
           <span v-else role="cell" class="sets-cell" :style="{ gridColumn: `${titleColumn} / span 1` }"><input :value="a.title" readonly tabindex="-1" :aria-label="S.title" /></span>
         </div>
 

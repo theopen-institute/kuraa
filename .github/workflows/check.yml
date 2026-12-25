@@ -31,6 +31,10 @@ jobs:
   # is published (0476, 0725). Anything else, anywhere, is tested.
   release-commit:
     runs-on: ubuntu-latest
+    # To cancel this run, where a candidate's tests the same commit.
+    permissions:
+      contents: read
+      actions: write
     outputs:
       only: ${{ steps.what.outputs.only }}
     steps:
@@ -47,6 +51,14 @@ jobs:
             esac
           fi
           echo "only=$only" >> "$GITHUB_OUTPUT"
+      # main pushed as a release starts, at its candidate's commit (0416): the candidate's own run tests it, so this one
+      # cancels itself (1031), never counted as passed. Where it cannot, it goes on and tests.
+      - name: Left to its candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.what.outputs.only != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if node dev/scripts/on-candidate.mjs && gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then sleep 120; fi
 
   check:
     needs: release-commit
@@ -87,8 +99,8 @@ jobs:
   # between runs. Twice: with the git program beside libgit2, as computers and servers have it (0248); and with libgit2
   # alone, as a phone has it (0260: what needs the program says NotHere, and the tests of serving /git to git are
   # skipped). Devices fetch from each other by packs of Kuraa's own alone (peers/packs.ts, 0804). The tests across devices wait
-  # twice as long here: a runner shared with others is slower than a laptop. Each in two parts, on runners of their own
-  # (vitest's --shard, by file): whole, each took 22 minutes.
+  # twice as long here: a runner shared with others is slower than a laptop. Each in four parts, on runners of their own
+  # (vitest's --shard, by file): whole, each took 22 minutes; in two, 10 to 17, the longest of CI (1031).
   libgit2:
     needs: release-commit
     if: needs.release-commit.outputs.only != 'true'
@@ -100,8 +112,8 @@ jobs:
             git: libgit2
           - name: libgit2 alone
             git: libgit2-alone
-        shard: [1, 2]
-    name: ${{ matrix.variant.name }} (${{ matrix.shard }}/2)
+        shard: [1, 2, 3, 4]
+    name: ${{ matrix.variant.name }} (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,7 +144,7 @@ jobs:
       # A test process that crashes (a worker's SIGSEGV in the server's tests, 2026-12-08 and -10, no stack said): its
       # core kept, and every thread's native stack told below, to say which addon it was in.
       - run: sudo mkdir -p /tmp/cores && sudo chmod 1777 /tmp/cores && sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%e.%p
-      - run: ulimit -c unlimited && pnpm test --shard=${{ matrix.shard }}/2
+      - run: ulimit -c unlimited && pnpm test --shard=${{ matrix.shard }}/4
         shell: bash
         env:
           KURAA_GIT: ${{ matrix.variant.git }}

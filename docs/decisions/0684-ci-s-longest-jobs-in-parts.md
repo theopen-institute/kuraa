@@ -4,6 +4,10 @@ area: process
 ---
 # 0684 · CI's longest jobs in parts
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1031](1031-a-release-sooner.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-12), while 0.28.0's candidate waited on CI; built.**
 
 ## Where it stood

@@ -28,6 +28,10 @@ jobs:
   # to it once it is published (0476, 0725). Anything else, anywhere, is tested.
   changes:
     runs-on: ubuntu-latest
+    # To cancel this run, where a candidate's tests the same commit.
+    permissions:
+      contents: read
+      actions: write
     outputs:
       test: ${{ steps.what.outputs.test }}
     steps:
@@ -44,6 +48,14 @@ jobs:
             esac
           fi
           echo "test=$test" >> "$GITHUB_OUTPUT"
+      # main pushed as a release starts, at its candidate's commit (0416): the candidate's own run tests it, so this one
+      # cancels itself (1031), never counted as passed. Where it cannot, it goes on and tests.
+      - name: Left to its candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.what.outputs.test == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if node dev/scripts/on-candidate.mjs && gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then sleep 120; fi
 
   browser:
     needs: changes

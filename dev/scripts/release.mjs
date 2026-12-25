@@ -315,9 +315,12 @@ if (whenGreen && !pushedCandidate) fail(`origin has no ${branch} to release on g
 // main had added). The candidate is where the release is tested and fixed. Started with --candidate, or with no candidate
 // made yet; only forward (ci-main.mjs's pushMain: over the merge a published release made there, 0476, never past a
 // commit main here lacks).
-if (candidating || !pushedCandidate) {
+// A candidate is pushed before main, so that main's runs of CI, at the same commit, find it there and leave the testing to
+// its own (1031): here main is only looked at, and pushed once the candidate is.
+/** Main here pushed to origin, or (`look`) only what stands in its way. */
+async function mainToOrigin(look) {
   const { pushMain } = await import('./ci-main.mjs');
-  const r = pushMain({ dry });
+  const r = pushMain({ dry: dry || look });
   if (r.state === 'behind') {
     fail(
       r.released.length
@@ -326,10 +329,12 @@ if (candidating || !pushedCandidate) {
     );
   }
   const over = r.over ? `, over the merge${r.over > 1 ? 's' : ''} a release made there (of commits main here has)` : '';
+  if (look && !dry) return;
   if (r.state === 'would') console.log(`release: would push main (${r.n} commits) to origin, as a release starts${over}`);
   else if (r.state === 'pushed') console.log(`release: pushed main (${r.n} commits) to origin, as a release starts${over}`);
   else if (r.state === 'refused') fail(`could not push main to origin (${r.why}): push it, then run this again`);
 }
+if (candidating || !pushedCandidate) await mainToOrigin(candidating);
 
 // The commit to release: of origin's main, so it is main's history, pushed, and tested there; or of a candidate
 // branch pushed to origin: a commit of main, perhaps with a fix on top, tested as it is.
@@ -369,8 +374,11 @@ const API = process.env.GITHUB_API_URL ?? 'https://api.github.com';
 function problems(runs, s) {
   const out = [];
   for (const name of WORKFLOWS) {
-    // The latest run of each (a re-run is a later attempt of the same run).
-    const r = runs.filter((x) => x.path === `.github/workflows/${CI[name]}` && x.head_sha === s).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+    // The latest run of each (a re-run is a later attempt of the same run). Where a candidate had runs of its own, those
+    // alone: main's, at the same commit, left the testing to them (1031).
+    const all = runs.filter((x) => x.path === `.github/workflows/${CI[name]}` && x.head_sha === s);
+    const own = all.filter((x) => x.head_branch?.startsWith('candidate/'));
+    const r = (own.length ? own : all).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
     if (!r) out.push(`${name} has not run on it (push it, and wait for its workflows)`);
     else if (r.status !== 'completed') out.push(`${name} is still running on it (${r.html_url})`);
     else if (r.conclusion !== 'success') out.push(`${name} ${r.conclusion === 'failure' ? 'failed' : `ended ${r.conclusion}`} on it (${r.html_url}): fix it, or re-run it if it was flaky`);
@@ -451,7 +459,8 @@ if (candidating) {
     process.exit(0);
   }
   git('worktree', 'add', '-q', '-b', branch, where, commit);
-  if (!failed.length && !ok('push', '--quiet', '-u', 'origin', branch)) fail(`${branch} is made, in ${where}, but the push was refused (git says why, above): push it from there`);
+  if (!failed.length && !ok('push', '--quiet', '-u', 'origin', branch)) fail(`${branch} is made, in ${where}, but the push was refused (git says why, above): push it from there, then main`);
+  await mainToOrigin(false);
   console.log(
     [
       `release: ${branch} is at ${short(commit)} ${subject(commit)}, in ${where}${failed.length ? '' : `, and pushed: ${WORKFLOWS.join(', ')} run on it`}.`,

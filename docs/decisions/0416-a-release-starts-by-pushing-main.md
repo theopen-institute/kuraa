@@ -5,6 +5,10 @@ changes: [0272]
 ---
 # 0416 · A release starts by pushing main
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1031](1031-a-release-sooner.md).
+<!-- /made -->
+
 Changes [0272](0272-every-release-from-its-candidate.md)'s "pushing `main` is also the owner's to do".
 
 **Status: built.**

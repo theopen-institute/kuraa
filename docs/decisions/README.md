@@ -52,7 +52,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 77 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 70 records
-- [How Kuraa is made](#how-kuraa-is-made): 60 records
+- [How Kuraa is made](#how-kuraa-is-made): 61 records
 - [Open](#open): 51 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -1181,7 +1181,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0341](0341-a-release-commit-checked-for-its-version.md) | A release commit checked for its version; flaky tests said, and fixed by the release | done; changed by [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) |
 | [0350](0350-the-reviews-library-rows-weighed.md) | The review's library rows, weighed | done |
 | [0408](0408-no-release-without-libgit2.md) | No release, and no host built, without libgit2 pinned | done |
-| [0416](0416-a-release-starts-by-pushing-main.md) | A release starts by pushing main | done |
+| [0416](0416-a-release-starts-by-pushing-main.md) | A release starts by pushing main | done; changed by [1031](1031-a-release-sooner.md) |
 | [0425](0425-packages-named-kuraa-writer.md) | Kuraa's packages named @kuraa-writer | done |
 | [0452](0452-a-release-made-on-green.md) | A release made by GitHub once its candidate passes | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0470](0470-ci-between-releases-and-one-way-to-release.md) | CI between releases on ci/main, made files checked by lint, one way to release | done; changed by [0478](0478-ci-on-main-pushed-by-the-owner.md) |
@@ -1194,7 +1194,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0582](0582-pnpm-dev-reads-your-settings.md) | `pnpm dev` reads your settings | done |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done; changed by [0758](0758-testflight-after-the-release.md), [0872](0872-kuraa-notes-for-mac-updates-itself.md), [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) |
-| [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
+| [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done; changed by [1031](1031-a-release-sooner.md) |
 | [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md), [0889](0889-fewer-merges-stopped-for-nothing.md) |
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
 | [0707](0707-kuraa-under-the-agpl.md) | Kuraa under the GNU AGPL, with a permission for app stores | done |
@@ -1212,6 +1212,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0965](0965-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done |
 | [0980](0980-transitions-due-at-0-36-dropped.md) | The transitions due at 0.36, dropped | done |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md) |
+| [1031](1031-a-release-sooner.md) | A release sooner: the Intel app on Apple silicon, the host's tests in four, main left to its candidate | done |
 
 ## Open
 

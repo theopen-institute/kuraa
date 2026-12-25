@@ -6,7 +6,8 @@
 // (commit), as one edit that can be undone (0063). Any other file's fields (0766:
 // a PDF's, an image's, a text file's beside it, in its own files' folder; an Office
 // file's in it, as its custom properties), in the same form (feature-ui's), written
-// by the host as the window closes. With no file open, it says so. The document opened
+// by the host as the window closes. With no file open, it says so, and offers those opened lately, one chosen opened behind the
+// window, its settings here (1023). The document opened
 // again while the window is open (a feature turned on, its format's editing
 // turned off, its room started again) leaves the form as it is, what was
 // changed in it kept and written as the window closes, through the editor's
@@ -42,8 +43,10 @@ const props = defineProps<{
   api: HostApi;
   /** Who changes a file's fields, for the commit (0766). */
   person?: { name: string; email: string; color: string } | null;
+  /** The files opened lately here (0955), to open one of with none open (1023). */
+  recent?: { path: string; name: string }[];
 }>();
-const emit = defineEmits<{ permissions: [path: string] }>();
+const emit = defineEmits<{ permissions: [path: string]; openDocument: [path: string] }>();
 
 // The document's permissions, said in the tile (0691): read for each document, in a shared workspace.
 const access = shallowRef<{ read: string; write: string; ownerReads: string | null; encrypted: boolean; change: boolean } | null>(null);
@@ -196,7 +199,13 @@ defineExpose({ commit, escape });
     <!-- Any other file's fields (0766): in it, or beside it. -->
     <section v-else-if="path && fields && fields.place !== 'header'" :key="`fields:${path}`" ref="fieldsMount" class="settings-part" data-testid="settings-document-fields" />
     <p v-else-if="path && !fields" class="muted">{{ S.common.loading }}</p>
-    <p v-else class="pref-note settings-none" data-testid="settings-document-none">{{ path ? S.sections.documentNone : S.sections.noDocument }}</p>
+    <template v-else>
+      <p class="pref-note settings-none" data-testid="settings-document-none">{{ path ? S.sections.documentNone : S.sections.noDocument }}</p>
+      <select v-if="!path && recent?.length" class="settings-open-document" :aria-label="S.sections.openRecent" data-testid="settings-open-document" @change="emit('openDocument', ($event.target as HTMLSelectElement).value)">
+        <option value="" selected disabled>{{ S.sections.openRecent }}</option>
+        <option v-for="f in recent" :key="f.path" :value="f.path">{{ f.name }}</option>
+      </select>
+    </template>
     <section v-if="path && shared" class="settings-part" data-testid="settings-document-permissions">
       <h3>{{ S.permissions.documentHeading }}</h3>
       <dl v-if="access" class="document-access">

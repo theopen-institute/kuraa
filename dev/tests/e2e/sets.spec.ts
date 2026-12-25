@@ -851,6 +851,21 @@ test('a set whose columns do not fit is a list of its documents: the first check
   await expect(values.locator('[data-key="blocked"], [data-key="estimate"]')).toHaveCount(0);
   expect(await page.getByTestId('set-view').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
+  // One being made stands where it will be (1023): its box and its title in line with the others'.
+  let made!: () => void;
+  const held = new Promise<void>((r) => (made = r));
+  await page.route('**/api/features/sets/item', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByTestId('set-new').fill('Fold the map');
+  await page.getByTestId('set-new').press('Enter');
+  const leftOf = async (title: Locator) => Math.round((await title.boundingBox())!.x);
+  expect(await leftOf(page.getByTestId('set-adding:Fold the map').locator('.sets-card-title-text'))).toBe(await leftOf(page.getByTestId(`set-card-title:${folder}/dark.md`)));
+  made();
+  await expect(page.getByTestId(`set-card-title:${folder}/fold-the-map.md`)).toBeVisible();
+  await page.unroute('**/api/features/sets/item');
+
   // A value pressed: the document's fields in a sheet, that one marked; one typed in, kept as a press outside closes it.
   await values.locator('[data-key="due"]').click();
   const sheet = page.getByTestId('set-fields-drop');

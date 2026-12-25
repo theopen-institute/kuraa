@@ -370,17 +370,17 @@ export const peopleStrings = {
     dismiss: 'Dismiss',
     dismissTitle: 'Stop showing this here. Nothing in the workspace changes.',
     /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
-    changers: 'Who can change things',
-    changersAbout: 'Everyone, or only people you choose. The others can read and comment. Admins can always change things.',
+    changers: 'Who can edit documents',
+    changersAbout: 'Everyone, or only people you choose. The others can read and comment. Admins can always edit.',
     everyone: 'Everyone',
     chosen: 'Only people you choose',
-    canChange: 'Can change',
-    adminAlways: 'Admins can always change things.',
+    canChange: 'Can edit',
+    adminAlways: 'Admins can always edit.',
     changersSetAbout: 'Set by groups or names, which the switch can’t show. Use Change… to edit it.',
-    toEveryoneAsk: 'Let everyone in this workspace change everything, including those who only read now?',
+    toEveryoneAsk: 'Let everyone in this workspace edit documents, including those who only read now?',
     toEveryone: 'Let everyone',
     /** The group of those chosen, wherever it is named (0508), never by its own name. */
-    changersWords: 'whoever can change the workspace',
+    changersWords: 'whoever can edit documents',
   }, 'rules'),
 
   people: messages('core', {

@@ -3,8 +3,8 @@
 // (the outline): what is in it, in the file tree's order (its .kuraa-order, then
 // by name), each document with its synopsis, label, status and words; each
 // folder with its documents and words. Drag a card or a row to arrange them,
-// or Alt+↑/↓ on one (the folder's order, the file tree's too). A document's title opens it; a
-// folder's, that folder here. A synopsis (on a card, and in the outline), a
+// or Alt+↑/↓ on one (the folder's order, the file tree's too). A document's title opens it, as its card does
+// wherever nothing is edited; a folder's, that folder here. A synopsis (on a card, and in the outline), a
 // label, a status and a target are edited in place, into the document's
 // header, open or not.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, type Directive } from 'vue';
@@ -127,6 +127,19 @@ function openItem(i: Item, e?: MouseEvent) {
   if (i.kind === 'folder') nav.showFolder(i.path, tab.viewKey(), { in: how });
   else if (i.type) nav.open(i.path, { in: how });
 }
+
+/** Whether something was being edited as the card was pressed: the press then only ends that, and opens nothing. */
+let endsEdit = false;
+function pressed() {
+  endsEdit = !!editing.value || !!document.activeElement?.closest('.corkboard-view input');
+}
+/** A card or a row clicked where nothing of its own is (its title, its synopsis, a field): opened, as by its title. */
+function openAround(i: Item, e: MouseEvent) {
+  if (endsEdit || (e.target as Element).closest('button, input, textarea')) return;
+  openItem(i, e);
+}
+/** Whether it opens at all: a file Kuraa has no way to show does not. */
+const opens = (i: Item) => i.kind === 'folder' || !!i.type;
 
 // Editing in place: into the document's header, open or not.
 const editing = ref<{ path: string; field: string } | null>(null);
@@ -350,10 +363,12 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         v-for="i in items"
         :key="i.path"
         v-arrange="i.path"
-        :class="['corkboard-card', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging === i.path }]"
+        :class="['corkboard-card', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging === i.path, 'corkboard-opens': opens(i) }]"
         :style="docCard(i)?.label ? { '--label': labelColour(docCard(i)!.label!) } : undefined"
         :data-testid="`card:${i.path}`"
         :data-path="i.path"
+        @pointerdown.capture="pressed"
+        @click="openAround(i, $event)"
         @keydown="nudge($event, i)"
       >
         <button type="button" class="corkboard-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :data-testid="`card-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
@@ -405,10 +420,12 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         v-for="i in items"
         :key="i.path"
         v-arrange="i.path"
-        :class="['corkboard-row', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging === i.path }]"
+        :class="['corkboard-row', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging === i.path, 'corkboard-opens': opens(i) }]"
         role="row"
         :data-testid="`row:${i.path}`"
         :data-path="i.path"
+        @pointerdown.capture="pressed"
+        @click="openAround(i, $event)"
         @keydown="nudge($event, i)"
       >
         <span class="corkboard-row-title" role="cell">

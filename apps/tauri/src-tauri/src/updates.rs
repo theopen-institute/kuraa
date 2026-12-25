@@ -26,7 +26,9 @@
 //
 // An update ready does not stop it looking (0296): a newer release found meanwhile
 // is downloaded quietly, the one ready still offered, and takes its place once it
-// is ready, so whoever waits to restart is not then offered the next at once.
+// is ready, so whoever waits to restart is not then offered the next at once. Where
+// the person asked (Check for Updates…), its window shows that look and download
+// instead, and the one ready again only if there is none newer.
 //
 // A release that would leave a server behind (0293): before anything is downloaded, the host is asked whether to hold
 // it (`updateHold`, given latest.json's protocol and minProtocol, and whether the person said Update Anyway for it),
@@ -131,6 +133,11 @@ pub struct Updates {
     anyway: Mutex<Option<String>>,
     /// The last release held, and the servers it was held for, the page told of (0293): told again only if it changes.
     told_held: Mutex<Option<String>>,
+    /// While one is ready: how looking for a newer, or downloading it, goes; none once that is over.
+    newer: Mutex<Option<Value>>,
+    /// The person asked for the look under way: how it goes is shown though one is ready, else its window went on
+    /// offering the older one, and Restart now took that.
+    asked: Mutex<bool>,
     /// Not looking on its own, as its person chose (0964), and the log told so: said once, not at every look passed over.
     told_off: Mutex<bool>,
 }
@@ -217,6 +224,13 @@ impl Updates {
         self.status.lock().unwrap().clone()
     }
 
+    /// What the updates window shows: how updating stands, or, where the person asked for a look while one is ready, how
+    /// that look goes.
+    pub fn shown(&self) -> Option<Value> {
+        let newer = if *self.asked.lock().unwrap() { self.newer.lock().unwrap().clone() } else { None };
+        newer.or_else(|| self.status())
+    }
+
     /// The version downloaded and ready, if any.
     pub fn ready(&self) -> Option<String> {
         self.ready.lock().unwrap().as_ref().map(|r| match &r.what {
@@ -245,13 +259,26 @@ impl Updates {
     }
 
     /// How updating stands, changed. While an update is ready it stays what is shown until a newer one is (0296):
-    /// looking again, and downloading a newer one, go on quietly.
+    /// looking again, and downloading a newer one, go on quietly, but where the person asked for it: that is shown as it
+    /// goes, and then the one ready again, if there was none newer.
     fn set(&self, app: &AppHandle, status: Value) {
         if status.get("kind").and_then(Value::as_str) != Some("ready") && self.ready.lock().unwrap().is_some() {
+            *self.newer.lock().unwrap() = under_way(&status).then_some(status);
+            if *self.asked.lock().unwrap() {
+                self.show(app);
+            }
             return;
         }
+        *self.newer.lock().unwrap() = None;
         *self.status.lock().unwrap() = Some(status.clone());
         crate::shell::update_status(app, &status);
+    }
+
+    /// What the updates window shows, shown.
+    pub fn show(&self, app: &AppHandle) {
+        if let Some(status) = self.shown() {
+            crate::shell::update_status(app, &status);
+        }
     }
 
     fn kind(&self) -> Option<String> {
@@ -278,7 +305,15 @@ impl Updates {
         {
             let mut checking = self.checking.lock().unwrap();
             let mut last = self.last.lock().unwrap();
+            if asked {
+                *self.asked.lock().unwrap() = true;
+            }
             if *checking || (!asked && last.is_some_and(|t| t.elapsed() < AT_MOST)) {
+                drop((checking, last));
+                // Asked while it looks on its own already: that look is shown from here on.
+                if asked {
+                    self.show(app);
+                }
                 return;
             }
             *checking = true;
@@ -296,6 +331,10 @@ impl Updates {
                 *self.updates.checking.lock().unwrap_or_else(|e| e.into_inner()) = false;
                 if !self.ended && matches!(self.updates.kind().as_deref(), Some("checking" | "downloading")) {
                     self.updates.set(self.app, json!({ "kind": "failed", "message": "Looking for an update was stopped." }));
+                }
+                if !self.ended {
+                    *self.updates.newer.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                    *self.updates.asked.lock().unwrap_or_else(|e| e.into_inner()) = false;
                 }
             }
         }
@@ -341,6 +380,10 @@ impl Updates {
                 crate::shell::log(app, format!("[updates] {e}"));
                 self.set(app, json!({ "kind": "failed", "message": e }));
             }
+        }
+        // Unless asked again since, that look going on.
+        if !*self.checking.lock().unwrap() {
+            *self.asked.lock().unwrap() = false;
         }
     }
 
@@ -577,6 +620,11 @@ impl Updates {
     }
 }
 
+/// Whether a status is of a look still going on.
+fn under_way(status: &Value) -> bool {
+    matches!(status.get("kind").and_then(Value::as_str), Some("checking" | "downloading"))
+}
+
 /// The status of a release being downloaded: what it says of itself (its version and notes), and how far.
 fn downloading(about: &Value, progress: Value) -> Value {
     let mut status = about.clone();
@@ -659,6 +707,23 @@ mod tests {
             assert!(!is_package(Some(kind)));
         }
         assert!(!is_package(None));
+    }
+
+    #[test]
+    fn a_look_asked_for_is_shown_though_an_older_update_is_ready_and_one_not_asked_for_is_not() {
+        let updates = Updates::default();
+        let kind = || updates.shown().and_then(|s| s["kind"].as_str().map(String::from));
+        *updates.status.lock().unwrap() = Some(json!({ "kind": "ready", "version": "1.0.1" }));
+        *updates.newer.lock().unwrap() = Some(json!({ "kind": "downloading", "version": "1.0.2" }));
+        assert_eq!(kind().as_deref(), Some("ready"));
+        *updates.asked.lock().unwrap() = true;
+        assert_eq!(kind().as_deref(), Some("downloading"));
+        // Over, with none newer: the one ready again.
+        *updates.newer.lock().unwrap() = None;
+        assert_eq!(kind().as_deref(), Some("ready"));
+        for (over, status) in [(false, json!({ "kind": "checking" })), (false, json!({ "kind": "downloading" })), (true, json!({ "kind": "none" })), (true, json!({ "kind": "failed" })), (true, json!({ "kind": "held" }))] {
+            assert_eq!(under_way(&status), !over);
+        }
     }
 
     #[test]

@@ -47,18 +47,18 @@ lost, its owner signs it out in Settings › You and another of their devices ta
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
 change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 
-**Who can change things** ([0508](../decisions/0508-people-who-only-read.md)): everyone in the workspace, or
+**Who can edit documents** ([0508](../decisions/0508-people-who-only-read.md)): everyone in the workspace, or
 only the people an admin chooses, the first row of Workspace settings' **Permissions** (the whole workspace's say on
 editing, beside the line on who reads it), with **Groups** beneath. Choosing changes no
 one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
 link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
 everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
-**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. A **Read and change** link keeps its word whenever it was made:
+**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always edit. A **Read and change** link keeps its word whenever it was made:
 whoever joins by one made while everyone could change things can still change them once people are
 chosen ([0729](../decisions/0729-a-change-link-keeps-its-word.md)), so neither the choice nor a first
 **Only read** link asks first. Behind it is an ordinary group (`can-change`) and the
 whole workspace's permission naming it and the admins, which the app shows as people ticked;
-where that permission names anyone else, Who can change things says whom, with **Change…** to set it. Wherever you
+where that permission names anyone else, Who can edit documents says whom, with **Change…** to set it. Wherever you
 may not make a file (only reading, or a folder whose permission names others), ＋ is not offered, a
 folder's right-click menu has no New file…, New folder… or Add files…, and files dropped or pasted there
 say so and make nothing.

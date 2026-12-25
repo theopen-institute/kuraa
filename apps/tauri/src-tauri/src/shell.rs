@@ -765,14 +765,9 @@ pub async fn show_updates(app: &AppHandle) {
     if let Ok(host) = shell.host() {
         host.tell("lookNow", json!({}));
     }
-    // What it stands at now, then looks (unless downloading already: it shows how that goes). With one ready it shows that
-    // one while it looks for a newer, which takes its place once downloaded (0296).
+    // How it stands now where it is downloading already; else it looks, and shows how that goes, though one is ready.
     match shell.updates.status() {
         Some(s) if s["kind"].as_str() == Some("downloading") => update_status(app, &s),
-        Some(s) if s["kind"].as_str() == Some("ready") => {
-            update_status(app, &s);
-            shell.updates.check(app, true).await;
-        }
         _ => shell.updates.check(app, true).await,
     }
 }

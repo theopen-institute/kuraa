@@ -208,8 +208,11 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   async function movedAtOnce(from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined): Promise<boolean> {
     from = from.replace(/\/+$/, '');
     folder = folder.replace(/\/+$/, '');
+    // Begun before it is shown: what undoes it takes the files and the orders as they were (fileOps.ts), and taken once
+    // the move was shown, they were the moved ones: undone, it came back at the top, or an arranging was not undone.
+    const asked = done();
     if (!openPaths().some((open) => open === from || open.startsWith(`${from}/`))) showMoved(from, folder, names);
-    const ok = (await done()) ?? false;
+    const ok = (await asked) ?? false;
     if (!ok) await refreshTree();
     return ok;
   }

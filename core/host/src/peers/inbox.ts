@@ -75,12 +75,13 @@ export class Inbox {
     if (link.state.at === 'in') await this.fromOneIn(link, m);
   }
 
-  /** The other end turns this device away, or leaves: said to the node's events, and the link closed. */
+  /** The other end turns this device away: said to the node's events, and the link closed. */
   private bye(link: PeerLink, m: Extract<ControlMessage, { type: 'bye' }>): void {
     // Logged from a device let in, or while joining (whoever turns this one away says why): not a stranger's words (0112).
     // Its "this device" and "the other" turned to this side (byeHeardHere).
     const reason = byeHeardHere(saidByPeer(m.reason));
-    if (link.accepted || this.ctx.joining()) this.ctx.log(`peers: ${saidByPeer(link.remote ?? link.hello?.name ?? link.key.slice(0, 8))} left: ${reason}`);
+    if (link.accepted || this.ctx.joining()) this.ctx.log(`peers: ${saidByPeer(link.remote ?? link.hello?.name ?? link.key.slice(0, 8))} turned this device away: ${reason}`);
+    link.refused = true;
     this.ctx.events().refused?.(link, reason);
     link.close();
   }

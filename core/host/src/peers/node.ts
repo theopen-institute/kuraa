@@ -1045,9 +1045,11 @@ export class PeerNode {
       this.transport.hints.seen[key] = Date.now();
       this.transport.hintsStore.save();
       this.events.closed?.(link);
-      // Gone: the others hear it, and the workspace is looked up again in a moment (0985), then on the schedule.
+      // Gone: the others hear it, and the workspace is looked up again in a moment (0985), then on the schedule. Where one
+      // of the two told the other to go, on the schedule alone (1032): in a moment, it would be told so again.
       this.transport.reaching.tellPresence();
-      this.transport.lookSoon();
+      if (link.refused) this.transport.reaching.lookOn(key);
+      else this.transport.lookSoon();
     }, {
       // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed): as much as they
       // may be, and no more (0807); and only while it joins (0970), not on a link made then and still open after.

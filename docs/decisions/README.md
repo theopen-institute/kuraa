@@ -47,10 +47,10 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 204 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 152 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 153 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 181 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
-- [Components and the core](#components-and-the-core): 76 records, 4 replaced
+- [Components and the core](#components-and-the-core): 77 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 70 records
 - [How Kuraa is made](#how-kuraa-is-made): 61 records
 - [Open](#open): 51 records proposed, decided or in progress
@@ -224,7 +224,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0511](0511-coding-pdfs.md) | Coding PDFs | in progress; changed by [0794](0794-a-shown-files-right-click-menu.md) |
 | [0530](0530-comment-and-code-above-the-title.md) | Comment and Code above the title | done |
 | [0569](0569-a-notebook-brought-in-from-devices-only.md) | A notebook brought in from Devices only, into a folder chosen | done |
-| [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md), [0920](0920-a-testers-sixth-round.md) |
+| [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md), [0920](0920-a-testers-sixth-round.md), [1033](1033-a-khaanis-favorites.md) |
 | [0572](0572-the-graph.md) | The graph: documents and their links, codes and their documents | done |
 | [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md) | No Link to a Zotero note… in a document's ⋯ menu | done |
 | [0581](0581-one-kuraa-keeps-a-device-in-step.md) | One Kuraa on a computer keeps a device in step, and the pause grows | done |
@@ -238,7 +238,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0603](0603-khaani-shown-at-once.md) | Khaani shown at once | done |
 | [0604](0604-observations-by-day-and-a-field-memo-copied.md) | Observations by day, and a field memo begun as a copy | done |
 | [0605](0605-into-keeps-what-you-read.md) | Into keeps what you read | done |
-| [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done |
+| [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done; changed by [1033](1033-a-khaanis-favorites.md) |
 | [0607](0607-items-and-categories-in-place.md) | A shape's items and their categories, managed in place | done |
 | [0609](0609-a-khaani-projects-codes-managed.md) | A Khaani project's codes managed | done; changed by [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) |
 | [0612](0612-a-link-said-once-for-a-list.md) | A link said once for a list, and a quieter mark | done |
@@ -691,10 +691,11 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0970](0970-what-a-device-serves-and-what-it-takes-first.md) | What a device serves, and what it takes first | done; changed by [0977](0977-this-computer-not-dialled-at-another-devices-word.md) |
 | [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) | The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers | done |
 | [0977](0977-this-computer-not-dialled-at-another-devices-word.md) | This computer not dialled at another device's word | done |
-| [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
+| [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress; changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) |
 | [0995](0995-warnings-the-colour-says-what-it-does.md) | Warnings: the colour says what it does, the words what to do | done |
 | [0996](0996-a-joins-wait-and-its-report.md) | A join through a server alone opens at once, and a join says what it tried | done |
 | [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md) | A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails | done |
+| [1032](1032-a-device-turned-away-waits-and-says-so.md) | A device turned away is met less and less often, and the one that turned it away says so | done |
 
 ## Identity, keys and permissions
 
@@ -917,7 +918,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0079](0079-host-not-server.md) | Host, not server | done; changed by [0762](0762-the-command-is-kuraa.md) |
 | [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0832](0832-no-step-taken-on-a-guess.md), [0838](0838-the-program-an-app-the-server-a-package.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
 | [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), [0741](0741-the-workspace-shown-opened-first.md) |
-| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0849](0849-a-sealed-server-says-it-holds-your-work.md), [0850](0850-joining-through-the-workspaces-server.md), [0896](0896-behind-since-the-oldest-work-it-lacks.md), [0919](0919-the-reactions-in-one-place.md) |
+| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0849](0849-a-sealed-server-says-it-holds-your-work.md), [0850](0850-joining-through-the-workspaces-server.md), [0896](0896-behind-since-the-oldest-work-it-lacks.md), [0919](0919-the-reactions-in-one-place.md), [1032](1032-a-device-turned-away-waits-and-says-so.md) |
 | [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0819](0819-a-start-held-whole-by-its-genesis.md), [0919](0919-the-reactions-in-one-place.md), [0932](0932-a-space-made-only-with-a-nonce.md), [0963](0963-a-server-removed-stops-keeping-your-settings.md) |
 | [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |
 | [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0948](0948-sign-in-by-situation.md), [0977](0977-this-computer-not-dialled-at-another-devices-word.md) |
@@ -1064,6 +1065,7 @@ and [0586](0586-shapes.md).
 | [0988](0988-the-catalogue-waits-for-the-budget.md) | The catalogue waits for the device's budget | done |
 | [0990](0990-search-by-links-and-citations.md) | Search by links and citations | done |
 | [1001](1001-a-server-takes-components.md) | A server takes components | done |
+| [1033](1033-a-khaanis-favorites.md) | A Khaani's favorites, first in each list | done |
 
 ## The desktop and phone apps
 
@@ -1243,7 +1245,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) |
 | [0497](0497-libraries-review-2026-12-08.md) | A library review of the core, 8 December 2026 | in progress; changed by [0512](0512-the-file-tree-on-reka-ui.md) |
 | [0511](0511-coding-pdfs.md) | Coding PDFs | in progress; changed by [0794](0794-a-shown-files-right-click-menu.md) |
-| [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md), [0920](0920-a-testers-sixth-round.md) |
+| [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md), [0920](0920-a-testers-sixth-round.md), [1033](1033-a-khaanis-favorites.md) |
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress; changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md), [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md), [0878](0878-workspace-parameters.md), [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0754](0754-transitions-marked-to-go.md) | Transitions kept apart, and marked | in progress; changed by [0923](0923-health-said-plainly.md) |
@@ -1262,7 +1264,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress |
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md) |
-| [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
+| [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress; changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md) |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md) |

@@ -23,6 +23,11 @@ import type { SigningKey } from '../signer.js';
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
 const MAX_VERSIONS = 256;
 
+/** The most lines an hour on devices turned away (turnAway): anyone who can connect is (0112). */
+const TURNED_AWAY_LINES = 20;
+/** The most devices turned away remembered, each with what was said of it. */
+const MAX_TURNED_AWAY = 256;
+
 /** A bye's reason to a device out of the workspace. */
 const REMOVED = 'this device was removed from the workspace';
 /** A bye's reason where this device is older than the other: said from the sender's side, as it goes. */
@@ -136,6 +141,30 @@ export class Hearing {
       this.bye(link, THEY_ARE_OLDER);
     }
   }
+
+  /**
+   * A device told to go, and said in this device's log (1032): the other's says it was turned away, and this one, which
+   * knows why, said nothing. Once for each device and reason, until it is let in; and so many an hour at most, as
+   * strangers are turned away too.
+   */
+  private turnAway(link: PeerLink, h: Hello, reason: string): void {
+    if (this.turnedAway.get(link.key) !== reason) {
+      const now = Date.now();
+      this.turnedAwaySaid = this.turnedAwaySaid.filter((t) => t > now - 3600_000);
+      if (this.turnedAwaySaid.length < TURNED_AWAY_LINES) {
+        this.turnedAwaySaid.push(now);
+        this.turnedAway.delete(link.key);
+        this.turnedAway.set(link.key, reason);
+        if (this.turnedAway.size > MAX_TURNED_AWAY) this.turnedAway.delete(this.turnedAway.keys().next().value!);
+        this.ctx.log(`peers: turned ${saidByPeer(h.name ?? 'a device')} (${link.key.slice(0, 8)}…) away: ${saidByPeer(reason)}`);
+      }
+    }
+    this.bye(link, reason);
+  }
+
+  /** Why each device turned away was, as the log says it, until it is let in; and when each line was said (turnAway). */
+  private readonly turnedAway = new Map<string, string>();
+  private turnedAwaySaid: number[] = [];
 
   /** Told to go, and why, and closed in a moment: told nothing more (prove), and nothing more taken from it (inbox.ts). */
   private bye(link: PeerLink, reason: string): void {
@@ -277,16 +306,16 @@ export class Hearing {
   private async judged(link: PeerLink, h: Hello): Promise<void> {
     const same = h.workspace === this.ctx.ws().id;
     // One that may come back (0433) is heard out: shown to know the secret, its proof may show a new key (shownIn).
-    if (this.ctx.isOut(link.key) && !(this.ctx.mayComeBack(link.key) && same)) return this.bye(link, REMOVED);
+    if (this.ctx.isOut(link.key) && !(this.ctx.mayComeBack(link.key) && same)) return this.turnAway(link, h, REMOVED);
     // A fork and the workspace it came from may fetch from each other; neither brings the other's work in on its own.
     const related = (h.forkedFrom ?? '').startsWith(`${this.ctx.ws().id}@`) || (this.ctx.ws().forkedFrom ?? '').startsWith(`${h.workspace}@`);
-    if (!same && !related) return this.bye(link, 'another workspace');
+    if (!same && !related) return this.turnAway(link, h, 'another workspace');
     let member = (await this.memberOf(link.key)) ?? (same ? undefined : await this.ofOrigin(link, h));
     if (!member && this.ctx.joining()) {
       // Joining: a device of the workspace may let this one in; it is paired with
       // once its welcome shows the link's maker vouches for it (welcomed).
       if (same && this.ctx.ticket()) return this.awaits(link, h, 'joining');
-      return this.bye(link, 'not paired with this device');
+      return this.turnAway(link, h, 'not paired with this device');
     }
     if (!member && same) member = await this.shownIn(link, h);
     // One that may come back (0433), whose proof showed no new key: still out, and told so with the records that say
@@ -294,7 +323,7 @@ export class Hearing {
     if (!member && same && this.ctx.mayComeBack(link.key) && h.proof) {
       const told = await this.ctx.identity.revocationsOf(link.key);
       if (told.length) link.send({ type: 'records', records: told });
-      return this.bye(link, REMOVED);
+      return this.turnAway(link, h, REMOVED);
     }
     if (member && same && h.link !== undefined && h.signer !== undefined && !(await this.inAlready(link, h, member))) return;
     if (!member && same) member = await this.justLetIn(link, h);
@@ -303,7 +332,7 @@ export class Hearing {
       // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
       // A device that may come back (0433) shows the link it joined by, long used: its proof is waited for all the same.
       if (same && link.belongs && !h.proof && (h.link === undefined || this.ctx.mayComeBack(link.key))) return this.awaits(link, h, 'proving');
-      if (!same || h.link === undefined) return this.bye(link, 'not in this workspace');
+      if (!same || h.link === undefined) return this.turnAway(link, h, 'not in this workspace');
       member = await this.byLink(link, h);
       if (!member) return;
     }
@@ -364,7 +393,7 @@ export class Hearing {
     if (!link.belongs) {
       const again = await this.ctx.admission.again(link, h);
       if ('why' in again) {
-        this.bye(link, again.why);
+        this.turnAway(link, h, again.why);
         return false;
       }
       if (!again.before) this.ctx.log(`peers: let ${member.name} (${link.key.slice(0, 8)}…), in already, in by invite link ${again.l.id}${again.l.once ? ', now used' : ''}`);
@@ -390,7 +419,7 @@ export class Hearing {
   private async byLink(link: PeerLink, h: Hello): Promise<Member | undefined> {
     const admitted = await this.ctx.admission.byLink(link, h);
     if ('why' in admitted) {
-      this.bye(link, admitted.why);
+      this.turnAway(link, h, admitted.why);
       return undefined;
     }
     const { l, name } = admitted;
@@ -407,6 +436,7 @@ export class Hearing {
     // Its connection closed while it was being let in: not let in on it (it would be counted connected, and never
     // gone, as its closing came first); a device let in by a link is welcomed on the one it has now (justLetIn).
     if (!link.letIn()) return;
+    this.turnedAway.delete(link.key);
     // Let in: the listener counts it no longer (0121).
     this.ctx.settle(link.conn);
     link.remote = member.name;

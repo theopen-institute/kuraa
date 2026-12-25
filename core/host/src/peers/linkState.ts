@@ -28,6 +28,11 @@ export type Awaited = 'joining' | 'proving';
 /** A link's state and its moves: PeerLink is one, and a test's stand-in for a link may be. */
 export class LinkLife {
   private state_: LinkState = { at: 'connecting' };
+  /**
+   * Whether one end told the other to go (a bye, said or heard): still so once closed. Such a device is not one lost,
+   * to be looked for at once (1032): it would turn this one away again.
+   */
+  refused = false;
 
   get state(): LinkState {
     return this.state_;
@@ -56,6 +61,7 @@ export class LinkLife {
 
   /** Told to go (a bye said to it). */
   turnedAway(): void {
+    this.refused = true;
     if (this.state_.at !== 'closed') this.state_ = { at: 'turned-away', letIn: this.accepted };
   }
 

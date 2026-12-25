@@ -7,7 +7,7 @@ import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodedPassage } from '@kuraa-writer/coding/contract';
 import { REFERENCE_SERVICE, type ReferenceItemView, type ReferenceMatch } from '@kuraa-writer/library/contract';
 import { codeSteps, KIND, KINDS, latestFirst, LINES, makeStep, mapCode, stepKind, titleFrom, type KhaaniDocument, type Kind, type LineId, type ProjectLibrary, type Step } from './method.js';
-import { FOLD_MAP, MAP_CODE, MAP_NAME, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
+import { FAVORITE, FOLD_MAP, MAP_CODE, MAP_NAME, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
 import { lastSeen, makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { highest, mayGoUnder, sharedParent } from './codes.js';
@@ -245,6 +245,21 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
       ctx.notify(ctx.explain(e).text, 'warn');
     } finally {
       busy.value = null;
+    }
+  }
+  /** A document made a favorite, or no longer one (1033): shown so at once, put back where it could not be. */
+  async function setFavorite(path: string, favorite: boolean) {
+    const show = (to: boolean) => {
+      const now = data.value;
+      if (now) data.value = { ...now, documents: now.documents.map((d) => (d.path === path ? { ...d, favorite: to } : d)) };
+    };
+    show(favorite);
+    try {
+      await ctx.route(FAVORITE, { body: { folder, path, favorite } });
+      void load();
+    } catch (e) {
+      show(!favorite);
+      ctx.notify(ctx.explain(e).text, 'warn');
     }
   }
   async function setKind(path: string, kind: string) {
@@ -569,7 +584,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
 
   return {
     ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
-    everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, writeFrom, writtenOf, choosingCode, chooseCode, run, setKind, setMapCode, takeDates,
+    everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, writeFrom, writtenOf, choosingCode, chooseCode, run, setFavorite, setKind, setMapCode, takeDates,
     codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, allCodes, mapsNaming, nameMap, renameCode, moveCode, moveCodes, moveBack, groupCodes, mergeFacts, mergeCodes, separateCode, deleteCode, restoreCode, splitCode, passagesOf, recode, codeForMap, writeMap, showCodes, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
   };
 }

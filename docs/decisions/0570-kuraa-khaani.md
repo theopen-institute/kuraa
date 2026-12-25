@@ -5,7 +5,7 @@ area: research
 # 0570 · Kuraa Khaani: a research method's six kinds of writing, and its dashboard
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md) and [0920](0920-a-testers-sixth-round.md).
+> Changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md), [0920](0920-a-testers-sixth-round.md) and [1033](1033-a-khaanis-favorites.md).
 <!-- /made -->
 
 Adds a component, `@kuraa-writer/khaani` (**Kuraa Khaani**, off unless a workspace turns it on, as Coding is: a method

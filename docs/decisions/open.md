@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 334 not decided and 500 left for later, in 399 records.
+336 not decided and 500 left for later, in 400 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,10 +17,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 118
+- [Sync, history and backups](#sync-history-and-backups): 119
 - [Identity, keys and permissions](#identity-keys-and-permissions): 118
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 68
+- [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
 - [How Kuraa is made](#how-kuraa-is-made): 36
 
@@ -1835,6 +1836,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Each try copies from the one device that vouched (or the server a recovery found).
 - A try looks for two minutes of every three while none is open.
 
+### [1032](1032-a-device-turned-away-waits-and-says-so.md) A device turned away is met less and less often, and the one that turned it away says so
+
+*Not decided* ([Not decided](1032-a-device-turned-away-waits-and-says-so.md#not-decided)):
+
+- A device whose records say a member knows it, where that member lost those records (its folder put back from before, say): it shows the link it joined by without the link's key's word, and is told to go before it can…
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2673,6 +2680,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A server's components' settings on that server's page in the app, for its owner alone (Not decided's second item, settled).
 - A server's other small parts as components, where there is a reason: TLS issuance (`tls.ts`), mail (`mail.ts`), the meeting point (`meeting.ts`).
 - A server part's contributions to what a person's server device does (none today: the two are apart by design).
+
+### [1033](1033-a-khaanis-favorites.md) A Khaani's favorites, first in each list
+
+*Not decided* ([Not decided](1033-a-khaanis-favorites.md#not-decided)):
+
+- Favorites of one's own, beside the project's.
+- A star in the calendar, and under an open document's title.
 
 ## The desktop and phone apps
 

@@ -109,8 +109,9 @@ describe('a workspace handed on from a device that does not confirm its changes'
     await laptop.cp.endTerm();
     await meet(laptop, phone);
     expect(await phone.cp.mayPlace()).toBe(true);
-    // Nor on the laptop itself, which writes nothing until asked to go on; once it is, it may again.
-    expect(await laptop.cp.mayPlace()).toBe(false);
+    // So may the laptop itself: a handover made there is its person saying so. It writes nothing by itself meanwhile.
+    expect(await laptop.cp.mayPlace()).toBe(true);
+    expect(await laptop.cp.writeNow()).toBeNull();
     expect(await laptop.cp.takeTerm()).toBe(true);
     expect(await laptop.cp.mayPlace()).toBe(true);
   });
@@ -280,9 +281,9 @@ describe('a workspace whose handover can be confirmed by no one', () => {
     await laptop.cp.placeAll();
     await meet(laptop, bos);
     await grant(phone, cy, 'admin');
-    await phone.cp.writeNow();
+    await phone.cp.writeNow(true);
     await grant(phone, cy, 'member');
-    await phone.cp.writeNow();
+    await phone.cp.writeNow(true);
     await meet(laptop, phone);
     await meet(laptop, bos);
     await removeP(laptop, ada).catch(() => undefined);

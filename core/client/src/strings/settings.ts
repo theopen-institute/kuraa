@@ -326,7 +326,8 @@ export const settingsStrings = {
     /** 0862: no one else, no server and no backup keeps a copy: losing your devices loses it, recovery key or not. */
     yoursAlone: 'Only your own devices have a copy of this workspace. If you lose them all, it is gone, even with your recovery key. Add a server, or a personal backup, to keep a copy elsewhere.',
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
-    unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s device that confirms them. They are confirmed once it is online. If that device is lost, the owner signs it out and another of theirs takes over.', 'since'),
+    unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s device that confirms them. They are confirmed once it is online. If that device is lost, the owner signs it out and chooses another of theirs.', 'since'),
+    unsettledChoose: 'Changes to who is in this workspace are waiting for you to choose which of your devices confirms them. In People, choose Confirm changes on this device, here or on another.',
     unsettledNotBegun: 'Changes to who is in this workspace are waiting for the owner to open it with this version of Kuraa.',
     unsettledAwaiting: message('Changes to who is in this workspace have been waiting since {since} for one from the owner’s device that has not reached this device yet. It comes once a device that has it is online.', 'since'),
     /** 1013: two branches of checkpoints with as many writers, that end with two owners. */

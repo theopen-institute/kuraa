@@ -375,19 +375,31 @@ describe('the full audit of 24 December (1020)', () => {
     return { ada, bo, laptop, phone, bos, devices: [laptop, phone, bos] };
   }
 
-  it('1: a device takes no term before it has compared records with another since it started', async () => {
+  it('1: of several devices of the owner\u2019s only the one that made the genesis becomes the writer by itself; another where its person says; an owner\u2019s one device by itself', async () => {
     const w = await apart();
-    w.phone.met = false;
     expect(await w.phone.cp.writeNow()).toBeNull();
-    expect((await w.phone.id.settled()).chain.length).toBe(0);
-    w.phone.met = true;
-    expect(await w.phone.cp.writeNow()).not.toBeNull();
+    expect(await w.phone.cp.settling()).toMatchObject({ writer: 'none', canTake: true });
+    expect(await w.bos.cp.settling()).not.toHaveProperty('canTake');
+    expect(await w.phone.cp.takeTerm()).toBe(true);
+    await all(w.devices);
+    expect(await w.laptop.cp.settling()).toMatchObject({ writer: 'elsewhere' });
+    expect(await w.laptop.cp.settling()).not.toHaveProperty('canTake');
+    expect(await w.laptop.cp.takeTerm()).toBe(false);
+    // The device that founded it goes on by itself, the phone beside it or not.
+    const v = await apart();
+    expect(await v.laptop.cp.writeNow()).not.toBeNull();
+    await all(v.devices);
+    expect(await v.phone.cp.settling()).not.toHaveProperty('canTake');
+    // The writer signed out: the one device left is the writer by itself.
+    await revokeBy(v.phone, v.laptop.key);
+    expect(await v.phone.cp.writeNow()).toMatchObject({ appoints: { n: 2 } });
   });
 
   it('1: two of the owner\u2019s devices each began a chain apart; a beginning by one is followed by the other, and by a device that reads the other\u2019s chain', async () => {
     const w = await apart();
-    await w.laptop.cp.writeNow();
-    await w.phone.cp.writeNow();
+    // Each said to, apart.
+    await w.laptop.cp.takeTerm();
+    await w.phone.cp.takeTerm();
     expect((await w.phone.id.settled()).writer).toBe(hex(w.phone.key));
     // Bo's reads the phone's chain as the chain.
     await meet(w.phone, w.bos);
@@ -403,8 +415,9 @@ describe('the full audit of 24 December (1020)', () => {
 
   it('1: each began the log again apart: every device ends under the one with the lesser ID, and the workspace goes on', async () => {
     const w = await apart();
-    await w.laptop.cp.writeNow();
-    await w.phone.cp.writeNow();
+    // Each said to, apart.
+    await w.laptop.cp.takeTerm();
+    await w.phone.cp.takeTerm();
     const a = await w.laptop.cp.beginAgain();
     await meet(w.laptop, w.bos);
     const b = await w.phone.cp.beginAgain();
@@ -510,7 +523,7 @@ describe('the full audit of 24 December (1020)', () => {
 
   it('6: a beginning by a key of the owner\u2019s that this device holds the removal of is not followed, and said', async () => {
     const w = await apart();
-    await w.laptop.cp.writeNow();
+    await w.laptop.cp.takeTerm();
     const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
     await meet(w.laptop, w.phone);
     expect(await w.phone.id.pin()).toBe(genesis);

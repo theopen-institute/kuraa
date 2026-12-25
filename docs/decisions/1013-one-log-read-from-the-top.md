@@ -6,7 +6,7 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 # 1013 · One log, read from the top
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1020](1020-the-log-begun-again-in-place.md).
+> Changed by [1020](1020-the-log-begun-again-in-place.md) and [1021](1021-the-writer-is-the-device-its-owner-says.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-22) and built; nine reviews between 22 and 24 December found faults, each
@@ -58,14 +58,16 @@ so a later version may say another kind, or none, with no change of protocol.
   stands at the end of the checkpoint before it, not cut as the log stands with the checkpoint's own places.
 - So no one is made the writer over one whose term stands. A writer that is merely away is waited for: changes
   count meanwhile, and are only not fixed in their place. A writer that is lost is signed out by its owner
-  (Settings › You), and another device of theirs goes on by itself. (For a day there was *Confirm them on this
+  (Settings › You), and another device of theirs goes on by itself (since
+  [1021](1021-the-writer-is-the-device-its-owner-says.md): by itself only where it is the one they have left; else
+  the one they choose). (For a day there was *Confirm them on this
   device*, which made another device the writer on request: pressed on a device that was offline, it put out what
   the first writer had settled meanwhile. Taken out 24 December.)
 - Once a writer's own key is placed as cut, nothing it writes after counts.
 - **The writer ends its own term** by a checkpoint that places nothing: the owner moves the writing off a device
   seldom open (People: *Confirm changes on another device…*), and it is said as a workspace is taken off the
   writer's computer. Any device of the owner's is appointed next: another by itself, at its next change; the one
-  that ended only where asked (*Confirm changes on this device*). The owner (24 December): the button stays,
+  that ended only where asked (*Confirm changes on this device*); since 1021, each only where asked. The owner (24 December): the button stays,
   beside Invite under People, on the writer's device where its owner has another.
 
 **Several branches.** Read: the one with the most writers appointed, then the longest, then the least ID. The same

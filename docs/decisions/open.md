@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-329 not decided and 495 left for later, in 390 records.
+330 not decided and 495 left for later, in 391 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
-- [Identity, keys and permissions](#identity-keys-and-permissions): 114
+- [Identity, keys and permissions](#identity-keys-and-permissions): 115
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60
@@ -2249,6 +2249,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The limits on the records of who people are (peopleQuota.ts), looked at as the shares were: which are met by use over years.
 - A device's own changes not kept, made again by itself: where they still may be.
+
+### [1021](1021-the-writer-is-the-device-its-owner-says.md) The writer is the device its owner says
+
+*Not decided* ([Not decided](1021-the-writer-is-the-device-its-owner-says.md#not-decided)):
+
+- Whether a server of the owner's may be chosen as the writer (1013's open item, as before).
 
 ## Hosts, hubs and servers
 

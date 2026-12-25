@@ -40,7 +40,7 @@
   yet saved are saved on the old branch), also where the branch was switched while the app was closed.
 - A change to who is in, or to who may do what, counts as soon as it arrives, but is settled only once the
   owner's device that keeps the order has placed it in a checkpoint: until then, a change made elsewhere at the same time
-  may still come before it. While that device is away, nothing settles (the changes count all the same); if it is lost, its owner signs it out in Settings › You and another of their devices takes over; to move it off a device seldom open, the owner chooses **Confirm changes on another device…** under People on that device
+  may still come before it. While that device is away, nothing settles (the changes count all the same); if it is lost, its owner signs it out in Settings › You and another of their devices takes over (where they have several left, the one they choose under People); to move it off a device seldom open, the owner chooses **Confirm changes on another device…** under People on that device
   ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md); [The policy](Policy.md)). A workspace
   whose owner's device has not opened it since it was updated has no checkpoint yet: there, as before, a
   change made on a device long offline can still undo one made long ago.

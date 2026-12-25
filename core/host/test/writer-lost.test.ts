@@ -193,7 +193,8 @@ describe('two devices of the owner’s, each writing before they meet', () => {
     await meet(laptop, phone);
     const lw = writerOf(laptop, laptopKey), pw = writerOf(phone, phoneKey);
     expect((await lw.writeNow())?.appoints?.n).toBe(1);
-    expect((await pw.writeNow())?.appoints?.n).toBe(1);
+    // Said to on each, apart: neither takes it up by itself but the one that made the genesis.
+    expect((await pw.writeNow(true))?.appoints?.n).toBe(1);
     await meet(laptop, phone);
     const [ls, ps] = [await lw.settling(), await pw.settling()];
     expect([ls.writer, ps.writer].sort()).toEqual(['elsewhere', 'here']);
@@ -241,7 +242,7 @@ describe('a late device, further', () => {
     const lw2 = writerOf(late, lateKey);
     expect((await late.id.settled()).waitingFor).toBeNull();
     await revokeBy(late, ada, laptopKey, { lost: true });
-    expect(await lw2.writeNow()).not.toBeNull();
+    expect(await lw2.writeNow(true)).not.toBeNull();
     expect((await lw2.settling()).writer).toBe('here');
   });
   it('the late device reads the same people in as the others', async () => {

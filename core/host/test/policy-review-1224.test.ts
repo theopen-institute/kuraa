@@ -161,7 +161,7 @@ describe('the writer’s key dropped by the policy, not revoked by its identity'
 describe('the writing moved off a device by its owner', () => {
   // The writer was whichever of the owner's devices opened first after the update, a phone perhaps, and the only way
   // on from it was to sign it out.
-  it('the writer ends its term; another of the owner’s goes on at its next change, and the first only where asked', async () => {
+  it('the writer ends its term; another of the owner’s goes on where its person says so, and the first likewise', async () => {
     const ada = someone('Ada'), bo = someone('Bo'), cy = someone('Cy');
     const phone = await found(ada);
     await phone.cp.writeNow();
@@ -177,7 +177,10 @@ describe('the writing moved off a device by its owner', () => {
     await grant(phone, bo, 'member');
     expect(await phone.cp.writeNow()).toBeNull();
     await meet(phone, laptop);
-    expect(await laptop.cp.writeNow()).toMatchObject({ appoints: { n: 2 } });
+    // Nor the laptop: it is the writer once its person says so there.
+    expect(await laptop.cp.writeNow()).toBeNull();
+    expect(await laptop.cp.settling()).toMatchObject({ writer: 'none', canTake: true });
+    expect(await laptop.cp.writeNow(true)).toMatchObject({ appoints: { n: 2 } });
     await meet(phone, laptop);
     expect(await laptop.cp.settling()).toMatchObject({ writer: 'here', unmovedSince: null });
     expect(await phone.cp.settling()).toMatchObject({ writer: 'elsewhere', ownersOther: true });

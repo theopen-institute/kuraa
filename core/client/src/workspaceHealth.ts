@@ -69,7 +69,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   if (p && !p.removed) {
     // Not settled for long (0903): the owner's devices have not seen the changes, or one of them placed a change not here yet.
     const s = p.settling;
-    if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : s.notBegun ? S.health.unsettledNotBegun : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
+    if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : s.canTake ? S.health.unsettledChoose : s.notBegun ? S.health.unsettledNotBegun : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
     // The owner's device says another state than this one works out from the same records (1013): said at once, as waiting mends nothing.
     // Two branches of checkpoints with as many writers that end with two owners (1013): the people's to settle.
     if (s?.dispute) out.push({ level: 'failing', text: S.health.dispute, where: 'people' });

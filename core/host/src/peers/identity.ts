@@ -1090,6 +1090,12 @@ export class Identity {
     return { ...(said ? { begun: { at: last.left!, mine: last.mine! } } : {}), ...(differs ? { differs: true as const } : missed ? { missed: true as const } : {}) };
   }
 
+  /** The signing key the pinned genesis was made with: its device goes on as the writer under it (checkpointing.ts). */
+  async begunBy(): Promise<string | null> {
+    const pin = await this.pin();
+    return (pin && (await this.records()).find((r) => r.kind === 'policy' && r.subject === pin)?.signer) || null;
+  }
+
   /** Whether the log has grown to where its writer tidies it (1020, TIDIED_AT; checkpointing.ts). */
   async grown(at = TIDIED_AT): Promise<boolean> {
     const ws = await this.workspace();

@@ -150,12 +150,13 @@ names the signing key it is said with and carries that key's signature
   revoked, dropped or left behind by a recovery (the checkpoint that appoints the next places that cut; after it
   nothing the old writer's key writes counts), or the writer's own word that its term is over. No device is made the writer over one whose term stands: done on a device that
   was offline, that would put out what the first writer had settled meanwhile. So **a writer that is away is waited for**, the changes counting all the same from the part not placed;
-  **a writer that is lost is signed out by its owner (Settings › You), and another device of theirs takes over by
-  itself**, also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
+  **a writer that is lost is signed out by its owner (Settings › You), and another device of theirs takes over**
+  (by itself where it is the one device they have left in the workspace, else the one they choose: People,
+  **Confirm changes on this device**; [1021](../decisions/1021-the-writer-is-the-device-its-owner-says.md)), also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
   of the owner's, when changes have waited an hour for another of their devices, and what to do if it is lost.
   **The owner moves the writing** off a device seldom open, on that device (People, **Confirm changes on another
-  device…**): it ends its term, and another of theirs goes on at its next change; the first takes it up again only
-  where asked (**Confirm changes on this device**). A workspace taken off the writer's computer says the same.
+  device…**): it ends its term, and the owner chooses **Confirm changes on this device** on another of theirs, or on
+  the first again. A workspace taken off the writer's computer says the same.
 - **Which branch is read, of several.** The one with the most writers appointed, then the longest, then the one
   whose first differing checkpoint has the least ID: one rule, of all the branches held at once, the same
   whatever order the records came in. A recovery, a handover and a lost writer signed out are each the next

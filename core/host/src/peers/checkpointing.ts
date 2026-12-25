@@ -53,8 +53,14 @@ export interface Settling {
   ownersOther: boolean;
   /** The writer is this device, and its owner has another device here that could be: the writing can be moved (endTerm). */
   canMove?: boolean;
-  /** This device ended its own term, and none has gone on since: it takes one again where asked (takeTerm). */
+  /** This device ended its own term, and none has gone on since (hub.ts: not removed while no device can hear so). */
   stoodDown?: boolean;
+  /**
+   * This device is the owner's, not the writer, and there is no writer to wait for (none yet, its term ended, its key
+   * cut): it becomes the writer where its person says so (takeTerm), and by itself only where it is the one device of
+   * the owner's in the workspace.
+   */
+  canTake?: boolean;
   /**
    * The log's last beginning (1020), where there is something to say of it (Identity.begunSaid): changes made on
    * this device were not kept. `missed`: this device cannot
@@ -79,12 +85,6 @@ export interface CheckpointingContext {
   log: (message: string) => void;
   /** How many operations the log holds when this device, its writer, tidies it (1020); TIDIED_AT where not said (a test says fewer). */
   tidiedAt?: number;
-  /**
-   * Whether this device has compared records with another since it started, or has none to compare with (the full
-   * audit, 1): until then it takes no term and begins nothing by itself, as it cannot tell that no other device of
-   * its owner's has. Not said (a test): it has.
-   */
-  met?: () => boolean | Promise<boolean>;
 }
 
 export class Checkpointing {
@@ -102,7 +102,7 @@ export class Checkpointing {
     const here = !!key && read.writer === key && !read.open;
     const ownersOther = !here && !!key && (await this.ownersDevice(read, key));
     const canMove = here && (await this.another(read, key!));
-    return { ...settling, writer: here ? 'here' : read.writer && !read.open ? 'elsewhere' : 'none', ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(await this.ctx.identity.begunSaid()) };
+    return { ...settling, writer: here ? 'here' : read.writer && !read.open ? 'elsewhere' : 'none', ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(ownersOther && (!!read.writer || !read.waitingFor) && (await this.vacant(read)) ? { canTake: true } : {}), ...(await this.ctx.identity.begunSaid()) };
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */
@@ -136,7 +136,7 @@ export class Checkpointing {
   /**
    * The writer ends its own term (1013, the review of 24 December: the writer was whichever of the owner's devices
    * opened first, a phone perhaps, and could not be moved): everything that waits placed, then a checkpoint that
-   * places nothing. Another device of the owner's goes on at its next change. Whether it was said.
+   * places nothing. Another device of the owner's goes on once its person says so there (takeTerm). Whether it was said.
    */
   endTerm(): Promise<boolean> {
     const next = this.writing.then(async () => {
@@ -174,7 +174,7 @@ export class Checkpointing {
     return next;
   }
 
-  /** This device made the writer where asked: one that ended its own term, with no other gone on since. Whether it is the writer now. */
+  /** This device made the writer, as its person says (Confirm changes on this device), where there is none to wait for. Whether it is the writer now. */
   async takeTerm(): Promise<boolean> {
     await this.writeNow(true);
     return (await this.settling()).writer === 'here';
@@ -192,8 +192,7 @@ export class Checkpointing {
     // With nothing left that may be placed: what waits for a record no one holds (a maker with no claim held, a parent
     // never sent) may never be, and would stop every tidying (the full audit, 3). A log from before only once every
     // device in has been met since (Identity.metAll): what one still on the version before made is placed first.
-    const met = !this.ctx.met || (await this.ctx.met());
-    if (met && read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.settles && ((await this.ctx.identity.grown(this.ctx.tidiedAt)) || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll())))) {
+    if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.settles && ((await this.ctx.identity.grown(this.ctx.tidiedAt)) || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll())))) {
       await this.ctx.identity.beginInPlace(await this.ctx.signing());
       await this.ctx.told();
       return null;
@@ -214,15 +213,17 @@ export class Checkpointing {
         }
       }
     }
-    // The writer writes on. Another device of the owner's writes only to become it, with no writer to wait for. With
-    // none read yet and a record waited for, not: its first checkpoint's records are on their way (a device that has
-    // just joined). With one whose key is cut, also past a checkpoint of its that waits for a record that never comes.
+    // The writer writes on. Another device of the owner's becomes it only where its person says so (`asked`: Confirm
+    // changes on this device, or a handover made here), with no writer to wait for; by itself only where it is the
+    // one device of the owner's in the workspace, so that an owner with one device never chooses. Which of several
+    // So too the device that made the genesis, with no chain under it yet: the one that founded the workspace, or
+    // began its log again as its writer (1020), goes on. Which of several
+    // confirms the changes is the owner's to say (the owner, 24 December): two that each took it up by themselves,
+    // apart, began two chains, and every rule for who goes first found another case. With none read yet and a record
+    // waited for, not: its first checkpoint's records are on their way (a device that has just joined). With one
+    // whose key is cut, also past a checkpoint of its that waits for a record that never comes.
     const writer = read.writer === key && !read.open;
-    // One that ended its own term takes none by itself: it would be the writer again at its next change.
-    const stoodDown = await this.stoodDown(read, key);
-    // Nor by itself before it has compared records with another device since it started (the full audit, 1): two of
-    // the owner's, each updated apart, each began a chain of its own, and a beginning then left one behind.
-    const takes = !writer && (!!read.writer || !read.waitingFor) && (asked || (!stoodDown && met)) && (await this.vacant(read)) && (await this.ownersDevice(read, key));
+    const takes = !writer && (!!read.writer || !read.waitingFor) && (await this.vacant(read)) && (await this.ownersDevice(read, key)) && (asked || (!read.chain.length && (await this.ctx.identity.begunBy()) === key) || !(await this.another(read, key)));
     if (!takes && (!writer || read.waitingFor)) return null;
     if (!read.tail.length && !(takes && asked)) return null;
     const next = nextCheckpoint(read, takes ? key : undefined);
@@ -265,8 +266,6 @@ export class Checkpointing {
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     if (!key || !this.ctx.mayWrite() || read.waitingFor) return false;
     if (read.writer === key && !read.open) return true;
-    // Not one that ended its own term: it writes nothing until asked to go on (takeTerm), so nothing would be placed.
-    if (await this.stoodDown(read, key)) return false;
     return (await this.vacant(read)) && (await this.ownersDevice(read, key));
   }
 
@@ -310,7 +309,16 @@ export class Checkpointing {
 
   /** Whether the owner has another device in the workspace than this one, by its signing key: one that could be the writer. */
   private async another(read: SettledRecords, key: string): Promise<boolean> {
-    return !!read.owner && (await this.ctx.identity.hasDeviceIn(read.owner, key));
+    const id = this.ctx.identity;
+    const owner = read.chain.length ? read.owner : (await id.policy()).owner;
+    if (!owner) return false;
+    // By a key that is the owner's now, as `vacant` asks of the writer's: one revoked, left behind or dropped, placed or not yet, is no device to choose.
+    const [{ keys }, { in: inside, out }, cut] = [await id.keysOf(owner), await id.devices(), (await id.policy()).out.keys];
+    for (const k of keys) {
+      if (k.key === key || !k.stated || cut.has(k.key) || !k.devices.some((d) => inside.has(d.key) && !out.has(d.key))) continue;
+      if ((await id.personOf(k.key))?.key === owner) return true;
+    }
+    return false;
   }
 
   /**

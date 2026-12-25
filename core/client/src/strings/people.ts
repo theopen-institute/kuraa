@@ -141,10 +141,12 @@ export const peopleStrings = {
     unsettledNotBegun: 'Changes to who is in this workspace are waiting for the owner to open it with this version of Kuraa.',
     unsettledAwaiting: (since: string) => `Since ${since}, a change to who is in this workspace has not arrived here.`,
     /** 1013: on a device of the owner's that is not the one confirming them. */
-    unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for another of your devices. If it is lost, sign it out in Settings › You, and this device takes over.`,
+    unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for another of your devices. If it is lost, sign it out in Settings › You, then choose Confirm changes on this device.`,
+    /** The owner's device, where none of theirs confirms the changes: the owner says which does. */
+    unsettledChoose: 'Changes to who is in this workspace are waiting for you to choose which of your devices confirms them: Confirm changes on this device, here or on another.',
     /** 1013: on the owner's device that confirms them, where they have another: moved off it; and taken up again on one that stopped. */
     orderElsewhere: 'Confirm changes on another device…',
-    orderElsewhereAsk: 'This device confirms changes to who is in this workspace, for everyone. Another of your devices takes over the next time Kuraa is open on it; until then, changes wait.',
+    orderElsewhereAsk: 'This device confirms changes to who is in this workspace, for everyone. Changes then wait until you choose Confirm changes on this device on another of your devices.',
     orderElsewhereButton: 'Stop on this device',
     orderHere: 'Confirm changes on this device',
     /** 1020: the owner tidies the record of changes by hand, on their device that confirms the changes. */

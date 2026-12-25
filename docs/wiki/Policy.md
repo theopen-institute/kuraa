@@ -342,19 +342,21 @@ as the workspace opens, by the rule it followed it by; a device pinned to an old
 it as its owner alone, and judges what followed it by today's rules.
 
 **The log begun again in place** ([1020](../decisions/1020-the-log-begun-again-in-place.md)). The owner's device
-that confirms the changes (the writer) can make a new genesis that carries the policy's state in full and says which
-genesis it goes on from. Every device goes on under it by itself: it pins it and lets go of the operations,
-checkpoints and invitation links of before, keeping each beginning's genesis, so that a device away across several walks forward through them; no one joins again. A device that still holds the log it goes on from works the
-state out itself first, and follows only where it is the state said (Health says where it is not); one that cannot
-check takes the writer's word, as a device joining takes its link's, but for who reads a sealed space: it makes no key of
-one for a reader it did not know, until a reader it knew says who reads it, or its own person agrees there. No device follows a beginning less sealed than the policy it holds. A rewind gives no one a sealed space's key by itself: whom it names again as a reader is proposed, a reader's to agree to, as the genesis itself says and every device checks. Two uses: the writer **tidies** the log by itself
-once it holds 5,000 operations, with nothing left to place, and nothing changes for anyone; and the owner **goes back
-to an earlier point** by hand (People › *Go back to an earlier point…*), from the state after an earlier
-confirmation, or where an earlier log began, so that what was made after counts for nothing, of the whole policy and not who is in alone (where it puts a device out, the workspace's secret is made anew): the answer to a flood,
-a fraud, or what a fault of the app wrote. A change the writer had not counted yet is not kept across either, and its
-maker's device says so. Because of it no one's share of the log is counted: there is no limit on how many
-operations a person makes. A device that holds 20,000 under one genesis takes only the owner's and the admins'
-after, and what a checkpoint places, so whoever floods it can be taken out and the log begun again.
+that confirms the changes (the writer) can make a new genesis that carries the policy's state in full, as it stands
+with everything confirmed, and says which genesis it goes on from. Every device goes on under it by itself: it pins
+it and lets go of the operations, checkpoints and invitation links of before, keeping each beginning's genesis, so
+that a device away across several walks forward through them; no one joins again. The log let go of is kept beside
+on each device, as signed, in `logs-before/` in the workspace's state there: for the record, read by nothing. A
+device that holds the log to its end works the state out itself first, and follows only where it is the state said
+(Health says where it is not); none follows a beginning less sealed than the policy it holds. At a beginning a
+device makes no key of a sealed space for anyone who did not read it by what the device held just before, until a
+reader says who reads it, or its own person agrees there. The writer does this by itself once the log holds 5,000
+operations, and the owner by hand (People › *Tidy the record of changes…*) after taking out whoever flooded it;
+nothing changes for anyone, but that invitation links not used yet stop working. There is no going back to an
+earlier state: what is to be undone is undone by a change. Because of it no one's share of the log is counted:
+there is no limit on how many operations a person makes. A device that holds 20,000 under one genesis takes only
+the owner's and the admins' after, and what a checkpoint places, so whoever floods it can be taken out and the log
+begun again.
 
 The version of the protocol devices speak to each other, which each says in its hello, is another thing.
 

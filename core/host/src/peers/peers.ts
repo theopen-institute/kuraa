@@ -17,7 +17,7 @@ import type { WakeAddress } from './wake.js';
 // the host's own (its formats, session server, HTTP server, hub) with it.
 import type { SyncHost } from './sync-host.js';
 import { onlyHere } from './onlyHere.js';
-import type { HistoryWait, RewindPoints } from '@kuraa-writer/core-routes';
+import type { HistoryWait } from '@kuraa-writer/core-routes';
 import { PROTOCOL, refsSeqNow, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
 import { PEER_SPACES } from './transfer.js';
@@ -805,13 +805,9 @@ export class Peers {
     return this.node.orderHere(here);
   }
 
-  /** Where the workspace can be taken back to (1020), whether on this device (it confirms the changes, or may), and taking it back there (node.ts). */
-  rewindPoints(): Promise<RewindPoints> {
-    return this.node.rewindPoints();
-  }
-
-  rewind(from: number | string, under: string): Promise<string> {
-    return this.node.rewind(from, under);
+  /** The log begun again by hand (1020; node.ts). */
+  beginAgain(): Promise<string> {
+    return this.node.beginAgain();
   }
 
   /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */

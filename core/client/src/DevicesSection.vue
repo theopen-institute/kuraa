@@ -26,7 +26,6 @@ import FormerServers from './FormerServers.vue';
 import HandBackOwner from './HandBackOwner.vue';
 import HelpTip from './HelpTip.vue';
 import MemberRow from './MemberRow.vue';
-import RewindDialog from './RewindDialog.vue';
 import { deviceState, deviceSync, isAdmin, label, onServer, managesServers, members, networkSaid, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
 
 const props = defineProps<{
@@ -50,7 +49,6 @@ const { busy, error, act } = useAction(load);
 /** Add a server… open (0507): your servers, and an invite link for any other. */
 const addingServer = ref(false);
 /** Go back to an earlier point… (1020) is open. */
-const rewinding = ref(false);
 /** Your servers handed the workspace there, said to be joining until they are in it. */
 const handed = ref<YourServer[]>([]);
 const joining = (i: Info) => handed.value.filter((s) => !i.people?.servers?.some((x) => x.key === s.key));
@@ -108,10 +106,9 @@ const unsettled = (i: Info) => {
 async function orderElsewhere() {
   if (await askConfirm(S.devices.orderElsewhereAsk, S.devices.orderElsewhereButton)) await act(() => props.api.orderHere(false));
 }
-/** Gone back to an earlier point (1020): People read again. */
-async function rewound() {
-  rewinding.value = false;
-  await act(async () => undefined);
+/** The record of changes tidied by hand (1020): asked first, as invitation links not used yet stop working. */
+async function beginAgain() {
+  if (await askConfirm(S.devices.tidyAsk, S.devices.tidyButton)) await act(() => props.api.beginAgain());
 }
 /** What People proposes (0702, H5): yours to do, asked first. */
 async function acceptProposals(p: { spaces: number; places: number }) {
@@ -232,8 +229,8 @@ const noContact = (i: Info) =>
       <!-- The owner's device that confirms the changes to who is in (1013), where they have another: moved off it; taken up again where it stopped. -->
       <button v-if="info.settling?.canMove" type="button" :disabled="busy" data-testid="order-elsewhere" @click="orderElsewhere">{{ S.devices.orderElsewhere }}</button>
       <button v-if="info.settling?.stoodDown" type="button" :disabled="busy" data-testid="order-here" @click="act(() => api.orderHere(true))">{{ S.devices.orderHere }}</button>
-      <!-- The owner takes who is in back to an earlier point (1020): on their device that confirms the changes (the dialog says where it is another). -->
-      <button v-if="info.settling?.writer === 'here' || info.settling?.ownersOther" type="button" :disabled="busy" data-testid="rewind-open" @click="rewinding = true">{{ S.devices.goBack }}</button>
+      <!-- The owner tidies the record of changes by hand (1020): on their device that confirms the changes. -->
+      <button v-if="info.settling?.writer === 'here'" type="button" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.tidy }}</button>
     </div>
 
     <FormerServers v-if="!hasServers(info) && info.people?.formerServers?.length && managesServers(info)" :formers="info.people.formerServers" :busy="busy" @block="blockFormer" />
@@ -288,7 +285,6 @@ const noContact = (i: Info) =>
     @handed="handOver"
     @close="addingServer = false"
   />
-  <RewindDialog v-if="rewinding" :api="api" @close="rewinding = false" @done="rewound" />
   <!-- Outside the sections, which go while syncing starts again after a claim: the dialog stays to say it is made. -->
   <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspaceName ?? ''" @cancel="claiming = false" @claimed="claimed" />
 </template>

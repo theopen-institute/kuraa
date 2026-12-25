@@ -883,7 +883,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1011](1011-three-weaknesses-in-the-policys-reading.md) | Three weaknesses in the policy's reading | done |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md) |
-| [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted | in progress |
+| [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress |
 
 ## Hosts, hubs and servers
 
@@ -1256,4 +1256,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md) |
 | [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress |
-| [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted | in progress |
+| [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress |

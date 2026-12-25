@@ -56,11 +56,11 @@ export interface Settling {
   /** This device ended its own term, and none has gone on since: it takes one again where asked (takeTerm). */
   stoodDown?: boolean;
   /**
-   * The log's last beginning (1020), where there is something to say of it (Identity.begunSaid): the owner took the
-   * workspace back to an earlier point, or changes made on this device were not kept. `missed`: this device cannot
+   * The log's last beginning (1020), where there is something to say of it (Identity.begunSaid): changes made on
+   * this device were not kept. `missed`: this device cannot
    * follow a beginning it holds, and joins again by a link.
    */
-  begun?: { at: number; rewound?: true; mine?: number };
+  begun?: { at: number; mine: number };
   missed?: true;
   /** The owner's device began the log again from a state this device works out otherwise, and this device does not follow (1020). */
   differs?: true;
@@ -148,18 +148,15 @@ export class Checkpointing {
   }
 
   /**
-   * The workspace taken back to an earlier point (1020, rewound), as its owner asks on this device, the writer: the
-   * log begun again from the state it had there (Identity.beginInPlace). `under`, the genesis the points were listed
-   * under: after another beginning meanwhile they are no longer the same, and nothing is done. With no writer (none
-   * since the log last began, or its term over), this device takes up the writing first. The new genesis.
+   * The log begun again by hand (1020), as the workspace's owner asks on this device, the writer: all it holds placed
+   * first, then begun again from the state as it stands (Identity.beginInPlace), which refuses where something is
+   * still not placed. The new genesis.
    */
-  rewind(from: number | string, under: string): Promise<string> {
+  beginAgain(): Promise<string> {
     const next = this.writing.then(async () => {
       if (this.closed || !this.ctx.mayWrite()) throw new Error('This device could not do that now. Try again once it has finished syncing.');
-      if ((await this.ctx.identity.pin()) !== under) throw new Error('The workspace has changed since this list was made. Open it again.');
-      const read = await this.ctx.identity.settled();
-      if (read.writer !== (await this.ctx.identity.signingKeyOf(this.ctx.self())) || read.open) await this.writeNext(true);
-      const genesis = await this.ctx.identity.beginInPlace(await this.ctx.signing(), from);
+      await this.writeNext(true);
+      const genesis = await this.ctx.identity.beginInPlace(await this.ctx.signing());
       await this.ctx.told();
       return genesis;
     });

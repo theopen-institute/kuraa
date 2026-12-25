@@ -333,10 +333,9 @@ export const settingsStrings = {
     dispute: 'This workspace has two histories that disagree about who owns it. Every device follows the same one. If it is the wrong one, the owner can claim the workspace again.',
     /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
     disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
-    tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. The owner can take out whoever sent them, or go back to an earlier point in People.',
-    /** 1020: the owner took who is in back to an earlier point; changes made on this device were not kept; this device cannot follow. */
-    rewound: message('On {when}, the owner took who is in this workspace back to an earlier point. Changes made after that point no longer count.', 'when'),
-    notKept: message('{n, plural, one {# change} other {# changes}} you made to who is in this workspace on this device did not reach the owner’s device in time and {n, plural, one {was} other {were}} not kept. Make {n, plural, one {it} other {them}} again.', 'n'),
+    tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. The owner can take out whoever sent them, then tidy the record of changes in People.',
+    /** 1020: changes made on this device were not kept as the record was tidied; this device cannot follow. */
+    notKept: message('{n, plural, one {# change} other {# changes}} you made to who is in this workspace on this device may not have been kept. Check People, and make {n, plural, one {it} other {them}} again if {n, plural, one {it is} other {they are}} missing.', 'n'),
     beginningDiffers: 'The owner’s device has restated who is in this workspace, and it does not match what this device has on record. This device has not accepted it. Update Kuraa on both; if it stays, check with the owner.',
     missed: 'This device was away while this workspace changed and can no longer follow who is in it. Ask someone in it for a new invitation link.',
     proposed: 'Something in People is waiting for your decision.',

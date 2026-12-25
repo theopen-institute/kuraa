@@ -3,9 +3,9 @@ status: in progress
 area: people
 changes: [0136, 0702, 0753, 0915, 0941, 1013]
 ---
-# 1020 · The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted
+# 1020 · The log begun again in place: tidied by the owner's device, and no one's share of it counted
 
-**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. All six steps built (the host's side tried between devices in tests, the dialog opened in a browser test; nothing on real devices).**
+**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. Built: the log begun again from where it stands (by the writer by itself once it has grown, and by the owner by hand), no one's share counted. The rewind to an earlier point was built and then removed the same day, at the owner's word (*The rewind removed*, below): what this record says of `rewound`, of points to go back to and of the Go back dialog is no longer so. Tried between devices in tests, the button in a browser test; nothing on real devices.**
 The owner: *"I really don't like these arbitrary caps. Isn't there a better way to do this, to distinguish between
 valid and spammy policy statements?"*; of claiming the workspace again as the answer to a log spoiled: *"is there any
 possibility of rewinding the log rather than refounding the workspace? I'm concerned about buggy code, as we've seen
@@ -152,10 +152,37 @@ every space.
 
 A device away across a change of writer and a beginning joins again by a link, as said under *The state checked*.
 
+### The rewind removed (the owner, 24 December)
+
+Five audits in a day each found a way a state from earlier in the log gave something back that the rules do not
+give: a sealed space's readers, a workspace unsealed, a secret kept, a reader's change not yet placed. The owner:
+*"Can the rewind be made simpler? I'm just looking for a less dramatic version of refounding"*, then *"remove the
+rewind and use begin again"*.
+
+- **The log begins again only from where it stands**, with all its writer holds placed (`beginInPlace` refuses
+  otherwise; `Checkpointing.beginAgain` places first). What is to be undone is undone by a change, as 1013 has it;
+  a policy that no change can mend is mended by a fixed app, or the workspace is claimed again.
+- **By hand too**: People › *Tidy the record of changes…*, the owner's, on their device that confirms the
+  changes, asked first (`POST /api/peers/begin-again`): after taking out whoever flooded the workspace.
+- **The check is one rule**: the state said is the state at the end of the chain held (`checked`). A state that
+  stood earlier in it is followed by none; a device that does not hold the end cannot check, as before.
+- **A sealed space's readers at every beginning**: each device, checked or not, makes no key for whoever reads a
+  space by the new log and did not by all it held just before, placed or not (`holdReaders`), until a reader says
+  so (*A sealed space's readers*): a reader's change the writer left unplaced (a changed app; the honest one
+  places all first) gives no one a key on the devices that held it.
+- **The log let go of is kept beside** on each device, as signed, one file for each beginning
+  (`logs-before/<genesis>.json` in the workspace's state there): for the record, read by nothing. Whole on the
+  writer's device; what it held, on another.
+- **Gone**: `rewound`, `ended`, the states kept with each beginning, the points and the dialog, the secret made
+  anew by a rewind, the narrowing of a rewound state's spaces, Health's line for a rewind. Health's line for
+  changes of a device's own now says they may not have been kept: a device that had not received the checkpoint
+  that placed them cannot tell.
+- Kept from the audits: `at` always said; each beginning's genesis kept, so a device away walks forward; none less
+  sealed followed; a device behind and a sealed space's readers.
+
 ### Settled by the owner after it was built (24 December)
 
-*Go back to an earlier point…* stays in People's actions, beside *Confirm changes on another device…* (Health's
-lines lead there). `TIDIED_AT` and `HELD_MOST` stand at 5,000 and 20,000: neither is a rule on what anyone may do.
+`TIDIED_AT` and `HELD_MOST` stand at 5,000 and 20,000: neither is a rule on what anyone may do.
 
 ## Steps
 
@@ -212,8 +239,8 @@ lines lead there). `TIDIED_AT` and `HELD_MOST` stand at 5,000 and 20,000: neithe
 
 ## Not decided
 
-- A rewind to a beginning kept from before `who` was said (a workspace's first genesis) places the entries of who is
-  who again in the tail's order: of two claims on one key, another could stand first than did (0939).
+- Whether every workspace's log is begun again once as its owner's device first runs protocol 34, so that the
+  forms of before (0915's and 1013's transitions) can be dropped two versions later.
 
 ## Later
 

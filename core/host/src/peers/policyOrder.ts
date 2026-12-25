@@ -137,28 +137,6 @@ export function stateBegun(records: readonly MemberRecord[], workspace: string, 
   return { ...state, ...(who.length ? { who } : {}) };
 }
 
-/**
- * A state the workspace is taken back to (1020, rewound), each sealed space of it read by no one its readers had not
- * agreed to as the log ended (`end`): its `agreed` the entries both hold. A rewind takes the whole policy back, but
- * gives no one a space's key by itself: whom it names again is proposed, a reader's to agree to (0073, step 2b),
- * on every device alike, one signed in after too. A space the end has not, and a workspace not sealed, as they were.
- */
-export function narrowedTo(point: GenesisState, end: GenesisState): GenesisState {
-  if (point.sealed !== true) return point;
-  const ended = new Map(end.spaces);
-  return {
-    ...point,
-    spaces: point.spaces.map(([id, x]) => {
-      const now = ended.get(id);
-      if (!now) return [id, x];
-      const { agreed: was, ...rest } = x;
-      const still = now.agreed ?? now.audience;
-      const agreed = (was ?? x.audience).filter((e) => still.includes(e));
-      return [id, { ...rest, ...(agreed.join() !== x.audience.join() ? { agreed } : {}) }];
-    }),
-  };
-}
-
 /** The policy as the log read makes it (log.ts, policyByLog). */
 export const policyRead = (read: Pick<SettledRecords, 'order'>, workspace: string, pin: string | null): Policy => policyByLog(read.order, workspace, pin);
 

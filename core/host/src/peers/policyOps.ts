@@ -182,21 +182,13 @@ export interface GenesisState {
    * of several claims on one key the first in the log stands (0939).
    */
   who?: string[];
-  /** It goes on from an earlier point of the log of before, not its end (1020, rewound): what was made after counts for nothing, and devices say so. */
-  rewound?: true;
   /**
    * Where in the log of before its state stood so (1020): the checkpoint after which, or the genesis whose own state it
-   * is (the one it goes on from, or an earlier beginning). A device that holds that works the state out itself, and
+   * is (the one it goes on from, with no checkpoint yet): the end of the chain its maker held. A device that holds that works the state out itself, and
    * follows only where it is the state said (Identity.checked): the writer's word orders the log, and is taken for
    * the policy only by a device that cannot check.
    */
   at?: string;
-  /**
-   * Rewound, the last checkpoint of the chain left behind (the genesis gone on from, with none): each sealed space is
-   * read by those its readers had agreed to as the log stood there and no more (narrowedTo), which a device holding
-   * the chain to there works out too. Said where `rewound` is, and only there.
-   */
-  ended?: string;
 }
 
 /**
@@ -238,9 +230,7 @@ export function stateText(s: GenesisState): string {
     ...(s.handed ? { handed: s.handed } : {}),
     ...(s.wasServer?.length ? { wasServer: s.wasServer } : {}),
     ...(s.who?.length ? { who: s.who } : {}),
-    ...(s.rewound ? { rewound: true } : {}),
     ...(s.at ? { at: s.at } : {}),
-    ...(s.ended ? { ended: s.ended } : {}),
   });
 }
 
@@ -450,11 +440,8 @@ const genesisState = z.object({
   handed: z.int().positive().optional(),
   wasServer: sortedUnique(hexKey).optional(),
   who: z.array(z.string().regex(/^[ces]:[0-9a-f:]{64,400}$/)).max(100_000).refine((list) => new Set(list).size === list.length).optional(),
-  rewound: z.literal(true).optional(),
   at: hexKey.optional(),
-  ended: hexKey.optional(),
 })
-  .refine((s) => !!s.rewound === !!s.ended)
   .refine((s) => !s.ownerReads || s.sealed === true)
   .refine((s) => !s.sealedRefs || s.sealed === true)
   // A space sealed on its own, and the setting, only where the workspace is not (0938).

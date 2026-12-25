@@ -147,17 +147,10 @@ export const peopleStrings = {
     orderElsewhereAsk: 'This device confirms changes to who is in this workspace, for everyone. Another of your devices takes over the next time Kuraa is open on it; until then, changes wait.',
     orderElsewhereButton: 'Stop on this device',
     orderHere: 'Confirm changes on this device',
-    /** 1020: the owner takes who is in, and what they may do, back to an earlier point, on their device that confirms the changes. */
-    goBack: 'Go back to an earlier point…',
-    goBackTitle: 'Go back to an earlier point',
-    goBackAbout: 'Everything about who can do what becomes as it was at the point you choose: who is in, their devices, who owns the workspace, who can change and read each folder, what is private, sealed or published. Changes made after it no longer count; make them again if they were meant. Files and their history are not changed. Invitation links not used yet stop working.',
-    goBackNotHere: 'Another of your devices confirms changes to who is in this workspace. Do this there.',
-    goBackNone: 'There is no earlier point to go back to.',
-    goBackUndone: (n: number) => (n === 1 ? '1 later change will no longer count' : `${n} later changes will no longer count`),
-    goBackOut: (names: string) => `No longer in: ${names}.`,
-    goBackIn: (names: string) => `In again: ${names}.`,
-    goBackSame: 'The same people are in.',
-    goBackButton: 'Go back',
+    /** 1020: the owner tidies the record of changes by hand, on their device that confirms the changes. */
+    tidy: 'Tidy the record of changes…',
+    tidyAsk: 'This clears the record of past changes to who is in this workspace. Who is in, and what they can do, stays exactly as it is now. Invitation links not used yet stop working. Use it after taking out someone who flooded the workspace with changes.',
+    tidyButton: 'Tidy',
     /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
     disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
     unsettledHelp: 'One of the owner’s devices puts these changes in one order for everyone. Until it does, a late change from a device that was offline could come first.',

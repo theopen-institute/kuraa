@@ -132,10 +132,10 @@ signer, so a claim's notice can name the genesis before it is made.
 A genesis may go on from another ([1020](../decisions/1020-the-log-begun-again-in-place.md): `state.after`), made by
 the chain's writer (`Identity.beginInPlace`): its state then carries all the policy is judged from (the removals and
 drops that applied, what was left open, the handovers counted, keys once a server's), the order the entries of who is
-who had been settled in (`who`), where in the log of before it stood so (`at`), whether that was an earlier point
-than its end (`rewound`), and beside the state the workspace's secret sealed to every device in. A device follows
+who had been settled in (`who`), the end of the chain of before, where it stood so (`at`), and beside the state the workspace's secret sealed to every device in. A device follows
 one signed by the writer as it reads the chain (`goOnIfBegun`; of several, the least ID), and where it holds what
-`at` names, only one whose state is the state it works out (`checked`). The door then takes nothing of before
+`at` names, only one whose state is the state it works out at its chain's end (`checked`); the log it lets go of is
+written to `logs-before/<genesis>.json` in the workspace's state on the device. The door then takes nothing of before
 (`records.ts`, `Standing.begun`). No share of the log is counted in the judging; a device holding `HELD_MOST`
 operations takes only those of keys the owner or an admin signs with, and what a checkpoint held places (`fullFor`).
 

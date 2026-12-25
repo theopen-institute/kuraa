@@ -75,10 +75,9 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     if (s?.dispute) out.push({ level: 'failing', text: S.health.dispute, where: 'people' });
     if (s?.disagrees) out.push({ level: 'failing', text: S.health.disagrees, where: 'people' });
     if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
-    // The log's last beginning (1020): taken back to an earlier point by the owner; changes of this device's not kept; one this device cannot follow.
+    // The log's last beginning (1020): changes of this device's not kept; one this device cannot follow.
     if (s?.differs) out.push({ level: 'failing', text: S.health.beginningDiffers, where: 'people' });
     if (s?.missed) out.push({ level: 'failing', text: S.health.missed, where: 'people' });
-    if (s?.begun?.rewound) out.push({ level: 'delayed', text: S.health.rewound(at(s.begun.at)), where: 'people' });
     if (s?.begun?.mine) out.push({ level: 'delayed', text: S.health.notKept(s.begun.mine), where: 'people' });
     const proposed = p.people?.proposed;
     if ((proposed && proposed.spaces + proposed.places > 0) || p.people?.people.some((x) => x.goesOn?.may)) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });

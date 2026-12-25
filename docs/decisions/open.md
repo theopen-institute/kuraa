@@ -2239,11 +2239,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A test that opens a data folder really written by 0.36 (the audit of 23 December): there is none; records made by 0.36.4's code are read (`histories-0.36.4`).
 - The limits on records as they arrive, and the chain reader's "could this key ever be an owner's", made simpler: they are each device's own, and need no change of protocol.
 
-### [1020](1020-the-log-begun-again-in-place.md) The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted
+### [1020](1020-the-log-begun-again-in-place.md) The log begun again in place: tidied by the owner's device, and no one's share of it counted
 
 *Not decided* ([Not decided](1020-the-log-begun-again-in-place.md#not-decided)):
 
-- A rewind to a beginning kept from before `who` was said (a workspace's first genesis) places the entries of who is who again in the tail's order: of two claims on one key, another could stand first than did (0939).
+- Whether every workspace's log is begun again once as its owner's device first runs protocol 34, so that the forms of before (0915's and 1013's transitions) can be dropped two versions later.
 
 *Later* ([Later](1020-the-log-begun-again-in-place.md#later)):
 

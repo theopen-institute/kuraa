@@ -1265,7 +1265,7 @@ interface SyncStateService {
 
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.page': "6.1";
+    readonly 'kuraa.page': "6.2";
     readonly 'kuraa.page.files': "1.7";
     readonly 'kuraa.page.window': "1.3";
     readonly 'kuraa.drag': "1.0";

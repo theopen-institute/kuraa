@@ -21,7 +21,9 @@ export const POINTS = Object.freeze({
   // window's ProseMirror view (`kuraa.prosemirror`); 5.0 served (SERVED), a component naming it given all of them as
   // before (src/translate/kuraa-page-5.ts). 6.1: a route's reply streamed, read chunk by chunk as it comes (`ctx.route`
   // of a route whose reply is `streamOf(…)`, 0907).
-  'kuraa.page': '6.1', // service point
+  // 6.2 (1034): no member new: a newer version of a component, come after the page started, is started in its place, so
+  // one of Kuraa's own released alone asks for it.
+  'kuraa.page': '6.2', // service point
   // The workspace's files as a page part has them (0434 §5: `ctx.files`, its tree, files opened, moved, made, file drags
   // within the page, what was dropped from the computer), apart from `kuraa.page`. Its members are marked
   // `@since kuraa.page.files 1.n`, its .0 ones too; the page gives `ctx.files` only to a part whose manifest names it.

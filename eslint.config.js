@@ -251,7 +251,7 @@ const POINTS_SYNTAX = [
 ];
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**', 'apps/notes-ios/build/**', 'apps/notes-mac/.build/**', 'apps/notes-mac/.build-jsc/**', 'apps/notes-mac/probe/.build*/**', '.dev-workspaces/**', '.claude/worktrees/**', 'docs/spikes/*/out/**', 'docs/spikes/*/mwe/**', 'core/git-native/build/work/**', 'contracts/compat/declarations/**', 'dev/tools/component-test/frozen/*/built/**', 'core/own-components/made/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**', 'apps/notes-ios/build/**', 'apps/notes-mac/.build/**', 'apps/notes-mac/.build-jsc/**', 'apps/notes-mac/probe/.build*/**', '.dev-workspaces/**', 'dev/tests/e2e-released-*/**', '.claude/worktrees/**', 'docs/spikes/*/out/**', 'docs/spikes/*/mwe/**', 'core/git-native/build/work/**', 'contracts/compat/declarations/**', 'dev/tools/component-test/frozen/*/built/**', 'core/own-components/made/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // The client's components: Vue single-file components, their scripts in TypeScript.

@@ -17,7 +17,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
 import { EDITOR_FOOTER, type FooterLine, type ShownView } from '@kuraa-writer/editor/contract';
 import { contributedTo, folderTextFrom, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Provider, type Slot } from './pointsInUse.js';
-import { activeFeatures, chosenOn, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, providesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import { activeFeatures, chosenOn, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, providesPoint, type ActiveFeature, type FeatureApp, type ShellWindow, type RunningFeature } from './features.js';
 import type { DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import type { Refusal } from './surfaces.js';
@@ -563,8 +563,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
   });
 
   // Page parts in use are started, and stopped when they go out of use or another workspace opens: their own close,
-  // then every subscription made through the context they were started with (0189).
-  const activated = new Map<string, () => void>();
+  // then every subscription made through the context they were started with (0189). Each by its record, not its id
+  // alone: a newer version of one of the app's own, from the catalogue (0944), comes after the one built in was started,
+  // and is started in its place, that one stopped first (1034); so too where the one before could not start.
+  const activated = new Map<string, { feature: RunningFeature; stop: () => void }>();
+  const failedAs = new Map<string, RunningFeature>();
   const stop = (id: string, fn: () => void) => {
     try { fn(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
   };
@@ -574,19 +577,26 @@ export function useFeatureHost(o: FeatureHostOptions) {
     for (const f of list) {
       const id = f.feature.id;
       keep.add(id);
+      const before = activated.get(id);
+      if (before && before.feature !== f.feature) {
+        activated.delete(id);
+        stop(id, before.stop);
+      }
+      if (failedAs.get(id) !== f.feature) failed.delete(id);
       if (activated.has(id) || failed.has(id)) continue;
       try {
-        activated.set(id, f.feature.start(f.ctx));
+        activated.set(id, { feature: f.feature, stop: f.feature.start(f.ctx) });
       } catch (e) {
         console.error(`[kuraa] the feature ${id} could not start`, e);
         // Its error's first line, for its page in Settings.
+        failedAs.set(id, f.feature);
         failed.set(id, (e instanceof Error ? e.message : String(e)).trim().split('\n')[0]!.trim());
       }
     }
-    for (const [id, fn] of [...activated]) {
+    for (const [id, was] of [...activated]) {
       if (keep.has(id)) continue;
       activated.delete(id);
-      stop(id, fn);
+      stop(id, was.stop);
     }
     for (const id of [...failed.keys()]) if (!keep.has(id)) failed.delete(id);
     if (failed.size || failedToStart.value.size) failedToStart.value = failed;
@@ -597,8 +607,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
     stopShowingHost();
     stopStatus();
     stopClients();
-    for (const [id, fn] of activated) stop(id, fn);
+    for (const [id, was] of activated) stop(id, was.stop);
     activated.clear();
+    failedAs.clear();
     failedToStart.value = new Map();
   }
   /**

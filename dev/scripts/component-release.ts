@@ -5,11 +5,10 @@
 // component (component-sources.ts' unpackZip).
 //
 //   pnpm component-release <id>            origin's main's version of it released (its version set in its package.json
-//                                          with the change, and merged): refused where that version is out already, or
-//                                          CI has not passed on the commit (--untested: all the same); its tag
-//                                          component/<id>@<version> pushed, which starts the workflow Component
-//                                          (.github/workflows/component.yml): it builds the component there, puts its
-//                                          zip on GitHub Pages and the next catalogue beside it, signed with the catalogue
+//                                          with the change, and merged): refused where that version is out already; its
+//                                          tag component/<id>@<version> pushed, which starts the workflow Component
+//                                          (.github/workflows/component.yml): it tests the component (1034:
+//                                          component-tests.ts), builds it there, puts its zip on GitHub Pages and the next catalogue beside it, signed with the catalogue
 //                                          environment's CATALOGUE_SIGNING_KEY. Each week it renews the catalogue; a
 //                                          version is withdrawn by running it by hand (gh workflow run component.yml)
 //   pnpm component-release <id> --dry [--out <folder>]   the zip built and checked, and its catalogue entry said
@@ -239,21 +238,39 @@ export function fromTag(tag: string): { id: string; version: string } {
   return { id: m[1]!, version: m[2]! };
 }
 
-/** CI's workflows a commit must have passed to be released, as for the app (release.mjs). */
-const CI = { Check: 'check.yml', Tauri: 'tauri.yml', Browsers: 'browsers.yml' };
+/** The page point's version from which a page starts a component's newer version in place of the one it had (1034). */
+const REPLACES = 2;
 
-interface Run { path: string; status: string; conclusion: string | null; created_at: string; html_url: string }
+/**
+ * Why a component may not go out on its own by what it asks of the app (1034): one with a page part has to ask for a page
+ * that starts it in the carried one's place (`kuraa.page` 6.2), as before that a page went on with neither; null where it does.
+ */
+export function pageProblem(m: Pick<Manifest, 'id' | 'page' | 'requires'>): string | null {
+  const asked = m.requires?.['kuraa.page'];
+  if (!m.page || !asked) return null;
+  const [major, minor] = asked.split('.').map(Number) as [number, number];
+  return major > 6 || (major === 6 && minor >= REPLACES) ? null : `${m.id} requires "kuraa.page" ${asked}: an app of before 6.${REPLACES} would take it and lose its page. Set "kuraa.page": "6.${REPLACES}" in its package.json, merge it and push main`;
+}
 
-/** What stops a commit being released: each of CI's workflows not run on it, running, or not passed. */
-function ciProblems(commit: string): string[] {
+/** A run of the workflow Component, as GitHub says it. */
+export interface Run { id: number; head_sha: string; status: string; conclusion: string | null; created_at: string; html_url: string }
+
+/**
+ * What to do where a version's tag is there already, by its last run of the workflow (1034): a tag is pushed before its
+ * tests, so one whose tests failed was released to no one, and its version is still to be had. Moved to a newer commit
+ * (null); else why not.
+ */
+export function tagProblem(tag: string, commit: string, runs: readonly Run[]): string | null {
+  const r = [...runs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+  if (!r || r.conclusion === 'success') return `${tag} is released already: set a newer version in its package.json with the change, merge it and push main`;
+  if (r.status !== 'completed') return `${tag} is being tested now: ${r.html_url}`;
+  if (r.head_sha === commit) return `${tag} failed its tests on this same commit: ${r.html_url}\n  What was flaky runs again with: gh run rerun ${r.id} --failed\n  What was not needs its fix merged and main pushed, then this again.`;
+  return null;
+}
+
+function runsOf(tag: string): Run[] {
   const repo = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(git('remote', 'get-url', 'origin'))?.[1] ?? fail('origin is not on GitHub');
-  const runs = (JSON.parse(execFileSync('gh', ['api', `repos/${repo}/actions/runs?head_sha=${commit}&per_page=100`], { encoding: 'utf8' })) as { workflow_runs: Run[] }).workflow_runs;
-  return Object.entries(CI).flatMap(([name, file]) => {
-    const r = runs.filter((x) => x.path === `.github/workflows/${file}`).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
-    if (!r) return [`${name} has not run on it`];
-    if (r.status !== 'completed') return [`${name} is still running on it (${r.html_url})`];
-    return r.conclusion === 'success' ? [] : [`${name} ${r.conclusion === 'failure' ? 'failed' : `ended ${r.conclusion}`} on it (${r.html_url})`];
-  });
+  return (JSON.parse(execFileSync('gh', ['api', `repos/${repo}/actions/workflows/component.yml/runs?event=push&branch=${encodeURIComponent(tag)}&per_page=20`], { encoding: 'utf8' })) as { workflow_runs: Run[] }).workflow_runs;
 }
 
 /** The catalogue published, unchecked (none before the first release): only to say early that a version is listed. */
@@ -263,26 +280,28 @@ async function published(): Promise<Catalogue | null> {
 }
 
 /**
- * A component released (0944 §3), from this computer: origin's main as CI tested it, the version its package.json says
- * there; refused where that version is tagged or listed already, or CI has not passed on the commit (unless
- * `untested`). Its tag pushed; the workflow Component builds and publishes it.
+ * A component released (0944 §3), from this computer: at origin's main, the version its package.json says there; refused
+ * where that version is listed already, or its tag is there and was not one that failed (tagProblem). Its tag pushed; the
+ * workflow Component tests it (1034, component-tests.ts), and builds and publishes it once all of that has passed.
  */
-export async function release(id: string, untested = false): Promise<void> {
+export async function release(id: string): Promise<void> {
   const own = ownComponents().find((c) => c.m.id === id) ?? fail(`${id} is none of Kuraa's components with code`);
-  git('fetch', '--quiet', '--tags', 'origin', 'main');
+  git('fetch', '--quiet', '--tags', '--force', 'origin', 'main');
   const commit = git('rev-parse', 'origin/main');
   const folder = relative(ROOT, own.at).split(sep).join('/');
-  const version = (JSON.parse(git('show', `${commit}:${folder}/package.json`)) as Package).version;
+  const { version, kuraa } = JSON.parse(git('show', `${commit}:${folder}/package.json`)) as Package;
+  const page = kuraa && pageProblem(kuraa);
+  if (page) fail(page);
   const tag = tagOf(id, version);
-  if (git('tag', '--list', tag)) fail(`${tag} is released already: set a newer version in ${folder}/package.json with the change, merge it and push main`);
-  if ((await published())?.components.find((c) => c.id === id)?.versions.some((v) => v.version === version)) fail(`${id} ${version} is listed already`);
-  if (!untested) {
-    const p = ciProblems(commit);
-    if (p.length) fail([`${commit.slice(0, 9)}, origin's main, has not passed CI:`, ...p.map((x) => `  - ${x}`), '  Wait for it, or re-run what was flaky (--untested releases all the same).'].join('\n'));
+  if ((await published())?.components.find((c) => c.id === id)?.versions.some((v) => v.version === version)) fail(`${id} ${version} is listed already: set a newer version in ${folder}/package.json with the change, merge it and push main`);
+  const there = git('tag', '--list', tag) !== '';
+  if (there) {
+    const problem = tagProblem(tag, commit, runsOf(tag));
+    if (problem) fail(problem);
   }
-  git('tag', tag, commit);
-  git('push', 'origin', `refs/tags/${tag}`);
-  console.log(`${tag} pushed, at ${commit.slice(0, 9)}: the workflow Component builds it and publishes the catalogue (gh run watch).`);
+  git('tag', ...(there ? ['--force'] : []), tag, commit);
+  git('push', ...(there ? ['--force'] : []), 'origin', `refs/tags/${tag}`);
+  console.log(`${tag} pushed, at ${commit.slice(0, 9)}: the workflow Component tests it, then builds it and publishes the catalogue (gh run watch).`);
 }
 
 /** The catalogue key's secret half, from the workflow's secret (base64). */
@@ -330,7 +349,7 @@ function remake(pages: string, change: (last: Catalogue) => Catalogue, o: { none
   console.log(`The catalogue made again, serial ${c.serial}, good until ${c.expires}.`);
 }
 
-const USAGE = `pnpm component-release <id> [--untested]          origin's main's version of it released: its tag pushed
+const USAGE = `pnpm component-release <id>                       origin's main's version of it released: its tag pushed, tested and published there
 pnpm component-release <id> --dry [--out <folder>]  its zip built and checked, its catalogue entry said
 pnpm component-release --new-key                    the catalogue key made (the owner's, once)
 In the workflow Component, in a checkout of the Pages branch:
@@ -349,7 +368,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       remake(pages ?? fail(USAGE), (last) => withdrawnFrom(last, id ?? fail(USAGE), version ?? fail(USAGE)));
     } else {
       const id = args.find((a) => !a.startsWith('--')) ?? fail(USAGE);
-      if (!args.includes('--dry')) await release(id, args.includes('--untested'));
+      if (!args.includes('--dry')) await release(id);
       else {
         const b = await buildArchive(id, after('--out') ?? join(ROOT, 'dist/components'));
         if (statSync(b.file).size !== b.size) fail('the zip written is not the zip built');

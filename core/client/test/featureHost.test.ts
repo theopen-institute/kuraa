@@ -259,6 +259,51 @@ describe("components' page parts (0196, step 6)", () => {
   });
 });
 
+describe('a newer version of one of the app’s own components, come after the one built in was started (0944, 1034)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('is started in its place, the one built in stopped first; also where that one could not start', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-page-part-'));
+    const said: string[] = [];
+    vi.stubGlobal('saidByParts', said);
+    writeFileSync(join(dir, 'a.mjs'), "export default { id: 'a', page: () => { saidByParts.push('newer a started'); return { contributes: [], close: () => saidByParts.push('newer a stopped') }; } };\n");
+    writeFileSync(join(dir, 'b.mjs'), "export default { id: 'b', page: () => { saidByParts.push('newer b started'); return {}; } };\n");
+    const url = (name: string) => pathToFileURL(join(dir, name)).href;
+    vi.stubGlobal('location', { origin: new URL(url('a.mjs')).origin });
+    const requires = { 'kuraa.page': POINTS['kuraa.page'] };
+    let list: (v: object[]) => void = () => undefined;
+    const api = shallowRef<HostApi>({
+      baseUrl: 'http://host/',
+      slots: async () => ({}),
+      features: async () => [status('a'), status('b')],
+      componentClients: () => new Promise((r) => (list = r as typeof list)),
+    } as unknown as HostApi);
+    const clients = {
+      a: definePage('a', () => {
+        said.push('built-in a started');
+        return { close: () => void said.push('built-in a stopped') };
+      }),
+      b: definePage('b', () => {
+        throw new Error('no');
+      }),
+    };
+    const host = useFeatureHost({
+      clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await vi.waitFor(() => expect(said).toEqual(['built-in a started']));
+    list([{ id: 'a', url: url('a.mjs'), requires }, { id: 'b', url: url('b.mjs'), requires }]);
+    await vi.waitFor(() => expect(said).toEqual(['built-in a started', 'built-in a stopped', 'newer a started', 'newer b started']));
+    host.dispose();
+    expect(said.at(-1)).toBe('newer a stopped');
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe("a menu of the page's drawn another way (0369, step 4)", () => {
   afterEach(() => vi.restoreAllMocks());
 

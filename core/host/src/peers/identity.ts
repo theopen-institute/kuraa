@@ -1288,7 +1288,7 @@ export class Identity {
         // placed or not, as none of it follows from the other.
         const next = ours.find((r) => r.kind === 'policy' && r.subject === genesis);
         const beside = !!next && goesOnFrom(next) !== pin;
-        const mine = (beside ? ours.filter((r) => r.kind === 'policy' && r.subject !== pin && !goesOnFrom(r)) : (await this.settled()).tail).filter((r) => r.kind === 'policy' && r.by === self && r.subject !== genesis).length;
+        const mine = (beside ? ours.filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis') : (await this.settled()).tail).filter((r) => r.kind === 'policy' && r.by === self && r.subject !== genesis).length;
         await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, under: genesis, began: was.at, left: Date.now(), ...(mine ? { mine } : {}) }]));
       }
       // The genesis of each beginning up to this one stays (one record each), passed on as any record: a device that

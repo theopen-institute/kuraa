@@ -1,9 +1,9 @@
-// The drawer swiped (0342): at a phone's width navigation is a drawer over the page (0294), opened by a finger drawn in
-// from the window's left edge and closed by one drawn back to the left over it (or over the page dimmed behind it), as
-// apps do; or by one drawn to the right anywhere on the page (1024), but where a finger moved sideways is something
+// The drawer swiped (0342): at a phone's width navigation is a drawer (0294) beneath the page, which goes aside from over
+// it (1037). It is opened by a finger drawn in from the window's left edge, and closed by one drawn back to the left over
+// it, or over the page dimmed beside it, as apps do; or by one drawn to the right anywhere on the page (1024), but where a finger moved sideways is something
 // else's: text being typed in or selected, a field or a slider, what scrolls sideways, what takes such moves itself
-// (`takesSideways`). The drawer follows the finger; let go, it opens if it was drawn more than half out or flicked out, and
-// closes otherwise (and the other way round). The button at the lower left and a press on the page dimmed still do it.
+// (`takesSideways`). The page follows the finger; let go, it opens if it was drawn more than half out or flicked out, and
+// closes otherwise (and the other way round). The button at the page's top left and a press on the page dimmed still do it.
 //
 // Touch events, not pointer events: once a sideways swipe is told apart from a scroll (its first move more across than
 // up or down), the page is kept from scrolling under it, which only a touch's moves can do (a pointer's are cancelled
@@ -54,9 +54,12 @@ export interface DrawerSwipeContext {
   setOpen: (open: boolean) => void;
   /** A swipe let go of, the drawer settling open or closed (what is felt as it opens: haptics). */
   settled?: (open: boolean) => void;
-  /** The drawer's own element (the layout's, inside `.layout-area`), and the page dimmed behind it, if drawn. */
+  /** The drawer's own element (the layout's, inside `.layout-area`), which lies beneath the page (1037). */
   drawer: () => HTMLElement | null;
+  /** What dims the page beside the drawer. */
   scrim: () => HTMLElement | null;
+  /** All that goes aside from over the drawer: the page, what lies over it, and what dims it. */
+  page: () => Iterable<HTMLElement>;
 }
 
 /** Swipes that open and close the drawer, on `root`'s page from now on; the function given stops it. */
@@ -64,24 +67,29 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
   /** A finger being followed: where it landed, whether it opens or closes, and, once told, whether it is a swipe. */
   let finger: { id: number; x: number; y: number; t: number; opening: boolean; on: Element | null; swipe: boolean | null; width: number; last: { x: number; t: number }; speed: number } | null = null;
 
-  /** The drawer drawn at `x` (0 open, -width closed), following the finger: its own transition off meanwhile. */
+  /**
+   * The page drawn `x` aside from over the drawer (0 closed, its width open), following the finger: its own transitions
+   * off meanwhile. In 3D, as WebKit then moves it as it was painted, and paints nothing again at each move.
+   */
   function draw(x: number) {
     const el = ctx.drawer();
     if (!el || !finger) return;
-    el.style.transition = 'none';
     el.style.visibility = 'visible';
-    el.style.transform = `translateX(${x}px)`;
+    for (const part of ctx.page()) {
+      part.style.transition = 'none';
+      part.style.transform = `translate3d(${x}px, 0, 0)`;
+    }
     const scrim = ctx.scrim();
-    if (scrim) scrim.style.opacity = String(1 + x / finger.width);
+    if (scrim) scrim.style.opacity = String(x / finger.width);
   }
 
-  /** The finger's drawing let go of: the drawer's place the stylesheet's again, which moves it there. */
+  /** The finger's drawing let go of: the page's place the stylesheet's again, which moves it there. */
   function release() {
     const el = ctx.drawer();
-    if (el) {
-      el.style.transition = '';
-      el.style.visibility = '';
-      el.style.transform = '';
+    if (el) el.style.visibility = '';
+    for (const part of ctx.page()) {
+      part.style.transition = '';
+      part.style.transform = '';
     }
     const scrim = ctx.scrim();
     if (scrim) scrim.style.opacity = '';
@@ -107,7 +115,7 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
     const target = e.target instanceof Node ? e.target : null;
     const drawer = ctx.drawer();
     // Closed: a finger landing at the left edge, or anywhere on the page (told apart as it moves). Open: one landing on
-    // the drawer or the page dimmed behind it.
+    // the drawer or the page dimmed beside it.
     // Not in a dialog over the page (Settings), nor in a component's window at its foot (a sheet, 0679): the drawer is
     // behind them, and a swipe there is theirs (0992).
     if (target instanceof Element && target.closest('dialog, .window-popover')) return;
@@ -149,8 +157,8 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
       finger.speed = (t.clientX - finger.last.x) / dt;
       finger.last = { x: t.clientX, t: e.timeStamp };
     }
-    const x = finger.opening ? Math.min(0, -finger.width + dx) : Math.min(0, Math.max(-finger.width, dx));
-    // Opening: the drawer shown (its state open) as soon as it is drawn, so it is there to follow the finger.
+    const x = Math.min(finger.width, Math.max(0, finger.opening ? dx : finger.width + dx));
+    // Opening: the drawer shown (its state open) as soon as it is drawn, so it is there beneath the page.
     if (finger.opening && !ctx.open()) ctx.setOpen(true);
     draw(x);
   };

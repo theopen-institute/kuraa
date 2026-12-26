@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-340 not decided and 504 left for later, in 403 records.
+338 not decided and 505 left for later, in 403 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 158
+- [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 120
@@ -1283,7 +1283,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1036-the-iphones-page-kept-as-its-host-starts-again.md#not-decided)):
 
 - Notes released only as Notes changes: A Kuraa release makes one of Kuraa Notes where anything in it changed (0636), and the host it carries changes nearly every time.
-- The drawer beneath the page on a phone, the page moving aside from over it.
 
 *Later* ([Later](1036-the-iphones-page-kept-as-its-host-starts-again.md#later)):
 
@@ -2934,11 +2933,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each edge.
 - The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).
 
-### [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md) The drawer swiped out from anywhere on the page
+### [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) The sidebar beneath the page on a phone
 
-*Not decided* ([Not decided](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md#not-decided)):
+*Later* ([Later](1037-the-sidebar-beneath-the-page-on-a-phone.md#later)):
 
-- The sidebar opening behind the page, the page slid aside: left until the lag a tester has on an older iPhone is understood, as it moves the whole page.
+- Tried on an iPhone, the older one too.
 
 ## How Kuraa is made
 

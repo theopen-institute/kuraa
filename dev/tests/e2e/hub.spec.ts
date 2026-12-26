@@ -759,7 +759,7 @@ test('at a phone\'s width (0294), another workspace chosen in the drawer leaves 
     await show.click();
     await page.getByTestId('file:chapter.md').click();
     await expect(page.getByTestId('editor')).toContainText('It begins.');
-    await expect(scrim).toHaveCount(0);
+    await expect(scrim).toBeHidden();
 
     // Fieldwork chosen in the drawer: the drawer stays open, on Fieldwork.
     await show.click();
@@ -778,7 +778,7 @@ test('at a phone\'s width (0294), another workspace chosen in the drawer leaves 
 
     // A file opened from it closes it, as before.
     await page.getByTestId('file:chapter.md').click();
-    await expect(scrim).toHaveCount(0);
+    await expect(scrim).toBeHidden();
   } finally {
     await hub.close();
   }

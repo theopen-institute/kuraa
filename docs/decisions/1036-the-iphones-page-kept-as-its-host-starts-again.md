@@ -33,6 +33,7 @@ changes: [0653, 0984, 1016]
   devices of the two versions could not sync, or when asked.
 - **The drawer beneath the page on a phone**, the page moving aside from over it. Recommended, once the lag reported on an
   older iPhone is understood, as it moves the whole page with the finger.
+  *Done in [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md).*
 
 ## Later
 

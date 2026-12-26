@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 181 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 70 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 71 records
 - [How Kuraa is made](#how-kuraa-is-made): 61 records
 - [Open](#open): 51 records proposed, decided or in progress
 
@@ -1093,7 +1093,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0280](0280-a-smaller-code-update-and-a-steadier-shell.md) | A smaller code update and a steadier shell | done |
 | [0291](0291-kuraa-on-an-iphone-and-in-testflight.md) | Kuraa on an iPhone, and in TestFlight | done; changed by [0360](0360-every-transport-let-go-in-the-background.md), [0943](0943-the-page-reconnects-as-it-comes-back.md), [0944](0944-components-released-on-their-own.md) |
 | [0293](0293-an-update-that-leaves-a-server-behind.md) | The app warns before an update that leaves a server behind | done; changed by [0937](0937-a-testers-seventh-round.md), [0953](0953-a-testers-reports-of-20-december.md) |
-| [0294](0294-the-page-at-a-phones-width.md) | The page at a phone's width | done; changed by [0994](0994-the-drawers-button-at-the-pages-top.md) |
+| [0294](0294-the-page-at-a-phones-width.md) | The page at a phone's width | done; changed by [0994](0994-the-drawers-button-at-the-pages-top.md), [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) |
 | [0296](0296-an-update-catches-up.md) | An update catches up, and shows every release's notes | done; changed by [1022](1022-a-testers-reports-of-23-december.md) |
 | [0321](0321-the-hosts-node-only-edges-named.md) | The host's Node-only edges, named | done; changed by [0968](0968-the-git-program-runs-nothing-a-repository-names.md) |
 | [0323](0323-the-host-on-bare-measured.md) | The host on Bare, measured against Node | done |
@@ -1141,12 +1141,13 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) |
 | [0986](0986-the-starts-other-work-after-the-first-screen.md) | The start's other work after the first screen is answered | done |
 | [0992](0992-back-in-settings-by-a-swipe.md) | Back in Settings by a swipe | done |
-| [0994](0994-the-drawers-button-at-the-pages-top.md) | The drawer's button at the page's top, and a grip at the edge | done |
+| [0994](0994-the-drawers-button-at-the-pages-top.md) | The drawer's button at the page's top, and a grip at the edge | done; changed by [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) |
 | [0998](0998-a-report-holds-its-persons-lines-alone.md) | A report holds its person's lines alone, on a device several people use | done |
 | [1006](1006-the-iphones-reports-of-21-december.md) | The iPhone's reports of 21 December: a host started again loads its page, a peek's × to press, its top kept | done |
 | [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress |
 | [1017](1017-the-iphones-own-menus.md) | The iPhone's own menus: a long press's, and ⋯ | done |
-| [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md) | The drawer swiped out from anywhere on the page | done |
+| [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md) | The drawer swiped out from anywhere on the page | done; changed by [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) |
+| [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) | The sidebar beneath the page on a phone | done |
 
 ## How Kuraa is made
 

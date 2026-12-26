@@ -597,12 +597,13 @@ watch(navHidden, (hidden, was) => {
 });
 // The drawer swiped open from the window's left edge and closed by a swipe back (0342).
 const stopDrawerSwipe = drawerSwipe({
-  enabled: () => navDrawer.value,
+  enabled: () => navDrawer.value && !pageAlone.value,
   open: () => !navHidden.value,
   setOpen: (open) => setNavHidden(!open),
   settled: (open) => void (open && drawerOpened()),
   drawer: () => document.querySelector<HTMLElement>('.panes.nav-drawer > .layout-area > *'),
   scrim: () => document.querySelector<HTMLElement>('.nav-scrim'),
+  page: () => document.querySelectorAll<HTMLElement>('.panes.nav-drawer > :is(.pane-centre, .pane-right, .nav-show, .nav-scrim)'),
 });
 onBeforeUnmount(stopDrawerSwipe);
 /**
@@ -613,12 +614,13 @@ function drawerOpened() {
   if (navDrawer.value) fh.moment('menu');
 }
 /**
- * At a phone's width, the drawer put away (0994): the button that opens it at the page's top left, mirroring ⋯ at its
+ * At a phone's width (0994): the button that opens the drawer at the page's top left, mirroring ⋯ at its
  * top right, where the keyboard, the formatting bar, a sheet and a player read aloud never reach it; the active pane's
  * top band moved over clear of it; and a grip at the left edge, where the drawer is swiped out from. Not while the page
- * is alone (0120), where the button is not drawn.
+ * is alone (0120), where the button is not drawn. The button and the band stay as they are while the drawer is open (1037):
+ * the page goes aside as it is, nothing in it moved.
  */
-const navCorner = computed(() => navDrawer.value && navHidden.value && !pageAlone.value);
+const navCorner = computed(() => navDrawer.value && !pageAlone.value);
 
 
 /** Open a file at a range of its text (a feature asked). */
@@ -1540,8 +1542,9 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <!-- A click in it closes a peek over the page first (0490), so that what it opens is the page's; a drag from it does not. -->
       <FeatureMount v-if="layoutMount && !navAway" :key="navLayoutKey" class="layout-area" :mount="layoutMount" @click.capture="closePeek" />
       <div v-else class="layout-none" data-testid="layout-none" />
-      <!-- A phone's width (0294): behind the drawer, the page dimmed; pressed, the drawer goes. -->
-      <div v-if="navDrawer && !navHidden" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
+      <!-- A phone's width (0294): the page dimmed beside the drawer; pressed, the drawer goes. Here while the drawer is
+           closed too, unseen, to come and go with the page (1037). -->
+      <div v-if="navDrawer" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
       <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away (nor a drawer, 0294). -->
       <NavDivider
         v-if="layoutMount && !navHidden && !navDrawer && !navAway"
@@ -1562,12 +1565,14 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         short
       />
       <!-- Hidden, not taken out, while navigation is drawn: a swipe begun on it, the drawer opening under the finger, keeps
-           its touches coming to the page (0994; a node taken out would take them with it). -->
+           its touches coming to the page (0994; a node taken out would take them with it). A drawer's goes aside with the
+           page, out of reach under what dims it (1037). -->
       <button
         v-if="layoutMount && !navAway"
-        v-show="navHidden"
+        v-show="navHidden || navDrawer"
         type="button"
         class="nav-show"
+        :inert="!navHidden"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
         :aria-label="S.app.showNavigation"
         :aria-keyshortcuts="keyLabel(APP_KEYS.navigation)"
@@ -1578,7 +1583,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
            there; pressed, it opens it too. The button above is the way to it for a screen reader and the keyboard. -->
       <button
         v-if="navDrawer && !pageAlone"
-        v-show="navCorner"
+        v-show="navHidden"
         type="button"
         class="nav-grip"
         tabindex="-1"

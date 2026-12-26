@@ -56,7 +56,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Revoking an invite link | `unlink` |
 | Making someone an admin or a member (`role`); adding to a group (`group`) | `grant` |
 | Taking someone out (`remove-person`), or leaving | `revoke`, with the commits the remover had (its *cutoff*); for each space they read of which the remover held nothing, the first device of one of its readers to take it in says that space's `cutoff` ([0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)) |
-| Block… a computer; a key lost or stolen | `drop` of its key, for good |
+| Block access, of a server whose key may be in someone else's hands | `drop` of its key, for good (a person's device is never dropped: its person revokes its key, [1039](../decisions/1039-a-persons-key-and-three-acts.md)) |
 | Make owner… (`owner`) | `owner` |
 | Lost their identity key? › Give them the place… on the lost identity's page ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md), [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)) | `grant`s, `perm`s and `space`s naming the new identity where the old one was, then the old one's `revoke`; and a `continues` record, which only shows it. Spaces the admin may not change are proposed to whoever may, and carried over only as they accept ([0702](../decisions/0702-one-holder-and-devices.md)) |
 | Invite back in their place… ([0738](../decisions/0738-a-lost-identity-succeeded.md)) | an ordinary link for one person; its place kept on the admin's device alone, given by the same operations as Give their place… as the join counts |

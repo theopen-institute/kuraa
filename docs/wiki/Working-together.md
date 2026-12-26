@@ -64,11 +64,12 @@ folder's right-click menu has no New file…, New folder… or Add files…, and
 say so and make nothing.
 
 **Devices are in as their people are** (0072): a computer is in the workspace where its key is
-vouched for by someone the workspace has in it; taking someone out takes their computers out, and
-**Block…**, beside someone else's computer in their view, drops that computer's key for good (an admin;
-[0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). One of your own is removed instead
-([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)): its key revoked, and it
-comes back by signing in again on it. Workspace settings list recent removals; each opens to say who has heard of
+vouched for by someone the workspace has in it; taking someone out takes their computers out. A computer is
+removed by its own person alone, and from all their workspaces at once
+([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md),
+[1039](../decisions/1039-a-persons-key-and-three-acts.md)): its key revoked, and it comes back by signing in again
+on it. No one removes one computer of someone else's, or one computer from one workspace only: an admin takes the
+person out, and invites them back. Workspace settings list recent removals; each opens to say who has heard of
 it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
@@ -218,8 +219,7 @@ In the app, Workspace settings' **People** lists the people, by role (owner, adm
 **Servers** beneath it the servers, each online or not ([0068](../decisions/0068-people-and-their-computers.md),
 [0111](../decisions/0111-people-first.md)); nothing on the list changes anything. Each opens a view of
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
-connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
-an admin, **Block…** beside someone else's (blocking its key, for good), and
+connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), and
 **Remove from workspace…** (they can be invited back). Someone who lost their identity, and its recovery key, makes a
 new one and is recognised as its successor ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Their place as a
 member: on the lost identity's view, an admin sure it is them chooses **Lost their identity key?** › **Invite back in their
@@ -285,7 +285,7 @@ joins into a new folder all the same ([0730](../decisions/0730-join-again-from-p
 back in (blocked, or no one left to invite it) is offered **Claim ownership…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were, and no one in the old one
 is told ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md), [0740](../decisions/0740-lost-identity-tidied.md), [0753](../decisions/0753-recovery-made-simple.md)). From the command line, `pnpm host
-devices` and `people` list them; `remove-device`, `role <person> admin|member`, `remove-person`,
+devices` and `people` list them; `role <person> admin|member`, `remove-person`,
 `name` and `fork` manage them. Paired devices
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.
 

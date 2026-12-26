@@ -198,7 +198,13 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      names its device: a device under its one key (1037) says its own so, in each workspace (said again once, where
      its latest does not), and a key a folder had of its own before, or has still (a device not yet updated), is that
      folder's alone and is carried nowhere. Of the devices bound to one signing key, the one bound last.
-   - Not built yet: the journal; the removal of one device from one workspace; what a device says for itself in each
+   - **Removing one device from one workspace only, gone** (decision 5). A device is removed by its own person, where
+     their identity is, and so from every workspace; anyone else's is refused, in the app (no **Block…** beside
+     someone else's computer), over the route and from the command line (`remove-device` deleted; `person revoke`
+     stays). Where the identity is on another device, the removal is refused and says so, where before the key was
+     dropped from that workspace alone. A server's key is still dropped (`drop`: Block access), and a drop made before
+     still counts.
+   - Not built yet: the journal; what a device says for itself in each
      workspace (it still says its own, beside what is carried); who is answered "do you hold it"; the server devices
      of before; what a device waiting for its person's key says in the app.
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.

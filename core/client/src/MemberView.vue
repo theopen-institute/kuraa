@@ -23,7 +23,7 @@ import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import { serversYouRun } from './serversYouRun.js';
 import {
-  deviceName, deviceState, deviceSync, label, offersOf, onServer, isAdmin, kindWord, roleAbout, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
+  deviceName, deviceState, deviceSync, offersOf, onServer, isAdmin, kindWord, roleAbout, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
 } from './peopleView.js';
 
@@ -78,19 +78,11 @@ async function blockServer() {
 }
 async function lostOrStolen(d: Device) {
   if (m.value?.kind !== 'person') return;
-  // One of yours (0433): removed, not blocked, by Account's dialog.
-  if (m.value.p.you) {
-    note.value = null;
-    // You on this device, for the dialog to recover your identity where the device is lost or stolen (0435).
-    ownPerson.value ??= await personShellFor(props.api).catch(() => null);
-    removingOwn.value = d;
-    return;
-  }
-  const ok = await askConfirm(S.keys.blockAsk(label({ ...d, person: nameOf(m.value.p) })), S.keys.blockButton, true);
-  if (!ok) return;
+  // One of yours (0433), which alone you remove (1039: someone else's is out as they are taken out): by Account's dialog.
   note.value = null;
-  // Lost or stolen: every invite link still open closed too (0676), as whoever has it may hold any.
-  await act(() => props.api.removeDevice(d.key, undefined, true));
+  // You on this device, for the dialog to recover your identity where the device is lost or stolen (0435).
+  ownPerson.value ??= await personShellFor(props.api).catch(() => null);
+  removingOwn.value = d;
 }
 
 /** One of your own computers being removed (0433), in RemoveDeviceDialog. */
@@ -101,8 +93,8 @@ async function removeOwn(elsewhere: boolean): Promise<string | null> {
   if (!d) return null;
   try {
     // Lost or stolen (`elsewhere`): every invite link still open closed too (0676); retired, only the one it joined by.
-    const r = await props.api.removeDevice(d.key, elsewhere, elsewhere);
-    note.value = r.revoked ? (elsewhere ? S.account.removedElsewhere(d.name) : S.account.removed(d.name)) : S.keys.blockedNotRevoked(d.name);
+    await props.api.removeDevice(d.key, elsewhere, elsewhere);
+    note.value = elsewhere ? S.account.removedElsewhere(d.name) : S.account.removed(d.name);
     return null;
   } catch (e) {
     return (e as Error).message;
@@ -256,7 +248,7 @@ async function rename(current: string) {
             <span class="device-state" :title="deviceState(i, d).title" :data-testid="`state:${d.name}`">{{ deviceState(i, d).text }}</span>
             <span v-if="deviceSync(d)" :class="['device-synced', { behind: deviceSync(d)!.behind }]" :title="deviceSync(d)!.title" :data-testid="`synced:${d.name}`">{{ deviceSync(d)!.text }}</span>
           </span>
-          <button v-if="mayBlockDevice(d)" type="button" class="lost" :disabled="busy" :title="m.kind === 'person' && m.p.you ? S.account.removeTitle(d.name) : S.keys.lostTitle" :data-testid="`lost:${d.name}`" @click="lostOrStolen(d)">{{ m.kind === 'person' && m.p.you ? S.account.remove : S.keys.lost }}</button>
+          <button v-if="mayBlockDevice(d)" type="button" class="lost" :disabled="busy" :title="S.account.removeTitle(d.name)" :data-testid="`lost:${d.name}`" @click="lostOrStolen(d)">{{ S.account.remove }}</button>
         </li>
         <li v-if="!devices.length && !you" class="muted">{{ S.people.noComputers }}</li>
       </ul>

@@ -190,7 +190,7 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       usage: ['devices [--dir <folder>]'],
       about: ['Lists the workspace’s id, this device, the other devices and whose each is, each person’s keys, and the devices removed.'],
       options: [{ flags: [DIR] }],
-      see: ['name', 'remove-device', 'people'],
+      see: ['name', 'people', 'person'],
     },
     {
       command: 'name',
@@ -201,26 +201,6 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       options: [{ flags: [DIR] }],
       examples: [[`${program} name "Office desktop"`, 'Call this device Office desktop']],
       see: ['devices'],
-    },
-    {
-      command: 'remove-device',
-      group: 'Workspaces and devices',
-      summary: 'Take a device out of the workspace for good (it keeps its copy)',
-      usage: ['remove-device <name or key> [--dir <folder>]'],
-      about: [
-        `By its name or key, as ${program} devices lists them. It keeps its copy, but no longer syncs and can no longer find the workspace’s devices, as the workspace takes a new secret. Only an admin, or the device’s own person, may remove it.`,
-        'A server is removed in the app instead (People › the server › Remove from workspace…).',
-      ],
-      options: [{ flags: [DIR] }],
-      see: ['devices', 'remove-person'],
-    },
-    {
-      command: 'fork',
-      group: 'Workspaces and devices',
-      summary: 'Make this copy a workspace of its own',
-      usage: ['fork [--dir <folder>]'],
-      about: ['This copy becomes a new workspace, forked from the one it was. Its devices stay as git remotes, to fetch from by hand.'],
-      options: [{ flags: [DIR] }],
     },
     {
       command: 'people',
@@ -257,7 +237,7 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       usage: ['remove-person <person> [--dir <folder>]'],
       about: ['Their devices are out with them, and the workspace takes a new secret so those devices can no longer find it. Other devices learn of it when they next meet this one.'],
       options: [{ flags: [DIR] }],
-      see: ['people', 'remove-device'],
+      see: ['people'],
     },
     {
       command: 'rules',

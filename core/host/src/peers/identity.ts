@@ -1580,20 +1580,6 @@ export class Identity {
     return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted, ownerKeys };
   }
 
-  /**
-   * Whether a device may remove another (0068, 0070): with no policy, any; its
-   * own person, always; an admin, a member's computer; the owner, anyone's; a
-   * server, only the owner (0099).
-   */
-  async mayRemove(device: string, other: string): Promise<boolean> {
-    const { managers, persons, adminDevices, assigners } = await this.managers();
-    if (!managers) return true;
-    if (await this.isServerDevice(other)) return assigners.has(device);
-    const whose = persons.get(device);
-    if (whose && whose === persons.get(other)) return true;
-    return managers.has(device) && (!adminDevices.has(other) || assigners.has(device));
-  }
-
   /** The person (identity ID) a device is, as its signing key's vouch says; null if none. */
   async personIdOf(device: string): Promise<string | null> {
     return (await this.personOf(device))?.key ?? null;

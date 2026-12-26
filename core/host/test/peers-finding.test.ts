@@ -87,7 +87,7 @@ describe('finding each other, and what it costs (0050)', () => {
     expect(on()).not.toContain(expired.topic);
   });
 
-  it('make the secret anew when a device is removed: the members get it, the removed device does not', async () => {
+  it('make the secret anew when someone is taken out: the members get it, the device out does not', async () => {
     const { a, b, dirA, dirB } = await pair();
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
     dirs.push(parent);
@@ -96,7 +96,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const c = await start(dirC);
     await until(async () => (await c.host.peers!.status()).devices.filter((d) => d.online).length === 2, 15_000, 'cee online with both');
     const old = git(dirA, 'config', 'kuraa.secret');
-    await a.host.peers!.removeDevice(c.host.peers!.node.myKey);
+    await a.host.peers!.removePerson((await c.host.peers!.node.me())!.id);
     const now = git(dirA, 'config', 'kuraa.secret');
     expect(now).not.toBe(old);
     await until(() => git(dirB, 'config', 'kuraa.secret') === now, 15_000, 'Bo’s device has the new secret');

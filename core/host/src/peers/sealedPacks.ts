@@ -272,6 +272,13 @@ export interface SealedPacksContext {
   links(): Iterable<PeerLink>;
   /** A device that let this one in, held back until another shows it in (0670): its logs neither said nor carried meanwhile. */
   heldBack(device: string): boolean;
+  /**
+   * Whether a link's connection is this workspace's alone (1037): its own (TCP, the local network, a tunnel), or the
+   * device's swarm's while no other workspace is on it. Corestore answers for one store on a connection, and is taken
+   * off one only as it closes, so the logs are carried on no connection workspaces share; sealed refs (0868) carry
+   * sealed work there.
+   */
+  alone(link: PeerLink): boolean;
   signingKeyNow(): Promise<SigningKey>;
   closing(): boolean;
   log(m: string): void;
@@ -565,6 +572,7 @@ export class SealedPacks {
   carry(link: PeerLink): void {
     if (!this.store || this.carried.has(link) || link.closed || !link.accepted || this.ctx.heldBack(link.key)) return;
     this.carried.add(link);
+    if (!this.ctx.alone(link)) return void this.ctx.log(`peers: pack logs not carried to ${link.key.slice(0, 8)}…: its connection is shared with another workspace of this device`);
     try {
       this.store.replicate(link.conn);
     } catch (e) {

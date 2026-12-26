@@ -381,6 +381,7 @@ export class PeerNode {
       isOut: (device) => this.isOut(device),
       removed: () => this.membership.removedKeys,
       heldBack: (device) => this.heldBack(device),
+      alone: (link) => this.transport.connections.isOwn(link.conn) || (this.transport.swarm?.shares ?? 1) <= 1,
       can: (device, cap) => this.can(device, cap),
       readsNoSpace: () => this.membership.readsNoSpace(),
       signingKeyNow: () => this.signingKeyNow(),

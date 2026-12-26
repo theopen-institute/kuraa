@@ -45,6 +45,8 @@ export interface HistoryContext {
   removed(): Iterable<string>;
   /** Whether a device that let this one in is held back (0670: nodeMembership.ts, heldBack). */
   heldBack(device: string): boolean;
+  /** Whether a link's connection is this workspace's alone (sealedPacks.ts, alone: 1037). */
+  alone(link: PeerLink): boolean;
   can(device: string, cap: Capability): boolean;
   /** Whether this device reads no space: a server of a sealed workspace (nodeMembership.ts, readsNoSpace). */
   readsNoSpace(): boolean;
@@ -243,6 +245,7 @@ export class NodeHistory {
       // Not a device held back (0670): nothing of this device's own, sealed or not, until another shows it in.
       links: () => [...ctx.links().values()].filter((l) => l.accepted && !l.closed && !ctx.heldBack(l.key)),
       heldBack: (device) => ctx.heldBack(device),
+      alone: (link) => ctx.alone(link),
       signingKeyNow: () => ctx.signingKeyNow(),
       closing: () => ctx.closing(),
       log: (m) => ctx.log(m),

@@ -247,6 +247,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
     personOfDevice,
     links: () => d.links as unknown as PeerLink[],
     heldBack: () => false,
+    alone: () => true,
     signingKeyNow: async () => d.signing,
     closing: () => false,
     log: () => undefined,

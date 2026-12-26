@@ -177,7 +177,11 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      for the removal has to offer one, as one signing in does); what a device waiting for its person's key says in the
      app (decision 1's line).
 3. What step 2 makes needless taken away: the hand between your own devices, the secret of before, the settings'
-   second copy. Not built.
+   second copy. *Built in part*: a device in no longer hands another the workspace's secret over their connection
+   (the `secret` message, `handSecret`): a person in opens it with their own key, from the removal or from what a
+   device in sealed since (2a). Left for step 4, as they turn on a device being in by its person's statement: your
+   settings' second copy of each workspace's secret, which another device of yours hands this one with what it knows
+   (1025, 1029, 1030: `handedOn`), and with it the secret of before (`kuraa.secretbefore`), which only that reads.
 4. The three acts on the journal; a workspace reads a person's devices from the statement alone; what a device says
    in each workspace, and a device's removal from one workspace, taken away; the folder reads the device's key. And
    a device says whether it holds a workspace only to who may ask (1037's step 6): a device the statement names, or

@@ -481,7 +481,6 @@ export class PeerNode {
       joining: () => !!this.o.joining,
       ticket: () => this.o.ticket,
       isOut: (device) => this.isOut(device),
-      handSecret: (link) => void this.handSecret(link).catch((e: Error) => this.logUnlessClosing(e)),
       mayComeBack: (device) => this.membership.mayComeBack(device),
       outTold: (device) => this.membership.outTold(device),
       can: (device, cap) => this.can(device, cap),
@@ -521,7 +520,6 @@ export class PeerNode {
       events: () => this.events,
       joining: () => !!this.o.joining,
       isOut: (device) => this.isOut(device),
-      secretChanged: () => this.secretChanged(),
       takeRecords: (link, records) => this.takeRecords(link, records),
       reach: () => this.transport.reaching.reach(),
       log: (m) => this.o.log(m),
@@ -704,14 +702,13 @@ export class PeerNode {
     return this.transport.announcing.retopic();
   }
 
-  /** The workspace's secret on file now (a removal carried it anew, 0916): the topics follow it, and the devices in connected here are handed it. */
+  /** The workspace's secret on file now (a removal carried it anew, 0916): the topics follow it. Each person in opens it with their own key, as the removal or a device in sealed it (1039): nothing is handed. */
   private async secretChanged(): Promise<void> {
     const ws = await this.identity.workspace();
     if (!ws || ws.secret === this.ws.secret) return;
     this.ws = ws;
     this.o.log('peers: the workspace\'s secret was made anew; finding the devices by the new one');
     await this.retopic();
-    await this.handSecret();
   }
 
   /**
@@ -729,23 +726,6 @@ export class PeerNode {
     await this.secretChanged();
     this.orderChanged();
     return (await this.identity.workspace())?.secret === ws.secret || (await this.identity.secretCounts());
-  }
-
-  /**
-   * The workspace's secret said to the devices in connected here, or to `link` alone (0916): over their links, each
-   * the device's own (link.ts). One the removal sealed nothing to (it had named no X-Wing key when the removal was
-   * made), or that has not the removal yet, takes it where it is the counted removal's (Identity.handedSecret). Never
-   * to a device the records now say is out (Identity.removed, read now): the secret changes as the removal is taken,
-   * before the membership's view of who is out is refreshed (gossip.ts, takeRecords, then membersChanged), and that view
-   * alone handed the removed device the new secret (0919).
-   */
-  async handSecret(link?: PeerLink): Promise<void> {
-    const secret = this.ws.secret;
-    if (!secret || this.o.joining) return;
-    const out = new Set(await this.identity.removed());
-    for (const l of link ? [link] : this.links.values()) {
-      if (l.accepted && !l.closed && l.hello?.workspace === this.ws.id && !this.isOut(l.key) && !out.has(l.key)) l.send({ type: 'secret', secret });
-    }
   }
 
   /** Members not connected here that a device connected here says it is connected to. */

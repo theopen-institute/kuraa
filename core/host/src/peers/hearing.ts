@@ -79,8 +79,6 @@ export interface HearingContext {
   ticket(): string | undefined;
   /** Whether a device is out of the workspace (node.ts, isOut), and out only by its own person's revocation (0433). */
   isOut(device: string): boolean;
-  /** The workspace's secret handed to a device in that did not show it knows it (0916: node.ts, handSecret). */
-  handSecret(link: PeerLink): void;
   mayComeBack(device: string): boolean;
   /** A device removed was told so (nodeMembership.ts, toldOut): turned away unheard from then on. */
   outTold(device: string): void;
@@ -471,9 +469,6 @@ export class Hearing {
     this.ctx.settle(link.conn);
     link.remote = member.name;
     link.hello = h;
-    // A device in that did not show it knows the secret (0916): the removal that carried it anew sealed it to no key of
-    // its, or has not reached it; handed over its link. Not one joining, welcomed with it.
-    if (same && !link.belongs && !(h.link !== undefined && h.signer !== undefined)) this.ctx.handSecret(link);
     link.takeRefs(h);
     if (same) await this.ctx.gossiping.asked(link, { gossip: true });
     // Closed meanwhile (1000 S2): told gone already, so not told let in after it.

@@ -1032,8 +1032,8 @@ describe('a device and its records', () => {
       // Ada's device named no X-Wing key: the removal is its own, so it has the secret all the same.
       const made = await remove();
       expect(await secretOf(a.id)).toBe(made);
-      // A device with no key the removal was sealed to: on the old secret still, until a device in hands it the new one
-      // (node.ts, handSecret), which it takes only where it is the counted removal's, once.
+      // A device with no key the removal was sealed to: on the old secret still, until another device of its person's
+      // hands it the new one with what it knows (node.ts, handedOn), which it takes only where it is the counted removal's, once.
       const plain = await another();
       await plain.takeRecords(await a.id.records());
       expect(await secretOf(plain)).toBe(ws.secret);

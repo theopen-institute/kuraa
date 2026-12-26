@@ -1,8 +1,8 @@
 // The workspace's secret, the whole of its life (0028, 0099, 0121, 0136, 0453, 0473, 0916): drawn and sealed into the
 // removal that takes someone out (the removal carries the secret), which one counts (the last removal that counts, in
 // the records' one order), sealed once for each person, to their own key (1039), and to a server by its own; opened here
-// and put into git config, sealed again to a person whose key is named after (secret-for, 2a), handed to a device in
-// that could not open it, and checked as a welcome hands it to a device joining. Part of Identity (identity.ts), which it
+// and put into git config, sealed again to a person whose key is named after (secret-for, 2a), and checked as a welcome
+// hands it to a device joining. Nothing hands it between devices in (1039, step 3). Part of Identity (identity.ts), which it
 // reaches through SecretContext.
 import { randomBytes } from '../base/crypto.js';
 import { openSealedTo, sealToKey } from '../boxKey.js';
@@ -193,7 +193,7 @@ export class WorkspaceSecret {
    * The workspace's secret as the records say (0916: the last counted removal's), opened with this device's X-Wing key
    * and put into the config; the one before kept as `kuraa.secretbefore`, for the keys of the week the others may still
    * be under (nodeTransport.ts). Nothing where no removal carries one, or the config holds it already. One sealed to no
-   * key of this device's (named after the removal reached its maker) is said once, and handed over as the devices meet.
+   * key of this device's (named after the removal reached its maker) is said once: it opens once the person's own key is here, or a device in seals it to a key named since (pass).
    * Worked out again whenever the policy, a key's revocation or the order came (apply).
    */
   async applySecret(): Promise<void> {
@@ -206,7 +206,7 @@ export class WorkspaceSecret {
     if (secret === null) {
       if (this.lackingSaid !== current.sealed.hash) {
         this.lackingSaid = current.sealed.hash;
-        this.ctx.log('peers: the workspace\'s secret was made anew, sealed to no key of this device\'s: handed to it by another device as they meet');
+        this.ctx.log('peers: the workspace\'s secret was made anew, sealed to no key this device has: it opens once your own key is here, or is named (1039)');
       }
       return;
     }
@@ -238,8 +238,8 @@ export class WorkspaceSecret {
   }
 
   /**
-   * A secret a device in handed this one (0916: over their link, as it proved an older one in its hello, or as the
-   * other's changed): taken where it is the counted removal's (its hash), and not held already. Whether it was taken.
+   * A secret another device of this person's handed this one with what it knows of the workspace (1025: node.ts,
+   * handedOn): taken where it is the counted removal's (its hash), and not held already. Whether it was taken.
    */
   async handed(secret: string): Promise<boolean> {
     const ws = await this.ctx.workspace();

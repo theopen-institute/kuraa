@@ -12,7 +12,7 @@ import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { highlightPlugin } from './lines.js';
-import { headerPlugins } from './docHeader.js';
+import { headerPlugins, type TitleRows } from './docHeader.js';
 import { typedSpaces } from './typedSpaces.js';
 import { blackClipboard } from './clipboard.js';
 import { editorContext, nodeViewsFor, type Questions } from './editing.js';
@@ -38,6 +38,8 @@ const props = defineProps<{
   editable?: boolean;
   /** How typing goes for this person (smart punctuation), as in the live editor: while `editable`. */
   typing?: EditorContext['typing'];
+  /** The rows around its title (0413, 0375), as the live editor's has them (1036): the document's own, while its room connects. */
+  rows?: TitleRows;
 }>();
 const emit = defineEmits<{
   /** Drawn (again): its view, and the context its format's editor module was given (for the formatting bar's buttons). */
@@ -71,7 +73,7 @@ function render() {
   const extra = props.extend?.(doc) ?? null;
   extended = extra;
   // Typed in: as the live editor's keys are, short of what is the room's (undo) or a feature's.
-  const typing = props.editable && !layout ? [...headerPlugins(type, ctx), gapCursor(), keymap(baseKeymap), typedSpaces()] : [];
+  const typing = props.editable && !layout ? [...headerPlugins(type, ctx, props.rows), gapCursor(), keymap(baseKeymap), typedSpaces()] : [];
   const plugins = [...(extra?.plugins ?? []), ...(layout ? [highlightPlugin(layout, path)] : (formatEditor?.plugins?.(ctx) ?? [])), ...typing, blackClipboard(doc.type.schema)];
   view = new EditorView(mount.value!, {
     state: EditorState.create({ doc, plugins, ...(was ? { selection: was.selection } : {}) }),
@@ -94,7 +96,7 @@ function render() {
         return true;
       },
     },
-    nodeViews: nodeViewsFor(type, ctx, formatEditor, { blocks: props.blocks ?? null }),
+    nodeViews: nodeViewsFor(type, ctx, formatEditor, { blocks: props.blocks ?? null }, props.rows),
     attributes: () => (layout ? { class: 'editor-lines' } : { class: 'editor-prose', ...languageAttributes(language), ...(props.editable ? { 'data-testid': 'editor-preview-text' } : {}) }),
   });
   emit('drawn', view, ctx);

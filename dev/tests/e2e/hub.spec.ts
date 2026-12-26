@@ -317,6 +317,37 @@ test('the words of Reconnect… stay until they are answered, though what offere
   }
 });
 
+test('the page stays as its host starts again at its address with its code, told it is back (1036: an iPhone)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
+  const start = (at: { port?: number; token?: string } = {}) => startHub({ root, staticDir: STATIC, ...at, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  let hub = await start();
+  const made = await hub.hub.create('Grant');
+  try {
+    const { port } = new URL(hub.url);
+    const { token } = hub;
+    writeFileSync(join(made.path, 'plan.md'), '---\ntitle: Plan\n---\n\nWalk the transect.\n');
+    await page.goto(`${hub.url}/?token=${token}&name=Ada`);
+    await page.getByTestId('file:plan.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('Walk the transect.');
+    await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+    await hub.close();
+    // Typed while there is no host: the page's, sent once there is one.
+    await editor.getByText('Walk the transect.').click();
+    await page.keyboard.press(KEYS.lineEnd);
+    await page.keyboard.type(' Twice.');
+    hub = await start({ port: Number(port), token });
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('kuraa:back', { detail: { awayMs: 3_600_000 } })));
+    await expect.poll(() => readFileSync(join(made.path, 'plan.md'), 'utf8'), { timeout: 20_000 }).toContain('Walk the transect. Twice.');
+    await page.keyboard.type(' Then rest.');
+    await expect.poll(() => readFileSync(join(made.path, 'plan.md'), 'utf8'), { timeout: 20_000 }).toContain('Twice. Then rest.');
+    expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('people are invited from the app: a link for anyone, joined elsewhere, then revoked', async ({ page }) => {
   test.setTimeout(120_000);
   const testnet = await createTestnet(3);

@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 500 left for later, in 402 records.
+340 not decided and 504 left for later, in 403 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 152
+- [The window](#the-window): 158
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 120
@@ -1277,6 +1277,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1026-the-reports-of-25-december.md#later)):
 
 - A set's file merged by its keys, as `features.json` is, so that no marks are made: two changes of one setting would then take one of them, and two of different settings both.
+
+### [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) The iPhone's page kept as its host starts again, and a new document written in at once
+
+*Not decided* ([Not decided](1036-the-iphones-page-kept-as-its-host-starts-again.md#not-decided)):
+
+- Notes released only as Notes changes: A Kuraa release makes one of Kuraa Notes where anything in it changed (0636), and the host it carries changes nearly every time.
+- The drawer beneath the page on a phone, the page moving aside from over it.
+
+*Later* ([Later](1036-the-iphones-page-kept-as-its-host-starts-again.md#later)):
+
+- Tried on an iPhone: left and come back to, with a document open and something half typed; and a document made from a set, the keyboard staying up.
+- A set's documents read again only where they changed: the host reads each of them for every answer, one to two seconds for four hundred on a phone, and up to ten as the app starts.
+- A set's last rows kept from one start of the app to the next.
+- What makes typing slow on an older iPhone: its log is needed.
 
 ## Rendering, export and publishing
 

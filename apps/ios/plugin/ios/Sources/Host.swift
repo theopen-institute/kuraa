@@ -49,6 +49,11 @@ final class KuraaHost {
   private var deviceWatching: DeviceWatch.Token?
   /** The network's changes told the host (0985), while this is kept. */
   private var pathWatching: DeviceWatch.Token?
+  /**
+   * The host's access code, one for as long as the app runs (1036): a host started again takes the page the one before
+   * it served, which stays as it is and makes its connections anew, and is not loaded over what its person was doing.
+   */
+  private let code: String = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
   /** Where the host serves its page, once it says (asked again on coming back). */
   private var served: URL?
   /**
@@ -70,7 +75,7 @@ final class KuraaHost {
   private var keptForReading = false
   /**
    * Back from the background with the host still answering (0717): for the window to look at its page, which iOS may
-   * have ended meanwhile (a host started again loads its page anew, by `onSaid`).
+   * have ended meanwhile (one started again says so by `onSaid`).
    */
   var onBack: ((TimeInterval) -> Void)?
   private var background: UIBackgroundTaskIdentifier = .invalid
@@ -185,6 +190,7 @@ final class KuraaHost {
         "KURAA_APP_STARTED=\(Self.appBegan)",
         // Why it is started again, where it is (1015).
         "KURAA_STARTED_AGAIN=\(startedAgain ?? "")",
+        "KURAA_HOST_TOKEN=\(code)",
       ] + (signerFds.isEmpty ? [] : ["KURAA_SIGNER_FDS=\(signerFds[0]),\(signerFds[1])"])
         + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)
@@ -313,9 +319,8 @@ final class KuraaHost {
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
       let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
       appLog.info("host serving in \(took) ms, \(Self.sinceAppBegan) ms after the app began: \(Memory.said, privacy: .public)")
-      // Each start's page at an address of its own before the #, too: a host started again serves at the same one with a
-      // new code, and to a web view an address that differs only after the # is a place in the page it shows, not a page
-      // to load. The page stayed, with the code of the host that was gone, refused everything until the app was quit.
+      // Each start's page at an address of its own before the #, too: to a web view, an address that differs only after
+      // the # is a place in the page it shows, not a page to load, where the plugin does load it (a page that is gone).
       let start = Int64(Date().timeIntervalSince1970 * 1000)
       guard let page = URL(string: "\(url)/?start=\(start)#token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
       served = URL(string: url)

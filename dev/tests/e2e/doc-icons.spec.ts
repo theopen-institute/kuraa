@@ -137,6 +137,40 @@ test('header art without an Unsplash key is chosen in the picker, changed to one
   }
 });
 
+test('header art and the icon are there with the text as a document opens, and stay as its editor comes: nothing moves (1036)', async ({ page }) => {
+  const { host, dir } = await ownHost();
+  try {
+    writeFileSync(join(dir, 'art.md'), '---\ntitle: Art\nicon: "🚀"\ncover: pictures/sky.png\n---\n\nThe text.\n');
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/api/rooms?**', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.getByTestId('file:art.md').click();
+    const previewed = page.getByTestId('editor-preview');
+    await expect(previewed.getByTestId('cover-image')).toBeVisible();
+    await expect(previewed.getByTestId('doc-icon')).toBeVisible();
+    const top = (at: string) => page.locator(at).evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    const title = await top('.editor-preview h1.editor-title');
+    const text = await top('.editor-preview .editor-prose > p');
+    // The same picture, moved into the live editor, not drawn again.
+    await previewed.getByTestId('cover-image').evaluate((el) => ((el as HTMLElement).dataset.same = 'yes'));
+    release();
+    await expect(previewed).toHaveCount(0);
+    await expect(page.getByTestId('cover-image')).toHaveAttribute('data-same', 'yes');
+    expect(await top('h1.editor-title')).toBe(title);
+    expect(await top('.editor-prose > p')).toBe(text);
+    // What the live editor offers is about the live document.
+    await page.getByTestId('cover-band').hover();
+    await page.getByTestId('cover-remove').click();
+    await expect.poll(() => readFileSync(join(dir, 'art.md'), 'utf8')).not.toContain('cover:');
+  } finally {
+    await host.close();
+  }
+});
+
 test('Add cover pressed while an image is added: each is a step of its own for ⌘Z (0537)', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {

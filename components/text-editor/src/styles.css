@@ -457,10 +457,11 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 .editor-title-block > .editor-over-title:has(.editor-over-title-icon) { margin-top: calc(-1 * var(--sp-12)); }
 /* The band over the page (0414): features' parts (header art), the editor's whole width; none, no room. With one,
    the icon overlaps its foot, on the page's colour. */
+.editor-over-title-at { display: contents; }
 .editor-over-title-band:not(:has(.editor-over-title-part > *)) { display: none; }
-.editor-scroll:has(> .editor-over-title-band .editor-over-title-part > *) > .editor-mount { padding-top: var(--sp-40); }
-.editor-scroll:has(> .editor-over-title-band .editor-over-title-part > *) .editor-title-block > .editor-over-title:has(.editor-over-title-icon) { margin-top: calc(-1 * var(--sp-40) - 40px); }
-.editor-scroll:has(> .editor-over-title-band .editor-over-title-part > *) .editor-over-title-icon > :is(button, span):has(.doc-icon-named) { background: var(--bg); }
+.editor-scroll:has(> .editor-over-title-at .editor-over-title-part > *) > .editor-mount { padding-top: var(--sp-40); }
+.editor-scroll:has(> .editor-over-title-at .editor-over-title-part > *) .editor-title-block > .editor-over-title:has(.editor-over-title-icon) { margin-top: calc(-1 * var(--sp-40) - 40px); }
+.editor-scroll:has(> .editor-over-title-at .editor-over-title-part > *) .editor-over-title-icon > :is(button, span):has(.doc-icon-named) { background: var(--bg); }
 .editor-prose h1.editor-title { margin: 0 0 0.6em; font-size: calc(1em + 0.75em * var(--doc-headings)); cursor: text; outline: none; overflow-wrap: anywhere; }
 /* The words drawn in an empty title or document are not text: hidden from screen readers and apps that read the screen ("/ ''", with a fallback for a browser without it), which get them as a label or placeholder instead (0118). */
 .editor-prose h1.editor-title:empty::before { content: attr(data-placeholder); content: attr(data-placeholder) / ''; color: var(--muted); pointer-events: none; }

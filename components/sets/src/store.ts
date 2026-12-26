@@ -4,7 +4,8 @@
 // something changed.
 import { shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
-import { SETS } from './routes.js';
+import type { RouteAnswer } from '@kuraa-writer/feature-kit';
+import { SETS, type SET } from './routes.js';
 
 export const sets = shallowRef<ReadonlySet<string>>(new Set());
 
@@ -47,8 +48,15 @@ export function takeJustMade(folder: string): boolean {
   return justMade.delete(folder);
 }
 
+/**
+ * Each set as its list last showed it (1036), by folder: drawn at once as it is opened again, and the host's answer over
+ * it as it comes, which for some hundred documents takes a phone a second or two.
+ */
+export const lastShown = new Map<string, RouteAnswer<typeof SET>>();
+
 export function forget(): void {
   asked++;
+  lastShown.clear();
   sets.value = new Set();
   justMade.clear();
 }

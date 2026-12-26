@@ -168,6 +168,15 @@ describe('one place holds your identity (0454)', () => {
     const asked = readDeviceRequest(line);
     expect(deviceToVouch(asked, holder.id, new Set([had])).signing).toBe(again.key.publicKey.toString('hex'));
     expect(deviceToVouch(asked, 'someone-else', new Set()).signing).toBe(again.key.publicKey.toString('hex'));
+    // A key named without its word for this request, or with its word for another (another box key, another key asked
+    // with): whoever asks does not hold it, or asks for what is sealed to it to be sealed to them. The key made is vouched for.
+    const made = again.key.publicKey.toString('hex');
+    const { proof: _word, ...unsigned } = asked.kept!;
+    expect(deviceToVouch({ ...asked, kept: unsigned as typeof asked.kept }, holder.id, new Set()).signing).toBe(made);
+    expect(deviceToVouch({ ...asked, box: 'ab'.repeat(32) }, holder.id, new Set()).signing).toBe(made);
+    const theirs = crypto.keyPair().publicKey.toString('hex');
+    expect(deviceToVouch({ ...asked, signing: theirs }, holder.id, new Set()).signing).toBe(theirs);
+    expect(deviceToVouch({ ...asked, kept: { ...asked.kept!, proof: '00'.repeat(64) } }, holder.id, new Set()).signing).toBe(made);
     // A holder from before reads no kept key and vouches for the one made: taken as this device's from then on.
     const old = JSON.parse(JSON.stringify(vouchFor(holder, again.key.publicKey.toString('hex'), 'Ada', { box: again.box }))) as unknown;
     expect(keyAnswered(old, again).pending).toBe(true);

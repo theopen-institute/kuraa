@@ -37,13 +37,23 @@ export interface AnswerKept {
 export async function takeAnswer(r: VouchAnswer, offered: AskedKey, here: string, o: AnswerKept): Promise<{ asked: AskedKey; you: YouGiven | null }> {
   // The file the request was made for, pinned then (0479): the answer comes later, to that person's keys.
   const person = offered.file ?? here;
-  await writePrivate(answerFile(person), JSON.stringify({ r, ...(offered.pending ? { made: offered.key.secretKey.toString('hex') } : {}) }));
-  try {
-    return await keepAnswer(r, offered, person, o);
-  } finally {
-    // Kept, or refused (not a vouch for this device): either way nothing to do again.
-    await rm(answerFile(person), { force: true });
-  }
+  const { readPerson } = await loadPerson();
+  // Whose identity was here as it asked: one left from before another signed in here is not kept (answerLeft).
+  const was = (await readPerson(person))?.id ?? null;
+  await writePrivate(answerFile(person), JSON.stringify({ r, was, ...(offered.pending ? { made: offered.key.secretKey.toString('hex') } : {}) }));
+  const kept = await keepAnswer(r, offered, person, o).catch(async (e: Error) => {
+    // Not for this device to keep: nothing to do again. Not kept just now (the key store locked, as on a phone started
+    // in the background; the disk full): left on the disk, and kept as the device next starts.
+    if (await notToKeep(e)) await rm(answerFile(person), { force: true });
+    throw e;
+  });
+  await rm(answerFile(person), { force: true });
+  return kept;
+}
+
+/** Whether keeping an answer failed for a reason that will not change (holder.ts, AnswerNotKept). */
+async function notToKeep(e: unknown): Promise<boolean> {
+  return e instanceof (await loadHolder()).AnswerNotKept;
 }
 
 /** All an answer brings, kept: the same done twice. */
@@ -76,19 +86,36 @@ async function keepAnswer(r: VouchAnswer, offered: AskedKey, person: string, o: 
 export async function answerLeft(person: string, o: AnswerKept): Promise<boolean> {
   const text = await readIfThere(answerFile(person));
   if (text === null) return false;
+  const drop = () => rm(answerFile(person), { force: true });
+  let saved: { r?: VouchAnswer; made?: unknown; was?: unknown } | null;
   try {
-    const saved = JSON.parse(text) as { r?: VouchAnswer; made?: unknown } | null;
+    saved = JSON.parse(text) as typeof saved;
+  } catch {
+    await drop();
+    return false;
+  }
+  try {
     const { requestKey } = await loadHolder();
+    const { readPerson } = await loadPerson();
+    // Asked while another identity was here than is now (someone signed in here since): not this one's to keep. The
+    // identity it vouches as, here already, is the same answer kept as far as its last write.
+    const now = (await readPerson(person))?.id ?? null;
+    const whose = (saved?.r?.vouched as { id?: unknown } | null)?.id;
+    if (saved?.was !== undefined && now !== saved.was && now !== whose) {
+      await drop();
+      return false;
+    }
     const base = await requestKey(person);
     const made = keyFromSecret(saved?.made);
     const offered: AskedKey = made ? { ...base, key: made, pending: true } : base;
     await keepAnswer(saved?.r ?? {}, offered, person, o);
+    await drop();
     o.log('this device was vouched for by your identity’s holder as it last stopped: what that brought is kept now (1037)');
     return true;
   } catch (e) {
-    o.log(`an answer to this device’s request, left from before it stopped, was not kept: ${(e as Error).message}`);
+    const gone = await notToKeep(e);
+    if (gone) await drop();
+    o.log(`an answer to this device’s request, left from before it stopped, was not kept${gone ? '' : ' yet (it is tried again as this device next starts)'}: ${(e as Error).message}`);
     return false;
-  } finally {
-    await rm(answerFile(person), { force: true });
   }
 }

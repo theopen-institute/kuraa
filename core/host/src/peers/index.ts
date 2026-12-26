@@ -51,6 +51,7 @@ export { identitiesOf, personOfKey, whoOf } from './who.js';
 export { SIGN_IN_WORDS, formatWords, isPairCode, parseWords, randomWords } from './words.js';
 export { MOST_PATH, type Asker, type MessageWork, type StreamWork, type WorkAnswer, type WorkKind, type WorkMade } from './work.js';
 export type { OfferingDevice, WorkElsewhere, WorkGiven } from './workElsewhere.js';
+export { keptWord, keptWordHolds, keyToVouch, type KeptSaid } from './keptKey.js';
 export { keepXwingNamed, nameXwing, readXwingStatement, xwingWord, xwingWordHolds, type XwingStatement } from './xwingNamed.js';
 export { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './yoursAsk.js';
 

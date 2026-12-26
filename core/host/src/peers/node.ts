@@ -381,7 +381,6 @@ export class PeerNode {
       isOut: (device) => this.isOut(device),
       removed: () => this.membership.removedKeys,
       heldBack: (device) => this.heldBack(device),
-      alone: (link) => this.transport.connections.isOwn(link.conn) || (this.transport.swarm?.shares ?? 1) <= 1,
       can: (device, cap) => this.can(device, cap),
       readsNoSpace: () => this.membership.readsNoSpace(),
       signingKeyNow: () => this.signingKeyNow(),
@@ -1051,7 +1050,10 @@ export class PeerNode {
     const origin = this.ws.forkedFrom?.split('@')[0];
     const tag = before ? '' : linkTag(ofOrigin && origin ? origin : this.ws.id, this.myKey, key);
     const mux = Protomux.from(conn);
-    if (!before) mux.pair({ protocol: CONTROL }, () => (this.closing ? undefined : this.linkUp(conn, key, letGo, false, true)));
+    // On a connection of this node's own the name of before is answered here; on the device's swarm's, once for the
+    // connection, there (deviceSwarm.ts): several workspaces' links are on it, and one would take the other's answer away.
+    const own = this.transport.connections.isOwn(conn);
+    if (!before && own) mux.pair({ protocol: CONTROL }, () => (this.closing ? undefined : this.linkUp(conn, key, letGo, false, true)));
     // A new connection to a device replaces its link: what was going on the old one is cut (0901), said where it was.
     const old = this.links.get(key);
     if (old && !old.closed && old.accepted && old.openStreams > 0) this.o.log(`peers: ${old.remote ?? `${key.slice(0, 8)}…`} connected again; ${old.openStreams} stream${old.openStreams === 1 ? '' : 's'} on the connection before cut`);
@@ -1100,7 +1102,12 @@ export class PeerNode {
       tag,
       release: () => {
         if (this.sameConnection.has(link)) return;
-        if (!before) mux.unpair({ protocol: CONTROL });
+        // The device is out of this workspace, and this workspace's pack logs were carried on the connection
+        // (sealedPacks.ts): closed, as Corestore is taken off a connection only as it closes, so it is carried them no
+        // longer. The other workspaces the two share connect again. Not for a link that closed otherwise (the other
+        // end's node closing to go on as another, a link made again): its connection goes on as before.
+        if (!this.closing && this.isOut(key) && this.history.sealedPacks.carriesOn(conn)) return void conn.destroy();
+        if (!before && own) mux.unpair({ protocol: CONTROL });
         const gone = (conn as unknown as { destroyed?: boolean; destroying?: boolean });
         // Heard on it (or done with it, or with everything): let go of for good. Never heard: the other end has none of
         // what was asked for, and may ask for what it has in a moment (letGo keeps the connection a while for it).

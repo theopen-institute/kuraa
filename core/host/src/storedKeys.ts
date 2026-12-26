@@ -418,21 +418,25 @@ export const deviceKeyPair = (stateDir: string, personFile: string | null): Prom
  * repository has none yet: its `device.json` names the same key (under the app, by its name in the key store; else its
  * file, copied), so every workspace made, joined or copied here from then on is this device under one key, and two
  * devices have one connection for all the workspaces they share (peers/deviceSwarm.ts). A repository that has a key
- * keeps it. Where the device's key cannot be had (its file names a secret the store has not), the workspace has one of
- * its own, as before.
+ * keeps it. Where the device's key's secret is gone (its file names one the store has not), the device's key is made anew.
  */
 export async function takeDeviceKey(stateDir: string, from: string, personFile: string | null): Promise<void> {
   const file = deviceKeyFile(stateDir);
   if ((await keyFileAt(file).catch(() => null)) || resolve(from) === resolve(file)) return;
+  // Its folder made where there is none (the device's, beside its settings), unlike a workspace's.
+  const { parents: _made, ...kept } = DEVICE;
+  const made = () => storedPair(from, { ...kept, ...(personFile ? { place: personFile } : {}) }, () => crypto.keyPair());
   try {
-    // Its folder made where there is none (the device's, beside its settings), unlike a workspace's.
-    const { parents: _made, ...kept } = DEVICE;
-    await storedPair(from, { ...kept, ...(personFile ? { place: personFile } : {}) }, () => crypto.keyPair());
-    await createOnly(file, await readFile(from, 'utf8'), { parents: false });
+    await made();
   } catch (e) {
-    if (e instanceof KeyNotHere) return;
-    throw e;
+    if (!(e instanceof KeyNotHere)) throw e;
+    // Its file names a secret the key store has no longer (signed out with the keys deleted, or a home folder copied
+    // from another computer): that key is gone from here for good, so the device has a new one, once, for every
+    // workspace after; not, quietly, a key apart for each.
+    await rm(from, { force: true });
+    await made();
   }
+  await createOnly(file, await readFile(from, 'utf8'), { parents: false });
 }
 
 /**

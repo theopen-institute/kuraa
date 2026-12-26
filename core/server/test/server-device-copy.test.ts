@@ -192,7 +192,15 @@ describe('a server device (0170)', () => {
     });
     expect(readFileSync(join(cyW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
     // The workspace's one history, Ada's, with no root of the copy's own.
-    await until(() => git(cyW.path, 'rev-parse', 'HEAD') === git(a.host.dir, 'rev-parse', 'HEAD'), 20_000, 'Ada’s history on Cy’s server device');
+    // Its files are checked out a moment before its branch is set: no commit there yet reads as not there yet.
+    const headOf = (dir: string) => {
+      try {
+        return git(dir, 'rev-parse', 'HEAD');
+      } catch {
+        return null;
+      }
+    };
+    await until(() => headOf(cyW.path) === git(a.host.dir, 'rev-parse', 'HEAD'), 20_000, 'Ada’s history on Cy’s server device');
     expect(git(cyW.path, 'rev-list', '--max-parents=0', 'HEAD')).toBe(git(a.host.dir, 'rev-list', '--max-parents=0', 'HEAD'));
 
     // What Cy changes there reaches Ada, and the server still holds none of it.

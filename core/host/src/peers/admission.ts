@@ -6,11 +6,10 @@ import type { Capability } from './policy.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkLink, decodeLink, holderProven, linkProven, type InviteLink } from './invite.js';
-import { LET_IN_AGAIN, SERVER_ONE_PERSON } from './inviting.js';
+import { LET_IN_AGAIN, REMOVED, SERVER_ONE_PERSON } from './inviting.js';
 import type { SigningKey } from '../signer.js';
 
 /** Why a device removed is not let in by a link. */
-const REMOVED = 'this device was removed from the workspace';
 
 /** How long a device let in by an invite link is let in again, connecting anew, before its join comes (0072). */
 const LET_IN_MS = 10 * 60_000;

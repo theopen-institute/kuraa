@@ -584,12 +584,17 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: said });
     expect(keyAnswered(r.vouched, again).key.publicKey.toString('hex')).toBe(had);
     expect(account.devices.map((d) => d.key)).toEqual([had]);
+    // The key named without its word for this request (whoever asks does not show it holds it): the key asked with.
+    const stranger = crypto.keyPair().publicKey.toString('hex');
+    const unproved = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...said, signing: stranger } });
+    expect(unproved.vouched).toBeTruthy();
+    expect(account.devices.map((d) => d.key)).toEqual([had, stranger]);
     // Removed, it is vouched for by the key made for the request.
     const removal = { kind: 'revoke' as const, key: had, name: 'Laptop', lost: false };
     await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal });
     const after = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: said });
     expect(keyAnswered(after.vouched, again).pending).toBe(true);
-    expect(account.devices.map((d) => d.key)).toEqual([said.signing]);
+    expect(account.devices.map((d) => d.key)).toEqual([stranger, said.signing]);
   });
 
   it('takes an identity from the device holding it (Move…), approved by its new address and passkey; the recovery key stays the person’s', async () => {

@@ -27,7 +27,7 @@ import type { PastVersionsSetting } from './letGo.js';
 import { createOnly, keyJson, type SecretPair } from '../base/keys.js';
 import { gate, restsOnAbsent, type GateContext } from './gate.js';
 import { Identity } from './identity.js';
-import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
+import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, REMOVED, SERVER_ONE_PERSON } from './inviting.js';
 import { syncGitOf, type TokensAt } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
@@ -154,7 +154,7 @@ export interface Joined {
 export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const link = o.invitation.trim();
   const l = decodeLink(link);
-  if (l.expires !== 0 && l.expires < Date.now()) throw new Error('This invite link has expired');
+  if (l.expires !== 0 && l.expires < Date.now()) throw new LinkRefused('This invite link has expired', { lasting: true });
   // A link for a server (0099) is joined by a server, which has no person: kuraa-server join.
   if (l.grant?.role === 'server' && (o.person !== null || o.vouched)) throw new Error('This invite link is for a server. Use it with kuraa-server join, on the server.');
   const dir = resolve(o.dir);
@@ -259,7 +259,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        reject(new LinkRefused(`Could not join: ${why}`));
+        reject(new LinkRefused(`Could not join: ${why}`, { lasting: true, removed: why.includes(REMOVED) }));
       }, 8000);
     };
     // Out even with its join (0099): said at once, as why.
@@ -269,7 +269,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       done = true;
       clearTimeout(timer);
       clearTimeout(refusal);
-      reject(new LinkRefused(`Could not join: ${why}`));
+      reject(new LinkRefused(`Could not join: ${why}`, { lasting: true, removed: why.includes(REMOVED) }));
     };
     node.events.welcome = (from, m, fromServer) => {
       if (welcomedBy.has(from.key) || !from.remote) return;

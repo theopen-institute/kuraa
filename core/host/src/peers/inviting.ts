@@ -51,6 +51,9 @@ const POLICY_AWAITED = 'it is still waiting for the workspace’s policy: try ag
  */
 export const SERVER_ONE_PERSON = 'a server lets people in only by a link for one person';
 
+/** What a device removed is turned away with: a join turned away so joins as a new device (hub-joins.ts, 1037). */
+export const REMOVED = 'this device was removed from the workspace';
+
 /**
  * What a device says to one joining by a link when it could not say in the policy that it let it in (1000 A7: a policy
  * operation held back, the signer gone, a disk refusing): nothing used up, nobody let in. Not a refusal of the link: the

@@ -1,7 +1,7 @@
 // A join by a link cut short, gone on with as the device starts (docs/decisions/1037, step 2): the mark beside the
 // folder keeps the link; what the join left is taken away and the workspace joined again, by itself.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -32,8 +32,8 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function hub(person: Person, root = temp('kuraa-resumed-'), signing = crypto.keyPair()): Promise<RunningHub> {
-  const h = await startHub({ root, log: process.env.PEER_LOG ? (m: string) => console.log(m) : undefined, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing } });
+async function hub(person: Person, root = temp('kuraa-resumed-'), signing = crypto.keyPair(), joinPace?: { lookMs: number; againMs: number }): Promise<RunningHub> {
+  const h = await startHub({ root, ...(joinPace ? { joinPace } : {}), log: process.env.PEER_LOG ? (m: string) => console.log(m) : undefined, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing } });
   running.push(h);
   return h;
 }
@@ -88,4 +88,42 @@ describe('a join by a link cut short (1037)', () => {
     expect(existsSync(join(root, 'left-behind'))).toBe(false);
     expect((await listed(again)).map((w) => w.id)).toEqual([ws!.id]);
   }, 180_000);
+
+  it('is tried again until the device that lets it in is reached: its mark kept meanwhile, and over a start', async () => {
+    const people = temp('kuraa-resumed-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const adaRoot = temp('kuraa-resumed-ada-');
+    const adaSigning = crypto.keyPair();
+    const a = await hub(ada, adaRoot, adaSigning);
+    expect((await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field' }) })).status).toBe(201);
+    await call(a, '/w/field/api/files', { method: 'POST', body: JSON.stringify({ path: 'one.md', content: '# One\n' }) });
+    const link = ((await (await call(a, '/w/field/api/peers/links', { method: 'POST', body: JSON.stringify({ hours: 1, once: true }) })).json()) as { link: string }).link;
+    // Ada's device is off as Bo's starts with a join cut short.
+    await a.close();
+    running.splice(running.indexOf(a), 1);
+
+    const root = temp('kuraa-resumed-root-');
+    const mark = join(root, '.joining-shared-workspace');
+    mkdirSync(root, { recursive: true });
+    writeFileSync(mark, JSON.stringify({ at: new Date().toISOString(), invitation: link }), { mode: 0o600 });
+    const signing = crypto.keyPair();
+    const pace = { lookMs: 4000 * SLOW, againMs: 1000 };
+    let b = await hub(bo, root, signing, pace);
+    // It reaches no one, more than once, and its mark is there still after each try.
+    await new Promise((r) => setTimeout(r, 12_000 * SLOW));
+    expect((await listed(b)).length).toBe(0);
+    const notes = () => readdirSync(root).filter((n) => n.startsWith('.joining-again.'));
+    expect(notes()).toHaveLength(1);
+    // Stopped and started: gone on with again.
+    await b.close();
+    running.splice(running.indexOf(b), 1);
+    expect(notes()).toHaveLength(1);
+    b = await hub(bo, root, signing, pace);
+    await hub(ada, adaRoot, adaSigning);
+    await until(async () => (await listed(b)).length === 1, 90_000, 'the workspace joined once Ada’s device is back');
+    const [ws] = await listed(b);
+    await until(() => existsSync(join(ws!.path, 'one.md')), 30_000, 'its files on Bo’s device');
+    await until(() => notes().length === 0, 20_000, 'the note gone once it is in');
+  }, 240_000);
 });

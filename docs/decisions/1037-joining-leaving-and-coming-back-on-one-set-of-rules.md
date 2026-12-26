@@ -35,9 +35,12 @@ The keys, the records and the files held. What failed was around them, in six wa
 Every device goes by the rules a server goes by, and what only ordinary devices had is deleted.
 
 1. **A device keeps its key.** A device asking to be yours (its words, a server's sign-in, the notes app) offers the key
-   it has beside the one made for the request (0454), with the identity that vouched for it. Whoever answers vouches for
-   the key it has where the identity is theirs and the key was not removed: nothing of the device changes, and its
-   syncing does not start again. Another identity's device, or one removed, gets the new key as before. A holder or
+   it has beside the one made for the request (0454), with the identity that vouched for it and that key's signature
+   over the request (the key asked with and its box key: `kuraa-kept-key`). Whoever answers vouches for the key it has
+   where the identity is theirs, the signature holds and the key was not removed, by one rule for a holder and a server
+   (`keptKey.ts`, keyToVouch): nothing of the device changes, and its syncing does not start again. A key named with no
+   such word is not believed: an asker could else have your identity vouch for a key it does not hold, with its own box
+   key. Another identity's device, or one removed, gets the new key as before. A holder or
    server from before reads only the new key, and goes on as it did. *Built.* Still to do in this step: a device joining
    a workspace again keeps the device key it had there.
 2. **One saved way in.** What is handed to a device is on disk before either side says done, taken up again at each
@@ -47,10 +50,15 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    kept (`vouch-answer.json`), kept from there, and kept again as the device starts where it was stopped among those
    writes; where your settings are is noted beside them (`you.handed.json`) and taken at that start, into the store
    here where there is one, else awaited with none founded; a restart of syncing that fails no longer loses it. A
-   device stopped after any of its first writes is in within seconds of starting again. The device that answered is
-   still told "did not finish" then. And a join by a link (*built*): each is marked beside its folder with its link,
+   device stopped after any of its first writes is in within seconds of starting again. An answer that could not be
+   kept just now (the key store locked, the disk full) stays on the disk and is kept at a later start; only one that
+   is not this device's to keep is dropped, or one left from before another identity came to be here. The device that
+   answered is still told "did not finish" then. And a join by a link (*built*): each is marked beside its folder with its link,
    on every hub as on a server (0832); cut short, what it left is taken away as the device starts and the workspace
-   joined again by that link. A link for one person, used, lets the one it was used by in again (their key was said
+   joined again by that link, tried again in a while (half a minute, longer each time) until it is joined or the link
+   is refused for good (used by someone else, revoked, expired), and noted beside the folders all the while
+   (`.joining-again.<hash>`), so a later start goes on too: the device that lets it in is often not reachable at the
+   first. A link for one person, used, lets the one it was used by in again (their key was said
    let in by it, no one revoked it on purpose, the key is not cut, and where the join counted the person is in still),
    and no one else. Until step 3b such a join leaves the first folder's device listed beside the second. Still to
    do: recovery, and the answering device told by what is saved.
@@ -89,9 +97,14 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      listener gives one to the workspace whose channel it opens), and tunnels tell the workspaces under one key
      apart by a code from the workspace's secret. The exchange of whose a connection is (0677, `whose.ts`) is
      deleted. **Protocol 35**: a Kuraa of before names its channels without the tag and is answered on the old
-     name, so both hear in their hellos why they do not sync. Not done: the links between two computers' other
-     workspaces over one link (`also`, tunnels.ts) are still there beside it; sealed workspaces' pack logs
-     (Corestore, one handler for a connection) are not yet shared by two sealed workspaces on one connection.
+     name, so both hear in their hellos why they do not sync. Sealed workspaces' pack logs go over a shared connection too, each store answering
+     for its own logs (Corestore answers for one store on a connection: where several are on one, a log asked for is
+     looked for in each), and where a device is out of a workspace whose logs were carried on the connection,
+     the connection is closed with that workspace's link, as Corestore is taken off one only as it closes; the other
+     workspaces the two share connect again. The swarm is let go of with the
+     app and taken up again by the state last asked for, one turn at a time, not by the order the calls came in. A
+     Kuraa of before is answered once for a connection, by the first workspace here. Not done: the links between two
+     computers' other workspaces over one link (`also`, tunnels.ts) are still there beside it.
    - **d. What goes with them**: Reconnect… (1025), the secret before (0916), a workspace's secret taken from your list
      (1029, 1030), "your settings have lost a device", and the settings' second copy of each workspace's secret.
 4. **One group of devices for each person.** Your identity's statements say which devices are yours, once; a workspace
@@ -115,6 +128,12 @@ workspace's tag. Every device and server updates together; the files and their h
   from: with a device that holds both under one key, it has the fork's link alone.
 - Whether a workspace's tag should come from its secret, not its id: as built, someone who knows a workspace's id and a
   device's key can learn whether that device holds it (never what is in it). A device joining has no secret yet.
+- **What a key that lasts gives away.** A device's key is its address on the network, and since stage a it never
+  changes. Anyone who was ever in a workspace with a device knows that key, and can from then on, after being removed
+  too, see when the device is online and from which IP address, whatever workspaces it holds; and with a workspace's
+  id can ask the device whether it holds that workspace. Before, a removal changed the key the others were found
+  under. Whether that is acceptable, or devices should be under a key for each person they sync with (many
+  connections again), is the owner's to decide.
 - Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one
   that can.
 
@@ -123,9 +142,23 @@ workspace's tag. Every device and server updates together; the files and their h
 - The folders of before brought under the device's one key (a carry: the new key vouched into each workspace, the old
   one left as a device that is gone), and with it step 1's rest.
 - One connection for TCP and the local network too, and the `also` tunnels deleted.
-- Two sealed workspaces' pack logs on one connection (one handler for Corestore's channel, asking each store).
 - The limits before a device is let in (what it may send, how many wait) counted for a connection, not for each
   workspace on it.
 
+- From a review of the branch (2026-12-25), proposed and not built:
+  - **One journal for a way in.** What is saved is five notes (`vouch-answer.json`, `you.handed.json`,
+    `you.taking.json`, `.joining-<id>` and `.joining-again.<hash>`, `device-key-out.json`), each gone on with by code
+    of its own. One file for a way in under way (what was handed, which steps are done), and one function that goes on
+    from it at each start and as the network or the other device returns, for words, a server's sign-in, a link, a
+    copy and recovery.
+  - **One channel for the connection itself**, the two devices' and no workspace's, on which each end names the
+    workspaces it asks for and is answered yes or no, and on which "your key was removed" is said. It takes the place
+    of the waits (three seconds for the other end to ask), of reading "no hello" as "has not this workspace", and of
+    the fork's second try as its origin's; and one rule whatever number of workspaces are on the swarm.
+  - **The device's key referred to, not copied** into each workspace's `device.json`; and the sharing kept by the hub
+    and handed down, not in lists of the process.
+  - **The order**: the carry for folders of before and the deletions of 3d before anything more is added, as every
+    device in use holds only folders of before, each alone on a swarm, and new workspaces beside them share one: the
+    least tried mix.
 - The trials of the audit (real hosts stopped after each write, with a server among them, on Node and on Bare) made
   tests of the repository.

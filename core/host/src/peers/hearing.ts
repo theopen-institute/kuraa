@@ -18,6 +18,7 @@ import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
 import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, type ControlMessage, type PeerLink } from './link.js';
 import type { Awaited } from './linkState.js';
 import { saidByPeer } from './said.js';
+import { REMOVED } from './inviting.js';
 import type { SigningKey } from '../signer.js';
 
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
@@ -29,7 +30,6 @@ const TURNED_AWAY_LINES = 20;
 const MAX_TURNED_AWAY = 256;
 
 /** A bye's reason to a device out of the workspace. */
-const REMOVED = 'this device was removed from the workspace';
 /** A bye's reason where this device is older than the other: said from the sender's side, as it goes. */
 const THEY_ARE_OLDER = 'the other device runs an older kuraa: update that one to sync';
 /** Where the sender is the older. */
@@ -315,8 +315,10 @@ export class Hearing {
       if (same) {
         const told = await this.ctx.identity.revocationsOf(link.key);
         if (told.length) link.send({ type: 'records', records: told });
-        this.ctx.outTold(link.key);
       }
+      // Turned away unheard from now on, whatever workspace its hello named: one that names another is told as much
+      // by its being turned away as removed, and would else be heard at every connection, for good.
+      this.ctx.outTold(link.key);
       return this.turnAway(link, h, REMOVED);
     }
     // A fork and the workspace it came from may fetch from each other; neither brings the other's work in on its own.

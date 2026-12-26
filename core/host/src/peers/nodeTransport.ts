@@ -268,7 +268,8 @@ export class NodeTransport {
         // A device connected on the local network or over TCP is not connected to again through the DHT.
         refuses: (key) => key === mine || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false,
         names: (key) => [`${CONTROL}/${linkTag(this.ctx.ws().id, mine, key)}`],
-        connected: (conn, letGo) => this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), letGo),
+        connected: (conn, letGo, before) => this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), letGo, before),
+        nameBefore: CONTROL,
         relayThrough: (force) => this.net.relayFor(force),
         // A server connects to every member of a workspace, and strangers can connect to it (0112): more than the 64 a
         // device's swarm keeps, so connections no one lets in yet do not stop it reaching members.

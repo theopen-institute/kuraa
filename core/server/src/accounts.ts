@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type XwingStatement, accountGoneMessage, accountYouMessage, handoverText, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, keyToVouch, type KeptSaid, type XwingStatement, accountGoneMessage, accountYouMessage, handoverText, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -198,7 +198,7 @@ export interface DeviceSaid {
   /** Its X-Wing key (0755), with its signing key's word for it: named as it signs in, and the vault sealed to it (0870). */
   xwing?: { xwing: string; proof: string };
   /** The key it has already (1037), and the identity that vouched for it: vouched for here where it is this account's still. */
-  kept?: { signing: string; id: string; xwing?: { xwing: string; proof: string } };
+  kept?: KeptSaid;
 }
 
 /** What a device signing in is given: the identity's vouch for its key, and the settings' workspace, where there is one. */
@@ -431,10 +431,11 @@ export function deviceSaid(v: unknown): DeviceSaid {
   // Its X-Wing key where its own key's word for it holds (0870); a word that does not hold is left out, not refused.
   const x = d.xwing as { xwing?: unknown; proof?: unknown } | undefined;
   const xwing = x && typeof x.xwing === 'string' && XWING_HEX.test(x.xwing) && typeof x.proof === 'string' && xwingWordHolds(d.signing, x.xwing, x.proof) ? { xwing: { xwing: x.xwing, proof: x.proof } } : {};
-  const k = d.kept as { signing?: unknown; id?: unknown; xwing?: { xwing?: unknown; proof?: unknown } } | undefined;
+  // The key it has already (1037), with that key's word for this request: whether it is vouched for is signIn's (keyToVouch).
+  const k = d.kept as { signing?: unknown; id?: unknown; proof?: unknown; xwing?: { xwing?: unknown; proof?: unknown } } | undefined;
   const kx = k?.xwing;
-  const kept = k && typeof k.signing === 'string' && HEX64.test(k.signing) && typeof k.id === 'string'
-    ? { kept: { signing: k.signing, id: k.id, ...(kx && typeof kx.xwing === 'string' && XWING_HEX.test(kx.xwing) && typeof kx.proof === 'string' && xwingWordHolds(k.signing, kx.xwing, kx.proof) ? { xwing: { xwing: kx.xwing, proof: kx.proof } } : {}) } }
+  const kept = k && typeof k.signing === 'string' && HEX64.test(k.signing) && typeof k.id === 'string' && typeof k.proof === 'string'
+    ? { kept: { signing: k.signing, id: k.id, proof: k.proof, ...(kx && typeof kx.xwing === 'string' && XWING_HEX.test(kx.xwing) && typeof kx.proof === 'string' && xwingWordHolds(k.signing, kx.xwing, kx.proof) ? { xwing: { xwing: kx.xwing, proof: kx.proof } } : {}) } }
     : {};
   return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device', box: d.box, ...xwing, ...kept };
 }
@@ -1301,10 +1302,7 @@ export class Accounts {
     const said = deviceSaid(body.device);
     const { account, unlocked } = await this.granted(body.grant, 'sign-in');
     // A device of this account's signing in again is vouched for by the key it has (1037): one removed is not among them.
-    const k = said.kept;
-    const device: DeviceSaid = k && k.id === account.person && account.devices.some((d) => d.key === k.signing)
-      ? { signing: k.signing, name: said.name, box: said.box, ...(k.xwing ? { xwing: k.xwing } : {}) }
-      : said;
+    const { kept: _kept, ...device } = keyToVouch(said, account.person, (key) => account.devices.some((d) => d.key === key));
     const added = !account.devices.some((d) => d.key === device.signing);
     const { vouched, xwing } = this.vouch(account, unlocked, device);
     account.changed = this.now();

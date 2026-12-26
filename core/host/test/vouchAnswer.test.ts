@@ -90,4 +90,34 @@ describe('an answer to a device’s request, saved before it is kept (1037)', ()
     expect(await readPerson(b)).toBeNull();
     expect(existsSync(answerFile())).toBe(false);
   });
+
+  it('stays on the disk where it could not be kept just now, and is kept as the device next starts', async () => {
+    const holder = await createPerson('Ada', a);
+    const offered = await requestKey(b);
+    const r = { vouched: plain(vouchFor(holder, offered.key.publicKey.toString('hex'), 'Ada', { box: offered.box })), you: YOU };
+    // The note of your settings' place cannot be written (a full disk, a key store locked): nothing is kept.
+    let failing = true;
+    const now: AnswerKept = { ...kept, handed: async (you, person) => (failing ? Promise.reject(new Error('ENOSPC: no space left on device')) : kept.handed(you, person)) };
+    await expect(takeAnswer(r, offered, b, now)).rejects.toThrow('ENOSPC');
+    expect(existsSync(answerFile())).toBe(true);
+    // Still failing at the next start: still there.
+    expect(await answerLeft(b, now)).toBe(false);
+    expect(existsSync(answerFile())).toBe(true);
+    failing = false;
+    expect(await answerLeft(b, now)).toBe(true);
+    expect((await readPerson(b))?.id).toBe(holder.id);
+    expect(handed).toEqual([{ you: YOU, person: holder.id }]);
+    expect(existsSync(answerFile())).toBe(false);
+  });
+
+  it('drops one left from before another identity came to be here', async () => {
+    const holder = await createPerson('Ada', a);
+    const offered = await requestKey(b);
+    writeFileSync(answerFile(), JSON.stringify({ r: { vouched: plain(vouchFor(holder, offered.key.publicKey.toString('hex'), 'Ada', { box: offered.box })), you: YOU }, was: null }));
+    process.env.KURAA_PERSON = b;
+    const other = await createPerson('Someone else', b);
+    expect(await answerLeft(b, kept)).toBe(false);
+    expect((await readPerson(b))?.id).toBe(other.id);
+    expect(existsSync(answerFile())).toBe(false);
+  });
 });

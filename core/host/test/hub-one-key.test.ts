@@ -2,6 +2,7 @@
 // keeps the device's key gives it to each workspace joined there, the workspaces two devices share go over the one
 // swarm each has, a device taken out of one goes on in the other, and joins the first again as a new device.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,7 +37,7 @@ afterEach(async () => {
 /** A hub that keeps its device's one key, as the app's does. */
 async function hub(person: Person): Promise<RunningHub & { keyFile: string }> {
   const keyFile = join(temp('kuraa-onekey-device-'), 'device-key.json');
-  const h = await startHub({ root: temp('kuraa-onekey-'), deviceKeyFile: keyFile, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing: crypto.keyPair() } });
+  const h = await startHub({ root: temp('kuraa-onekey-'), deviceKeyFile: keyFile, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[${person.name}] ${m}`) } : {}), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing: crypto.keyPair() } });
   running.push(h);
   return Object.assign(h, { keyFile });
 }
@@ -115,5 +116,48 @@ describe('a device under one key, and one connection between two devices (1037)'
     expect(keyOf(b, back.id)).not.toBe(keyOf(b, second.id));
     await until(async () => (await b.hub.hostOf(back.id)!.host.peers?.status())?.removed === false, 20_000, 'Bo’s new copy in');
     await until(() => existsSync(join(back.path, 'not-his.md')), 30_000, 'what was written meanwhile on Bo’s new copy');
+  }, 240_000);
+
+  it('carries the pack logs of two sealed workspaces on the one connection two devices have', async () => {
+    const people = temp('kuraa-onekey-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const a = await hub(ada);
+    const b = await hub(bo);
+    await made(a, 'Field');
+    await made(a, 'Second');
+    const joined: Listed[] = [];
+    for (const id of ['field', 'second']) {
+      const r = await join_(b, await link(a, id));
+      expect(r.status, await r.clone().text()).toBe(201);
+      joined.push(((await r.json()) as { workspace: Listed }).workspace);
+    }
+    expect(shares(a, 'field')).toBe(2);
+    expect(shares(b, joined[0]!.id)).toBe(2);
+    const refOr = (dir: string, ref: string) => {
+      try {
+        return execFileSync('git', ['-C', dir, 'rev-parse', '--verify', '-q', ref], { encoding: 'utf8' }).trim();
+      } catch {
+        return '';
+      }
+    };
+    // Each sealed as a workspace of before was (its sealed work in pack logs, carried by Corestore on the link's connection).
+    const ids = ['field', 'second'] as const;
+    for (const [i, id] of ids.entries()) {
+      const mine = a.hub.hostOf(id)!.host;
+      const theirs = b.hub.hostOf(joined[i]!.id)!.host;
+      await mine.peers!.seal();
+      await until(async () => (await theirs.peers!.node.identity.policy()).sealed, 30_000, `${id} sealed on Bo’s device`);
+    }
+    for (const [i, id] of ids.entries()) {
+      const mine = a.hub.hostOf(id)!.host;
+      const dirA = mine.dir;
+      const everyone = (await mine.peers!.node.identity.policy()).everyone;
+      const signer = (await mine.peers!.node.signingKeyNow()).publicKey.toString('hex');
+      await write(a, id, `sealed-${id}.md`);
+      const branch = execFileSync('git', ['-C', dirA, 'symbolic-ref', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+      const sealedMain = `refs/kuraa/sealed-spaces/${signer}/${everyone}/heads/${branch}`;
+      await until(() => !!refOr(dirA, `refs/heads/${branch}`) && refOr(joined[i]!.path, sealedMain) === refOr(dirA, `refs/heads/${branch}`), 60_000, `Ada’s pack of ${id} taken in on Bo’s device`);
+    }
   }, 240_000);
 });

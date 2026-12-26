@@ -137,6 +137,11 @@ export const statementText = (key: string, person: string, name: string, box: st
  * against a quantum computer: its own word, which alone names nothing (0708), carried in its identity's statement.
  */
 export const xwingKeyText = (key: string, xwing: string) => signedText('kuraa-xwing-key', key, xwing);
+/**
+ * What the key a device has already signs as it asks to be yours again (1037): the key it asks with and its box key, so
+ * whoever answers vouches for the key kept only for a device that holds it.
+ */
+export const keptKeyText = (kept: string, signing: string, box: string) => signedText('kuraa-kept-key', kept, signing, box);
 
 /**
  * What a person's identity signs to name a device's X-Wing key (0755), as its statement names its box key (0708): the

@@ -51,6 +51,11 @@ export interface HubCommonOptions {
   /** Syncing with other devices, for the workspaces that are shared: joined from an invite link, or that invited someone. */
   peers?: PeerOptions;
   log?: (m: string) => void;
+  /**
+   * How long a join by a link looks for a device to let it in (join.ts: two minutes), and how long after one cut short
+   * failed it is first tried again (hub-joins.ts, goOnWith: half a minute, longer each time). Shortened by tests.
+   */
+  joinPace?: { lookMs?: number; againMs?: number };
 }
 
 /**

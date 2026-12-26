@@ -55,6 +55,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import Corestore, { type Core, type Encryption } from 'corestore';
+import Protomux from 'protomux';
 import { packLogText } from '@kuraa-writer/kernel/signed';
 import { hashing, randomBytes } from '../base/crypto.js';
 import { readIfThere, setAsideUnreadable, isThereFollowing } from '../base/files.js';
@@ -71,6 +72,30 @@ import { everyoneSpace } from './policy.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
 import type { SealedRefs } from './sealedRefs.js';
+
+/**
+ * The stores whose pack logs are carried on each connection (1037). Two devices have one connection through the DHT for
+ * all the workspaces they share (deviceSwarm.ts), and Corestore answers on a connection, for a log not open yet, from
+ * the store that replicated on it last. So where several stores are on one, a log asked for is looked for in each.
+ */
+const storesOn = new WeakMap<object, Set<Corestore>>();
+
+/** A store's logs carried on a connection (Corestore's replication), beside any other workspace's there. */
+function carryOn(conn: PeerLink['conn'], store: Corestore): void {
+  let on = storesOn.get(conn);
+  if (!on) storesOn.set(conn, (on = new Set()));
+  if (on.has(store)) return;
+  on.add(store);
+  store.replicate(conn);
+  if (on.size < 2) return;
+  const stores = on;
+  const mux = Protomux.from(conn);
+  type Asked = { closing?: boolean; _attachMaybe(mux: unknown, discoveryKey: Buffer): Promise<void> };
+  mux.pair({ protocol: 'hypercore/alpha' }, async (discoveryKey) => {
+    if (!discoveryKey || discoveryKey.byteLength !== 32) return;
+    for (const s of stores as unknown as Set<Asked>) if (!s.closing) await s._attachMaybe(mux, discoveryKey);
+  });
+}
 
 /** The workspace's own branches: what the everyone-space's packs carry (0757). */
 const HEADS = 'refs/heads/';
@@ -272,13 +297,6 @@ export interface SealedPacksContext {
   links(): Iterable<PeerLink>;
   /** A device that let this one in, held back until another shows it in (0670): its logs neither said nor carried meanwhile. */
   heldBack(device: string): boolean;
-  /**
-   * Whether a link's connection is this workspace's alone (1037): its own (TCP, the local network, a tunnel), or the
-   * device's swarm's while no other workspace is on it. Corestore answers for one store on a connection, and is taken
-   * off one only as it closes, so the logs are carried on no connection workspaces share; sealed refs (0868) carry
-   * sealed work there.
-   */
-  alone(link: PeerLink): boolean;
   signingKeyNow(): Promise<SigningKey>;
   closing(): boolean;
   log(m: string): void;
@@ -572,12 +590,16 @@ export class SealedPacks {
   carry(link: PeerLink): void {
     if (!this.store || this.carried.has(link) || link.closed || !link.accepted || this.ctx.heldBack(link.key)) return;
     this.carried.add(link);
-    if (!this.ctx.alone(link)) return void this.ctx.log(`peers: pack logs not carried to ${link.key.slice(0, 8)}…: its connection is shared with another workspace of this device`);
     try {
-      this.store.replicate(link.conn);
+      carryOn(link.conn, this.store);
     } catch (e) {
       this.ctx.log(`peers: pack logs not carried to ${link.key.slice(0, 8)}…: ${(e as Error).message}`);
     }
+  }
+
+  /** Whether this workspace's logs are carried on a connection (carryOn): one closed with its link, as Corestore is taken off a connection only as it closes (node.ts, linkUp). */
+  carriesOn(conn: object): boolean {
+    return !!this.store && !!storesOn.get(conn)?.has(this.store);
   }
 
   /**

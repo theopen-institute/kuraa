@@ -925,8 +925,14 @@ export class Hub implements HubServed, HubParts {
     if (!file) return [];
     const text = await readIfThere(file);
     if (text === null) return [];
-    const v = JSON.parse(text) as unknown;
-    return Array.isArray(v) ? v.filter((w): w is string => typeof w === 'string') : [];
+    try {
+      const v = JSON.parse(text) as unknown;
+      return Array.isArray(v) ? v.filter((w): w is string => typeof w === 'string') : [];
+    } catch {
+      // Damaged: read as naming none, so nothing joined or copied here fails for it; a workspace this device's key was
+      // removed from is found again as its join is turned away (hub-joins.ts), and noted anew.
+      return [];
+    }
   }
 
   /**

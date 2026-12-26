@@ -20,8 +20,13 @@ export interface SeatHolder {
   refuses(key: string): boolean;
   /** The names of the channels a device opens to ask for this workspace on a connection (link.ts, linkTag). */
   names(key: string): string[];
-  /** A connection for this workspace: a link is made on it; `letGo`, called once that link (and any made after it on the same connection) is gone. */
-  connected(conn: SwarmConnection, letGo: (heard: boolean) => void): void;
+  /**
+   * A connection for this workspace: a link is made on it; `letGo`, called once that link (and any made after it on the
+   * same connection) is gone. `before`: asked for by the name of before 1037, with no workspace's tag (link.ts).
+   */
+  connected(conn: SwarmConnection, letGo: (heard: boolean) => void, before?: boolean): void;
+  /** The name a Kuraa of before 1037 asks by, where this workspace answers it (to say why the two do not sync). */
+  nameBefore?: string;
   /** A relay to go through (network.ts, relayFor). */
   relayThrough(force: boolean | undefined): Buffer | null;
   /** More devices than Hyperswarm's own most (a server's, 0112). */
@@ -44,8 +49,6 @@ class DeviceSwarm {
   readonly conns = new Map<string, Held>();
   /** The seats that have let go with the app (suspend). */
   private readonly away = new Set<SwarmSeat>();
-  private suspending: Promise<void> | null = null;
-  private resuming: Promise<void> | null = null;
   readonly swarm: Hyperswarm;
 
   constructor(private readonly id: string, dht: HyperDHT, keyPair: SecretPair, readonly mine: string) {
@@ -92,6 +95,9 @@ class DeviceSwarm {
       if (this.conns.get(key) === held) this.conns.delete(key);
     });
     const found = new Set((info?.topics ?? []).map((t) => t.toString('hex')));
+    // A Kuraa of before names no workspace: answered once for the connection, by the first workspace here that would.
+    const first = [...this.seats].find((x) => x.holder.nameBefore);
+    if (first) Protomux.from(conn).pair({ protocol: first.holder.nameBefore! }, () => this.give([...this.seats].find((x) => x.holder.nameBefore) ?? first, key, true));
     for (const seat of [...this.seats]) {
       this.answer(seat, held, key);
       // Alone on the swarm, every connection is its workspace's, as it ever was. Among several: the workspace that dials
@@ -109,7 +115,7 @@ class DeviceSwarm {
   }
 
   /** Give a seat the connection to a device, if there is one and it does not hold it. */
-  give(seat: SwarmSeat, key: string): void {
+  give(seat: SwarmSeat, key: string, before = false): void {
     const held = this.conns.get(key);
     if (!held || held.holds.has(seat) || !this.seats.has(seat) || seat.holder.closing() || seat.holder.refuses(key)) return;
     if ((held.conn as unknown as { destroyed?: boolean; destroying?: boolean }).destroyed || (held.conn as unknown as { destroying?: boolean }).destroying) return;
@@ -122,7 +128,7 @@ class DeviceSwarm {
       let_ = true;
       held.holds.delete(seat);
       this.unheldSoon(held, heard);
-    });
+    }, before);
   }
 
   /**
@@ -152,21 +158,50 @@ class DeviceSwarm {
     this.swarm.leavePeer(Buffer.from(key, 'hex'));
   }
 
+  /** Whether the swarm is let go of now (Hyperswarm suspended), and the turn that brings it to what is wanted. */
+  asleep = false;
+  private turning: Promise<void> | null = null;
+
+  /** Wanted let go of: every workspace on it has let go with the app (0360). */
+  private wantsAsleep(): boolean {
+    return this.seats.size > 0 && [...this.seats].every((s) => this.away.has(s));
+  }
+
+  /**
+   * The swarm brought to what its workspaces want now, one turn at a time: asked again while it turns, it turns again
+   * at the end, to what is wanted then. So a phone put away, taken up and put away again in a moment ends let go of,
+   * and one taken up twice ends awake, whatever order the calls came in.
+   */
+  settle(o: { log?: (m: string) => void } = {}): Promise<void> {
+    if (this.turning) return this.turning;
+    if (this.wantsAsleep() === this.asleep) return Promise.resolve();
+    const turn = (async () => {
+      try {
+        // Each turn waits on Hyperswarm, so `turning` is set before this ends.
+        while (this.wantsAsleep() !== this.asleep) {
+          const to = this.wantsAsleep();
+          if (to) await this.swarm.suspend(o);
+          else await this.swarm.resume(o);
+          this.asleep = to;
+        }
+      } finally {
+        this.turning = null;
+      }
+    })();
+    this.turning = turn;
+    return turn;
+  }
+
   /** Let go of with the app (0360), once every workspace on it has: Hyperswarm closes its connections and suspends the DHT node. */
   suspend(seat: SwarmSeat, o: { log?: (m: string) => void }): Promise<void> {
     this.away.add(seat);
-    if ([...this.seats].some((s) => !this.away.has(s))) return Promise.resolve();
-    this.suspending ??= Promise.resolve(this.resuming).then(() => this.swarm.suspend(o)).finally(() => (this.suspending = null));
-    return this.suspending;
+    return this.settle(o);
   }
 
   /** Taken up again, as the first workspace on it comes back. */
   resume(seat: SwarmSeat, o: { log?: (m: string) => void }): Promise<void> {
-    const was = this.away.size;
     this.away.delete(seat);
-    if (!was) return Promise.resolve();
-    this.resuming ??= Promise.resolve(this.suspending).then(() => this.swarm.resume(o)).finally(() => (this.resuming = null));
-    return this.resuming;
+    return this.settle(o);
   }
 
   /** A workspace's node gone from the swarm; the last, the swarm itself (its notices on the DHT taken back unless quitting, 0774). */
@@ -182,7 +217,8 @@ class DeviceSwarm {
       for (const other of this.seats) this.answer(other, held, key);
       if (this.seats.size) this.unheldSoon(held);
     }
-    if (this.seats.size) return;
+    // The seats left may all be away (the one that went was not), or the reverse.
+    if (this.seats.size) return void this.settle().catch(() => undefined);
     if (swarms.get(this.id) === this.made) swarms.delete(this.id);
     for (const held of this.conns.values()) if (held.unheld) clearTimeout(held.unheld);
     const swarm = this.swarm;
@@ -224,6 +260,11 @@ export class SwarmSeat {
   /** How many workspaces are on the swarm now. */
   get shares(): number {
     return this.shared.seats.size;
+  }
+
+  /** Whether the swarm is let go of with the app now (every workspace on it has let go). */
+  get asleep(): boolean {
+    return this.shared.asleep;
   }
 
   /** Whether this seat dials a device now. */
@@ -319,5 +360,7 @@ export async function takeSeat(o: { bootstrap?: unknown[]; dht: { port?: number;
   if (most) (shared.swarm as unknown as { maxPeers: number }).maxPeers = most;
   // The connections open already: this workspace answers on them too, and asks as it dials (joinPeer).
   for (const [key, held] of shared.conns) shared.answer(seat, held, key);
+  // A swarm let go of with the app is taken up for a workspace that has not let go.
+  void shared.settle().catch(() => undefined);
   return seat;
 }

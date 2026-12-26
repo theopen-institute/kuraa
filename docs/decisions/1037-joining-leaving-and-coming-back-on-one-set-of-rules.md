@@ -178,12 +178,22 @@ workspace's tag. Every device and server updates together; the files and their h
   from: with a device that holds both under one key, it has the fork's link alone.
 - Whether a workspace's tag should come from its secret, not its id: as built, someone who knows a workspace's id and a
   device's key can learn whether that device holds it (never what is in it). A device joining has no secret yet.
+  *Decided by the owner (2026-12-26): from its secret once a device is in, so that someone removed cannot ask a device
+  which workspaces it holds; a device joining keeps the tag from the id until it is in. Not built yet (below, the order).*
+  **Put back to the owner before it is built**: as decided it does not keep someone removed out. A device that is
+  behind (off through two removals) has only a secret of before, or none it can use, and must still be answered, as
+  must a device joining, which has none: so a device would go on answering the tag from the id to whoever asks, and
+  someone removed asks that way, under a new key. What would keep them out is to answer by who asks, the tags as they
+  are: a device in the workspace by its key is answered; any other only on showing a link that a member signed, not
+  expired or revoked. One change, in the ask (asking.ts), not in the tags.
 - **What a key that lasts gives away.** A device's key is its address on the network, and since stage a it never
   changes. Anyone who was ever in a workspace with a device knows that key, and can from then on, after being removed
   too, see when the device is online and from which IP address, whatever workspaces it holds; and with a workspace's
   id can ask the device whether it holds that workspace. Before, a removal changed the key the others were found
   under. Whether that is acceptable, or devices should be under a key for each person they sync with (many
-  connections again), is the owner's to decide.
+  connections again), is the owner's to decide. *Decided by the owner (2026-12-26): accepted, with the cost said as
+  it is here, the IP address included, and a later act kept open that gives a device a new key, for someone who
+  needs to be rid of a person removed (Later).*
 - Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one
   that can.
 
@@ -195,16 +205,34 @@ workspace's tag. Every device and server updates together; the files and their h
   workspace on it.
 
 - From a review of the branch (2026-12-25), proposed and not built:
-  - **One journal for a way in.** What is saved is five notes (`vouch-answer.json`, `you.handed.json`,
-    `you.taking.json`, `.joining-<id>` and `.joining-again.<hash>`, `device-key-out.json`), each gone on with by code
-    of its own. One file for a way in under way (what was handed, which steps are done), and one function that goes on
-    from it at each start and as the network or the other device returns, for words, a server's sign-in, a link, a
-    copy and recovery.
+  - **One journal for a way in.** What is saved is seven notes (`vouch-answer.json`, `you.handed.json`,
+    `you.taking.json`, `.joining-<id>`, `.joining-again.<hash>`, `device-key-out.json`, `device-before.json`), each
+    gone on with by code of its own. One file for a way in under way (what was handed, which steps are done), and
+    one function that goes on from it at each start and as the network or the other device returns, for words, a
+    server's sign-in, a link, a copy and recovery. Decided by the owner (2026-12-26): yes, once what is built has
+    been tried on devices and before the next release; the ways in moved over one at a time, each old note deleted
+    as its way moves, recovery straight onto the journal. Not built.
   - **One channel for the connection itself**: *built*, in 3c, but for one part: "your key was removed" is still
     said by the workspace's link as it turns the device away, not on the connection's channel.
-  - **The device's key referred to, not copied** into each workspace's `device.json`; and the sharing kept by the hub
-    and handed down, not in lists of the process.
-  - **The order**: the carry for folders of before (*built*, 3b) and the deletions of 3d before anything more is
-    added. So the journal, the key referred to and the lists handed down wait for 3d, which waits for the devices.
+  - **The device's key referred to, not copied** into each workspace's `device.json` (decided by the owner,
+    2026-12-26: with the journal, a folder reading the device's key itself); and the sharing kept by the hub and
+    handed down, not in lists of the process.
+  - **The order** (the owner, 2026-12-26): the trials made tests; what a trial on devices needs, put to the owner;
+    a join gone on with shown; the tag from the secret; then the journal with the key referred to, all before the
+    next release. The deletions of 3d stay for the release after the one the devices have run.
+- A join gone on with shown (the owner, 2026-12-26): where a join under way shows, as "Joining again…" with what it
+  waits for; when it gives up, said once, with why and what to do. No new section or dialog. *Done: a greyed row in
+  the workspaces' menu, where a copy under way shows, named for whose device made the link (a link does not say what
+  its workspace is called), saying "Joining again…" and what the last try said it waits for; given up, a note says
+  why and to ask for a new link, once (the hub lists both with its workspaces, to the owner).*
+- An act that gives a device a new key of its own, for someone who needs to be rid of a person removed (what a key
+  that lasts gives away, above).
 - The trials of the audit (real hosts stopped after each write, with a server among them, on Node and on Bare) made
-  tests of the repository.
+  tests of the repository. *Done: `dev/tests/trials/` (vitest's project `trials`, `pnpm exec vitest run --project
+  trials`): a device back behind two removals, carried or not, with a server or only the server on; one device one
+  row; a way in stopped after each step it writes. They found two older faults, mended with them: a join stopped between
+  the folder taking the workspace's name and the list saying so left the workspace listed with "Its folder is gone"
+  for good (now found again under its name, `foundByName`); and a device stopped as git wrote its index left the
+  index's lock, and took in no change after (now taken away as the folder is held, like the branches' locks).*
+- **No merge and no release** (the owner, 2026-12-26) until the trials have run as tests against the branch, and the
+  owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.

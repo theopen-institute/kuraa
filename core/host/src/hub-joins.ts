@@ -4,7 +4,7 @@
 // (0788); each listed as opening while it is under way, said how it is going (joinStatus), and stopped and waited for
 // as the hub closes (0613 M7).
 import { mkdir, readdir, rm } from 'node:fs/promises';
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { HttpError, LinkRefused } from './base/errors.js';
 import { hashing } from './base/crypto.js';
 import { readIfThere, writeAtomic } from './base/files.js';
@@ -46,6 +46,8 @@ async function markJoining(isServer: boolean, root: string, id: string, invitati
  * refused for good: `.joining-again.<the link's hash>`, a name no join's own mark has (a workspace's id holds no dot).
  */
 const AGAIN = /^again\.[0-9a-f]{16}$/;
+/** What a join gone on with is said to wait for before its first try has answered. */
+const LOOKING = 'Looking for a device that can let you in.';
 const againNote = (root: string, invitation: string): string => join(root, `${JOINING_MARK}again.${hashing('sha256').update(invitation).digest('hex').slice(0, 16)}`);
 
 /** What a join cut short left: its folder, and its git folder where that is kept beside it (0700), as the folder's `.git` says. */
@@ -210,9 +212,13 @@ export class HubJoins {
       // A join begun since this hub started, under way now under that id: its own mark and folder, not ones left.
       if (!/^[a-z0-9-]+$/.test(id) || this.reserved.has(id)) continue;
       const invitation = await linkIn(mark);
-      // Listed after all (stopped between the list's saving and the mark's going): nothing to do but the mark.
-      if (!this.p.table.get(id)) await removeHalfJoined(join(root, id));
-      if (!this.p.table.get(id) && invitation) {
+      // Listed after all (stopped between the list's saving and the mark's going): nothing to do but the mark. Told by
+      // its folder, not the mark's id: a workspace joined is listed under what it calls itself, its folder named as the
+      // join began (killed there, the folder of a workspace just joined was taken away, and it stayed on the list).
+      const dir = join(root, id);
+      const listed = !!this.p.table.get(id) || this.p.table.entries().some((e) => resolve(e.dir) === resolve(dir));
+      if (!listed) await removeHalfJoined(dir);
+      if (!listed && invitation) {
         this.p.log(`[${id}] a join cut short as Kuraa last stopped: what it left taken away, and joined again`);
         // Noted as one being gone on with before its own mark goes: stopped between the two, it is found by either.
         await writeAtomic(againNote(root, invitation), `${JSON.stringify({ at: new Date().toISOString(), invitation })}\n`, { mode: 0o600 });
@@ -224,6 +230,10 @@ export class HubJoins {
 
   /** The links whose joins are being gone on with now (goOnWith). */
   private readonly goingOn = new Set<string>();
+  /** The same, for the list (1037): whose device made each link, and what its join waits for, as its last try said. */
+  readonly again = new Map<string, { from?: string; waits: string }>();
+  /** Joins gone on with and given up, for a reason that will not change: for the page to say once, the last few. */
+  readonly gaveUp: { id: string; from?: string; why: string }[] = [];
 
   /**
    * A join cut short gone on with until the workspace is joined, or the link refused for a reason that will not change
@@ -238,8 +248,17 @@ export class HubJoins {
     const note = againNote(this.p.root(), invitation);
     const done = async () => {
       this.goingOn.delete(invitation);
+      this.again.delete(invitation);
       await rm(note, { force: true }).catch(() => undefined);
     };
+    let from: string | undefined;
+    try {
+      from = decodeLink(invitation).issuer.name || undefined;
+    } catch {
+      // Not a link that reads: the join says so below, and it is given up.
+    }
+    const about = from ? { from } : {};
+    this.again.set(invitation, { ...about, waits: this.again.get(invitation)?.waits ?? LOOKING });
     try {
       // Joined meanwhile another way (by hand, by another link): nothing left to go on with.
       if (await this.p.nodes.heldWorkspace(decodeLink(invitation).workspace.id)) return await done();
@@ -251,7 +270,14 @@ export class HubJoins {
       if (this.p.signal.aborted) return;
       // Tried again: turned away for now, a join of it under way, or one that failed beneath (no device reached).
       const again = e instanceof LinkRefused ? !e.lasting : e instanceof HttpError && (e.status === 409 || (e.status === 400 && e.cause !== undefined));
-      if (!again) return await done();
+      // What it waits for, or why it is given up, as the join said it, without the "Could not join." before it.
+      const why = (e as Error).message.split('\n')[0]!.replace(/^Could not join\.\s*/, '');
+      if (!again) {
+        this.gaveUp.push({ id: basename(note).slice(JOINING_MARK.length), ...about, why });
+        if (this.gaveUp.length > 8) this.gaveUp.shift();
+        return await done();
+      }
+      this.again.set(invitation, { ...about, waits: why });
     }
     const timer = setTimeout(() => void this.goOnWith(invitation, tries + 1), Math.min((this.p.o.joinPace?.againMs ?? 30_000) * 2 ** tries, 15 * 60_000));
     timer.unref?.();

@@ -25,6 +25,8 @@ export interface WorkspaceSyncContext {
   canAdd: Readonly<Ref<boolean>>;
   /** What the open workspace is called, in the menu. */
   workspaceTitle: () => string;
+  /** Joins by a link being gone on with (1037), for the menu. */
+  joining?: Readonly<Ref<{ from?: string; waits: string }[]>>;
   /** A workspace's key (0532), one of the first nine's: shown beside it in the menu. */
   keyOf?: (w: HubWorkspace) => string | null;
   /** The workspaces the menu lists (0880): `arranged` less those hidden from it in Settings › You; absent, all of them. */
@@ -145,7 +147,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       level[w.id] = l.health === 'delayed' ? 'delayed' : 'failing';
     }
     return workspaceMenuItems(
-      { workspaces: ctx.shown?.value ?? hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, level, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
+      { workspaces: ctx.shown?.value ?? hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, level, keyOf: ctx.keyOf, ...(ctx.joining?.value.length ? { joining: ctx.joining.value } : {}), ...(unchecked ? { unchecked } : {}) },
       {
         switch: (id) => {
           told?.(id);

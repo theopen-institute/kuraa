@@ -115,6 +115,12 @@ describe('a join by a link cut short (1037)', () => {
     expect((await listed(b)).length).toBe(0);
     const notes = () => readdirSync(root).filter((n) => n.startsWith('.joining-again.'));
     expect(notes()).toHaveLength(1);
+    // Said meanwhile where the workspaces are listed: whose device made the link, and what the join waits for.
+    const said = (await (await call(b, '/hub/api/workspaces')).json()) as { joining?: { from?: string; waits: string }[]; gaveUp?: unknown[] };
+    expect(said.joining).toHaveLength(1);
+    expect(said.joining![0]!.waits).toMatch(/No device was online to let you in/);
+    expect(said.joining![0]!.waits).not.toMatch(/^Could not join/);
+    expect(said.gaveUp).toBeUndefined();
     // Stopped and started: gone on with again.
     await b.close();
     running.splice(running.indexOf(b), 1);
@@ -126,4 +132,27 @@ describe('a join by a link cut short (1037)', () => {
     await until(() => existsSync(join(ws!.path, 'one.md')), 30_000, 'its files on Bo’s device');
     await until(() => notes().length === 0, 20_000, 'the note gone once it is in');
   }, 240_000);
+  it('is given up where its link will never let it in, and that said where the workspaces are listed, with why', async () => {
+    const people = temp('kuraa-resumed-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const a = await hub(ada);
+    expect((await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field' }) })).status).toBe(201);
+    // A link that lasts two seconds, and is past them as Bo's device starts with a join by it cut short.
+    const link = ((await (await call(a, '/w/field/api/peers/links', { method: 'POST', body: JSON.stringify({ hours: 2 / 3600, once: true }) })).json()) as { link: string }).link;
+    await new Promise((r) => setTimeout(r, 2500));
+    const root = temp('kuraa-resumed-root-');
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, '.joining-shared-workspace'), JSON.stringify({ at: new Date().toISOString(), invitation: link }), { mode: 0o600 });
+    const b = await hub(bo, root, crypto.keyPair(), { lookMs: 4000 * SLOW, againMs: 1000 });
+    type Said = { workspaces: Listed[]; joining?: unknown[]; gaveUp?: { id: string; from?: string; why: string }[] };
+    const said = async () => (await (await call(b, '/hub/api/workspaces')).json()) as Said;
+    await until(async () => !!(await said()).gaveUp?.length, 30_000, 'the join given up');
+    const now = await said();
+    expect(now.gaveUp).toHaveLength(1);
+    expect(now.gaveUp![0]!.why).toMatch(/expired/);
+    expect(now.joining).toBeUndefined();
+    expect(now.workspaces).toHaveLength(0);
+    expect(readdirSync(root).filter((n) => n.startsWith('.joining-'))).toEqual([]);
+  }, 120_000);
 });

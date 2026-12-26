@@ -32,6 +32,8 @@ export interface WorkspaceMenuState {
   trouble: Record<string, string[]>;
   /** How badly, by id (0662): its dot yellow where syncing is delayed, red where it fails (red where not said). */
   level?: Record<string, 'delayed' | 'failing'>;
+  /** Joins by a link being gone on with (1037): a row each, to read. */
+  joining?: { from?: string; waits: string }[];
   /** A workspace's key (0532): one of the first nine's. */
   keyOf?: (w: HubWorkspace) => string | null;
   /** The open workspace not checked: the layout shows a place of its own, checked among its items (0429). */
@@ -85,6 +87,14 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         ...(waiting?.bar ? { progress: { ...waiting.bar, testid: `workspace-progress:${w.id}` } } : {}),
       };
     }),
+    // A join cut short, gone on with (1037): where a copy under way shows, greyed, saying what it waits for. Not to choose.
+    ...(s.joining ?? []).map((j, i) => ({
+      label: S.workspaceSwitcher.joiningAgain(j.from),
+      run: () => undefined,
+      testid: `workspace-joining:${i}`,
+      pending: true,
+      status: { icon: 'syncing' as const, label: S.workspaceSwitcher.joiningAgainWaits(j.waits), testid: `workspace-joining-waits:${i}` },
+    })),
     // Add a workspace… right below them, in the same group (0500: no divider).
     ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', adds: true }] : []),
   ];

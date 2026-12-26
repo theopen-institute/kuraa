@@ -1080,7 +1080,7 @@ export class Hub implements HubServed, HubParts {
       // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.
       if (this.closing) throw new Error(CLOSING);
       if (this.newerData) throw this.newerData;
-      if (!init && !isThereFollowing(e.dir) && !(await this.places.foundByBookmark(e))) throw new Error(`${GONE}: ${e.dir}`);
+      if (!init && !isThereFollowing(e.dir) && !(await this.places.foundByBookmark(e)) && !(await this.places.foundByName(e))) throw new Error(`${GONE}: ${e.dir}`);
       steps.begin('finding its history');
       if (!init) await this.places.repositoryChecked(e);
       // Its folder called by its name (0847), before anything opens in it: a node that has just joined it, open in it,
@@ -1233,6 +1233,9 @@ export class Hub implements HubServed, HubParts {
       ...(this.owner && this.canAdd ? { folder: this.root } : {}),
       ...(this.newerData || this.youNewer ? { newer: true as const } : {}),
       trash: this.hasTrash,
+      // Joins cut short and gone on with (1037), and those given up: the owner's, as the links are.
+      ...(this.owner && this.joining.again.size ? { joining: [...this.joining.again.values()] } : {}),
+      ...(this.owner && this.joining.gaveUp.length ? { gaveUp: [...this.joining.gaveUp] } : {}),
     };
   }
 

@@ -14,6 +14,7 @@ import { computed, markRaw, ref, shallowRef, watch, type Ref } from 'vue';
 import { HostApi, HubApi, type HubWorkspace } from './api.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { Settings } from './settings.js';
+import { S } from './strings.js';
 import { workspaceScopes } from './workspaceScope.js';
 
 /** The id of the one workspace of an address that is a single workspace’s host, not a hub. */
@@ -22,6 +23,8 @@ const DIRECT = '';
 const OPENING_POLL_MS = 1000;
 /** How often while a copy waits for its history (0846): to say why it waits, and that it has come, without a reload. */
 const AWAITING_POLL_MS = 3000;
+/** How often the list is read again while a join cut short is being gone on with (1037). */
+const JOINING_POLL_MS = 15_000;
 /** How long after a workspace is answered gone the list is read again: once for the burst of answers saying so. */
 const GONE_WAIT_MS = 300;
 
@@ -35,6 +38,8 @@ export function useWorkspaces(options: {
   remember?: boolean;
   /** A problem reaching the address; null once it answers. */
   onError: (message: string | null) => void;
+  /** A note for the person (the app's toast). */
+  say?: (text: string) => void;
 }) {
   const { settings, active, preferred, onError } = options;
   const hostUrl = computed(() => settings.value.hostUrl);
@@ -64,6 +69,19 @@ export function useWorkspaces(options: {
   const newer = ref(false);
   /** The host's device has a Trash for what it puts away (0545); else (a phone) it keeps it 30 days. */
   const hasTrash = ref(true);
+  /** Joins by a link cut short and gone on with (1037): shown in the workspaces' menu until joined or given up. */
+  const joining = ref<{ from?: string; waits: string }[]>([]);
+  /** A join given up is said once: which have been, kept with the page's. */
+  const SAID_KEY = 'kuraa:joins-given-up-said';
+  function sayGivenUp(gaveUp: { id: string; from?: string; why: string }[]) {
+    if (!gaveUp.length) return;
+    const store = browserStorage().local;
+    const said = new Set((store.get(SAID_KEY) ?? '').split(' ').filter(Boolean));
+    const fresh = gaveUp.filter((g) => !said.has(g.id));
+    if (!fresh.length) return;
+    for (const g of fresh) options.say?.(S.workspaceSwitcher.gaveUpJoining(g.from, g.why));
+    store.set(SAID_KEY, [...said, ...fresh.map((g) => g.id)].slice(-20).join(' '));
+  }
   let againTimer: ReturnType<typeof setTimeout> | undefined;
   /** Read the list again in a moment, while the address is the same. */
   function again(asked: HubApi, ms = OPENING_POLL_MS) {
@@ -106,6 +124,7 @@ export function useWorkspaces(options: {
         folder.value = null;
         newer.value = false;
         hasTrash.value = true;
+        joining.value = [];
         chosen.value = DIRECT;
       } else {
         const list = answer.workspaces;
@@ -118,12 +137,16 @@ export function useWorkspaces(options: {
         folder.value = answer.folder ?? null;
         newer.value = !!answer.newer || list.some((w) => w.newer);
         hasTrash.value = answer.trash ?? true;
+        joining.value = answer.joining ?? [];
+        sayGivenUp(answer.gaveUp ?? []);
         // Some still opening (0103), or one being copied here: asked again shortly, to learn how each stands once it
         // has opened (and to list the one being copied, from as its copy begins).
         if (underWay || list.some((w) => w.opening)) again(asked);
         // A copy waiting for its history (0846): asked again now and then, so the list says why, and when it has come.
         // Not one a server carries sealed (0961): nothing comes to it.
         else if (list.some((w) => w.awaiting && w.waits?.why !== 'sealed')) again(asked, AWAITING_POLL_MS);
+        // A join being gone on with: asked now and then, for when it is joined, or given up.
+        else if (joining.value.length) again(asked, JOINING_POLL_MS);
         const stored = browserStorage().local.get(chosenKey());
         const ok = (id: string | null | undefined) => !!id && list.some((w) => w.id === id && !w.error);
         chosen.value = [prefer, chosen.value, preferred(), stored, list.find((w) => !w.error)?.id].find(ok) ?? null;
@@ -169,7 +192,7 @@ export function useWorkspaces(options: {
   /** The open workspace's scope (1000 R6): made anew as its host's API is, whatever chose another. */
   const scope = workspaceScopes(api, chosen);
 
-  return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, newer, hasTrash, known, chosen, ready, api, scope, load, whileUnderWay };
+  return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, newer, hasTrash, joining, known, chosen, ready, api, scope, load, whileUnderWay };
 }
 
 /**

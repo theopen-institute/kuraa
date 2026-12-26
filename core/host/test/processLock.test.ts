@@ -124,7 +124,7 @@ describe('git’s locks on the branches, left by a Kuraa killed in the middle of
     const gitDir = mkdtempSync(join(tmpdir(), 'kuraa-reflock-'));
     dirs.push(gitDir);
     mkdirSync(join(gitDir, 'refs', 'heads'), { recursive: true });
-    const old = [join(gitDir, 'HEAD.lock'), join(gitDir, 'refs', 'heads', 'main.lock')];
+    const old = [join(gitDir, 'HEAD.lock'), join(gitDir, 'index.lock'), join(gitDir, 'refs', 'heads', 'main.lock')];
     const before = new Date(Date.now() - 60_000);
     for (const f of old) {
       writeFileSync(f, '');
@@ -134,7 +134,7 @@ describe('git’s locks on the branches, left by a Kuraa killed in the middle of
     writeFileSync(now, '');
     writeFileSync(join(gitDir, 'refs', 'heads', 'main'), 'x');
     await clearRefLocks(gitDir);
-    expect(old.map((f) => existsSync(f))).toEqual([false, false]);
+    expect(old.map((f) => existsSync(f))).toEqual([false, false, false]);
     expect(existsSync(now)).toBe(true);
     expect(existsSync(join(gitDir, 'refs', 'heads', 'main'))).toBe(true);
   });

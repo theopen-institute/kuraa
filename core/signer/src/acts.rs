@@ -130,6 +130,17 @@ impl Act {
         }
         match kind {
             "kuraa-xwing" => xwing_said_by_key(&f),
+            // The person's own sealing key named (1041): an X-Wing key, numbered, the keys revoked it is made without
+            // (signing keys, listed), and nothing else.
+            "kuraa-person-key" => {
+                (f.len() == 4 || (f.len() == 5 && f[4].split(',').count() <= 256 && f[4].split(',').all(|k| hex_of(k, 32).is_some())))
+                    && hex_of(f[1], 32).is_some()
+                    && hex_of(f[2], 1216).is_some()
+                    && !f[3].is_empty()
+                    && f[3].len() <= 16
+                    && !f[3].starts_with('0')
+                    && f[3].bytes().all(|b| b.is_ascii_digit())
+            }
             "kuraa-revoke-key" => matches!(self, Act::Remove { .. }) && subject.map(str::to_string) == key_of(self),
             "kuraa-handover" => matches!(self, Act::Owner { to, .. } if f.len() == 6 && f[3] == to),
             "kuraa-account-gone" => matches!(self, Act::Remove { .. }) && f.get(3).map(|s| s.to_string()) == key_of(self),

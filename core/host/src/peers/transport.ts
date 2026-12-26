@@ -43,6 +43,8 @@ export class LocalTransport implements Transport {
     /** Whether to join the local network (else TCP alone, for a server's port). */
     lan: boolean;
     accept: TcpHandler;
+    /** Told as this device begins to take connections over TCP, and as it stops (connections.ts, taking). */
+    taking?: (on: boolean) => void;
     keys: LanMember['keys'];
     found: LanMember['found'];
     log: (m: string) => void;
@@ -62,6 +64,7 @@ export class LocalTransport implements Transport {
     // once no workspace takes it (tcp.ts), and the local network not joined.
     if (tcp && gone()) return tcp.stop();
     this.tcp = tcp;
+    if (tcp) this.o.taking?.(true);
     if (!tcp || !this.o.lan) return;
     const port = tcp.port;
     const lan = await joinLan({ key: this.o.key, port: () => port, keys: this.o.keys, found: this.o.found }, this.o.log);
@@ -74,6 +77,7 @@ export class LocalTransport implements Transport {
     this.era++;
     this.lan?.leave();
     this.lan = null;
+    if (this.tcp) this.o.taking?.(false);
     this.tcp?.stop();
     this.tcp = null;
   }

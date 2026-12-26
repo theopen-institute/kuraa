@@ -133,6 +133,14 @@ export const workspacesStrings = {
       return 'Opening…';
     },
     /**
+     * A join by a link cut short and gone on with (1040): its row in this menu, named by whose device made the link (a
+     * link does not say what its workspace is called), and what it says when pointed at; and what is said once when it
+     * is given up.
+     */
+    joiningAgain: (from: string | undefined) => (from ? `Workspace from ${from}` : 'Workspace from a link'),
+    joiningAgainWaits: (waits: string) => `Joining again… ${waits}`,
+    gaveUpJoining: (from: string | undefined, why: string) => `${why}${/[.!?]$/.test(why) ? '' : '.'} The workspace from ${from ?? 'the link'} was not joined: ask for a new link.`,
+    /**
      * A copy still waiting for its history (0846), and what for, as far as this device can tell (the trial of 0868): said
      * under the workspace's name and in this menu, until it has come.
      */

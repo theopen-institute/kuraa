@@ -822,7 +822,7 @@ export class YourServers {
     // The same two asks as a server made one by its address (serverDevice.ts), over its pairing.
     const { deviceAsked } = await import('./serverDevice.js');
     return asYou(`make ${s.name} one of your devices`, async () => {
-      const made = await deviceAsked((request) => this.ask(s, person, request), s.name, person, you);
+      const made = await deviceAsked((request) => this.ask(s, person, request), s.name, serverKey, person, you);
       this.o.log(`your servers: ${s.name} made one of your devices`);
       await this.keepDevice(s).catch((e: Error) => this.o.log(`your servers: ${s.name} not kept as one of your devices: ${e.message}`));
       return made;

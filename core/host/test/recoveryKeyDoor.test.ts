@@ -165,6 +165,8 @@ async function door(sealed: boolean, refs = false): Promise<void> {
           return (await a.host.peers!.node.spaceKeys.records(everyone)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
         }, 30_000, 'the laptop’s pack log and its keys carried whole by the server');
       }
+      // Her own key sealed to her backup key's half (1041), carried by the server: what her recovery key opens there.
+      await until(async () => (await node.identity.records()).some((r) => r.kind === 'person-key-for' && r.person === ada.id && r.subject === ada.id), 20_000, 'her own key sealed to her backup key’s half, on the server');
       expect(git(dirS, 'for-each-ref', 'refs/heads')).toBe('');
       await a.close();
     }

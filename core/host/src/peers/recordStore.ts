@@ -8,7 +8,7 @@ import { readFile, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { makeFolderIn } from '../base/files.js';
 import { writePrivate } from '../base/keys.js';
-import { aboutItself, byPerson, readRecord, type MemberRecord } from './records.js';
+import { aboutItself, aboutOf, byPerson, readRecord, type MemberRecord } from './records.js';
 import { eventHash } from './kel.js';
 import { heldAdd, heldDrop, latestBy, saidKey, saidLater, type Held } from './recordIndex.js';
 import { fileStamp } from './config.js';
@@ -196,8 +196,8 @@ export class RecordStore {
     let drop: MemberRecord[] = [];
     if (aboutItself(r.kind)) {
       // Only the latest of what a device says about itself is kept.
-      const said = held.about.get(`${r.kind}\0${r.by}`) ?? [];
-      const now = latestBy(r.kind, r.by, said);
+      const said = held.about.get(`${r.kind}\0${aboutOf(r)}`) ?? [];
+      const now = latestBy(r.kind, aboutOf(r), said);
       if (now && saidLater(now, r)) return false;
       drop = said;
     }

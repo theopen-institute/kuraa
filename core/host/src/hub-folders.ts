@@ -107,6 +107,24 @@ export class HubFolders {
   }
 
   /**
+   * The folders whose history a move left behind followed now, before the device's carries read them (1040): an
+   * iPhone's app is given new folders at each update, so the carry of that update met every workspace with its
+   * history where it was, could not read it, and passed over it, until the next start. The rest is said as each opens.
+   */
+  async followMoved(dirs: readonly string[]): Promise<void> {
+    for (const dir of dirs) {
+      try {
+        const state = await repositoryState(dir, this.p.repositories);
+        if (state.kind !== 'moved') continue;
+        await followMove(dir);
+        this.p.log(`${dir}: its folder was moved, from ${state.from}: its history follows`);
+      } catch {
+        // Not this one's to say: checked, and said, as the workspace opens (repositoryChecked).
+      }
+    }
+  }
+
+  /**
    * A listed workspace's history, kept beside its folder (0700), checked as it opens: a record left behind by a move
    * followed; a folder on another's history, or whose history is not here, not opened, saying why. Where its history is
    * here as its entry noted, and the folder points to another computer's (1000 B8: a cloud storage service brought that
@@ -538,6 +556,33 @@ export class HubFolders {
     let to = join(root, base);
     for (let i = 2; taken(to); i++) to = join(root, `${base}-${i}`);
     return to;
+  }
+
+  /**
+   * A listed workspace whose folder is gone, found under its name in the hub's folder (0847): its folder was called by
+   * its name (followName) and Kuraa stopped before its entry followed, as where the app is closed or the phone put
+   * away a moment after a workspace is joined (1040: the trials' join killed after that step left it listed and gone
+   * for good). Only a folder no entry names whose history is this entry's (isItsFolder). Whether it was.
+   */
+  async foundByName(e: Entry): Promise<boolean> {
+    if (!e.name || this.p.profile.isServer || this.p.profile.oneFolder) return false;
+    const root = this.p.root();
+    if (!sameFolder(dirname(e.dir), root)) return false;
+    const base = slugOf(e.name);
+    // eslint-disable-next-line kuraa/read-not-absent -- no folder to look in: not found
+    const names = (await readdir(root).catch(() => [] as string[])).filter((n) => n.toLowerCase() === base || (n.toLowerCase().startsWith(`${base}-`) && /^\d+$/.test(n.slice(base.length + 1))));
+    for (const n of names) {
+      const dir = join(root, n);
+      if (this.p.table.entries().some((x) => x !== e && sameFolder(x.dir, dir)) || !(await this.isItsFolder(e, dir).catch(() => false))) continue;
+      const from = e.dir;
+      e.follows = true;
+      delete e.bookmark;
+      await this.p.table.relocate(e.id, dir);
+      this.p.log(`[${e.id}] its folder was called by its name as Kuraa last stopped, from ${from} to ${dir}: followed`);
+      if ((await repositoryState(dir, this.p.repositories)).kind === 'moved') await followMove(dir).catch((err: Error) => this.p.log(`[${e.id}] its history could not be told where its folder is now: ${err.message}`));
+      return true;
+    }
+    return false;
   }
 
   /**

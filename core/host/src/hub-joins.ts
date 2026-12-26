@@ -3,10 +3,11 @@
 // taking the place of one out of it (0730); a workspace copied from a device of it (0170, 0376) or from a git repository
 // (0788); each listed as opening while it is under way, said how it is going (joinStatus), and stopped and waited for
 // as the hub closes (0613 M7).
-import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
-import { HttpError } from './base/errors.js';
-import { writeAtomic } from './base/files.js';
+import { mkdir, readdir, rm } from 'node:fs/promises';
+import { basename, isAbsolute, join, resolve } from 'node:path';
+import { HttpError, LinkRefused } from './base/errors.js';
+import { hashing } from './base/crypto.js';
+import { readIfThere, writeAtomic } from './base/files.js';
 import { type ClaimShown, decodeLink, deviceFor, isPairCode, type OpaqueRunner, type PastVersionsSetting, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom } from './peers/index.js';
 import { redeemed } from './pairing-routes.js';
 import { joinWorkspace, copyFromDevice, type KeptHost } from './host-start.js';
@@ -27,16 +28,40 @@ import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, HubWorkspace,
 export const JOINING_MARK = '.joining-';
 
 /**
- * A server's join under way, marked beside its folder until it is listed or its folder taken away (0832): a server's
- * start removes a folder its list does not name only where this mark says it is a join cut short. Written before the
- * folder is made; where the mark could not be written, the join does not go on.
+ * A join under way, marked beside its folder until it is listed or its folder taken away (0832; every hub's since
+ * 1040): a start removes a folder its list does not name only where this mark says it is a join cut short. Written
+ * before the folder is made; where the mark could not be written, the join does not go on. With the link it is by, on
+ * a device of a person's, read by it alone: a join cut short is tried again as the device starts (HubJoins.resumeLeft).
+ * A copy of one of your workspaces cut short (no link) has what it left taken away, and is offered to copy as before.
  */
-async function markJoining(isServer: boolean, root: string, id: string): Promise<() => Promise<void>> {
-  if (!isServer) return async () => undefined;
+async function markJoining(isServer: boolean, root: string, id: string, invitation?: string): Promise<() => Promise<void>> {
   const mark = join(root, `${JOINING_MARK}${id}`);
   await mkdir(root, { recursive: true });
-  await writeAtomic(mark, `${new Date().toISOString()}\n`);
+  await writeAtomic(mark, isServer ? `${new Date().toISOString()}\n` : `${JSON.stringify({ at: new Date().toISOString(), ...(invitation ? { invitation } : {}) })}\n`, { mode: 0o600 });
   return () => rm(mark, { force: true }).then(() => undefined, () => undefined);
+}
+
+/**
+ * A join cut short being gone on with (HubJoins.goOnWith), noted beside the folders by its link until it is joined or
+ * refused for good: `.joining-again.<the link's hash>`, a name no join's own mark has (a workspace's id holds no dot).
+ */
+const AGAIN = /^again\.[0-9a-f]{16}$/;
+/** Where joins given up are kept, beside the folders, until they are too old to say (keepGivenUp). */
+const GAVE_UP = '.joins-given-up.json';
+const GAVE_UP_KEPT_MS = 7 * 24 * 3600_000;
+/** What a join gone on with is said to wait for before its first try has answered. */
+const LOOKING = 'Looking for a device that can let you in.';
+const againNote = (root: string, invitation: string): string => join(root, `${JOINING_MARK}again.${hashing('sha256').update(invitation).digest('hex').slice(0, 16)}`);
+
+/**
+ * What a join cut short left: its folder, and its git folder where that is kept beside it (0700), as the folder's `.git`
+ * says. Every failed join or copy clears up by this (the review of 26 December: four of them removed the folder alone,
+ * and each try gone on with left another history folder apart, its device.json in it).
+ */
+async function removeHalfJoined(dir: string): Promise<void> {
+  const at = /^gitdir:\s*(.+)$/m.exec((await readIfThere(join(dir, '.git')).catch(() => null)) ?? '')?.[1]?.trim();
+  if (at) await rm(isAbsolute(at) ? at : resolve(dir, at), { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+  await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
 }
 
 /**
@@ -52,11 +77,15 @@ export class FoundedAgainHere extends HttpError {
 
 /** What joining and copying are given of the hub. */
 export interface HubJoinsPort {
-  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'forgetDeviceKey' | 'peers'>;
+  readonly o: Pick<HubOptions, 'deviceKeyFor' | 'forgetDeviceKey' | 'joinPace' | 'peers'>;
   /** What kind of hub (hub-profile.ts): a server's joins by links for a server, and makes nothing of its own. */
   readonly profile: Pick<HubProfile, 'isServer' | 'mayCreate'>;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
   readonly personFile: string;
+  /** Where the device's one key is taken from for a workspace (hub.ts, deviceKeyFrom: 1040); none, a key of its own. */
+  deviceKeyFrom(workspace: string): Promise<string | undefined>;
+  /** The device's one key was turned away from a workspace as removed (hub.ts, deviceKeyOut). */
+  deviceKeyOut(workspace: string): Promise<void>;
   readonly keys: PersonKeys;
   /** Where a token for a site is added (1000 K9: the git site's label that keeps them), said where a site asks for one. */
   tokensAt?(): string | null;
@@ -154,6 +183,138 @@ export class HubJoins {
    */
   join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
     return this.keptUnderWay(this.joinNow(invitation, progress, goOn, replaces));
+  }
+
+  /**
+   * Joins cut short as this device last stopped (1040: the app closed or the phone put away while a workspace was being
+   * let in or copied), gone on with as it starts: what each left taken away (its folder was the join's own, made empty,
+   * and never listed), and the workspace joined again by the link kept in its mark. The device that let it in lets it
+   * in again by that link, though it is for one person and used: it was used by this very person (Identity.usedBy).
+   * Not on a server, whose start takes them away itself, to be joined again by its owner (hub-server.ts, recover).
+   */
+  async resumeLeft(): Promise<void> {
+    if (this.p.profile.isServer) return;
+    const root = this.p.root();
+    await this.readGivenUp();
+    // eslint-disable-next-line kuraa/read-not-absent -- no folder yet: no join was begun in it
+    const marks = (await readdir(root).catch(() => [] as string[])).filter((n) => n.startsWith(JOINING_MARK));
+    const linkIn = async (file: string): Promise<string | null> => {
+      try {
+        const v = (JSON.parse((await readIfThere(file)) ?? 'null') as { invitation?: unknown } | null)?.invitation;
+        return typeof v === 'string' ? v : null;
+      } catch {
+        // Not read: taken away, not tried again.
+        return null;
+      }
+    };
+    for (const name of marks) {
+      const id = name.slice(JOINING_MARK.length);
+      const mark = join(root, name);
+      // A join being gone on with as Kuraa last stopped (goOnWith): gone on with still.
+      if (AGAIN.test(id)) {
+        const invitation = await linkIn(mark);
+        if (invitation && againNote(root, invitation) === mark) void this.goOnWith(invitation, 0);
+        else await rm(mark, { force: true }).catch(() => undefined);
+        continue;
+      }
+      // A join begun since this hub started, under way now under that id: its own mark and folder, not ones left.
+      if (!/^[a-z0-9-]+$/.test(id) || this.reserved.has(id)) continue;
+      const invitation = await linkIn(mark);
+      // Listed after all (stopped between the list's saving and the mark's going): nothing to do but the mark. Told by
+      // its folder, not the mark's id: a workspace joined is listed under what it calls itself, its folder named as the
+      // join began (killed there, the folder of a workspace just joined was taken away, and it stayed on the list).
+      const dir = join(root, id);
+      const listed = !!this.p.table.get(id) || this.p.table.entries().some((e) => resolve(e.dir) === resolve(dir));
+      if (!listed) await removeHalfJoined(dir);
+      if (!listed && invitation) {
+        this.p.log(`[${id}] a join cut short as Kuraa last stopped: what it left taken away, and joined again`);
+        // Noted as one being gone on with before its own mark goes: stopped between the two, it is found by either.
+        await writeAtomic(againNote(root, invitation), `${JSON.stringify({ at: new Date().toISOString(), invitation })}\n`, { mode: 0o600 });
+        void this.goOnWith(invitation, 0);
+      }
+      await rm(mark, { force: true }).catch(() => undefined);
+    }
+  }
+
+  /** The links whose joins are being gone on with now (goOnWith). */
+  private readonly goingOn = new Set<string>();
+  /** The same, for the list (1040): whose device made each link, and what its join waits for, as its last try said. */
+  readonly again = new Map<string, { from?: string; waits: string }>();
+  /** Joins gone on with and given up, for a reason that will not change: for the page to say once, the last few. */
+  readonly gaveUp: { id: string; from?: string; why: string; at: string }[] = [];
+
+  /**
+   * A join given up, kept beside the folders (GAVE_UP) before its note goes: the page reads the list now and then, and
+   * Kuraa stopped before it next did would else never say it. The last few, each for a week.
+   */
+  private async keepGivenUp(g: { id: string; from?: string; why: string }): Promise<void> {
+    if (this.gaveUp.some((x) => x.id === g.id)) return;
+    this.gaveUp.push({ ...g, at: new Date().toISOString() });
+    while (this.gaveUp.length > 8) this.gaveUp.shift();
+    await writeAtomic(join(this.p.root(), GAVE_UP), `${JSON.stringify(this.gaveUp)}\n`, { mode: 0o600 })
+      .catch((e: Error) => this.p.log(`a join given up could not be kept to be said later (${e.message}): said only while Kuraa runs`));
+  }
+
+  private async readGivenUp(): Promise<void> {
+    try {
+      const kept = JSON.parse((await readIfThere(join(this.p.root(), GAVE_UP))) ?? '[]') as { id?: unknown; from?: unknown; why?: unknown; at?: unknown }[];
+      for (const k of Array.isArray(kept) ? kept : []) {
+        if (typeof k.id !== 'string' || typeof k.why !== 'string' || typeof k.at !== 'string' || Date.now() - Date.parse(k.at) > GAVE_UP_KEPT_MS) continue;
+        if (!this.gaveUp.some((x) => x.id === k.id)) this.gaveUp.push({ id: k.id, why: k.why, at: k.at, ...(typeof k.from === 'string' ? { from: k.from } : {}) });
+      }
+    } catch {
+      // Not read: nothing given up to say.
+    }
+  }
+
+  /**
+   * A join cut short gone on with until the workspace is joined, or the link refused for a reason that will not change
+   * (LinkRefused.lasting: used by someone else, revoked, expired). Noted beside the folders all the while (againNote),
+   * so a start after this one goes on too: the device that lets it in may not be reachable now, which on a phone taken
+   * up for a moment is usual, and tried once and forgotten the workspace was never joined and nothing said so. Each try
+   * is a join like any other, with its own mark and folder. Tried again in a while, longer each time, while this hub runs.
+   */
+  private async goOnWith(invitation: string, tries: number): Promise<void> {
+    if (this.p.signal.aborted || (tries === 0 && this.goingOn.has(invitation))) return;
+    this.goingOn.add(invitation);
+    const note = againNote(this.p.root(), invitation);
+    const done = async () => {
+      this.goingOn.delete(invitation);
+      this.again.delete(invitation);
+      await rm(note, { force: true }).catch(() => undefined);
+    };
+    let from: string | undefined;
+    try {
+      from = decodeLink(invitation).issuer.name || undefined;
+    } catch {
+      // Not a link that reads: the join says so below, and it is given up.
+    }
+    const about = from ? { from } : {};
+    this.again.set(invitation, { ...about, waits: this.again.get(invitation)?.waits ?? LOOKING });
+    try {
+      // Joined meanwhile another way (by hand, by another link): nothing left to go on with.
+      if (await this.p.nodes.heldWorkspace(decodeLink(invitation).workspace.id)) return await done();
+      await this.join(invitation);
+      return await done();
+    } catch (e) {
+      this.p.log(`joining again by a link, after a join cut short: ${(e as Error).message.split('\n')[0]}`);
+      // Kuraa closing: its note stays for the next start.
+      if (this.p.signal.aborted) return;
+      // Tried again: turned away for now, a join of it under way, or one that failed beneath (no device reached).
+      // Not a link for a copy here founded again (FoundedAgainHere): that waits for the person's answer, which no
+      // retry gives, and was tried for ever.
+      const again = e instanceof LinkRefused ? !e.lasting : e instanceof HttpError && !(e instanceof FoundedAgainHere) && (e.status === 409 || (e.status === 400 && e.cause !== undefined));
+      // What it waits for, or why it is given up, as the join said it, without the "Could not join." before it.
+      const why = (e as Error).message.split('\n')[0]!.replace(/^Could not join[.:]\s*/, '').replace(/^./, (l) => l.toUpperCase());
+      if (!again) {
+        await this.keepGivenUp({ id: basename(note).slice(JOINING_MARK.length), ...about, why });
+        return await done();
+      }
+      this.again.set(invitation, { ...about, waits: why });
+    }
+    const timer = setTimeout(() => void this.goOnWith(invitation, tries + 1), Math.min((this.p.o.joinPace?.againMs ?? 30_000) * 2 ** tries, 15 * 60_000));
+    timer.unref?.();
+    this.p.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   }
 
   private async joinNow(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
@@ -276,7 +437,7 @@ export class HubJoins {
       const { id, dir, workspace, old, by } = prep;
       let unmark = async (): Promise<void> => undefined;
       try {
-        unmark = await markJoining(this.p.profile.isServer, this.p.root(), id);
+        unmark = await markJoining(this.p.profile.isServer, this.p.root(), id, invitation);
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
@@ -284,11 +445,21 @@ export class HubJoins {
           const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, lan } = given;
           const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(workspace) : undefined;
           // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
-          joined = await joinWorkspace({ signal: this.p.signal, dir, invitation, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
+          const oneKey = deviceKey ? undefined : await this.p.deviceKeyFrom(workspace);
+          const joinAs = (deviceKeyFrom: string | undefined) => joinWorkspace({ ...(deviceKeyFrom ? { deviceKeyFrom } : {}), signal: this.p.signal, dir, invitation, ...(this.p.o.joinPace?.lookMs ? { timeoutMs: this.p.o.joinPace.lookMs } : {}), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
+          // Turned away as removed under the device's one key (1040): joined as a new device, under a key of the
+          // workspace's own, as a removed copy joined again ever was (0730); noted, so its other ways in do the same.
+          joined = await joinAs(oneKey).catch(async (err: Error) => {
+            if (!oneKey || !(err instanceof LinkRefused && err.removed)) throw err;
+            this.p.log(`[${id}] this device's key was removed from the workspace: joining as a new device`);
+            await this.p.deviceKeyOut(workspace);
+            await removeHalfJoined(dir);
+            return joinAs(undefined);
+          });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
-          await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch((e: Error) => this.p.log(`[${id}] could not remove ${dir}: ${e.message}`));
+          await removeHalfJoined(dir);
           throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
         }
         tell({ step: 'opening', slowNetwork: false, from: joined.inviter });
@@ -306,7 +477,7 @@ export class HubJoins {
             await joined.node?.close().catch(() => undefined);
             await this.p.table.closeHost(id).catch(() => undefined);
             await this.p.table.drop(id).catch(() => undefined);
-            await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+            await removeHalfJoined(dir);
             throw err;
           }
         });
@@ -412,7 +583,9 @@ export class HubJoins {
     const given = this.p.peerOptions();
     const { bootstrap, relays, lan } = given;
     const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(src.workspace.id) : undefined;
+    const deviceKeyFrom = deviceKey ? undefined : await this.p.deviceKeyFrom(src.workspace.id);
     const copied = await copyFromDevice({
+      ...(deviceKeyFrom ? { deviceKeyFrom } : {}),
       signal: this.p.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.p.log(`[${id}] ${m}`), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...deviceFor(given, this.p.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
       ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}), ...(servers ? { servers } : {}),
@@ -470,7 +643,7 @@ export class HubJoins {
       try {
         copied = await copy(dir, id, tell);
       } catch (err) {
-        await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+        await removeHalfJoined(dir);
         throw new HttpError(400, (err as Error).message, err);
       }
       const shownName = (await readWorkspaceName(dir)) ?? name;
@@ -483,7 +656,7 @@ export class HubJoins {
           await copied.node?.close().catch(() => undefined);
           await this.p.table.closeHost(id).catch(() => undefined);
           await this.p.table.drop(id).catch(() => undefined);
-          await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+          await removeHalfJoined(dir);
           throw err;
         }
       });

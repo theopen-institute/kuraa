@@ -169,21 +169,16 @@ test('people on two devices edit one document; a member made owner renames their
     await bo.getByTestId('ask').getByRole('button', { name: 'Rename' }).click();
     await expect(bo.getByTestId('device-self')).toContainText('Bo’s laptop');
     await bo.getByTestId('member-back').click();
-    // Then blocks Ada's computer (an admin's: the owner's to say), from her view: its key blocked, for good (the
-    // question says so, 0138); she keeps her copy, and stays in the workspace.
+    // Then takes Ada out (an admin: the owner's to say), from her view. Her computer is not his to remove (1041: a
+    // device is removed by its own person, everywhere); she keeps her copy.
     await bo.getByTestId('person:Ada').click();
     const adas = bo.getByTestId('member-devices').locator('li[data-testid^="device:"]');
     await expect(adas).toHaveCount(1);
-    await adas.getByRole('button', { name: 'Block…' }).click();
-    await expect(bo.getByTestId('ask')).toContainText('can never rejoin this workspace');
-    await expect(bo.getByTestId('ask')).toContainText('keeps its copy');
-    await bo.getByTestId('ask').getByRole('button', { name: 'Block it' }).click();
-    await expect(adas).toHaveCount(0, { timeout: 20_000 });
-    await expect(bo.getByTestId('member-title')).toHaveText('Ada');
-    await expect(bo.getByTestId('member-remove')).toBeVisible();
-    await bo.getByTestId('member-back').click();
-    await bo.getByTestId('removals-details').locator('summary').click();
-    await expect(bo.getByTestId('removals')).toContainText('A computer of Ada’s blocked by Bo');
+    await expect(adas.getByRole('button')).toHaveCount(0);
+    await bo.getByTestId('member-remove').click();
+    await expect(bo.getByTestId('ask')).toContainText('keep their copy');
+    await bo.getByTestId('ask').getByRole('button', { name: 'Remove' }).click();
+    await expect(bo.getByTestId('person:Ada')).toHaveCount(0, { timeout: 20_000 });
     // Ada's device learns it, and stops syncing; her files stay as they were.
     await expect.poll(async () => (await a.host.peers!.status()).removed, { timeout: 20_000 }).toBe(true);
     // Her Devices section says so, and offers nothing the others would refuse.
@@ -191,7 +186,7 @@ test('people on two devices edit one document; a member made owner renames their
     await ada.getByTestId('settings-tab-workspace').click();
     await expect(ada.getByTestId('device-removed')).toContainText('removed from the workspace', { timeout: 10_000 });
     await expect(ada.getByTestId('invite-button')).toHaveCount(0);
-    // Blocked for good, she may claim ownership from her copy (0138, 0740, 0753), contesting Bo's, its owner now: its
+    // Out, she may claim ownership from her copy (0138, 0740, 0753), contesting Bo's, its owner now: its
     // dialog's steps, then a workspace of her own, hers.
     await ada.getByTestId('found-alone').click();
     await claimOwnership(ada, 'contest');

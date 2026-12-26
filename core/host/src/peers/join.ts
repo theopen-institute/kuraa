@@ -13,6 +13,7 @@
 // workspace's host to go on with (PeerNode.becomeMember) rather than connect to
 // every device anew. Steps are told to `progress` as they happen.
 import { mkdir, readdir } from 'node:fs/promises';
+import { takeDeviceKey } from '../storedKeys.js';
 import { writeAtomic } from '../base/files.js';
 import { awaitHistory } from '../base/historyAwaited.js';
 import { join, resolve } from 'node:path';
@@ -26,7 +27,8 @@ import type { PastVersionsSetting } from './letGo.js';
 import { createOnly, keyJson, type SecretPair } from '../base/keys.js';
 import { gate, restsOnAbsent, type GateContext } from './gate.js';
 import { Identity } from './identity.js';
-import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
+import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, POLICY_AWAITED, REMOVED, SERVER_ONE_PERSON } from './inviting.js';
+import { saysOlder } from './hearing.js';
 import { syncGitOf, type TokensAt } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
@@ -77,6 +79,8 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * join tried again is the same device; else one made for the new folder.
    */
   deviceKey?: SecretPair;
+  /** Where the device's one key is kept (1040, NodeOptions.deviceKeyFrom): joined as that device, where no key is given. */
+  deviceKeyFrom?: string;
   /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
   signal?: AbortSignal;
   /**
@@ -151,7 +155,7 @@ export interface Joined {
 export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const link = o.invitation.trim();
   const l = decodeLink(link);
-  if (l.expires !== 0 && l.expires < Date.now()) throw new Error('This invite link has expired');
+  if (l.expires !== 0 && l.expires < Date.now()) throw new LinkRefused('This invite link has expired', { lasting: true });
   // A link for a server (0099) is joined by a server, which has no person: kuraa-server join.
   if (l.grant?.role === 'server' && (o.person !== null || o.vouched)) throw new Error('This invite link is for a server. Use it with kuraa-server join, on the server.');
   const dir = resolve(o.dir);
@@ -171,6 +175,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey && !o.inPlace) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom && !o.inPlace) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null));
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
   // devices it names; the secret comes with the welcome.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
@@ -178,7 +183,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
   // Each way it tries and how each ends (0996), said in the log as the join ends, where it failed or fell back.
   const report = new JoinReport();
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, report, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.dialThisComputer ? { dialThisComputer: true } : {}), ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, report, ticket: link, joinAs, ...deviceFor(o, o.keys), ...(o.deviceKeyFrom ? { deviceKeyFrom: o.deviceKeyFrom } : {}), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.dialThisComputer ? { dialThisComputer: true } : {}), ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
   // Joined by a way it fell back on (a try failed first, or in over a server's TCP address): its report in the log.
   const reportFellBack = () => {
     if (report.fellBack()) log(report.lines(`joined, let in by ${welcomes.first?.from ?? 'a device'}`, node.joinSeen().here).join('\n'));
@@ -251,11 +256,16 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         return;
       }
       const why = reason.replace(/^not paired with this device, and /, '').replace(/^not paired with this device$/, 'the link was not accepted');
+      // For good only on the word of the device that made the link: while joining anyone is answered, and this
+      // device's key is the same in every workspace (1040), so someone taken out of this one who shares another with
+      // it could say so too, and the join was given up for good on their word. Another device's refusal ends this try,
+      // and the join is gone on with.
+      const lasting = link.key === l.issuer.key && refusalLasts(reason);
       refusal = setTimeout(() => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        reject(new LinkRefused(`Could not join: ${why}`));
+        reject(new LinkRefused(`Could not join: ${why}`, { lasting, removed: why.includes(REMOVED) }));
       }, 8000);
     };
     // Out even with its join (0099): said at once, as why.
@@ -265,7 +275,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       done = true;
       clearTimeout(timer);
       clearTimeout(refusal);
-      reject(new LinkRefused(`Could not join: ${why}`));
+      reject(new LinkRefused(`Could not join: ${why}`, { lasting: true, removed: why.includes(REMOVED) }));
     };
     node.events.welcome = (from, m, fromServer) => {
       if (welcomedBy.has(from.key) || !from.remote) return;
@@ -592,6 +602,8 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   progress?: (p: JoinProgress) => void;
   keep?: boolean;
   deviceKey?: SecretPair;
+  /** Where the device's one key is kept (1040, NodeOptions.deviceKeyFrom). */
+  deviceKeyFrom?: string;
   /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
   signal?: AbortSignal;
   /**
@@ -629,12 +641,14 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null));
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
     ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
     ...(o.dialThisComputer ? { dialThisComputer: true } : {}),
     ...(o.fromHere && o.from.tcp && !o.servers ? { ownHints: [`${o.from.key}@${o.from.tcp}`] } : {}),
     ...deviceFor(o, o.keys),
+    ...(o.deviceKeyFrom ? { deviceKeyFrom: o.deviceKeyFrom } : {}),
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
     ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}),
   });
@@ -761,6 +775,13 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
 /** How long a copy from a device has (copyFromDevice): to be let in, by default, and to fetch, from its start. */
 const COPY_MS = 120_000;
 
+/**
+ * Whether a device's turning a join away will stand however often it is tried (LinkRefused.lasting): the link itself
+ * refused (used, revoked, expired, its maker out). Not where the device could not say yet (its policy not here), nor
+ * where the two run Kuraas that do not sync, which an update mends: a join cut short is gone on with through those.
+ */
+export const refusalLasts = (reason: string): boolean => !reason.includes(POLICY_AWAITED) && !saysOlder(reason);
+
 /** None of the devices a copy could come from answered in time (copyFromDevice): not one that refused. */
 export class Unreached extends Error {
   constructor(message: string) {
@@ -785,6 +806,10 @@ export interface BackupCopyOptions {
   /** What this device is called. */
   name?: string;
   deviceKey?: SecretPair;
+  /** Where the device's one key is kept (1040, NodeOptions.deviceKeyFrom). */
+  deviceKeyFrom?: string;
+  /** Whose device it is: their identity's file, for where the key's secret is kept (storedKeys.ts). */
+  personFile?: string;
   /** How long one fetch may take. Default 30 minutes: a first copy may be large. */
   timeoutMs?: number;
   log?: (m: string) => void;
@@ -820,6 +845,7 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.personFile ?? null));
   const identity = new Identity(git, stateDir);
   const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;
   await identity.adopt({ id, secret, forkedFrom });

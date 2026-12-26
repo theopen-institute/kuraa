@@ -5,6 +5,7 @@
 import type { AnyCarry } from './carry.js';
 import backupXwingNamed from './backup-xwing-named.js';
 import deletionsApart from './deletions-apart.js';
+import deviceOneKey from './device-one-key.js';
 import formatBarTheEditors from './format-bar-the-editors.js';
 import genesisFromStart from './genesis-from-start.js';
 import logBegunAgain from './log-begun-again.js';
@@ -39,6 +40,7 @@ export const CARRIES: readonly AnyCarry[] = [
   serverPushMoved,
   rImagesAnOption,
   podmanBuildMinutes,
+  deviceOneKey,
 ];
 
 export type { AnyCarry, Carry, Contexts, Scope } from './carry.js';

@@ -10,11 +10,13 @@
 import { z } from 'zod';
 import { servedBy, withStatus, type CoreAnswer, type Route, type Served } from './http-core.js';
 import { ACCOUNT, type AccountServer, type CoreRoute, type PersonInfo } from '@kuraa-writer/core-routes';
+import { answerKept } from './pairing-routes.js';
+import { takeAnswer } from './vouchAnswer.js';
 import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource, type PersonGate } from './person-acts.js';
 import { body, given } from './input.js';
 import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
-import { backupOf, isHexKey, type MoveInPending } from './peers/index.js';
+import { backupOf, isHexKey, loadPersonKey, type MoveInPending } from './peers/index.js';
 import { accountAct, accountPasskeys, callAccount, forgetAccount, keepAccount, keptAddress, offerYou, passkeyLink, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
 import { boxKeys } from './boxKey.js';
 
@@ -102,21 +104,27 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const { server, grant, again } = await read(body({ server: given('server'), grant: Grant, again: z.boolean().optional() }));
     const origin = serverOrigin(server);
     const keys = await notHeldHere(host);
-    // Or signed in before the server named its X-Wing key (0871): signing in again names it.
-    if (again && (!before.identity || !(before.removed || before.xwingUnnamed))) throw new HttpError(409, 'This device was not removed. There is nothing to sign in to again.');
-    const asked = await keys.requestKey();
+    // Or signed in before the server named its X-Wing key (0871), or your own key (1041): signing in again names it.
+    if (again && (!before.identity || !(before.removed || before.xwingUnnamed || before.identity.keyToSignIn))) throw new HttpError(409, 'This device was not removed. There is nothing to sign in to again.');
+    const offered = await keys.requestKey();
+    const kept = keys.keptSaid(offered);
     // Its X-Wing key too, with its key's word for it, for the identity there to name as it vouches (0870).
-    const r = await callAccount<{ vouched: unknown; xwing?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host), box: asked.box, ...(asked.xwing ? { xwing: asked.xwing } : {}) } });
+    // And what it has of your own sealing key (1041): the statement kept, and a key for the identity there to name where it has none.
+    const personKey = await (await loadPersonKey()).offerPersonKey(before.identity?.id ?? null, host.keys.file);
+    const r = await callAccount<{ vouched: unknown; xwing?: unknown; personKey?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: offered.key.publicKey.toString('hex'), name: await deviceName(host), box: offered.box, ...(offered.xwing ? { xwing: offered.xwing } : {}), ...(kept ? { kept } : {}), personKey } });
+
     if (typeof r.email !== 'string') throw new HttpError(502, `${origin} did not say which account you signed in to`);
     // Another identity's account, approved by mistake: nothing kept, the identity here as it was.
     const whose = (r.vouched as { id?: unknown; name?: unknown } | null)?.id;
     if (again && whose !== before.identity!.id) throw new HttpError(409, `That account is not ${before.identity!.name}’s: sign in again with theirs`);
-    await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
-    // Its X-Wing key as the identity there named it in the same act (0870); none from a server from before.
-    await keys.keepXwingAnswered(r.xwing, asked).catch((e: Error) => host.log(`this device’s X-Wing key: ${e.message}`));
+    // The answer saved, then kept from there (1040), as one to this device's words is: the vouch, for the key this
+    // device had already where the identity there vouched for that one; its X-Wing key as named in the same act
+    // (0870); where your settings are. Stopped among those writes, it keeps the rest as it starts.
+    let taken: Awaited<ReturnType<typeof takeAnswer>> | undefined;
+    await keysDo(async () => void (taken = await takeAnswer(r, offered, host.keys.file, answerKept(host))));
+    const { asked, you } = taken!;
     await keepAccount(host.keys.file, { server: origin, email: r.email });
-    if (asked.pending) await comeBack(host);
-    const you = keys.youOf(r.you);
+    if (asked.pending) await comeBack(host).catch((e: Error) => host.log(`this device’s syncing starting again: ${e.message}`));
     if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     else await handYou(host, origin, r.email);
     await personChanged(host);

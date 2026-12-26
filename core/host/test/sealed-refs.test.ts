@@ -500,6 +500,74 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     for (const w of [a, b, fresh]) w.refs.close();
   });
 
+  it('fetch and take past another chain’s commit left here without its trees, which no device serves any more (1043: the App Testing server, 2026-12-26)', async () => {
+    const a = workspace(DEVICE, { wholeLeast: { value: 0 } });
+    const b = workspace(OTHER);
+    const s = workspace('34'.repeat(32));
+    // Bo's chain names a commit of Ada's as a parent, as he took her work in.
+    const fromA = a.commit('plan.md', 'p\n');
+    await a.refs.append(SPACE, { main: fromA });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    git(b.dir, 'reset', '-q', '--hard', fromA);
+    await b.refs.append(SPACE, { main: b.commit('notes.md', 'n\n') });
+    const a2 = (await a.refs.append(SPACE, { main: a.commit('more.md', 'm\n') }))!;
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    git(b.dir, 'merge', '-q', '--no-edit', git(a.dir, 'rev-parse', 'HEAD'));
+    const merged = git(b.dir, 'rev-parse', 'HEAD');
+    const b2 = (await b.refs.append(SPACE, { main: merged }))!;
+    const sealedA = await a.refs.sealed();
+    expect((await (await b.refs.sealed()).commit(b2))!.parents).toContain(a2);
+    // The server has that commit of Ada's and its first tree, and not the trees under it: a fetch broken off there, as
+    // a release before kept a commit as it came.
+    const sealedS = await s.refs.sealed();
+    const top = (await sealedA.treeAt(a2))!;
+    await sealedS.writeObject('commit', (await sealedA.rawCommit(a2))!);
+    await sealedS.writeObject('tree', (await sealedA.readMany([top])).get(top)!.data);
+    // Ada's chain is made whole since, and Bo holds it so: he serves that commit of hers no more.
+    let tip = a2;
+    for (let n = 0; (await sealedA.commit(tip))!.parents.length; n++) {
+      tip = (await a.refs.append(SPACE, { main: a.commit(`f${n}.md`, `${crypto.randomBytes(400).toString('hex')}\n`) }))!;
+      expect(n).toBeLessThan(10);
+    }
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    // The server takes both chains from Bo all the same, and serves them on, that commit left out.
+    expect(await s.refs.fetchFrom(await linkTo(b))).toBe(2);
+    expect(s.said.filter((m) => m.includes('not fetched') || m.includes('not taken'))).toEqual([]);
+    expect(await s.refs.said()).toEqual(await b.refs.said());
+    const fresh = workspace('56'.repeat(32));
+    expect(await fresh.refs.fetchFrom(await linkTo(s))).toBe(2);
+    expect(fresh.said.filter((m) => m.includes('not fetched') || m.includes('not taken'))).toEqual([]);
+    await fresh.refs.read();
+    expect(git(fresh.dir, 'cat-file', '-t', merged)).toBe('commit');
+    for (const w of [a, b, s, fresh]) w.refs.close();
+  });
+
+  it('keep no commit before its trees, wherever a fetch breaks off (1043)', async () => {
+    const a = workspace();
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
+    const kinds = (w: ReturnType<typeof workspace>) => {
+      const sealed = join(w.dir, '.git', 'kuraa', 'sealed.git');
+      const all = git(sealed, 'cat-file', '--batch-all-objects', '--batch-check').split('\n').filter(Boolean).map((l) => l.split(' '));
+      for (const [oid, type] of all) if (type === 'commit') expect(() => git(sealed, 'ls-tree', '-r', oid!)).not.toThrow();
+      return all.map(([, type]) => type!);
+    };
+    // Broken off at each place in what comes first, two commits and their trees: while the second commit comes, the
+    // first's trees are here and it not yet; nowhere a commit whose trees are not.
+    let treesAlone = 0;
+    for (let cutAt = 100; cutAt <= 3000; cutAt += 50) {
+      const b = workspace(OTHER);
+      await b.refs.fetchFrom(await linkTo(a, { cutAt }));
+      const here = kinds(b);
+      if (here.includes('tree') && !here.includes('commit')) treesAlone++;
+      b.refs.close();
+    }
+    expect(treesAlone).toBeGreaterThan(0);
+    a.refs.close();
+  });
+
   it('count a first copy as it comes, by the sizes its trees say, large files too; taken up, from what is here already (0927)', async () => {
     const a = workspace();
     const counting = { value: new CopyProgress() as CopyProgress | null };

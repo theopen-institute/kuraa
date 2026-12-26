@@ -686,7 +686,8 @@ export class SealedRefs {
       // device has none of them yet.
       const sizes: Record<string, number> = {};
       for (const oid of sending) {
-        if (!(await sealed.treeAt(oid))) continue;
+        // Whole in its trees only (1043): one a fetch left here without them is not this device's to pass on.
+        if (!(await this.blobsOf(sealed, oid))) continue;
         objects.push({ type: 'commit', data: (await sealed.rawCommit(oid))! });
         const trees = [(await sealed.treeAt(oid))!, ...(await this.treesUnder(sealed, oid, ''))];
         const got = await sealed.readMany(trees);
@@ -829,13 +830,22 @@ export class SealedRefs {
       const objects = Array.isArray(said.objects) ? said.objects : null;
       if (!said.refs || typeof said.refs !== 'object' || !objects || objects.length > MOST_OBJECTS) throw new Error('the other device answered wrongly');
       let room = roomGiven;
+      // Each commit kept once its trees are, which come after it (1043): a link that breaks between them leaves no
+      // commit here without its trees, which nothing asked for again once no device served it any more.
+      let commit: Buffer | null = null;
       for (const o of objects as { type?: unknown; size?: unknown }[]) {
         const size = typeof o.size === 'number' && Number.isSafeInteger(o.size) && o.size >= 0 && o.size <= MOST_OBJECT_BYTES ? o.size : -1;
         if ((o.type !== 'commit' && o.type !== 'tree') || size < 0) throw new Error('the other device named its commits wrongly');
         // Said as what it is (the trial, 2026-12-18): this device's room, not the other's doing.
         if ((room -= size) < 0) throw new Error(NO_ROOM);
-        await sealed.writeObject(o.type, await reader.exactly(size));
+        const data = await reader.exactly(size);
+        if (o.type === 'tree') await sealed.writeObject('tree', data);
+        else {
+          if (commit) await sealed.writeObject('commit', commit);
+          commit = data;
+        }
       }
+      if (commit) await sealed.writeObject('commit', commit);
       // The refs not as they are here, and worth fetching for: the rest of the checks once their blobs are here (take).
       for (const [name, oid] of Object.entries(said.refs as Record<string, unknown>)) {
         const m = CHAIN.exec(name);
@@ -855,12 +865,15 @@ export class SealedRefs {
         const held = mine[`${w.space}/${w.device}`];
         const not = held && (await this.lineOf(sealed, w.oid)).includes(held) ? [held] : [];
         for (const oid of await this.reach(sealed, [w.oid], not)) {
-          const blobs = (await sealed.list(oid, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob');
-          const missing = new Set(await sealed.missing(blobs.map((e) => e.oid)));
+          // A commit here without its trees (1043: another chain's, left by a fetch that broke off) is passed over, as
+          // one not here is: the other device did not send it, so its blobs are not this fetch's to ask for.
+          const blobs = await this.blobsOf(sealed, oid);
+          if (!blobs) continue;
+          const missing = new Set(await sealed.missing(blobs));
           for (const id of missing) needed.add(id);
-          for (const e of counted ? blobs : []) {
-            const size = sizes!.get(e.oid) ?? 0;
-            counted!.expect(e.oid, size, missing.has(e.oid) ? 0 : size);
+          for (const id of counted ? blobs : []) {
+            const size = sizes!.get(id) ?? 0;
+            counted!.expect(id, size, missing.has(id) ? 0 : size);
           }
         }
       }
@@ -1043,6 +1056,8 @@ export class SealedRefs {
    * beginning with its two; nothing else, each here. A chain is passed on only once all of it is.
    */
   private async shapeOf(sealed: Repository, commit: string): Promise<string | null> {
+    // A tree of it not here (1043) is a part not here, not a commit made wrongly: what it is cannot be told yet.
+    if (!(await this.blobsOf(sealed, commit))) return PART_NOT_HERE;
     const top = await sealed.list(commit, { mayFail: true });
     const inOrder = (parts: { path: string; type: string }[]) => parts.length > 0 && parts.every((e, i) => e.type === 'blob' && e.path === String(i + 1).padStart(4, '0'));
     const not = 'a commit of it is not a sealed pack as one is made';
@@ -1391,6 +1406,27 @@ export class SealedRefs {
     }
     this.keptMemo = { refs: key, commits: kept };
     return kept;
+  }
+
+  /**
+   * The blobs a sealed commit's trees name; null where the commit or a tree of it is not here (1043). A fetch of a
+   * release before kept a commit as it came, before its trees: broken off between them, it left the commit here without
+   * them, and where no device served that commit any more (its chain made whole since) nothing brought them. Reading
+   * such a commit's tree fails, so every reader asks here first and treats it as a commit whose parts are not here.
+   */
+  private async blobsOf(sealed: Repository, commit: string): Promise<string[] | null> {
+    const top = await sealed.treeAt(commit);
+    if (!top) return null;
+    const out: string[] = [];
+    for (const stack = [top]; stack.length; ) {
+      const tree = stack.pop()!;
+      if (!(await sealed.has(tree))) return null;
+      for (const e of await sealed.list(tree)) {
+        if (e.type === 'tree') stack.push(e.oid);
+        else out.push(e.oid);
+      }
+    }
+    return out;
   }
 
   /** A sealed commit's objects: itself, its trees, and the blobs they name; those of its trees not here left out. */

@@ -151,6 +151,8 @@ export class Self {
   /** The records the person's key was last passed on for (passPersonKey): nothing to do again until they change. */
   private passedFor: unknown = null;
   private taken = false;
+  /** Whether this device waits for its person's own key (1039): named in this workspace, and sealed to this device by no other of theirs yet. Said in the app (syncTrouble.ts). */
+  waits = false;
 
   /** Whether the person's key was taken here since this was last asked: what is sealed to it opens now. */
   keyTaken(): boolean {
@@ -180,6 +182,7 @@ export class Self {
       const sealed = await this.ctx.identity.personKeySealed(person.id, me, named.xwing, xwing.publicKey.toString('hex'));
       if (!sealed || !(await takePersonKey(sealed, xwing, named.xwing, file))) {
         this.passedFor = records;
+        this.waits = true;
         return false;
       }
       // The statement with it, where none is kept yet: what this device says of the key from now on.
@@ -189,6 +192,7 @@ export class Self {
       here = await personKeyHere(file);
       if (!here) return false;
     }
+    this.waits = false;
     const pair = here;
     const sealed = await this.ctx.identity.passPersonKey(person.id, named.xwing, (to) => sealPersonKey(pair, to));
     if (sealed) this.ctx.log(`peers: your own key sealed to ${sealed} more of your devices here (1039)`);

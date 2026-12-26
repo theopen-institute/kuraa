@@ -207,8 +207,10 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      stays). Where the identity is on another device, the removal is refused and says so, where before the key was
      dropped from that workspace alone. A server's key is still dropped (`drop`: Block access), and a drop made before
      still counts.
+   - **What a device waiting for its person's key says**: "Waiting for another of your devices to be online once, or
+     for your recovery key.", among the sync light's lines, at once (`ownKeyAwaited`, `kuraa.sync-state` 1.3).
    - Not built yet: the journal; what a device says for itself in each
-     workspace (it still says its own, beside what is carried); who is answered "do you hold it"; what a device waiting for its person's key says in the app.
+     workspace (it still says its own, beside what is carried); who is answered "do you hold it".
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
    Not done.
 

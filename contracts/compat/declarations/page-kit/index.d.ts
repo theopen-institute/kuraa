@@ -1252,6 +1252,12 @@ interface SyncState {
         from: string;
         since: number | null;
     }[];
+    /**
+     * This device waits for its person's own key, which opens what is sealed for them: another device of theirs, on once,
+     * or their recovery key gives it. Absent where it does not wait.
+     * @since kuraa.sync-state 1.3
+     */
+    ownKeyAwaited?: boolean;
     /** Each other device and online copy. */
     standings: SyncStanding[];
 }
@@ -1291,7 +1297,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.code': "2.0";
     readonly 'kuraa.running': "1.0";
     readonly 'kuraa.publications': "1.0";
-    readonly 'kuraa.sync-state': "1.2";
+    readonly 'kuraa.sync-state': "1.3";
     readonly 'kuraa.rooms': "2.1";
     readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";

@@ -34,6 +34,8 @@ export type PeersInfo =
       noContactSince?: number | null;
       /** Since when some work shared with this device's person has waited here for its key (0777); null where none waits. */
       keyAwaitedSince?: number | null;
+      /** This device waits for your own key (1039), which another device of yours, or your recovery key, gives it. */
+      ownKeyAwaited?: boolean;
       /**
        * Work held back for part of the workspace's policy this device lacks (0899, R2): whose, on what (a branch, or
        * `space`), and since when it has waited while some device was connected to ask; null, none asked yet.

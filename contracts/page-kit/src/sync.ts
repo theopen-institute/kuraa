@@ -68,6 +68,12 @@ export interface SyncState {
    * @since kuraa.sync-state 1.2
    */
   policyWaits?: { what: string; from: string; since: number | null }[];
+  /**
+   * This device waits for its person's own key, which opens what is sealed for them: another device of theirs, on once,
+   * or their recovery key gives it. Absent where it does not wait.
+   * @since kuraa.sync-state 1.3
+   */
+  ownKeyAwaited?: boolean;
   /** Each other device and online copy. */
   standings: SyncStanding[];
 }

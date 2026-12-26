@@ -1456,6 +1456,7 @@
       "syncTrouble.keyAwaited": "Some work shared with you can’t open here yet. It opens once someone else it is shared with is online.",
       "syncTrouble.more": "Click to try again and see more.",
       "syncTrouble.open": "Click to open it.",
+      "syncTrouble.ownKeyAwaited": "Waiting for another of your devices to be online once, or for your recovery key.",
       "syncTrouble.removed": "This device was removed from the workspace and no longer syncs. Ask an admin for a new invite link.",
       "theme.about": "The app’s colours and fonts, for you, in this browser. A theme can’t run anything, so any is safe to add.",
       "theme.copyOf": "{label} (copy)",

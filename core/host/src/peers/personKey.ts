@@ -63,7 +63,7 @@ export function namePersonKey(p: Person, xwing: string, after = 0, without: Iter
   const n = statementNumber(after);
   const out = [...new Set(without)].filter(isHexKey).sort();
   // Not cut short: a revoked key left off the list would be owed for good, and the key count nowhere.
-  if (out.length > WITHOUT_MOST) throw new Error(`More than ${WITHOUT_MOST} of your devices have been removed: your own key cannot be named anew. Recover your identity with your recovery key to begin again.`);
+  if (out.length > WITHOUT_MOST) throw new Error(`More than ${WITHOUT_MOST} of your devices have been removed: your own key cannot be named anew.`);
   return { person: p.id, personKey: p.publicKey.toString('hex'), xwing, n, ...(out.length ? { without: out } : {}), proof: signHex('identity', identityKeyOf(p), personKeyMessage(p.id, xwing, n, out)) };
 }
 
@@ -285,12 +285,13 @@ export interface PersonKeyOffered {
   revoked?: { key: string; proof: string; by: string }[];
 }
 
-/** The keys among `said` (PersonKeyOffered.revoked, not yet checked) that a key of this identity's log revoked, by its signature. */
+/** The keys among `said` (PersonKeyOffered.revoked, not yet checked) that this identity revoked, by its signature. */
 function revokedBy(events: readonly KeyEvent[], said: unknown): string[] {
   if (!Array.isArray(said)) return [];
-  const keys = new Set(events.map((e) => e.key));
+  // By a key that counts for naming (personKeyPlace): the identity's now, or one it moved from since its last recovery; not one a recovery left behind.
+  const state = resolve([...events]);
   return said.slice(0, WITHOUT_MOST).filter((r: { key?: unknown; proof?: unknown; by?: unknown } | null): boolean => {
-    if (!r || !isHexKey(r.key) || !isSignature(r.proof) || typeof r.by !== 'string' || !keys.has(r.by)) return false;
+    if (!r || !isHexKey(r.key) || !isSignature(r.proof) || typeof r.by !== 'string' || personKeyPlace(state, r.by) < 0) return false;
     try {
       return verifyHex(r.by, revokeKeyMessage(r.key), r.proof);
     } catch {

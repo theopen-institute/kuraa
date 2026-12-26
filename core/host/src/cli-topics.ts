@@ -203,6 +203,14 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       see: ['devices'],
     },
     {
+      command: 'fork',
+      group: 'Workspaces and devices',
+      summary: 'Make this copy a workspace of its own',
+      usage: ['fork [--dir <folder>]'],
+      about: ['This copy becomes a new workspace, forked from the one it was. Its devices stay as git remotes, to fetch from by hand.'],
+      options: [{ flags: [DIR] }],
+    },
+    {
       command: 'people',
       group: 'People and rules',
       summary: 'The people of the workspace, their roles and devices',

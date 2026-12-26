@@ -1079,7 +1079,10 @@ export class PeerNode {
     }
     // Not let in a while after connecting (no hello, or none that lets it in): closed, not kept up by keepalives for good;
     // on a server, sooner. While this device joins, not: given its while again once it is in (becomeMember).
-    const helloTimer = this.letInWithin(() => link);
+    // The timer reads `made.link`, not `link`: where making the link throws (a connection gone already), `link` is never
+    // set, and reading it as the timer fires would throw in the timer, uncaught, and end the host.
+    const made: { link?: PeerLink } = {};
+    const helloTimer = this.letInWithin(() => made.link);
     const link: PeerLink = new PeerLink(conn, () => {
       clearTimeout(helloTimer);
       if (this.links.get(key) === link) this.links.delete(key);
@@ -1113,6 +1116,7 @@ export class PeerNode {
         letGo();
       },
     });
+    made.link = link;
     this.links.set(key, link);
     // Joining: said in the join's report (0996), with the way it came.
     this.o.report?.saw(`${key.slice(0, 8)}… connected${link.way ? ` (${link.way})` : ''}`);

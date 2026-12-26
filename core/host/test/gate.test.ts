@@ -7,9 +7,10 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { isShownType, TypeRegistry } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
-import { commitSigned } from '../src/signing.js';
+import { commitSigned, signCommitObject } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
-import { gate, mayChange, mayChangeHere, policyWaits, type GateContext } from '../src/peers/gate.js';
+import { countsNow, gate, mayChange, mayChangeHere, policyWaits, type GateContext } from '../src/peers/gate.js';
+import { Integrator } from '../src/integrate.js';
 import { firstCopyRefused } from '../src/peers/join.js';
 import { Bringing } from '../src/peers/bringing.js';
 import { POLICY_WAIT_MS } from '../src/peers/policyWaiting.js';
@@ -284,7 +285,7 @@ describe('the gate, step 4', () => {
     // Waited on long enough (or where nothing waits, as a join's first copy): judged by what is here, cut, as before;
     // that verdict, resting on what is not here, is not kept.
     const givenUp: GateContext = { ...p, cache, cacheKey: 'v1', waitForCommit: () => false };
-    expect((await gate(r.git, r.base, before, givenUp)).refused).toEqual([{ commit: before, path: 'free.md', by: 'Bo' }]);
+    expect((await gate(r.git, r.base, before, givenUp)).refused).toEqual([{ commit: before, path: 'free.md', by: 'Bo', unsure: true }]);
     expect((await gate(r.git, r.base, before, p)).refused.map((x) => x.commit)).toEqual([before]);
     expect([...cache.keys()].filter((k) => k.startsWith(before))).toEqual([]);
     // `h` comes (Ada's work, or anyone's that holds it): judged again, `before` counts and `after` is cut, waited for no more.
@@ -361,6 +362,67 @@ describe('the gate, step 4', () => {
     } finally {
       now.mockRestore();
     }
+  });
+
+  it('puts back what someone removed made before their cutoff, refused after the hour, once the cutoff’s commit comes (1039)', async () => {
+    // Bo's work before he was taken out: one change, then another on top, which the removal names as what still counts.
+    const all = repo();
+    const first = await commit(all, 'free.md', 'Bo’s, before he was taken out.\n', bo.key);
+    const head = await commit(all, 'notes.md', '# Notes\n\nThe tide was out.\n\nBo’s last line.\n', bo.key);
+    const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [head] });
+    // A device that holds the first of them only: the cutoff's commit has not come.
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-gate-'));
+    dirs.push(dir);
+    run(dir, 'init', '-q', '-b', 'main');
+    run(dir, 'fetch', '-q', all.dir, first);
+    run(dir, 'reset', '-q', '--hard', all.base);
+    const git = repositoryAt(dir);
+    const typeFor = (path: string, h: string) => registry.resolve(path, h);
+    const show = (c: string, path: string) => run(dir, 'show', `${c}:${path}`);
+    // Waited for no longer (as after the hour: no waitForCommit), it is refused by what is here, and the merge says so.
+    const g = await gate(git, all.base, first, p);
+    expect(g.refused).toEqual([{ commit: first, path: 'free.md', by: 'Bo', unsure: true }]);
+    expect(await countsNow(git, first, 'free.md', p)).toBe('unsure');
+    const merged = await mergeCommits(git, all.base, first, { typeFor, keeps: g.keeps, refused: g.refused });
+    expect(run(dir, 'log', '-1', '--format=%B', merged.commit)).toContain(`Kuraa-Unsure: ${first} free.md`);
+    expect(show(merged.commit, 'free.md')).toBe('Anyone may.');
+    // The cutoff's commit comes, and is brought in: Bo's first change counts now, and is still out.
+    run(dir, 'fetch', '-q', all.dir, head);
+    const late = await gate(git, merged.commit, head, p);
+    const tip = (await mergeCommits(git, merged.commit, head, { typeFor, keeps: late.keeps, refused: late.refused })).commit;
+    expect(show(tip, 'free.md')).toBe('Anyone may.');
+    expect(await countsNow(git, first, 'free.md', p)).toBe('counts');
+    run(dir, 'update-ref', 'refs/heads/main', tip);
+    // As a device looks again after work came in (Bringing.restoreCounted), with the host's own way to put it back
+    // (Integrator.restoreRefused), signing as Ada's device; what it would bring into the branch, taken here.
+    let brought: string | null = null;
+    const said: string[] = [];
+    const integrator = new Integrator(
+      { git, log: (m: string) => said.push(m), bringBranch: async (_turn: unknown, _branch: string, c: string) => void (brought = c) } as never,
+      { mergeTypes: () => registry, signRaw: (raw: Buffer) => signCommitObject(raw, ada.key), trailersHere: async () => [`Kuraa-Workspace: ${WS}`] } as never,
+    );
+    const sync = Object.assign(Object.create(Bringing.prototype) as object, {
+      host: { git, log: (m: string) => said.push(m), restoreRefused: (turn: never, branch: string, merge: string, changes: { commit: string; path: string }[]) => integrator.restoreRefused(turn, branch, merge, changes) },
+      node: { ws: { id: WS, forkedFrom: null }, myKey: hex(ada.key), policy: async () => ({ policy: p.policy, me: ada.id }) }, bringing: null, unsure: new Map(), gateContext: async () => p,
+    }) as unknown as { restoreCounted(turn: unknown, branch: string): Promise<void> };
+    await sync.restoreCounted(null, 'main');
+    expect(brought).not.toBeNull();
+    expect(run(dir, 'log', '-1', '--format=%B', brought!)).toContain(`Kuraa-Restored: ${first} free.md`);
+    // Judged as Ada's change by every device, and merged with what came since: Bo's change is back, his last line kept.
+    const ctx: GateContext = { ...p, workspace: WS };
+    expect(await gate(git, tip, brought!, ctx)).toMatchObject({ refused: [], waitFor: [] });
+    const end = (await mergeCommits(git, tip, brought!, { typeFor })).commit;
+    expect(show(end, 'free.md')).toBe('Bo’s, before he was taken out.');
+    expect(show(end, 'notes.md')).toContain('Bo’s last line.');
+    // A device with none of it takes the whole as it is.
+    expect(await gate(git, all.base, end, ctx)).toMatchObject({ refused: [], waitFor: [] });
+    // Put back once: with that in the branch, nothing more is made; nor by a device that reads the history afresh.
+    run(dir, 'update-ref', 'refs/heads/main', end);
+    brought = null;
+    await sync.restoreCounted(null, 'main');
+    (sync as unknown as { unsure: Map<string, unknown> }).unsure.clear();
+    await sync.restoreCounted(null, 'main');
+    expect(brought).toBeNull();
   });
 
   it('makes no removal’s cutoff on a copy of the workspace still arriving, which would cut all the person did (1013, the review’s 13)', async () => {

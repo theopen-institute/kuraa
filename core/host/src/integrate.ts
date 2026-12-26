@@ -11,7 +11,8 @@ import { carriedTree } from './apart.js';
 import { absent, exists, readText, renameOver, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { BACKUP_SPACES } from './backups.js';
-import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
+import { describeOutcome, mergeCommits, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
+import type { Entry } from './repository.js';
 import { leads, type RoomRecord, type RoomTable } from './room-records.js';
 import { blobId } from './git.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
@@ -66,6 +67,37 @@ export class Integrator {
   /** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */
   remakeMergeTree(a: string, b: string): Promise<string> {
     return remakeMergeTree(this.judged(), a, b);
+  }
+
+  /**
+   * Put back changes a merge of a branch's kept out by what was here then (its maker out of the workspace, a commit
+   * their cutoff names not held), which count now that it has come (1039, the gate's 2; peers/bringing.ts judges
+   * which). A commit on that merge, signed here as this device's work, with each file as the plain merge of the
+   * merge's two sides has it, brought into the branch as any work is: merged with what was written since, and judged
+   * by the others as this person's change. Whether it made one (none where the merge holds the files so already).
+   */
+  async restoreRefused(turn: Turn, branch: string, merge: string, changes: { commit: string; path: string }[]): Promise<boolean> {
+    const git = this.host.git;
+    const made = await git.commit(merge);
+    const tree = await git.treeAt(merge);
+    if (!made || made.parents.length !== 2 || !tree) return false;
+    const plain = (await mergeCommits(git, made.parents[0]!, made.parents[1]!, { typeFor: this.judged().typeFor })).commit;
+    const edits = new Map<string, Entry | null>();
+    for (const { path } of changes) {
+      const [now, then] = await Promise.all([plain, merge].map(async (c) => (await git.list(c, { paths: [path], mayFail: true })).find((e) => e.path === path) ?? null));
+      if ((now?.oid ?? null) !== (then?.oid ?? null)) edits.set(path, now ? { mode: now.mode, oid: now.oid } : null);
+    }
+    if (!edits.size) return false;
+    const paths = [...edits.keys()].sort();
+    const message = withTrailers(
+      `Put back ${paths.join(', ')}\n\nKept out when work was brought in, its maker out of the workspace and what their removal named as still counting not here yet. That has come, and the change counts: put back (1039).`,
+      [],
+      [...changes.filter((c) => edits.has(c.path)).map((c) => `Kuraa-Restored: ${c.commit} ${c.path}`), ...(await this.port.trailersHere())],
+    );
+    const commit = await git.writeCommit({ tree: await git.writeTree(tree, edits), parents: [merge], message: `${message}\n`, sign: (raw) => this.port.signRaw(raw), gitSigns: false });
+    await this.host.bringBranch(turn, branch, commit);
+    this.host.log(`put back ${paths.join(', ')}: kept out before what a removal named as still counting had come, and it counts`);
+    return true;
   }
 
   /**

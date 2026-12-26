@@ -97,7 +97,7 @@ export interface MergeOptions {
    * merge is made even where `y` holds `x`, so the refusal is on record.
    */
   keeps?: Map<string, string | null>;
-  refused?: { commit: string; path: string; by: string | null }[];
+  refused?: { commit: string; path: string; by: string | null; unsure?: true }[];
 }
 
 export interface MergeOutcome {
@@ -565,6 +565,8 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
   // Trailers: which version of merging made it (to make it again: peers/gate.ts), and the changes it refused.
   lines.push('', `Kuraa-Merge: ${mergeTrailerValue(opts.signature)}`);
   for (const x of (opts.refused ?? []).filter((r) => keeps.has(r.path))) lines.push(`Kuraa-Refused: ${x.commit} ${x.path}`);
+  // Those refused by what was here, a commit their maker's cutoff names not held (1039: peers/gate.ts, UNSURE_TRAILER).
+  for (const x of (opts.refused ?? []).filter((r) => r.unsure && keeps.has(r.path))) lines.push(`Kuraa-Unsure: ${x.commit} ${x.path}`);
   const by = { ...MERGE_AUTHOR, time: at, zone: '+0000' };
   // By the repository's one builder (0613 2B): the first side's tree with the merge's files set, never signed (every
   // device makes the same one), no ref moved (its caller moves its branch).

@@ -25,7 +25,9 @@
 // merges, as anyone's, are judged only by what they hold beyond the merge.
 // In a space the removal left open (0959: its maker held nothing of it), its
 // readers' cutoffs of it count too; until one has come, such a commit waits,
-// as for policy operations not here yet, and is not refused.
+// as for policy operations not here yet, and is not refused. A commit their cutoff names that is not here is
+// waited for too, an hour (1000, A1); refused then by what is here, the merge says so (UNSURE_TRAILER), and the
+// change is put back once that commit has come and it counts (1039: countsNow; bringing.ts, restoreCounted).
 //
 // Whoever made it, a change that would put a link (a symlink) in the workspace,
 // or a path that differs from another in it only by case or Unicode form (one
@@ -114,12 +116,20 @@ const GATE_CACHE_MAX = 50_000;
 
 /** A merge's record of a change it refused: `<commit> <path>`. */
 export const REFUSED_TRAILER = 'Kuraa-Refused';
+/**
+ * A merge's record that a change it refused was refused by what was here (1039, the gate's 2): its maker out of the
+ * workspace, and a commit their cutoff names not held, waited for no longer. `<commit> <path>`, as the refusal. Judged
+ * again once that commit has come (countsNow), and the change put back where it counts (bringing.ts, restoreCounted).
+ */
+export const UNSURE_TRAILER = 'Kuraa-Unsure';
+/** A commit's record that it puts back a change refused so, which counts: `<commit> <path>`, as the refusal. */
+export const RESTORED_TRAILER = 'Kuraa-Restored';
 
 export interface GateResult {
   /** Files that keep this side's version: path → its blob here (null: not here). */
   keeps: Map<string, string | null>;
   /** The changes refused, for the merge to keep on record: the commit proposing each file's text, and whose it is. */
-  refused: { commit: string; path: string; by: string | null }[];
+  refused: { commit: string; path: string; by: string | null; unsure?: true }[];
   /** Policy operations named by commits coming in that this device does not hold yet: wait for them. */
   waitFor: string[];
   /**
@@ -357,6 +367,21 @@ export async function restsOnAbsent(git: Repository, commit: string, ours: strin
   return (await attribute(git, commit, { ...membersOnly(given), whole: ours === null })).unsure;
 }
 
+/**
+ * What a change refused by what was here (UNSURE_TRAILER) is now: its maker's to make (`counts`), by a commit their
+ * cutoff names that has come since; `refused`, with all of them here; or `unsure` still, one not here yet.
+ */
+export async function countsNow(git: Repository, commit: string, path: string, given: GateContext): Promise<'counts' | 'refused' | 'unsure'> {
+  const ctx: GateContext = { ...membersOnly(given), whole: false };
+  const made = await git.commit(commit);
+  if (!made) return 'unsure';
+  const a = await attribute(git, commit, ctx, made.message);
+  if (a.unsure) return 'unsure';
+  if (a.cut || a.waits || a.stranger) return 'refused';
+  const beside = ownerOf(path) ? await besideDocument(git, commit, made.parents[0] ?? null, path) : undefined;
+  return mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null, beside) ? 'counts' : 'refused';
+}
+
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
 export async function gate(git: Repository, ours: string | null, theirs: string, given: GateContext): Promise<GateResult> {
   const ctx: GateContext = { ...membersOnly(given), whole: ours === null };
@@ -380,7 +405,8 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   // Where someone who may had changed the file, among these commits, beneath the refused change: the commit that holds
   // it as they left it (`beneath`: the refused commit's parent), brought in first (GateResult.beneath). Not part of a
   // commit's verdict kept (it is the parents', as `carried` is).
-  type Taint = { commit: string; by: string | null; moved?: string | null; beneath?: string } | null;
+  // `unsure`: refused as its maker is out, by what is here, a commit their cutoff names not held (UNSURE_TRAILER).
+  type Taint = { commit: string; by: string | null; moved?: string | null; beneath?: string; unsure?: true } | null;
   let tainted = new Map<string, Taint>();
   const states = new Map<string, typeof tainted>();
   const blobAt = async (commit: string, path: string) => (await git.objectAt(commit, path)) ?? '';
@@ -535,7 +561,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       const beside = ownerOf(path) ? await besideDocument(git, c, parents[0] ?? null, path) : undefined;
       // By someone who may: taken, and whatever was refused before it with it.
       if (!cut && !unsafe.has(path) && (mayChangeCounted(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
-      else set(path, { commit: c, by });
+      else set(path, { commit: c, by, ...(cut && unsure ? { unsure: true as const } : {}) });
     }
     return sure;
   }
@@ -551,7 +577,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     if (ours && t.beneath && (await git.objectAt(t.beneath, path)) !== (here?.oid ?? null)) beneath.add(t.beneath);
     // A refusal carried to where the file was moved, on a device without the file at that name: the mover's version.
     keeps.set(path, here ? here.oid : t.moved ?? null);
-    refused.push({ commit: t.commit, path, by: t.by ? ctx.nameOf(t.by) ?? null : null });
+    refused.push({ commit: t.commit, path, by: t.by ? ctx.nameOf(t.by) ?? null : null, ...(t.unsure ? { unsure: true as const } : {}) });
   }
   return { keeps, refused, waitFor: [], ...(beneath.size ? { beneath: [...beneath].sort() } : {}) };
 }

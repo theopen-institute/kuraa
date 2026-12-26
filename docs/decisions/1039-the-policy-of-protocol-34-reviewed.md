@@ -138,6 +138,16 @@ From the second reviewer's reading; each to be shown by a test first.
    read them all, and any later commit by someone removed holds the whole range back for the hour. *Direction:* a
    space's cutoff named for that space under a key its readers alone can make, so that absent only ever means on its
    way; no refusal written while a head it rests on is absent.
+   *Shown, and built another way*, the hour kept (a commit no device will bring would else hold everything back for
+   good). Run: the change of someone removed, made before their cutoff and refused after the hour, stayed out once
+   the cutoff's commit came, on every device. Now such a refusal is said in its merge (`Kuraa-Unsure`, beside
+   `Kuraa-Refused`); after work comes into a branch, a device judges those again (`countsNow`), and where the change
+   counts and its person may change the file, puts it back: a commit on that merge, signed as its own, the file as
+   the plain merge has it (`Kuraa-Restored`), brought in as work is and judged by the others as that person's
+   change. Nothing of how a commit is judged changes. Not built: a space's history (the workspace's own alone is
+   looked at); a file no one left may change (the own notes of whoever was removed), which stays out and is said in
+   the log; refusals written before this, which say nothing to look for. Two devices that both see it may each put it
+   back: the same file twice, merged as one. The cutoff named for each space is as it was.
 3. **A signed commit naming an operation this device gave up waiting for is judged as whoever brought it**: refused
    from a server, taken from its maker's own device, while the log says "judged by the policy held here".
    *Direction:* a signed trailer naming this workspace is enough to count the commit as its signer's.
@@ -177,9 +187,7 @@ None built.
    protocol.
 2. Finding 3: a device's own removal acted on once placed, or policy records asked for while out.
 3. Finding 2: the narrower rule in the tail. A change of what the same records make: every device together.
-4. *What the gate loses* 1 to 4, each from a failing test. 1 *built*; 2 shown by a test (the change of someone removed,
-   made before their cutoff and refused after the hour, stays out once the cutoff's commit comes, on every device),
-   not mended.
+4. *What the gate loses* 1 to 4, each from a failing test. 1 and 2 *built*; 3 and 4 not traced.
 5. The smaller ones, as the owner chooses.
 
 ## Not decided

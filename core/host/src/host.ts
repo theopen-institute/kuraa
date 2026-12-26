@@ -1543,6 +1543,11 @@ export class Host implements HostPorts, HostServed {
     return this.integrator.remakeMergeTree(a, b);
   }
 
+  /** Put back changes a merge kept out by what was here then, which count (1039: integrate.ts). */
+  restoreRefused(turn: Turn, branch: string, merge: string, changes: { commit: string; path: string }[]): Promise<boolean> {
+    return this.integrator.restoreRefused(turn, branch, merge, changes);
+  }
+
   /** Bring a commit into the current branch: a fast-forward, or a merge made as every device makes it. */
   integrate(turn: Turn, ref: string): Promise<MergeOutcome> {
     return this.integrator.integrate(turn, ref);

@@ -831,6 +831,7 @@
       "kept.kinds.joined": "People gone on in a workspace founded again",
       "kept.kinds.key-event": "Changes to people’s identity keys",
       "kept.kinds.link": "Invite links",
+      "kept.kinds.moved": "Devices under a new key of their own",
       "kept.kinds.policy": "Changes to people and permissions",
       "kept.kinds.rekey": "Which of those keys counts",
       "kept.kinds.revoke-key": "Devices taken out",

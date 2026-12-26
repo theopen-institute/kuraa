@@ -138,6 +138,14 @@ describe('a person’s own sealing key (1039)', () => {
     expect(second.without).toEqual([seen]);
     expect((await personKeysHere(a)).map(hex)).toEqual([second.xwing, first.xwing]);
     expect(await ownPersonKeyNamed(ada, state, second, a)).toEqual(second);
+    // Two workspaces starting together with a key owed (the sixth review): one key is made, named once, and it is
+    // the one this device has; each naming took its turn, the second finding the first's statement kept.
+    await noteRevokedSeen([hex(crypto.keyPair())], revokedFile(a));
+    const [x, y] = await Promise.all([ownPersonKeyNamed(ada, state, second, a), ownPersonKeyNamed(ada, state, second, a)]);
+    expect(y).toEqual(x);
+    expect(x!.xwing).not.toBe(second.xwing);
+    expect(await personKeyNamedHere(ada.id, a)).toEqual(x);
+    expect(hex((await personKeyHere(a))!)).toBe(x!.xwing);
     // A statement that names a key this device made to be named, and had not yet kept as the person's (stopped between
     // the two): found among those offered, and kept.
     const b = home();

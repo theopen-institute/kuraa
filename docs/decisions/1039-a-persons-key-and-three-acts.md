@@ -80,6 +80,11 @@ So a device added is joined once for its person and then once more for each work
    nothing, and a person whose holder had not yet named a key opened nothing written after a removal, with nothing
    said). That is a person whose identity has named none yet, and one whose statement leaves in a key the workspace
    knows revoked (decision 6).
+   **Which is the rule and which the exception**: the person's key is the rule; a device's own key is what a workspace
+   falls back to while a person's key does not count there, and what a server's device is always sealed by. The two
+   stay side by side for good, the price of no one being locked out while the holder is away. A person whose key is
+   owing (a device removed, the holder not yet on to name the new one) is told nothing by the app today: for the
+   owner, with the ask after an update (Not decided).
    **A person with no key yet, or a new one** (2a): whoever is in a workspace and holds its secret and its spaces'
    keys seals them to a person's key as it first appears in their statement, or changes. One mechanism for three
    cases: a person whose devices have not run this version yet, a person who removed a device (decision 6), and a
@@ -96,7 +101,10 @@ So a device added is joined once for its person and then once more for each work
    none is the server's good conduct, not something a device can check: with the identity's key unlocked it could
    name a key of its own, quietly, as 0611 says it could vouch for a device of its own. A key named among a person's
    devices in Settings ([0550](0550-a-browser-named-in-its-vouch.md)) is sealed to by its own key too: no record tells
-   it from a server's device made before the statement said which server, and it waits for nothing.
+   it from a server's device made before the statement said which server, and it waits for nothing. That is not how
+   devices are ordinarily named: each says its own name in its binding, and Settings offers to name only a key no
+   device has named. On the owner's Mac, 26 December, of 45 keys vouched for in 23 workspaces' records none is named
+   without a server, and one with.
 4. **Three acts, and no others.**
    - *A device joins a person*: the holder states the device, and seals the person's key to it. Signing in, adding a
      device and recovery are this one act.
@@ -255,6 +263,11 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      only from a device now theirs, never taken from a server's device, and taken only where it says a key or secret
      that exists (a removed device replaced the seal a recovery needs with junk, and any member could fill every
      device's records); a removal refused leaves nothing retired.
+     And after the sixth review: a person's key is named for one workspace at a time (two starting together each
+     named a key, and the one named last was let go of); every revocation by the identity that counts makes a
+     statement owe, vouched for in that workspace or not; a server names a key without only the keys whose
+     revocation by the identity a device shows it, signed; past 256 revoked keys the key is not named anew, and says
+     so, where the list was cut short without a word.
    - **Left, and why.** *The journal, with the folder reading the device's key itself*: the owner's order
      (1037, Later, 2026-12-26) puts it after what is built has run on devices, the ways in moved over one at a time;
      so after step 5's trial, before the release. *Your settings' second copy of each workspace's secret* (1029,

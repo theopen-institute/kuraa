@@ -228,20 +228,17 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     return (all ? latestOf(all) : v).name ?? '';
   };
   const personOf = new Map<string, { key: string; name: string }>();
-  // The keys a person's identity revoked that would be theirs but for that (not one a recovery left behind, which
-  // never had the key named since; nor a browser's own word for itself): what their own key must be made without.
-  const byIdentity = new Set(revocations.filter((r) => r.personKey !== r.subject).map((r) => `${r.person}\0${r.subject}`));
+  // The keys a person's identity revoked, whichever of them this workspace has a statement for (not a browser's own
+  // word for itself): what their own key must be made without.
   const revokedOf = new Map<string, string[]>();
+  for (const r of revocations) if (r.personKey !== r.subject && r.person && !revokedOf.get(r.person)?.includes(r.subject)) add(revokedOf, r.person, r.subject);
   const keyNames = new Map<string, { name: string; server: string | null }>();
   const boxes = new Map<string, string>();
   const xwings = new Map<string, string>();
   for (const [key, vs] of vouches) {
     if (new Set(vs.map((v) => v.person)).size !== 1) continue;
     const v = latestOf(vs);
-    if (revoked.has(`${v.person}\0${key}`)) {
-      if (byIdentity.has(`${v.person}\0${key}`)) add(revokedOf, v.person!, key);
-      continue;
-    }
+    if (revoked.has(`${v.person}\0${key}`)) continue;
     personOf.set(key, { key: v.person!, name: nameOf(v) });
     // Where to seal to it (0708): the box key its identity's latest statement for it named, never one the device says.
     const stated = vs.filter((x) => x.box !== undefined);

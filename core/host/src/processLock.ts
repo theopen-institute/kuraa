@@ -196,7 +196,8 @@ const REF_LOCK_STALE_MS = 10_000;
  *
  * The config's lock with it, and at once however new (the trials again: a device killed as it wrote the config and
  * started half a second later could not open the workspace, "failed to lock file … config.lock", and nothing tried
- * again): git holds it for the moment of one write, so one found where the last Kuraa did not close is that Kuraa's.
+ * again): git holds it for the moment of one write, so one found where the last Kuraa did not close is that Kuraa's. A
+ * person's own `git config` at that very moment would lose that one write (its rename finds no file), and nothing else.
  */
 export async function clearRefLocks(gitDir: string, o: { index?: boolean } = {}, again = true): Promise<void> {
   const heads = join(gitDir, 'refs', 'heads');

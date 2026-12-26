@@ -662,16 +662,23 @@ describe('equal members, and forks', () => {
       expect(await again.host.person.removedHere()).toBe(false);
     });
 
-    it('never takes it back that way once its workspace has a new secret (It may be in someone else’s hands)', async () => {
+    // Until 1037 it was never taken back that way once the workspace had a new secret: it looked for the others by the
+    // secret it knew and found no one, and came back only by Reconnect… (1025), which gave it the secret from your
+    // list. What lets it back is its person's identity vouching for a new key of its, which whoever holds a device
+    // removed cannot have; the secret was no second lock, only the reason it was not found.
+    it('takes it back once its person’s identity vouches for a new key of its, though the workspace has a new secret meanwhile (1037)', async () => {
       const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
       // Its removal carried the workspace's secret anew (0916), sealed to no key of its.
-      expect(git(dirA, 'config', 'kuraa.secret')).not.toBe(before);
+      const now = git(dirA, 'config', 'kuraa.secret');
+      expect(now).not.toBe(before);
+      // It is told it was removed, though it knows only the secret of before.
+      await until(async () => (await b.host.peers!.status()).removed, 30_000, 'the phone to learn it was removed');
       const again = await signInAgain(b, dirB, ada);
-      // It starts, signing with a new key, and looks for the laptop by the secret it knew: the laptop turns it away.
       expect((await again.host.peers!.status()).removed).toBe(false);
-      await new Promise((r) => setTimeout(r, 8000 * SLOW));
-      expect((await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online)).toBe(false);
-      expect(await a.host.peers!.node.identity.removed()).toContain(phone);
+      // Under its own key it reaches the laptop, shows its new key, and is handed the secret.
+      await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online), 30_000, 'the laptop takes the phone back');
+      expect(await a.host.peers!.node.identity.removed()).not.toContain(phone);
+      await until(() => git(dirB, 'config', 'kuraa.secret') === now, 20_000, 'the phone has the new secret');
     });
   });
 

@@ -580,8 +580,9 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
   });
 
   // The iPhone of 21 December, by the routes the app uses: removed, signed in again, and left by the Kuraa of then with
-  // the secret of before. Reconnect… (YourKeys.vue) shows the device's words, though it is signed in.
-  it('offers what was made since on a device whose settings had lost the others, once it is reconnected by its words (1025)', async () => {
+  // the secret of before: it looked for your settings by that secret, found no one for four days, and needed
+  // Reconnect… (1025). Under its own key (1037) it reaches them, shows its new key and is handed the secret.
+  it('offers what was made since on a device removed and signed in again, though it took nothing of your settings then (1025, 1037)', async () => {
     const offeredOn = async (c: Own) => (await c.call<{ workspaces?: { name: string }[] }>('/hub/api/yours')).body.workspaces?.map((w) => w.name) ?? [];
 
     const laptop = await own('Laptop');
@@ -597,22 +598,13 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     // Removed on the laptop, not as lost, while it is off: the settings' secret made anew all the same.
     expect((await laptop.call('/api/person/revoke', { key: first })).status).toBe(200);
     await until(async () => (await secretOf(laptop)) !== before, 20_000, 'the secret to be made anew');
-    // Signed in again on the Kuraa of then, which took nothing of the settings it was handed, as it had that store already.
+    // Signed in again, taking nothing of the settings it is handed, nor keeping where they are: as the Kuraa of then.
     phone = await own('iPhone', home);
     await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings');
     phone.you()!.join = () => Promise.resolve();
-    // Nor kept where they are (1037), which this Kuraa takes as it next starts.
     phone.you()!.handed = () => Promise.resolve();
     await byWords(laptop, phone);
-    await phone.close();
-    phone = await own('iPhone', home);
-    await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings again');
     expect((await laptop.call('/hub/api/workspaces', { kind: 'new', name: 'Aging Project' })).status).toBe(201);
-    await new Promise((r) => setTimeout(r, 4000 * SLOW));
-    expect(await secretOf(phone)).toBe(before);
-    expect(await offeredOn(phone)).toEqual([]);
-
-    await byWords(laptop, phone);
     await until(async () => (await offeredOn(phone)).includes('Aging Project'), 60_000, 'the phone to be offered the laptop’s workspace');
     expect(await secretOf(phone)).toBe(await secretOf(laptop));
   });

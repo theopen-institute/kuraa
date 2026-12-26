@@ -111,8 +111,6 @@ export interface ConnectionsContext {
   hints(): Hints;
   /** The node's swarm, once there is one (Hyperswarm bans whom its firewall refused). */
   swarm(): unknown;
-  /** The keys a device may be under on the DHT (nodeTransport.ts, dhtKeysOf: a member's of the week, 0677). */
-  dhtKeysOf(device: string): string[];
   refuse(key: string): boolean;
   /** Out of the workspace since it was let in (node.ts, isOut). */
   isOut(key: string): boolean;
@@ -164,7 +162,7 @@ export class Connections {
   unban(key: string): void {
     if (this.ctx.refuse(key)) return;
     const peers = (this.ctx.swarm() as { peers?: Map<string, { ban(v: boolean): void }> } | null)?.peers;
-    for (const k of new Set([key, ...this.ctx.dhtKeysOf(key)])) peers?.get(k)?.ban(false);
+    peers?.get(key)?.ban(false);
   }
 
   /** A link to the device, not closed. */

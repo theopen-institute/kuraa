@@ -213,7 +213,11 @@ export class Hellos {
    * (a device joining shows its link instead). The other, not knowing this one, waits for it (heard).
    */
   async prove(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
-    if (link.proved || !link.belongs || h.digest !== '' || this.ctx.joining() || link.closed || link.state.at === 'turned-away') return;
+    if (link.proved || h.digest !== '' || this.ctx.joining() || link.closed || link.state.at === 'turned-away') return;
+    // Or, where it showed no secret this device knows, a device in the workspace by this one's records (1037): its
+    // connection shows it holds that device's key, and the secret was made anew while this one was away or removed.
+    if (!link.belongs && !(await this.ctx.identity.members()).some((m) => m.key === link.key)) return;
+    if (link.proved || link.closed) return;
     link.proved = true;
     link.send(await this.helloFor(link, null, true));
   }

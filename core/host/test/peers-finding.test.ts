@@ -10,7 +10,7 @@ import { createPerson, type Person } from '../src/peers/person.js';
 import { type RunningHost } from './kuraa-host.js';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, secretHashOf } from '../src/peers/invite.js';
-import { topicsFor, weekOf, weeklyKeyPair } from '../src/peers/topics.js';
+import { topicsFor } from '../src/peers/topics.js';
 import { NOTES, SLOW, api, dirs, file, git, head, hosts, inviteFrom, joinWorkspace, pair, personFor, repo, signingKeys, start, swarmOf, testnet, until } from './peers-setup.js';
 
 describe('finding each other, and what it costs (0050)', () => {
@@ -110,14 +110,12 @@ describe('finding each other, and what it costs (0050)', () => {
     expect(topics(a)).toEqual(topicsFor(now).map((t) => t.toString('hex')).sort());
   });
 
-  it('meet on the DHT under keys of the week only members work out, known by their device keys, and again under new ones with a new secret (0677)', async () => {
+  it('are on the DHT under their own keys, whatever the secret is: a device that missed a new one is found, let in and handed it (1037)', async () => {
     const { a, b, dirA, dirB } = await pair({ net: { lan: false } }, { net: { lan: false } });
     const under = (h: RunningHost) => (swarmOf(h) as { keyPair: { publicKey: Buffer } }).keyPair.publicKey.toString('hex');
-    const weekly = (h: RunningHost, secret: string) => weeklyKeyPair(secret, h.host.peers!.node.myKey, weekOf()).publicKey.toString('hex');
     const secret = git(dirA, 'config', 'kuraa.secret');
-    expect(under(a)).toBe(weekly(a, secret));
-    expect(under(b)).toBe(weekly(b, secret));
-    expect(under(a)).not.toBe(a.host.peers!.node.myKey);
+    expect(under(a)).toBe(a.host.peers!.node.myKey);
+    expect(under(b)).toBe(b.host.peers!.node.myKey);
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === b.host.peers!.node.myKey && d.online), 20_000, 'Bo’s device online on Ada’s, by its device key');
     // Cy joins and is taken out: the removal carries a new secret (0916), sealed to Ada's device and Bo's.
     const cy = await createPerson('Cy', join(mkdtempSync(join(tmpdir(), 'kuraa-people-')), 'cy', 'person.json'));
@@ -127,9 +125,11 @@ describe('finding each other, and what it costs (0050)', () => {
     const now = git(dirA, 'config', 'kuraa.secret');
     expect(now).not.toBe(secret);
     await until(() => git(dirB, 'config', 'kuraa.secret') === now, 15_000, 'Bo’s device has the new secret');
-    await until(() => under(a) === weekly(a, now) && under(b) === weekly(b, now), 15_000, 'both under the new secret’s keys of the week');
+    // Under the same keys still: nothing of the network is made again for a new secret.
+    expect(under(a)).toBe(a.host.peers!.node.myKey);
+    expect(under(b)).toBe(b.host.peers!.node.myKey);
     await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
-    await until(() => existsSync(join(dirB, 'after.md')), 30_000, 'Ada’s file on Bo’s device, met again under the new keys');
+    await until(() => existsSync(join(dirB, 'after.md')), 30_000, 'Ada’s file on Bo’s device');
   }, 90_000);
 
   it('fetch from a device only for commits this one lacks', async () => {

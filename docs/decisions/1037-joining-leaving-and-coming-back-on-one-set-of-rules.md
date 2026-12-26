@@ -1,11 +1,11 @@
 ---
 status: in progress
 area: sync
-changes: [0454, 0916, 1018, 1025, 1029, 1035]
+changes: [0433, 0454, 0677, 0916, 1018, 1025, 1029, 1035]
 ---
 # 1037 · Joining, leaving and coming back on one set of rules
 
-**Status: in progress.** Steps 1 and 2 built in part. Asked for by the owner (2026-12-25) after an audit of every way a device, a
+**Status: in progress.** Steps 1 and 2 built in part, step 3a built. Asked for by the owner (2026-12-25) after an audit of every way a device, a
 person or a server joins, leaves, is lost and comes back: "I want the structural defects found and removed, not another
 round of patches."
 
@@ -49,14 +49,43 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    here where there is one, else awaited with none founded; a restart of syncing that fails no longer loses it. A
    device stopped after any of its first writes is in within seconds of starting again. The device that answered is
    still told "did not finish" then. Still to do: the link, and recovery.
-3. **Every device found by an address apart from the secret**, as servers are. The secret still changes at a removal and
-   still seals what is written. A device removed is told so. Reconnect…, the secret before, and the taking of secrets
-   from your list (1025, 1029) go. Its cost: a device removed can see when the others are there, never what they write.
-4. **Your settings keep no second copy of a workspace's secret.**
+3. **One link between two devices** (the owner, 2026-12-25: "parts 1 and 2 now, part 3 later"), in stages:
+   - **a. Every device under its own key on the network**, as a server always was (0677), whatever the workspace's
+     secret is: the keys of the week, the swarm made again at each new secret, and dialling under the secret before
+     are deleted. The secret still changes at a removal and still seals what is written. A device that missed any
+     number of new secrets finds the others, is let in as the member the records say it is, and is handed the secret.
+     A device removed reaches them too, and is told: its connection shows it holds the key removed, so it is heard once
+     more, given what says its key was revoked, and turned away; it says "removed" and stops. One that may come back
+     shows its new key without the secret. Its cost: whoever knows a device's key (anyone once in the workspace) can
+     see when it is there, never what it writes. And a rule of 0433 gives way: a device removed and signed in again
+     was never taken back once its workspace had a new secret, as "it may be in someone else's hands"; it is now, as
+     what lets it back is your identity's vouch for a new key of its, which whoever holds a removed device cannot
+     have. The secret only kept it from being found, and Reconnect… then gave it the secret. *Built*; the protocol's
+     number is raised with stage c, the break being one.
+   - **b. One device key for all a hub's workspaces**, kept beside your identity's file, not one for each folder: a
+     device is one device everywhere, joining again is the same device, and the join mark and kept key a server has
+     (0099, 0832) are every hub's.
+   - **c. One swarm for the hub**, each workspace a channel on the connection two devices share, not a connection for
+     each workspace they share.
+   - **d. What goes with them**: Reconnect… (1025), the secret before (0916), a workspace's secret taken from your list
+     (1029, 1030), "your settings have lost a device", and the settings' second copy of each workspace's secret.
+4. **One group of devices for each person.** Your identity's statements say which devices are yours, once; a workspace
+   names people, and a person's devices are in. Adding or removing a device is one act, on your identity, and every
+   workspace and your settings follow it: nothing joins your settings, or each workspace, apart. A workspace's own
+   removal of one device of someone's goes: its person removes it, or the person is taken out. A link is spent once
+   the one joining has it on disk, and a join stopped midway goes on as the device starts.
+5. **The primary device stays as it is (1021) for now.** With a key that lasts it no longer ends at a Reconnect. A
+   policy that needs none is a decision of its own, after these are in use.
+
+**A break in the protocol**: devices of before are under keys of the week, and are not found. Every device and server
+updates together; the files and their history are not touched.
 
 ## Not decided
 
-- Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts.
+- Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts,
+  or a policy that needs none (step 5).
+- A device with no internet on a local network finds the others there by the workspace's secret still (the local
+  network's key): one that missed two secrets is not found there until it has been online once.
 - Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one
   that can.
 

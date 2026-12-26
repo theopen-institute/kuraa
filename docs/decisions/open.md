@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-340 not decided and 500 left for later, in 402 records.
+341 not decided and 500 left for later, in 402 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 123
+- [Sync, history and backups](#sync-history-and-backups): 124
 - [Identity, keys and permissions](#identity-keys-and-permissions): 117
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1851,7 +1851,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md#not-decided)):
 
-- Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts.
+- Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts, or a policy that needs none (step 5).
+- A device with no internet on a local network finds the others there by the workspace's secret still (the local network's key): one that missed two secrets is not found there until it has been online once.
 - Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one that can.
 
 *Later* ([Later](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md#later)):

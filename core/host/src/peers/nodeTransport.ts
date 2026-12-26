@@ -11,7 +11,6 @@ import { SAVING_BATTERY } from '../base/paces.js';
 import type { SigningKey } from '../signer.js';
 import type { StepTimer } from '../slowSteps.js';
 import { bootstrapNode, useDht } from './dht.js';
-import { weekOf, weeklyKeyPair } from './topics.js';
 import { isRelayKey, useRelay } from './relay.js';
 import type { Identity } from './identity.js';
 import type { Member, WorkspaceIdentity } from './config.js';
@@ -72,15 +71,8 @@ const LOST_SOON_MS = 2000;
 export class NodeTransport {
   /** Hyperswarm, on the process's DHT node, once started (start), and made again under a new key (rekey). */
   swarm: Hyperswarm | null = null;
-  /** The DHT node's options, for each swarm made on it (rekey). */
+  /** The DHT node's options, for the swarm made on it. */
   private dhtOptions: { port?: number; ephemeral?: true } = {};
-  /**
-   * The members' keys on the DHT (0677, weeklyKeyPair): each key of the week → its device, this week's and last, under
-   * the secret and under the one before (a member that missed the new one is under that one's); and each device's.
-   * Kept for the firewall, which must answer at once, and for dialling; worked out again as the members, the secret or
-   * the week change (weeklyKeys).
-   */
-  private weekly = { of: new Map<string, string>(), keys: new Map<string, string[]>(), for: '' };
   /** Taking connections over TCP and saying where on the local network (transport.ts), once started. */
   local: LocalTransport | null = null;
   /** The topics this device is on, chosen again as they change (announcing.ts). */
@@ -146,7 +138,6 @@ export class NodeTransport {
       logUnlessClosing: (e) => ctx.logUnlessClosing(e),
       membersChanged: () => ctx.membersChanged(),
       sayOnLan: () => this.lan?.say(true),
-      rekey: () => this.rekey(),
     });
     // What this device's network is like, and the relays.
     this.net = new NetworkView({
@@ -165,7 +156,6 @@ export class NodeTransport {
     // Finding the devices again, and what it reaches.
     this.reaching = new Reaching({
       swarm: () => this.swarm,
-      dhtKeysOf: (device) => this.dhtKeysOf(device),
       closing: () => ctx.closing(),
       joining: () => !!this.o.joining,
       myKey: () => ctx.myKey(),
@@ -188,7 +178,6 @@ export class NodeTransport {
     this.connections = new Connections({
       myKey: () => ctx.myKey(),
       key: () => ctx.key(),
-      dhtKeysOf: (device) => this.dhtKeysOf(device),
       closing: () => ctx.closing(),
       links: () => ctx.links(),
       identity: ctx.identity,
@@ -293,8 +282,9 @@ export class NodeTransport {
       await dht.destroy();
       return false;
     }
-    await this.weeklyKeys();
-    this.swarm = this.makeSwarm(dht, this.swarmKey());
+    // Under this device's own key (1037), whatever the workspace's secret is: a device that missed a new secret, or
+    // every one since it was last here, is found and finds the others all the same, as a server always was (0677).
+    this.swarm = this.makeSwarm(dht, this.ctx.key());
     if (this.o.offerRelay !== false) {
       // Offered once it is up, never waited for: on a network that blocks the DHT (a school's, say) it takes
       // minutes to give up, and the workspace (and the app's window) would wait as long to open.
@@ -339,10 +329,10 @@ export class NodeTransport {
   }
 
   /**
-   * A swarm on the DHT node, under `keyPair`: at start, and again whenever the key this device should be under changes
-   * (rekey). A device connected on the local network or over TCP is not connected to again through the DHT. Hyperswarm
-   * bans whomever its firewall refuses, for good: a device let go of when its link closes (unban). A member's key of
-   * the week is judged as its device; one not known, by whose it says it is once connected (connected).
+   * A swarm on the DHT node, under `keyPair`, this device's own (1037). A device connected on the local network or
+   * over TCP is not connected to again through the DHT. Hyperswarm bans whomever its firewall refuses, for good: a
+   * device let go of when its link closes (unban). One not known is judged by whose it says it is once connected
+   * (connected).
    */
   private makeSwarm(dht: unknown, keyPair: SecretPair): Hyperswarm {
     const swarm = new Hyperswarm({
@@ -350,7 +340,7 @@ export class NodeTransport {
       // Joining: each try to reach a device kept with why it failed, which Hyperswarm keeps to itself (pair-diagnosis.ts).
       dht: this.o.joining ? watchedConnects(dht as HyperDHT, this.tries, this.o.report).dht : dht,
       firewall: (remote) => {
-        const key = this.weekly.of.get(remote.toString('hex')) ?? remote.toString('hex');
+        const key = remote.toString('hex');
         return key === this.ctx.myKey() || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false;
       },
       relayThrough: (force) => this.net.relayFor(force),
@@ -397,78 +387,6 @@ export class NodeTransport {
       relaySaid = now;
       for (const l of this.ctx.links().values()) if (l.accepted) void this.ctx.helloFor(l).then((h) => l.send(h), (e: Error) => this.ctx.logUnlessClosing(e));
     });
-  }
-
-  /**
-   * The key this device is under on the DHT (0677): a member's of the week, from the secret; a server's, or a device's
-   * joining (it knows no secret yet), its device key.
-   */
-  private swarmKey(): SecretPair {
-    const ws = this.ctx.ws();
-    if (!ws.secret || this.o.joining || this.ctx.isServerDevice(this.ctx.myKey())) return this.ctx.key();
-    return weeklyKeyPair(ws.secret, this.ctx.myKey(), weekOf());
-  }
-
-  /**
-   * The members' keys of the week (weekly), worked out again where the members, the secret or the week changed: each
-   * member not a server's, this week's and last, under the secret and the one before it on record. A fork's, the
-   * devices of the workspace it came from too, under that one's secret, and by their own keys as well (that
-   * workspace's servers are under those).
-   */
-  async weeklyKeys(): Promise<void> {
-    const week = weekOf();
-    const members = this.ctx.ws().secret ? (await this.ctx.identity.members()).map((m) => m.key).filter((k) => k !== this.ctx.myKey() && !this.ctx.isServerDevice(k)) : [];
-    const before = this.ctx.ws().secret ? await this.secretBefore() : null;
-    const secrets = [this.ctx.ws().secret, ...(before ? [before] : [])].filter(Boolean);
-    const originId = this.ctx.ws().forkedFrom?.split('@')[0];
-    const originSecret = originId && this.ctx.ws().secret ? await this.ctx.identity.originSecret() : null;
-    const origin = originId && originSecret ? [...(await this.ctx.identity.devicesOf(originId))].filter((k) => k !== this.ctx.myKey()) : [];
-    const now = `${week}\0${secrets.join()}\0${members.join()}\0${originSecret ?? ''}\0${origin.join()}`;
-    if (now === this.weekly.for) return;
-    const of = new Map<string, string>();
-    const keys = new Map<string, string[]>();
-    const add = (device: string, under: string[], own: boolean) => {
-      const mine = keys.get(device) ?? (own ? [device] : []);
-      for (const secret of under) {
-        for (const w of [week, week - 1]) {
-          const k = weeklyKeyPair(secret, device, w).publicKey.toString('hex');
-          of.set(k, device);
-          mine.push(k);
-        }
-      }
-      keys.set(device, mine);
-    };
-    for (const device of members) add(device, secrets, false);
-    if (originSecret) for (const device of origin) add(device, [originSecret], true);
-    this.weekly = { of, keys, for: now };
-  }
-
-  /** The workspace's secret before the one it has now (0916: Identity.secretBefore), if any. */
-  private secretBefore(): Promise<string | null> {
-    return this.ctx.identity.secretBefore();
-  }
-
-  /**
-   * On the DHT under the key this device should be under now (swarmKey): at a new week, with a new secret, once
-   * joined, its swarm made again under it (announcing.ts, retopic, which then joins its topics anew). Its connections
-   * through the DHT close, and are made again at once, as each device dials the others. Not on a device leaving the
-   * workspace (node.ts, leaving): its leaving makes the secret anew, and it waits on its connections, closed after.
-   */
-  private async rekey(): Promise<void> {
-    await this.weeklyKeys();
-    const swarm = this.swarm;
-    if (!swarm || this.ctx.closing() || this.ctx.suspended() || this.ctx.leaving()) return;
-    const want = this.swarmKey();
-    if (want.publicKey.equals(swarm.keyPair.publicKey)) return;
-    const dht = await useDht(this.o.bootstrap?.map(bootstrapNode), this.dhtOptions);
-    if (this.ctx.closing() || this.swarm !== swarm) return void (await dht.destroy());
-    this.swarm = this.makeSwarm(dht, want);
-    this.watchNetwork(this.swarm);
-    this.announcing.discoveries.clear();
-    this.reaching.letGo();
-    this.ctx.log(`peers: on the DHT under ${want.publicKey.equals(this.ctx.key().publicKey) ? 'this device’s key' : 'this week’s key'} now`);
-    void swarm.destroy().catch((e: Error) => this.ctx.logUnlessClosing(e));
-    for (const m of await this.devicesToDial()) this.dial(m.key);
   }
 
   /** Dial a device for a while (reach.ts, dial). */
@@ -597,11 +515,6 @@ export class NodeTransport {
       delete hints.servers[k];
     }
     if (pruned) this.hintsStore.save();
-  }
-
-  /** The keys a device may be under on the DHT: a member's of the week (weekly), else its own. */
-  dhtKeysOf(device: string): string[] {
-    return this.weekly.keys.get(device) ?? [device];
   }
 
   /**

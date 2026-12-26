@@ -1166,12 +1166,21 @@ export class PeerLink extends LinkLife {
       if (opened) fn();
       else held = fn;
     };
+    // A write held for the other end to let this device in: let go of as the channel or the link closes, sending
+    // nothing, as one waiting for the window is. Bare's streams (streamx) destroy only once the write under way has
+    // ended, so a fetch asked of a device that never let this one in (this device removed) never ended there, and the
+    // node closing waited its whole while for it.
+    const letGo = () => {
+      const h = held;
+      held = null;
+      h?.();
+    };
     const stream = new ChannelStream({
       write: (chunk, cb) => once(() => {
         // In pieces, each waiting for the window as a write does: the other end never has more than a piece past it.
         let at = 0;
         const next = () => {
-          if (channel.closed) return cb();
+          if (channel.closed || this.closed) return cb();
           while (at < chunk.length) {
             const piece = chunk.subarray(at, at + GIT_PIECE);
             at += piece.length;
@@ -1188,7 +1197,7 @@ export class PeerLink extends LinkLife {
         next();
       }),
       final: (cb) => once(() => {
-        msg.end.send(Buffer.alloc(0));
+        if (!channel.closed && !this.closed) msg.end.send(Buffer.alloc(0));
         cb();
       }),
       // The reader wants more: say what it has taken, so the other end sends on.
@@ -1212,6 +1221,7 @@ export class PeerLink extends LinkLife {
           this.streams--;
         }
         release();
+        letGo();
         if (made) this.channels.delete(made);
         if (!ended) stream.push(null);
         stream.destroy();
@@ -1288,7 +1298,10 @@ export class PeerLink extends LinkLife {
     void this.answering().then(() => {
       if (stream.destroyed) return;
       // The link gone meanwhile: the stream ends, as it would have once opened.
-      if (this.closed) return void stream.destroy();
+      if (this.closed) {
+        letGo();
+        return void stream.destroy();
+      }
       channel.open();
       opened = true;
       if (ask) request.send(ask);

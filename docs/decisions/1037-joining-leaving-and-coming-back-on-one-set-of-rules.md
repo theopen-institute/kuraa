@@ -237,6 +237,13 @@ workspace's tag. Every device and server updates together; the files and their h
   its records), as any ask is, and by none otherwise.
 - A link that cannot be made on a connection (two folders of one workspace, or a workspace and its fork, both
   answering for one tag) is none, where it threw inside the connection's handler.
+- **A removed device signed in again waited 40 seconds on a phone before it came back**, found by timing a trial
+  that failed once in a full run. A fetch writes what it asks before the other end has let this device in, and the
+  write is held until it does (0901); a device that was removed is never let in, and when its link closed the held
+  write was not let go of. Node destroys such a stream all the same; Bare's (streamx) waits for the write, so the
+  fetch never ended and the node closing waited its whole while for it (1035's limit), every time. The held write is
+  let go of as the channel or the link closes, sending nothing. The trial's logs say when each line was said, and
+  `KURAA_TRIALS_SHOW=<file>` keeps those of a trial that passed.
 
 ## Not decided
 

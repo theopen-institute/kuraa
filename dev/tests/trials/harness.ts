@@ -8,7 +8,7 @@
 // What the host's own tests cannot ask, since they hold their hubs in one process: what is on disk when the process
 // is gone at any moment, what a device does by itself when it starts again, and the same on the phone's runtime.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -111,6 +111,14 @@ export function phonePacked(): void {
 /** A process's lines, and its end. */
 class Running {
   lines: string[] = [];
+  /** When each line came (ms), for a failure's message: which wait took the time. */
+  private readonly at: number[] = [];
+  protected note(...lines: string[]): void {
+    for (const l of lines) {
+      this.lines.push(l);
+      this.at.push(Date.now());
+    }
+  }
   child: ChildProcess | null = null;
   exited: Promise<string | number | null> = Promise.resolve(null);
 
@@ -120,14 +128,14 @@ class Running {
     const take = (b: Buffer) => {
       const parts = (rest + b.toString()).split('\n');
       rest = parts.pop() ?? '';
-      this.lines.push(...parts);
+      this.note(...parts);
     };
     child.stdout?.on('data', take);
     child.stderr?.on('data', take);
     this.exited = new Promise((r) =>
       child.once('exit', (code, sig) => {
         if (this.child === child) this.child = null;
-        this.lines.push(`--- exited ${sig ?? code} ---`);
+        this.note(`--- exited ${sig ?? code} ---`);
         r(sig ?? code);
       }),
     );
@@ -142,7 +150,7 @@ class Running {
     c.kill('SIGCONT');
     c.kill('SIGKILL');
     await gone;
-    this.lines.push('--- killed ---');
+    this.note('--- killed ---');
   }
 
   /** Quit, as the app is. */
@@ -155,7 +163,7 @@ class Running {
     await gone;
     clearTimeout(t);
     this.child = null;
-    this.lines.push('--- stopped ---');
+    this.note('--- stopped ---');
   }
 
   /** The lines said since `from` that match. */
@@ -165,7 +173,7 @@ class Running {
 
   /** Its last lines that match, for a failure's message. Never a secret: the hosts log none. */
   tail(n = 12, re = /./): string {
-    return this.lines.filter((l) => re.test(l)).slice(-n).map((l) => `  ${l.slice(0, 300)}`).join('\n');
+    return this.lines.map((l, i) => [l, this.at[i]!] as const).filter(([l]) => re.test(l)).slice(-n).map(([l, t]) => `  ${new Date(t).toISOString().slice(14, 23)} ${l.slice(0, 300)}`).join('\n');
   }
 }
 
@@ -232,6 +240,8 @@ export async function trial(name: string, run: (w: World) => Promise<void>): Pro
   const w = await new World(name).begin();
   try {
     await run(w);
+    // Asked for (KURAA_TRIALS_SHOW, a file): what its processes said, of one that passed too.
+    if (process.env.KURAA_TRIALS_SHOW) appendFileSync(process.env.KURAA_TRIALS_SHOW, `${name}\n${w.said(100000)}\n`);
   } catch (e) {
     throw new Error(`${(e as Error).message}\n${w.said()}`, { cause: e });
   } finally {
@@ -346,7 +356,7 @@ export class Device extends Running {
       child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, KURAA_TOKEN: this.token }, cwd: ROOT });
     }
     this.starts++;
-    this.lines.push(`--- start ${this.starts} ---`);
+    this.note(`--- start ${this.starts} ---`);
     this.watch(child);
     if (o.wait !== false) await this.ready();
     return this;
@@ -363,12 +373,12 @@ export class Device extends Running {
 
   freeze(): void {
     this.child?.kill('SIGSTOP');
-    this.lines.push('--- frozen ---');
+    this.note('--- frozen ---');
   }
 
   thaw(): void {
     this.child?.kill('SIGCONT');
-    this.lines.push('--- thawed ---');
+    this.note('--- thawed ---');
   }
 
   async call(method: string, path: string, body?: unknown, o: { ms?: number } = {}): Promise<Answer> {

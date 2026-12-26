@@ -25,8 +25,17 @@ export interface RemotesContext {
 export class Remotes {
   constructor(private readonly ctx: RemotesContext) {}
 
-  /** The devices in the workspace, this one aside (0072): as the records say, each by its remote's name. */
+  /**
+   * The devices in the workspace, this one aside (0072): as the records say, each by its remote's name. Not a key a
+   * device was under before (1040; who.ts, DevicesInOut.moved): it is met, dialled and listed under the one it has now.
+   */
   async members(): Promise<Member[]> {
+    const { in: inside, moved } = await this.ctx.devices();
+    return (await this.ctx.settings.remotes()).filter((m) => inside.has(m.key) && !moved?.has(m.key));
+  }
+
+  /** Every device key the records have in, those a device was under before among them: whose word and links count (who may do what), not whom to meet. */
+  async membersOfRecord(): Promise<Member[]> {
     const { in: inside } = await this.ctx.devices();
     return (await this.ctx.settings.remotes()).filter((m) => inside.has(m.key));
   }

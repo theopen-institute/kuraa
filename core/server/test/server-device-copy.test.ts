@@ -178,7 +178,8 @@ describe('a server device (0170)', () => {
     // Its own box key named (its hub's, from the person file it keeps): the workspace's key is sealed to it.
     const { boxKeys, keepXwingNamed, nameXwing, personFile, xwingKeys, xwingWord } = await import('@kuraa-writer/host');
     const box = (await boxKeys(personFile())).publicKey.toString('hex');
-    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box });
+    // Said to run on a server, as one a server makes is (serverDevice.ts): sealed to by its own keys, never Cy's own (1041).
+    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box, keyName: 'Server', server: crypto.keyPair().publicKey.toString('hex') });
     // And its X-Wing key, named by Cy's identity, as a server device's is as it is made (0779): what is sealed to it (0871).
     const xwing = (await xwingKeys(personFile())).publicKey.toString('hex');
     await keepXwingNamed(nameXwing(cy, cySigning.publicKey.toString('hex'), xwing, xwingWord(cySigning, xwing)), personFile());
@@ -192,14 +193,22 @@ describe('a server device (0170)', () => {
     });
     expect(readFileSync(join(cyW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
     // The workspace's one history, Ada's, with no root of the copy's own.
-    await until(() => git(cyW.path, 'rev-parse', 'HEAD') === git(a.host.dir, 'rev-parse', 'HEAD'), 20_000, 'Ada’s history on Cy’s server device');
+    // Its files are checked out a moment before its branch is set: no commit there yet reads as not there yet.
+    const headOf = (dir: string) => {
+      try {
+        return git(dir, 'rev-parse', 'HEAD');
+      } catch {
+        return null;
+      }
+    };
+    await until(() => headOf(cyW.path) === git(a.host.dir, 'rev-parse', 'HEAD'), 20_000, 'Ada’s history on Cy’s server device');
     expect(git(cyW.path, 'rev-list', '--max-parents=0', 'HEAD')).toBe(git(a.host.dir, 'rev-list', '--max-parents=0', 'HEAD'));
 
     // What Cy changes there reaches Ada, and the server still holds none of it.
     writeFileSync(join(cyW.path, 'notes.md'), '# Notes\n\nThe heron came back at dusk.\n');
     const serverDeviceHost = (cyServerDevice.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.get(cyW.id)!;
     await serverDeviceHost.host.serial((turn) => serverDeviceHost.host.commitPaths(turn, ['notes.md'], 'Heron'));
-    await until(() => readFileSync(join(a.host.dir, 'notes.md'), 'utf8').includes('heron'), 30_000, 'Cy’s change from her server device on Ada’s computer');
+    await until(() => (existsSync(join(a.host.dir, 'notes.md')) ? readFileSync(join(a.host.dir, 'notes.md'), 'utf8') : '').includes('heron'), 30_000, 'Cy’s change from her server device on Ada’s computer');
     expect(git(w.path, 'for-each-ref', 'refs/heads/')).toBe('');
     expect(existsSync(join(w.path, 'notes.md'))).toBe(false);
     void c;

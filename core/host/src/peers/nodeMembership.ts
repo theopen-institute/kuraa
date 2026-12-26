@@ -24,6 +24,12 @@ import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
+/**
+ * How long a device that reads itself as out of the workspace goes on listening before it closes (1039, 3): the
+ * removal it holds may be one the rest of the workspace refuses (made by an admin already taken out, whose own removal
+ * this device has not heard of), and only the devices that read it as in still can send what says so.
+ */
+export const LISTEN_OUT_MS = 10 * 60_000;
 /** How long a copy waits for the records of the device it came from before it may write a checkpoint (holdsWhatItCameFrom). */
 const RECORDS_AWAITED_MS = 60_000;
 /**
@@ -52,8 +58,6 @@ export interface MembershipContext {
   unban(key: string): void;
   /** What this device remembers of the others (nodeTransport.ts, hints): those of devices out let go of. */
   forget(keys: Iterable<string>): void;
-  /** The members' keys of the week worked out again (nodeTransport.ts, weeklyKeys). */
-  weeklyKeys(): Promise<void>;
   /** A device that knows not the marker of a sealed workspace let go of (hearing.ts, turnAwayOlder). */
   turnAwayOlder(links: Iterable<PeerLink>): void;
   /** Who is in may have changed (gossip.ts, changed). */
@@ -184,9 +188,59 @@ export class NodeMembership {
     return this.removedKeys.has(device);
   }
 
-  /** Whether a device that let this one in is held back (0670: node.ts, heldBack). */
+  /**
+   * Whether a device that let this one in is held back (0670: node.ts, heldBack); and every device, while this one
+   * reads itself as out and listens (listenOut).
+   */
   heldBack(device: string): boolean {
-    return this.held.has(device);
+    return this.listening !== null || this.held.has(device);
+  }
+
+  /** This device reads itself as out and goes on listening (listenOut): the timer that closes it. */
+  private listening: NodeJS.Timeout | null = null;
+
+  /** Whether this device reads itself as out and is listening still (listenOut). */
+  get listensOut(): boolean {
+    return this.listening !== null;
+  }
+
+  /**
+   * This device reads itself as out of the workspace (1039, 3). It does not close at once: the removal may be one the
+   * others refuse, and a device closed never hears so (it closed again at every start, and stayed out for good). It
+   * goes on listening for LISTEN_OUT_MS, every device held back meanwhile (heldBack: nothing of its work served,
+   * sent or fetched), so the records that put it right can come from the devices that read it as in. Out in truth,
+   * the others turn it away, and it closes then as it did (`close`). In again: backIn.
+   */
+  listenOut(close: () => Promise<void>): void {
+    if (this.listening || this.ctx.closing()) return;
+    this.ctx.log(`peers: this device is out of the workspace (removed, or its person taken out); not syncing. It listens ${LISTEN_OUT_MS / 60_000} minutes more, in case the others read otherwise`);
+    this.listening = setTimeout(() => {
+      this.listening = null;
+      void (async () => {
+        if (this.ctx.closing() || !(await this.ctx.identity.removed()).includes(this.ctx.myKey())) return;
+        this.ctx.log('peers: this device is out of the workspace still; closed');
+        await close();
+      })().catch((e: Error) => this.ctx.logUnlessClosing(e));
+    }, LISTEN_OUT_MS);
+    this.listening.unref?.();
+  }
+
+  /**
+   * This device reads itself as in (again): where it was listening as out (listenOut), it syncs again, and the
+   * devices connected are told what they were not while it held them back, as one held back and shown in is
+   * (confirmHeld). Asked as the members are read again (refresh).
+   */
+  private backIn(): void {
+    if (!this.listening) return;
+    clearTimeout(this.listening);
+    this.listening = null;
+    this.ctx.log('peers: this device is in the workspace, as the others read it: the removal it held counts for nothing; syncing again');
+    for (const l of this.ctx.links().values()) {
+      if (!l.accepted || l.closed || this.held.has(l.key) || this.removedKeys.has(l.key)) continue;
+      this.ctx.refsMissed(l);
+      this.ctx.sayKeys(l);
+      this.ctx.events().heldIn?.(l);
+    }
   }
 
   /** Whether a device is out only because its own person revoked its key (0433): it may show a new key. */
@@ -247,6 +301,8 @@ export class NodeMembership {
     // Its parts timed where it is a part of starting (0726: a phone's start, 0.4–0.95 s in this, said by part).
     steps?.begin('reading the workspace’s policy: who is out');
     this.removedKeys = new Set(await this.ctx.identity.removed());
+    // In, where this device had read itself as out and was listening (1039, 3): it syncs again.
+    if (!this.removedKeys.has(this.ctx.myKey())) this.backIn();
     // Out only by their own person's revocation (0433): Hyperswarm may connect to them again, which it banned while
     // its firewall refused them, so a device that signs with a new key now can show it.
     const before = this.comingBack;
@@ -262,13 +318,10 @@ export class NodeMembership {
     if (this.readsNoSpace()) this.ctx.events().carrying?.();
     // A server of a workspace not sealed, some of whose spaces are (0938): those it held let go of.
     else if (this.access.policy?.someSealed && this.access.isServerDevice(this.ctx.myKey())) this.ctx.events().carryingSome?.();
-    // The members' keys of the week, as the members now are (0677).
-    steps?.begin('reading the workspace’s policy: the keys of the week');
-    if (this.ctx.ws()) await this.ctx.weeklyKeys();
     steps?.begin('reading the workspace’s policy: who signs commits');
     // The keys commits here are signed with, named by their person (or device), as git checks them.
     const signers: { name: string; key: string }[] = [];
-    for (const d of [{ key: this.ctx.myKey(), name: this.ctx.name() }, ...(await this.ctx.identity.members())]) {
+    for (const d of [{ key: this.ctx.myKey(), name: this.ctx.name() }, ...(await this.ctx.identity.membersOfRecord())]) {
       const key = await this.ctx.identity.signingKeyOf(d.key);
       if (key) signers.push({ name: (await this.ctx.identity.personOf(key))?.name || d.name, key });
     }
@@ -285,7 +338,21 @@ export class NodeMembership {
    * a new key, as a device not known to be in does (hello).
    */
   refuse(key: string): boolean {
-    return this.ctx.closing() || (this.removedKeys.has(key) && !this.comingBack.has(key));
+    // One removed is heard once more, to be told so (1040: toldOut), then turned away unheard.
+    return this.ctx.closing() || (this.removedKeys.has(key) && !this.comingBack.has(key) && this.toldOut.has(key));
+  }
+
+  /**
+   * The devices removed that this one has told so since it started (1040). A device is under its own key on the DHT,
+   * so one removed while it was off reaches the others still, and its connection shows it holds that key: it is told
+   * it was removed, with the records that say its key was revoked where that is why (hearing.ts, judged), and from
+   * then on turned away before its hello, as before.
+   */
+  private readonly toldOut = new Set<string>();
+
+  /** A device removed was told so (toldOut). */
+  outTold(key: string): void {
+    this.toldOut.add(key);
   }
 
   /** Whether this device reads no space: a server of a sealed workspace (0073, step 4), a carrier of their packs. */
@@ -378,6 +445,8 @@ export class NodeMembership {
 
   /** The node closing: no checkpoint written when the wait for a copy's records ends; no wait for history. */
   close(): void {
+    if (this.listening) clearTimeout(this.listening);
+    this.listening = null;
     if (this.recordsAwaited) clearTimeout(this.recordsAwaited.timer);
     this.historyCame();
   }

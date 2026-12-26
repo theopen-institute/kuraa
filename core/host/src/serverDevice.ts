@@ -25,7 +25,7 @@ export async function serverAt(address: string, known?: string): Promise<ServerL
  * word for that key (`person` with its key in hand: unlocked within the act), and `you`, their settings' store, for it to
  * take (0384). Its link for a passkey there.
  */
-export async function deviceAsked(ask: (request: AddRequest) => Promise<AddAnswer>, name: string, person: Person, you: unknown): Promise<{ link: string; expires: number }> {
+export async function deviceAsked(ask: (request: AddRequest) => Promise<AddAnswer>, name: string, server: string, person: Person, you: unknown): Promise<{ link: string; expires: number }> {
   const { vouchFor } = await loadPerson();
   const { nameXwing, xwingWordHolds } = await loadXwingNamed();
   const k = await ask({ t: 'device-key' });
@@ -33,7 +33,9 @@ export async function deviceAsked(ask: (request: AddRequest) => Promise<AddAnswe
   // Its X-Wing key named in the same act (0779), where it gave one with its key's word for it: what a space's readers seal
   // to it is kept by carriers from the first (0755). A server from before gives none, and is named in a later act.
   const xwing = typeof k.xwing === 'string' && typeof k.xwingProof === 'string' && xwingWordHolds(k.key, k.xwing, k.xwingProof) ? nameXwing(person, k.key, k.xwing, k.xwingProof) : undefined;
-  const a = await ask({ t: 'device', vouched: vouchFor(person, k.key, person.name, { box: k.box }), ...(you ? { you } : {}), ...(xwing ? { xwing } : {}) });
+  // Said in the statement to run on that server (`server`, its key: 0702), so every device of the person's seals it
+  // what is for it by its own keys, and never the person's own key (1041, decision 3).
+  const a = await ask({ t: 'device', vouched: vouchFor(person, k.key, person.name, { box: k.box, keyName: name, server }), ...(you ? { you } : {}), ...(xwing ? { xwing } : {}) });
   if (a.t !== 'device' || typeof a.link !== 'string' || !/^https?:\/\//.test(a.link)) throw new HttpError(502, `“${name}” gave an answer this app does not read: update it`);
   return { link: a.link, expires: a.expires };
 }
@@ -48,5 +50,5 @@ export async function makeServerDevice(line: ServerLine, person: Person, you: un
       if (e instanceof ServerAskError) throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message, e);
       throw e;
     }
-  }, line.name, person, you);
+  }, line.name, line.key, person, you);
 }

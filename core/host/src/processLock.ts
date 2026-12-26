@@ -167,29 +167,53 @@ export async function holdShared(file: string, refused: (heldBy: number) => Erro
 export async function holdFolder(gitDir: string): Promise<() => Promise<void>> {
   if (process.env.KURAA_SHARE_FOLDERS === '1') return async () => undefined;
   await mkdir(join(gitDir, 'kuraa'), { recursive: true });
-  const letGo = await holdShared(join(gitDir, 'kuraa', 'host.lock'), (pid) => new Error(`This workspace is open in another Kuraa on this computer (process ${pid}). Close it there, then open it here.`));
-  await clearRefLocks(gitDir);
+  const file = join(gitDir, 'kuraa', 'host.lock');
+  // Its lock there, and not this process's: the Kuraa that last held the folder did not close (killed, or the computer
+  // went down). Only then may git's index lock be one it left. Every close lets go of it, on Node and on Bare alike
+  // (holdShared's last holder removes the file; a phone's host put to sleep keeps it, and is its holder still; one
+  // the system then ends leaves it, which is this case). Where its holder runs still, holdShared refuses below, before
+  // any lock of git's is looked at; two hubs of this process starting on it at once are both before their first git.
+  // eslint-disable-next-line kuraa/read-not-absent -- most often none is there
+  const left = !shared.has(file) && !!(await stat(file).catch(() => null));
+  const letGo = await holdShared(file, (pid) => new Error(`This workspace is open in another Kuraa on this computer (process ${pid}). Close it there, then open it here.`));
+  await clearRefLocks(gitDir, { index: left });
   return letGo;
 }
 
-/** A lock of git's older than this was left by one that stopped: git holds a ref's lock for a moment only. */
+/** A lock of git's older than this was left by one that stopped: git holds a lock of its own for a moment only. */
 const REF_LOCK_STALE_MS = 10_000;
 
 /**
  * Git's locks on HEAD and the branches, left by a Kuraa killed in the middle of a commit, taken away as the folder is
  * held (the audit of 24 December): git never clears them, and every commit after failed for good ("failed to lock
  * file"), in your settings' store too. Only those of a while ago: a git outside the app may be writing now.
+ *
+ * The index's lock too (`index`; 1040's trials, where a device stopped as it brought files in took in no change
+ * after: "Another git process seems to be running"), but only where the Kuraa that last held the folder did not
+ * close: unlike a branch's, the index's lock is held for minutes by a person's own git (a commit with its editor
+ * open, a long add), and one of a while ago may be held now. One too new to tell is looked at once more when it
+ * would be old, so a Kuraa started again at once after it was killed is not left with it.
+ *
+ * The config's lock with it, and at once however new (the trials again: a device killed as it wrote the config and
+ * started half a second later could not open the workspace, "failed to lock file … config.lock", and nothing tried
+ * again): git holds it for the moment of one write, so one found where the last Kuraa did not close is that Kuraa's. A
+ * person's own `git config` at that very moment would lose that one write (its rename finds no file), and nothing else.
  */
-export async function clearRefLocks(gitDir: string): Promise<void> {
+export async function clearRefLocks(gitDir: string, o: { index?: boolean } = {}, again = true): Promise<void> {
   const heads = join(gitDir, 'refs', 'heads');
   // eslint-disable-next-line kuraa/read-not-absent -- no branches yet: nothing locked
   const names = await readdir(heads).catch(() => [] as string[]);
-  const locks = [join(gitDir, 'HEAD.lock'), join(gitDir, 'packed-refs.lock'), ...names.filter((n) => n.endsWith('.lock')).map((n) => join(heads, n))];
+  const locks = [join(gitDir, 'HEAD.lock'), join(gitDir, 'packed-refs.lock'), ...(o.index ? [join(gitDir, 'index.lock')] : []), ...names.filter((n) => n.endsWith('.lock')).map((n) => join(heads, n))];
+  if (o.index) await rm(join(gitDir, 'config.lock'), { force: true });
+  let young = false;
   for (const file of locks) {
     // eslint-disable-next-line kuraa/read-not-absent -- most often none is there
     const at = await stat(file).catch(() => null);
-    if (at?.isFile() && Date.now() - at.mtimeMs > REF_LOCK_STALE_MS) await rm(file, { force: true });
+    if (!at?.isFile()) continue;
+    if (Date.now() - at.mtimeMs > REF_LOCK_STALE_MS) await rm(file, { force: true });
+    else young = true;
   }
+  if (young && again) setTimeout(() => void clearRefLocks(gitDir, o, false).catch(() => undefined), REF_LOCK_STALE_MS + 1000).unref?.();
 }
 
 /**

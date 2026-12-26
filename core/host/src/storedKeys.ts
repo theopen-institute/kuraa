@@ -414,6 +414,48 @@ export const deviceKeyPair = (stateDir: string, personFile: string | null): Prom
   storedPair(deviceKeyFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE, () => crypto.keyPair());
 
 /**
+ * The device's one key (1040), kept in `from` and made the first time it is asked for, taken as a workspace's where its
+ * repository has none yet: its `device.json` names the same key (under the app, by its name in the key store; else its
+ * file, copied), so every workspace made, joined or copied here from then on is this device under one key, and two
+ * devices have one connection for all the workspaces they share (peers/deviceSwarm.ts). A repository that has a key
+ * keeps it. Where the device's key's secret is gone (its file names one the store has not), the device's key is made anew.
+ */
+export async function takeDeviceKey(stateDir: string, from: string, personFile: string | null): Promise<void> {
+  const file = deviceKeyFile(stateDir);
+  if ((await keyFileAt(file).catch(() => null)) || resolve(from) === resolve(file)) return;
+  // Its folder made where there is none (the device's, beside its settings), unlike a workspace's.
+  const { parents: _made, ...kept } = DEVICE;
+  const made = () => storedPair(from, { ...kept, ...(personFile ? { place: personFile } : {}) }, () => crypto.keyPair());
+  try {
+    await made();
+  } catch (e) {
+    if (!(e instanceof KeyNotHere)) throw e;
+    // Its file names a secret the key store has no longer (signed out with the keys deleted, or a home folder copied
+    // from another computer): that key is gone from here for good, so the device has a new one, once, for every
+    // workspace after; not, quietly, a key apart for each.
+    await rm(from, { force: true });
+    await made();
+  }
+  await createOnly(file, await readFile(from, 'utf8'), { parents: false });
+}
+
+// TRANSITION(1040, until 0.40): the key of before kept, to answer under it and to show it (peers/keyBefore.ts); from then only its file is read, to forget its secret (forgetDeviceKey).
+/** Where a workspace's device key of before the device's one is set aside (carries/device-one-key.ts, 1040). */
+export const deviceKeyBeforeFile = (stateDir: string): string => join(stateDir, 'device-before.json');
+
+/** The key a workspace's folder had before it took the device's one, where it was set aside and its secret is here still; else null. */
+export const deviceKeyBeforePair = (stateDir: string, personFile: string | null): Promise<SecretPair | null> =>
+  readPair(deviceKeyBeforeFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE).catch(() => null);
+
+/** The public half a key's file names, without making one or reading its secret; null where there is none or it names none. */
+export async function publicKeyAt(file: string): Promise<string | null> {
+  const v = await keyFileAt(file).catch(() => null);
+  if (!v) return null;
+  if (typeof v.publicKey === 'string' && /^[0-9a-f]{64}$/.test(v.publicKey)) return v.publicKey;
+  return keyFromSecret(v.secretKey)?.publicKey.toString('hex') ?? null;
+}
+
+/**
  * The device key a repository keeps, without making one or reading its secret: its public half, and whether this
  * computer has its secret (false where its file names one in a key store this computer's has not, or has none at all).
  * Null where there is none, or it cannot be read. Thrown (KeyStoreUnavailable) where the store fails to answer now.
@@ -436,7 +478,9 @@ export async function keptDeviceKey(stateDir: string): Promise<{ publicKey: stri
  * left naming it, so the folder opened again is told to be no longer this computer's device rather than made one anew.
  */
 export async function forgetDeviceKey(stateDir: string): Promise<void> {
-  const file = deviceKeyFile(stateDir);
-  const v = await keyFileAt(file).catch(() => null);
-  if (typeof v?.keyStore === 'string') await outOfStore(v.keyStore, file);
+  // The key the folder had before it took the device's one too (1040), where it was set aside.
+  for (const file of [deviceKeyFile(stateDir), deviceKeyBeforeFile(stateDir)]) {
+    const v = await keyFileAt(file).catch(() => null);
+    if (typeof v?.keyStore === 'string') await outOfStore(v.keyStore, file);
+  }
 }

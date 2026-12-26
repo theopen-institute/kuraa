@@ -8,7 +8,7 @@
 import type { SyncHost } from './sync-host.js';
 import type { Turn } from '../base/serial.js';
 import { describeOutcome, NotBrought, WaitingForPolicy } from '../merging.js';
-import { gate, policyWaits, type GateResult } from './gate.js';
+import { countsNow, gate, policyWaits, RESTORED_TRAILER, trailers, UNSURE_TRAILER, type GateResult } from './gate.js';
 import { digestOf } from './gossip.js';
 import { mergeTrailerValue } from '../merging.js';
 import { PEER_SPACES } from './transfer.js';
@@ -154,6 +154,57 @@ export class Bringing {
   private readonly notBrought = new Map<string, string>();
   /** The workspace's policy and what goes with it for judging work, as of a set of records (gate). */
   private gateCache: { digest: string; ctx: Promise<Omit<import('./gate.js').GateContext, 'remake' | 'mergeTrailer'> | null> } | null = null;
+
+  /**
+   * Changes merges of a branch kept out by what was here (UNSURE_TRAILER), not put back since: by `<commit> <path>`,
+   * with the merge; as of the commit the branch's history was read to (restoreCounted).
+   */
+  private readonly unsure = new Map<string, { at: string; open: Map<string, { merge: string; commit: string; path: string }> }>();
+
+  /**
+   * Put back what merges of a branch kept out by what was here, which counts now (1039, the gate's 2). Someone taken
+   * out's change waits an hour for a commit their cutoff names (waitForCommit), then is judged by what is here and
+   * refused, in a merge, for everyone; the commit come since, nothing judged it again, and a change made before the
+   * cutoff stayed out on every device. Each such refusal is said in its merge; after work comes into the branch,
+   * those not put back yet are judged again (countsNow): still resting on a commit not here, left; refused all the
+   * same, forgotten; counting, put back by this device (SyncHost.restoreRefused), whoever may change the file: the
+   * commit that does is no one's change (gate.ts, putBack). A branch of the workspace's own history, or of a space's.
+   */
+  private async restoreCounted(turn: Turn, branch: string, space: string | null = null): Promise<void> {
+    const git = this.host.git;
+    const head = await git.commitAt(space ? spaceRef(space, branch) : `refs/heads/${branch}`);
+    if (!head || !this.host.restoreRefused) return;
+    const of = `${space ?? ''}/${branch}`;
+    const had = this.unsure.get(of);
+    const from = had && (had.at === head || (await git.isAncestor(had.at, head))) ? had : null;
+    const open = from?.open ?? new Map<string, { merge: string; commit: string; path: string }>();
+    if (from?.at !== head) {
+      const restored = new Set<string>();
+      // Newest first: a change put back is said after the merge that kept it out.
+      for (const c of await git.log({ from: [head], not: from ? [from.at] : [] })) {
+        for (const r of trailers(c.message, RESTORED_TRAILER)) restored.add(r);
+        if (c.parents.length !== 2) continue;
+        for (const u of trailers(c.message, UNSURE_TRAILER)) {
+          const [commit, ...path] = u.split(' ');
+          if (commit && path.length && !restored.has(u)) open.set(u, { merge: c.oid, commit, path: path.join(' ') });
+        }
+      }
+      for (const r of restored) open.delete(r);
+      this.unsure.set(of, { at: head, open });
+    }
+    if (!open.size) return;
+    const ctx = await this.gateContext();
+    if (!ctx) return;
+    const ws = this.node.ws;
+    const back = new Map<string, { commit: string; path: string }[]>();
+    for (const [key, u] of open) {
+      const is = await countsNow(git, u.commit, u.path, { ...ctx, space, held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null });
+      if (is === 'unsure') continue;
+      open.delete(key);
+      if (is === 'counts') back.set(u.merge, [...(back.get(u.merge) ?? []), { commit: u.commit, path: u.path }]);
+    }
+    for (const [merge, changes] of back) await this.asOwnDevice(() => this.host.restoreRefused!(turn, branch, merge, changes, space));
+  }
 
   /** The workspace's write rules, applied to the commits `y` brings to `x` (gate.ts). */
   async gate(x: string | null, y: string, space: string | null = null, ours = false, fromKey?: string): Promise<GateResult> {
@@ -732,6 +783,8 @@ export class Bringing {
           this.lastBrought = Date.now();
           this.host.log(`peers: brought in a space's ${branch} from ${from.name}${describeOutcome(outcome)}`);
         }
+        // What was kept out by what was here before this came, and counts now (1039): put back.
+        await this.restoreCounted(turn, branch, id).catch((e) => this.host.log(`peers: could not look again at what was kept out of a space's ${branch}: ${(e as Error).message}`));
         return false;
       } catch (e) {
         if (!(e instanceof WaitingForPolicy)) throw e;
@@ -919,6 +972,8 @@ export class Bringing {
         this.lastBrought = Date.now();
         this.host.log(`peers: brought in ${branch} from ${from}${describeOutcome(outcome)}`);
       }
+      // What was kept out by what was here before this came, and counts now (1039): put back.
+      await this.restoreCounted(turn, branch).catch((e) => this.host.log(`peers: could not look again at what was kept out of ${branch}: ${(e as Error).message}`));
       return false;
     });
   }

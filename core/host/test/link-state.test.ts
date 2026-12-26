@@ -28,7 +28,8 @@ afterEach(async () => {
 /** What the tests reach of a node besides what it gives. */
 interface Inside {
   o: { joining?: boolean; ticket?: string };
-  linkUp(conn: SwarmConnection, key: string): void;
+  linkUp(conn: SwarmConnection, key: string, letGo: () => void, tag: string): void;
+  tags(key: string): string[];
   gossiping: { asked(link: PeerLink, ask: unknown): Promise<void> };
 }
 const inside = (node: PeerNode) => node as unknown as Inside;
@@ -53,7 +54,8 @@ async function started() {
 /** A connection from a device, its link here, and what it says handed to it as it comes, in the link's turn. */
 function connect(node: PeerNode, key = BEE) {
   const [here] = duplexPair();
-  inside(node).linkUp(Object.assign(here, { remotePublicKey: Buffer.from(key, 'hex'), publicKey: Buffer.from(node.myKey, 'hex') }) as unknown as SwarmConnection, key);
+  // As whoever shares the connection out makes it (asking.ts): on this workspace's tag, the connection closed once the link lets go of it.
+  inside(node).linkUp(Object.assign(here, { remotePublicKey: Buffer.from(key, 'hex'), publicKey: Buffer.from(node.myKey, 'hex') }) as unknown as SwarmConnection, key, () => here.destroy(), inside(node).tags(key)[0]!);
   const link = node.links.get(key)!;
   const says = (m: Record<string, unknown>) => (link as unknown as { deliver(m: unknown): void }).deliver(m);
   /** All it said so far taken. */

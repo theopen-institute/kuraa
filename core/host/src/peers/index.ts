@@ -13,7 +13,8 @@ export { DEVICE_NAME_MAX, deviceLabel, unnamedDevice } from './config.js';
 export { opCounts } from './cuts.js';
 export { DATA, dataRefs, fetchedFrom, type DataChannel, type PeerData } from './data.js';
 export { POLICY_TRAILER, REFUSED_TRAILER, WORKSPACE_TRAILER, trailers, type GateResult } from './gate.js';
-export type { MoveInPending } from './holder.js';
+export type { AskedKey, MoveInPending } from './holder.js';
+export type { YouGiven } from './person.js';
 export { Identity } from './identity.js';
 export { decodeLink, type InviteLink } from './invite.js';
 export { Unreached, copyFromBackup, copyFromDevice, joinWorkspace, type CopyOptions, type JoinOptions, type JoinProgress, type Joined, type ServersToCopyFrom } from './join.js';
@@ -50,7 +51,9 @@ export { identitiesOf, personOfKey, whoOf } from './who.js';
 export { SIGN_IN_WORDS, formatWords, isPairCode, parseWords, randomWords } from './words.js';
 export { MOST_PATH, type Asker, type MessageWork, type StreamWork, type WorkAnswer, type WorkKind, type WorkMade } from './work.js';
 export type { OfferingDevice, WorkElsewhere, WorkGiven } from './workElsewhere.js';
+export { keptWord, keptWordHolds, keyToVouch, type KeptSaid } from './keptKey.js';
 export { keepXwingNamed, nameXwing, readXwingStatement, xwingWord, xwingWordHolds, type XwingStatement } from './xwingNamed.js';
+export { keepBackupHalf, personKeyAnewForAccount, personKeyForAccount, readPersonKeyStatement, type PersonKeyOffered, type PersonKeyStatement } from './personKey.js';
 export { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './yoursAsk.js';
 
 // Modules of the layer loaded where first asked for, each whole: the peers and what brings the network with them, and those
@@ -64,6 +67,7 @@ export const loadMeeting = () => import('./meeting.js');
 export const loadPairing = () => import('./pairing.js');
 export const loadPeers = () => import('./peers.js');
 export const loadPerson = () => import('./person.js');
+export const loadPersonKey = () => import('./personKey.js');
 export const loadPersonKeys = () => import('./personKeys.js');
 export const loadRelay = () => import('./relay.js');
 export const loadRooms = () => import('./rooms.js');

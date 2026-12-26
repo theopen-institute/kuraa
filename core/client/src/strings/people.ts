@@ -169,12 +169,7 @@ export const peopleStrings = {
 
   // A computer or server blocked (0111): its key, for good, from the person's or server's own view; said by what it does (0138).
   keys: messages('core', {
-    lost: 'Block…',
-    lostTitle: 'Stop this computer syncing here for good',
-    blockButton: 'Block it',
-    blockAsk: (who: string) => `Block ${who}? It can never rejoin this workspace, and keeps its copy. To invite the person back later, remove them instead.`,
     blockServerAsk: (name: string) => `Block the server ${name}? Its key can never join this workspace again, and it may keep its copy. Do this only if someone else may have its key.`,
-    blockedNotRevoked: (name: string) => `${name} is blocked here only. To block it in your other workspaces, remove it on the device that has your identity key.`,
   }, 'keys'),
 
   // Servers (0099): always-on computers in the workspace as themselves, with no person.

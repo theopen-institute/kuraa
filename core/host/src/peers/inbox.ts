@@ -39,8 +39,6 @@ export interface InboxContext {
   joining(): boolean;
   /** Whether a device is out of the workspace (node.ts, isOut). */
   isOut(device: string): boolean;
-  /** The workspace's secret on file changed (node.ts, secretChanged). */
-  secretChanged(): Promise<void>;
   /** Signed records taken (node.ts, takeRecords). */
   takeRecords(link: PeerLink, records: unknown[]): Promise<void>;
   /** Reach the members the devices connected here say they reach (reach.ts, reach). */
@@ -135,14 +133,6 @@ export class Inbox {
     }
     else if (m.type === 'pack-logs') {
       if (link.hello?.workspace === this.ctx.ws().id) await this.ctx.sealedPacks.take(link, m);
-    }
-    else if (m.type === 'secret') {
-      // The workspace's secret, handed by a device in (0916): taken where the counted removal carries it and this device
-      // could not open it there (hearing.ts, node.ts handSecret).
-      if (link.hello?.workspace === this.ctx.ws().id && !this.ctx.isOut(link.key) && (await this.ctx.identity.handedSecret(m.secret))) {
-        this.ctx.log(`peers: ${link.remote ?? `${link.key.slice(0, 8)}…`} handed this device the workspace's secret made anew`);
-        await this.ctx.secretChanged();
-      }
     }
     else if (m.type === 'present') {
       link.present = new Set(m.keys);

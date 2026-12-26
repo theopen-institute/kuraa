@@ -12,6 +12,9 @@ import { recordKey, shortKey, type MemberRecord } from './records.js';
 import { isHexKey } from './shapes.js';
 
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
+/** Records that say whose a device is and where to seal to it, or carry a person's own key (1041). */
+const WHOSE = new Set<MemberRecord['kind']>(['vouch', 'xwing', 'backup-xwing', 'key-event', 'revoke-key', 'person-key', 'person-key-for']);
+
 export function digestOf(records: MemberRecord[]): string {
   return hashing('sha256').update([...new Set(records.map(recordKey))].sort().join('\n')).digest('hex');
 }
@@ -110,7 +113,8 @@ export interface GossipContext {
   /** Joining, and whether this device is in with its own join yet (node.ts, welcomed). */
   joining(): boolean;
   joinedIn(): boolean;
-  close(): Promise<void>;
+  /** This device reads itself as out: it listens a while before it closes (nodeMembership.ts, listenOut). */
+  listenOut(): void;
   dial(key: string): void;
   letGo(link: PeerLink): void;
   secretChanged(): Promise<void>;
@@ -122,6 +126,8 @@ export interface GossipContext {
   lost(r: MemberRecord): void;
   /** Records taken: who reads a space may have changed (0073: space keys and sealed pack logs said again). */
   readersChanged(): void;
+  /** Records of whose the devices are, or of a person's own key, were taken: that key taken here, or passed on (1041: node.ts, passKeyOn). */
+  whoseChanged(): void;
   refresh(): Promise<void>;
   retopic(): Promise<void>;
   heads(): Promise<Record<string, string>>;
@@ -323,11 +329,11 @@ export class Gossip {
     // Out by its person's own leaving: closed once those connected hold what it said (Peers.reachedSince), not now.
     if (removed.has(this.ctx.myKey()) && this.ctx.leaving()) return;
     if (removed.has(this.ctx.myKey())) {
-      this.ctx.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
       // The others told first what this device made or took that they lack (its own key dropped here, 0138: found
       // out by a record taken before the change itself had gone out).
       await this.membersChanged(link).catch(() => undefined);
-      await this.ctx.close();
+      // Not closed at once (1039, 3): it listens a while, in case the others refuse the removal it holds.
+      this.ctx.listenOut();
       return;
     }
     for (const m of await this.ctx.identity.members()) {
@@ -354,6 +360,7 @@ export class Gossip {
     for (const r of taken) if (r.kind === 'revoke-key' && r.lost) this.ctx.lost(r);
     if (taken.some((r) => r.kind === 'key-event')) await this.ctx.keyEvents().catch((e: Error) => this.ctx.log(`peers: your identity’s log: ${e.message}`));
     this.ctx.readersChanged();
+    if (taken.some((r) => WHOSE.has(r.kind))) this.ctx.whoseChanged();
     await this.membersChanged(link);
   }
 

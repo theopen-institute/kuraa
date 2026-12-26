@@ -11,7 +11,7 @@ import {
   createPerson, holdsIdentity, identityAct, identityInHand, identityKey, IdentityNotAsked, IdentityNotConfirmed, identityUnderApp, keepOwnVouch, personHere, personInfo,
   readPerson, renamePerson, revokeKey, sayName, signingFile, signingKey, unlocked, vouchedHere, vouchFor,
 } from '../src/peers/person.js';
-import { revokedFile } from '../src/peers/revoked.js';
+import { noteRevokedSeen, revokedFile } from '../src/peers/revoked.js';
 import { adoptLog } from '../src/peers/holder.js';
 import { SignRefused } from '../src/signer.js';
 
@@ -138,6 +138,13 @@ describe('the identity’s key, read only for an act you start (0578)', () => {
     expect(store.asked).toEqual(['say your name, Ada L, in your workspaces']);
     expect((await vouchedHere())!.name).toBe('Ada L');
     expect((await personInfo()).identity?.nameToSay).toBeUndefined();
+    // Their own key (1041) is named in any act; one owed since (a key of theirs a workspace knows revoked, which the
+    // statement leaves in) is asked for once, and named in the act that confirms it is them.
+    expect((await personInfo()).identity?.keyToConfirm).toBeUndefined();
+    await noteRevokedSeen([{ key: 'ab'.repeat(32) }], revokedFile());
+    expect((await personInfo()).identity?.keyToConfirm).toBe(true);
+    await identityAct('finish updating Kuraa on your devices', async () => void (await unlocked((await readPerson())!)));
+    expect((await personInfo()).identity?.keyToConfirm).toBeUndefined();
   });
 
   it('keeps as its own a vouch a workspace already has, signed by the identity’s key now', async () => {

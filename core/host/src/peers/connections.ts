@@ -13,6 +13,7 @@ import type { SecretPair } from '../base/keys.js';
 import type { Identity } from './identity.js';
 import type { Hints } from './hints.js';
 import type { PeerLink } from './link.js';
+import { Asking, type Asker, type Shown } from './asking.js';
 import { dialTcp, parseAddress } from './tcp.js';
 import type { JoinReport } from './joinReport.js';
 
@@ -105,14 +106,16 @@ const fromLocalNetwork = (address: string): boolean => {
 export interface ConnectionsContext {
   myKey(): string;
   key(): SecretPair;
+  /** This workspace's tags on a connection with a device (asking.ts, Asker.tags). */
+  tags(key: string): string[];
+  shows(key: string): Promise<Shown | undefined>;
+  mayAsk(key: string, shown: Shown | undefined): Promise<boolean>;
   closing(): boolean;
   links(): Map<string, PeerLink>;
   readonly identity: Identity;
   hints(): Hints;
   /** The node's swarm, once there is one (Hyperswarm bans whom its firewall refused). */
   swarm(): unknown;
-  /** The keys a device may be under on the DHT (nodeTransport.ts, dhtKeysOf: a member's of the week, 0677). */
-  dhtKeysOf(device: string): string[];
   refuse(key: string): boolean;
   /** Out of the workspace since it was let in (node.ts, isOut). */
   isOut(key: string): boolean;
@@ -123,12 +126,15 @@ export interface ConnectionsContext {
    * (NodeOptions.dialThisComputer), or where this computer named that address itself (NodeOptions.ownHints).
    */
   mayDialThisComputer(key: string, address: string): boolean;
-  /** A connection whose other end proved its key: a link (nodeTransport.ts, connected). */
-  connected(conn: SwarmConnection): void;
+  /** A link for this workspace on a connection whose other end proved its key (node.ts, linkUp). */
+  linkUp(conn: SwarmConnection, key: string, letGo: () => void, tag: string, before?: boolean): void;
   /** Joining: where each try is said for the join's report (0996). */
   report?(): JoinReport | undefined;
   log(m: string): void;
 }
+
+/** The workspaces taking connections over TCP in this process, by their device's key (taking): one key may have several (1040). */
+const takers = new Map<string, Set<Connections>>();
 
 export class Connections {
   /** On the local network: devices with a lower key heard of, to connect to if they do not (lanFound). */
@@ -164,7 +170,7 @@ export class Connections {
   unban(key: string): void {
     if (this.ctx.refuse(key)) return;
     const peers = (this.ctx.swarm() as { peers?: Map<string, { ban(v: boolean): void }> } | null)?.peers;
-    for (const k of new Set([key, ...this.ctx.dhtKeysOf(key)])) peers?.get(k)?.ban(false);
+    peers?.get(key)?.ban(false);
   }
 
   /** A link to the device, not closed. */
@@ -253,13 +259,59 @@ export class Connections {
     });
   }
 
+  /**
+   * A connection over TCP for this device's key. Several workspaces may be under the one key (1040): once the other
+   * end has proved its key, the connection is the workspace's whose channel it opens (link.ts, linkTag), a link like
+   * any other there, unless there is one.
+   */
   tcpAccept(sock: Socket, settled: () => void): void {
     const kind = fromLocalNetwork(sock.remoteAddress ?? '') ? 'lan' : 'tcp';
     const stream = new NoiseSecretStream(false, sock, { keyPair: this.ctx.key(), keepAlive: 5000 });
-    // Counted, by the listener, until it is let in (0121): said so at its hello (hello).
-    this.settles.set(stream, settled);
-    stream.once('close', () => this.settles.delete(stream));
-    this.ownOpened(stream, kind, () => undefined);
+    stream.on('error', () => undefined);
+    stream.setTimeout(QUIET_MS);
+    const mine = this.ctx.myKey();
+    void stream.opened.then((ok) => {
+      const key = stream.remotePublicKey?.toString('hex');
+      if (!ok || !key) return void stream.destroy();
+      (stream as unknown as { rawStream?: { setTimeout?(ms: number): void } }).rawStream?.setTimeout?.(0);
+      // The workspaces under this key that take TCP connections now: each answers when the other end asks for it.
+      const askers = () => [...(takers.get(mine) ?? [this])].map((c) => c.asker(stream, kind, settled));
+      new Asking(stream as unknown as SwarmConnection, key, askers, () => stream.destroy(), () => askers()[0]).start([]);
+    }, () => stream.destroy());
+  }
+
+  /** This workspace as a connection of its own asks it (asking.ts): it takes the link unless it has one that stays, and the listener is told once it is let in. */
+  private readonly askers = new WeakMap<object, Asker>();
+  private asker(stream: NoiseSecretStream, kind: Exclude<Via, 'internet'>, settled?: () => void): Asker {
+    let a = this.askers.get(stream);
+    if (!a) {
+      a = {
+        tags: (key) => this.ctx.tags(key),
+        shows: (key) => this.ctx.shows(key),
+        mayAsk: (key, shown) => this.ctx.mayAsk(key, shown),
+        refuses: (key) => {
+          const has = this.ctx.links().get(key);
+          return (!!has && !has.closed && (has.conn as unknown) === stream) || this.ctx.refuse(key) || (this.live(key) && !this.replaces(key, stream, kind)) || (kind !== 'tunnel' && this.ctx.direct(key) === false);
+        },
+        closing: () => this.ctx.closing(),
+        connected: (conn, tag, letGo, before) => {
+          this.kinds.set(stream, kind);
+          // Counted, by the listener, until it is let in (0121): said so at its hello (hello).
+          if (settled) this.settles.set(stream, settled);
+          this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), letGo, tag, before);
+        },
+      };
+      this.askers.set(stream, a);
+    }
+    return a;
+  }
+
+  /** Whether this workspace takes connections over TCP now (transport.ts): among those its key's connections may be for. */
+  taking(on: boolean): void {
+    const mine = this.ctx.myKey();
+    const set = takers.get(mine) ?? new Set<Connections>();
+    if (on) takers.set(mine, set.add(this));
+    else if (set.delete(this) && !set.size) takers.delete(mine);
   }
 
   /** TCP connections not let in yet, and how to tell the listener they are (tcp.ts, 0121). */
@@ -288,11 +340,13 @@ export class Connections {
     void stream.opened.then((ok) => {
       done(ok, error || 'closed before the first exchange ended');
       const key = stream.remotePublicKey?.toString('hex');
-      if (!ok || !key || (expect && key !== expect) || this.ctx.closing() || this.ctx.refuse(key) || (this.live(key) && !this.replaces(key, stream, kind)) || (kind !== 'tunnel' && this.ctx.direct(key) === false)) return void stream.destroy();
+      if (!ok || !key || (expect && key !== expect) || this.ctx.closing()) return void stream.destroy();
       (stream as unknown as { rawStream?: { setTimeout?(ms: number): void } }).rawStream?.setTimeout?.(0);
-      this.kinds.set(stream, kind);
       if (also) this.alsoStreams.add(stream);
-      this.ctx.connected(stream as unknown as SwarmConnection);
+      // This workspace asks for the device on it, and answers where the other end asks (a tunnel is opened at both ends).
+      const a = this.asker(stream, kind);
+      if (a.refuses(key)) return void stream.destroy();
+      new Asking(stream as unknown as SwarmConnection, key, () => [a], () => stream.destroy(), () => a).start([a]);
     }, (e: Error) => {
       done(false, error || e.message);
       stream.destroy();

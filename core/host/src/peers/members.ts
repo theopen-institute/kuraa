@@ -15,7 +15,7 @@ import { NotCounted, OWNER_STAYS } from './policyMaking.js';
 import { handoverGiver } from './handover.js';
 import type { IssuedLink } from './invite.js';
 import { notCountedWords } from './clashes.js';
-import { foundedMessage, joinedMessage, sign, statementNumber, type MemberRecord } from './records.js';
+import { foundedMessage, joinedMessage, revokeKeyMessage, sign, statementNumber, type MemberRecord } from './records.js';
 import { saidLater } from './recordIndex.js';
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
@@ -310,34 +310,33 @@ export class Members {
   }
 
   /**
-   * Remove a device from the workspace, for good, and tell the others: its own
-   * person (or an admin; the owner, for an admin's computer). It keeps its copy.
-   * Its signing key is revoked (one's own, where this computer keeps one's
-   * identity: in every workspace) or dropped here (0072), with the commits this
-   * device has; what it signs from now on counts for nothing. The workspace's
-   * secret is made anew, so the device, which knew the old one, can no longer
-   * find the others (0050). One's own whose key is revoked, not where `secret`
-   * is false (0433): it may then come back by signing in again on it. The removal carries the workspace's secret anew
-   * (0916), the revocation of its key where it is one's own, the drop of its key where not. The link for anyone it
-   * joined by closed; with `closeLinks`, every link still open (0676). Whether its key was revoked, and the key it
-   * signed with.
+   * Remove a device of this device's person's, for good, and tell the others: by its own person alone, and from every
+   * workspace of theirs (1041, decision 5: no device is removed from one workspace only; someone else's is out as its
+   * person is taken out). It keeps its copy. Its signing key is revoked by their identity, where this device keeps it,
+   * with the commits this device has; what it signs from now on counts for nothing, and their other devices say so
+   * in their other workspaces (keyRecords.ts, carry). The workspace's secret is made anew, so the device, which knew the
+   * old one, can no longer find the others (0050): not where `secret` is false (0433), and it may then come back by
+   * signing in again on it. The link for anyone it joined by closed; with `closeLinks`, every link still open (0676).
+   * The key it signed with.
    */
   async removeDevice(key: string, o: { secret?: boolean; closeLinks?: boolean } = {}): Promise<{ revoked: boolean; key: string | null }> {
     if (key === this.node.myKey) throw new Error('This is this device: another device removes it');
     if (!(await this.node.identity.members()).some((m) => m.key === key)) throw new Error('No such device in this workspace');
     // A server's device (0099): removing it would drop the whole server's key, for good. A server is taken out as one.
     if (await this.node.identity.isServerDevice(key)) throw new NotAllowed('This is a server’s device. Remove the server under People instead.');
-    // An admin, or the same person: one's own lost or retired computer (0068).
-    if (!(await this.node.identity.mayRemove(this.node.myKey, key))) throw new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
+    const me = (await this.node.person())?.id;
+    if (!me || (await this.node.identity.personIdOf(key)) !== me) throw new NotAllowed('A device is removed by its own person, from all their workspaces. To take someone out of this workspace, remove them under People.');
     const target = await this.node.identity.signingKeyOf(key);
     // Another copy of the workspace on this computer (0138): it signs with this computer's key, so removing it would
     // block this computer itself, for good.
     if (target && target === (await this.node.signingKeyNow()).publicKey.toString('hex')) throw new HttpError(409, ANOTHER_COPY_HERE);
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
+    // Retired before its revocation is said (the revocation then carries no new secret), and not left so where nothing was revoked.
     if (o.secret === false && target) this.node.identity.retire(target);
-    const revoked = await this.revokeOwn(key);
-    // With the commits this device has, and the spaces of the key's person's it holds nothing of left to their readers (0959).
-    if (!revoked && target) await this.node.identity.dropKey(target, await this.node.cutoffFor(await this.node.identity.personOfKey(target)), await this.node.signingKeyNow());
+    const revoked = await this.revokeOwn(key).catch((e: unknown) => e as Error);
+    if (revoked !== true && target) this.node.identity.retire(target, false);
+    if (revoked instanceof Error) throw revoked;
+    if (!revoked) throw new HttpError(409, 'Your identity key is on another device of yours. Remove this device there.');
     // The links for anyone it joined by, which it holds whole (0659): revoked, so whoever has it cannot join again by one.
     // Every link still open too, where asked (0676): lost or stolen, it may hold any of them.
     await this.closeLinks(o.closeLinks ? {} : { joinedBy: (signer) => signer === target });
@@ -345,7 +344,7 @@ export class Members {
     const link = this.node.links.get(key);
     await this.node.membersChanged();
     if (link) setTimeout(() => link.close(), 1000).unref();
-    return { revoked, key: target };
+    return { revoked: true, key: target };
   }
 
   /**
@@ -358,8 +357,16 @@ export class Members {
     const id = this.node.identity;
     const me = (await this.node.person())?.id;
     const key = await id.signingKeyOf(device);
-    if (!me || !key || (await id.personIdOf(device)) !== me || this.opts.person !== undefined) return false;
-    const { identityAct, IdentityNotConfirmed } = await import('./person.js');
+    if (!me || !key || (await id.personIdOf(device)) !== me) return false;
+    // Tests give the identity: its word said here, as its file's is.
+    if (this.opts.person !== undefined) {
+      const given = this.opts.person;
+      const { identityKeyOf } = await import('./person.js');
+      if (given?.id !== me) return false;
+      await id.revokeKey(me, given.publicKey.toString('hex'), key, sign(revokeKeyMessage(key), identityKeyOf(given), 'identity'), await this.node.tipsApart());
+      return true;
+    }
+    const { identityAct, IdentityKeyNeeded } = await import('./person.js');
     const keys = this.opts.keys;
     const p = await keys.readPerson();
     if (!p || p.id !== me) return false;
@@ -367,9 +374,13 @@ export class Members {
       // Removed by its person, here: their presence asked where the key store keeps the identity (0578).
       await identityAct('remove a device from yours', () => keys.revokeKey(key), { t: 'remove', name: device, key });
     } catch (e) {
-      // Declined: nothing is done, rather than the device dropped from this workspace alone.
-      if (e instanceof IdentityNotConfirmed) throw e;
-      return false;
+      // The identity's key is not here: said so by the caller. Anything else is said as it is (declined, the key
+      // store, a file): never as "your identity key is on another device".
+      if (e instanceof IdentityKeyNeeded) return false;
+      // The revocation kept and only what follows it failed (your own key not named anew): the device is removed, and
+      // the key is owed, named at the identity's next act.
+      if (!(await keys.revokedKeys()).some((r) => r.key === key)) throw e;
+      this.node.log(`peers: the device was removed, and your own key not named anew yet: ${(e as Error).message}`);
     }
     await this.node.signingKey();
     return true;

@@ -58,9 +58,73 @@ export async function forgetRevoked(keys: string[], file = revokedFile()): Promi
   const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
     const list = await revokedKeys(file);
     if (list.some((r) => gone.has(r.key))) await writePrivate(file, JSON.stringify(list.filter((r) => !gone.has(r.key)), null, 1));
+    const seen = await seenKept(file);
+    if (seen.some((r) => gone.has(r.key))) await writePrivate(seenFile(file), JSON.stringify(seen.filter((r) => !gone.has(r.key))));
   });
   revoking.set(file, turn);
   await turn;
+}
+
+/**
+ * Keys of this person's that a workspace here has revoked by their identity (1041): with those kept here, what their
+ * own sealing key is named without (personKey.ts). A device that came to hold the identity later has no list of what
+ * the one before revoked; the workspaces have. Kept beside the list, each with the identity's word for it as the workspace
+ * has it, so that a server keeping the identity can be shown it (the review of 26 December: it was shown only what
+ * this device's own identity file had revoked, and left every other key in for good).
+ */
+const seenFile = (file: string) => join(dirname(file), 'revoked-seen.json');
+
+/** A revocation a workspace showed: the key, and its identity's word for it where the record was at hand (`by`: which of its keys signed). */
+export interface RevokedSeen {
+  key: string;
+  proof?: string;
+  by?: string;
+}
+
+/** As kept: a plain key (before the proofs were kept), or one with its proof. */
+async function seenKept(file: string): Promise<RevokedSeen[]> {
+  const text = await readIfThere(seenFile(file));
+  if (text === null) return [];
+  try {
+    const list: unknown = JSON.parse(text);
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((x: unknown): RevokedSeen[] => {
+      if (isHexKey(x)) return [{ key: x }];
+      const r = x as { key?: unknown; proof?: unknown; by?: unknown } | null;
+      return r && isHexKey(r.key) ? [{ key: r.key, ...(isSignature(r.proof) && isHexKey(r.by) ? { proof: r.proof, by: r.by } : {}) }] : [];
+    });
+    // Not read: seen again in any workspace that has them.
+  } catch {
+    return [];
+  }
+}
+
+export async function revokedSeen(file = revokedFile()): Promise<string[]> {
+  return (await seenKept(file)).map((r) => r.key);
+}
+
+/** Those seen with their identity's word for them: what a server keeping the identity is shown, to name a key without them (personKey.ts, offerPersonKey). */
+export async function revokedSeenProven(file = revokedFile()): Promise<Required<RevokedSeen>[]> {
+  return (await seenKept(file)).filter((r): r is Required<RevokedSeen> => !!r.proof && !!r.by);
+}
+
+/** `seen` kept as revoked, each with its proof where given; whether any was not yet, or had none. */
+export async function noteRevokedSeen(seen: readonly RevokedSeen[], file = revokedFile()): Promise<boolean> {
+  if (!seen.length) return false;
+  let added = false;
+  const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const all = new Map((await seenKept(file)).map((r) => [r.key, r]));
+    for (const r of seen) {
+      const had = all.get(r.key);
+      if (!isHexKey(r.key) || (had && (had.proof || !r.proof))) continue;
+      all.set(r.key, r.proof && r.by ? { key: r.key, proof: r.proof, by: r.by } : { key: r.key });
+      added = true;
+    }
+    if (added) await writePrivate(seenFile(file), JSON.stringify([...all.values()].sort((x, y) => (x.key < y.key ? -1 : 1))));
+  });
+  revoking.set(file, turn);
+  await turn;
+  return added;
 }
 
 /** Whether `proof` is `key`'s own revocation of itself (0454: a browser signed out), as who.ts counts one. */

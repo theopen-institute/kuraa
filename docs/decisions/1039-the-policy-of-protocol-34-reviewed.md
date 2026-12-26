@@ -1,11 +1,11 @@
 ---
-status: proposed
+status: in progress
 area: people
 changes: [1013, 1020]
 ---
 # 1039 · The policy of protocol 34 reviewed: three faults shown, and what the gate loses
 
-**Status: a review's findings and the mends it proposes (2026-12-26). Nothing is decided and nothing is built.** **Held by the owner the same day: not finished, to be taken up again.** Asked
+**Status: a review's findings and the mends it proposes (2026-12-26). Steps 2, 3 and 4 are built and merged (2026-12-26); finding 1 and the smaller ones are neither decided nor built.** **Held by the owner the same day, but for step 2: not finished, to be taken up again.** Asked
 for by the owner after the refactor of [1013](1013-one-log-read-from-the-top.md) and
 [1020](1020-the-log-begun-again-in-place.md): a fresh reading of the policy as `main` has it (0c8ca78f2), against one
 aim: simple and sturdy for people who work apart and offline and broadly trust each other, where the policy helps
@@ -82,7 +82,7 @@ Everything anyone else made beside it keeps its place, as now. No ring can come 
 takes an admin out, and no one the owner); between two keys of one person that drop each other, the lesser ID first,
 as elsewhere.
 
-**Built, on a branch, for the owner to decide by** (`log.ts`, `logOrder`). Shown first: the run above as a test, in
+**Built, and merged at the owner's word (26 December 2026)** (`log.ts`, `logOrder`). Shown first: the run above as a test, in
 which neither the member nor the owner may change a file on `main`. Then the rule, as soft waits in the tail (as a
 join's for its admit): an operation by someone a `revoke` takes out or a `grant` makes a member only, or signed by a
 key a `drop` cuts, waits for that removal where the removal's maker had not seen it. Narrower than
@@ -152,18 +152,56 @@ From the second reviewer's reading; each to be shown by a test first.
    change beneath it by someone else is not merged either, and the note of what was not kept names only the refused
    commit's maker. The allowed author's own device then moves onto that merge and loses the change, told nothing.
    *Direction:* keep the file as the last allowed commit left it.
+   *Shown, and built.* Run with three devices: the third kept the file as it had it, and the allowed change's maker's
+   own device fast-forwarded onto that merge and lost the change. Now the gate says, for a file refused, the commit
+   that holds it as someone who may left it beneath the refused change, where that came in with it
+   (`GateResult.beneath`), and the merge every device makes (`mergeJudged`) is two: that commit with this side first,
+   then what was made on top of it with that merge, where the file is kept as the first merge has it. Both are merges
+   as devices make and check them already, the same two whichever side a device is on, so nothing of how a merge is
+   judged changes, nor the version of merging. A device not updated yet makes the one merge as before, and loses as
+   before; but its merge's word that it kept the file out is no longer taken where it drops a change that counts
+   (below), so the others, and that change's maker, keep it.
+   *The check of a merge's word, shown and built too.* It looked at the last change alone on each side
+   (`wouldRefuse`): run, the one merge made the old way, dropping the allowed change with the refused one, was taken
+   by its maker's own device with nothing refused. Now, where someone who may had changed the file beneath what was
+   kept out, the merge is to hold the file as the plain merge of its other side with that commit does, made again
+   here; else what it holds is its maker's own change, judged as any. And a merge's own change refused on top of an
+   allowed one says the side that holds it, to bring in first, as a commit's does (run).
 2. **After the hour's wait, a refusal that rests on a cutoff commit not held is written into a merge**, and nothing
    judges it again when the commit comes. In spaces the cutoff's tips are every space's in one list
    ([1000](1000-what-the-review-of-21-december-found.md), A1), so some are always absent to a device that does not
    read them all, and any later commit by someone removed holds the whole range back for the hour. *Direction:* a
    space's cutoff named for that space under a key its readers alone can make, so that absent only ever means on its
    way; no refusal written while a head it rests on is absent.
+   *Shown, and built another way*, the hour kept (a commit no device will bring would else hold everything back for
+   good). Run: the change of someone removed, made before their cutoff and refused after the hour, stayed out once
+   the cutoff's commit came, on every device. Now such a refusal is said in its merge (`Kuraa-Unsure`, beside
+   `Kuraa-Refused`); after work comes into a branch, the workspace's own or a space's, a device judges those again
+   (`countsNow`), and where the change counts, puts it back: a commit on that merge, signed as its own, the file as
+   the plain merge has it (`Kuraa-Restored`), brought in as work is. The gate takes such a commit as no one's change,
+   whoever signed it (`putBack`), so that what no one left may change, the own notes of whoever was removed, is put
+   back too; on terms that leave its maker nothing to choose: made on a merge that says it kept that change out so,
+   the change the last to the file on that side, counting on the device that judges, and the file as the plain merge
+   has it, made again there. Run between real hosts (`peers-put-back.test.ts`), the one commit not yet come set up by
+   hand; in a space, run so too, three devices that read it. Not built: refusals written before this, which say nothing to look for. A device not
+   updated judges the commit as its signer's change, and refuses it where they may not change the file. Two devices
+   that both see it may each put it back: the same file twice, merged as one. The cutoff named for each space is as
+   it was.
 3. **A signed commit naming an operation this device gave up waiting for is judged as whoever brought it**: refused
    from a server, taken from its maker's own device, while the log says "judged by the policy held here".
    *Direction:* a signed trailer naming this workspace is enough to count the commit as its signer's.
+   *Shown, and built so.* Run: a commit signed by who alone may change the file, saying this workspace and naming an
+   operation known and not held, was refused as its bringer's from another person's device (and from a server). Now a
+   commit that says this workspace, and no other, is its signer's whatever policy it names (`madeHere`): the name is
+   under their signature. One made before commits said their workspace is told by the operations it names, as before.
 4. **Others' own files are moved by someone who may not move the document**: the document's change is refused, the
    move of everyone's files beside it taken, and they end beside no document, where they are no one's own.
    *Direction:* a move counts only where its maker may change the document at both names.
+   *Shown, and built so.* Run: a member moved a document only its owner may change, and the owner's notes beside it;
+   the document stayed and the notes went. Now the files moved with a document count as moved only where the commit's
+   maker may change the document at both names (`ownMoves` says which document each went with); else each is judged
+   as any change to someone's own file, and stays. Where they may make the new name and not take away the old, a copy
+   of the document comes under the new name, with no one's notes.
 5. **Writing in a space does not ask whether its maker reads it** (`mayWrite` asks `mayRead` for own files alone).
    Small: transport stops it in practice.
 6. **Commits are judged by the policy as it stands when they come**, this device's own unmerged work too. It settles
@@ -191,22 +229,34 @@ Findings 1 to 3 all come from one device settling the order for the others.
 
 ## Steps
 
-None built.
+Steps 2, 3 and 4 built; 1 and 5 not.
 
 1. Finding 1: the identity's signature on a genesis that goes on; no following past an `at` not held. A change of
    protocol.
-2. Finding 3: a device's own removal acted on once placed, or policy records asked for while out.
-3. Finding 2: the narrower rule in the tail. *Built on a branch, not decided.*
-4. *What the gate loses* 1 to 4, each from a failing test.
+2. Finding 3: a device's own removal acted on once placed, or policy records asked for while out. *Built*, the second
+   and lesser way, as it changes nothing of what the records make: a device that reads itself as out no longer closes
+   at once. It tells the others what it holds, then listens ten minutes (`LISTEN_OUT_MS`) with every device held back
+   as [0670](0670-the-removals-gaps.md) holds one whose key is not shown: no work sent, served or fetched, the
+   records of who is in still taken. Records that put it back in end the wait and it syncs again; otherwise it closes
+   as before. At each start too, so a device already out by such a removal is mended by starting it while one of the
+   others is on. (`peers-out-listens.test.ts`: without it the member's device stays out.) Not mended: a device whose
+   others are all off for those ten minutes, until it is started again.
+3. Finding 2: the narrower rule in the tail. *Built*, and merged at the owner's word (26 December 2026).
+4. *What the gate loses* 1 to 4, each from a failing test. All four *built*.
 5. The smaller ones, as the owner chooses.
 
 ## Not decided
 
 - Whether a beginning of the log needs the owner there to sign it (finding 1), which ends tidying by itself at 5,000
   operations and makes it a thing the owner is asked for.
+  Held by the owner (2026-12-26) for an audit of forking: a workspace taken so is left by forking it, each device
+  holding all of it, so the lesser mend may be enough, a device not following in silence a beginning that changes the
+  owner or that it cannot check. Not tried: whether the stolen device removed first stops it already.
 - Whether whoever is removed, and a key cut, lose what they made beside it (finding 2): it narrows the owner's rule
-  of 23 December for those two alone.
-- Whether a device out by an order not placed yet goes on listening (finding 3), and for how long.
+  of 23 December for those two alone. *Settled here, step 3, merged at the owner's word (26 December 2026): for a
+  person removed and a dropped key, not for a revocation.*
+- Whether a device out by an order not placed yet goes on listening (finding 3), and for how long. *Settled here,
+  step 2: ten minutes, when it takes the removal and at each start.*
 - Whether "the owner reads everything" binds a space's maker, or its words change.
 - Whether, with finding 2's rule, the writer is still wanted.
 

@@ -6,7 +6,7 @@ changes: [0035, 0064, 0111, 0138, 0402]
 # 0433 · Your devices and keys made clear, and a device removed comes back
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md), [0767](0767-your-devices-each-a-view.md), [0916](0916-the-removal-carries-the-secret.md), [1004](1004-a-device-listed-once-and-told-it-was-removed.md), [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md), [1025](1025-settings-met-again-and-where-each-workspace-is.md) and [1029](1029-a-workspaces-new-secret-from-your-list.md).
+> Changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md), [0767](0767-your-devices-each-a-view.md), [0916](0916-the-removal-carries-the-secret.md), [1004](1004-a-device-listed-once-and-told-it-was-removed.md), [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md), [1025](1025-settings-met-again-and-where-each-workspace-is.md), [1029](1029-a-workspaces-new-secret-from-your-list.md) and [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-06), after a user's feedback: *"I messed everything up by revoking my access from my

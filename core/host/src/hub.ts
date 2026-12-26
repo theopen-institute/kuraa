@@ -41,8 +41,9 @@ import type { CloseOptions, CloseStep, Host, HostOptions } from './host.js';
 import { HttpError } from './base/errors.js';
 import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
+import { answerLeft } from './vouchAnswer.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
-import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
+import { keepToOwner, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
 import { LET_GO_MS } from './base/paces.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
@@ -93,7 +94,7 @@ import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
-import { forServerDevice, settingsLogTag, YouKeeper, youDir } from './youStore.js';
+import { dropHandedYou, forServerDevice, keepHandedYou, settingsLogTag, YouKeeper, youDir } from './youStore.js';
 import { YourWorkspaces } from './yourWorkspaces.js';
 import { YourServers } from './yourServers.js';
 import { carriedFromSaid, carryDevice, carryHolder } from './carries/index.js';
@@ -276,13 +277,15 @@ export class Hub implements HubServed, HubParts {
       root: () => this.root, you: () => this.you, yours: () => this.yours, pastVersions: () => this.device.pastVersionsSetting,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id) => this.remove(id), peerOptions: () => this.peerOptions(),
+      deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace), deviceKeyOut: (workspace) => this.deviceKeyOut(workspace),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, relays: async () => (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [], openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
       entries: () => this.table.entries(), you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.places.apartFor(),
+      deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace),
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.nodes.sourceOf(e), copyHere: (w, name, copy) => this.joining.copyHere(w, name, copy),
-      copyFromDevices: (...a) => this.joining.copyFromDevices(...a), unmet: () => this.person.unmet(), metIn: () => this.person.metIn(), log: (m) => this.log(m),
+      copyFromDevices: (...a) => this.joining.copyFromDevices(...a), metIn: () => this.person.metIn(), log: (m) => this.log(m),
     });
     // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
     this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
@@ -542,9 +545,19 @@ export class Hub implements HubServed, HubParts {
     // from which version on it does (1000 R8).
     this.log(carriedFromSaid());
     if (!this.newerData) {
-      await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, ...(this.o.settings ? { settings: this.o.settings.file } : {}), log: (m) => this.log(m), server: this.profile.isServer });
+      // The folders of before brought under the device's one key (1040): those on the list, and your settings' store.
+      const keyFile = this.o.deviceKeyFile && !this.profile.isServer ? this.o.deviceKeyFile : null;
+      const listed = keyFile ? await this.listedFolders() : [];
+      await this.places.followMoved(listed);
+      const oneKey = keyFile ? { oneKey: { file: keyFile, out: await this.deviceKeyOutOf(), folders: [...listed, ...(this.o.you?.dir ? [this.o.you.dir] : [])] } } : {};
+      await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, ...(this.o.settings ? { settings: this.o.settings.file } : {}), ...oneKey, log: (m) => this.log(m), server: this.profile.isServer });
       // Its settings as a carry left them (1000 M1: R's images among R's options).
       this.o.settings?.reread();
+    }
+    // An answer to this device's request to be yours, left from before it stopped (1040), kept before anything opens.
+    const yours = this.o.you?.dir;
+    if (!this.newerData && this.profile.managesPerson && yours) {
+      await answerLeft(this.personFile, { handed: (you, person) => keepHandedYou(yours, you, person), unhanded: () => dropHandedYou(yours), log: (m) => this.log(m) });
     }
     // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
     this.holderCarries ??= whileIdentityHeld(async (p) => {
@@ -749,6 +762,8 @@ export class Hub implements HubServed, HubParts {
     this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
     const serving = startLine('the hub serving');
     if (serving) this.log(serving);
+    // Joins cut short as it last stopped (1040), gone on with once what it holds has opened.
+    if (!this.newerData) void this.opened().then(() => this.joining.resumeLeft()).catch((e: Error) => this.log(`joins cut short: ${e.message}`));
     // What it put away itself (0545), deleted once kept thirty days.
     void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
     return this.address;
@@ -795,9 +810,9 @@ export class Hub implements HubServed, HubParts {
       saved = Date.now();
       // Back meanwhile (saving takes a second or two on a phone): its devices kept.
       if (!this.away) return;
-      await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+      await Promise.all(this.nodesToTell().map(async ([id, node]) => {
         try {
-          await h.host.peers?.node.suspend();
+          await node.suspend();
         } catch (e) {
           this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
         }
@@ -822,7 +837,16 @@ export class Hub implements HubServed, HubParts {
    */
   networkChanged(): void {
     if (this.away) return;
-    for (const h of this.hosts.values()) h.host.peers?.node.networkChanged();
+    for (const [, node] of this.nodesToTell()) node.networkChanged();
+  }
+
+  /**
+   * Every node told as the app goes and comes back: each workspace's, and your settings' store's, which is on the
+   * device's one swarm with them (1040) and kept its links, and the swarm awake, where only the workspaces were told.
+   */
+  private nodesToTell(): [string, PeerNode][] {
+    const all: [string, PeerNode | undefined][] = [...[...this.hosts.entries()].map(([id, h]) => [id, h.host.peers?.node] as [string, PeerNode | undefined]), ['your settings', this.you?.host?.host.peers?.node]];
+    return all.filter((x): x is [string, PeerNode] => !!x[1]);
   }
 
   /** Whether the app is away (suspend, and not since back: resume). */
@@ -838,9 +862,9 @@ export class Hub implements HubServed, HubParts {
     await this.suspending.catch(() => undefined);
     // Away again meanwhile: left to that suspend.
     if (this.away) return;
-    await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+    await Promise.all(this.nodesToTell().map(async ([id, node]) => {
       try {
-        await h.host.peers?.node.resume();
+        await node.resume();
       } catch (e) {
         this.log(`[${id}] could not reach its devices again: ${(e as Error).message}`);
       }
@@ -895,12 +919,63 @@ export class Hub implements HubServed, HubParts {
     const server = this.profile.hasPerson ? {} : { person: null };
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    const fromHub = { wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    // The device's one key (1040), for a workspace new here.
+    const oneKey = this.o.deviceKeyFile && !this.profile.isServer ? { deviceKeyFrom: this.o.deviceKeyFile } : {};
+    const fromHub = { ...oneKey, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)), whoseChanged: () => this.person.carryDevices() };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
     const named = this.o.settings.current.deviceName;
     return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...fromHub };
+  }
+
+  /** Where the workspaces this device's one key is out of are noted (deviceKeyFrom). */
+  private get deviceKeyOutFile(): string | null {
+    return this.o.deviceKeyFile && !this.profile.isServer ? this.o.deviceKeyFile.replace(/\.json$/, '') + '-out.json' : null;
+  }
+
+  /** The folders on this hub's list, read from its file before the list itself is (start): none where it is not there or not read. */
+  private async listedFolders(): Promise<string[]> {
+    try {
+      const v = JSON.parse((await readIfThere(this.registry)) ?? '[]') as unknown;
+      return Array.isArray(v) ? v.flatMap((e) => (typeof (e as { dir?: unknown })?.dir === 'string' ? [(e as { dir: string }).dir] : [])) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async deviceKeyOutOf(): Promise<string[]> {
+    const file = this.deviceKeyOutFile;
+    if (!file) return [];
+    const text = await readIfThere(file);
+    if (text === null) return [];
+    try {
+      const v = JSON.parse(text) as unknown;
+      return Array.isArray(v) ? v.filter((w): w is string => typeof w === 'string') : [];
+    } catch {
+      // Damaged: read as naming none, so nothing joined or copied here fails for it; a workspace this device's key was
+      // removed from is found again as its join is turned away (hub-joins.ts), and noted anew.
+      return [];
+    }
+  }
+
+  /**
+   * Where the device's one key is taken from for a workspace joined or copied here (1040, HubOptions.deviceKeyFile);
+   * none for a workspace that key was removed from, which the device joins again under a key of the workspace's own,
+   * as a removed copy joined again ever did (0730): the others turn the key removed away.
+   */
+  private async deviceKeyFrom(workspace: string): Promise<string | undefined> {
+    const file = this.o.deviceKeyFile;
+    if (!file || this.profile.isServer || (await this.deviceKeyOutOf()).includes(workspace)) return undefined;
+    return file;
+  }
+
+  /** The device's one key was turned away from a workspace as removed: noted, so it joins under a key of the workspace's own. */
+  private async deviceKeyOut(workspace: string): Promise<void> {
+    const file = this.deviceKeyOutFile;
+    if (!file) return;
+    const out = await this.deviceKeyOutOf();
+    if (!out.includes(workspace)) await writeAtomic(file, JSON.stringify([...out, workspace]), { mode: 0o600 });
   }
 
   /** What this hub's device is called in a workspace it joins or copies: as its person named it, else as a server device is (0170). */
@@ -1016,7 +1091,7 @@ export class Hub implements HubServed, HubParts {
       // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.
       if (this.closing) throw new Error(CLOSING);
       if (this.newerData) throw this.newerData;
-      if (!init && !isThereFollowing(e.dir) && !(await this.places.foundByBookmark(e))) throw new Error(`${GONE}: ${e.dir}`);
+      if (!init && !isThereFollowing(e.dir) && !(await this.places.foundByBookmark(e)) && !(await this.places.foundByName(e))) throw new Error(`${GONE}: ${e.dir}`);
       steps.begin('finding its history');
       if (!init) await this.places.repositoryChecked(e);
       // Its folder called by its name (0847), before anything opens in it: a node that has just joined it, open in it,
@@ -1169,6 +1244,9 @@ export class Hub implements HubServed, HubParts {
       ...(this.owner && this.canAdd ? { folder: this.root } : {}),
       ...(this.newerData || this.youNewer ? { newer: true as const } : {}),
       trash: this.hasTrash,
+      // Joins cut short and gone on with (1040), and those given up: the owner's, as the links are.
+      ...(this.owner && this.joining.again.size ? { joining: [...this.joining.again.values()] } : {}),
+      ...(this.owner && this.joining.gaveUp.length ? { gaveUp: this.joining.gaveUp.map(({ at: _, ...g }) => g) } : {}),
     };
   }
 

@@ -24,6 +24,7 @@ import { backupXwingHere, backupXwingOf, keepBackupXwing, nameBackupXwing, type 
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
+import { ownPersonKeyNamed, personKeyAnew, personKeyNamedHere, personKeyToName } from './personKey.js';
 import { keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from '../base/keys.js';
 import { absent, readIfThere, renameOver, writeAtomic } from '../base/files.js';
@@ -281,6 +282,7 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   // This device's own vouch made as the identity is now (its key, its name), while the key is held for the act (vouchOwn).
   await vouchOwn(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s own vouch not kept: ${e.message}`));
   await nameOwnXwing(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s X-Wing key not named: ${e.message}`));
+  await nameOwnPersonKey(p, p.inStore.file).catch((e: Error) => ks.log(`identity: your own key not named: ${e.message}`));
   await identityActs().runWhileHeld(p);
   return { publicKey: p.publicKey };
 }
@@ -324,6 +326,15 @@ async function nameOwnXwing(p: Person, file: string): Promise<void> {
 }
 
 /**
+ * The person's own sealing key (1041) named by the identity this device keeps in the key store, as its own X-Wing key is
+ * (nameOwnXwing): in any act, while the key is held for it; made where none is named. Said in each workspace (self.ts).
+ */
+async function nameOwnPersonKey(p: Person, file: string): Promise<void> {
+  if (!identityInHand(p) || identityHome(file) !== 'store') return;
+  await ownPersonKeyNamed(p, resolve(p.events, p.id), await personKeyNamedHere(p.id, file), file);
+}
+
+/**
  * A vouch for this device's signing key by the identity's key now, as a workspace already has it (0578: kept before
  * this device kept one of its own), kept as its own; whether it was. Only where the key store keeps the identity.
  */
@@ -334,6 +345,15 @@ export async function keepOwnVouch(v: Vouched, file = personFile()): Promise<boo
   if (!readVouched({ ...v, events: p.events }, signing)) return false;
   await writePrivate(vouchedFile(file), JSON.stringify({ ...v, events: p.events }));
   return true;
+}
+
+/**
+ * Whether the identity kept in the key store has yet to name its person's own key (1041): after the update, or after a
+ * removal that did not finish. It signs only in an act its person confirms, so the app asks for one (Settings › You:
+ * Confirm…); until then each device of theirs is sealed to by its own key.
+ */
+async function keyToConfirm(p: Person, file: string): Promise<boolean> {
+  return !!p.inStore && (await personKeyToName(p.id, resolve(p.events, p.id), file).catch(() => false));
 }
 
 /** Whether the identity kept in the key store has a name its own vouch does not say yet (renamed: Say it, 0578). */
@@ -1023,7 +1043,7 @@ export interface PersonInfo {
    * M6): its key kept, until the person stops the move (holder.ts, stopMove) or recovers the identity.
    * `backupXwing`: 'asked' where its backup key's X-Wing half is not yet named (0806, step 4), the recovery key wanted once.
    */
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; movedWithout?: number; backupXwing?: 'asked' } | null;
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; keyToConfirm?: true; keyToSignIn?: true; movedWithout?: number; backupXwing?: 'asked' } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a server device, 0174), and when
@@ -1047,6 +1067,18 @@ export interface PersonInfo {
    * key now, so sealed spaces' new keys and your settings' key reach it only once it signs in again, which names it.
    */
   xwingUnnamed?: true;
+}
+
+/**
+ * Whether your own key (1041) is still to be named where a server keeps your identity (an account: 0611): it names one
+ * only as a device signs in, with your passkey, so a device signed in before waits for that; said, with the way
+ * (Sign in again), where before it waited for "the device that keeps your identity", which there is none of.
+ */
+export async function keyToSignIn(p: Person | null, file: string): Promise<boolean> {
+  if (!p || holdsIdentity(p)) return false;
+  const { readAccount } = await import('../serverAccount.js');
+  if (!(await readAccount(file))) return false;
+  return personKeyToName(p.id, resolve(p.events, p.id), file).catch(() => false);
 }
 
 /**
@@ -1076,7 +1108,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(!removed && (await keyToConfirm(p, file)) ? { keyToConfirm: true as const } : {}), ...(!removed && (await keyToSignIn(p, file)) ? { keyToSignIn: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
     ...(identityHome(file) === 'memory' ? { keysInFiles: true as const } : {}),
@@ -1114,7 +1146,7 @@ export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: it
 // (from another device, or with the recovery key) finds them and uses them again, with a new signing key.
 
 /** The files of a person's keys, in their folder; each with any copy of it kept aside (`.replaced-<time>`). */
-const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json'];
+const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'revoked-seen.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'person-key.json', 'person-key-named.json', 'person-key-offered.json'];
 
 /**
  * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each
@@ -1140,6 +1172,9 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
+  // Your own key made anew (1041, decision 6), as the device removed had it: sealed to the devices left, in each
+  // workspace, and what is sealed for you sealed to it from then on.
+  await personKeyAnew(p, file);
 }
 
 /**
@@ -1159,7 +1194,7 @@ export async function deleteKeys(file = personFile()): Promise<string[]> {
   const dir = dirname(file);
   // None only where the folder is gone (0832): one that cannot be read is thrown, never said deleted with the keys left.
   const names = await readdir(dir).catch((e) => absent(e, [] as string[]));
-  const gone = names.filter((n) => KEY_FILES.some((k) => n === k || n.startsWith(`${k}.replaced-`) || (n.startsWith(`${k}.`) && n.endsWith('.tmp'))));
+  const gone = names.filter((n) => /^person-(key-before|key-offered|backup)-[0-9a-f]{16}\.json$/.test(n) || KEY_FILES.some((k) => n === k || n.startsWith(`${k}.replaced-`) || (n.startsWith(`${k}.`) && n.endsWith('.tmp'))));
   // An identity's secret half in the key store (0454) goes with the file naming it.
   for (const n of gone) await forget(join(dir, n));
   return gone;

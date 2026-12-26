@@ -17,6 +17,7 @@ import { personStore } from '../base/personStore.js';
 import { SIGNING, writePair } from '../storedKeys.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, readXwingStatement, xwingWord, xwingWordHolds } from './xwingNamed.js';
+import { keptWord, keyToVouch, type KeptSaid } from './keptKey.js';
 /** Named by the holder as it adds a device (0755): for http.ts, which reaches this module's own as the keys'. */
 export { nameXwing } from './xwingNamed.js';
 import { isHexKey } from './shapes.js';
@@ -38,10 +39,25 @@ export { movedWithout, movedWithoutFile };
 // says in each workspace as a server device says its own (0170); it signs nothing as the identity.
 
 /** A device's request to be vouched for, as its words carry it: its signing key, its box key (0702), what it is called. */
-export function deviceRequest(signing: string, name: string, box: string, xwing?: XwingAsked): string {
+export function deviceRequest(signing: string, name: string, box: string, xwing?: XwingAsked, kept?: KeptSaid): string {
   if (!isHexKey(signing) || !isHexKey(box)) throw new Error('Not a key');
-  return lineOf('kuraa-device', { signing, box, name: name.slice(0, 200), ...(xwing ? { xwing: xwing.xwing, xwingProof: xwing.proof } : {}) });
+  return lineOf('kuraa-device', {
+    signing, box, name: name.slice(0, 200), ...(xwing ? { xwing: xwing.xwing, xwingProof: xwing.proof } : {}),
+    ...(kept ? { kept: kept.signing, keptOf: kept.id, keptProof: kept.proof, ...(kept.xwing ? { keptXwingProof: kept.xwing.proof } : {}) } : {}),
+  });
 }
+
+/** A device's request, read: its key, its name, and the key it has already where it said one. */
+export interface DeviceAsking {
+  signing: string;
+  name: string;
+  box: string;
+  xwing?: XwingAsked;
+  kept?: KeptSaid;
+}
+
+/** Which key to vouch for (1040, keptKey.ts): the one the device has already, unless it is among those `removed`. */
+export const deviceToVouch = (r: DeviceAsking, person: string, removed: ReadonlySet<string>): DeviceAsking => keyToVouch(r, person, (key) => !removed.has(key));
 
 /** A device's X-Wing key as it asks with it (0755): the key, and its word for it by the signing key it asks with. */
 export interface XwingAsked {
@@ -54,11 +70,15 @@ export interface XwingAsked {
  * it, which holds: one asking with none (its X-Wing key could not be read as it asked: requestKey) has it named later,
  * in an act on the holder.
  */
-export function readDeviceRequest(line: string): { signing: string; name: string; box: string; xwing?: XwingAsked } {
+export function readDeviceRequest(line: string): DeviceAsking {
   const v = readLine(line, 'kuraa-device');
   if (!v || !isHexKey(v.signing) || !isHexKey(v.box) || typeof v.name !== 'string') throw new Error('Not a device’s request');
   const xwing = typeof v.xwing === 'string' && typeof v.xwingProof === 'string' && xwingWordHolds(v.signing, v.xwing, v.xwingProof) ? { xwing: v.xwing, proof: v.xwingProof } : undefined;
-  return { signing: v.signing, name: v.name.slice(0, 200), box: v.box, ...(xwing ? { xwing } : {}) };
+  // The key it has already (1040), where it says one: its word for the X-Wing key only where it holds.
+  const keptXwing = typeof v.kept === 'string' && typeof v.xwing === 'string' && typeof v.keptXwingProof === 'string' && isHexKey(v.kept) && xwingWordHolds(v.kept, v.xwing, v.keptXwingProof)
+    ? { xwing: { xwing: v.xwing, proof: v.keptXwingProof } } : {};
+  const kept = typeof v.kept === 'string' && isHexKey(v.kept) && typeof v.keptOf === 'string' && typeof v.keptProof === 'string' ? { kept: { signing: v.kept, id: v.keptOf, proof: v.keptProof, ...keptXwing } } : {};
+  return { signing: v.signing, name: v.name.slice(0, 200), box: v.box, ...(xwing ? { xwing } : {}), ...kept };
 }
 
 /**
@@ -77,14 +97,52 @@ export async function keepXwingAnswered(s: unknown, asked: AskedKey, file = aske
  * would be no one's) and a request never answered changes nothing.
  */
 /** A key asked with: one made for the request (`pending`, its secret here until it is kept), or this device's own. */
-export type AskedKey = ({ key: SecretPair; pending: true } | { key: SigningKey; pending: false }) & { file?: string; box?: string; xwing?: XwingAsked };
+export type AskedKey = ({ key: SecretPair; pending: true } | { key: SigningKey; pending: false }) & {
+  file?: string;
+  box?: string;
+  xwing?: XwingAsked;
+  /** The key this device has already (1040), offered beside one made for the request: vouched for, it is kept. */
+  kept?: { key: SigningKey; id: string; xwing?: XwingAsked };
+};
+
+/** What a device says of the key it has already as it asks (deviceRequest, a server's sign-in). */
+export function keptSaid(asked: AskedKey): KeptSaid | undefined {
+  // Its word for this request (keptWord): none where the request names no box key, and then the key made for it is vouched for.
+  if (!asked.kept || !asked.box) return undefined;
+  return { signing: asked.kept.key.publicKey.toString('hex'), id: asked.kept.id, proof: keptWord(asked.kept.key, asked.key.publicKey.toString('hex'), asked.box), ...(asked.kept.xwing ? { xwing: asked.kept.xwing } : {}) };
+}
+
+/**
+ * The key an answer vouches for (1040): the one this device had already, where the answer is for it, and nothing of
+ * the device changes; else the one asked with. What keepVouched and keepXwingAnswered are then given.
+ */
+export function keyAnswered(v: unknown, asked: AskedKey): AskedKey {
+  const k = asked.kept;
+  if (!k || !readVouched(v, k.key.publicKey.toString('hex'), asked.box)) return asked;
+  const { kept: _kept, xwing: _made, ...rest } = asked;
+  return { ...rest, key: k.key, pending: false, ...(k.xwing ? { xwing: k.xwing } : {}) };
+}
 
 export async function requestKey(file = personFile()): Promise<AskedKey & { file: string; box: string }> {
   const box = (await boxKeys(file)).publicKey.toString('hex');
-  const asked: AskedKey = (await readPerson(file)) ? { key: crypto.keyPair(), pending: true } : { key: await signingKey(signingFile(file)), pending: false };
+  const here = await readPerson(file);
+  const asked: AskedKey = here ? { key: crypto.keyPair(), pending: true } : { key: await signingKey(signingFile(file)), pending: false };
   // Its X-Wing key too (0755), with the word of the key it asks with, so the holder names it as it adds it.
   const xwing = (await xwingKeys(file).catch(() => null))?.publicKey.toString('hex');
-  return { ...asked, file, box, ...(xwing ? { xwing: { xwing, proof: xwingWord(asked.key, xwing) } } : {}) };
+  // The key it has, where the identity here vouched for it (1040): the same identity answering keeps it this device's.
+  const vouched = here && !holdsIdentity(here) ? await vouchedHere(file) : null;
+  const own = vouched && vouched.id === here!.id ? await signingKey(signingFile(file)) : null;
+  const kept = own ? { kept: { key: own, id: here!.id, ...(xwing ? { xwing: { xwing, proof: xwingWord(own, xwing) } } : {}) } } : {};
+  return { ...asked, file, box, ...(xwing ? { xwing: { xwing, proof: xwingWord(asked.key, xwing) } } : {}), ...kept };
+}
+
+/**
+ * An answer to this device's request that is not for it to keep, now or later (it vouches for another key, or the
+ * identity is held here): told apart from one that could not be kept just now (the key store locked, the disk full),
+ * which is kept as the device next starts (vouchAnswer.ts, 1040).
+ */
+export class AnswerNotKept extends Error {
+  override name = 'AnswerNotKept';
 }
 
 /**
@@ -92,11 +150,12 @@ export async function requestKey(file = personFile()): Promise<AskedKey & { file
  * checked, and the identity's public half. Another identity kept here is put aside (person.json.replaced-<time>), as
  * importing one did; this one held here is refused (it would let go of its key).
  */
-export async function keepVouched(v: unknown, asked: AskedKey, file = asked.file ?? personFile()): Promise<Person> {
+export async function keepVouched(v: unknown, answeredFor: AskedKey, file = answeredFor.file ?? personFile()): Promise<Person> {
+  const asked = keyAnswered(v, answeredFor);
   const vouched = readVouched(v, asked.key.publicKey.toString('hex'), asked.box);
-  if (!vouched) throw new Error('That answer does not vouch for this device’s key');
+  if (!vouched) throw new AnswerNotKept('That answer does not vouch for this device’s key');
   const now = await readPerson(file);
-  if (now && holdsIdentity(now) && now.id === vouched.id) throw new Error('Your identity is held on this device already');
+  if (now && holdsIdentity(now) && now.id === vouched.id) throw new AnswerNotKept('Your identity is held on this device already');
   if (now && now.id !== vouched.id) {
     await copyFile(file, `${file}.replaced-${Date.now()}`);
     await own.aside(recoveryFile(file));

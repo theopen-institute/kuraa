@@ -231,6 +231,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
     signingKeyNow: async () => d.signing,
     box: async () => d.box,
     xwing: async () => d.xwing,
+    personKeys: async () => [],
     sealed: () => false,
     sealedSpace: () => false,
     carries: () => false,

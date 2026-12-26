@@ -8,6 +8,7 @@ import type { Duplex } from 'node:stream';
 import { SPACES } from '../base/spaceRefs.js';
 import { isHidden } from './packs.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
+import { personKeysHere } from './personKey.js';
 import { xwingPublicOf } from '../signerCore.js';
 import type { SigningKey } from '../signer.js';
 import type { Access } from './access.js';
@@ -173,17 +174,14 @@ export class NodeHistory {
       signingKeyNow: () => ctx.signingKeyNow(),
       box: () => boxKeys(o().keys.file),
       xwing: () => xwingKeys(o().keys.file),
+      personKeys: () => personKeysHere(o().keys.file),
       // Carriers keep epochs and lockboxes sealed against a quantum computer (0755), as they keep packs (step 4, 6): every
       // device of a sealed workspace, whatever it keeps of past versions (0829).
       // Anything sealed: in a workspace not sealed, its spaces sealed on their own (0938), whose keys its servers carry.
       sealed: () => !!access.policy?.someSealed,
       sealedSpace: (space) => !!access.policy?.spaceSealed(space),
       carries: () => !!access.policy?.sealed || (!!access.policy?.someSealed && access.isServerDevice(ctx.myKey())),
-      changed: () => {
-        this.sealedPacks.retry();
-        this.sealedRead();
-        void this.historyFromLink();
-      },
+      changed: () => this.keysChanged(),
       log: (m) => ctx.log(m),
     });
     this.sealedRefs = new SealedRefs({
@@ -199,7 +197,7 @@ export class NodeHistory {
       // Whose a device is, and whether they read the space now (the everyone-space: everyone in the workspace, 0757).
       reads: (device, space) => {
         const person = access.personOfDevice(device);
-        return !!person && !!access.policy?.mayRead(person, space);
+        return !!person && access.readsSpace(person, space);
       },
       // A device out since, whose key was once a person's who reads the space still (revoked, or left behind in a
       // recovery: 0868, *A key cut since*; as the pack logs' signerReads, 0830): asked only by a reader of the space,
@@ -422,6 +420,13 @@ export class NodeHistory {
       const hidden = access.hiddenRefs(this.ctx.myKey());
       void this.pastVersions.unread((space) => !isHidden(`${SPACES}${space}/heads/main`, hidden)).catch((e: Error) => this.ctx.logUnlessClosing(e));
     }
+  }
+
+  /** A key came that may open what waited for one (a space's, or the person's own, 1041): the sealed packs and history tried again. */
+  keysChanged(): void {
+    this.sealedPacks.retry();
+    this.sealedRead();
+    void this.historyFromLink();
   }
 
   /** The members changed (node.ts, membersChanged): the history the link opens tried, and the spaces' keys and logs said again. */

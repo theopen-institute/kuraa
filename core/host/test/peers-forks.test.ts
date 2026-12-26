@@ -241,7 +241,7 @@ describe('equal members, and forks', () => {
     await until(async () => (await role(a, bo.id)) === 'member' && (await role(b, bo.id)) === 'member', 15_000, 'Bo a member on both');
     // A member may not invite, nor remove a device, nor make himself an admin.
     await expect(b.host.peers!.inviteLink({ hours: 1, once: true })).rejects.toThrow('Only an admin');
-    await expect(b.host.peers!.removeDevice(a.host.peers!.node.myKey)).rejects.toThrow('Only an admin');
+    await expect(b.host.peers!.removeDevice(a.host.peers!.node.myKey)).rejects.toThrow('removed by its own person');
     await expect(b.host.peers!.setRole(bo.id, 'admin')).rejects.toThrow('owner');
     expect((await api(b, `/api/peers/devices/${a.host.peers!.node.myKey}`, { method: 'DELETE' })).status).toBe(403);
     // Ada, the owner, makes him an admin: then he may invite, but only as members (admins are the owner's to make: 0070),
@@ -559,7 +559,7 @@ describe('equal members, and forks', () => {
     const deskKey = desk.host.peers!.node.myKey;
     await until(async () => (await laptop.host.peers!.people()).people.find((p) => p.id === bo.id)?.devices.includes(deskKey) ?? false, 20_000, 'Bo’s desk known as his on his laptop');
     // Not Ada's computer: not his to remove.
-    await expect(laptop.host.peers!.removeDevice(a.host.peers!.node.myKey)).rejects.toThrow('Only an admin or its own person can remove a computer');
+    await expect(laptop.host.peers!.removeDevice(a.host.peers!.node.myKey)).rejects.toThrow('removed by its own person');
     // His desk, lost: removed from his laptop, and Ada's device takes it.
     await laptop.host.peers!.removeDevice(deskKey);
     await until(async () => (await a.host.peers!.node.identity.removed()).includes(deskKey), 20_000, 'Ada’s device took the removal');
@@ -662,16 +662,23 @@ describe('equal members, and forks', () => {
       expect(await again.host.person.removedHere()).toBe(false);
     });
 
-    it('never takes it back that way once its workspace has a new secret (It may be in someone else’s hands)', async () => {
+    // Until 1040 it was never taken back that way once the workspace had a new secret: it looked for the others by the
+    // secret it knew and found no one, and came back only by Reconnect… (1025), which gave it the secret from your
+    // list. What lets it back is its person's identity vouching for a new key of its, which whoever holds a device
+    // removed cannot have; the secret was no second lock, only the reason it was not found.
+    it('takes it back once its person’s identity vouches for a new key of its, though the workspace has a new secret meanwhile (1040)', async () => {
       const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
       // Its removal carried the workspace's secret anew (0916), sealed to no key of its.
-      expect(git(dirA, 'config', 'kuraa.secret')).not.toBe(before);
+      const now = git(dirA, 'config', 'kuraa.secret');
+      expect(now).not.toBe(before);
+      // It is told it was removed, though it knows only the secret of before.
+      await until(async () => (await b.host.peers!.status()).removed, 30_000, 'the phone to learn it was removed');
       const again = await signInAgain(b, dirB, ada);
-      // It starts, signing with a new key, and looks for the laptop by the secret it knew: the laptop turns it away.
       expect((await again.host.peers!.status()).removed).toBe(false);
-      await new Promise((r) => setTimeout(r, 8000 * SLOW));
-      expect((await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online)).toBe(false);
-      expect(await a.host.peers!.node.identity.removed()).toContain(phone);
+      // Under its own key it reaches the laptop, shows its new key, and is handed the secret.
+      await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online), 30_000, 'the laptop takes the phone back');
+      expect(await a.host.peers!.node.identity.removed()).not.toContain(phone);
+      await until(() => git(dirB, 'config', 'kuraa.secret') === now, 20_000, 'the phone has the new secret');
     });
   });
 
@@ -842,15 +849,16 @@ describe('equal members, and forks', () => {
     expect(git(dirA, 'remote').split('\n')).toContain('cee');
     const adaKey = (await a.host.peers!.status()).device.key;
     expect((await api(c, `/api/peers/devices/${adaKey}`, { method: 'DELETE' })).status).toBe(403);
-    // Ada, the owner, removes Cy's computer: its key dropped here, and every device turns it away.
+    // Ada, the owner, removes no computer of Cy's (1041: its own person does, everywhere): she takes Cy out, and every
+    // device turns his away.
     const cyKey = (await c.host.peers!.status()).device.key;
-    await a.host.peers!.removeDevice(cyKey);
+    await expect(a.host.peers!.removeDevice(cyKey)).rejects.toThrow('removed by its own person');
+    await a.host.peers!.removePerson((await c.host.peers!.node.me())!.id);
     // Remotes and their addresses in one read: listed, then asked one by one, Cy's could go in between (CI, 0.23.0).
     await until(() => !git(dirB, 'remote', '-v').includes(`kuraa://${cyKey}`), 20_000, 'Bo’s device forgets Cy’s');
     await until(async () => (await c.host.peers!.status()).removed, 20_000, 'Cy’s device knows it is out');
     await until(async () => !(await c.host.peers!.status()).devices.some((d) => d.online), 20_000, 'Cy’s device is turned away');
-    // Cy is still in the workspace: only that computer is out. The others were not removed; it keeps its copy.
-    expect((await a.host.peers!.people()).people.some((p) => p.name === 'Cy')).toBe(true);
+    // The others were not removed; it keeps its copy.
     expect((await b.host.peers!.status()).removed).toBe(false);
     expect(file(dirC)).toBe(NOTES);
     // Removing a device that is not a member, or this one, is refused.

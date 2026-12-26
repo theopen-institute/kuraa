@@ -137,6 +137,18 @@ export const statementText = (key: string, person: string, name: string, box: st
  * against a quantum computer: its own word, which alone names nothing (0708), carried in its identity's statement.
  */
 export const xwingKeyText = (key: string, xwing: string) => signedText('kuraa-xwing-key', key, xwing);
+/**
+ * What the key a device has already signs as it asks to be yours again (1040): the key it asks with and its box key, so
+ * whoever answers vouches for the key kept only for a device that holds it.
+ */
+export const keptKeyText = (kept: string, signing: string, box: string) => signedText('kuraa-kept-key', kept, signing, box);
+
+/**
+ * What the key a workspace's folder had before it took the device's one key signs (1040, carries/device-one-key.ts): the
+ * device's key now, and the device it says so to, so the other end hears it as the device it was, though it missed a
+ * secret made anew meanwhile.
+ */
+export const deviceWasText = (was: string, now: string, to: string) => signedText('kuraa-device-was', was, now, to);
 
 /**
  * What a person's identity signs to name a device's X-Wing key (0755), as its statement names its box key (0708): the
@@ -146,6 +158,28 @@ export const xwingKeyText = (key: string, xwing: string) => signedText('kuraa-xw
  */
 export const xwingStatementText = (key: string, person: string, xwing: string, n: number, keyProof: string) =>
   signedText('kuraa-xwing', key, person, xwing, String(n), keyProof);
+
+/**
+ * What a person's identity signs to name the person's own sealing key (1041): an X-Wing key of the person's, apart from
+ * the identity's key, to which what is sealed for them is sealed once; numbered (`n`, as a statement's, 0713: under the
+ * identity's latest key the higher counts). Nothing is sealed to a key no such statement names.
+ *
+ * `without`: the signing keys of theirs revoked, which this key is made without (sorted; none, no field): it is never
+ * sealed to one of them, whatever a workspace's records say yet, and a statement that leaves out a key a workspace
+ * knows revoked for the person names no key there (the reviews of 1041: the order records came in let a device removed
+ * be sealed the key made anew, or what was sealed after its removal). And a key still theirs that runs on a server (a
+ * server keeping the identity lists its own device for them): never sealed their own key, and sealed to by its own
+ * (who.ts, sealedByOwn). So a key listed is not thereby a device removed: the revocation says that.
+ */
+export const personKeyText = (person: string, xwing: string, n: number, without: readonly string[] = []) =>
+  signedText('kuraa-person-key', person, xwing, String(n), ...(without.length ? [without.join(',')] : []));
+
+/**
+ * A device's own word for its binding (1041): what the device's key signs beside the signing key's, where the binding
+ * names the device, so that another device of its person's carries it into a workspace and no one else binds the
+ * device to a key of their choosing.
+ */
+export const bindingDeviceText = (device: string, key: string, n: number) => signedText('kuraa-signs-device', device, key, String(n));
 
 /**
  * A device's binding in a workspace (0713): what a computer's signing key signs to say this workspace's device key

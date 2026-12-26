@@ -259,8 +259,9 @@ describe('your settings’ workspace (0205)', () => {
 
   // The owner's iPhone of 21 December: removed while it was off, its removal carrying the secret anew (0916), and signed
   // in again. It held your settings already, so it took nothing of what it was handed, and looked for the others by the
-  // secret of before: turned away for four days, saying nothing.
-  it('meets your other computer again, removed while it was off and signed in again: the secret made anew since taken with the vouch (1025)', async () => {
+  // secret of before: turned away for four days, saying nothing. Now nothing is taken of what it is handed (1040, 3d): the
+  // two meet as devices under its new key, and the secret made anew comes sealed to it.
+  it('meets your other computer again, removed while it was off and signed in again: they sync as devices, nothing taken of what it is handed (1025, 1040)', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
     const laptop = computer(ada, 'laptop');
     await laptop.start();
@@ -288,7 +289,9 @@ describe('your settings’ workspace (0205)', () => {
     expect(await secretOf(again)).toBe(before);
     await again.change({ editorsOff: ['text'] });
     await again.join(youOf(JSON.parse(JSON.stringify(await laptop.source())))!);
-    expect(await secretOf(again)).toBe(await secretOf(laptop));
+    // The two meet as devices, whatever secret each looks by. (Here no identity names a device's X-Wing key, so once
+    // the phone is back the revocation carries no secret that counts, 1029, and each keeps its own: the hub's tests,
+    // yourWorkspaces.test.ts, show the secret coming where the keys are named.)
     await until(async () => (await again.read())?.color === '#0090ff', 30_000, 'the phone to take what the laptop changed meanwhile');
     await until(async () => (await laptop.read())?.editorsOff?.[0] === 'text', 30_000, 'the laptop to take what the phone changed');
   });

@@ -56,7 +56,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Revoking an invite link | `unlink` |
 | Making someone an admin or a member (`role`); adding to a group (`group`) | `grant` |
 | Taking someone out (`remove-person`), or leaving | `revoke`, with the commits the remover had (its *cutoff*); for each space they read of which the remover held nothing, the first device of one of its readers to take it in says that space's `cutoff` ([0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)) |
-| Block… a computer; a key lost or stolen | `drop` of its key, for good |
+| Block access, of a server whose key may be in someone else's hands | `drop` of its key, for good (a person's device is never dropped: its person revokes its key, [1041](../decisions/1041-a-persons-key-and-three-acts.md)) |
 | Make owner… (`owner`) | `owner` |
 | Lost their identity key? › Give them the place… on the lost identity's page ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md), [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)) | `grant`s, `perm`s and `space`s naming the new identity where the old one was, then the old one's `revoke`; and a `continues` record, which only shows it. Spaces the admin may not change are proposed to whoever may, and carried over only as they accept ([0702](../decisions/0702-one-holder-and-devices.md)) |
 | Invite back in their place… ([0738](../decisions/0738-a-lost-identity-succeeded.md)) | an ordinary link for one person; its place kept on the admin's device alone, given by the same operations as Give their place… as the join counts |
@@ -74,12 +74,34 @@ Who may make which is the table in [Policy in full](Policy-in-full.md#operations
 workspace keeps about itself: people's identities and their key changes (`key-event`,
 [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing key is whose (`vouch`, `revoke-key`,
 `signs`), invite links (`link`, `revoke-link`), the checkpoints of the order (`checkpoint`), and how much of the policy
-a device holds (`ack`). The workspace's secret travels inside the operation or record that takes someone out, sealed to
-each device still in ([0916](../decisions/0916-the-removal-carries-the-secret.md)). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
+a device holds (`ack`). The workspace's secret travels inside the operation or record that takes someone out, sealed once
+for each person still in, to their own key ([0916](../decisions/0916-the-removal-carries-the-secret.md), [1041](../decisions/1041-a-persons-key-and-three-acts.md); `person-key`, `person-key-for` and `secret-for` are that key named, passed to their devices, and the secret sealed to a key named later). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
 `remove`, `base`) are no longer read ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
 device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
 reaches every device through any other ([records.ts](../../core/host/src/peers/records.ts)).
+
+**A person's devices are in every workspace of theirs.** A device's binding to the key it writes with (`signs`) is
+that key's signature over the device and the device's own beside it, so any other device of the same person carries it, with the identity's
+statement for the key, into each workspace it holds; a key of theirs revoked in one workspace is revoked in the
+others the same way ([1041](../decisions/1041-a-persons-key-and-three-acts.md)). So a new device is known in a
+workspace before it has a copy of it, and a removed one is out of all of them. No one removes one device from one
+workspace only.
+
+**Removing a device of yours makes your own key anew, without it.** The statement naming the new key lists your
+revoked keys under your identity's signature: no device seals the key to one of them, and a workspace that knows a
+key of yours revoked which your statement leaves in takes the statement to name no key, and seals to each of your
+remaining devices by its own key until a statement without it arrives. So the order in which the removal and the new
+statement reach a workspace gives the removed device nothing. A lost device reaches every workspace of its person's
+until its removal reaches that workspace: at once where the removing device has it open, elsewhere when any device of
+theirs that has heard of the removal is next on with it.
+
+**Before any hello, a device says whether it holds a workspace only to who may ask.** Two devices have one
+connection, and each asks on it for the workspaces it wants, by a tag made from the workspace's ID and both keys. A
+yes is given to a device in the workspace, or one that shows its secret, the key its folder had before, or an invite
+link a member signed; anyone else, and anyone asking for a workspace not held, hears nothing, so yes cannot be told
+from no ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md),
+[asking.ts](../../core/host/src/peers/asking.ts)).
 
 1. **A hello says what a device holds.** As two devices connect, each says in its hello a hash of
    all the records it holds. The same records give the same hash, in any order.
@@ -90,7 +112,7 @@ reaches every device through any other ([records.ts](../../core/host/src/peers/r
    operation, an identity's event, a vouch) is taken from whoever passed it on: no device can forge one.
    An invite link is taken only from a device already in. From a stranger, only the records
    that show it is in. The removal that takes a device out carries the workspace's new secret sealed to every
-   device but it, so it cannot find the others again, nor read what they write. One message carries only so many records, and a
+   person still in (to their own key, which the device taken out is not given again), so it cannot find the others again, nor read what they write. One message carries only so many records, and a
    device asking again and again is answered in batches: no member can make the others do unbounded work.
 4. **Taken, then acted on.** Once the members change, the device connects to those now in, tells and lets go
    of those now out, and says its new hash to the rest. A device that learns it is itself out first tells the

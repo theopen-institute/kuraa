@@ -29,9 +29,9 @@ export interface Recovering {
   /** A server account that kept the identity (0611), worthless now, deleted. */
   accountLeft(): Promise<void>;
   /**
-   * Each workspace's sealed spaces this person reads opened with the identity's backup key and its X-Wing half (made
-   * again from the recovery key in hand) and sealed to this device from then on (0806, steps 0 and 4): what was sealed to
-   * devices of yours now gone opens here. How many spaces.
+   * In each workspace, the key this person had (1041) opened with the identity's backup key's X-Wing half (made again
+   * from the recovery key in hand), and kept as one of before: what was sealed for you opens here (0806, steps 0 and
+   * 4). How many workspaces.
    */
   spacesReopened(backups: BoxPair[]): Promise<number>;
   log(m: string): void;
@@ -89,6 +89,6 @@ export async function recoverIdentity(r: Recovering, ask: RecoveryAsk): Promise<
     r.log(`your sealed spaces: ${e.message}`);
     return 0;
   });
-  if (spaces) r.log(`opened ${spaces} sealed space${spaces === 1 ? '' : 's'} of yours again with your backup key`);
+  if (spaces) r.log(`what is sealed for you opened again with your backup key in ${spaces} workspace${spaces === 1 ? '' : 's'}`);
   return { id: who.id, name: who.name, kept, dropped };
 }

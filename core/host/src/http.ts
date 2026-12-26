@@ -687,10 +687,9 @@ const peerRoutes: Route[] = [
   served(PEERS.removeDevice, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     const { secret, closeLinks } = await read(body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
-    let revoked: boolean;
     let key: string | null;
     try {
-      ({ revoked, key } = await peers.removeDevice(params.key, { secret: secret !== false, closeLinks: closeLinks === true }));
+      ({ key } = await peers.removeDevice(params.key, { secret: secret !== false, closeLinks: closeLinks === true }));
     } catch (e) {
       // Another copy on this computer (0138): said as it is.
       if (e instanceof HttpError) throw e;
@@ -698,12 +697,11 @@ const peerRoutes: Route[] = [
     }
     // One's own key revoked: said in your other workspaces too (each revocation carrying their secret anew, 0916), and
     // what your devices share sealed with a key it does not have (0454).
-    if (revoked && key) {
+    if (key) {
       await personChanged(host);
       if (secret !== false) await settingsKeyAnew(host, [key]);
     }
-    // One's own computer: its key revoked too, where this computer keeps one's identity (0068).
-    return { ok: true, revoked };
+    return { ok: true, revoked: true };
   }),
 
   // Claim ownership (0753): a fork of this copy, you its owner; reclaiming where you say you are the owner, the places

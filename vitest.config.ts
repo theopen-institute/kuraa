@@ -19,6 +19,9 @@ const NETWORKED = /\b(startHost|startServer|startHub|startRelay|createServer|lis
 const BUILDS = /\bwithKitsBuilt\s*\(/;
 const files = globSync(TESTS, { cwd: ROOT }).map((f) => ({ f, text: readFileSync(join(ROOT, f), 'utf8') }));
 const builds = files.filter(({ text }) => BUILDS.test(text)).map(({ f }) => f);
+// A fourth (1040): the trials (dev/tests/trials), whose devices are processes of their own with homes of their own, on
+// Node and on the phone's runtime, some killed after each step they write: minutes each, a few at a time.
+const TRIALS = ['dev/tests/trials/*.test.ts'];
 const integration = files.filter(({ f, text }) => NETWORKED.test(text) && !builds.includes(f)).map(({ f }) => f);
 
 export default defineConfig({
@@ -42,6 +45,7 @@ export default defineConfig({
       { extends: true, test: { name: 'unit', include: TESTS, exclude: [...configDefaults.exclude, ...integration, ...builds] } },
       { extends: true, test: { name: 'integration', include: integration } },
       { extends: true, test: { name: 'builds', include: builds, sequence: { groupOrder: 1 } } },
+      { extends: true, test: { name: 'trials', include: TRIALS, maxConcurrency: Number(process.env.KURAA_TRIALS_AT_ONCE ?? 3), sequence: { groupOrder: 2 } } },
     ],
   },
 });

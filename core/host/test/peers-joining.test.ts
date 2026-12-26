@@ -198,13 +198,11 @@ describe('joining, and staying connected', () => {
     expect(devices.find((d) => d.name === 'above')).toMatchObject({ online: false, through: [bee] });
     expect(devices.find((d) => d.name === 'below')).toMatchObject({ online: false, through: [bee] });
     expect(devices.find((d) => d.name === 'bee')).toMatchObject({ online: true, through: [] });
-    // Ada's device dials the one above it, for a while, then lets it be; the one below dials Ada's. Each under its keys
-    // of the week (0677), as members are on the DHT.
-    const dhtKeysOf = (k: string) => (node as unknown as { transport: { dhtKeysOf(device: string): string[] } }).transport.dhtKeysOf(k);
-    expect(dhtKeysOf(above)).not.toContain(above);
-    expect(seen.dialled).toEqual(expect.arrayContaining(dhtKeysOf(above)));
-    expect(seen.dialled.filter((k) => dhtKeysOf(below).includes(k) || k === below)).toEqual([]);
-    await until(() => dhtKeysOf(above).every((k) => seen.left.includes(k)), 3000, 'above let be');
+    // Ada's device dials the one above it, for a while, then lets it be; the one below dials Ada's. Each under its own
+    // key (1040), as every device is on the DHT.
+    expect(seen.dialled).toContain(above);
+    expect(seen.dialled).not.toContain(below);
+    await until(() => seen.left.includes(above), 3000, 'above let be');
     // Bee no longer connected to them: no longer online through it.
     b.host.peers!.node.links.get(node.myKey)!.send({ type: 'present', keys: [] });
     await until(async () => (await a.host.peers!.status()).devices.find((d) => d.name === 'above')?.through.length === 0, 5000, 'above offline');

@@ -8,7 +8,7 @@ export type { SetBy, YourWorkspace, YoursNow } from '@kuraa-writer/core-routes';
 
 /** Your workspaces as the hub answered, what an older one leaves out filled in. */
 const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): YoursNow => ({
-  workspaces: r.workspaces, arriving: r.arriving ?? false, ...(r.stalled ? { stalled: true } : {}), computers: r.computers ?? [], ...(r.unmet ? { unmet: r.unmet } : {}), ...(r.where ? { where: r.where } : {}), ...(r.ask ? { ask: r.ask } : {}),
+  workspaces: r.workspaces, arriving: r.arriving ?? false, ...(r.stalled ? { stalled: true } : {}), computers: r.computers ?? [], ...(r.where ? { where: r.where } : {}), ...(r.ask ? { ask: r.ask } : {}),
 });
 
 /** Your settings where a hub keeps them (`hub.yourSettings`). */

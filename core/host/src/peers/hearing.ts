@@ -14,10 +14,12 @@ import type { Saying } from './saying.js';
 import type { NodeEvents } from './nodeTypes.js';
 import { MAX_PROOF } from './identity.js';
 import { belongs } from './topics.js';
+import { wasShown } from './keyBefore.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
 import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, type ControlMessage, type PeerLink } from './link.js';
 import type { Awaited } from './linkState.js';
 import { saidByPeer } from './said.js';
+import { REMOVED } from './inviting.js';
 import type { SigningKey } from '../signer.js';
 
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
@@ -29,7 +31,6 @@ const TURNED_AWAY_LINES = 20;
 const MAX_TURNED_AWAY = 256;
 
 /** A bye's reason to a device out of the workspace. */
-const REMOVED = 'this device was removed from the workspace';
 /** A bye's reason where this device is older than the other: said from the sender's side, as it goes. */
 const THEY_ARE_OLDER = 'the other device runs an older kuraa: update that one to sync';
 /** Where the sender is the older. */
@@ -45,6 +46,9 @@ export function byeHeardHere(reason: string): string {
   if (reason === I_AM_OLDER) return 'the other device runs an older Kuraa: update that one to sync';
   return reason;
 }
+
+/** Whether a turning away says the two run Kuraas that do not sync, as it went or as heard here: mended by an update, not for good. */
+export const saysOlder = (reason: string): boolean => [THEY_ARE_OLDER, I_AM_OLDER].some((r) => reason === r || reason === byeHeardHere(r));
 
 /**
  * The most hellos taken from a device not let in yet (0225: a stranger's tens of thousands, each heard, in the moment
@@ -75,9 +79,9 @@ export interface HearingContext {
   ticket(): string | undefined;
   /** Whether a device is out of the workspace (node.ts, isOut), and out only by its own person's revocation (0433). */
   isOut(device: string): boolean;
-  /** The workspace's secret handed to a device in that did not show it knows it (0916: node.ts, handSecret). */
-  handSecret(link: PeerLink): void;
   mayComeBack(device: string): boolean;
+  /** A device removed was told so (nodeMembership.ts, toldOut): turned away unheard from then on. */
+  outTold(device: string): void;
   /** What a device does by its kind, and whether it is a server's (access.ts). */
   can(device: string, cap: Capability): boolean;
   isServerDevice(device: string): boolean;
@@ -195,16 +199,31 @@ export class Hearing {
 
   async hello(link: PeerLink, h: Hello): Promise<void> {
     const ws = this.ctx.ws();
-    const proven = belongs(ws.secret, link.key, this.ctx.myKey(), h.belongs);
+    // Shown to know the secret; or (1040) to hold the key its folder had before it took its device's one, a device in
+    // the workspace: heard as that device, which may have missed a secret made anew (keyBefore.ts).
+    const proven = belongs(ws.secret, link.key, this.ctx.myKey(), h.belongs) || (await this.wasIn(link, h));
     // Its workspace unsaid (0674), to a device it does not know: this one's, where it shows it knows the secret, or is
     // a member as this device's records say (its secret may be newer: this device let in by one out since, 0670); and,
     // joining (no secret to check it by), the one this device joins, which the welcome's records show or do not.
-    const ours = h.workspace === '' && (proven || this.ctx.joining() || (await this.ctx.identity.members()).some((m) => m.key === link.key));
+    // Or a device known here that may come back (1040): removed by its own person, it missed the secret made anew then.
+    const ours = h.workspace === '' && (proven || this.ctx.joining() || this.ctx.mayComeBack(link.key) || (await this.ctx.identity.members()).some((m) => m.key === link.key));
     if (ours) h = { ...h, workspace: ws.id, forkedFrom: ws.forkedFrom };
     // Shown to know the workspace's secret, as only a device in it does (0136): it may be told who this one is.
     if (h.workspace === ws.id && proven) link.belongs = true;
     await this.heard(link, h);
     await this.ctx.prove(link, h);
+  }
+
+  /** Whether a hello shows its device holds the key of a device in the workspace, not out of it: its key before (keyBefore.ts). */
+  // TRANSITION(1040, until 0.40): a device heard by the key its folder had before (keyBefore.ts).
+  private wasIn(link: PeerLink, h: Hello): Promise<boolean> {
+    return this.wasInBy(link.key, h.was);
+  }
+
+  /** The same, of a device by its key and what it shows (asked on a connection too: node.ts, mayAsk). */
+  async wasInBy(device: string, said: unknown): Promise<boolean> {
+    const was = wasShown(said, device, this.ctx.myKey());
+    return !!was && !this.ctx.isOut(was) && (await this.ctx.identity.membersOfRecord()).some((m) => m.key === was);
   }
 
   /**
@@ -306,7 +325,18 @@ export class Hearing {
   private async judged(link: PeerLink, h: Hello): Promise<void> {
     const same = h.workspace === this.ctx.ws().id;
     // One that may come back (0433) is heard out: shown to know the secret, its proof may show a new key (shownIn).
-    if (this.ctx.isOut(link.key) && !(this.ctx.mayComeBack(link.key) && same)) return this.turnAway(link, h, REMOVED);
+    if (this.ctx.isOut(link.key) && !(this.ctx.mayComeBack(link.key) && same)) {
+      // Told so, once (1040): its connection shows it holds the key removed, whatever secret it still has; with what
+      // says its key was revoked, where that is why, which it can check for itself.
+      if (same) {
+        const told = await this.ctx.identity.revocationsOf(link.key);
+        if (told.length) link.send({ type: 'records', records: told });
+      }
+      // Turned away unheard from now on, whatever workspace its hello named: one that names another is told as much
+      // by its being turned away as removed, and would else be heard at every connection, for good.
+      this.ctx.outTold(link.key);
+      return this.turnAway(link, h, REMOVED);
+    }
     // A fork and the workspace it came from may fetch from each other; neither brings the other's work in on its own.
     const related = (h.forkedFrom ?? '').startsWith(`${this.ctx.ws().id}@`) || (this.ctx.ws().forkedFrom ?? '').startsWith(`${h.workspace}@`);
     if (!same && !related) return this.turnAway(link, h, 'another workspace');
@@ -331,7 +361,8 @@ export class Hearing {
       // Shown to know the secret, but not yet what shows it is in (0136): that comes in a hello of its own, as this
       // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
       // A device that may come back (0433) shows the link it joined by, long used: its proof is waited for all the same.
-      if (same && link.belongs && !h.proof && (h.link === undefined || this.ctx.mayComeBack(link.key))) return this.awaits(link, h, 'proving');
+      // One that may come back is waited for though it does not know the secret (1040): made anew as it was removed.
+      if (same && (link.belongs || this.ctx.mayComeBack(link.key)) && !h.proof && (h.link === undefined || this.ctx.mayComeBack(link.key))) return this.awaits(link, h, 'proving');
       if (!same || h.link === undefined) return this.turnAway(link, h, 'not in this workspace');
       member = await this.byLink(link, h);
       if (!member) return;
@@ -358,7 +389,9 @@ export class Hearing {
    * Only from one that has shown it knows the workspace's secret (0136): weighing costs, and no other sends any.
    */
   private async shownIn(link: PeerLink, h: Hello): Promise<Member | undefined> {
-    if (!link.belongs || !h.proof?.length) return undefined;
+    // Or, without the secret, a device known here that may come back (1040): its connection shows it holds that
+    // device's key, and it missed the secret made anew as it was removed.
+    if (!(link.belongs || this.ctx.mayComeBack(link.key)) || !h.proof?.length) return undefined;
     const under = this.weighing.get(link.key);
     if (under) {
       await under.catch(() => undefined);
@@ -441,9 +474,6 @@ export class Hearing {
     this.ctx.settle(link.conn);
     link.remote = member.name;
     link.hello = h;
-    // A device in that did not show it knows the secret (0916): the removal that carried it anew sealed it to no key of
-    // its, or has not reached it; handed over its link. Not one joining, welcomed with it.
-    if (same && !link.belongs && !(h.link !== undefined && h.signer !== undefined)) this.ctx.handSecret(link);
     link.takeRefs(h);
     if (same) await this.ctx.gossiping.asked(link, { gossip: true });
     // Closed meanwhile (1000 S2): told gone already, so not told let in after it.

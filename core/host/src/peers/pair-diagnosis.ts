@@ -42,27 +42,33 @@ export function watchedConnects(dht: HyperDHT, tries: Try[] = [], report?: JoinR
       if (prop !== 'connect') return Reflect.get(t, prop) as unknown;
       return (publicKey: Buffer, opts?: Parameters<HyperDHT['connect']>[1]) => {
         const socket = t.connect(publicKey, opts);
-        const at: Try = { key: Buffer.isBuffer(publicKey) ? publicKey.toString('hex').slice(0, 8) : String(publicKey).slice(0, 8), why: null, opened: false };
-        tries.push(at);
-        if (tries.length > MAX_TRIES) tries.splice(0, tries.length - MAX_TRIES);
-        // A join's report (0996): the try, with the relay Hyperswarm gave it to fall back on, if any, and how it ended.
-        const relay = (opts as { relayThrough?: unknown } | undefined)?.relayThrough;
-        const ended = report?.tried('DHT', `${at.key}…${Buffer.isBuffer(relay) ? `, relay ${relay.toString('hex').slice(0, 8)}… at hand` : ''}`);
-        socket.on('open', () => {
-          at.opened = true;
-          const raw = (socket as unknown as { rawStream?: { remoteHost?: string; remotePort?: number } }).rawStream;
-          ended?.(true, raw?.remoteHost ? `at ${raw.remoteHost}:${raw.remotePort}` : '');
-        });
-        socket.on('error', (e: Error & { code?: unknown }) => {
-          at.why ??= typeof e.code === 'string' ? e.code : e.message || 'an error';
-          ended?.(false, whyOf(at.why));
-        });
-        socket.on('close', () => ended?.(false, whyOf(at.why)));
+        watchTry(tries, report, publicKey, opts, socket);
         return socket;
       };
     },
   });
   return { dht: watched, tries };
+}
+
+/** One try to reach a device through the DHT kept (watchedConnects; a device's swarm tells each as it is made: deviceSwarm.ts). */
+export function watchTry(tries: Try[], report: JoinReport | undefined, publicKey: Buffer, opts: unknown, made: unknown): void {
+  const socket = made as { on(e: string, fn: (...a: never[]) => void): unknown };
+  const at: Try = { key: Buffer.isBuffer(publicKey) ? publicKey.toString('hex').slice(0, 8) : String(publicKey).slice(0, 8), why: null, opened: false };
+  tries.push(at);
+  if (tries.length > MAX_TRIES) tries.splice(0, tries.length - MAX_TRIES);
+  // A join's report (0996): the try, with the relay Hyperswarm gave it to fall back on, if any, and how it ended.
+  const relay = (opts as { relayThrough?: unknown } | undefined)?.relayThrough;
+  const ended = report?.tried('DHT', `${at.key}…${Buffer.isBuffer(relay) ? `, relay ${relay.toString('hex').slice(0, 8)}… at hand` : ''}`);
+  socket.on('open', () => {
+    at.opened = true;
+    const raw = (socket as unknown as { rawStream?: { remoteHost?: string; remotePort?: number } }).rawStream;
+    ended?.(true, raw?.remoteHost ? `at ${raw.remoteHost}:${raw.remotePort}` : '');
+  });
+  socket.on('error', (e: Error & { code?: unknown }) => {
+    at.why ??= typeof e.code === 'string' ? e.code : e.message || 'an error';
+    ended?.(false, whyOf(at.why));
+  });
+  socket.on('close', () => ended?.(false, whyOf(at.why)));
 }
 
 /** A failed try's reason as said: in plain words where known, with HyperDHT's own code. */

@@ -184,15 +184,14 @@ export function rolesFor(i: Info, p: Someone): RoleChoice[] {
 }
 
 /**
- * Whether you may say a person's computer is lost or stolen (blocking its
- * key): it is yours, or you are an admin (the owner, for an admin's: 0068,
- * 0070). Never this computer: another says so of it.
+ * Whether you may remove a person's computer (lost, stolen or retired): it is yours (1041: removed by its own person,
+ * everywhere). Never this computer: another says so of it.
  */
 export function mayBlock(i: Info, p: Someone | undefined, d: Device): boolean {
   // Another copy here (0138): blocking it would block this computer too.
   if (!i.canInvite || i.removed || d.server || d.thisComputer) return false;
-  if (p?.you) return true;
-  return isAdmin(i) && (!p || p.role === 'member' || !!i.people?.assignsAdmins);
+  // Yours alone (1041): someone else's is out as they are taken out of the workspace.
+  return !!p?.you;
 }
 
 /**

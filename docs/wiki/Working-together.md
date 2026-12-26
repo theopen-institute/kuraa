@@ -64,11 +64,12 @@ folder's right-click menu has no New file…, New folder… or Add files…, and
 say so and make nothing.
 
 **Devices are in as their people are** (0072): a computer is in the workspace where its key is
-vouched for by someone the workspace has in it; taking someone out takes their computers out, and
-**Block…**, beside someone else's computer in their view, drops that computer's key for good (an admin;
-[0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). One of your own is removed instead
-([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)): its key revoked, and it
-comes back by signing in again on it. Workspace settings list recent removals; each opens to say who has heard of
+vouched for by someone the workspace has in it; taking someone out takes their computers out. A computer is
+removed by its own person alone, and from all their workspaces at once
+([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md),
+[1041](../decisions/1041-a-persons-key-and-three-acts.md)): its key revoked, and it comes back by signing in again
+on it. No one removes one computer of someone else's, or one computer from one workspace only: an admin takes the
+person out, and invites them back. Workspace settings list recent removals; each opens to say who has heard of
 it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
@@ -218,8 +219,7 @@ In the app, Workspace settings' **People** lists the people, by role (owner, adm
 **Servers** beneath it the servers, each online or not ([0068](../decisions/0068-people-and-their-computers.md),
 [0111](../decisions/0111-people-first.md)); nothing on the list changes anything. Each opens a view of
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
-connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
-an admin, **Block…** beside someone else's (blocking its key, for good), and
+connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), and
 **Remove from workspace…** (they can be invited back). Someone who lost their identity, and its recovery key, makes a
 new one and is recognised as its successor ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Their place as a
 member: on the lost identity's view, an admin sure it is them chooses **Lost their identity key?** › **Invite back in their
@@ -285,7 +285,7 @@ joins into a new folder all the same ([0730](../decisions/0730-join-again-from-p
 back in (blocked, or no one left to invite it) is offered **Claim ownership…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were, and no one in the old one
 is told ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md), [0740](../decisions/0740-lost-identity-tidied.md), [0753](../decisions/0753-recovery-made-simple.md)). From the command line, `pnpm host
-devices` and `people` list them; `remove-device`, `role <person> admin|member`, `remove-person`,
+devices` and `people` list them; `role <person> admin|member`, `remove-person`,
 `name` and `fork` manage them. Paired devices
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.
 
@@ -323,7 +323,12 @@ yours lists it the same; a browser approved before that is named so by the devic
 opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)), unless its key is in the system's key
 store, which is read only for something you do (0578). Renamed in Settings › You, your workspaces show the new name
 once your identity signs it: **Confirm…** beside *Confirm it is you, and your workspaces show* the new name, or the next thing you do
-with your identity. Each of your devices opens a view of its own from its row, as a person does in People: what is
+with your identity. After an update that changes how your devices are sealed to, or after you remove a device, the
+same device may ask once, *Confirm it is you to finish updating your devices*: it names your own key, to which what is
+shared with you is sealed once for all your devices; until you do, the sync light says what waits, and nothing is lost.
+Where a server keeps your identity, each device says *Sign in again to finish updating your devices* instead, with
+**Sign in again with your passkey…**: the server names the key as you sign in, and never holds it
+([1041](../decisions/1041-a-persons-key-and-three-acts.md)). Each of your devices opens a view of its own from its row, as a person does in People: what is
 known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
 signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
@@ -335,7 +340,7 @@ identity, or your recovery key; where a server keeps your identity, **Sign in ag
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). What you wrote
 on it and it had not sent yet is put back too, on every device ([1005](../decisions/1005-unsent-work-put-back-by-a-device-signed-in-again.md)). Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret (its removal there carries it), which it never gets unless you sign
-it in again yourself: it then takes each from your list of workspaces ([1029](../decisions/1029-a-workspaces-new-secret-from-your-list.md)). The
+it in again yourself: each then comes to it as it syncs, sealed to your own key ([1041](../decisions/1041-a-persons-key-and-three-acts.md)). The
 servers it was paired with stay on your list: after a theft, look through **Settings › You › Your servers** for one you do not know. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at

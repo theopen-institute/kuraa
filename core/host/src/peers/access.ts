@@ -37,7 +37,7 @@ export class Access {
   /** Who may do what, worked out again from the records (node.ts, refresh: after the members changed). */
   async update(): Promise<void> {
     const personOf = new Map<string, string>();
-    for (const d of [this.ctx.myKey(), ...(await this.ctx.identity.members()).map((m) => m.key)]) {
+    for (const d of [this.ctx.myKey(), ...(await this.ctx.identity.membersOfRecord()).map((m) => m.key)]) {
       const id = await this.ctx.identity.whoIs(d);
       if (id) personOf.set(d, id);
     }

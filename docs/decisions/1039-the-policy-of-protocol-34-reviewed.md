@@ -198,6 +198,9 @@ None built.
 
 - Whether a beginning of the log needs the owner there to sign it (finding 1), which ends tidying by itself at 5,000
   operations and makes it a thing the owner is asked for.
+  Held by the owner (2026-12-26) for an audit of forking: a workspace taken so is left by forking it, each device
+  holding all of it, so the lesser mend may be enough, a device not following in silence a beginning that changes the
+  owner or that it cannot check. Not tried: whether the stolen device removed first stops it already.
 - Whether whoever is removed, and a key cut, lose what they made beside it (finding 2): it narrows the owner's rule
   of 23 December for those two alone.
 - Whether a device out by an order not placed yet goes on listening (finding 3), and for how long.

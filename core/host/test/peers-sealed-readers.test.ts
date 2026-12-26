@@ -1,5 +1,5 @@
 // Whom a beginning of the log names as reading a sealed space, that a device did not know to read it, is given
-// nothing of the space by that device (1040): on a real host, with its own identity, keyring and access. The beginning
+// nothing of the space by that device (1042): on a real host, with its own identity, keyring and access. The beginning
 // is made by hand, as whoever held the writer's device with a changed app would, and handed to a device that was away.
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import type { RunningHost } from './kuraa-host.js';
 import { lockboxFor } from '../src/peers/spaceKeys.js';
 import { SPACES } from '../src/base/spaceRefs.js';
 
-describe('a reader a beginning named, on a real host (1040)', () => {
+describe('a reader a beginning named, on a real host (1042)', () => {
   it('is sealed no key of the space and shown none of it by a device that was away, until its person agrees', async () => {
     const sealedOnly = { net: { spacesSealedOnly: true, unsealed: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);

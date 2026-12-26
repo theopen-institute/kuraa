@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0073, 1020]
 ---
-# 1040 · Readers a beginning of the log named are given nothing of a sealed space until agreed to here
+# 1042 · Readers a beginning of the log named are given nothing of a sealed space until agreed to here
 
 **Status: decided by the owner (2026-12-26: "This is a big problem. How can we fix it?"; "If your findings check out,
 make the mend"), built.** Found in the review of [1039](1039-the-policy-of-protocol-34-reviewed.md), finding 1: a

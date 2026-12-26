@@ -178,7 +178,7 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      as for a new one.
    - Where a server keeps the identity, the device asking for a removal offers a key with the act, and the server
      names it anew as it signs the removal, keeping the statement alone (`Accounts.act`).
-   - Not built yet: what a device waiting for its person's key says in the app (decision 1's line).
+   - What a device waiting for its person's key says in the app (decision 1's line): built in step 4.
 3. What step 2 makes needless taken away: the hand between your own devices, the secret of before, the settings'
    second copy. *Built in part*: a device in no longer hands another the workspace's secret over their connection
    (the `secret` message, `handSecret`): a person in opens it with their own key, from the removal or from what a

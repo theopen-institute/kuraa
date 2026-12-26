@@ -579,6 +579,23 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(existsSync(back)).toBe(true);
   });
 
+  // The review of 26 December: the hub told only the workspaces as the app went, so your settings' node kept its links
+  // and the device's one swarm awake in the background, and nothing took them up again on return.
+  it('lets go of your settings with the app and takes them up again, the device’s swarm asleep meanwhile (1037)', async () => {
+    const laptop = await own('Laptop');
+    expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
+    await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
+    type Told = { away: { suspended: boolean }; transport: { swarm: { asleep: boolean } | null } };
+    const settings = () => laptop.you()!.host!.host.peers!.node as unknown as Told;
+    await until(() => !!settings().transport.swarm, 20_000, 'your settings on the swarm');
+    await laptop.h.hub.suspend();
+    expect(settings().away.suspended).toBe(true);
+    expect(settings().transport.swarm?.asleep).toBe(true);
+    await laptop.h.hub.resume();
+    expect(settings().away.suspended).toBe(false);
+    expect(settings().transport.swarm?.asleep).toBe(false);
+  });
+
   // The iPhone of 21 December, by the routes the app uses: removed, signed in again, and left by the Kuraa of then with
   // the secret of before: it looked for your settings by that secret, found no one for four days, and needed
   // a way back of its own (1025, gone with 1037's 3d). Under its own key (1037) it reaches them, shows its new key and

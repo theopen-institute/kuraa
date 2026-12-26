@@ -301,7 +301,9 @@ export class HubJoins {
       // Kuraa closing: its note stays for the next start.
       if (this.p.signal.aborted) return;
       // Tried again: turned away for now, a join of it under way, or one that failed beneath (no device reached).
-      const again = e instanceof LinkRefused ? !e.lasting : e instanceof HttpError && (e.status === 409 || (e.status === 400 && e.cause !== undefined));
+      // Not a link for a copy here founded again (FoundedAgainHere): that waits for the person's answer, which no
+      // retry gives, and was tried for ever.
+      const again = e instanceof LinkRefused ? !e.lasting : e instanceof HttpError && !(e instanceof FoundedAgainHere) && (e.status === 409 || (e.status === 400 && e.cause !== undefined));
       // What it waits for, or why it is given up, as the join said it, without the "Could not join." before it.
       const why = (e as Error).message.split('\n')[0]!.replace(/^Could not join[.:]\s*/, '').replace(/^./, (l) => l.toUpperCase());
       if (!again) {

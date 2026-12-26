@@ -277,7 +277,9 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      one function now (`sealedByOwn`, who.ts), where it was written in four places. Where a server keeps the
      identity, a device signed in before says "Sign in again to finish updating your devices." (Settings › You, and
      the sync light), as the server names a key only with your passkey; it waited for "the device that keeps your
-     identity", of which there is none. A server is shown the revocations a device's workspaces hold, each with the
+     identity", of which there is none. (A key the statement is made without is not thereby removed: the
+     revocation says that. The server's own device never had the person's key, so its removal need make none anew;
+     it does all the same, as any removal does.) A server is shown the revocations a device's workspaces hold, each with the
      identity's word (`revoked-seen.json` keeps the proof), at sign-in and with a removal: it was shown only those
      the device's own identity file had, and left every other revoked key in for good. A removal whose revocation
      was kept and whose naming then failed says the device is removed and the key owed, not "your identity key is
@@ -318,7 +320,10 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
   was held in memory for 30 minutes of the one process that recovered). *Decided by the owner (2026-12-26: "do what
   you recommend", "prefer simplicity and coherence"), and built:* the X-Wing half a recovery was made with is kept
   beside the person's keys, as a key of before is (`person-backup-….json`), and each workspace tries it as its
-  records come. No window, and nothing to track; it goes with the device's keys when they do.
+  records come. No window, and nothing to track; it goes with the device's keys when they do (deleteKeys). It opens
+  only keys of before that recovery: a recovery rotates to a new recovery key and names that one's backup key
+  (person.ts, recoverPerson: `rotate(…, backupOf(nextRecovery))`), and a person's key is sealed to the half named
+  now (keyRecords.ts, passPersonKey: `backupXwingOf`), so nothing made after the recovery is sealed to the half kept.
 - **A device dropped from one workspace before this version** (Block…, which is gone: decision 5) and never removed
   by its person. *Decided by the owner (same day, same words):* the rule stays the one rule, a person's devices are
   those their identity says, in every workspace of theirs. An old drop stops that device writing there, as it did;

@@ -235,6 +235,10 @@ class DeviceSwarm {
    * neither (a join or a copy under way, taken as the app was going) keeps the swarm neither awake nor asleep: before,
    * every seat had to let go, and one the hub does not tell kept a phone's swarm awake in the background, its DHT node
    * never bound again on return.
+   *
+   * A node's suspend means "the app is going", never "this workspace is": only the hub suspends nodes, all of them
+   * together (Hub.suspend, and the notes host's one). Anything that came to suspend one workspace's node alone would
+   * put every workspace's connections to sleep by this rule; it must not vote here.
    */
   private wantsAsleep(): boolean {
     return this.away.size > 0 && this.back.size === 0;

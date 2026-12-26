@@ -45,7 +45,9 @@ export interface PersonKeyStatement {
   n: number;
   /**
    * The signing keys of theirs revoked that this key is made without (sorted; none where it leaves none out): never
-   * sealed to one of them, and it names no key where a workspace knows another of theirs revoked (who.ts).
+   * sealed to one of them, and it names no key where a workspace knows another of theirs revoked (who.ts). And a key
+   * still theirs that runs on a server (the server keeping the identity lists its own device): sealed to by its own
+   * key, never this one (who.ts, sealedByOwn). A key listed is not thereby removed: its revocation says that.
    */
   without?: string[];
   proof: string;

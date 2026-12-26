@@ -167,7 +167,9 @@ export const xwingStatementText = (key: string, person: string, xwing: string, n
  * `without`: the signing keys of theirs revoked, which this key is made without (sorted; none, no field): it is never
  * sealed to one of them, whatever a workspace's records say yet, and a statement that leaves out a key a workspace
  * knows revoked for the person names no key there (the reviews of 1039: the order records came in let a device removed
- * be sealed the key made anew, or what was sealed after its removal).
+ * be sealed the key made anew, or what was sealed after its removal). And a key still theirs that runs on a server (a
+ * server keeping the identity lists its own device for them): never sealed their own key, and sealed to by its own
+ * (who.ts, sealedByOwn). So a key listed is not thereby a device removed: the revocation says that.
  */
 export const personKeyText = (person: string, xwing: string, n: number, without: readonly string[] = []) =>
   signedText('kuraa-person-key', person, xwing, String(n), ...(without.length ? [without.join(',')] : []));

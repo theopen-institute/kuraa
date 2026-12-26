@@ -125,7 +125,9 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
 3. What step 2 makes needless taken away: the hand between your own devices, the secret of before, the settings'
    second copy. Not built.
 4. The three acts on the journal; a workspace reads a person's devices from the statement alone; what a device says
-   in each workspace, and a device's removal from one workspace, taken away; the folder reads the device's key. Not built.
+   in each workspace, and a device's removal from one workspace, taken away; the folder reads the device's key. And
+   a device says whether it holds a workspace only to who may ask (1037's step 6): a device the statement names, or
+   one showing a link. Not built.
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
    Not done.
 

@@ -182,7 +182,13 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    was given for. A stranger is sent nothing whether the device holds the workspace or not, so there is no answer
    whose timing could tell the two apart. A link is checked against the revocations the answering device has: one
    behind on them answers a link revoked since, which gives away only that it holds the workspace, to someone who
-   was given a link to it; being let in is checked apart, as it was. Not built.
+   was given a link to it; being let in is checked apart, as it was. A key the records have as out is answered until it has been told so,
+   once, as now. **Not built, and to be built with [1039](1039-a-persons-key-and-three-acts.md)'s step 4**, not
+   before it: today a device is unknown by its key as it asks in more ways than by a link (a device of yours signing
+   in, one copying a workspace from another of yours, one coming back by its proof, one carried to a new key), each
+   shown by a proof of its own in the hello that follows, and the ask would have to carry and check every one of
+   them. With 1039 a person's devices are named by the statement, which is in the records before a device connects:
+   then the only device unknown by its key is one joining by a link, and the rule is the few lines it reads as.
 
 **A break in the protocol (35)**: devices of before are under keys of the week, and name their channels without a
 workspace's tag. Every device and server updates together; the files and their history are not touched.

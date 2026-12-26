@@ -21,6 +21,7 @@ import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { ShownTab } from './TabStrip.vue';
+import type { WrittenAhead } from './writingAhead.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import FeaturePanel from './FeaturePanel.vue';
@@ -106,6 +107,8 @@ export interface PaneGroupApp {
   pickTab: (group: string) => void;
   /** The other pane shown, in this one's place (0343). */
   bodyRef: (group: string) => (el: unknown) => void;
+  /** What is written in a pane's document before its editor is there (writingAhead.ts), or null. */
+  aheadIn: (group: string) => WrittenAhead | null;
   closePane: (group: string) => void;
   goTab: (dir: -1 | 1, group?: string) => void;
   folderScrolled: (group: string, e: Event) => void;
@@ -167,6 +170,11 @@ const noDocument = () => null;
 const openSync = () => props.app.openSync;
 /** Its document's view is open and ready: what goes over it is drawn then. */
 const viewReady = computed(() => !!props.app.documentView(props.v.id));
+
+/** What is written in its document before it is there (1036): its field has the focus as it comes. */
+const ahead = computed(() => props.app.aheadIn(props.v.id));
+/** As it is in the page: a ref's function is called before that, when it cannot have the focus yet. */
+const vTakeFocus = { mounted: (el: HTMLElement) => el.focus({ preventScroll: true }) };
 
 /** Its document's menu at its top right (⋯, or the monogram in its place): a document shown, its tabs not in the row. */
 const docMenuHere = computed(() => !props.v.pane.viewing && !props.inRow);
@@ -275,6 +283,14 @@ onBeforeUnmount(() => gripDown?.());
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
       </nav>
+      <!-- A document still being made (1016): its title, where the document will be, and its text, typed from the start
+           (1036); there until its editor has it, over it as it opens. -->
+      <div v-if="ahead" :key="ahead.id" class="pane-making" :class="{ 'bar-to-come': app.formatBar }" role="group" :aria-label="S.panes.making(ahead.title)" data-testid="pane-making">
+        <div class="pane-making-page">
+          <h1 class="pane-making-title">{{ ahead.title }}</h1>
+          <textarea v-take-focus v-model="ahead.words" class="pane-making-text" rows="1" :aria-label="ahead.title" data-testid="pane-making-text" @compositionstart="ahead.composing = true" @compositionend="ahead.composing = false" />
+        </div>
+      </div>
       <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
       <div v-if="v.tab?.kind === 'folder' && app.ready && v.folderMount" class="folder-view-pane" @scroll.capture="(e) => app.folderScrolled(v.id, e)">
         <FeatureMount :key="v.tab.id + '|' + v.tab.view + '|' + v.tab.folder + '|' + (v.tab.paths?.join('\n') ?? '')" class="folder-view" testid="folder-view" :mount="v.folderMount" />
@@ -282,10 +298,6 @@ onBeforeUnmount(() => gripDown?.());
       <!-- A page of a component's own (0179: an item of a reference library, whole). -->
       <div v-else-if="v.tab?.kind === 'page' && app.ready && v.pageMount" class="folder-view-pane" @scroll.capture="(e) => app.folderScrolled(v.id, e)">
         <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
-      </div>
-      <!-- A document still being made (1016): its title, where the document will be. -->
-      <div v-else-if="v.tab?.kind === 'making'" class="pane-making" :class="{ 'bar-to-come': app.formatBar }" role="status" :aria-label="S.panes.making(v.tab.title)" data-testid="pane-making">
-        <div class="pane-making-page"><h1 class="pane-making-title">{{ v.tab.title }}</h1></div>
       </div>
       <!-- Nothing open as the workspace opens, its files not come yet (0911: for a while on a slow line): said, not left blank. -->
       <div v-else-if="!v.tab && app.ready && !app.workspace && !app.editingSettings" class="pane-opening" role="status" data-testid="pane-opening">{{ S.panes.opening }}</div>

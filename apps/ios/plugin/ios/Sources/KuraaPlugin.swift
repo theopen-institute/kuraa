@@ -133,13 +133,23 @@ class KuraaPlugin: Plugin {
     }
   }
 
-  /** What the host says, shown: its page (each start of the host a new address and code), or why there is none. */
+  /** What the host says, shown: its page, or why there is none. */
   private func heard(_ said: KuraaHost.Said) {
     guard let view else { return }
     switch said {
     case .served(let page, let renderPage):
+      // A host started again (iOS takes its socket while the app is away) takes the page it finds (1036: its access code
+      // is the app's, the same at each start): looked at, told to make its connections anew, and loaded only where it is
+      // gone. Loaded each time, it went from under its person a moment after they were back. Not another person's page
+      // (0479), at a port of its own that the new host may not have given their hub.
+      let stays = self.page != nil && view.url?.host == page.host && view.url?.port == page.port
       self.page = page
-      view.load(URLRequest(url: page))
+      if stays {
+        appLog.info("the host was started again: the page stays")
+        lookAtPage(away: Self.anewS)
+      } else {
+        view.load(URLRequest(url: page))
+      }
       showRenderPageLater(renderPage, beside: view)
       #if DEBUG
       tryScript(in: view)
@@ -174,6 +184,8 @@ class KuraaPlugin: Plugin {
     lookAtLoadedPage()
   }
 
+  /** What the page is told it was away for, its host another one: long, so none of its connections is believed (1036). */
+  private static let anewS: TimeInterval = 3600
   /** How long the app was away, as the host last said on coming back. */
   private var awayS: TimeInterval = 0
   /** How many times the page was looked at on coming back: a look that waits is given up at the next. */

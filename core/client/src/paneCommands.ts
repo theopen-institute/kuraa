@@ -33,6 +33,8 @@ export interface PaneCommandsContext {
   openWindow: (target: L.TabTarget) => boolean;
   /** A document just made here (newFiles.ts): this person's to write in at once, the cursor in its text. */
   created: (path: string) => void;
+  /** A document opened as it is made, written in before it is there (writingAhead.ts, 1036). */
+  ahead: { begin(id: string, title: string): void; made(id: string, path: string): void; failed(id: string): boolean };
   /** The main area's size now, in CSS pixels (0489: what room each pane would have); null before it is drawn. */
   area: () => { w: number; h: number } | null;
   /** The focus put in a pane gone to by its key (0993): its document, where it shows one; else out of the pane left. */
@@ -93,7 +95,8 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
 
   /**
    * A document still being made, opened at once (1016): its title where it will be, then the document there, the cursor in
-   * its text (`created`). Failed, its tab goes back or closes; closed meanwhile, or another workspace opened, nothing more.
+   * its text (`created`), which can be typed from the start (1036). Failed, its tab goes back or closes, unless words
+   * were typed in it; closed meanwhile, or another workspace opened, nothing more.
    */
   function openWhenMade(title: string, made: Promise<string>, o: { in?: OpenIn } = {}) {
     const here = state.scope.value;
@@ -109,13 +112,15 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     }
     const making = L.newId('m');
     openTarget({ kind: 'making', making, title }, o);
+    ctx.ahead.begin(making, title);
     void ready().then((path) => {
+      ctx.ahead.made(making, path);
       const at = here.isOpen() ? L.makingAt(layout.value, making) : null;
       if (!at) return;
       ctx.created(path);
       layout.value = L.retarget(layout.value, at.group, at.tab, { kind: 'file', path });
     }, () => {
-      if (here.isOpen()) layout.value = L.closeWhere(layout.value, (t) => t.kind === 'making' && t.making === making);
+      if (!ctx.ahead.failed(making) && here.isOpen()) layout.value = L.closeWhere(layout.value, (t) => t.kind === 'making' && t.making === making);
     });
   }
 

@@ -9,15 +9,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 347 not decided and 513 left for later, in 403 records.
+342 not decided and 509 left for later, in 404 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 152
+- [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
 - [Identity, keys and permissions](#identity-keys-and-permissions): 124
+- [Sync, history and backups](#sync-history-and-backups): 120
+- [Identity, keys and permissions](#identity-keys-and-permissions): 127
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -1278,6 +1281,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A set's file merged by its keys, as `features.json` is, so that no marks are made: two changes of one setting would then take one of them, and two of different settings both.
 
+### [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) The iPhone's page kept as its host starts again, and a new document written in at once
+
+*Later* ([Later](1036-the-iphones-page-kept-as-its-host-starts-again.md#later)):
+
+- Tried on an iPhone: left and come back to, with a document open and something half typed; and a document made from a set, the keyboard staying up.
+- A set's documents read again only where they changed: the host reads each of them for every answer, one to two seconds for four hundred on a phone, and up to ten as the app starts.
+- A set's last rows kept from one start of the app to the next.
+- What makes typing slow on an older iPhone: its log is needed.
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -2337,6 +2349,22 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A policy that needs no single confirming device (1021: the primary device, which alone settles the order of changes).
 - Any device of yours asking the holder to sign (the narrow form of "any device may add a device"): the holder's signing asked for over the link from any device of yours, with you present (0578), and no second signer.
+### [1039](1039-the-policy-of-protocol-34-reviewed.md) The policy of protocol 34 reviewed: three faults shown, and what the gate loses
+
+*Not decided* ([Not decided](1039-the-policy-of-protocol-34-reviewed.md#not-decided)):
+
+- Whether a beginning of the log needs the owner there to sign it (finding 1), which ends tidying by itself at 5,000 operations and makes it a thing the owner is asked for.
+- Whether whoever is removed, and a key cut, lose what they made beside it (finding 2): it narrows the owner's rule of 23 December for those two alone.
+- Whether a device out by an order not placed yet goes on listening (finding 3), and for how long.
+- Whether "the owner reads everything" binds a space's maker, or its words change.
+- Whether, with finding 2's rule, the writer is still wanted.
+
+*Later* ([Later](1039-the-policy-of-protocol-34-reviewed.md#later)):
+
+- The admit carried in the join.
+- A drop of a key no one has claimed refused.
+- The taken-out mark and `effect`'s second checks removed.
+- The wiki saying that work is judged by the policy as it stands when it comes.
 
 ## Hosts, hubs and servers
 
@@ -2953,11 +2981,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each edge.
 - The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).
 
-### [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md) The drawer swiped out from anywhere on the page
+### [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) The sidebar beneath the page on a phone
 
-*Not decided* ([Not decided](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md#not-decided)):
+*Later* ([Later](1037-the-sidebar-beneath-the-page-on-a-phone.md#later)):
 
-- The sidebar opening behind the page, the page slid aside: left until the lag a tester has on an older iPhone is understood, as it moves the whole page.
+- Tried on an iPhone, the older one too.
 
 ## How Kuraa is made
 

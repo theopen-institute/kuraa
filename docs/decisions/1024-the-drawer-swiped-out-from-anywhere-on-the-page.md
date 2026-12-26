@@ -5,6 +5,10 @@ changes: [0342]
 ---
 # 1024 · The drawer swiped out from anywhere on the page
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-25), built.** On a phone the drawer was drawn out only by a finger landing within
 24 px of the left edge (0342), hard to hit by a thumb. A tester asked twice for the sidebar as other apps have it, opening
 behind the page; what those apps also have is that the page can be swiped from anywhere, which is the part taken now.
@@ -26,4 +30,4 @@ Not over a book, whose chapter's frame keeps its touches (0342), nor in a dialog
 ## Not decided
 
 - The sidebar opening behind the page, the page slid aside: left until the lag a tester has on an older iPhone is
-  understood, as it moves the whole page.
+  understood, as it moves the whole page. *Done in [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md).*

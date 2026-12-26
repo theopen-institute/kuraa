@@ -65,6 +65,7 @@ describe('the pane last closed', () => {
       room: () => ({ phone: false, onePane: false, windows: false }),
       openWindow: () => false,
       created: () => undefined,
+      ahead: { begin: () => undefined, made: () => undefined, failed: () => false },
       narrow: () => false,
       area: () => null,
       focusPane: () => undefined,

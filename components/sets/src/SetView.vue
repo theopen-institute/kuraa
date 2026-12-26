@@ -25,7 +25,7 @@ import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
 import { tableWidth } from './fit.js';
 import { ADD_ITEM, PICTURE_TYPES, SAVE_SET, SET } from './routes.js';
-import { setKnown, takeJustMade, unmade } from './store.js';
+import { lastShown, setKnown, takeJustMade, unmade } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; tab: FolderTabFrame }>();
@@ -72,7 +72,7 @@ const failed = ref<string | null>(null);
  * it, so a list of many documents is not read again for each, each slowing the next. Its answers are taken below
  * (`took`), once what they are laid over is there.
  */
-const asked = useForHost(['sets', 'set', folder], () => ctx.route(SET, { query: { folder } }));
+const asked = useForHost(['sets', 'set', folder], () => ctx.route(SET, { query: { folder } }), { placeholder: () => lastShown.get(folder) });
 const load = asked.load;
 const stopMessage = ctx.onMessage(() => void load());
 onBeforeUnmount(() => {
@@ -563,6 +563,10 @@ const made = new Map<string, SetItem>();
 function took() {
   const r = asked.value.value;
   if (!r) return;
+  // Kept for the next opening of it (1036), which shows it until the host has answered; one not a set is not.
+  const answered = !asked.placeholder.value;
+  if (answered && r.set) lastShown.set(folder, r);
+  else if (answered) lastShown.delete(folder);
   // While the set's own changes are on their way, what is shown is what was asked for.
   if (!saving) set.value = r.set;
   // Those added here and not yet in an answer (one asked before each was made) kept, so none goes and comes back.
@@ -570,8 +574,8 @@ function took() {
   items.value = withWriting(made.size ? [...r.items, ...made.values()] : r.items);
   // A set just made here, with no columns yet: its columns, to choose them. Only then: one left without columns
   // opens as its list, the columns behind their button.
-  if (first && takeJustMade(folder) && r.set && !r.set.properties.length) void nextTick(() => dropDown('columns'));
-  first = false;
+  if (answered && first && takeJustMade(folder) && r.set && !r.set.properties.length) void nextTick(() => dropDown('columns'));
+  if (answered) first = false;
   failed.value = null;
 }
 watch(asked.answeredAt, took, { immediate: true });

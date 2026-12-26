@@ -62,6 +62,7 @@ import semver from 'semver';
 import { PIN_HOW, sha256, unpinned } from '../../core/git-native/build/pins.mjs';
 import { refusal as libgit2Refusal, said as libgit2Said, standing as libgit2Standing } from '../../core/git-native/build/libgit2-security.mjs';
 import { kitVersions, rangesNotTaking, withVersion } from './kit-versions.mjs';
+import { sayNotes } from './notes-changed.mjs';
 import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
 import { dueAt } from './transitions.mjs';
 
@@ -538,6 +539,14 @@ if (after.length) {
 // --notes: a file of notes written already, released with as it is; nothing drafted, and the file left where it is.
 const notesFile = notesGiven ? resolve(notesGiven) : draftNotesFile;
 const again = `pnpm release ${args.join(' ')}`;
+/** Whether Kuraa Notes goes out too (1038), or what it shares with Kuraa changed without it; said, never in the way. */
+const sayNotesApp = (notes) => {
+  try {
+    for (const l of sayNotes({ git, commit, notes })) console.log(l);
+  } catch (e) {
+    console.log(`release: could not tell what changed for Kuraa Notes (${String(e.message ?? e).split('\n')[0]})`);
+  }
+};
 // The commit they were drafted for, beside them: a later run may release a newer one, that more passed CI on.
 const draftedFor = notesFile.replace(/\.md$/, '.commit');
 if (notesGiven && !existsSync(notesFile)) fail(`--notes ${notesGiven}: there is no such file`);
@@ -551,6 +560,7 @@ if (!existsSync(notesFile)) {
   mkdirSync(join(notesFile, '..'), { recursive: true });
   writeFileSync(notesFile, draft);
   writeFileSync(draftedFor, `${commit}\n`);
+  sayNotesApp(draft);
   // Code kept for a transition that may go once this is out (0754): said, for a branch of its own after the release.
   const goes = dueAt(version);
   console.log(
@@ -579,6 +589,8 @@ if (drafted !== commit) {
     ].join('\n'),
   );
 }
+
+sayNotesApp(notes);
 
 // The kits' versions (0403, step 7): from their tables of points, since the last release. A major waits for the
 // repository's peer ranges of the kit to take it (set on the candidate, with the kit's version, by hand).

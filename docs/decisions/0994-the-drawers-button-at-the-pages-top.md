@@ -5,6 +5,10 @@ changes: [0294, 0315, 0342, 0349]
 ---
 # 0994 · The drawer's button at the page's top, and a grip at the edge
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md).
+<!-- /made -->
+
 Changes [0294](0294-the-page-at-a-phones-width.md)'s button at the window's lower left that opens the drawer,
 [0315](0315-a-formatting-bar-on-touch-screens.md)'s and [0349](0349-what-a-sweep-at-a-phones-width-found.md)'s
 putting it away while the formatting bar or a sheet is there, and adds a sign to

@@ -180,7 +180,7 @@ export class HubPerson {
     },
     comeBack: () => this.comeBack(),
     // In every workspace here (0806, step 0): your settings' store seals with your settings key, not by spaces.
-    spacesReopened: async (backups) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.spaceKeys.recover(backups).catch((e: Error) => {
+    spacesReopened: async (backups) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.reopenWith(backups).catch((e: Error) => {
       this.p.log(`your sealed spaces: ${e.message}`);
       return 0;
     })) ?? 0))).reduce((a, b) => a + b, 0),
@@ -582,7 +582,7 @@ export class HubPerson {
 
   /**
    * Your backup key's halves held after a recovery here (0806, step 3), for HELD_MS: your sealed spaces opened with them
-   * again every REOPEN_MS, as your workspaces arrive (SpaceKeyring.recover seals nothing twice); and, where your store
+   * again every REOPEN_MS, as your workspaces arrive (PeerNode.reopenWith keeps a key once); and, where your store
    * was found, its settings key taken with the X-Wing half (SettingsKeys.recoveredWith). Then let go of.
    */
   private holdBackups(pairs: BackupKeys[], store: boolean): void {
@@ -593,7 +593,7 @@ export class HubPerson {
       if (!this.held) return;
       if (Date.now() > this.held.until) return this.letGoOfBackups();
       const n = await this.personScope.spacesReopened(this.held.pairs).catch(() => 0);
-      if (n) this.p.log(`your sealed spaces: ${n} open here with your backup key`);
+      if (n) this.p.log(`what is sealed for you: opened with your backup key in ${n} workspace(s) here`);
     };
     const timer = setInterval(() => void reopen(), REOPEN_MS);
     timer.unref?.();

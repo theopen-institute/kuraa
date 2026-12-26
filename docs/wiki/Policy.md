@@ -74,8 +74,8 @@ Who may make which is the table in [Policy in full](Policy-in-full.md#operations
 workspace keeps about itself: people's identities and their key changes (`key-event`,
 [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing key is whose (`vouch`, `revoke-key`,
 `signs`), invite links (`link`, `revoke-link`), the checkpoints of the order (`checkpoint`), and how much of the policy
-a device holds (`ack`). The workspace's secret travels inside the operation or record that takes someone out, sealed to
-each device still in ([0916](../decisions/0916-the-removal-carries-the-secret.md)). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
+a device holds (`ack`). The workspace's secret travels inside the operation or record that takes someone out, sealed once
+for each person still in, to their own key ([0916](../decisions/0916-the-removal-carries-the-secret.md), [1039](../decisions/1039-a-persons-key-and-three-acts.md); `person-key`, `person-key-for` and `secret-for` are that key named, passed to their devices, and the secret sealed to a key named later). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
 `remove`, `base`) are no longer read ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
 device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
@@ -90,7 +90,7 @@ reaches every device through any other ([records.ts](../../core/host/src/peers/r
    operation, an identity's event, a vouch) is taken from whoever passed it on: no device can forge one.
    An invite link is taken only from a device already in. From a stranger, only the records
    that show it is in. The removal that takes a device out carries the workspace's new secret sealed to every
-   device but it, so it cannot find the others again, nor read what they write. One message carries only so many records, and a
+   person still in (to their own key, which the device taken out is not given again), so it cannot find the others again, nor read what they write. One message carries only so many records, and a
    device asking again and again is answered in batches: no member can make the others do unbounded work.
 4. **Taken, then acted on.** Once the members change, the device connects to those now in, tells and lets go
    of those now out, and says its new hash to the rest. A device that learns it is itself out first tells the

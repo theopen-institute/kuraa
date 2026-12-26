@@ -178,7 +178,8 @@ describe('a server device (0170)', () => {
     // Its own box key named (its hub's, from the person file it keeps): the workspace's key is sealed to it.
     const { boxKeys, keepXwingNamed, nameXwing, personFile, xwingKeys, xwingWord } = await import('@kuraa-writer/host');
     const box = (await boxKeys(personFile())).publicKey.toString('hex');
-    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box });
+    // Said to run on a server, as one a server makes is (serverDevice.ts): sealed to by its own keys, never Cy's own (1039).
+    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box, keyName: 'Server', server: crypto.keyPair().publicKey.toString('hex') });
     // And its X-Wing key, named by Cy's identity, as a server device's is as it is made (0779): what is sealed to it (0871).
     const xwing = (await xwingKeys(personFile())).publicKey.toString('hex');
     await keepXwingNamed(nameXwing(cy, cySigning.publicKey.toString('hex'), xwing, xwingWord(cySigning, xwing)), personFile());
@@ -207,7 +208,7 @@ describe('a server device (0170)', () => {
     writeFileSync(join(cyW.path, 'notes.md'), '# Notes\n\nThe heron came back at dusk.\n');
     const serverDeviceHost = (cyServerDevice.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.get(cyW.id)!;
     await serverDeviceHost.host.serial((turn) => serverDeviceHost.host.commitPaths(turn, ['notes.md'], 'Heron'));
-    await until(() => readFileSync(join(a.host.dir, 'notes.md'), 'utf8').includes('heron'), 30_000, 'Cy’s change from her server device on Ada’s computer');
+    await until(() => (existsSync(join(a.host.dir, 'notes.md')) ? readFileSync(join(a.host.dir, 'notes.md'), 'utf8') : '').includes('heron'), 30_000, 'Cy’s change from her server device on Ada’s computer');
     expect(git(w.path, 'for-each-ref', 'refs/heads/')).toBe('');
     expect(existsSync(join(w.path, 'notes.md'))).toBe(false);
     void c;

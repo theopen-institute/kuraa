@@ -16,7 +16,7 @@
 //   (records.ts). The config above is what the records this device took say, applied.
 import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
-import type { PersonKeyStatement } from './personKey.js';
+import { personKeysHere, type PersonKeyStatement } from './personKey.js';
 import { hashing } from '../base/crypto.js';
 import { mkdir, rm } from 'node:fs/promises';
 import { isThereAsync, readIfThere } from '../base/files.js';
@@ -113,6 +113,7 @@ const goesOnFrom = (r: MemberRecord): string | undefined => {
 export interface Sealing {
   boxes: string[];
   xwings: string[];
+  /** What is sealed for the person is sealed to (1039): their own key, where their identity named one; and each server's device of theirs, by its own key. */
   seals: string[];
   backup: string | null;
   /** The backup key's X-Wing half, where the backup key named it (0806: backupXwing.ts); what is sealed for the backup goes to it then. */
@@ -207,6 +208,9 @@ export class Identity {
       devices: (list) => this.devices(list),
       orderOf: (records, workspace, pin) => this.orderOf(records, workspace, pin),
       xwing: () => xwingKeys(this.person),
+      deviceKey: () => this.deviceKey(),
+      personKeys: async () => (this.person ? personKeysHere(this.person) : []),
+      decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       log: (m) => this.log?.(m),
     });
     this.remoteSet = new Remotes({
@@ -476,6 +480,12 @@ export class Identity {
   /** The secret the removal of `outgoing` devices carries (0916: workspaceSecret.ts); null where none goes out. */
   sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null> {
     return this.secret.sealed(outgoing);
+  }
+
+  /** The secret that counts opened here where it can be now, and sealed to each person's key named since its removal was made (1039, 2a: workspaceSecret.ts). */
+  async passSecret(): Promise<number> {
+    await this.secret.applySecret();
+    return this.secret.pass();
   }
 
   /** A secret a device in handed this one (0916): taken where it is the counted removal's. Whether it was. */
@@ -752,12 +762,11 @@ export class Identity {
       if (box) boxOfKey.set(key, box);
       if (box && !e.boxes.includes(box)) e.boxes.push(box);
       if (xwing && !e.xwings.includes(xwing)) e.xwings.push(xwing);
-      // Sealed to its X-Wing key alone (0871): a device that names none is sealed nothing.
-      const seal = xwing;
-      if (seal) {
-        if (!e.seals.includes(seal)) e.seals.push(seal);
-        sealOfKey.set(key, seal);
-      }
+      if (xwing) sealOfKey.set(key, xwing);
+      // Sealed to the person's own key (1039), once for all their devices; a server's device of theirs by its own key
+      // (decision 3). A person whose identity has named no key yet is sealed nothing, until it has (2a).
+      const seal = w.keyNames.get(key)?.server ? xwing : w.personKeys.get(p.key)?.xwing;
+      if (seal && !e.seals.includes(seal)) e.seals.push(seal);
       people.set(p.key, e);
     }
     // Whose each key once a person's and theirs no longer was (who.ts, cut: revoked, or left behind in a recovery), for
@@ -1851,7 +1860,7 @@ export class Identity {
     if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
     // A removal, which carries the secret (0916), a checkpoint, which orders them, or who is out, and so whose counts (0136);
     // `secretLater`: once for all the records being taken.
-    if (!o.secretLater && (r.kind === 'checkpoint' || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();
+    if (!o.secretLater && (r.kind === 'checkpoint' || r.kind === 'secret-for' || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
 

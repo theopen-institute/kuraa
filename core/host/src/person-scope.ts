@@ -43,7 +43,7 @@ export interface PersonScope {
   settingsKeyAnew(except: string[]): Promise<void>;
   /** Every workspace's syncing started again, as this device now signs (0433: signed in again, Host.comeBack). */
   comeBack(): Promise<void>;
-  /** Each workspace's sealed spaces opened with your backup key after a recovery (0806: SpaceKeyring.recover): how many. */
+  /** What is sealed for you opened with your backup key after a recovery (0806, 1039: PeerNode.reopenWith): in how many workspaces. */
   spacesReopened(backups: BoxPair[]): Promise<number>;
   /** Your settings' workspace as a device of it here knows it (0205), for a device signing in to be given; null where none is kept. */
   youSource(): Promise<unknown>;
@@ -99,7 +99,7 @@ interface OneHost {
         identityEvents(id: string): Promise<KeyEvent[]>;
         vouchesOf(id: string): Promise<{ key: string; by: string; at: number }[]>;
       };
-      readonly spaceKeys: { recover(backups: BoxPair[]): Promise<number> };
+      reopenWith(backups: BoxPair[]): Promise<number>;
     };
     keysOf(person: string): Promise<KeysKnown>;
     mayComeBack(): Promise<boolean>;
@@ -124,7 +124,7 @@ export function hostScope(host: OneHost): PersonScope {
     lostKey: async (r) => void (await host.peers?.lostHere(r)),
     settingsKeyAnew: async () => undefined,
     comeBack: () => host.comeBack(),
-    spacesReopened: async (backups) => (host.peers ? host.peers.node.spaceKeys.recover(backups) : 0),
+    spacesReopened: async (backups) => (host.peers ? host.peers.node.reopenWith(backups) : 0),
     youSource: async () => null,
     youJoin: async () => undefined,
     youHanded: async () => undefined,

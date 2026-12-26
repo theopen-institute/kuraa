@@ -1215,6 +1215,17 @@ export class PeerNode {
     return this.gossiping.membersChanged(except);
   }
 
+  /**
+   * After a recovery with the backup key in hand (`backups`: 0806, 1039): the key this person had opened with it and kept
+   * as one of before, so what was sealed for them (the workspace's secret, its sealed spaces' keys) opens here. Whether
+   * it opened, as 1 or 0.
+   */
+  async reopenWith(backups: SigningKey[]): Promise<number> {
+    if (!(await this.membership.self.recoverPersonKey(backups))) return 0;
+    this.passKeyOn();
+    return 1;
+  }
+
   /** The person's own key taken or passed on (passPersonKey), not waited for; what it made told to the devices connected. */
   private passKeyOn(): void {
     if (this.closing) return;
@@ -1241,6 +1252,10 @@ export class PeerNode {
         do {
           this.passKeyAgain = false;
           passed = (await this.membership.self.passPersonKey()) || passed;
+          // What is sealed to that key opens from now on, and what others' keys named since are sealed (2a).
+          passed = (await this.identity.passSecret()) > 0 || passed;
+          void this.spaceKeys.sealToNamed().catch((e: Error) => this.logUnlessClosing(e));
+          if (this.membership.self.keyTaken()) this.history.keysChanged();
         } while (this.passKeyAgain && !this.closing);
       } catch (e) {
         this.o.log(`peers: your own key not passed on: ${(e as Error).message}`);

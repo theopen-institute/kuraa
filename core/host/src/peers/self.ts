@@ -11,7 +11,7 @@ import { boxKeys, xwingFile, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord, type XwingStatement } from './xwingNamed.js';
 import { backupXwingHere, keepBackupXwing, type BackupXwing } from './backupXwing.js';
 import { backupNamed } from './backupKey.js';
-import { keepPersonKeyNamed, ownPersonKeyNamed, personKeyHere, personKeyLater, personKeyNamedHere, personKeyPlace, sealPersonKey, takePersonKey, type PersonKeyStatement } from './personKey.js';
+import { keepPersonKeyNamed, ownPersonKeyNamed, personKeyHere, personKeyLater, personKeyNamedHere, personKeyPlace, recoverPersonKey, sealPersonKey, takePersonKey, type PersonKeyStatement } from './personKey.js';
 import { resolve } from './kel.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
@@ -22,6 +22,7 @@ import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
 import type { TipsApart } from './tips.js';
 import { signHex, type SigningKey } from '../signer.js';
+import { XWING_PUBLIC } from '../signerCore.js';
 
 /** A move of the identity from the key this device holds, which it never made (0702, M6): not followed. */
 const MOVED_WITHOUT = 'peers: your identity was moved from this device’s key by a move this device never made: its key kept here, the move not followed; stop it, or recover your identity (Settings › You)';
@@ -149,6 +150,14 @@ export class Self {
 
   /** The records the person's key was last passed on for (passPersonKey): nothing to do again until they change. */
   private passedFor: unknown = null;
+  private taken = false;
+
+  /** Whether the person's key was taken here since this was last asked: what is sealed to it opens now. */
+  keyTaken(): boolean {
+    const taken = this.taken;
+    this.taken = false;
+    return taken;
+  }
 
   /**
    * This person's own sealing key passed on in this workspace (1039): taken here, where this device has it not and the
@@ -176,6 +185,7 @@ export class Self {
       // The statement with it, where none is kept yet: what this device says of the key from now on.
       if (!(await personKeyNamedHere(person.id, file))) await keepPersonKeyNamed(named, file);
       this.ctx.log('peers: your own key, which opens what is sealed for you, taken from another device of yours (1039)');
+      this.taken = true;
       here = await personKeyHere(file);
       if (!here) return false;
     }
@@ -184,6 +194,22 @@ export class Self {
     if (sealed) this.ctx.log(`peers: your own key sealed to ${sealed} more of your devices here (1039)`);
     else this.passedFor = records;
     return sealed > 0;
+  }
+
+  /**
+   * After a recovery with no device left (1039): the key this person had, opened with their backup key's X-Wing half
+   * (`backups`) from what this workspace has sealed to it, and kept as one of before. Whether any opened.
+   */
+  async recoverPersonKey(backups: SigningKey[]): Promise<boolean> {
+    const person = await this.person();
+    if (!person) return false;
+    let any = false;
+    for (const r of await this.ctx.identity.records()) {
+      if (r.kind !== 'person-key-for' || r.person !== person.id || r.subject !== person.id) continue;
+      for (const b of backups) any = (b.publicKey.length === XWING_PUBLIC && (await recoverPersonKey(r.sealed!, r.of!, b, this.file()))) || any;
+    }
+    if (any) this.taken = true;
+    return any;
   }
 
   /** This computer's person's key as last read (from its file, unless given). */

@@ -16,10 +16,11 @@
 //
 // The host reads the secret half (to seal it to the next device), as it reads your settings' key: a fault in the host
 // could read it, as it can read every workspace open here.
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { personKeyText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../base/crypto.js';
+import { absent } from '../base/files.js';
 import { writePrivate, type SecretPair } from '../base/keys.js';
 import { openSealedTo, sealToKey, xwingFromSecret } from '../boxKey.js';
 import { forgetKeyFile, readPair, writePair, type StoredPair } from '../storedKeys.js';
@@ -119,8 +120,31 @@ const PERSON_KEY: StoredPair = { kind: 'person-key', pair: xwingFromSecret, dama
 /** The person's sealing key as this device has it; null where it has none (yet). */
 export const personKeyHere = (file: string): Promise<SecretPair | null> => readPair(personKeyFile(file), PERSON_KEY);
 
-/** `pair` kept here as the person's sealing key, in place of any before. */
-export const keepPersonKey = (pair: SecretPair, file: string): Promise<void> => writePair(personKeyFile(file), pair, PERSON_KEY);
+/** A key the person had before (made anew since, as a device of theirs was removed): kept, as it opens what was sealed to it. */
+const BEFORE = /^person-key-before-[0-9a-f]{16}\.json$/;
+const BEFORE_KEY: StoredPair = { ...PERSON_KEY, kind: 'person-key-before' };
+
+/** `pair` kept here as a key the person had before, unless it is the one they have, or is kept so already: whether it was. */
+export async function keepPersonKeyBefore(pair: SecretPair, file: string): Promise<boolean> {
+  if ((await personKeysHere(file)).some((k) => k.publicKey.equals(pair.publicKey))) return false;
+  await writePair(join(dirname(file), `person-key-before-${pair.publicKey.toString('hex').slice(0, 16)}.json`), pair, BEFORE_KEY);
+  return true;
+}
+
+/** `pair` kept here as the person's sealing key; the one it had before kept beside it. */
+export async function keepPersonKey(pair: SecretPair, file: string): Promise<void> {
+  const had = await personKeyHere(file);
+  await writePair(personKeyFile(file), pair, PERSON_KEY);
+  if (had) await keepPersonKeyBefore(had, file);
+}
+
+/** The person's sealing key as this device has it, and those it had before: what opens what is sealed for the person here. */
+export async function personKeysHere(file: string): Promise<SecretPair[]> {
+  const dir = dirname(file);
+  const before = (await readdir(dir).catch((e) => absent(e, [] as string[]))).filter((f) => BEFORE.test(f)).sort();
+  const all = await Promise.all([personKeyHere(file), ...before.map((f) => readPair(join(dir, f), BEFORE_KEY))]);
+  return all.filter((p): p is SecretPair => !!p);
+}
 
 /** The person's key sealed to an X-Wing key (a device's of theirs, or their backup key's half). */
 export const sealPersonKey = (pair: SecretPair, to: string): string => sealToKey(to, pair.secretKey, 'kuraa-person-key');
@@ -130,11 +154,40 @@ export const sealPersonKey = (pair: SecretPair, to: string): string => sealToKey
  * (`xwing`): whether it was. Whoever sealed it, the key it opens to is the proof.
  */
 export async function takePersonKey(sealed: string, device: SigningKey, xwing: string, file: string): Promise<boolean> {
-  const seed = openSealedTo(device, sealed, 'kuraa-person-key');
-  const pair = seed && xwingFromSecret(seed.toString('hex'));
+  const pair = openPersonKey(sealed, device);
   if (!pair || pair.publicKey.toString('hex') !== xwing) return false;
   await keepPersonKey(pair, file);
   return true;
+}
+
+/** What `sealed` holds of a person's key, opened with the X-Wing key it was sealed to; null where it does not open to a key. */
+const openPersonKey = (sealed: string, to: SigningKey): SecretPair | null => {
+  const seed = openSealedTo(to, sealed, 'kuraa-person-key');
+  return (seed && xwingFromSecret(seed.toString('hex'))) || null;
+};
+
+/**
+ * A key the person had, opened with their backup key's X-Wing half in hand (a recovery with no device left) from what
+ * a workspace has sealed to it (`sealed`, saying `of` which key to which), kept here as one of before: it opens what
+ * was sealed for them until then, and the recovery names a new one. Whether it opened and was not kept already.
+ */
+export async function recoverPersonKey(sealed: string, of: string, backup: SigningKey, file: string): Promise<boolean> {
+  const pair = openPersonKey(sealed, backup);
+  if (!pair || personKeyFor(pair.publicKey.toString('hex'), backup.publicKey.toString('hex')) !== of) return false;
+  return keepPersonKeyBefore(pair, file);
+}
+
+/**
+ * The person's key made anew and named (decision 6: a device of theirs was removed, which had the one before), the
+ * identity's key in hand or held for the act; the one before kept beside it, for what was sealed to it.
+ */
+export async function personKeyAnew(p: Person, file: string): Promise<PersonKeyStatement> {
+  const kept = await personKeyNamedHere(p.id, file);
+  const pair = xwingMake();
+  await keepPersonKey(pair, file);
+  const named = namePersonKey(p, pair.publicKey.toString('hex'), kept?.n);
+  await keepPersonKeyNamed(named, file);
+  return named;
 }
 
 /**

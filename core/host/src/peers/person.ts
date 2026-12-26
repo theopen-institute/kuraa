@@ -24,7 +24,7 @@ import { backupXwingHere, backupXwingOf, keepBackupXwing, nameBackupXwing, type 
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
-import { ownPersonKeyNamed, personKeyNamedHere } from './personKey.js';
+import { ownPersonKeyNamed, personKeyAnew, personKeyNamedHere } from './personKey.js';
 import { keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from '../base/keys.js';
 import { absent, readIfThere, renameOver, writeAtomic } from '../base/files.js';
@@ -1125,7 +1125,7 @@ export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: it
 // (from another device, or with the recovery key) finds them and uses them again, with a new signing key.
 
 /** The files of a person's keys, in their folder; each with any copy of it kept aside (`.replaced-<time>`). */
-const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json'];
+const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'person-key.json', 'person-key-named.json', 'person-key-offered.json'];
 
 /**
  * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each
@@ -1151,6 +1151,9 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
+  // Your own key made anew (1039, decision 6), as the device removed had it: sealed to the devices left, in each
+  // workspace, and what is sealed for you sealed to it from then on.
+  await personKeyAnew(p, file);
 }
 
 /**
@@ -1170,7 +1173,7 @@ export async function deleteKeys(file = personFile()): Promise<string[]> {
   const dir = dirname(file);
   // None only where the folder is gone (0832): one that cannot be read is thrown, never said deleted with the keys left.
   const names = await readdir(dir).catch((e) => absent(e, [] as string[]));
-  const gone = names.filter((n) => KEY_FILES.some((k) => n === k || n.startsWith(`${k}.replaced-`) || (n.startsWith(`${k}.`) && n.endsWith('.tmp'))));
+  const gone = names.filter((n) => /^person-key-before-[0-9a-f]{16}\.json$/.test(n) || KEY_FILES.some((k) => n === k || n.startsWith(`${k}.replaced-`) || (n.startsWith(`${k}.`) && n.endsWith('.tmp'))));
   // An identity's secret half in the key store (0454) goes with the file naming it.
   for (const n of gone) await forget(join(dir, n));
   return gone;

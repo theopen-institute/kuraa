@@ -343,12 +343,13 @@ describe('a server in a workspace (0099)', () => {
       const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
       return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, s));
     }, 30_000, 'Bo’s pack log carried whole by the server, and its keys');
-    // What is sealed for Bo's backup is sealed to its X-Wing half (0806), and carried by the server, so a recovery with
-    // nothing else opens the space from there.
+    // The space's key is sealed to Bo's own key (1039), and that key to his backup key's X-Wing half (0806), both carried
+    // by the server, so a recovery with nothing else opens the space from there.
     await until(async () => {
-      const x = (await b.host.peers!.node.identity.sealing()).people.get(bo.id)?.backupXwing;
-      return !!x && (await s.host.peers!.node.spaceKeys.records(space)).some((r) => r.kind === 'lockbox' && r.for === lockboxFor(x));
-    }, 20_000, 'Bo’s backup sealed to its X-Wing half, carried by the server (0806)');
+      const own = (await b.host.peers!.node.identity.sealing()).people.get(bo.id)?.seals[0];
+      return !!own && (await s.host.peers!.node.spaceKeys.records(space)).some((r) => r.kind === 'lockbox' && r.for === lockboxFor(own))
+        && (await s.host.peers!.node.identity.records()).some((r) => r.kind === 'person-key-for' && r.person === bo.id && r.subject === bo.id);
+    }, 20_000, 'Bo’s own key sealed to his backup key’s X-Wing half, and the space’s key to his own, carried by the server (0806, 1039)');
     expect(spacesIn(dirS)).toBe('');
     expect(read(dirS, 'plan.md')).toBeNull();
     // Nothing of it in the clear where the server keeps it.

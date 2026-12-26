@@ -144,7 +144,38 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
    Not built yet: the key made anew (decision 6, with step 2); a recovery opening it with the recovery key (with
    step 2, when there is something to open).
 2. Sealing to people: a workspace's secret in a removal, a sealed space's keys, private files; servers and server
-   devices by their own keys. The carry. Not built.
+   devices by their own keys. The carry. *Built, but for what is listed last*:
+   - A sealed space's key (a private file's space among them) is sealed once for each reader, to the person's key
+     (`Sealing.seals`, `spaceKeyring.ts`); what was sealed to each device, or to a backup key, before still opens and
+     is not made anew for it, only sealed to the person's key too by any reader's device (`sealToNamed`); a device
+     removed, or a key made anew, is none of those, so the next sealing is under a new epoch.
+   - A workspace's secret in a removal is sealed once for each person in, and to a server by its own key
+     (`workspaceSecret.ts`). 2a for it is a record, `secret-for`: the secret that counts sealed to a person's key the
+     removal was not sealed to, by any device in that holds it, one from each person's devices for each such key (so
+     no one writes over another's); whoever opens it checks it against the hash that counts.
+   - Decision 6: removing a device of yours (`person.ts`, `revokeKey`, the identity's key in hand for it) makes your
+     key anew and names it; a device keeps the keys it had before beside the one now (`person-key-before-….json`),
+     which open what was sealed to them.
+   - Recovery: the key the person had is opened with the backup key's X-Wing half from what a workspace has sealed
+     to it, and kept as one of before (`PeerNode.reopenWith`); the recovery names a new one. The keyring's own
+     recovery (`recover`: each space's latest keys opened with the backup key and sealed for the device) is deleted.
+     So that this works, each key keeps a record of its own for each recipient (a new key's record does not take the
+     place of the one before's), and the one sealed to the backup key's half is taken from a device once the
+     person's too, as after a recovery with no device left every device that could have made it is one of those.
+     For the audit of step 5: such a device, cut since, can write a later record of the same key over it, and so keep
+     a later recovery from opening what was sealed until then.
+   - **Which of a person's devices runs on a server is said in its statement** (`server`, the server's key, 0702's
+     field: `serverDevice.ts`), from now on as a server is made one of your devices. Until now it was said only where
+     a key was named afterwards, so nothing signed told the others; they go by it to seal such a device what is for
+     it by its own key and never the person's (decision 3). **Server devices made before carry statements that do
+     not say it, and are sealed the person's key like any device of theirs: to close in step 4**, where the person's
+     one statement lists each device and says so, and before any release.
+   - No carry file of its own: the person's key is made and named as a device with the identity starts or next acts,
+     and the sealing towards people's keys is what every device does from then on (2a), for a workspace from before
+     as for a new one.
+   - Not built yet: the key made anew where a server keeps the identity (the server holds no key, so the device asking
+     for the removal has to offer one, as one signing in does); what a device waiting for its person's key says in the
+     app (decision 1's line).
 3. What step 2 makes needless taken away: the hand between your own devices, the secret of before, the settings'
    second copy. Not built.
 4. The three acts on the journal; a workspace reads a person's devices from the statement alone; what a device says

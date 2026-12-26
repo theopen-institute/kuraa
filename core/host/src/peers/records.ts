@@ -50,7 +50,7 @@ import { signHex, type Role, type SigningKey } from '../signer.js';
 import { backupXwingHolds } from './backupXwing.js';
 import { personKeyText } from '@kuraa-writer/kernel/signed';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing' | 'moved' | 'person-key' | 'person-key-for';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing' | 'moved' | 'person-key' | 'person-key-for' | 'secret-for';
 
 export interface MemberRecord {
   v: 1;
@@ -121,7 +121,10 @@ export interface MemberRecord {
    * personKeyMessage, numbered `n`, by `personKey`).
    * person-key-for (1039): that key sealed (`sealed`) to an X-Wing key of the person's (`subject`'s, as their identity
    * named it; or their backup key's half), by a device of theirs that has it; `of` says which key to which
-   * (personKey.ts, personKeyFor), `n` its maker's number (the later of two for one recipient is kept).
+   * (personKey.ts, personKeyFor), `n` its maker's number (the later of two for one key and recipient is kept: a key of before stays beside the one now).
+   * secret-for (1039, 2a): the workspace's secret (its hash, `of`) sealed to a person's key (`subject`: what lockboxes
+   * name it by, spaceKeys.ts) named after the removal that carries the secret was made, by a device of `person`'s
+   * that holds it: one for each maker's person and recipient. Whoever opens it checks it against the hash that counts.
    */
   of?: string;
   sealed?: string;
@@ -287,7 +290,7 @@ export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack' || k 
  * member may pass it on; or one their devices make for one of them (person-key-for). Of those that say the same, the
  * latest is kept (recordStore.ts).
  */
-export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing' || k === 'person-key' || k === 'person-key-for';
+export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing' || k === 'person-key' || k === 'person-key-for' || k === 'secret-for';
 
 /** A policy record's operation as it was signed (its hash and signature checked on it). */
 export const signedEntry = (r: MemberRecord): SignedEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof!, ...(r.person !== undefined ? { person: r.person, n: r.n } : {}) });
@@ -413,7 +416,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   // A person's own sealing key named by their identity (1039), the identity its subject.
   anyRecord.extend({ kind: z.literal('person-key'), person: hexKey, personKey: identityKey, proof: signature, xwing: xwingKey, n: z.int().positive() }).refine((r) => r.person === r.subject),
   // That key sealed to a device of theirs, or to their backup key's half (1039): what it seals to whom (`of`), and the sealed key.
-  anyRecord.extend({ kind: z.literal('person-key-for'), person: hexKey, of: hexKey, sealed: z.string().regex(/^[A-Za-z0-9_-]{1,4096}$/), n: z.int().positive() }),
+  anyRecord.extend({ kind: z.enum(['person-key-for', 'secret-for']), person: hexKey, of: hexKey, sealed: z.string().regex(/^[A-Za-z0-9_-]{1,4096}$/), n: z.int().positive() }),
 ]);
 
 /** A record from another device, checked for shape and signature; null if it is not one. */
@@ -609,8 +612,11 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (fullFor(r, s)) return 'wait';
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
-  // A person's key sealed to a device of theirs (1039): by a device of theirs alone, which alone could have it.
-  if (r.kind === 'person-key-for') return s.persons?.get(r.by) === r.person ? 'take' : 'wait';
+  // A person's key sealed to a device of theirs (1039): by a device of theirs alone, which alone could have it. And the
+  // workspace's secret sealed to a person's key (secret-for): one from each person's devices, so none writes over another's.
+  // The person's key sealed to their backup key's half is taken from a device once theirs too: after a recovery with no
+  // device left, every device that could have sealed it is one of those.
+  if (r.kind === 'person-key-for' || r.kind === 'secret-for') return s.persons?.get(r.by) === r.person || (r.kind === 'person-key-for' && r.subject === r.person && s.once?.get(r.by) === r.person) ? 'take' : 'wait';
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a
   // server lets no one in, and must not hand out, or change, where the others are found).

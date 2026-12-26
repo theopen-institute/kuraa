@@ -8,8 +8,8 @@ import crypto from 'hypercore-crypto';
 import { move, resolve } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keepVouched, keepXwingAnswered, requestKey } from '../src/peers/holder.js';
-import { createPerson, identityKeyOf, readPerson, recoverPerson, recoveryLine, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
-import { namePersonKey, ownPersonKeyNamed, personKeyHere, personKeyNamedHere, personKeyOf, personKeyPlace, readPersonKeyStatement, sealPersonKey, takePersonKey } from '../src/peers/personKey.js';
+import { createPerson, identityKeyOf, readPerson, recoverPerson, recoveryLine, revokeKey, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { namePersonKey, ownPersonKeyNamed, personKeyFor, personKeyHere, personKeyNamedHere, personKeyOf, personKeyPlace, personKeysHere, readPersonKeyStatement, recoverPersonKey, sealPersonKey, takePersonKey } from '../src/peers/personKey.js';
 import { nameXwing } from '../src/peers/xwingNamed.js';
 import { readRecord, signRecord } from '../src/peers/records.js';
 import { xwingKeys } from '../src/boxKey.js';
@@ -85,6 +85,35 @@ describe('a person’s own sealing key (1039)', () => {
     expect(await personKeyHere(c)).toBeNull();
     // Sealed to another device's key: does not open here.
     expect(await takePersonKey(sealPersonKey(pair, hex(phone)), other, named.xwing, c)).toBe(false);
+  });
+
+  it('is made anew as a device is removed, the one before kept for what was sealed to it; a recovery opens it with the backup key’s half (decision 6)', async () => {
+    const [a, b] = [home(), home()];
+    const ada = await createPerson('Ada', a);
+    const first = (await ownPersonKeyNamed(ada, resolve(ada.events, ada.id), null, a))!;
+    const was = (await personKeyHere(a))!;
+    // Removing a device of hers (person.ts, revokeKey): a new key, named past the first, the first kept beside it.
+    await revokeKey(hex(crypto.keyPair()), a);
+    const second = (await personKeyNamedHere(ada.id, a))!;
+    expect(second.xwing).not.toBe(first.xwing);
+    expect(second.n).toBeGreaterThan(first.n);
+    expect(personKeyOf(resolve(ada.events, ada.id), [first, second])).toEqual(second);
+    expect((await personKeysHere(a)).map(hex)).toEqual([second.xwing, first.xwing]);
+    // Another device of hers takes the new one, sealed to it; one it had before is kept there too.
+    const phone = await xwingKeys(b);
+    expect(await takePersonKey(sealPersonKey(was, hex(phone)), phone, first.xwing, b)).toBe(true);
+    expect(await takePersonKey(sealPersonKey((await personKeyHere(a))!, hex(phone)), phone, second.xwing, b)).toBe(true);
+    expect((await personKeysHere(b)).map(hex)).toEqual([second.xwing, first.xwing]);
+    // With no device left: what a workspace has of her key sealed to her backup key's half opens with it, and is kept
+    // as a key of before; anything else is not.
+    const c = home();
+    const backup = xwingMake();
+    const sealed = sealPersonKey(was, hex(backup));
+    expect(await recoverPersonKey(sealed, personKeyFor(first.xwing, hex(backup)), backup, c)).toBe(true);
+    expect(await personKeyHere(c)).toBeNull();
+    expect((await personKeysHere(c)).map(hex)).toEqual([first.xwing]);
+    expect(await recoverPersonKey(sealed, personKeyFor(second.xwing, hex(backup)), backup, home())).toBe(false);
+    expect(await recoverPersonKey(sealed, personKeyFor(first.xwing, hex(backup)), xwingMake(), home())).toBe(false);
   });
 
   it('travels as records that are read only as signed', async () => {

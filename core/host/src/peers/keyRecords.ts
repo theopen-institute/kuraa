@@ -222,7 +222,9 @@ export class KeyRecords {
     const list = await this.ctx.records();
     const w = await this.ctx.who(list);
     if (w.personKeys.get(person)?.xwing !== xwing) return 0;
-    const had = new Map(list.filter((r) => r.kind === 'person-key-for' && r.person === person).map((r) => [r.subject, r]));
+    // One for each key and recipient (`of`): a key of before stays sealed to the backup key's half beside the one now,
+    // for a recovery with no device left to open.
+    const had = new Set(list.filter((r) => r.kind === 'person-key-for' && r.person === person).map((r) => `${r.subject}\0${r.of}`));
     const to: [string, string][] = [];
     for (const [key, p] of w.personOf) {
       const x = w.xwings.get(key);
@@ -233,9 +235,8 @@ export class KeyRecords {
     let sealed = 0;
     for (const [subject, toXwing] of to) {
       const of = personKeyFor(xwing, toXwing);
-      const now = had.get(subject);
-      if (now?.of === of) continue;
-      await this.ctx.decide('person-key-for', subject, { person, of, sealed: seal(toXwing), n: Math.max(Date.now(), (now?.n ?? 0) + 1) });
+      if (had.has(`${subject}\0${of}`)) continue;
+      await this.ctx.decide('person-key-for', subject, { person, of, sealed: seal(toXwing), n: Date.now() });
       sealed++;
     }
     return sealed;

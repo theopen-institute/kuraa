@@ -15,6 +15,7 @@ import { checkpointMessage, judge, keyNameMessage, readRecord, revokeKeyMessage,
 import { nameXwing, readXwingStatement, xwingWord } from '../src/peers/xwingNamed.js';
 import { cutKeysOf, identitiesOf, whoOf } from '../src/peers/who.js';
 import { xwingMake } from '../src/signerCore.js';
+import { keepPersonKey, namePersonKey } from '../src/peers/personKey.js';
 import { xwingKeys } from '../src/boxKey.js';
 import { lockboxFor } from '../src/peers/spaceKeys.js';
 import { backupXwingFile, backupXwingHere, nameBackupXwing, readBackupXwing } from '../src/peers/backupXwing.js';
@@ -948,7 +949,7 @@ describe('a device and its records', () => {
   // any order ends on the secret the counted removal carries, opened with the X-Wing key the removal sealed it to.
   describe('the secret a removal carries', () => {
     /** Ada's device (the owner's, no X-Wing key named); Bo in; Cy in, with a device whose X-Wing key his identity named. */
-    async function shared() {
+    async function shared(o: { named?: boolean } = {}) {
       const a = repo();
       const { ws, myKey } = await founded(a.id);
       const b = inRecords(ws.id, bo, 'Bo');
@@ -959,6 +960,11 @@ describe('a device and its records', () => {
       const personC = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
       const xwing = (await xwingKeys(personC)).publicKey.toString('hex');
       await a.id.xwingNamed(nameXwing({ name: 'Cy', ...c.person.key, id: c.person.id, events: c.person.events }, hex(c.key), xwing, xwingWord(c.key, xwing)));
+      // Cy's own key (1039), named by his identity and kept beside it: what is sealed for him is sealed to it.
+      const own = xwingMake();
+      await keepPersonKey(own, personC);
+      const nameOwn = () => a.id.personKeyNamed(namePersonKey({ name: 'Cy', ...c.person.key, id: c.person.id, events: c.person.events }, own.publicKey.toString('hex')));
+      if (o.named !== false) await nameOwn();
       /** A copy on Cy's device: it opens what is sealed to the key beside `personC`. */
       const another = async (person?: string) => {
         const r = repo();
@@ -974,17 +980,17 @@ describe('a device and its records', () => {
         expect(await a.id.removed()).toContain(hex(bo));
         return secretOf(a.id);
       };
-      return { a, ws, another, personC, xwing, secretOf, remove, b };
+      return { a, ws, another, personC, xwing: own.publicKey.toString('hex'), secretOf, remove, b, nameOwn };
     }
 
-    it('is opened by a device in with the X-Wing key it was sealed to, in whichever order the records come, the one before kept; and checked as a welcome hands it', async () => {
+    it('is opened by a device in with its person’s own key, which it was sealed to (1039), in whichever order the records come, the one before kept; and checked as a welcome hands it', async () => {
       const { a, ws, another, personC, xwing, secretOf, remove } = await shared();
       const before = await a.id.records();
       const made = await remove();
       expect(made).not.toBe(ws.secret);
       const after = await a.id.records();
       const removal = after.find((r) => r.kind === 'policy' && r.op?.t === 'revoke')!;
-      // Sealed to Cy's device's key and to no other: Ada's device named none, and Bo's is out.
+      // Sealed to Cy's own key and to no other: Ada's identity named none, and Bo is out.
       expect(removal.op!.t === 'revoke' && removal.op.secret!.to.map(([f]) => f)).toEqual([lockboxFor(xwing)]);
       // Cy's device: the records as this one had them, then the removal.
       const c = await another(personC);
@@ -1002,6 +1008,23 @@ describe('a device and its records', () => {
       expect(await c.secretMatches(after, ws.id, made, undefined, false)).toBe(true);
       expect(await c.secretMatches(after, ws.id, ws.secret, undefined, false)).toBe(false);
       expect(await c.secretMatches(after, ws.id, ws.secret, { secretHash: secretHashOf(ws.secret) } as InviteLink, true)).toBe(false);
+    });
+
+    it('is sealed to a person’s key named after the removal, by a device in that holds it, once (1039, 2a)', async () => {
+      const { a, ws, another, personC, secretOf, remove, nameOwn } = await shared({ named: false });
+      const made = await remove();
+      // Cy's identity has named no key: the removal seals him nothing, and there is none to seal to yet.
+      expect(await a.id.passSecret()).toBe(0);
+      const c = await another(personC);
+      await c.takeRecords(await a.id.records());
+      expect(await secretOf(c)).toBe(ws.secret);
+      // Named: Ada's device seals the secret to it, as a record of its own, and Cy's device opens it.
+      await nameOwn();
+      expect(await a.id.passSecret()).toBe(1);
+      expect(await a.id.passSecret()).toBe(0);
+      await c.takeRecords(await a.id.records());
+      expect(await secretOf(c)).toBe(made);
+      expect(JSON.stringify(await a.id.records())).not.toContain(made);
     });
 
     it('is handed, not opened, where the removal sealed it to no key of the device’s (0136)', async () => {

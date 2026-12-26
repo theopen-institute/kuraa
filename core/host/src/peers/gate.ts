@@ -556,7 +556,17 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
     // Someone's own files moved unchanged with their document (0082): anyone may.
     const moved = parents.length >= 2 ? new Set<string>() : await ownMoves(git, c);
+    // Changes it puts back that a merge kept out by what was there then (1039): no one's change, whoever made it.
+    const back = await putBack(c, parents, message, changed);
+    if (back.heads.length) {
+      for (const h of back.heads) waitHeads.add(h);
+      return false;
+    }
     for (const path of changed) {
+      if (back.paths.has(path) && !unsafe.has(path)) {
+        set(path, null);
+        continue;
+      }
       // Someone's own file counts as theirs only beside a document that is there (in the commit, or before it: one deleted).
       const beside = ownerOf(path) ? await besideDocument(git, c, parents[0] ?? null, path) : undefined;
       // By someone who may: taken, and whatever was refused before it with it.
@@ -564,6 +574,50 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       else set(path, { commit: c, by, ...(cut && unsure ? { unsure: true as const } : {}) });
     }
     return sure;
+  }
+  /**
+   * The files a commit puts back (RESTORED_TRAILER) as this device would itself (1039, the gate's 2), so no one's
+   * change, whoever signed it: else what no one left may change (the own notes of whoever was taken out) could be put
+   * back by no one. Each on these terms, which leave its maker nothing to choose. The commit is made on a merge of
+   * two that says it kept that change out by what was there (UNSURE_TRAILER). The change is the last to the file on a
+   * side of that merge whose version the merge does not hold: one beneath a later change the merge kept out for
+   * another reason would bring that one back with it. It counts here (attribute, and the rules); where that rests
+   * on a commit not here, it is waited for as any is (`heads`), then judged as its signer's change. And the commit
+   * has the file as the plain merge of the two sides does, made again here.
+   */
+  async function putBack(c: string, parents: string[], message: string, changed: string[]): Promise<{ paths: Set<string>; heads: string[] }> {
+    const paths = new Set<string>();
+    const heads: string[] = [];
+    const said = trailers(message, RESTORED_TRAILER);
+    if (parents.length !== 1 || !said.length || !ctx.remake) return { paths, heads };
+    const merge = await git.commit(parents[0]!);
+    if (!merge || merge.parents.length !== 2) return { paths, heads };
+    const kept = new Set(trailers(merge.message, UNSURE_TRAILER));
+    let plain: Set<string> | null = null;
+    let parted: string | null | undefined;
+    for (const line of said) {
+      const at = line.indexOf(' ');
+      const [commit, path] = [line.slice(0, at), line.slice(at + 1)];
+      if (at < 0 || !kept.has(line) || !changed.includes(path)) continue;
+      if (parted === undefined) parted = await git.mergeBase(merge.parents[0]!, merge.parents[1]!);
+      const mine = await blobAt(merge.oid, path);
+      let last = false;
+      for (const p of merge.parents) {
+        if ((await blobAt(p, path)) === mine) continue;
+        if ((await git.log({ from: [p], not: parted ? [parted] : [], paths: [path], max: 1 }))[0]?.oid === commit) last = true;
+      }
+      if (!last) continue;
+      const made = await git.commit(commit);
+      if (!made) continue;
+      const a = await attribute(git, commit, ctx, made.message);
+      if (a.unsure) heads.push(...a.heads);
+      if (a.unsure || a.cut || a.waits || a.stranger) continue;
+      const beside = ownerOf(path) ? await besideDocument(git, commit, made.parents[0] ?? null, path) : undefined;
+      if (!mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null, beside)) continue;
+      plain ??= new Set((await git.changes(await ctx.remake(merge.parents[0]!, merge.parents[1]!), c)).map((x) => x.path));
+      if (!plain.has(path)) paths.add(path);
+    }
+    return { paths, heads };
   }
   // Waiting for someone's join (0121), or a cut's commit (1000, A1): said as waiting, as for policy operations not here yet.
   if (waitPeople.size || waitCutoffs.size || waitHeads.size) return { ...none, waitFor: [...[...waitPeople].map((p) => `person:${p}`), ...[...waitCutoffs].map((w) => `cutoff:${w}`), ...[...waitHeads].map((h) => `commit:${h}`)].sort() };

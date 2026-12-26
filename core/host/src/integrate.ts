@@ -73,10 +73,11 @@ export class Integrator {
    * Put back changes a merge of a branch's kept out by what was here then (its maker out of the workspace, a commit
    * their cutoff names not held), which count now that it has come (1039, the gate's 2; peers/bringing.ts judges
    * which). A commit on that merge, signed here as this device's work, with each file as the plain merge of the
-   * merge's two sides has it, brought into the branch as any work is: merged with what was written since, and judged
-   * by the others as this person's change. Whether it made one (none where the merge holds the files so already).
+   * merge's two sides has it, brought into the branch (a space's, where one is said) as any work is: merged with what
+   * was written since, and judged by the others as no one's change (peers/gate.ts, putBack), by one that does not
+   * know to as this person's. Whether it made one (none where the merge holds the files so already).
    */
-  async restoreRefused(turn: Turn, branch: string, merge: string, changes: { commit: string; path: string }[]): Promise<boolean> {
+  async restoreRefused(turn: Turn, branch: string, merge: string, changes: { commit: string; path: string }[], space: string | null = null): Promise<boolean> {
     const git = this.host.git;
     const made = await git.commit(merge);
     const tree = await git.treeAt(merge);
@@ -95,7 +96,7 @@ export class Integrator {
       [...changes.filter((c) => edits.has(c.path)).map((c) => `Kuraa-Restored: ${c.commit} ${c.path}`), ...(await this.port.trailersHere())],
     );
     const commit = await git.writeCommit({ tree: await git.writeTree(tree, edits), parents: [merge], message: `${message}\n`, sign: (raw) => this.port.signRaw(raw), gitSigns: false });
-    await this.host.bringBranch(turn, branch, commit);
+    await (space ? this.host.bringSpace(turn, space, branch, commit) : this.host.bringBranch(turn, branch, commit));
     this.host.log(`put back ${paths.join(', ')}: kept out before what a removal named as still counting had come, and it counts`);
     return true;
   }

@@ -416,6 +416,17 @@ describe('the gate, step 4', () => {
     expect(show(end, 'notes.md')).toContain('Bo’s last line.');
     // A device with none of it takes the whole as it is.
     expect(await gate(git, all.base, end, ctx)).toMatchObject({ refused: [], waitFor: [] });
+    // No one's change, whoever made it (so what no one left may change can be put back): one signed by Bo's key, out
+    // and past its cutoff, is taken where it holds the file as the plain merge does; one that holds anything else
+    // there is judged as its signer's, and refused. A device that cannot make the merge again takes no such word.
+    const remade: GateContext = { ...ctx, remake: async (x, y) => run(dir, 'rev-parse', `${(await mergeCommits(git, x, y, { typeFor })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
+    const by = (tree: string) => git.writeCommit({ tree, parents: [merged.commit], message: `Put back free.md\n\nKuraa-Restored: ${first} free.md\nKuraa-Workspace: ${WS}\n`, sign: (raw) => signCommitObject(raw, bo.key), gitSigns: false });
+    const honest = await by((await git.treeAt(brought!))!);
+    expect((await gate(git, tip, honest, remade)).refused).toEqual([]);
+    expect((await gate(git, tip, honest, ctx)).refused.map((x) => x.path)).toEqual(['free.md']);
+    const [other] = await git.writeBlobs(['Not what Bo wrote.\n']);
+    const forged = await by(await git.writeTree((await git.treeAt(merged.commit))!, new Map([['free.md', { mode: '100644', oid: other! }]])));
+    expect((await gate(git, tip, forged, remade)).refused.map((x) => x.path)).toEqual(['free.md']);
     // Put back once: with that in the branch, nothing more is made; nor by a device that reads the history afresh.
     run(dir, 'update-ref', 'refs/heads/main', end);
     brought = null;

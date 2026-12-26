@@ -141,13 +141,17 @@ From the second reviewer's reading; each to be shown by a test first.
    *Shown, and built another way*, the hour kept (a commit no device will bring would else hold everything back for
    good). Run: the change of someone removed, made before their cutoff and refused after the hour, stayed out once
    the cutoff's commit came, on every device. Now such a refusal is said in its merge (`Kuraa-Unsure`, beside
-   `Kuraa-Refused`); after work comes into a branch, a device judges those again (`countsNow`), and where the change
-   counts and its person may change the file, puts it back: a commit on that merge, signed as its own, the file as
-   the plain merge has it (`Kuraa-Restored`), brought in as work is and judged by the others as that person's
-   change. Nothing of how a commit is judged changes. Not built: a space's history (the workspace's own alone is
-   looked at); a file no one left may change (the own notes of whoever was removed), which stays out and is said in
-   the log; refusals written before this, which say nothing to look for. Two devices that both see it may each put it
-   back: the same file twice, merged as one. The cutoff named for each space is as it was.
+   `Kuraa-Refused`); after work comes into a branch, the workspace's own or a space's, a device judges those again
+   (`countsNow`), and where the change counts, puts it back: a commit on that merge, signed as its own, the file as
+   the plain merge has it (`Kuraa-Restored`), brought in as work is. The gate takes such a commit as no one's change,
+   whoever signed it (`putBack`), so that what no one left may change, the own notes of whoever was removed, is put
+   back too; on terms that leave its maker nothing to choose: made on a merge that says it kept that change out so,
+   the change the last to the file on that side, counting on the device that judges, and the file as the plain merge
+   has it, made again there. Run between real hosts (`peers-put-back.test.ts`), the one commit not yet come set up by
+   hand; in a space, not run. Not built: refusals written before this, which say nothing to look for. A device not
+   updated judges the commit as its signer's change, and refuses it where they may not change the file. Two devices
+   that both see it may each put it back: the same file twice, merged as one. The cutoff named for each space is as
+   it was.
 3. **A signed commit naming an operation this device gave up waiting for is judged as whoever brought it**: refused
    from a server, taken from its maker's own device, while the log says "judged by the policy held here".
    *Direction:* a signed trailer naming this workspace is enough to count the commit as its signer's.

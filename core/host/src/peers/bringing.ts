@@ -8,7 +8,7 @@
 import type { SyncHost } from './sync-host.js';
 import type { Turn } from '../base/serial.js';
 import { describeOutcome, NotBrought, WaitingForPolicy } from '../merging.js';
-import { countsNow, gate, mayChangeHere, policyWaits, RESTORED_TRAILER, trailers, UNSURE_TRAILER, type GateResult } from './gate.js';
+import { countsNow, gate, policyWaits, RESTORED_TRAILER, trailers, UNSURE_TRAILER, type GateResult } from './gate.js';
 import { digestOf } from './gossip.js';
 import { mergeTrailerValue } from '../merging.js';
 import { PEER_SPACES } from './transfer.js';
@@ -167,14 +167,15 @@ export class Bringing {
    * refused, in a merge, for everyone; the commit come since, nothing judged it again, and a change made before the
    * cutoff stayed out on every device. Each such refusal is said in its merge; after work comes into the branch,
    * those not put back yet are judged again (countsNow): still resting on a commit not here, left; refused all the
-   * same, forgotten; counting, put back by this device where its person may change the file (SyncHost.restoreRefused),
-   * else left for a device whose person may. The workspace's own history; a space's is not looked at.
+   * same, forgotten; counting, put back by this device (SyncHost.restoreRefused), whoever may change the file: the
+   * commit that does is no one's change (gate.ts, putBack). A branch of the workspace's own history, or of a space's.
    */
-  private async restoreCounted(turn: Turn, branch: string): Promise<void> {
+  private async restoreCounted(turn: Turn, branch: string, space: string | null = null): Promise<void> {
     const git = this.host.git;
-    const head = await git.resolve(`refs/heads/${branch}`);
+    const head = await git.commitAt(space ? spaceRef(space, branch) : `refs/heads/${branch}`);
     if (!head || !this.host.restoreRefused) return;
-    const had = this.unsure.get(branch);
+    const of = `${space ?? ''}/${branch}`;
+    const had = this.unsure.get(of);
     const from = had && (had.at === head || (await git.isAncestor(had.at, head))) ? had : null;
     const open = from?.open ?? new Map<string, { merge: string; commit: string; path: string }>();
     if (from?.at !== head) {
@@ -189,22 +190,20 @@ export class Bringing {
         }
       }
       for (const r of restored) open.delete(r);
-      this.unsure.set(branch, { at: head, open });
+      this.unsure.set(of, { at: head, open });
     }
     if (!open.size) return;
     const ctx = await this.gateContext();
     if (!ctx) return;
     const ws = this.node.ws;
-    const { policy, me } = await this.node.policy();
     const back = new Map<string, { commit: string; path: string }[]>();
     for (const [key, u] of open) {
-      const is = await countsNow(git, u.commit, u.path, { ...ctx, space: null, held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null });
+      const is = await countsNow(git, u.commit, u.path, { ...ctx, space, held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null });
       if (is === 'unsure') continue;
       open.delete(key);
-      if (is === 'counts' && mayChangeHere(policy, me, u.path)) back.set(u.merge, [...(back.get(u.merge) ?? []), { commit: u.commit, path: u.path }]);
-      else if (is === 'counts') this.host.log(`peers: ${u.path} was kept out before what a removal named as still counting had come, and counts; not this person's to change, so left for a device whose person may put it back`);
+      if (is === 'counts') back.set(u.merge, [...(back.get(u.merge) ?? []), { commit: u.commit, path: u.path }]);
     }
-    for (const [merge, changes] of back) await this.asOwnDevice(() => this.host.restoreRefused!(turn, branch, merge, changes));
+    for (const [merge, changes] of back) await this.asOwnDevice(() => this.host.restoreRefused!(turn, branch, merge, changes, space));
   }
 
   /** The workspace's write rules, applied to the commits `y` brings to `x` (gate.ts). */
@@ -784,6 +783,8 @@ export class Bringing {
           this.lastBrought = Date.now();
           this.host.log(`peers: brought in a space's ${branch} from ${from.name}${describeOutcome(outcome)}`);
         }
+        // What was kept out by what was here before this came, and counts now (1039): put back.
+        await this.restoreCounted(turn, branch, id).catch((e) => this.host.log(`peers: could not look again at what was kept out of a space's ${branch}: ${(e as Error).message}`));
         return false;
       } catch (e) {
         if (!(e instanceof WaitingForPolicy)) throw e;

@@ -313,7 +313,8 @@ made at the same time the one giving less counted). Once a checkpoint comes, it 
   ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md)). A commit by someone taken
   out, or by a key revoked, counts only if it is among the commits their removal named. Where one of those is not
   here, the work waits for it, an hour at most; refused then by what is here, it is judged again once that commit
-  comes, and a change that counts is put back by a device whose person may change the file (1039). A server's commits
+  comes, and a change that counts is put back by the device that sees it, in a commit every device takes as no
+  one's change (1039). A server's commits
   change nothing. Every device holding the same policy judges the same commits alike.
 - **Who is sent what.** A space's history goes only to the devices of the people who read it.
 - **Changes made here.** Before it commits, the host asks what the gate will ask of the commit

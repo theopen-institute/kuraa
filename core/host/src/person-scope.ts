@@ -49,6 +49,10 @@ export interface PersonScope {
   youSource(): Promise<unknown>;
   /** Your settings' workspace taken from another computer of yours, given with your identity as this device signs in. */
   youJoin(source: YouSource): Promise<void>;
+  /** What this device is handed with its vouch (`source`, for `person`) kept on the disk before it answers (1037): taken at the next start if not before. */
+  youHanded(source: YouSource, person: string): Promise<void>;
+  /** That note taken back: the answer it came with was not kept. */
+  youUnhanded(): Promise<void>;
   /** What this device is called (its hub's name for it), for a request to be vouched for (0454). */
   deviceName(): Promise<string>;
   /**
@@ -123,6 +127,8 @@ export function hostScope(host: OneHost): PersonScope {
     spacesReopened: async (backups) => (host.peers ? host.peers.node.spaceKeys.recover(backups) : 0),
     youSource: async () => null,
     youJoin: async () => undefined,
+    youHanded: async () => undefined,
+    youUnhanded: async () => undefined,
     deviceName: async () => 'A device',
   };
 }

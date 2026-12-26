@@ -9,7 +9,7 @@ import { PAIRING } from '@kuraa-writer/core-routes';
 import { body } from './input.js';
 import { hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
-import { keepSealKey } from './sealing.js';
+import { takeAnswer, type AnswerKept } from './vouchAnswer.js';
 import type { Offered } from './pairings.js';
 import { loadInvite, loadPairing, type PairKind, type PairOptions } from './peers/index.js';
 
@@ -121,6 +121,13 @@ export function wrongPlace(got: PairKind, wanted: PairKind): string {
   return 'Those words are an invite link’s. Type them in Add workspace › Join.';
 }
 
+/** What keeping an answer is given of this host (vouchAnswer.ts). */
+export const answerKept = (host: Pick<PersonHere, 'person' | 'log'>): AnswerKept => ({
+  handed: (you, person) => host.person.youHanded(you, person),
+  unhanded: () => host.person.youUnhanded(),
+  log: (m) => host.log(m),
+});
+
 export const pairingRoutes: Route<PersonHere>[] = [
   served(PAIRING.offer, async ({ host, body: read }) => {
     const { kind, line } = await read(body({ kind: z.enum(['invite', 'device', 'move'], { error: 'An invite link, this device asking to be yours, or asking to keep your identity' }), line: z.string().optional() }));
@@ -135,23 +142,22 @@ export const pairingRoutes: Route<PersonHere>[] = [
       shown = keys.deviceRequest(offered.key.publicKey.toString('hex'), await host.person.deviceName(), offered.box, offered.xwing, keys.keptSaid(offered));
       answer = async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
-        const asked = keys.keyAnswered(r.vouched, offered);
+        // The answer saved, then kept from there (1037: the vouch, its X-Wing key as your identity named it, your
+        // settings' key and where they are): stopped among those writes, this device keeps the rest as it starts.
         // Refused here, said here (1035): the other device is told only that this one did not finish.
-        await keysDo(async () => void (await keys.keepVouched(r.vouched, asked))).catch((e: Error) => {
+        let kept: Awaited<ReturnType<typeof takeAnswer>> | undefined;
+        await keysDo(async () => void (kept = await takeAnswer(r, offered, host.keys.file, answerKept(host)))).catch((e: Error) => {
           host.log(`this device’s words were answered, and the answer not taken: ${e.message}`);
           throw e;
         });
-        // Its X-Wing key as your identity named it in the same act (0755); none where it asked with none (named later).
-        await keys.keepXwingAnswered(r.xwing, asked).catch((e: Error) => host.log(`this device’s X-Wing key: ${e.message}`));
-        // Your settings' workspace, and the key they are sealed with, as the holder has them (0205, 0454).
-        const you = keys.youOf(r.you);
-        if (you?.seal) await keepSealKey(you.seal, host.keys.file);
+        const { asked, you } = kept!;
         host.log('this device was vouched for by your identity’s holder (0454)');
         // Answered now (1035): what follows takes a phone many seconds, longer than the other device waits.
         void (async () => {
           // A new signing key (another identity's was here, or this device's was removed): each copy starts again with
           // it, as signing in again does. The key it had, kept (1037), restarts nothing.
-          if (asked.pending) await host.person.comeBack();
+          // Whatever that restart comes to, your settings are taken (1037).
+          if (asked.pending) await host.person.comeBack().catch((e: Error) => host.log(`this device’s syncing starting again: ${e.message}`));
           if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
           await personChanged(host);
         })().catch((e: Error) => host.log(`this device going on as the one vouched for: ${e.message}`));

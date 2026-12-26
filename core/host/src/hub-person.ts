@@ -200,6 +200,8 @@ export class HubPerson {
     youSource: async () => (await this.p.you()?.source()) ?? null,
     succeeds: () => this.succeeds(),
     youJoin: async (src) => this.p.you()?.join(src),
+    youHanded: async (src, person) => this.p.you()?.handed(src, person),
+    youUnhanded: async () => this.p.you()?.unhanded(),
     deviceName: async () => (await this.p.deviceName()).name,
     accountServer: () => this.p.accountServer(),
     keepServerDevice: async (line) => void (await this.p.servers()?.keepDevice(line)),

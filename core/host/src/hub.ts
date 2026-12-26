@@ -41,6 +41,7 @@ import type { CloseOptions, CloseStep, Host, HostOptions } from './host.js';
 import { HttpError } from './base/errors.js';
 import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
+import { answerLeft } from './vouchAnswer.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
 import { LET_GO_MS } from './base/paces.js';
@@ -93,7 +94,7 @@ import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
-import { forServerDevice, settingsLogTag, YouKeeper, youDir } from './youStore.js';
+import { dropHandedYou, forServerDevice, keepHandedYou, settingsLogTag, YouKeeper, youDir } from './youStore.js';
 import { YourWorkspaces } from './yourWorkspaces.js';
 import { YourServers } from './yourServers.js';
 import { carriedFromSaid, carryDevice, carryHolder } from './carries/index.js';
@@ -545,6 +546,11 @@ export class Hub implements HubServed, HubParts {
       await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, ...(this.o.settings ? { settings: this.o.settings.file } : {}), log: (m) => this.log(m), server: this.profile.isServer });
       // Its settings as a carry left them (1000 M1: R's images among R's options).
       this.o.settings?.reread();
+    }
+    // An answer to this device's request to be yours, left from before it stopped (1037), kept before anything opens.
+    const yours = this.o.you?.dir;
+    if (!this.newerData && this.profile.managesPerson && yours) {
+      await answerLeft(this.personFile, { handed: (you, person) => keepHandedYou(yours, you, person), unhanded: () => dropHandedYou(yours), log: (m) => this.log(m) });
     }
     // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
     this.holderCarries ??= whileIdentityHeld(async (p) => {

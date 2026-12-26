@@ -5,7 +5,7 @@ changes: [0454, 0916, 1018, 1025, 1029, 1035]
 ---
 # 1037 · Joining, leaving and coming back on one set of rules
 
-**Status: in progress.** Step 1 built in part. Asked for by the owner (2026-12-25) after an audit of every way a device, a
+**Status: in progress.** Steps 1 and 2 built in part. Asked for by the owner (2026-12-25) after an audit of every way a device, a
 person or a server joins, leaves, is lost and comes back: "I want the structural defects found and removed, not another
 round of patches."
 
@@ -42,7 +42,13 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    a workspace again keeps the device key it had there.
 2. **One saved way in.** What is handed to a device is on disk before either side says done, taken up again at each
    start, and safe to do twice; a link is spent once the one joining has it on disk. Words, links, a server's sign-in
-   and recovery go through it.
+   and recovery go through it. *Built so far:* the answer to a device's
+   request (the vouch, its X-Wing key as named, your settings' key and where they are) is saved before any of it is
+   kept (`vouch-answer.json`), kept from there, and kept again as the device starts where it was stopped among those
+   writes; where your settings are is noted beside them (`you.handed.json`) and taken at that start, into the store
+   here where there is one, else awaited with none founded; a restart of syncing that fails no longer loses it. A
+   device stopped after any of its first writes is in within seconds of starting again. The device that answered is
+   still told "did not finish" then. Still to do: the link, and recovery.
 3. **Every device found by an address apart from the secret**, as servers are. The secret still changes at a removal and
    still seals what is written. A device removed is told so. Reconnect…, the secret before, and the taking of secrets
    from your list (1025, 1029) go. Its cost: a device removed can see when the others are there, never what they write.

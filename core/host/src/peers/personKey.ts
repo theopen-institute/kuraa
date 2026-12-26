@@ -10,6 +10,10 @@
 // Made where the identity's key is in hand: on the device that holds it (in its file, or in an act, while the key is
 // held for it: person.ts), since only that device names it. A server's device is sealed nothing of it (decision 3).
 //
+// Where a server keeps the identity (0611) it names the key and holds none of it: a device signing in offers one made
+// for the offer (offerPersonKey), which the server names where the identity has none named, and the device keeps only
+// once named (keepPersonKeyAnswered).
+//
 // The host reads the secret half (to seal it to the next device), as it reads your settings' key: a fault in the host
 // could read it, as it can read every workspace open here.
 import { readFile } from 'node:fs/promises';
@@ -18,11 +22,11 @@ import { personKeyText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../base/crypto.js';
 import { writePrivate, type SecretPair } from '../base/keys.js';
 import { openSealedTo, sealToKey, xwingFromSecret } from '../boxKey.js';
-import { readPair, writePair, type StoredPair } from '../storedKeys.js';
+import { forgetKeyFile, readPair, writePair, type StoredPair } from '../storedKeys.js';
 import { xwingMake } from '../signerCore.js';
 import { signHex, type SigningKey } from '../signer.js';
 import { identityKeyOf } from './identityActs.js';
-import type { IdentityState } from './kel.js';
+import { resolve, type IdentityState, type KeyEvent } from './kel.js';
 import { verifyHex } from './keyKinds.js';
 import type { Person } from './person.js';
 import { statementNumber } from './records.js';
@@ -151,4 +155,63 @@ export async function ownPersonKeyNamed(p: Person, state: IdentityState | null, 
   const named = namePersonKey(p, pair.publicKey.toString('hex'), kept?.n);
   await keepPersonKeyNamed(named, file);
   return named;
+}
+
+// Where a server keeps the identity (0611) ---------------------------------------------------
+
+/** What a device signing in says of its person's key: the statement it has kept, and a key made for this offer. */
+export interface PersonKeyOffered {
+  named?: PersonKeyStatement;
+  offer?: string;
+}
+
+/** Where a key made to be offered is kept until the answer names it, or does not: never the place of a key that is named. */
+const offeredFile = (person: string) => join(dirname(person), 'person-key-offered.json');
+const OFFERED: StoredPair = { kind: 'person-key-offered', pair: xwingFromSecret, damaged: 'replace' };
+
+/**
+ * What this device says of its person's key as it signs in to the server keeping their identity: the statement kept
+ * here for the identity it had (`id`), and a key made now for this offer alone, kept apart until it is named: one
+ * offered before and not known named is never offered again, so no key is ever named for two identities.
+ */
+export async function offerPersonKey(id: string | null, file: string): Promise<PersonKeyOffered> {
+  const named = id ? await personKeyNamedHere(id, file) : null;
+  const pair = xwingMake();
+  await forgetKeyFile(offeredFile(file));
+  await writePair(offeredFile(file), pair, OFFERED);
+  return { ...(named ? { named } : {}), offer: pair.publicKey.toString('hex') };
+}
+
+/**
+ * The statement the server answered with kept here, for the identity `events` are the log of, where it counts and is
+ * not behind the one kept; the key offered kept as the person's where it is the one named, and let go of either way.
+ * Whether a statement was kept.
+ */
+export async function keepPersonKeyAnswered(v: unknown, events: KeyEvent[], file: string): Promise<boolean> {
+  const offered = await readPair(offeredFile(file), OFFERED).catch(() => null);
+  const state = resolve(events);
+  const s = readPersonKeyStatement(v);
+  const counts = !!s && !!state && s.person === state.id && personKeyPlace(state, s.personKey) >= 0;
+  if (counts && offered?.publicKey.toString('hex') === s.xwing) await keepPersonKey(offered, file);
+  await forgetKeyFile(offeredFile(file));
+  if (!counts) return false;
+  const kept = await personKeyNamedHere(s.person, file);
+  if (kept && (kept.proof === s.proof || (personKeyPlace(state, kept.personKey) >= 0 && personKeyLater(state, kept, s)))) return false;
+  await keepPersonKeyNamed(s, file);
+  return true;
+}
+
+/**
+ * The key a server keeping an identity names (0611): `person`, the identity with its key in hand there; `account`,
+ * the statement it has kept; `said`, what the device signing in says (PersonKeyOffered, not yet checked). The one the
+ * account or the device has, where it counts (the later), named again under the identity's key now where it was named
+ * under one it moved from; else the key the device offers. Null where there is none to name.
+ */
+export function personKeyForAccount(person: Person, account: PersonKeyStatement | undefined, said: unknown): PersonKeyStatement | null {
+  const state = resolve(person.events);
+  if (!state) return null;
+  const o = said as { named?: unknown; offer?: unknown } | null;
+  const now = personKeyOf(state, [account, readPersonKeyStatement(o?.named)].filter((s): s is PersonKeyStatement => !!s));
+  if (now) return now.personKey === person.publicKey.toString('hex') ? now : namePersonKey(person, now.xwing, now.n);
+  return typeof o?.offer === 'string' && XWING.test(o.offer) ? namePersonKey(person, o.offer, account?.n) : null;
 }

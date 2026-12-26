@@ -10,12 +10,14 @@ import { dirname, join } from 'node:path';
 import { readIfThere } from './base/files.js';
 import { keyFromSecret, writePrivate } from './base/keys.js';
 import { keepSealKey } from './sealing.js';
-import { loadHolder, loadPerson, type AskedKey, type YouGiven } from './peers/index.js';
+import { loadHolder, loadPerson, loadPersonKey, type AskedKey, type YouGiven } from './peers/index.js';
 
 /** What the one keeping your identity answers a device's request with. */
 export interface VouchAnswer {
   vouched?: unknown;
   xwing?: unknown;
+  /** Your own sealing key as your identity named it (1039), where a server keeps the identity and named one. */
+  personKey?: unknown;
   you?: unknown;
 }
 
@@ -74,6 +76,9 @@ async function keepAnswer(r: VouchAnswer, offered: AskedKey, person: string, o: 
   }
   // Its X-Wing key as your identity named it in the same act (0755); none where it asked with none (named later).
   await keepXwingAnswered(r.xwing, asked, person).catch((e: Error) => o.log(`this device’s X-Wing key: ${e.message}`));
+  // Your own sealing key as the server keeping your identity named it (1039): the one this device offered, kept, where it is that one.
+  const kept = r.personKey !== undefined ? await (await loadPerson()).readPerson(person) : null;
+  if (kept) await (await loadPersonKey()).keepPersonKeyAnswered(r.personKey, kept.events, person).catch((e: Error) => o.log(`your own key: ${e.message}`));
   // The key your settings are sealed with, as the holder has it (0205, 0454).
   if (you?.seal) await keepSealKey(you.seal, person);
   return { asked, you };

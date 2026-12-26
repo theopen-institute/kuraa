@@ -173,6 +173,8 @@ export class Self {
         this.passedFor = records;
         return false;
       }
+      // The statement with it, where none is kept yet: what this device says of the key from now on.
+      if (!(await personKeyNamedHere(person.id, file))) await keepPersonKeyNamed(named, file);
       this.ctx.log('peers: your own key, which opens what is sealed for you, taken from another device of yours (1039)');
       here = await personKeyHere(file);
       if (!here) return false;

@@ -138,9 +138,11 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
    `person-key-for`, the key sealed to one device or to the backup key's half, by any device of the person's that has
    it; a server's device sealed nothing): named as the identity next signs, said in each workspace, taken by a device
    as the workspace has it sealed to it, sealed on as records of whose a device is are taken. Its test runs two real
-   devices, the second holding no identity. Not built yet: the case where a server keeps the identity; the key made
-   anew (decision 6, with step 2); a recovery opening it with the recovery key (with step 2, when there is something
-   to open).
+   devices, the second holding no identity. *And where a server keeps the identity*: a device signing in offers a key
+   made for that offer, the server names it where the identity has none named (or names again the one it has, under
+   the identity's key now) and keeps the statement alone; the device keeps the key only once the answer names it.
+   Not built yet: the key made anew (decision 6, with step 2); a recovery opening it with the recovery key (with
+   step 2, when there is something to open).
 2. Sealing to people: a workspace's secret in a removal, a sealed space's keys, private files; servers and server
    devices by their own keys. The carry. Not built.
 3. What step 2 makes needless taken away: the hand between your own devices, the secret of before, the settings'

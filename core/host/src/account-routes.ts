@@ -16,7 +16,7 @@ import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource, typ
 import { body, given } from './input.js';
 import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
-import { backupOf, isHexKey, type MoveInPending } from './peers/index.js';
+import { backupOf, isHexKey, loadPersonKey, type MoveInPending } from './peers/index.js';
 import { accountAct, accountPasskeys, callAccount, forgetAccount, keepAccount, keptAddress, offerYou, passkeyLink, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
 import { boxKeys } from './boxKey.js';
 
@@ -109,7 +109,9 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const offered = await keys.requestKey();
     const kept = keys.keptSaid(offered);
     // Its X-Wing key too, with its key's word for it, for the identity there to name as it vouches (0870).
-    const r = await callAccount<{ vouched: unknown; xwing?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: offered.key.publicKey.toString('hex'), name: await deviceName(host), box: offered.box, ...(offered.xwing ? { xwing: offered.xwing } : {}), ...(kept ? { kept } : {}) } });
+    // And what it has of your own sealing key (1039): the statement kept, and a key for the identity there to name where it has none.
+    const personKey = await (await loadPersonKey()).offerPersonKey(before.identity?.id ?? null, host.keys.file);
+    const r = await callAccount<{ vouched: unknown; xwing?: unknown; personKey?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: offered.key.publicKey.toString('hex'), name: await deviceName(host), box: offered.box, ...(offered.xwing ? { xwing: offered.xwing } : {}), ...(kept ? { kept } : {}), personKey } });
 
     if (typeof r.email !== 'string') throw new HttpError(502, `${origin} did not say which account you signed in to`);
     // Another identity's account, approved by mistake: nothing kept, the identity here as it was.

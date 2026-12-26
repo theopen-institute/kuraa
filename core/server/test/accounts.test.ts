@@ -22,6 +22,7 @@ import { Accounts, AccountRefused, PASSKEY_WAIT_MS, accountKeysSealed, emailOf, 
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/serverDevices.js';
 import { Web } from '../src/web.js';
+import { keepPersonKeyAnswered, offerPersonKey, personKeyHere, personKeyNamedHere } from '../../host/src/peers/personKey.js';
 
 const SERVER = 'ee'.repeat(32);
 const dirs: string[] = [];
@@ -241,6 +242,39 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const wrong = { xwing: other.asked.xwing!.xwing, proof: d.asked.xwing!.proof };
     const r2 = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...other.said('Phone'), xwing: wrong } });
     expect(r2.xwing).toBeUndefined();
+  });
+
+  it('names the person’s own sealing key as a device offers it signing in, and keeps none of it (1039)', async () => {
+    const x = accounts();
+    const { account } = await madeAccount(x);
+    const laptop = await device();
+    const offered = await offerPersonKey(null, laptop.file);
+    expect(offered.named).toBeUndefined();
+    const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...laptop.said('Laptop'), personKey: offered } });
+    // Named by the identity, the key the device offered; the device keeps it as the person's once it is named.
+    expect(r.personKey).toMatchObject({ person: account.person, xwing: offered.offer });
+    const person = await keepVouched(r.vouched, laptop.asked, laptop.file);
+    expect(await personKeyHere(laptop.file)).toBeNull();
+    expect(await keepPersonKeyAnswered(r.personKey, person.events, laptop.file)).toBe(true);
+    expect((await personKeyHere(laptop.file))!.publicKey.toString('hex')).toBe(offered.offer);
+    expect(await personKeyNamedHere(account.person, laptop.file)).toEqual(r.personKey);
+    // The server has the statement and no key: nothing it keeps holds the secret half.
+    const kept = readFileSync(x.file, 'utf8');
+    expect(kept).toContain(offered.offer!);
+    expect(kept).not.toContain((await personKeyHere(laptop.file))!.secretKey.toString('hex'));
+    // A second device signing in offers one too: the one named stands, and this device waits for the laptop to seal it.
+    const phone = await device();
+    const second = await offerPersonKey(null, phone.file);
+    const r2 = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...phone.said('Phone'), personKey: second } });
+    expect(r2.personKey).toEqual(r.personKey);
+    const there = await keepVouched(r2.vouched, phone.asked, phone.file);
+    expect(await keepPersonKeyAnswered(r2.personKey, there.events, phone.file)).toBe(true);
+    expect(await personKeyHere(phone.file)).toBeNull();
+    // A statement of another identity's, sent as its own, names nothing here.
+    const other = await madeAccount(x, 'bo@example.org', 'Bo');
+    const tablet = await device();
+    const r3 = await x.a.signIn({ grant: await granted(x, other.account, 'sign-in'), device: { ...tablet.said('Tablet'), personKey: { named: r.personKey } } });
+    expect(r3.personKey).toBeUndefined();
   });
 
   it('adds a passkey from a device of its person’s, or by mail always (0952); lists them for a device, and removes one by an act (0702, M2)', async () => {

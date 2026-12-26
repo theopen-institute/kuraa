@@ -1061,6 +1061,48 @@ export class Identity {
     return genesis;
   }
 
+  /**
+   * Whom a beginning of the log this device went on under named as reading a sealed space, that the policy it held
+   * until then did not (1039): by space. A beginning carries the state, what a space's readers agreed to in it, and a
+   * device behind where it stood takes it on its writer's word; so a state made by whoever holds the writer's device
+   * named anyone as agreed to, and every reader's device sealed them the space's key. Kept here alone: to these this
+   * device seals nothing of the space and serves none of it (spaceKeyring.ts, access.ts), until a reader it knew has
+   * sealed them its latest key, or its own person agrees (letRead).
+   */
+  private readonly withheld = new JsonStore<Record<string, string[]>>(() => join(this.stateDir, 'readers-withheld.json'), {
+    private: true,
+    makeFolder: false,
+    read: (text) => {
+      const v = text ? (JSON.parse(text) as unknown) : {};
+      if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.values(v).every((l) => Array.isArray(l) && l.every((p) => typeof p === 'string'))) throw new Error('not readers by space');
+      return v as Record<string, string[]>;
+    },
+  });
+
+  /** Whom this device gives nothing of a sealed space, though the policy says they read it (withheld): by space. */
+  async withheldReaders(): Promise<Map<string, Set<string>>> {
+    return new Map(Object.entries(await this.withheld.get().catch(() => ({} as Record<string, string[]>))).map(([space, people]) => [space, new Set(people)]));
+  }
+
+  /** Readers of a space withheld from no longer (withheld): these, or all of them. Whether any were. */
+  async letRead(space: string, people?: readonly string[]): Promise<boolean> {
+    if (!(await this.withheldReaders()).get(space)?.size) return false;
+    await this.withheld.change((now) => {
+      const left = people ? (now[space] ?? []).filter((p) => !people.includes(p)) : [];
+      const { [space]: _was, ...rest } = now;
+      return left.length ? { ...rest, [space]: left } : rest;
+    });
+    return true;
+  }
+
+  /** The readers of each sealed space as a policy has them (the workspace's own history too, where it is sealed: 0757). */
+  private sealedReaders(policy: Policy): Map<string, Set<string>> {
+    const out = new Map<string, Set<string>>();
+    if (!policy.founded) return out;
+    for (const space of new Set([...policy.sealedSpaces(), ...(policy.sealed ? [policy.everyone] : [])])) out.set(space, policy.audienceReaders(space));
+    return out;
+  }
+
   /** The beginnings of the log this device has gone on from (1020), and what it lost at each: kept here alone, for what it says after (begunSaid). */
   private readonly beginnings = new JsonStore<Beginning[]>(() => join(this.stateDir, 'beginnings.json'), {
     private: true,
@@ -1278,6 +1320,8 @@ export class Identity {
       const ours = (await this.records()).filter((r) => r.workspace === ws.id);
       const next = ours.find((r) => r.kind === 'policy' && r.subject === genesis);
       if (pin !== from || pin === genesis || !next) return false;
+      // Who read each sealed space by the policy held until now (withheld).
+      const read = this.sealedReaders(await this.policy());
       // The beginning gone on from, noted here with what this device lost at it (begunSaid).
       const was = ours.find((r) => r.kind === 'policy' && r.subject === pin);
       if (was && policyEntry(was).op.t === 'genesis') {
@@ -1300,6 +1344,17 @@ export class Identity {
       await this.leaveBefore();
       this.unapplied = true;
       await this.reconcileNow().catch(() => undefined);
+      // Whom the beginning names as reading a sealed space, that the policy held until now did not: withheld from here,
+      // whatever the state says its readers agreed to (1039). None where the state is what this device worked out.
+      const named = new Map<string, string[]>();
+      for (const [space, now] of this.sealedReaders(await this.policy())) {
+        const added = [...now].filter((p) => !read.get(space)?.has(p)).sort();
+        if (added.length) named.set(space, added);
+      }
+      if (named.size) {
+        await this.withheld.change((now) => ({ ...now, ...Object.fromEntries([...named].map(([space, added]) => [space, [...new Set([...(now[space] ?? []), ...added])].sort()])) }));
+        this.log?.(`peers: the beginning names ${[...named.values()].reduce((n, l) => n + l.length, 0)} reader(s) of ${named.size} sealed space(s) that this device did not know to read them: it gives them nothing of those until a reader it knew has, or its person agrees`);
+      }
       return true;
     });
   }
@@ -1750,8 +1805,10 @@ export class Identity {
   }
 
   /** Agree, as a space's reader, to whom its audience now names (0073, step 2b): PolicyMaking.agree. */
-  agree(space: string, key: KeyPair): Promise<void> {
-    return this.making.agree(space, key);
+  async agree(space: string, key: KeyPair): Promise<void> {
+    await this.making.agree(space, key);
+    // And to whom a beginning named there, withheld from here until this person's word (withheld).
+    await this.letRead(space);
   }
 
   /** Write the policy down for a workspace just made (`fresh`): its genesis, pinned (policyMaking.ts). */

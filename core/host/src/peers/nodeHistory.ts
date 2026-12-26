@@ -199,7 +199,7 @@ export class NodeHistory {
       // Whose a device is, and whether they read the space now (the everyone-space: everyone in the workspace, 0757).
       reads: (device, space) => {
         const person = access.personOfDevice(device);
-        return !!person && !!access.policy?.mayRead(person, space);
+        return !!person && access.readsSpace(person, space);
       },
       // A device out since, whose key was once a person's who reads the space still (revoked, or left behind in a
       // recovery: 0868, *A key cut since*; as the pack logs' signerReads, 0830): asked only by a reader of the space,

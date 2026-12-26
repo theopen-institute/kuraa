@@ -149,6 +149,15 @@ export interface PathRulesPort {
   adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>): Promise<void>;
 }
 
+/**
+ * Whom a space proposes to its readers: those its audience names and they have not agreed to (Policy.proposed), and
+ * those a beginning of the log named there that this device did not know to read it (1039: Identity.withheldReaders),
+ * agreed to in the state it carried, which this device has only its writer's word for.
+ */
+function proposedIn(policy: Policy, withheld: Map<string, Set<string>>, space: string): string[] {
+  return [...new Set([...policy.proposed(space), ...(withheld.get(space) ?? [])])].sort();
+}
+
 /** Who may change and read each path, and its pages published (0066, 0069, 0268). */
 export class PathRules {
   constructor(
@@ -170,6 +179,7 @@ export class PathRules {
     const words = (w: string) => (w === 'admins' ? 'admins' : w === 'owner' ? 'the owner' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
     // As other devices judge it (the gate's mayChange, 1000 R1): `.kuraa/format.json` its admins' alone (0975).
     const canWrite = await this.mayChangeHere(path, { space });
+    const withheld = await this.node.identity.withheldReaders();
     // Read only by the whole workspace's permission, where it names the people chosen (0508): whom to ask.
     const onlyReading = !canWrite && rule?.path === '' && changersOf(policy).state === 'chosen'
       ? policy.people().filter((p) => policy.isAdmin(p.id) && p.id !== me).sort((a, b) => Number(policy.isOwner(b.id)) - Number(policy.isOwner(a.id))).map((p) => names.get(p.id) || `${p.id.slice(0, 8)}…`)
@@ -184,7 +194,8 @@ export class PathRules {
       you: me,
       // Who reads it: everyone in the workspace (null), or a space's audience (0066).
       // Of them, in a sealed workspace, whom someone who did not read it added, not agreed to by a reader yet (0073, 2b).
-      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...([...policy.proposed(space)].length ? { proposed: [...policy.proposed(space)], ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
+      // And whom a beginning of the log named there that this device did not know to read it (1039), asked of its person as those are.
+      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...(proposedIn(policy, withheld, space).length ? { proposed: proposedIn(policy, withheld, space), ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
       notKept: await this.notKeptOf(path, me),
       ...((await this.notYours(policy, me, path, space)) ? { notYours: true as const } : {}),
     };
@@ -673,7 +684,7 @@ export class PathRules {
       clashes: await this.clashes(policy, names, me, shown),
       // The owner's: what their file list leaves out (0687), to open from here.
       ...(policy.founded && me && policy.owner === me ? { notListed: await this.notListedInWords(known.files, names, policy, me) } : {}),
-      ...(policy.founded && policy.sealed && me ? { asked: this.asked(known.files, names, policy, me) } : {}),
+      ...(policy.founded && policy.sealed && me ? { asked: this.asked(known.files, names, policy, me, await this.node.identity.withheldReaders()) } : {}),
     };
   }
 
@@ -688,15 +699,15 @@ export class PathRules {
   }
 
   /** The spaces this person reads that propose someone (RulesInfo.asked), sorted by the path they are named by. */
-  private asked(files: string[], names: Map<string, string>, policy: Policy, me: string): NonNullable<RulesInfo['asked']> {
+  private asked(files: string[], names: Map<string, string>, policy: Policy, me: string, withheld: Map<string, Set<string>>): NonNullable<RulesInfo['asked']> {
     const by = new Map<string, string[]>();
     for (const path of files) {
       const space = this.host.spaceOf(path);
-      if (!space || path.endsWith('/.gitkeep') || !policy.spaceHolds(space, me) || ![...policy.proposed(space)].length) continue;
+      if (!space || path.endsWith('/.gitkeep') || !policy.spaceHolds(space, me) || !proposedIn(policy, withheld, space).length) continue;
       by.set(space, [...(by.get(space) ?? []), path]);
     }
     return [...by].map(([space, paths]) => {
-      const proposed = [...policy.proposed(space)];
+      const proposed = proposedIn(policy, withheld, space);
       const s = policy.spaces.get(space)!;
       // The owner proposed by the rule, said as the owner; anyone else by name.
       const who = proposed.map((id) => (id === policy.owner && s.audience.includes('owner') && !s.audience.includes(id) ? 'owner' : id));

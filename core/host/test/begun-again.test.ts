@@ -268,6 +268,56 @@ describe('the log begun again in place (1020)', () => {
     expect((await w.phone.id.begunSaid()).begun?.mine).toBe(1);
   });
 
+  it('a beginning that names a reader of a sealed space is given nothing of it by a device that did not know them to read it, until its person agrees (1039)', async () => {
+    const w = await workspace();
+    // A space of Bo's and Cy's, which Ada, the owner, does not read.
+    const space = await w.bos.id.newSpace([w.bo.id, w.cy.id], w.bos.key as never);
+    await all(w.devices);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    for (const d of w.devices) expect((await d.id.policy()).audienceReaders(space).has(w.ada.id), d.label).toBe(false);
+    // Cy's device away while the laptop confirms more. Then whoever holds the laptop begins the log again, its state
+    // saying Ada reads the space, with nothing left for its readers to agree to.
+    const there = [w.laptop, w.phone, w.bos];
+    await grant(w.laptop, w.cy, 'admin');
+    await w.laptop.cp.writeNow();
+    await all(there);
+    const pin = (await w.laptop.id.pin())!;
+    const read = await w.laptop.id.settled();
+    const good = (await w.laptop.id.policy()).state!(pin);
+    const spaces = good.spaces.map(([id, x]) => (id === space ? [id, { ...x, audience: [...x.audience, w.ada.id].sort() }] : [id, x])) as typeof good.spaces;
+    const making = (w.laptop.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making;
+    const forged = await making.makePolicy({ t: 'genesis', state: { ...good, spaces, at: read.chain.at(-1)!.id } }, w.laptop.key);
+    const record = (await w.laptop.id.records()).filter((r) => r.subject === forged);
+    // Bo's device, which holds the log, does not follow it. Cy's, behind, has only the writer's word, and does.
+    await w.bos.id.takeRecords(JSON.parse(JSON.stringify(record)));
+    expect(await w.bos.id.pin()).toBe(pin);
+    await w.cys.id.takeRecords(JSON.parse(JSON.stringify(record)));
+    expect(await w.cys.id.pin()).toBe(forged);
+    // To its policy Ada reads the space, agreed to. The device gives her nothing of it all the same.
+    expect((await w.cys.id.policy()).audienceReaders(space).has(w.ada.id)).toBe(true);
+    expect((await w.cys.id.policy()).proposed(space).size).toBe(0);
+    expect([...((await w.cys.id.withheldReaders()).get(space) ?? [])]).toEqual([w.ada.id]);
+    expect((await w.bos.id.withheldReaders()).size).toBe(0);
+    // Until Cy agrees, on that device.
+    await w.cys.id.agree(space, w.cys.key as never);
+    expect((await w.cys.id.withheldReaders()).size).toBe(0);
+  });
+
+  it('a true beginning withholds from no one on a device that holds the log (1039)', async () => {
+    const w = await workspace();
+    await w.bos.id.newSpace([w.bo.id, w.cy.id], w.bos.key as never);
+    await all(w.devices);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    const genesis = await w.laptop.cp.beginAgain();
+    await all(w.devices);
+    for (const d of w.devices) {
+      expect(await d.id.pin(), d.label).toBe(genesis);
+      expect((await d.id.withheldReaders()).size, d.label).toBe(0);
+    }
+  });
+
   it('a beginning less sealed than the policy held is followed by no device, behind or not (the third audit)', async () => {
     const w = await workspace();
     const pin = (await w.laptop.id.pin())!;

@@ -333,6 +333,11 @@ export class Identity {
     return this.remoteSet.members();
   }
 
+  /** Every device key in, a key a device was under before too (1037; remotes.ts): for whose word counts, not whom to meet. */
+  membersOfRecord(): Promise<Member[]> {
+    return this.remoteSet.membersOfRecord();
+  }
+
   /** The devices this one syncs or fetches with: those in the workspace, and a fork's origin's (0072; remotes.ts). */
   devicesToMeet(): Promise<Member[]> {
     return this.remoteSet.devicesToMeet();
@@ -1498,7 +1503,7 @@ export class Identity {
     const assigners = new Set<string>();
     const linkMakers = new Set<string>();
     const groups = [...policy.groups.keys()];
-    for (const d of [self, ...(await this.members()).map((m) => m.key)]) {
+    for (const d of [self, ...(await this.membersOfRecord()).map((m) => m.key)]) {
       const id = w.personOf.get(w.signsWith.get(d) ?? '')?.key ?? null;
       if (id) persons.set(d, id);
       if (policy.isAdmin(id)) managers.add(d);

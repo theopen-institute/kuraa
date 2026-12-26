@@ -77,6 +77,11 @@ import type { SealedRefs } from './sealedRefs.js';
  * The stores whose pack logs are carried on each connection (1037). Two devices have one connection through the DHT for
  * all the workspaces they share (deviceSwarm.ts), and Corestore answers on a connection, for a log not open yet, from
  * the store that replicated on it last. So where several stores are on one, a log asked for is looked for in each.
+ *
+ * This takes over the answer Corestore itself gives on a connection for a log not open (its pairing of
+ * 'hypercore/alpha') and calls its own `_attachMaybe` on each store: read from corestore 7.16 (lib and index.js,
+ * replicate). Neither is part of what it promises, and the types do not say if one goes: the test that does is
+ * hub-one-key.test.ts, "carries the pack logs of two sealed workspaces on the one connection two devices have".
  */
 const storesOn = new WeakMap<object, Set<Corestore>>();
 

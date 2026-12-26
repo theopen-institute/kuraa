@@ -217,9 +217,10 @@ export class Hearing {
   }
 
   /** Whether a hello shows its device holds the key of a device in the workspace, not out of it: its key before (keyBefore.ts). */
+  // TRANSITION(1037, until 0.40): a device heard by the key its folder had before (keyBefore.ts).
   private async wasIn(link: PeerLink, h: Hello): Promise<boolean> {
     const was = wasShown(h.was, link.key, this.ctx.myKey());
-    return !!was && !this.ctx.isOut(was) && !!(await this.memberOf(was));
+    return !!was && !this.ctx.isOut(was) && (await this.ctx.identity.membersOfRecord()).some((m) => m.key === was);
   }
 
   /**

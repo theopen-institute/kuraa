@@ -60,7 +60,9 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    (`.joining-again.<hash>`), so a later start goes on too: the device that lets it in is often not reachable at the
    first. A link for one person, used, lets the one it was used by in again (their key was said
    let in by it, no one revoked it on purpose, the key is not cut, and where the join counted the person is in still),
-   and no one else. Until step 3b such a join leaves the first folder's device listed beside the second. Still to
+   and no one else. A join turned away is gone on with unless the link itself was refused (used, revoked,
+   expired, its maker out) or this device is out: not where the device asked had not its policy yet, nor where the
+   two run Kuraas that do not sync (`refusalLasts`). Until step 3b such a join leaves the first folder's device listed beside the second. Still to
    do: recovery, and the answering device told by what is saved.
 3. **One link between two devices** (the owner, 2026-12-25: "parts 1 and 2 now, part 3 later"), in stages:
    - **a. Every device under its own key on the network**, as a server always was (0677), whatever the workspace's
@@ -89,22 +91,30 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      secret left where it is kept) and takes the device's. It is then a device anew of the same person: it says
      under the new key which key it signs with, the same as before, and who is in a workspace, who is its primary
      device and who may do what are all told by that key, so nothing of the policy moves and no secret is made
-     anew. The key of before stays in the records as a device that never comes: the others list the two as one
-     (deviceCopies.ts), and this device leaves it out of its own list. The links it made stay good (signed by the
+     anew. The key of before says, once, in the records, that its device is under the new key (a `moved` record,
+     signed with the key of before as the workspace's node starts): where the key it names is in too and signs
+     with the same key, every device stops meeting, dialling, listing and waiting for the key of before (`moved`
+     in who.ts, left out of `members`), which stays in for what it signed (`membersOfRecord`: its commits, its
+     records, its links), so nothing of who may do what turns on the record. The links it made stay good (signed by the
      key of before, in the workspace still, and answered by any device that may let their holder in). Not
      A device carried while it was behind (off as someone was removed and the secret made anew) would be
      known to no one under its new key and able to show no secret, and where every device is carried at once
      (this protocol) none would know another's key: so two things go with the carry. A carried device answers
      under its key of before on the DHT, only to say the key it is under now (`kuraa/now/1`, deviceSwarm.ts),
-     and whoever reaches it there as a device of the workspace looks for it under that one. And its hello, until
+     and whoever reaches it there as a device of the workspace looks for it under that one. It says so only to
+     a device of that workspace: one whose key is in it and not out, or that shows it holds such a key (its own
+     of before, said as the connection opens); anyone else, someone once in the workspace among them, learns
+     nothing, as the keys of before were one for each workspace and the new one is the device's everywhere. And its hello, until
      it is let in, carries the key of before with that key's signature over the new key and the device it is
      said to (`was`, keyBefore.ts): who holds the key of a device in the workspace, not out of it, is heard as
-     that device is, shown to be in by its records, and handed the secret. Both are the carry's, and go when it
-     does. Not
+     that device is, shown to be in by its records, and handed the secret. Both are the carry's, marked
+     `TRANSITION(1037, until 0.40)`, and go then with the answering on the name of before 1037 (asking.ts): by
+     then every device has met the others under its one key, or joins again. The `moved` record is read for as
+     long as records are. Not
      carried: a workspace the device's key was removed from, one this device is out of, a folder whose key's
      secret is not on this computer, a second folder of one workspace. Its cost: what the device kept of its own
      on components' shelves (`refs/kuraa/data/<shelf>/<key>`) stays under the key of before, as another device's,
-     and the key of before is still looked for by every device, as any device long gone is. Both go with step 4.
+     until step 4.
    - **c. One swarm for a device's key** (`peers/deviceSwarm.ts`), each workspace a set of channels on the connection
      two devices share, not a connection for each workspace. *Built*: a link's channels are named with the
      workspace's tag, from its id and both devices' keys, the same at both ends; a workspace's node has a seat on the
@@ -117,7 +127,13 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      So nothing is read from silence: the waits (three seconds for the other end to ask, three for a connection no
      one held), "no hello" read as "has not this workspace", the fork's second try, and the rule of its own for a
      device with one workspace are deleted. A connection is closed once no workspace holds it, nothing asked waits
-     for its answer and the other end has said what it wants; an end that says nothing is given ten seconds. A workspace whose topic finds a device already connected asks then (Hyperswarm makes no second connection, and
+     for its answer and the other end has said what it wants; an end that says nothing is given ten seconds. An
+     ask answered no is kept by the one that asked for as long as the connection lasts, so a yes that comes later
+     (the workspace opened at the other end since) makes the link at both ends. A device dialled for a workspace
+     it has closed answers no and the connection, if no other workspace holds it, closes at once; it is made
+     again only as Hyperswarm tries a device it is asked to reach (after about 1, 5 and 15 seconds, then every
+     ten minutes) and only for as long as the workspace dials (a minute at a time: reach.ts), so at most four
+     times for each dial. A workspace whose topic finds a device already connected asks then (Hyperswarm makes no second connection, and
      says the topic). A link
      lets go of a connection it shares instead of closing it. A device is told of no workspace it did not name by
      its tag, which takes the workspace's id and both keys to make. TCP, the local network and tunnels ask the same
@@ -138,7 +154,9 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      *Not built, and held on purpose*: these are the ways out when a device does not come back by itself, and the
      ways that replace them (3a to 3c, the carry) have run on real host processes only, where they showed two
      faults that reading had not. They go in the release after the one in which the new ways have run on the
-     owner's devices, not in the same one.
+     owner's devices, not in the same one. With them, at 0.40, goes what only carries devices across this change
+     (the `TRANSITION(1037…)` marks: answering under the keys of before, `was` in a hello, `device-before.json`
+     once its record is said, the name of before 1037 answered).
 4. **One group of devices for each person.** Your identity's statements say which devices are yours, once; a workspace
    names people, and a person's devices are in. Adding or removing a device is one act, on your identity, and every
    workspace and your settings follow it: nothing joins your settings, or each workspace, apart. A workspace's own

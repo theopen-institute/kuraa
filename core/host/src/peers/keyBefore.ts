@@ -5,6 +5,7 @@
 // for good. So its hello carries the key of before with that key's signature over the new key and the device it is
 // said to: who holds the key of a device in the workspace is heard as that device is, secret or none, as that device
 // connecting under its key of before would be.
+// TRANSITION(1037, until 0.40): the key of before shown in a hello (hellos.ts, hearing.ts wasIn) and on a connection (deviceSwarm.ts, NOW).
 import { deviceWasText } from '@kuraa-writer/kernel/signed';
 import { isHexKey } from './shapes.js';
 import { verifyHex } from './keyKinds.js';

@@ -37,6 +37,8 @@ export interface Who {
    * key: no device signing with it says its name), and the server device it signs in through (its key; null: none said).
    */
   keyNames: Map<string, { name: string; server: string | null }>;
+  /** The key each device says it is under now, where it said so under its key of before (1037: a `moved` record, its latest). */
+  movedTo: Map<string, string>;
   /** The box key a person's identity named for each of their keys (0702: its statement as a device), the latest; where it named one (0708). */
   boxes: Map<string, string>;
   /**
@@ -169,6 +171,8 @@ export function standing(list: MemberRecord[], claims: readonly string[]): Membe
 export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, devices = true): Who {
   const signsWith = new Map<string, string>();
   const names = new Map<string, string>();
+  const movedTo = new Map<string, string>();
+  for (const [by, latest] of latestEach('moved', list)) movedTo.set(by, latest.subject);
   // Each device's latest, in one pass (anyone may send a device's: not every record looked at again for each).
   for (const [by, latest] of latestEach('signs', list)) {
     signsWith.set(by, latest.subject);
@@ -248,7 +252,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     }
     c.ops = heads;
   }
-  return { signsWith, names, personOf, cut, keyNames, boxes, xwings };
+  return { signsWith, names, personOf, cut, keyNames, boxes, xwings, movedTo };
 }
 
 /**
@@ -310,6 +314,13 @@ export interface DevicesInOut {
   back: Set<string>;
   /** Of those out, the devices of people who left the workspace by themselves (0702, M15): where it went on, they say. */
   left?: Set<string>;
+  /**
+   * Of those in, the keys a device was under before (1037: its folder's, before it took its device's one key), each with
+   * the key it is under now: in still, as what it signed and the links it made count as they did, and no device to meet,
+   * dial or list. Only where it said so itself, and the key it names is in too and signs with the same key: the same
+   * computer of the same person, so nothing of who may do what turns on it.
+   */
+  moved?: Map<string, string>;
 }
 
 /** Which devices are in, and which out, by who is who (`w`) and the policy (Identity.devices). */
@@ -344,7 +355,9 @@ export function devicesFrom(w: Who, policy: Policy): DevicesInOut {
       if (gone.why !== 'takenOut') left.add(device);
     }
   }
-  return { in: inside, out, back, left };
+  const moved = new Map<string, string>();
+  for (const [was, now] of w.movedTo) if (was !== now && inside.has(was) && inside.has(now) && w.signsWith.get(was) === w.signsWith.get(now)) moved.set(was, now);
+  return { in: inside, out, back, left, moved };
 }
 
 /**

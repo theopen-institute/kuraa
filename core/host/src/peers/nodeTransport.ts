@@ -7,6 +7,7 @@ import type HyperDHT from 'hyperdht';
 import type { Discovery, SwarmConnection } from 'hyperswarm';
 import { takeSeat, type SwarmSeat } from './deviceSwarm.js';
 import type { SecretPair } from '../base/keys.js';
+import type { WasSaid } from './keyBefore.js';
 import { SAVING_BATTERY } from '../base/paces.js';
 import type { SigningKey } from '../signer.js';
 import type { StepTimer } from '../slowSteps.js';
@@ -40,6 +41,10 @@ export interface TransportContext {
   keyBefore(): SecretPair | null;
   /** A device reached under the key `was` says it is under `now` (deviceSwarm.ts, NOW). */
   movedTo(was: string, now: string): void;
+  /** This folder's key of before's word, to a device, that it is under this one now (keyBefore.ts); null where it had none. */
+  wasFor(to: string): WasSaid | null;
+  /** Whether a key is a device of this workspace, as the records say, and not out of it. */
+  knows(key: string): Promise<boolean>;
   ws(): WorkspaceIdentity;
   closing(): boolean;
   /** Leaving the workspace by its person's own word (node.ts, leaving): its swarm not made again meanwhile (rekey). */
@@ -283,6 +288,8 @@ export class NodeTransport {
         ...(this.o.joining ? { tried: (publicKey: Buffer, opts: unknown, socket: unknown) => watchTry(this.tries, this.o.report, publicKey, opts, socket) } : {}),
         closing: () => this.ctx.closing(),
         movedTo: (was, now) => this.ctx.movedTo(was, now),
+        wasFor: (to) => this.ctx.wasFor(to),
+        knows: (key) => this.ctx.knows(key),
       },
     });
     // A fixed port asked for and taken by something else: the DHT node is on another, which members told of the one

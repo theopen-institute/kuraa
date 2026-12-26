@@ -439,6 +439,7 @@ export async function takeDeviceKey(stateDir: string, from: string, personFile: 
   await createOnly(file, await readFile(from, 'utf8'), { parents: false });
 }
 
+// TRANSITION(1037, until 0.40): the key of before kept, to answer under it and to show it (peers/keyBefore.ts); from then only its file is read, to forget its secret (forgetDeviceKey).
 /** Where a workspace's device key of before the device's one is set aside (carries/device-one-key.ts, 1037). */
 export const deviceKeyBeforeFile = (stateDir: string): string => join(stateDir, 'device-before.json');
 
@@ -477,7 +478,9 @@ export async function keptDeviceKey(stateDir: string): Promise<{ publicKey: stri
  * left naming it, so the folder opened again is told to be no longer this computer's device rather than made one anew.
  */
 export async function forgetDeviceKey(stateDir: string): Promise<void> {
-  const file = deviceKeyFile(stateDir);
-  const v = await keyFileAt(file).catch(() => null);
-  if (typeof v?.keyStore === 'string') await outOfStore(v.keyStore, file);
+  // The key the folder had before it took the device's one too (1037), where it was set aside.
+  for (const file of [deviceKeyFile(stateDir), deviceKeyBeforeFile(stateDir)]) {
+    const v = await keyFileAt(file).catch(() => null);
+    if (typeof v?.keyStore === 'string') await outOfStore(v.keyStore, file);
+  }
 }

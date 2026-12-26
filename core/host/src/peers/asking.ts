@@ -14,6 +14,7 @@ import type { SwarmConnection } from 'hyperswarm';
 /** The channel's name: the connection's, with no workspace's tag. */
 export const ASKING = 'kuraa/ask/1';
 
+// TRANSITION(1037, until 0.40): a Kuraa of before answered on its own name, to be told why the two do not sync.
 /** The name a Kuraa of before 1037 opens for its one workspace (link.ts, CONTROL): answered, to say why the two do not sync. */
 const BEFORE = 'kuraa/control/1';
 

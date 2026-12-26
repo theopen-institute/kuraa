@@ -263,7 +263,7 @@ export class NodeMembership {
     steps?.begin('reading the workspace’s policy: who signs commits');
     // The keys commits here are signed with, named by their person (or device), as git checks them.
     const signers: { name: string; key: string }[] = [];
-    for (const d of [{ key: this.ctx.myKey(), name: this.ctx.name() }, ...(await this.ctx.identity.members())]) {
+    for (const d of [{ key: this.ctx.myKey(), name: this.ctx.name() }, ...(await this.ctx.identity.membersOfRecord())]) {
       const key = await this.ctx.identity.signingKeyOf(d.key);
       if (key) signers.push({ name: (await this.ctx.identity.personOf(key))?.name || d.name, key });
     }

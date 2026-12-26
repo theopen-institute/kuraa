@@ -6,6 +6,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import Protomux from 'protomux';
 import type { SwarmConnection } from 'hyperswarm';
 import { takeSeat, type SeatHolder, type SwarmSeat } from '../src/peers/deviceSwarm.js';
+import { wasFor } from '../src/peers/keyBefore.js';
 
 describe('a device’s swarm', () => {
   let testnet: Testnet;
@@ -23,7 +24,7 @@ describe('a device’s swarm', () => {
   const tagOf = (name: string) => crypto.hash(Buffer.from(name)).toString('hex').slice(0, 32);
 
   /** A workspace's place on a device's swarm: it asks for `name` on each connection it is given, and says which it was given. */
-  const seat = async (keyPair: ReturnType<typeof crypto.keyPair>, name: string) => {
+  const seat = async (keyPair: ReturnType<typeof crypto.keyPair>, name: string, more: Partial<SeatHolder> = {}) => {
     const given: SwarmConnection[] = [];
     const opened: SwarmConnection[] = [];
     const holder: SeatHolder = {
@@ -37,6 +38,7 @@ describe('a device’s swarm', () => {
       },
       relayThrough: () => null,
       closing: () => false,
+      ...more,
     };
     const s = await takeSeat({ bootstrap: testnet.bootstrap as never, dht: { ephemeral: true }, keyPair, holder });
     seats.push(s);
@@ -87,6 +89,26 @@ describe('a device’s swarm', () => {
     await vi.waitFor(() => expect(xd.opened).toHaveLength(1));
     expect(xd.opened[0]).toBe(xa.opened[0]);
   }, 40_000);
+
+  it('says the key it is under now, under a key of before, only to a device of that workspace', async () => {
+    const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+    const [x, xBefore, y, z, w, wBefore] = [0, 1, 2, 3, 4, 5].map(() => crypto.keyPair()) as [ReturnType<typeof crypto.keyPair>, ReturnType<typeof crypto.keyPair>, ReturnType<typeof crypto.keyPair>, ReturnType<typeof crypto.keyPair>, ReturnType<typeof crypto.keyPair>, ReturnType<typeof crypto.keyPair>];
+    // In the workspace: y by its key, w by the key it had before (it shows that one).
+    const known = new Set([hex(y), hex(wBefore)]);
+    const xa = await seat(x, 'a', { knows: (k) => Promise.resolve(known.has(k)) });
+    xa.seat.answerAs(xBefore);
+    const told = (into: string[][]): Partial<SeatHolder> => ({ movedTo: (was, now) => void into.push([was, now]) });
+    const [toY, toZ, toW]: [string[][], string[][], string[][]] = [[], [], []];
+    const ya = await seat(y, 'a', told(toY));
+    const za = await seat(z, 'a', told(toZ));
+    const wa = await seat(w, 'a', { ...told(toW), wasFor: (to) => wasFor(wBefore, hex(w), to) });
+    for (const s of [ya, za, wa]) s.seat.joinPeer(xBefore.publicKey);
+    await vi.waitFor(() => expect(toY).toContainEqual([hex(xBefore), hex(x)]), { timeout: 20_000 });
+    await vi.waitFor(() => expect(toW).toContainEqual([hex(xBefore), hex(x)]), { timeout: 20_000 });
+    // A stranger to the workspace reached it too, and was told nothing.
+    await new Promise((r) => setTimeout(r, 2000));
+    expect(toZ).toEqual([]);
+  }, 60_000);
 
   it('ends let go of, or awake, as last asked, whatever was under way', async () => {
     const k = crypto.keyPair();

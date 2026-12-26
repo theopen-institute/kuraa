@@ -226,7 +226,7 @@ export class Admission {
       return (e as Error).message;
     }
     // Any member's links (0038), if an admin's grant lets its holder in (0066).
-    const members = [this.ctx.myKey(), ...(await this.ctx.identity.members()).map((m) => m.key)];
+    const members = [this.ctx.myKey(), ...(await this.ctx.identity.membersOfRecord()).map((m) => m.key)];
     // `usedCounts`: for the one it was used by (usedAgain), its use is no reason to refuse; a revocation on purpose is (usedBy).
     const revoked = (await this.ctx.identity.revokedLinks()).filter((id) => !(usedCounts && id === l.id));
     return checkLink(l, { workspace: this.ctx.workspace(), members, revoked }) ?? this.ctx.identity.refuseGrant(l);

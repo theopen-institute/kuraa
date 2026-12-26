@@ -30,7 +30,7 @@ import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
 import type { Settling } from './checkpointing.js';
 import { Gossip } from './gossip.js';
-import type { MemberRecord } from './records.js';
+import { signRecord, type MemberRecord } from './records.js';
 import { Hellos } from './hellos.js';
 import type { Via } from './connections.js';
 import { takeDeviceKey } from '../storedKeys.js';
@@ -243,6 +243,8 @@ export class PeerNode {
       key: () => this.key,
       keyBefore: () => this.keyBefore,
       movedTo: (was, now) => void this.movedTo(was, now).catch((e: Error) => this.logUnlessClosing(e)),
+      wasFor: (to) => (this.keyBefore ? wasFor(this.keyBefore, this.myKey, to) : null),
+      knows: async (key) => !this.closing && !this.isOut(key) && (await this.identity.membersOfRecord()).some((m) => m.key === key),
       ws: () => this.ws,
       closing: () => this.closing,
       leaving: () => this.left,
@@ -552,8 +554,22 @@ export class PeerNode {
    */
   private async movedTo(was: string, now: string): Promise<void> {
     if (this.closing || now === this.myKey || this.isOut(was) || this.isOut(now) || this.links.has(now)) return;
-    if (!(await this.identity.members()).some((m) => m.key === was)) return;
+    if (!(await this.identity.membersOfRecord()).some((m) => m.key === was)) return;
     this.dial(now);
+  }
+
+  /**
+   * This folder's key of before says, once, in the records, that its device is under this key now (1037: a `moved`
+   * record, signed with the key of before): every device that takes it stops meeting, dialling and listing the key of
+   * before (who.ts, DevicesInOut.moved), which is in still for what it signed.
+   */
+  // TRANSITION(1037, until 0.40): said by a folder carried under the device's one key (carries/device-one-key.ts); the record itself is read for as long as records are.
+  private async sayMoved(): Promise<void> {
+    const before = this.keyBefore;
+    if (!before) return;
+    const was = before.publicKey.toString('hex');
+    if ((await this.identity.records()).some((r) => r.kind === 'moved' && r.by === was && r.subject === this.myKey && r.workspace === this.ws.id)) return;
+    await this.identity.takeRecords([signRecord({ kind: 'moved', workspace: this.ws.id, subject: this.myKey }, before)]);
   }
 
   get myKey(): string {
@@ -598,6 +614,7 @@ export class PeerNode {
     // What the records say, applied, in case a record was kept and this device stopped before applying it.
     steps.begin('reading the workspace’s policy: applying its records');
     await this.identity.reconcile();
+    if (!joinAs && !this.o.joining) await this.sayMoved().catch((e: Error) => this.log(`peers: not said yet that this device is under its one key now: ${e.message}`));
     // A beginning of the log held and not gone on under yet, or a move under one that was cut short (1020).
     await this.identity.goOnIfBegun().catch((e: Error) => this.log(`peers: the workspace's log begun again: ${e.message}`));
     steps.begin('reading the workspace’s policy: its records');

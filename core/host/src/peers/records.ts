@@ -49,14 +49,14 @@ import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
 import { backupXwingHolds } from './backupXwing.js';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing' | 'moved';
 
 export interface MemberRecord {
   v: 1;
   kind: RecordKind;
   /** The workspace it is about (a record of one workspace means nothing in another, or in a fork). */
   workspace: string;
-  /** revoke-link, link: a link id. signs, vouch, revoke-key: a signing key. key-event: the identity's ID. policy: the operation's hash. */
+  /** revoke-link, link: a link id. signs, vouch, revoke-key: a signing key. key-event: the identity's ID. policy: the operation's hash. moved: the device key its maker is under now. */
   subject: string;
   /** vouch: what the person is called. revoke-link: 'used', for a link for one person that let them in. */
   name?: string;
@@ -263,8 +263,8 @@ export const revokeKeyMessage = (key: string) => Buffer.from(revokeKeyText(key))
 
 export const sign = (message: Buffer, key: SigningKey, role: Role) => signHex(role, key, message);
 
-/** Whether a record is one a device makes about itself (signs; ack, 0072): the latest of each device counts. */
-export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack';
+/** Whether a record is one a device makes about itself (signs; ack, 0072; moved, 1037): the latest of each device counts. */
+export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack' || k === 'moved';
 
 /** Whether a record is one a person makes, with their identity's signature (vouch, revoke-key, xwing): any member may pass it on. */
 export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing';
@@ -388,6 +388,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Its maker's statement (0918): the person and the statement's number, both or neither (entrySigned checks them against the operation's signature).
   anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature, n: z.int().positive().optional() }).refine((r) => (r.person === undefined) === (r.n === undefined)),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads, n: z.int().positive().optional(), under: hexKey.optional() }),
+  // A device under another key from now on (1037): said by the key of before (`by`), the key it is under now its subject.
+  anyRecord.extend({ kind: z.literal('moved') }),
 ]);
 
 /** A record from another device, checked for shape and signature; null if it is not one. */

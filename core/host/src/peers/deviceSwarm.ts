@@ -13,16 +13,23 @@ import { bootstrapNode, useDht } from './dht.js';
 import { QUIET_MS } from './connections.js';
 import { Asking, type Asker } from './asking.js';
 import { isHexKey } from './shapes.js';
+import { wasShown, type WasSaid } from './keyBefore.js';
 
 /**
  * What a device says to whoever reaches it under a key a folder of its had before it took the device's one (1037,
  * carries/device-one-key.ts): the key it is under now, and nothing more. The connection is that key's own, so it is the
  * device of before that says it. So a device that knows only the key of before (it was off as the other was carried,
- * and has not the workspace's secret of now to find it by) finds it again.
+ * and has not the workspace's secret of now to find it by) finds it again. Said only to a device of a workspace that
+ * key was in: one whose own key is in it and not out, or that shows it holds such a key (its own of before: keyBefore.ts),
+ * which it says as the connection opens. Anyone else learns nothing: the keys of before were one for each workspace,
+ * and whoever once knew one would learn the one key the device is under everywhere.
  */
+// TRANSITION(1037, until 0.40): answering under the keys of before (answerAs), and asking where one is now (NOW, movedTo); by then every device has met the others under its one key, or joins again.
 const NOW = 'kuraa/now/1';
 /** How long a connection under a key of before stays open once it has said so. */
 const NOW_SAID_MS = 5_000;
+/** The most keys of before one end shows on a connection. */
+const WAS_MOST = 8;
 
 /** What a seat's holder (a workspace's node: nodeTransport.ts) answers and is told: what a connection asks it (asking.ts), and what the swarm does. */
 export interface SeatHolder extends Asker {
@@ -34,6 +41,10 @@ export interface SeatHolder extends Asker {
   tried?(publicKey: Buffer, opts: unknown, socket: unknown): void;
   /** A device reached under the key `was` says it is under `now` (NOW). */
   movedTo?(was: string, now: string): void;
+  /** This workspace's folder's key of before's word, to the device `to`, that it is under the swarm's key now; null where it had none. */
+  wasFor?(to: string): WasSaid | null;
+  /** Whether a key is a device of this workspace and not out of it: who is told the key this device is under now. */
+  knows?(key: string): Promise<boolean>;
 }
 
 interface Answering { server: { listen(keyPair: SecretPair): Promise<void>; close(): Promise<void> }; seats: Set<SwarmSeat> }
@@ -114,7 +125,7 @@ class DeviceSwarm {
     });
     // Reached under a key of before, it says the key it is under now: told to the workspaces, which look for it there.
     const now = Protomux.from(conn).createChannel({ protocol: NOW });
-    now?.addMessage({
+    const said = now?.addMessage({
       encoding: c.json,
       onmessage: (m: unknown) => {
         const to = (m as { now?: unknown } | null)?.now;
@@ -123,6 +134,10 @@ class DeviceSwarm {
       },
     });
     now?.open();
+    // In case it is a key of before that was reached: the workspaces that dial it show their own keys of before, by
+    // which a device that does not know this one's key yet (both carried, one behind) knows whom it tells.
+    const shown = [...this.seats].filter((s) => s.dials(key)).map((s) => s.holder.wasFor?.(key)).filter((w): w is WasSaid => !!w).slice(0, WAS_MOST);
+    if (shown.length) said?.send({ was: shown });
     const found = new Set((info?.topics ?? []).map((t) => t.toString('hex')));
     asking.start([...this.seats].filter((s) => s.dials(key) || s.on(found)).map((s) => s.holder));
   }
@@ -139,15 +154,41 @@ class DeviceSwarm {
     const has = this.befores.get(key);
     if (has) return void has.seats.add(seat);
     const dht = this.swarm.dht as unknown as { createServer(onconnection: (conn: SwarmConnection) => void): Answering['server'] };
-    const server = dht.createServer((conn) => {
+    const answering: Answering = { server: null as unknown as Answering['server'], seats: new Set([seat]) };
+    // Whether a key is a device of a workspace this key of before was in, as its node says now.
+    const known = async (k: string) => {
+      for (const s of answering.seats) if (this.seats.has(s) && (await s.holder.knows?.(k).catch(() => false))) return true;
+      return false;
+    };
+    answering.server = dht.createServer((conn) => {
       conn.on('error', () => undefined);
+      const remote = conn.remotePublicKey.toString('hex');
+      let told = false;
+      const tell = () => {
+        if (told) return;
+        told = true;
+        say?.send({ now: this.mine });
+      };
       const channel = Protomux.from(conn).createChannel({ protocol: NOW });
-      const say = channel?.addMessage({ encoding: c.json, onmessage: () => undefined });
+      const say = channel?.addMessage({
+        encoding: c.json,
+        onmessage: (m: unknown) => {
+          const was = (m as { was?: unknown } | null)?.was;
+          if (told || !Array.isArray(was)) return;
+          void (async () => {
+            for (const w of was.slice(0, WAS_MOST)) {
+              const k = wasShown(w, remote, key);
+              if (k && (await known(k))) return tell();
+            }
+          })();
+        },
+      });
       channel?.open();
-      say?.send({ now: this.mine });
+      void known(remote).then((yes) => (yes ? tell() : undefined));
       setTimeout(() => conn.destroy(), NOW_SAID_MS).unref();
     });
-    this.befores.set(key, { server, seats: new Set([seat]) });
+    const server = answering.server;
+    this.befores.set(key, answering);
     void server.listen(before).catch(() => undefined);
   }
 

@@ -1235,7 +1235,7 @@ export class Hub implements HubServed, HubParts {
       trash: this.hasTrash,
       // Joins cut short and gone on with (1037), and those given up: the owner's, as the links are.
       ...(this.owner && this.joining.again.size ? { joining: [...this.joining.again.values()] } : {}),
-      ...(this.owner && this.joining.gaveUp.length ? { gaveUp: [...this.joining.gaveUp] } : {}),
+      ...(this.owner && this.joining.gaveUp.length ? { gaveUp: this.joining.gaveUp.map(({ at: _, ...g }) => g) } : {}),
     };
   }
 

@@ -124,7 +124,7 @@ describe('git’s locks on the branches, left by a Kuraa killed in the middle of
     const gitDir = mkdtempSync(join(tmpdir(), 'kuraa-reflock-'));
     dirs.push(gitDir);
     mkdirSync(join(gitDir, 'refs', 'heads'), { recursive: true });
-    const old = [join(gitDir, 'HEAD.lock'), join(gitDir, 'index.lock'), join(gitDir, 'refs', 'heads', 'main.lock')];
+    const old = [join(gitDir, 'HEAD.lock'), join(gitDir, 'refs', 'heads', 'main.lock')];
     const before = new Date(Date.now() - 60_000);
     for (const f of old) {
       writeFileSync(f, '');
@@ -134,8 +134,28 @@ describe('git’s locks on the branches, left by a Kuraa killed in the middle of
     writeFileSync(now, '');
     writeFileSync(join(gitDir, 'refs', 'heads', 'main'), 'x');
     await clearRefLocks(gitDir);
-    expect(old.map((f) => existsSync(f))).toEqual([false, false, false]);
+    expect(old.map((f) => existsSync(f))).toEqual([false, false]);
     expect(existsSync(now)).toBe(true);
     expect(existsSync(join(gitDir, 'refs', 'heads', 'main'))).toBe(true);
+  });
+
+  it('the index’s lock is taken away only where the Kuraa that last held the folder did not close: a person’s own git may hold it for minutes', async () => {
+    const before = new Date(Date.now() - 60_000);
+    const folder = (left: boolean) => {
+      const gitDir = mkdtempSync(join(tmpdir(), 'kuraa-indexlock-'));
+      dirs.push(gitDir);
+      mkdirSync(join(gitDir, 'kuraa'), { recursive: true });
+      writeFileSync(join(gitDir, 'index.lock'), '');
+      utimesSync(join(gitDir, 'index.lock'), before, before);
+      // A lock of a process that is gone: what a Kuraa killed leaves.
+      if (left) writeFileSync(join(gitDir, 'kuraa', 'host.lock'), '999999 0\n');
+      return gitDir;
+    };
+    const closed = folder(false);
+    const killed = folder(true);
+    const letGo = [await holdFolder(closed), await holdFolder(killed)];
+    expect(existsSync(join(closed, 'index.lock'))).toBe(true);
+    expect(existsSync(join(killed, 'index.lock'))).toBe(false);
+    for (const l of letGo) await l();
   });
 });

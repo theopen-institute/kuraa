@@ -46,6 +46,9 @@ async function markJoining(isServer: boolean, root: string, id: string, invitati
  * refused for good: `.joining-again.<the link's hash>`, a name no join's own mark has (a workspace's id holds no dot).
  */
 const AGAIN = /^again\.[0-9a-f]{16}$/;
+/** Where joins given up are kept, beside the folders, until they are too old to say (keepGivenUp). */
+const GAVE_UP = '.joins-given-up.json';
+const GAVE_UP_KEPT_MS = 7 * 24 * 3600_000;
 /** What a join gone on with is said to wait for before its first try has answered. */
 const LOOKING = 'Looking for a device that can let you in.';
 const againNote = (root: string, invitation: string): string => join(root, `${JOINING_MARK}again.${hashing('sha256').update(invitation).digest('hex').slice(0, 16)}`);
@@ -188,6 +191,7 @@ export class HubJoins {
   async resumeLeft(): Promise<void> {
     if (this.p.profile.isServer) return;
     const root = this.p.root();
+    await this.readGivenUp();
     // eslint-disable-next-line kuraa/read-not-absent -- no folder yet: no join was begun in it
     const marks = (await readdir(root).catch(() => [] as string[])).filter((n) => n.startsWith(JOINING_MARK));
     const linkIn = async (file: string): Promise<string | null> => {
@@ -233,7 +237,30 @@ export class HubJoins {
   /** The same, for the list (1037): whose device made each link, and what its join waits for, as its last try said. */
   readonly again = new Map<string, { from?: string; waits: string }>();
   /** Joins gone on with and given up, for a reason that will not change: for the page to say once, the last few. */
-  readonly gaveUp: { id: string; from?: string; why: string }[] = [];
+  readonly gaveUp: { id: string; from?: string; why: string; at: string }[] = [];
+
+  /**
+   * A join given up, kept beside the folders (GAVE_UP) before its note goes: the page reads the list now and then, and
+   * Kuraa stopped before it next did would else never say it. The last few, each for a week.
+   */
+  private async keepGivenUp(g: { id: string; from?: string; why: string }): Promise<void> {
+    if (this.gaveUp.some((x) => x.id === g.id)) return;
+    this.gaveUp.push({ ...g, at: new Date().toISOString() });
+    while (this.gaveUp.length > 8) this.gaveUp.shift();
+    await writeAtomic(join(this.p.root(), GAVE_UP), `${JSON.stringify(this.gaveUp)}\n`, { mode: 0o600 }).catch(() => undefined);
+  }
+
+  private async readGivenUp(): Promise<void> {
+    try {
+      const kept = JSON.parse((await readIfThere(join(this.p.root(), GAVE_UP))) ?? '[]') as { id?: unknown; from?: unknown; why?: unknown; at?: unknown }[];
+      for (const k of Array.isArray(kept) ? kept : []) {
+        if (typeof k.id !== 'string' || typeof k.why !== 'string' || typeof k.at !== 'string' || Date.now() - Date.parse(k.at) > GAVE_UP_KEPT_MS) continue;
+        if (!this.gaveUp.some((x) => x.id === k.id)) this.gaveUp.push({ id: k.id, why: k.why, at: k.at, ...(typeof k.from === 'string' ? { from: k.from } : {}) });
+      }
+    } catch {
+      // Not read: nothing given up to say.
+    }
+  }
 
   /**
    * A join cut short gone on with until the workspace is joined, or the link refused for a reason that will not change
@@ -271,10 +298,9 @@ export class HubJoins {
       // Tried again: turned away for now, a join of it under way, or one that failed beneath (no device reached).
       const again = e instanceof LinkRefused ? !e.lasting : e instanceof HttpError && (e.status === 409 || (e.status === 400 && e.cause !== undefined));
       // What it waits for, or why it is given up, as the join said it, without the "Could not join." before it.
-      const why = (e as Error).message.split('\n')[0]!.replace(/^Could not join\.\s*/, '');
+      const why = (e as Error).message.split('\n')[0]!.replace(/^Could not join[.:]\s*/, '').replace(/^./, (l) => l.toUpperCase());
       if (!again) {
-        this.gaveUp.push({ id: basename(note).slice(JOINING_MARK.length), ...about, why });
-        if (this.gaveUp.length > 8) this.gaveUp.shift();
+        await this.keepGivenUp({ id: basename(note).slice(JOINING_MARK.length), ...about, why });
         return await done();
       }
       this.again.set(invitation, { ...about, waits: why });

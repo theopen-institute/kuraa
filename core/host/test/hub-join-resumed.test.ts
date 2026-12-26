@@ -144,7 +144,8 @@ describe('a join by a link cut short (1037)', () => {
     const root = temp('kuraa-resumed-root-');
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, '.joining-shared-workspace'), JSON.stringify({ at: new Date().toISOString(), invitation: link }), { mode: 0o600 });
-    const b = await hub(bo, root, crypto.keyPair(), { lookMs: 4000 * SLOW, againMs: 1000 });
+    const signing = crypto.keyPair();
+    const b = await hub(bo, root, signing, { lookMs: 4000 * SLOW, againMs: 1000 });
     type Said = { workspaces: Listed[]; joining?: unknown[]; gaveUp?: { id: string; from?: string; why: string }[] };
     const said = async () => (await (await call(b, '/hub/api/workspaces')).json()) as Said;
     await until(async () => !!(await said()).gaveUp?.length, 30_000, 'the join given up');
@@ -154,5 +155,12 @@ describe('a join by a link cut short (1037)', () => {
     expect(now.joining).toBeUndefined();
     expect(now.workspaces).toHaveLength(0);
     expect(readdirSync(root).filter((n) => n.startsWith('.joining-'))).toEqual([]);
+    // Kept over a start, for a page that had not read it yet; and not tried again.
+    await b.close();
+    running.splice(running.indexOf(b), 1);
+    const again = await hub(bo, root, signing, { lookMs: 4000 * SLOW, againMs: 1000 });
+    const kept = (await (await call(again, '/hub/api/workspaces')).json()) as Said;
+    expect(kept.gaveUp).toEqual(now.gaveUp);
+    expect(kept.joining).toBeUndefined();
   }, 120_000);
 });

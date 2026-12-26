@@ -164,6 +164,7 @@ class DeviceSwarm {
       conn.on('error', () => undefined);
       const remote = conn.remotePublicKey.toString('hex');
       let told = false;
+      let heard = false;
       const tell = () => {
         if (told) return;
         told = true;
@@ -173,18 +174,25 @@ class DeviceSwarm {
       const say = channel?.addMessage({
         encoding: c.json,
         onmessage: (m: unknown) => {
+          // The first thing it says, and no more: a stranger is not checked for (signatures, each seat's devices)
+          // as often as it cares to write.
+          if (heard) return;
+          heard = true;
           const was = (m as { was?: unknown } | null)?.was;
-          if (told || !Array.isArray(was)) return;
           void (async () => {
-            for (const w of was.slice(0, WAS_MOST)) {
+            for (const w of Array.isArray(was) ? was.slice(0, WAS_MOST) : []) {
+              if (told) return;
               const k = wasShown(w, remote, key);
               if (k && (await known(k))) return tell();
             }
-          })();
+            // Neither a device of a workspace here nor showing that it was one: nothing to wait for.
+            if (!(await isKnown)) conn.destroy();
+          })().catch(() => conn.destroy());
         },
       });
       channel?.open();
-      void known(remote).then((yes) => (yes ? tell() : undefined));
+      const isKnown = known(remote).catch(() => false);
+      void isKnown.then((yes) => (yes ? tell() : undefined));
       setTimeout(() => conn.destroy(), NOW_SAID_MS).unref();
     });
     const server = answering.server;

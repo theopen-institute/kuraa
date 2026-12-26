@@ -230,7 +230,8 @@ workspace's tag. Every device and server updates together; the files and their h
   waits for; when it gives up, said once, with why and what to do. No new section or dialog. *Done: a greyed row in
   the workspaces' menu, where a copy under way shows, named for whose device made the link (a link does not say what
   its workspace is called), saying "Joining again…" and what the last try said it waits for; given up, a note says
-  why and to ask for a new link, once (the hub lists both with its workspaces, to the owner).*
+  why and to ask for a new link, once (the hub lists both with its workspaces, to the owner; one given up is kept
+  beside the folders for a week, so a Kuraa stopped before the page read it says it still).*
 - An act that gives a device a new key of its own, for someone who needs to be rid of a person removed (what a key
   that lasts gives away, above).
 - The trials of the audit (real hosts stopped after each write, with a server among them, on Node and on Bare) made
@@ -239,7 +240,14 @@ workspace's tag. Every device and server updates together; the files and their h
   row; a way in stopped after each step it writes. They found two older faults, mended with them: a join stopped between
   the folder taking the workspace's name and the list saying so left the workspace listed with "Its folder is gone"
   for good (now found again under its name, `foundByName`); and a device stopped as git wrote its index left the
-  index's lock, and took in no change after (now taken away as the folder is held, like the branches' locks).*
+  index's lock, and took in no change after (now taken away as the folder is held, like the branches' locks, but
+  only where the Kuraa that last held the folder did not close: a person's own git may hold that lock for minutes).
+  They are part of `pnpm test`, and so of Check's four parts on CI, in both of its variants; about eleven minutes
+  here, three at once, and not timed on a runner, as nothing is pushed: at the first full run, if they make one part
+  much the longest, they get a job of their own, run once. The rules they test are beside them
+  (`dev/tests/trials/RULES.md`, the audit's "what must always be true"). The audit's other notes (two maps of the
+  code as it was, the history of reports, the disproof) are in `audit/` in the worktree, not committed: the history
+  names people; the owner says whether they are kept, and where.*
 - **Before 1039 is built on it** (the owner, 2026-12-26): the transport half as it stands tried as a build that is
   not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on devices
   done once more on the whole before the release. What it needs is put to the owner first; nothing of theirs is

@@ -87,7 +87,6 @@ export interface HubList {
   folder?: string;
   /** A newer Kuraa wrote this device's data (0644): nothing of it opens until this one is updated. */
   newer?: true;
-  /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
   /**
    * Joins by a link that were cut short and are being gone on with (1037): whose device made each link, where it says,
    * and what the join waits for. Not workspaces yet: said where a join under way shows, until each is joined or given up.
@@ -95,6 +94,7 @@ export interface HubList {
   joining?: { from?: string; waits: string }[];
   /** Joins gone on with that were given up, for a reason that will not change: said once, with why. */
   gaveUp?: { id: string; from?: string; why: string }[];
+  /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
   trash?: boolean;
 }
 

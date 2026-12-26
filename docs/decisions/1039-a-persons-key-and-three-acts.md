@@ -6,7 +6,9 @@ changes: [0073, 0778, 0916, 0938, 1029, 1030, 1037]
 # 1039 · A person's key, and three acts: a device joins a person, a person or a server joins a workspace
 
 **Status: decided by the owner (2026-12-26), as relayed from the review of 1037; written for the owner to read before
-any of it is built. Nothing built.**
+any of it is built. Amended the same day after a review by reading (who makes the key where a server keeps the
+identity, recovery, the time before every person has a key): decision 1's second half, 2a, 4 and 8 below, and the
+first item under Not decided, which is the owner's to say before code. Nothing built.**
 
 Builds [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md)'s step 4 (one group of devices for each
 person), and changes how it is reached: by a key of the person's, which that record did not have.
@@ -33,13 +35,32 @@ So a device added is joined once for its person and then once more for each work
 1. **A person has a sealing key.** An X-Wing key pair of the person's, apart from the identity's signing key, which
    stays in one place, read by no host and confirmed before it signs
    ([0702](0702-one-holder-and-devices.md), [0454](0454-one-place-holds-your-identity.md),
-   [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md)). Its public half is in the person's statement.
-   Its secret half is sealed to each of the person's devices, to the device's own X-Wing key, as the device is added,
-   by the holder, in the same act.
+   [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md)). Its public half is in the person's statement,
+   put there by the holder as it next signs; nothing is sealed to a key the statement does not name. Its secret half
+   is sealed to each of the person's devices, to the device's own X-Wing key, **by any device of the person's that
+   has it**, by itself, as it reads a statement naming a device that has none yet: sealing it needs the key and the
+   statement, not the identity. Where the holder is a device, that is the holder, in the act that adds the device,
+   and the new device has everything at once. Where a server keeps the identity
+   ([0611](0611-server-held-identities.md)) the server signs the statement and holds no sealing key (decision 3), so a
+   device signed in through it **waits for another device of the person's to be online once**, or for the recovery
+   key (below), and the app says which it waits for. That is what such a device does today for each workspace; here it
+   is once, for the person.
+   The key is made by the first device of the person's that runs this version. Two that make one apart: the one the
+   statement names is the key; the other is dropped, nothing having been sealed to it.
+   **And to the recovery key**: the person's key is sealed to the recovery key's X-Wing key as well (the one the
+   readers' lockboxes are sealed to today), and sealed again when the recovery key is made anew. Someone recovering
+   with no device left opens the person's key with it, and so everything.
 2. **What is sealed for a person is sealed to that key, once.** A workspace's secret in a removal, a sealed space's
    keys at each epoch, a private file ([0938](0938-private-files-sealed-in-an-unsealed-workspace.md)). A device new
    to its person opens all that is already in the records with the one key it was given. No device of any workspace
    need be online for it, and nothing is handed.
+   **A person with no key yet, or a new one** (2a): whoever is in a workspace and holds its secret and its spaces'
+   keys seals them to a person's key as it first appears in their statement, or changes. One mechanism for three
+   cases: a person whose devices have not run this version yet, a person who removed a device (decision 6), and a
+   recovery key made anew. So the sealing to devices one by one is not kept beside it for the time of the change: a
+   person whose devices are all off through the change, in a workspace where someone is removed meanwhile, opens what
+   is written after only once a device of theirs has been on (their key made and named) and then a device in the
+   workspace has. Their devices keep what they could open before.
 3. **Servers and server devices are not given it.** A server is in a workspace by its own key, and is sealed to by
    that key, as now. A server device (a person's seat on a server, [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md),
    [0781](0781-a-server-devices-own-keys.md)) is sealed to by its own keys too: a person's key there would let that
@@ -50,7 +71,10 @@ So a device added is joined once for its person and then once more for each work
    - *A device joins a person*: the holder states the device, and seals the person's key to it. Signing in, adding a
      device and recovery are this one act.
    - *A person joins a workspace*: by a link or by being added. Their devices are in, all of them, by the person's
-     statement; nothing is said for a device in the workspace.
+     statement, which names each device's keys (the network's, the sealing, the one it writes with). The statement
+     itself travels in each workspace's records, the same bytes in each, carried by any device that has it, as key
+     events do: so every other person's device can let a new device in and turn a removed one away, and a removal
+     reaches each workspace so. Nothing else is said for a device in a workspace.
    - *A server joins a workspace*: by its own key.
    Beside them, and not membership: *a device takes a copy* of a workspace its person is in (its folder, its history
    fetched). A device may hold no copy of a workspace; it is in all the same.
@@ -63,9 +87,10 @@ So a device added is joined once for its person and then once more for each work
    today.
 7. **The journal of a way in** (1037, Later) is written once, on this: an entry for each of the three acts, and the
    steps of a device's copy. With it a folder reads the device's key itself, not a copy of it (1037's fourth decision).
-8. **One release**: protocol 35 with this, so that real devices cross one break and one carry. The carry makes each
-   person's key at their holder, seals it to their devices, and has each workspace's secret and sealed spaces made
-   anew towards people's keys once.
+8. **One release, one number**: protocol 35 with this (35 has not been released, so there is no 36), so that real
+   devices cross one break and one carry. The carry, on a person's first device to run it, makes the person's key and
+   asks the holder to name it; each device of theirs is sealed it as decision 1 says; and each workspace's secret and
+   sealed spaces are sealed towards people's keys as 2a says.
 
 ## What it lets go, and what it adds
 
@@ -98,6 +123,15 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
 
 ## Not decided
 
+- **For the owner, before code: a device signed in through a server waits.** With decision 3 (a server holds no
+  sealing key of yours), a device that signs in through a server that keeps your identity can open nothing until
+  another device of yours has been online once, or you type the recovery key. Today it waits the same way, workspace
+  by workspace; but it is the path a server's accounts make the usual one. The other way is a server that keeps your
+  identity keeping your sealing key too: then signing in is whole at once, and that server's operator can read every
+  workspace of yours, on that server or not. Recommended: the wait, said in the app as it happens.
+- **Every device of yours opens every workspace of yours**, the notes app and a phone holding one copy among them. No
+  worse than your settings' second copy of each secret today, but now by design. Accepted unless the owner says
+  otherwise; a device that should open less would be a person of its own.
 - What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has
   opened since: as today, until someone in it is online; whether that needs saying in the app.
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says

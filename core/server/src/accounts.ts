@@ -157,7 +157,7 @@ export interface Account {
   serverCopy?: string;
   devices: AccountDevice[];
   /**
-   * The person's own sealing key as this identity named it (1039): the statement alone. The key itself is never here:
+   * The person's own sealing key as this identity named it (1041): the statement alone. The key itself is never here:
    * a device of theirs made it, and their devices seal it to each other.
    */
   personKey?: PersonKeyStatement;
@@ -202,9 +202,9 @@ export interface DeviceSaid {
   box: string;
   /** Its X-Wing key (0755), with its signing key's word for it: named as it signs in, and the vault sealed to it (0870). */
   xwing?: { xwing: string; proof: string };
-  /** The key it has already (1037), and the identity that vouched for it: vouched for here where it is this account's still. */
+  /** The key it has already (1040), and the identity that vouched for it: vouched for here where it is this account's still. */
   kept?: KeptSaid;
-  /** What it has of its person's own sealing key (1039: PersonKeyOffered), as it said it: checked where it is used. */
+  /** What it has of its person's own sealing key (1041: PersonKeyOffered), as it said it: checked where it is used. */
   personKey?: unknown;
 }
 
@@ -213,7 +213,7 @@ export interface SignedIn {
   vouched: Vouched;
   /** Its X-Wing key as the identity named it in the same act, where it said one (0870). */
   xwing?: XwingStatement;
-  /** The person's own sealing key as the identity names it (1039), where it names one. */
+  /** The person's own sealing key as the identity names it (1041), where it names one. */
   personKey?: PersonKeyStatement;
   you?: unknown;
 }
@@ -362,7 +362,7 @@ export interface AccountsOptions {
   accountGone?: (person: string, passkeys: readonly AccountPasskey[]) => Promise<void>;
   /** Told when an account is made for an identity that may have a server device here already (moved here): its passkeys joined to the account's (0713). */
   accountMade?: (person: string) => Promise<void>;
-  /** The signing key of this server's own device for a person (0702), had or to be: what their own key is made without (1039, decision 3). */
+  /** The signing key of this server's own device for a person (0702), had or to be: what their own key is made without (1041, decision 3). */
   serverDeviceKey?: (person: string) => Promise<string | null | undefined>;
   log?: (m: string) => void;
   now?: () => number;
@@ -442,7 +442,7 @@ export function deviceSaid(v: unknown): DeviceSaid {
   // Its X-Wing key where its own key's word for it holds (0870); a word that does not hold is left out, not refused.
   const x = d.xwing as { xwing?: unknown; proof?: unknown } | undefined;
   const xwing = x && typeof x.xwing === 'string' && XWING_HEX.test(x.xwing) && typeof x.proof === 'string' && xwingWordHolds(d.signing, x.xwing, x.proof) ? { xwing: { xwing: x.xwing, proof: x.proof } } : {};
-  // The key it has already (1037), with that key's word for this request: whether it is vouched for is signIn's (keyToVouch).
+  // The key it has already (1040), with that key's word for this request: whether it is vouched for is signIn's (keyToVouch).
   const k = d.kept as { signing?: unknown; id?: unknown; proof?: unknown; xwing?: { xwing?: unknown; proof?: unknown } } | undefined;
   const kx = k?.xwing;
   const kept = k && typeof k.signing === 'string' && HEX64.test(k.signing) && typeof k.id === 'string' && typeof k.proof === 'string'
@@ -1318,11 +1318,11 @@ export class Accounts {
   async signIn(body: { grant?: unknown; device?: unknown }): Promise<SignedIn & { email: string }> {
     const said = deviceSaid(body.device);
     const { account, unlocked } = await this.granted(body.grant, 'sign-in');
-    // A device of this account's signing in again is vouched for by the key it has (1037): one removed is not among them.
+    // A device of this account's signing in again is vouched for by the key it has (1040): one removed is not among them.
     const { kept: _kept, ...device } = keyToVouch(said, account.person, (key) => account.devices.some((d) => d.key === key));
     const added = !account.devices.some((d) => d.key === device.signing);
     const { vouched, xwing } = this.vouch(account, unlocked, device);
-    // The person's own sealing key (1039), named while their identity's key is in hand: the one they have, else the
+    // The person's own sealing key (1041), named while their identity's key is in hand: the one they have, else the
     // one this device offers. Named here, never held here.
     const secret = unlocked.secret;
     const personKey = personKeyForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, said.personKey, await this.apart(account.person));
@@ -1347,7 +1347,7 @@ export class Accounts {
     const personKey = secret.subarray(32).toString('hex');
     // As a device, naming the server device's box key (0702), numbered (0713): the one it has kept where nothing in it changed, so
     // signing in again says nothing new in its workspaces.
-    // What it is among their devices said in it (1039, decision 3: the server's device, by the server's name), so that
+    // What it is among their devices said in it (1041, decision 3: the server's device, by the server's name), so that
     // it is sealed to by its own keys and never their own; one kept from before that said none is stated anew.
     const keyName = this.o.name;
     const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box && kept.keyName === keyName;
@@ -1511,7 +1511,7 @@ export class Accounts {
     let out: Awaited<ReturnType<Accounts['act']>>;
     if (act.kind === 'revoke') {
       account.devices = account.devices.filter((d) => d.key !== act.key);
-      // Their own key named anew (1039, decision 6), the one the device asking offers: the device removed had the one before.
+      // Their own key named anew (1041, decision 6), the one the device asking offers: the device removed had the one before.
       const personKey = personKeyAnewForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, body.personKey, act.key, await this.apart(account.person));
       if (personKey) account.personKey = personKey;
       out = { revoked: { key: act.key, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) }, ...(personKey ? { personKey } : {}) };

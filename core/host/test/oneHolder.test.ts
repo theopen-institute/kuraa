@@ -142,7 +142,7 @@ describe('one place holds your identity (0454)', () => {
     expect(await keepXwingAnswered(nameXwing(holder, other.publicKey.toString('hex'), asked.xwing!.xwing, otherWord), asked, b)).toBe(false);
   });
 
-  it('keeps the key a device has when the same identity is asked again; a key removed, or another identity’s, gives way to a new one (1037)', async () => {
+  it('keeps the key a device has when the same identity is asked again; a key removed, or another identity’s, gives way to a new one (1040)', async () => {
     const holder = await createPerson('Ada', a);
     const first = await requestKey(b);
     expect(first.kept).toBeUndefined();

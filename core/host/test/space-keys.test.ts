@@ -33,7 +33,7 @@ const box = (): BoxPair => {
 };
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 
-/** A person: an identity's ID and key, their own sealing key where their identity named one (1039), and a backup key with its X-Wing half. */
+/** A person: an identity's ID and key, their own sealing key where their identity named one (1041), and a backup key with its X-Wing half. */
 const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex'), own: xwingMake() as BoxPair | null, backup: box(), backupXwing: xwingMake() as BoxPair | null });
 const ada = person();
 const bo = person();
@@ -65,7 +65,7 @@ interface Device {
   box: BoxPair;
   xwing: BoxPair | null;
   carries: boolean;
-  /** Its person's own keys as it has them (1039): the one named, unless it waits for it; and those of before. */
+  /** Its person's own keys as it has them (1041): the one named, unless it waits for it; and those of before. */
   owns: BoxPair[] | null;
   ring: SpaceKeyring;
   links: FakeLink[];
@@ -88,7 +88,7 @@ const sealing = () => {
     const e = people.get(d.of.id) ?? { boxes: [], xwings: [], seals: [], backup: hex(d.of.backup), backupXwing: d.of.backupXwing ? hex(d.of.backupXwing) : null };
     e.boxes.push(hex(d.box));
     if (d.xwing) e.xwings.push(hex(d.xwing));
-    // To the person's own key alone (1039): one whose identity named none is sealed nothing.
+    // To the person's own key alone (1041): one whose identity named none is sealed nothing.
     if (d.of.own && !e.seals.includes(hex(d.of.own))) e.seals.push(hex(d.of.own));
     if (d.xwing) sealOfKey.set(hex(d.signing), hex(d.xwing));
     people.set(d.of.id, e);
@@ -191,7 +191,7 @@ describe('a space’s keys', () => {
     expect(keys.heads().map((h) => h.id)).toEqual([first.epoch.id]);
   });
 
-  it('are sealed once for each reader, to the person’s own key (1039), passed among readers’ devices alone', async () => {
+  it('are sealed once for each reader, to the person’s own key (1041), passed among readers’ devices alone', async () => {
     world.devices = [];
     world.sealed = false;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
@@ -267,7 +267,7 @@ describe('a space’s keys', () => {
     expect((await bos.ring.records()).some((r) => r.kind === 'epoch' && r.id === second.epoch)).toBe(false);
     const all = await laptop.ring.records(SPACE);
     expect(all.filter((r) => r.kind === 'lockbox' && r.epoch === second.epoch).map((r) => r.kind === 'lockbox' && r.for)).toEqual([lockboxFor(hex(ada.own!))]);
-    // A device new to Ada opens it at once, with her own key, nothing sealed for it (1039); and the first through the second.
+    // A device new to Ada opens it at once, with her own key, nothing sealed for it (1041); and the first through the second.
     const fresh = device(ada);
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id] });
     const held = (await laptop.ring.records(SPACE)).length;
@@ -323,7 +323,7 @@ describe('a space’s keys', () => {
     for (const { epoch } of flood) expect(await laptop.ring.open(SPACE, epoch.id)).not.toBeNull();
   });
 
-  it('open again after a recovery, by the person’s key of before, for a device that had none of them (1039)', async () => {
+  it('open again after a recovery, by the person’s key of before, for a device that had none of them (1041)', async () => {
     world.devices = [];
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
     const lost = device(ada);
@@ -356,7 +356,7 @@ describe('a space’s keys', () => {
     }
   });
 
-  it('are sealed xwing-2 to a person’s own key, and nothing to someone whose identity named none; a device’s own key still opens what was sealed to it (1039, 2a)', async () => {
+  it('are sealed xwing-2 to a person’s own key, and nothing to someone whose identity named none; a device’s own key still opens what was sealed to it (1041, 2a)', async () => {
     world.devices = [];
     world.sealed = false;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
@@ -435,7 +435,7 @@ describe('a space’s keys', () => {
     expect((await server.ring.records(SPACE)).some((r) => r.kind === 'epoch' && r.id === theirs.epoch.id)).toBe(false);
   });
 
-  it('sealed to a reader’s own key named after them, which carriers give a reader who was away (0777, 0871, 1039)', async () => {
+  it('sealed to a reader’s own key named after them, which carriers give a reader who was away (0777, 0871, 1041)', async () => {
     world.devices = [];
     world.sealed = true;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });

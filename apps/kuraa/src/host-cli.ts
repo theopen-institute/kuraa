@@ -302,7 +302,7 @@ const hub = await startHub({
     registry: join(dirname(settingsFile), 'host-workspaces.json'),
   }),
   defaultRoot: defaultWorkspacesFolder(),
-  // The device's one key (1037), this hub's alone: beside its list of workspaces, or in the folder it keeps them in (so
+  // The device's one key (1040), this hub's alone: beside its list of workspaces, or in the folder it keeps them in (so
   // `pnpm dev` and the app on one computer are two devices, as they ever were); a hub of one folder has that folder's.
   ...(values.dir ? {} : { deviceKeyFile: values.workspaces ? join(values.workspaces, '.device-key.json') : join(dirname(settingsFile), 'device-key.json') }),
   settings,

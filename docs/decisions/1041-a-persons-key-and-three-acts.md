@@ -1,17 +1,17 @@
 ---
 status: decided
 area: people
-changes: [0073, 0778, 0916, 0938, 1029, 1030, 1037]
+changes: [0073, 0778, 0916, 0938, 1029, 1030, 1040]
 ---
-# 1039 · A person's key, and three acts: a device joins a person, a person or a server joins a workspace
+# 1041 · A person's key, and three acts: a device joins a person, a person or a server joins a workspace
 
-**Status: decided by the owner (2026-12-26), as relayed from the review of 1037; written for the owner to read before
+**Status: decided by the owner (2026-12-26), as relayed from the review of 1040; written for the owner to read before
 any of it is built. Amended the same day after a review by reading (who makes the key where a server keeps the
 identity, recovery, the time before every person has a key): decision 1's second half, 2a, 4 and 8 below, and the
 owner's answers the same day (the wait for a device signed in through a server; every device of yours opening every
 workspace of yours). Nothing built.**
 
-Builds [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md)'s step 4 (one group of devices for each
+Builds [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md)'s step 4 (one group of devices for each
 person), and changes how it is reached: by a key of the person's, which that record did not have.
 
 ## What is wrong
@@ -124,7 +124,7 @@ So a device added is joined once for its person and then once more for each work
    as soon as any device of the person's that has heard of the removal is next on with that workspace open. What is
    written in a workspace before that, it can read.
 5. **Removing one device of someone's from one workspace only goes.** A feature deleted. A person removes a device
-   of theirs, everywhere; or a workspace takes the person out. (1037's step 4 said so; said again here as what it is.)
+   of theirs, everywhere; or a workspace takes the person out. (1040's step 4 said so; said again here as what it is.)
 6. **Removing a device of yours** gives you a new sealing key, sealed to the devices left and said in your statement;
    each workspace's secret and each sealed space's keys are then made anew towards it by whoever is in each, as they
    are today towards the devices left. The time in which the device removed can still read what is written is what it
@@ -138,8 +138,8 @@ So a device added is joined once for its person and then once more for each work
    gives the device removed the new key or what is sealed after its removal. As first built both did: a workspace
    that had the new statement before the revocation sealed the new key to the device removed, and one that had the
    revocation first sealed its new secret to the key of before.
-7. **The journal of a way in** (1037, Later) is written once, on this: an entry for each of the three acts, and the
-   steps of a device's copy. With it a folder reads the device's key itself, not a copy of it (1037's fourth decision).
+7. **The journal of a way in** (1040, Later) is written once, on this: an entry for each of the three acts, and the
+   steps of a device's copy. With it a folder reads the device's key itself, not a copy of it (1040's fourth decision).
 8. **One release, one number**: protocol 35 with this (35 has not been released, so there is no 36), so that real
    devices cross one break and one carry. The carry, on a person's first device to run it, makes the person's key and
    asks the holder to name it; each device of theirs is sealed it as decision 1 says; and each workspace's secret and
@@ -217,7 +217,7 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
    (1025, 1029, 1030: `handedOn`), and with it the secret of before (`kuraa.secretbefore`), which only that reads.
 4. The three acts on the journal; a workspace reads a person's devices from the statement alone; what a device says
    in each workspace, and a device's removal from one workspace, taken away; the folder reads the device's key. And
-   a device says whether it holds a workspace only to who may ask (1037's step 6): a device the statement names, or
+   a device says whether it holds a workspace only to who may ask (1040's step 6): a device the statement names, or
    one showing a link. *Built in part*:
    - **A person's devices said in every workspace a device of theirs holds.** A device's binding to the key it writes
      with (`signs`) is that key's own signature over the device, so another device carries it as it is: the record
@@ -228,7 +228,7 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      theirs revoked in one workspace is revoked in the others by the same carry, with the commits the carrying device
      has there, and nothing of a revoked key is carried: before, only the device holding the identity said a
      revocation in the person's other workspaces. Only what is numbered (0713) is carried, and only a binding that
-     names its device: a device under its one key (1037) says its own so, in each workspace (said again once, where
+     names its device: a device under its one key (1040) says its own so, in each workspace (said again once, where
      its latest does not), and a key a folder had of its own before, or has still (a device not yet updated), is that
      folder's alone and is carried nowhere. Of the devices bound to one signing key, the one bound last.
    - **Removing one device from one workspace only, gone** (decision 5). A device is removed by its own person, where
@@ -239,7 +239,7 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      still counts.
    - **What a device waiting for its person's key says**: "Waiting for another of your devices to be online once, or
      for your recovery key.", among the sync light's lines, at once (`ownKeyAwaited`, `kuraa.sync-state` 1.3).
-   - **A device says whether it holds a workspace only to who may ask** (1037's sixth decision). On a connection, an
+   - **A device says whether it holds a workspace only to who may ask** (1040's sixth decision). On a connection, an
      ask by a workspace's tag is answered yes only to a device in it as the records say, or one that shows the
      workspace's secret (its records may not have come yet: a device of yours just signed in, a copy made from your
      list, someone just let in), its key of before, or an invite link a member signed that lets someone in (checked
@@ -248,8 +248,8 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      counts as no for the asker. A device joining answers anyone, knowing no one yet.
      A key the records have as removed is answered every time, not once, so that it is told it is out however often
      it connects (what it asks by, it knew already): confirmed by the owner, 2026-12-26. And the name a Kuraa
-     of before 1037 opens is still answered by the first workspace here, to say why the two do not sync (a
-     `TRANSITION(1037)`, to go at 0.40).
+     of before 1040 opens is still answered by the first workspace here, to say why the two do not sync (a
+     `TRANSITION(1040)`, to go at 0.40).
    - **Mended after the fifth review and an audit of this step** (2026-12-26):
      a binding that names its device carries the device's own signature beside the signing key's (by the key's
      alone, any member bound someone's device to a key of their own making, the device was no one's from then on,
@@ -268,7 +268,7 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      statement owe, vouched for in that workspace or not; a server names a key without only the keys whose
      revocation by the identity a device shows it, signed; past 256 revoked keys the key is not named anew, and says
      so, where the list was cut short without a word.
-   - **Mended after a review of the whole afresh** (2026-12-26, of the branch with 1037's 3d gone):
+   - **Mended after a review of the whole afresh** (2026-12-26, of the branch with 1040's 3d gone):
      a server keeping an identity stated its own device for that person as an ordinary device, so any device of
      theirs sealed their own key to a key whose secret half the server's operator holds (decision 3 broken). Now a
      server names a person's key *without* its own device for them, always, and a key still the person's that their
@@ -287,11 +287,11 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      place. The waiting line is cleared where the statement stops counting. **Confirm…** says so when the naming
      failed.
    - **Left, and why.** *The journal, with the folder reading the device's key itself*: the owner's order
-     (1037, Later, 2026-12-26) puts it after what is built has run on devices, the ways in moved over one at a time;
+     (1040, Later, 2026-12-26) puts it after what is built has run on devices, the ways in moved over one at a time;
      so after step 5's trial, before the release. *Your settings' second copy of each workspace's secret* (1029,
      1030: `handedOn`, `kuraa.secretbefore`) and your settings joined apart: with a device in by its person's
      statement, heard by its key and opening the secret with its person's key, nothing here needs them; they are
-     among the ways out of 1037's 3d, gone in this release (the owner, 2026-12-26; 1037, 3d says what of each went
+     among the ways out of 1040's 3d, gone in this release (the owner, 2026-12-26; 1040, 3d says what of each went
      and what stays: the entry's own secret, which a copy made from your list begins by, and two guards that only read).
      *What a device says for itself in each workspace* stays: it is the same statement the others carry.
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
@@ -336,7 +336,7 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
 ## Later
 
 - **A policy that needs no single confirming device** ([1021](1021-the-writer-is-the-device-its-owner-says.md): the
-  primary device, which alone settles the order of changes). With a device's key lasting (1037) and a person's
+  primary device, which alone settles the order of changes). With a device's key lasting (1040) and a person's
   devices one group (this record), what is left of "only one device can" is the device keeping your identity and the
   workspace's primary device. To look at once this has run on devices (the owner, 2026-12-26: under Later).
 

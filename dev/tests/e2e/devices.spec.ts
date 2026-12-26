@@ -169,7 +169,7 @@ test('people on two devices edit one document; a member made owner renames their
     await bo.getByTestId('ask').getByRole('button', { name: 'Rename' }).click();
     await expect(bo.getByTestId('device-self')).toContainText('Bo’s laptop');
     await bo.getByTestId('member-back').click();
-    // Then takes Ada out (an admin: the owner's to say), from her view. Her computer is not his to remove (1039: a
+    // Then takes Ada out (an admin: the owner's to say), from her view. Her computer is not his to remove (1041: a
     // device is removed by its own person, everywhere); she keeps her copy.
     await bo.getByTestId('person:Ada').click();
     const adas = bo.getByTestId('member-devices').locator('li[data-testid^="device:"]');

@@ -133,7 +133,7 @@ signer, so a claim's notice can name the genesis before it is made.
 A genesis may go on from another ([1020](../decisions/1020-the-log-begun-again-in-place.md): `state.after`), made by
 the chain's writer (`Identity.beginInPlace`): its state then carries all the policy is judged from (the removals and
 drops that applied, what was left open, the handovers counted, keys once a server's), the order the entries of who is
-who had been settled in (`who`), the end of the chain of before, where it stood so (`at`), and beside the state the workspace's secret sealed to every person in (to their own key, 1039). A device follows
+who had been settled in (`who`), the end of the chain of before, where it stood so (`at`), and beside the state the workspace's secret sealed to every person in (to their own key, 1041). A device follows
 one signed by the writer as it reads the chain, or by a key that is the owner's now (`goOnIfBegun`, tried after every
 batch of records and as the device starts; of several, the least ID, and of two that go on from the same genesis, the one
 by a key that is the owner's now, then the lesser, even where the other is pinned already), and where it holds what

@@ -188,7 +188,7 @@ const REF_LOCK_STALE_MS = 10_000;
  * held (the audit of 24 December): git never clears them, and every commit after failed for good ("failed to lock
  * file"), in your settings' store too. Only those of a while ago: a git outside the app may be writing now.
  *
- * The index's lock too (`index`; 1037's trials, where a device stopped as it brought files in took in no change
+ * The index's lock too (`index`; 1040's trials, where a device stopped as it brought files in took in no change
  * after: "Another git process seems to be running"), but only where the Kuraa that last held the folder did not
  * close: unlike a branch's, the index's lock is held for minutes by a person's own git (a commit with its editor
  * open, a long add), and one of a while ago may be held now. One too new to tell is looked at once more when it

@@ -79,7 +79,7 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * join tried again is the same device; else one made for the new folder.
    */
   deviceKey?: SecretPair;
-  /** Where the device's one key is kept (1037, NodeOptions.deviceKeyFrom): joined as that device, where no key is given. */
+  /** Where the device's one key is kept (1040, NodeOptions.deviceKeyFrom): joined as that device, where no key is given. */
   deviceKeyFrom?: string;
   /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
   signal?: AbortSignal;
@@ -257,7 +257,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       }
       const why = reason.replace(/^not paired with this device, and /, '').replace(/^not paired with this device$/, 'the link was not accepted');
       // For good only on the word of the device that made the link: while joining anyone is answered, and this
-      // device's key is the same in every workspace (1037), so someone taken out of this one who shares another with
+      // device's key is the same in every workspace (1040), so someone taken out of this one who shares another with
       // it could say so too, and the join was given up for good on their word. Another device's refusal ends this try,
       // and the join is gone on with.
       const lasting = link.key === l.issuer.key && refusalLasts(reason);
@@ -602,7 +602,7 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   progress?: (p: JoinProgress) => void;
   keep?: boolean;
   deviceKey?: SecretPair;
-  /** Where the device's one key is kept (1037, NodeOptions.deviceKeyFrom). */
+  /** Where the device's one key is kept (1040, NodeOptions.deviceKeyFrom). */
   deviceKeyFrom?: string;
   /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
   signal?: AbortSignal;
@@ -806,7 +806,7 @@ export interface BackupCopyOptions {
   /** What this device is called. */
   name?: string;
   deviceKey?: SecretPair;
-  /** Where the device's one key is kept (1037, NodeOptions.deviceKeyFrom). */
+  /** Where the device's one key is kept (1040, NodeOptions.deviceKeyFrom). */
   deviceKeyFrom?: string;
   /** Whose device it is: their identity's file, for where the key's secret is kept (storedKeys.ts). */
   personFile?: string;

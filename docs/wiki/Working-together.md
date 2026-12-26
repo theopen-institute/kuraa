@@ -67,7 +67,7 @@ say so and make nothing.
 vouched for by someone the workspace has in it; taking someone out takes their computers out. A computer is
 removed by its own person alone, and from all their workspaces at once
 ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md),
-[1039](../decisions/1039-a-persons-key-and-three-acts.md)): its key revoked, and it comes back by signing in again
+[1041](../decisions/1041-a-persons-key-and-three-acts.md)): its key revoked, and it comes back by signing in again
 on it. No one removes one computer of someone else's, or one computer from one workspace only: an admin takes the
 person out, and invites them back. Workspace settings list recent removals; each opens to say who has heard of
 it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
@@ -328,7 +328,7 @@ same device may ask once, *Confirm it is you to finish updating your devices*: i
 shared with you is sealed once for all your devices; until you do, the sync light says what waits, and nothing is lost.
 Where a server keeps your identity, each device says *Sign in again to finish updating your devices* instead, with
 **Sign in again with your passkey…**: the server names the key as you sign in, and never holds it
-([1039](../decisions/1039-a-persons-key-and-three-acts.md)). Each of your devices opens a view of its own from its row, as a person does in People: what is
+([1041](../decisions/1041-a-persons-key-and-three-acts.md)). Each of your devices opens a view of its own from its row, as a person does in People: what is
 known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
 signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
@@ -340,7 +340,7 @@ identity, or your recovery key; where a server keeps your identity, **Sign in ag
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). What you wrote
 on it and it had not sent yet is put back too, on every device ([1005](../decisions/1005-unsent-work-put-back-by-a-device-signed-in-again.md)). Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret (its removal there carries it), which it never gets unless you sign
-it in again yourself: each then comes to it as it syncs, sealed to your own key ([1039](../decisions/1039-a-persons-key-and-three-acts.md)). The
+it in again yourself: each then comes to it as it syncs, sealed to your own key ([1041](../decisions/1041-a-persons-key-and-three-acts.md)). The
 servers it was paired with stay on your list: after a theft, look through **Settings › You › Your servers** for one you do not know. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at

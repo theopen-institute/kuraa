@@ -23,7 +23,7 @@ const DIRECT = '';
 const OPENING_POLL_MS = 1000;
 /** How often while a copy waits for its history (0846): to say why it waits, and that it has come, without a reload. */
 const AWAITING_POLL_MS = 3000;
-/** How often the list is read again while a join cut short is being gone on with (1037). */
+/** How often the list is read again while a join cut short is being gone on with (1040). */
 const JOINING_POLL_MS = 15_000;
 /** How long after a workspace is answered gone the list is read again: once for the burst of answers saying so. */
 const GONE_WAIT_MS = 300;
@@ -69,7 +69,7 @@ export function useWorkspaces(options: {
   const newer = ref(false);
   /** The host's device has a Trash for what it puts away (0545); else (a phone) it keeps it 30 days. */
   const hasTrash = ref(true);
-  /** Joins by a link cut short and gone on with (1037): shown in the workspaces' menu until joined or given up. */
+  /** Joins by a link cut short and gone on with (1040): shown in the workspaces' menu until joined or given up. */
   const joining = ref<{ from?: string; waits: string }[]>([]);
   /** A join given up is said once: which have been, kept with the page's. */
   const SAID_KEY = 'kuraa:joins-given-up-said';

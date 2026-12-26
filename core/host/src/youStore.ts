@@ -131,12 +131,12 @@ interface Taking {
   copied?: boolean;
 }
 
-/** Where what a device is handed with its vouch is kept, beside its settings' folder `dir` (1037: YouKeeper.handed). */
+/** Where what a device is handed with its vouch is kept, beside its settings' folder `dir` (1040: YouKeeper.handed). */
 const handedFileOf = (dir: string): string => `${dir}.handed.json`;
 
 /**
  * Where your settings are, as this device is handed it with `person`'s vouch, kept beside their folder before the
- * device answers (1037), by a hub whose keeper is not open yet too (an answer left from before it stopped).
+ * device answers (1040), by a hub whose keeper is not open yet too (an answer left from before it stopped).
  */
 export async function keepHandedYou(dir: string, src: YouSource, person: string): Promise<void> {
   await writePrivate(handedFileOf(dir), JSON.stringify({ person, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } } }));
@@ -258,7 +258,7 @@ export class YouKeeper {
   }
 
   /**
-   * What this device was handed as it was vouched for (1037): where your settings are, kept on the disk before it
+   * What this device was handed as it was vouched for (1040): where your settings are, kept on the disk before it
    * answers (`you.handed.json`), so that a device stopped between the answer and the taking takes them at its next
    * start, and founds none of its own meanwhile. Gone once the taking has its own note (Taking), or needs none.
    */
@@ -923,8 +923,8 @@ export class YouKeeper {
   private async joinNow(src: YouSource): Promise<void> {
     await this.opening;
     if (this.closed) return;
-    // Already this store: nothing taken from what was handed (1037, 3d). Its records and a secret made anew come as
-    // any device's do, over the one connection the two devices keep (1037) and sealed to your own key (1039).
+    // Already this store: nothing taken from what was handed (1040, 3d). Its records and a secret made anew come as
+    // any device's do, over the one connection the two devices keep (1040) and sealed to your own key (1041).
     const here = this.running?.host.peers?.node;
     if (here && (await here.identity.workspace())?.id === src.workspace.id) return rm(this.handedFile, { force: true });
     if (this.o.readOnly) {
@@ -974,8 +974,8 @@ export class YouKeeper {
     try {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, also, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
-        // Under the device's one key (1037), as every workspace copied here is: with a key of its own it had a second
-        // swarm, and the carry of before 1037 moved it at each new sign-in.
+        // Under the device's one key (1040), as every workspace copied here is: with a key of its own it had a second
+        // swarm, and the carry of before 1040 moved it at each new sign-in.
         ...deviceFor(given, this.o.keys), ...(given.deviceKeyFrom ? { deviceKeyFrom: given.deviceKeyFrom } : {}), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
         ...(this.o.copyMs ? { timeoutMs: this.o.copyMs } : {}),
       });

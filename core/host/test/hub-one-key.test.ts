@@ -1,4 +1,4 @@
-// One key for a device, and one connection between two devices (docs/decisions/1037, steps 3b and 3c): a hub that
+// One key for a device, and one connection between two devices (docs/decisions/1040, steps 3b and 3c): a hub that
 // keeps the device's key gives it to each workspace joined there, the workspaces two devices share go over the one
 // swarm each has, a device taken out of one goes on in the other, and joins the first again as a new device.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -66,7 +66,7 @@ const shares = (h: RunningHub, id: string) => (node(h, id) as unknown as { trans
 const write = (h: RunningHub, id: string, path: string) => call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path, content: `# ${path}\n` }) });
 const deviceKey = (file: string) => (JSON.parse(readFileSync(file, 'utf8')) as { publicKey?: string; secretKey?: string });
 
-describe('a device under one key, and one connection between two devices (1037)', () => {
+describe('a device under one key, and one connection between two devices (1040)', () => {
   it('is the same device in each workspace it makes or joins, shares one swarm among them, goes on in one when taken out of another, and joins that one again as a new device', async () => {
     const people = temp('kuraa-onekey-people-');
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));

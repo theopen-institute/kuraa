@@ -12,7 +12,7 @@ import { recordKey, shortKey, type MemberRecord } from './records.js';
 import { isHexKey } from './shapes.js';
 
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
-/** Records that say whose a device is and where to seal to it, or carry a person's own key (1039). */
+/** Records that say whose a device is and where to seal to it, or carry a person's own key (1041). */
 const WHOSE = new Set<MemberRecord['kind']>(['vouch', 'xwing', 'backup-xwing', 'key-event', 'revoke-key', 'person-key', 'person-key-for']);
 
 export function digestOf(records: MemberRecord[]): string {
@@ -125,7 +125,7 @@ export interface GossipContext {
   lost(r: MemberRecord): void;
   /** Records taken: who reads a space may have changed (0073: space keys and sealed pack logs said again). */
   readersChanged(): void;
-  /** Records of whose the devices are, or of a person's own key, were taken: that key taken here, or passed on (1039: node.ts, passKeyOn). */
+  /** Records of whose the devices are, or of a person's own key, were taken: that key taken here, or passed on (1041: node.ts, passKeyOn). */
   whoseChanged(): void;
   refresh(): Promise<void>;
   retopic(): Promise<void>;

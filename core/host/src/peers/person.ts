@@ -326,7 +326,7 @@ async function nameOwnXwing(p: Person, file: string): Promise<void> {
 }
 
 /**
- * The person's own sealing key (1039) named by the identity this device keeps in the key store, as its own X-Wing key is
+ * The person's own sealing key (1041) named by the identity this device keeps in the key store, as its own X-Wing key is
  * (nameOwnXwing): in any act, while the key is held for it; made where none is named. Said in each workspace (self.ts).
  */
 async function nameOwnPersonKey(p: Person, file: string): Promise<void> {
@@ -348,7 +348,7 @@ export async function keepOwnVouch(v: Vouched, file = personFile()): Promise<boo
 }
 
 /**
- * Whether the identity kept in the key store has yet to name its person's own key (1039): after the update, or after a
+ * Whether the identity kept in the key store has yet to name its person's own key (1041): after the update, or after a
  * removal that did not finish. It signs only in an act its person confirms, so the app asks for one (Settings › You:
  * Confirm…); until then each device of theirs is sealed to by its own key.
  */
@@ -1070,7 +1070,7 @@ export interface PersonInfo {
 }
 
 /**
- * Whether your own key (1039) is still to be named where a server keeps your identity (an account: 0611): it names one
+ * Whether your own key (1041) is still to be named where a server keeps your identity (an account: 0611): it names one
  * only as a device signs in, with your passkey, so a device signed in before waits for that; said, with the way
  * (Sign in again), where before it waited for "the device that keeps your identity", which there is none of.
  */
@@ -1172,7 +1172,7 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
-  // Your own key made anew (1039, decision 6), as the device removed had it: sealed to the devices left, in each
+  // Your own key made anew (1041, decision 6), as the device removed had it: sealed to the devices left, in each
   // workspace, and what is sealed for you sealed to it from then on.
   await personKeyAnew(p, file);
 }

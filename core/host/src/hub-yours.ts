@@ -41,7 +41,7 @@ export interface HubYoursPort {
   readonly o: Pick<HubOptions, 'deviceKeyFor' | 'serverDeviceListed' | 'serversReachMs' | 'yoursReachMs'>;
   /** What kind of hub (hub-profile.ts): a server device's asks your computers for your workspaces (0467). */
   readonly profile: Pick<HubProfile, 'isServerDevice'>;
-  /** Where the device's one key is taken from for a workspace (hub.ts, deviceKeyFrom: 1037); none, a key of its own. */
+  /** Where the device's one key is taken from for a workspace (hub.ts, deviceKeyFrom: 1040); none, a key of its own. */
   deviceKeyFrom(workspace: string): Promise<string | undefined>;
   /** Whose hub this is, and their keys (person.ts). */
   readonly personFile: string;
@@ -152,8 +152,8 @@ export class HubYours {
   }
 
   /**
-   * What your list says of a workspace open here, weighed against the copy (1029), nothing of it taken (1037, 3d: a
-   * secret made anew comes sealed to your own key, 1039). This computer's own is the one to list (`ours`) where it is
+   * What your list says of a workspace open here, weighed against the copy (1029), nothing of it taken (1040, 3d: a
+   * secret made anew comes sealed to your own key, 1041). This computer's own is the one to list (`ours`) where it is
    * the one listed or the last removal's; else what is listed stays (`listed`), so that a computer behind does not
    * write its old one over the new. `claimed` (1030): the one listed is your claim of it, and the copy here what you
    * left by claiming.

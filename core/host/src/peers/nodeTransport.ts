@@ -38,7 +38,7 @@ export interface TransportContext {
   myKey(): string;
   /** This device's key pair in the workspace. */
   key(): SecretPair;
-  /** The key this folder had before it took the device's one (1037); null where none. */
+  /** The key this folder had before it took the device's one (1040); null where none. */
   keyBefore(): SecretPair | null;
   /** A device reached under the key `was` says it is under `now` (deviceSwarm.ts, NOW). */
   movedTo(was: string, now: string): void;
@@ -270,7 +270,7 @@ export class NodeTransport {
     await this.hintsStore.read();
     if (this.ctx.closing()) return false;
     this.tunnels.register();
-    // The device's swarm on the process's DHT node (deviceSwarm.ts), under this device's own key (1037), whatever the
+    // The device's swarm on the process's DHT node (deviceSwarm.ts), under this device's own key (1040), whatever the
     // workspace's secret is: a device that missed a new secret, or every one since it was last here, is found and finds
     // the others all the same, as a server always was (0677). One swarm for the key: where several workspaces are under
     // it, they share it and its connections.
@@ -318,7 +318,7 @@ export class NodeTransport {
       return false;
     }
     this.swarm = seat;
-    // Under the key this folder had before (1037), only to say the key it is under now.
+    // Under the key this folder had before (1040), only to say the key it is under now.
     const before = this.ctx.keyBefore();
     if (before) seat.answerAs(before);
     if (this.o.offerRelay !== false) {

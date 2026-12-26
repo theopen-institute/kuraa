@@ -6,7 +6,7 @@ changes: [0050]
 # 0677 · A device key of the week
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md) and [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md).
+> Changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md) and [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md).
 <!-- /made -->
 
 > Answers what [0670](0670-the-removals-gaps.md) left in Known limits, and what

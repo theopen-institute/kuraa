@@ -98,9 +98,9 @@ describe('what keeps a workspace from syncing', () => {
     expect(syncTrouble(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 2 * MIN }), [], NOW)).toEqual([]);
     expect(syncTrouble(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 20 * MIN }), [], NOW)).toEqual([S.syncTrouble.keyAwaited]);
     expect(healthOf(syncStateOf(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 20 * MIN }), []), NOW)).toBe('delayed');
-    // Waiting for your own key (1039): said at once, with what gives it.
+    // Waiting for your own key (1041): said at once, with what gives it.
     expect(syncTrouble(peers([device({ name: 'srv', server: true })], { ownKeyAwaited: true }), [], NOW)).toEqual([S.syncTrouble.ownKeyAwaited]);
-    // Your own key still to be named (1039): what does it, here or where your identity is kept.
+    // Your own key still to be named (1041): what does it, here or where your identity is kept.
     expect(syncTrouble(peers([device({ name: 'srv', server: true })], { ownKeyOwed: 'here' }), [], NOW)).toEqual([S.syncTrouble.ownKeyOwedHere]);
     expect(syncTrouble(peers([device({ name: 'srv', server: true })], { ownKeyOwed: 'elsewhere' }), [], NOW)).toEqual([S.syncTrouble.ownKeyOwedElsewhere]);
   });

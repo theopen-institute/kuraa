@@ -1,4 +1,4 @@
-// A person's own sealing key (1039, step 1): named by their identity, counted by which of its keys named it, said in
+// A person's own sealing key (1041, step 1): named by their identity, counted by which of its keys named it, said in
 // each workspace, and given to each device of theirs sealed to that device's X-Wing key, by a record any device carries.
 import { describe, expect, it } from 'vitest';
 import { mkdtempSync } from 'node:fs';
@@ -25,7 +25,7 @@ const home = (): string => {
 };
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 
-describe('a person’s own sealing key (1039)', () => {
+describe('a person’s own sealing key (1041)', () => {
   it('is named by the identity’s key, and read only as it signed it', async () => {
     const ada = await createPerson('Ada', home());
     const key = xwingMake();

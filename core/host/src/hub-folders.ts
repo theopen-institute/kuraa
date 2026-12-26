@@ -107,7 +107,7 @@ export class HubFolders {
   }
 
   /**
-   * The folders whose history a move left behind followed now, before the device's carries read them (1037): an
+   * The folders whose history a move left behind followed now, before the device's carries read them (1040): an
    * iPhone's app is given new folders at each update, so the carry of that update met every workspace with its
    * history where it was, could not read it, and passed over it, until the next start. The rest is said as each opens.
    */
@@ -561,7 +561,7 @@ export class HubFolders {
   /**
    * A listed workspace whose folder is gone, found under its name in the hub's folder (0847): its folder was called by
    * its name (followName) and Kuraa stopped before its entry followed, as where the app is closed or the phone put
-   * away a moment after a workspace is joined (1037: the trials' join killed after that step left it listed and gone
+   * away a moment after a workspace is joined (1040: the trials' join killed after that step left it listed and gone
    * for good). Only a folder no entry names whose history is this entry's (isItsFolder). Whether it was.
    */
   async foundByName(e: Entry): Promise<boolean> {

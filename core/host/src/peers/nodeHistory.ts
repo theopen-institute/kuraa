@@ -422,7 +422,7 @@ export class NodeHistory {
     }
   }
 
-  /** A key came that may open what waited for one (a space's, or the person's own, 1039): the sealed packs and history tried again. */
+  /** A key came that may open what waited for one (a space's, or the person's own, 1041): the sealed packs and history tried again. */
   keysChanged(): void {
     this.sealedPacks.retry();
     this.sealedRead();

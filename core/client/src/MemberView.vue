@@ -78,7 +78,7 @@ async function blockServer() {
 }
 async function lostOrStolen(d: Device) {
   if (m.value?.kind !== 'person') return;
-  // One of yours (0433), which alone you remove (1039: someone else's is out as they are taken out): by Account's dialog.
+  // One of yours (0433), which alone you remove (1041: someone else's is out as they are taken out): by Account's dialog.
   note.value = null;
   // You on this device, for the dialog to recover your identity where the device is lost or stolen (0435).
   ownPerson.value ??= await personShellFor(props.api).catch(() => null);

@@ -138,13 +138,13 @@ export const statementText = (key: string, person: string, name: string, box: st
  */
 export const xwingKeyText = (key: string, xwing: string) => signedText('kuraa-xwing-key', key, xwing);
 /**
- * What the key a device has already signs as it asks to be yours again (1037): the key it asks with and its box key, so
+ * What the key a device has already signs as it asks to be yours again (1040): the key it asks with and its box key, so
  * whoever answers vouches for the key kept only for a device that holds it.
  */
 export const keptKeyText = (kept: string, signing: string, box: string) => signedText('kuraa-kept-key', kept, signing, box);
 
 /**
- * What the key a workspace's folder had before it took the device's one key signs (1037, carries/device-one-key.ts): the
+ * What the key a workspace's folder had before it took the device's one key signs (1040, carries/device-one-key.ts): the
  * device's key now, and the device it says so to, so the other end hears it as the device it was, though it missed a
  * secret made anew meanwhile.
  */
@@ -160,13 +160,13 @@ export const xwingStatementText = (key: string, person: string, xwing: string, n
   signedText('kuraa-xwing', key, person, xwing, String(n), keyProof);
 
 /**
- * What a person's identity signs to name the person's own sealing key (1039): an X-Wing key of the person's, apart from
+ * What a person's identity signs to name the person's own sealing key (1041): an X-Wing key of the person's, apart from
  * the identity's key, to which what is sealed for them is sealed once; numbered (`n`, as a statement's, 0713: under the
  * identity's latest key the higher counts). Nothing is sealed to a key no such statement names.
  *
  * `without`: the signing keys of theirs revoked, which this key is made without (sorted; none, no field): it is never
  * sealed to one of them, whatever a workspace's records say yet, and a statement that leaves out a key a workspace
- * knows revoked for the person names no key there (the reviews of 1039: the order records came in let a device removed
+ * knows revoked for the person names no key there (the reviews of 1041: the order records came in let a device removed
  * be sealed the key made anew, or what was sealed after its removal). And a key still theirs that runs on a server (a
  * server keeping the identity lists its own device for them): never sealed their own key, and sealed to by its own
  * (who.ts, sealedByOwn). So a key listed is not thereby a device removed: the revocation says that.
@@ -175,7 +175,7 @@ export const personKeyText = (person: string, xwing: string, n: number, without:
   signedText('kuraa-person-key', person, xwing, String(n), ...(without.length ? [without.join(',')] : []));
 
 /**
- * A device's own word for its binding (1039): what the device's key signs beside the signing key's, where the binding
+ * A device's own word for its binding (1041): what the device's key signs beside the signing key's, where the binding
  * names the device, so that another device of its person's carries it into a workspace and no one else binds the
  * device to a key of their choosing.
  */

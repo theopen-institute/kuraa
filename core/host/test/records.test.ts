@@ -121,7 +121,7 @@ describe('records a device makes about itself', () => {
     const signs = signRecord({ kind: 'signs', workspace: ws.id, subject: hex(boKey), proof: sign(signsMessage(hex(bo)), boKey, 'device') }, bo);
     // A device cannot claim a key it does not hold: the key's own signature is missing.
     expect(readRecord(signRecord({ kind: 'signs', workspace: ws.id, subject: hex(boKey), proof: sign(signsMessage(hex(bo)), mallory, 'device') }, bo))).toBeNull();
-    // Nor can anyone bind another's device to a key of their own making (1039: a binding that names its device, which
+    // Nor can anyone bind another's device to a key of their own making (1041: a binding that names its device, which
     // another carries, holds the device's own word too): by the key's word alone, Bo's device was no one's from then on.
     const n = Date.now();
     const forged = { kind: 'signs' as const, workspace: ws.id, subject: hex(mallory), device: hex(bo), n, proof: sign(bindingMessage(hex(bo), undefined, undefined, n), mallory, 'device') };
@@ -967,7 +967,7 @@ describe('a device and its records', () => {
       const personC = join(mkdtempSync(join(tmpdir(), 'kuraa-person-')), 'person.json');
       const xwing = (await xwingKeys(personC)).publicKey.toString('hex');
       await a.id.xwingNamed(nameXwing({ name: 'Cy', ...c.person.key, id: c.person.id, events: c.person.events }, hex(c.key), xwing, xwingWord(c.key, xwing)));
-      // Cy's own key (1039), named by his identity and kept beside it: what is sealed for him is sealed to it.
+      // Cy's own key (1041), named by his identity and kept beside it: what is sealed for him is sealed to it.
       const own = xwingMake();
       await keepPersonKey(own, personC);
       const nameOwn = () => a.id.personKeyNamed(namePersonKey({ name: 'Cy', ...c.person.key, id: c.person.id, events: c.person.events }, own.publicKey.toString('hex')));
@@ -990,7 +990,7 @@ describe('a device and its records', () => {
       return { a, ws, another, personC, xwing: own.publicKey.toString('hex'), secretOf, remove, b, nameOwn };
     }
 
-    it('is opened by a device in with its person’s own key, which it was sealed to (1039), in whichever order the records come, the one before kept; and checked as a welcome hands it', async () => {
+    it('is opened by a device in with its person’s own key, which it was sealed to (1041), in whichever order the records come, the one before kept; and checked as a welcome hands it', async () => {
       const { a, ws, another, personC, xwing, secretOf, remove } = await shared();
       const before = await a.id.records();
       const made = await remove();
@@ -1016,10 +1016,10 @@ describe('a device and its records', () => {
       expect(await c.secretMatches(after, ws.id, ws.secret, { secretHash: secretHashOf(ws.secret) } as InviteLink, true)).toBe(false);
     });
 
-    it('is sealed to a person’s key named after the removal, by a device in that holds it, once (1039, 2a)', async () => {
+    it('is sealed to a person’s key named after the removal, by a device in that holds it, once (1041, 2a)', async () => {
       const { a, ws, another, personC, secretOf, remove, nameOwn } = await shared({ named: false });
       const made = await remove();
-      // Cy's identity has named no key: the removal seals to his device's own key, as before 1039 (decision 2, as
+      // Cy's identity has named no key: the removal seals to his device's own key, as before 1041 (decision 2, as
       // amended: sealed nothing, he opened nothing written after until his holder's next act), and there is no more to seal.
       expect(await a.id.passSecret()).toBe(0);
       const c = await another(personC);
@@ -1041,7 +1041,7 @@ describe('a device and its records', () => {
       const made = await remove();
       expect(await secretOf(a.id)).toBe(made);
       // A device with no key the removal was sealed to: on the old secret still, until a device in seals it to a key of
-      // its or its person's (1039), and it knows its own is not the one that counts.
+      // its or its person's (1041), and it knows its own is not the one that counts.
       const plain = await another();
       await plain.takeRecords(await a.id.records());
       expect(await secretOf(plain)).toBe(ws.secret);

@@ -14,7 +14,7 @@ export class HttpError extends Error {
 /**
  * A join turned away by the workspace's devices (a link used, revoked or expired), not one that reached none (0702, low).
  * `lasting`: for a reason that trying again will not change (the link itself refused), so a join cut short is not gone
- * on with (1037); not where the device letting it in could not just now, or none that may was online. `removed`: turned
+ * on with (1040); not where the device letting it in could not just now, or none that may was online. `removed`: turned
  * away because this device's key was removed from the workspace, so it joins as a new device.
  */
 export class LinkRefused extends HttpError {

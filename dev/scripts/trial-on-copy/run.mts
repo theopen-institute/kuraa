@@ -1,4 +1,4 @@
-// A trial of this branch on a copy of a computer's real Kuraa state (1037, the owner's decision of 2026-12-26): the
+// A trial of this branch on a copy of a computer's real Kuraa state (1040, the owner's decision of 2026-12-26): the
 // copy's host started on a network of its own, with a server of the trial's among its devices, and what it says of
 // each workspace written down. README.md here says how the copy is made (copy.mts), what keeps the trial from the real
 // state and from other computers, and that the copy is deleted once the trial is read. Run inside the sandbox:

@@ -43,13 +43,13 @@ export interface PersonScope {
   settingsKeyAnew(except: string[]): Promise<void>;
   /** Every workspace's syncing started again, as this device now signs (0433: signed in again, Host.comeBack). */
   comeBack(): Promise<void>;
-  /** What is sealed for you opened with your backup key after a recovery (0806, 1039: PeerNode.reopenWith): in how many workspaces. */
+  /** What is sealed for you opened with your backup key after a recovery (0806, 1041: PeerNode.reopenWith): in how many workspaces. */
   spacesReopened(backups: BoxPair[]): Promise<number>;
   /** Your settings' workspace as a device of it here knows it (0205), for a device signing in to be given; null where none is kept. */
   youSource(): Promise<unknown>;
   /** Your settings' workspace taken from another computer of yours, given with your identity as this device signs in. */
   youJoin(source: YouSource): Promise<void>;
-  /** What this device is handed with its vouch (`source`, for `person`) kept on the disk before it answers (1037): taken at the next start if not before. */
+  /** What this device is handed with its vouch (`source`, for `person`) kept on the disk before it answers (1040): taken at the next start if not before. */
   youHanded(source: YouSource, person: string): Promise<void>;
   /** That note taken back: the answer it came with was not kept. */
   youUnhanded(): Promise<void>;

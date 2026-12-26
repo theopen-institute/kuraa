@@ -259,9 +259,9 @@ describe('your settings’ workspace (0205)', () => {
 
   // The owner's iPhone of 21 December: removed while it was off, its removal carrying the secret anew (0916), and signed
   // in again. It held your settings already, so it took nothing of what it was handed, and looked for the others by the
-  // secret of before: turned away for four days, saying nothing. Now nothing is taken of what it is handed (1037, 3d): the
+  // secret of before: turned away for four days, saying nothing. Now nothing is taken of what it is handed (1040, 3d): the
   // two meet as devices under its new key, and the secret made anew comes sealed to it.
-  it('meets your other computer again, removed while it was off and signed in again: they sync as devices, nothing taken of what it is handed (1025, 1037)', async () => {
+  it('meets your other computer again, removed while it was off and signed in again: they sync as devices, nothing taken of what it is handed (1025, 1040)', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
     const laptop = computer(ada, 'laptop');
     await laptop.start();

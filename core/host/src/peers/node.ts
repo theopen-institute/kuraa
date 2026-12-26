@@ -85,7 +85,7 @@ export class PeerNode {
   events: NodeEvents;
   ws!: WorkspaceIdentity;
   key!: SecretPair;
-  /** The key this folder had before it took the device's one (1037, keyBefore.ts); null where none. */
+  /** The key this folder had before it took the device's one (1040, keyBefore.ts); null where none. */
   private keyBefore: SecretPair | null = null;
   name = '';
   readonly links = new Map<string, PeerLink>();
@@ -551,7 +551,7 @@ export class PeerNode {
   }
 
   /**
-   * A device of the workspace, reached under the key its folder had before, says the key it is under now (1037,
+   * A device of the workspace, reached under the key its folder had before, says the key it is under now (1040,
    * deviceSwarm.ts): looked for there, where its hello shows it is the device it was (keyBefore.ts). Only for a key in
    * the workspace and not out of it; whoever holds that key is the device.
    */
@@ -562,11 +562,11 @@ export class PeerNode {
   }
 
   /**
-   * This folder's key of before says, once, in the records, that its device is under this key now (1037: a `moved`
+   * This folder's key of before says, once, in the records, that its device is under this key now (1040: a `moved`
    * record, signed with the key of before): every device that takes it stops meeting, dialling and listing the key of
    * before (who.ts, DevicesInOut.moved), which is in still for what it signed.
    */
-  // TRANSITION(1037, until 0.40): said by a folder carried under the device's one key (carries/device-one-key.ts); the record itself is read for as long as records are.
+  // TRANSITION(1040, until 0.40): said by a folder carried under the device's one key (carries/device-one-key.ts); the record itself is read for as long as records are.
   private async sayMoved(): Promise<void> {
     const before = this.keyBefore;
     if (!before) return;
@@ -592,7 +592,7 @@ export class PeerNode {
 
   private async startNow(found: boolean, steps: StepTimer): Promise<void> {
     steps.begin('reading this device and its workspace');
-    // A workspace new here is this device under its one key (1037), where its hub keeps one.
+    // A workspace new here is this device under its one key (1040), where its hub keeps one.
     if (this.o.deviceKeyFrom) await takeDeviceKey(this.o.stateDir, this.o.deviceKeyFrom, this.o.keys.file ?? null);
     this.identity.oneKey = !!this.o.deviceKeyFrom;
     const ws = await this.identity.workspace();
@@ -707,7 +707,7 @@ export class PeerNode {
     return this.transport.announcing.retopic();
   }
 
-  /** The workspace's secret on file now (a removal carried it anew, 0916): the topics follow it. Each person in opens it with their own key, as the removal or a device in sealed it (1039): nothing is handed. */
+  /** The workspace's secret on file now (a removal carried it anew, 0916): the topics follow it. Each person in opens it with their own key, as the removal or a device in sealed it (1041): nothing is handed. */
   private async secretChanged(): Promise<void> {
     const ws = await this.identity.workspace();
     if (!ws || ws.secret === this.ws.secret) return;
@@ -1030,7 +1030,7 @@ export class PeerNode {
   }
 
   /**
-   * Whether a device asking for this workspace on a connection is told it is held here (1037's sixth decision;
+   * Whether a device asking for this workspace on a connection is told it is held here (1040's sixth decision;
    * asking.ts): a device in it, as the records say, or one that was (it is told it is out, as ever: what it asks by,
    * it knew); one showing the workspace's secret, its key of before, or an invite link that lets someone in. Joining, anyone: this device
    * knows no one yet. Anyone else hears nothing.
@@ -1045,7 +1045,7 @@ export class PeerNode {
   }
 
   /**
-   * This workspace's tags on a connection with a device (1037; link.ts, linkTag; asking.ts): its own, which it answers
+   * This workspace's tags on a connection with a device (1040; link.ts, linkTag; asking.ts): its own, which it answers
    * to, and, a fork's, that of the workspace it came from, asked for where the other end has none of the fork: which
    * of the two a device holds is not told by its key.
    */
@@ -1058,7 +1058,7 @@ export class PeerNode {
    * A link on a connection, to the device whose it is (`key`), on the channels of `tag`, as the two ends agreed on it
    * (asking.ts): this workspace's, or that of the workspace it was forked from. `letGo`: called once the link is gone;
    * the connection is closed by whoever shares it out, once no workspace holds it (the device's swarm, deviceSwarm.ts;
-   * one of this node's own, connections.ts). A Kuraa of before 1037 opens the channel by its name alone: answered so
+   * one of this node's own, connections.ts). A Kuraa of before 1040 opens the channel by its name alone: answered so
    * (`before`), for the two to hear in their hellos why they do not sync.
    */
   private linkUp(conn: SwarmConnection, key: string, letGo: () => void, tag: string, before = false): void {
@@ -1201,7 +1201,7 @@ export class PeerNode {
   }
 
   /**
-   * After a recovery with the backup key in hand (`backups`: 0806, 1039): the key this person had opened with it and kept
+   * After a recovery with the backup key in hand (`backups`: 0806, 1041): the key this person had opened with it and kept
    * as one of before, so what was sealed for them (the workspace's secret, its sealed spaces' keys) opens here. Whether
    * it opened, as 1 or 0.
    */
@@ -1211,23 +1211,23 @@ export class PeerNode {
     return 1;
   }
 
-  /** Whether this device waits for its person's own key (1039: self.ts). */
+  /** Whether this device waits for its person's own key (1041: self.ts). */
   ownKeyAwaited(): boolean {
     return this.membership.self.waits;
   }
 
-  /** Whether this device's person's own key is still to be named, and where (1039: self.ts). */
+  /** Whether this device's person's own key is still to be named, and where (1041: self.ts). */
   ownKeyOwed(): 'here' | 'elsewhere' | 'server' | null {
     return this.membership.self.owed;
   }
 
-  /** What this workspace has of this device's person's devices (1039: Identity.saidOf), for their other workspaces here. */
+  /** What this workspace has of this device's person's devices (1041: Identity.saidOf), for their other workspaces here. */
   async yoursSaid(): Promise<MemberRecord[]> {
     const me = await this.membership.self.me();
     return me && !this.closing ? this.identity.saidOf(me.id) : [];
   }
 
-  /** What this device's person's other workspaces here have of their devices, said in this one (1039: keyRecords.ts, carry), and told to the devices connected. */
+  /** What this device's person's other workspaces here have of their devices, said in this one (1041: keyRecords.ts, carry), and told to the devices connected. */
   async carry(theirs: MemberRecord[]): Promise<void> {
     const me = await this.membership.self.me();
     if (me && !this.closing && (await this.identity.carry(me.id, theirs, this.membership.holdsWorkspace() ? () => this.tipsApart() : null))) await this.membersChanged();
@@ -1245,7 +1245,7 @@ export class PeerNode {
   private passKeyAgain = false;
 
   /**
-   * This device's person's own sealing key (1039) taken here where the workspace has it sealed to this device, and sealed
+   * This device's person's own sealing key (1041) taken here where the workspace has it sealed to this device, and sealed
    * to each device of theirs here that lacks it (self.ts): as this device starts in the workspace, and as its records
    * change. One at a time; whether any record was made.
    */

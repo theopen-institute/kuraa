@@ -34,9 +34,9 @@ export type PeersInfo =
       noContactSince?: number | null;
       /** Since when some work shared with this device's person has waited here for its key (0777); null where none waits. */
       keyAwaitedSince?: number | null;
-      /** This device waits for your own key (1039), which another device of yours, or your recovery key, gives it. */
+      /** This device waits for your own key (1041), which another device of yours, or your recovery key, gives it. */
       ownKeyAwaited?: boolean;
-      /** Your own key is still to be named by your identity (1039), kept `here` or `elsewhere`; null or absent where it is named. */
+      /** Your own key is still to be named by your identity (1041), kept `here` or `elsewhere`; null or absent where it is named. */
       ownKeyOwed?: 'here' | 'elsewhere' | 'server' | null;
       /**
        * Work held back for part of the workspace's policy this device lacks (0899, R2): whose, on what (a branch, or

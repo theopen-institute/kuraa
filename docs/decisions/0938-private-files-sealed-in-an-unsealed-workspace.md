@@ -6,7 +6,7 @@ changes: [0073, 0110, 0914]
 # 0938 · Private files sealed in an unsealed workspace: sealing a space's, not the workspace's
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0960](0960-links-to-private-files.md) and [1039](1039-a-persons-key-and-three-acts.md).
+> Changed by [0960](0960-links-to-private-files.md) and [1041](1041-a-persons-key-and-three-acts.md).
 <!-- /made -->
 
 > Changes [0073](0073-encrypted-spaces.md), where a workspace is sealed or not as a whole;

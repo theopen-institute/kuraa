@@ -1,4 +1,4 @@
-// A join by a link cut short, gone on with as the device starts (docs/decisions/1037, step 2): the mark beside the
+// A join by a link cut short, gone on with as the device starts (docs/decisions/1040, step 2): the mark beside the
 // folder keeps the link; what the join left is taken away and the workspace joined again, by itself.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -53,7 +53,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
 type Listed = { id: string; name: string; path: string };
 const listed = async (h: RunningHub) => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: Listed[] }).workspaces;
 
-describe('a join by a link cut short (1037)', () => {
+describe('a join by a link cut short (1040)', () => {
   it('is gone on with as the device starts: what it left taken away, the workspace joined by the link its mark kept', async () => {
     const people = temp('kuraa-resumed-people-');
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));

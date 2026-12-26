@@ -1,6 +1,6 @@
 # A trial on a copy of real state
 
-For trying a branch that changes how devices are known (1037) on a computer's real Kuraa state without touching it:
+For trying a branch that changes how devices are known (1040) on a computer's real Kuraa state without touching it:
 the real workspaces, keys, devices and servers stay as they are, and the copy meets nothing but the trial's own
 network and server.
 
@@ -39,4 +39,4 @@ workspace's real server). An earlier run that day, before the Keychain was bound
 refusal until it was stopped.
 
 It found one thing that is not the branch's: the pack logs refuse to open from a copy ("Invalid device file, was
-modified"); `copy.mts` takes their mark out of the copy. A computer restored from a backup is such a copy (1037, Later).
+modified"); `copy.mts` takes their mark out of the copy. A computer restored from a backup is such a copy (1040, Later).

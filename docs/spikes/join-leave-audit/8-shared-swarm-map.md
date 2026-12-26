@@ -1,4 +1,4 @@
-# 8. Map for one swarm and one device key per hub (1037, step 3 b and c)
+# 8. Map for one swarm and one device key per hub (1040, step 3 b and c)
 
 Read at `fbd4166c0`. Paths are under `core/host/src/` unless they start with `core/`, `node_modules/` or `dev/`.
 Each claim is marked **read** (I read that code) or **inferred** (follows from what I read, not seen run).
@@ -100,7 +100,7 @@ On a shared connection each must become "close this workspace's channels, releas
 | Site | Where |
 |---|---|
 | A newer connection to the same key replaces the link | `peers/node.ts:1023-1025` **read** |
-| Too many links not let in | `peers/node.ts:1031-1037` **read** |
+| Too many links not let in | `peers/node.ts:1031-1040` **read** |
 | Not let in within `HELLO_MS` / `SERVER_HELLO_MS` | `peers/node.ts:1086-1092` **read** |
 | Node closing: every link | `peers/node.ts:1277` **read** |
 | App going away: every link | `peers/away.ts:59` **read** |
@@ -223,7 +223,7 @@ A channel opened by one end that the other end pairs nothing for is closed back 
 | `storedKeys.ts:421-432` `keptDeviceKey` | Public half and whether the secret is here; used to tell a copied folder. **read** | See copiedFolder. |
 | `storedKeys.ts:438-442` `forgetDeviceKey(stateDir)`; `hub.ts:1703, 1712` | Signing out with keys deleted: each folder's key taken from the store. **read** | One key to forget, once. |
 | `peers/join.ts:173, 631, 822` | A key given (`deviceKey` option) is written to the new folder's `device.json` before the node starts. **read** | Goes: the hub's key is used. |
-| `hub-types.ts:191, 197, 225`; `hub-joins.ts:324, 453`; `hub-yours.ts:431` | `deviceKeyFor(workspace)`: a server's and a server device's key per workspace id, kept outside the folder so a join tried again is the same device. `core/server/src/index.ts:347-356`, `core/server/src/serverDeviceProcess.ts:582-585`. **read** | Becomes every hub's rule, with one key not one per workspace (the plan says so: 1037 3b). |
+| `hub-types.ts:191, 197, 225`; `hub-joins.ts:324, 453`; `hub-yours.ts:431` | `deviceKeyFor(workspace)`: a server's and a server device's key per workspace id, kept outside the folder so a join tried again is the same device. `core/server/src/index.ts:347-356`, `core/server/src/serverDeviceProcess.ts:582-585`. **read** | Becomes every hub's rule, with one key not one per workspace (the plan says so: 1040 3b). |
 | `hub-joins.ts:279-284`; `core/server/src/hub-server.ts:443` `forgetDeviceKey(workspace)` (0933) | A server taken out and invited back joins as a **new device**, because members refuse the removed key. **read** (hub-joins), grep (hub-server) | **Breaks.** One key cannot be new for one workspace. See risks. |
 | `copiedFolder.ts:41-62, 70, 90-98` | A folder whose `device.json` names a key not here is a copy; `DEVICE_FILES` (`device.json`, `links.json`, `joined-link`, `held-back.json`, `waiting-runs.json`) are removed to make it this computer's. A folder holding a workspace already on the list is `listed`. **read** | With no key in the folder, "copy from another computer" can no longer be told by the key file. It needs another mark (the folder names the device it was, compared with the hub's key). |
 | Records | Signed by the device key, and the signed text includes the workspace id (`peers/records.ts:57-58, 195, 277-280`). **read** | Safe: a record of one workspace means nothing in another. |
@@ -327,7 +327,7 @@ folder key. Many hosts run in one process on one testnet DHT node. So the shared
 1. **Drop `whose`.** `connected` calls `linkUp(conn, remotePublicKey)` directly; delete `whose.ts`, the held CONTROL
    pair and `LinkOptions.key`. Seam: `NodeTransport.connected`. No behaviour change between current builds; it removes
    the one pre-link channel that would otherwise need demuxing. (Check first that no released peer still connects
-   under a weekly key: the protocol number is raised with stage c, 1037 line 3a.)
+   under a weekly key: the protocol number is raised with stage c, 1040 line 3a.)
 2. **A connection object under `PeerLink`.** `PeerLink` takes a `LinkConn` (the mux, a tag for ids, `pause`/`resume`
    counted, `release()`, `rawStream` facts, kind) instead of `SwarmConnection`. Still one link per connection: the
    tag is empty and `release()` destroys. Seam: `PeerLink` constructor, `Connections.kinds/alsoStreams/settles`,
@@ -359,7 +359,7 @@ folder key. Many hosts run in one process on one testnet DHT node. So the shared
    step 4 has it) before stage b ships. The same question decides the carry for existing folders' keys.
 2. **Shared back-pressure and bounds.** `conn.pause()`, `MAX_BACKLOG`, `BEFORE_LET_IN`, `MAX_UNACCEPTED` and the
    link budget were all sized for one workspace per connection (`peers/link.ts:842-851, 868-877, 909-913,
-   1005-1027`; `peers/node.ts:1028-1037`). On one connection a stranger let into nothing can open a channel per
+   1005-1027`; `peers/node.ts:1028-1040`). On one connection a stranger let into nothing can open a channel per
    workspace tag, and one slow workspace stalls the rest. Each bound has to be restated per connection.
 3. **Which workspace a connection is for, without saying which workspaces a hub holds.** Today a device learns a
    workspace only by finding it. On a shared connection, if a hub opens a channel for each of its workspaces to

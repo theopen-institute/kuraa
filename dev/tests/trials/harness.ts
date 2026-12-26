@@ -1,4 +1,4 @@
-// The trials' devices (1037): real hosts, each a process of its own with a home of its own, on a DHT of the trial's
+// The trials' devices (1040): real hosts, each a process of its own with a home of its own, on a DHT of the trial's
 // own. A device is the command-line hub under Node (apps/kuraa/src/host-cli.ts) or the phone's hub under Bare
 // (core/host-bare/dist/phone.bundle); a server is `kuraa` itself (apps/kuraa/src/main.ts). Each can be killed (SIGKILL:
 // the app gone with no warning), stopped (SIGTERM: quit), frozen and thawed (SIGSTOP/SIGCONT: a phone put in the
@@ -429,7 +429,7 @@ export class Device extends Running {
     return ((await this.person())?.keys ?? []).map((k) => (k.names ?? []).join('+') || k.key.slice(0, 8));
   }
 
-  /** The device's one key taken away (1037), as on a device of before it: every folder's key is then one of before, and carried as it starts. Stopped first. */
+  /** The device's one key taken away (1040), as on a device of before it: every folder's key is then one of before, and carried as it starts. Stopped first. */
   unkey(): number {
     if (this.child) throw new Error(`${this.name} is running`);
     const found = this.files().filter((f) => /(^|\/)\.?device-key\.json$/.test(f));

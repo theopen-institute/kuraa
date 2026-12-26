@@ -545,7 +545,7 @@ export class Hub implements HubServed, HubParts {
     // from which version on it does (1000 R8).
     this.log(carriedFromSaid());
     if (!this.newerData) {
-      // The folders of before brought under the device's one key (1037): those on the list, and your settings' store.
+      // The folders of before brought under the device's one key (1040): those on the list, and your settings' store.
       const keyFile = this.o.deviceKeyFile && !this.profile.isServer ? this.o.deviceKeyFile : null;
       const listed = keyFile ? await this.listedFolders() : [];
       await this.places.followMoved(listed);
@@ -554,7 +554,7 @@ export class Hub implements HubServed, HubParts {
       // Its settings as a carry left them (1000 M1: R's images among R's options).
       this.o.settings?.reread();
     }
-    // An answer to this device's request to be yours, left from before it stopped (1037), kept before anything opens.
+    // An answer to this device's request to be yours, left from before it stopped (1040), kept before anything opens.
     const yours = this.o.you?.dir;
     if (!this.newerData && this.profile.managesPerson && yours) {
       await answerLeft(this.personFile, { handed: (you, person) => keepHandedYou(yours, you, person), unhanded: () => dropHandedYou(yours), log: (m) => this.log(m) });
@@ -762,7 +762,7 @@ export class Hub implements HubServed, HubParts {
     this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
     const serving = startLine('the hub serving');
     if (serving) this.log(serving);
-    // Joins cut short as it last stopped (1037), gone on with once what it holds has opened.
+    // Joins cut short as it last stopped (1040), gone on with once what it holds has opened.
     if (!this.newerData) void this.opened().then(() => this.joining.resumeLeft()).catch((e: Error) => this.log(`joins cut short: ${e.message}`));
     // What it put away itself (0545), deleted once kept thirty days.
     void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
@@ -842,7 +842,7 @@ export class Hub implements HubServed, HubParts {
 
   /**
    * Every node told as the app goes and comes back: each workspace's, and your settings' store's, which is on the
-   * device's one swarm with them (1037) and kept its links, and the swarm awake, where only the workspaces were told.
+   * device's one swarm with them (1040) and kept its links, and the swarm awake, where only the workspaces were told.
    */
   private nodesToTell(): [string, PeerNode][] {
     const all: [string, PeerNode | undefined][] = [...[...this.hosts.entries()].map(([id, h]) => [id, h.host.peers?.node] as [string, PeerNode | undefined]), ['your settings', this.you?.host?.host.peers?.node]];
@@ -919,7 +919,7 @@ export class Hub implements HubServed, HubParts {
     const server = this.profile.hasPerson ? {} : { person: null };
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    // The device's one key (1037), for a workspace new here.
+    // The device's one key (1040), for a workspace new here.
     const oneKey = this.o.deviceKeyFile && !this.profile.isServer ? { deviceKeyFrom: this.o.deviceKeyFile } : {};
     const fromHub = { ...oneKey, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)), whoseChanged: () => this.person.carryDevices() };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
@@ -960,7 +960,7 @@ export class Hub implements HubServed, HubParts {
   }
 
   /**
-   * Where the device's one key is taken from for a workspace joined or copied here (1037, HubOptions.deviceKeyFile);
+   * Where the device's one key is taken from for a workspace joined or copied here (1040, HubOptions.deviceKeyFile);
    * none for a workspace that key was removed from, which the device joins again under a key of the workspace's own,
    * as a removed copy joined again ever did (0730): the others turn the key removed away.
    */
@@ -1244,7 +1244,7 @@ export class Hub implements HubServed, HubParts {
       ...(this.owner && this.canAdd ? { folder: this.root } : {}),
       ...(this.newerData || this.youNewer ? { newer: true as const } : {}),
       trash: this.hasTrash,
-      // Joins cut short and gone on with (1037), and those given up: the owner's, as the links are.
+      // Joins cut short and gone on with (1040), and those given up: the owner's, as the links are.
       ...(this.owner && this.joining.again.size ? { joining: [...this.joining.again.values()] } : {}),
       ...(this.owner && this.joining.gaveUp.length ? { gaveUp: this.joining.gaveUp.map(({ at: _, ...g }) => g) } : {}),
     };

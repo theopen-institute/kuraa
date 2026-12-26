@@ -6,7 +6,7 @@ changes: [0376, 0753, 1029]
 # 1030 · A workspace you claimed stays in your list as you claimed it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1039](1039-a-persons-key-and-three-acts.md).
+> Changed by [1041](1041-a-persons-key-and-three-acts.md).
 <!-- /made -->
 
 **Status: done**, not yet tried on devices. Asked for by the owner (2026-12-25), after

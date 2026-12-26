@@ -280,12 +280,12 @@ export class NodeMembership {
    * a new key, as a device not known to be in does (hello).
    */
   refuse(key: string): boolean {
-    // One removed is heard once more, to be told so (1037: toldOut), then turned away unheard.
+    // One removed is heard once more, to be told so (1040: toldOut), then turned away unheard.
     return this.ctx.closing() || (this.removedKeys.has(key) && !this.comingBack.has(key) && this.toldOut.has(key));
   }
 
   /**
-   * The devices removed that this one has told so since it started (1037). A device is under its own key on the DHT,
+   * The devices removed that this one has told so since it started (1040). A device is under its own key on the DHT,
    * so one removed while it was off reaches the others still, and its connection shows it holds that key: it is told
    * it was removed, with the records that say its key was revoked where that is why (hearing.ts, judged), and from
    * then on turned away before its hello, as before.

@@ -102,7 +102,7 @@ export class Hellos {
       ...(named ? { forkedFrom: this.ctx.ws().forkedFrom } : {}),
       ...(told ? { name: this.ctx.name() } : {}),
       ...(this.ctx.ws().secret && !this.ctx.joining() ? { belongs: belongsFor(this.ctx.ws().secret, this.ctx.myKey(), link.key) } : {}),
-      // The key it had before the device's one (1037), until the other end has let it in under this one.
+      // The key it had before the device's one (1040), until the other end has let it in under this one.
       ...(!link.accepted && !this.ctx.joining() ? (() => { const was = this.ctx.was(link.key); return was ? { was } : {}; })() : {}),
       // Which records it holds (who is in, and who people are), as a hash: a device that holds
       // others asks for what it lacks (want). Nothing for a device not known yet (it may never be let in).
@@ -151,7 +151,7 @@ export class Hellos {
   }
 
   /**
-   * What this device shows a device it asks for the workspace on a connection (1037's sixth decision; asking.ts):
+   * What this device shows a device it asks for the workspace on a connection (1040's sixth decision; asking.ts):
    * that it knows the workspace's secret, its key of before, and the link it joins by, or joined by, with the words
    * that show it holds it, as a hello shows them. Joined, only to a device in the workspace as this one's records say, as its hello does. Nothing where its
    * key is all it has to show.
@@ -235,7 +235,7 @@ export class Hellos {
    */
   async prove(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
     if (link.proved || h.digest !== '' || this.ctx.joining() || link.closed || link.state.at === 'turned-away') return;
-    // Or, where it showed no secret this device knows, a device in the workspace by this one's records (1037): its
+    // Or, where it showed no secret this device knows, a device in the workspace by this one's records (1040): its
     // connection shows it holds that device's key, and the secret was made anew while this one was away or removed.
     if (!link.belongs && !(await this.ctx.identity.members()).some((m) => m.key === link.key)) return;
     if (link.proved || link.closed) return;

@@ -37,7 +37,7 @@ export interface KeyRecordsContext {
   workspace(): Promise<WorkspaceIdentity | null>;
   deviceKey(): Promise<KeyPair>;
   deviceName(): Promise<string>;
-  /** Whether this folder is under its device's one key (1037), the same in every workspace of the device's. */
+  /** Whether this folder is under its device's one key (1040), the same in every workspace of the device's. */
   oneKey(): boolean;
   pin(): Promise<string | null>;
   records(): Promise<MemberRecord[]>;
@@ -66,7 +66,7 @@ export class KeyRecords {
 
   /**
    * Say, in this workspace, that this device's commits are signed with this key: its binding (0713), signed by the key.
-   * Again where the key, the device's name or its log changes. Under the device's one key (1037) it names the device, the
+   * Again where the key, the device's name or its log changes. Under the device's one key (1040) it names the device, the
    * same in every workspace: what another of its person's devices carries into a workspace it has no copy of (carry).
    */
   async signsWith(key: SigningKey): Promise<void> {
@@ -90,7 +90,7 @@ export class KeyRecords {
   }
 
   /**
-   * Say, in this workspace, what the person's other workspaces on this device have of their devices (1039, step 4): each
+   * Say, in this workspace, what the person's other workspaces on this device have of their devices (1041, step 4): each
    * device's binding to its signing key, as that key signed it (carried as it is, naming the device), the key's
    * statement by their identity, and its X-Wing key as named; their identity's log first. So a device of theirs is in
    * here by its person's statement, before it has a copy of the workspace. And each of their keys revoked there, revoked
@@ -235,7 +235,7 @@ export class KeyRecords {
   }
 
   /**
-   * Say, in this workspace, a person's own sealing key as their identity named it (1039): any device may, and anyone
+   * Say, in this workspace, a person's own sealing key as their identity named it (1041): any device may, and anyone
    * passes it on. Not where it has it, or a later statement by the same identity key.
    */
   async personKeyNamed(s: PersonKeyStatement): Promise<void> {
@@ -245,13 +245,13 @@ export class KeyRecords {
     await this.ctx.decide('person-key', s.person, { person: s.person, personKey: s.personKey, proof: s.proof, xwing: s.xwing, n: s.n, ...(s.without ? { without: s.without } : {}) });
   }
 
-  /** A person's own sealing key as this workspace has it named (1039: the statement that counts, who.ts); null where none. */
+  /** A person's own sealing key as this workspace has it named (1041: the statement that counts, who.ts); null where none. */
   async personKeySaid(person: string): Promise<PersonKeyStatement | null> {
     if (!(await this.ctx.workspace())) return null;
     return (await this.ctx.who(await this.ctx.records())).personKeys.get(person) ?? null;
   }
 
-  /** What this workspace has of `person`'s key `xwing` sealed to `to`'s X-Wing key `toXwing` (1039), one from each device that sealed it. */
+  /** What this workspace has of `person`'s key `xwing` sealed to `to`'s X-Wing key `toXwing` (1041), one from each device that sealed it. */
   async personKeySealed(person: string, to: string, xwing: string, toXwing: string): Promise<string[]> {
     if (!(await this.ctx.workspace())) return [];
     const of = personKeyFor(xwing, toXwing);
@@ -272,7 +272,7 @@ export class KeyRecords {
 
   /**
    * A person's own sealing key (`xwing`, the one this workspace has named for them) sealed, by a device of theirs that
-   * has it (`seal`), to each device of theirs here that this workspace has it sealed to not yet (1039): to the X-Wing key
+   * has it (`seal`), to each device of theirs here that this workspace has it sealed to not yet (1041): to the X-Wing key
    * their identity named for it, and to their backup key's X-Wing half. Never to a key their identity's statement says
    * runs on a server (decision 3: a server's device is sealed to by its own keys). How many were sealed.
    */

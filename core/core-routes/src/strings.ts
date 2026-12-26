@@ -32,9 +32,9 @@ export const syncTroubleWords = messages('core', {
   /** No device connected for long, while online, where a server is among them (0995 step 4): what to check, not a guess. */
   noServer: (since: string) => `No server or other device has connected since ${since}. Check that this computer can reach the server. If it can, ask an admin whether this device is still in the workspace.`,
   keyAwaited: 'Some work shared with you can’t open here yet. It opens once someone else it is shared with is online.',
-  /** This device has not its person's own key yet (1039): what gives it. */
+  /** This device has not its person's own key yet (1041): what gives it. */
   ownKeyAwaited: 'Waiting for another of your devices to be online once, or for your recovery key.',
-  /** Their own key still to be named by their identity (1039), after an update or a device removed: where it is kept. */
+  /** Their own key still to be named by their identity (1041), after an update or a device removed: where it is kept. */
   ownKeyOwedHere: 'Confirm it is you under Settings › You to finish updating your devices.',
   ownKeyOwedElsewhere: 'Waiting for the device that keeps your identity to be opened once.',
   ownKeyOwedServer: 'Sign in again under Settings › You to finish updating your devices.',

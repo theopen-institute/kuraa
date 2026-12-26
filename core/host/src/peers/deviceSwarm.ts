@@ -1,4 +1,4 @@
-// A device's swarm on the DHT (1037): one Hyperswarm for a device key, whatever number of workspaces are under it. Two
+// A device's swarm on the DHT (1040): one Hyperswarm for a device key, whatever number of workspaces are under it. Two
 // devices have one connection through the DHT, and each workspace they share has channels of its own on it (link.ts,
 // linkTag); a workspace's node has a seat on the swarm (takeSeat), through which it joins its topics, dials its devices
 // and is given the connections that are for it. A node whose key no other has is alone on its swarm, as every node was
@@ -16,7 +16,7 @@ import { isHexKey } from './shapes.js';
 import { wasShown, type WasSaid } from './keyBefore.js';
 
 /**
- * What a device says to whoever reaches it under a key a folder of its had before it took the device's one (1037,
+ * What a device says to whoever reaches it under a key a folder of its had before it took the device's one (1040,
  * carries/device-one-key.ts): the key it is under now, and nothing more. The connection is that key's own, so it is the
  * device of before that says it. So a device that knows only the key of before (it was off as the other was carried,
  * and has not the workspace's secret of now to find it by) finds it again. Said only to a device of a workspace that
@@ -24,7 +24,7 @@ import { wasShown, type WasSaid } from './keyBefore.js';
  * which it says as the connection opens. Anyone else learns nothing: the keys of before were one for each workspace,
  * and whoever once knew one would learn the one key the device is under everywhere.
  */
-// TRANSITION(1037, until 0.40): answering under the keys of before (answerAs), and asking where one is now (NOW, movedTo); by then every device has met the others under its one key, or joins again.
+// TRANSITION(1040, until 0.40): answering under the keys of before (answerAs), and asking where one is now (NOW, movedTo); by then every device has met the others under its one key, or joins again.
 const NOW = 'kuraa/now/1';
 /** How long a connection under a key of before stays open once it has said so. */
 const NOW_SAID_MS = 5_000;

@@ -6,7 +6,7 @@ changes: [0454, 0837, 1025]
 # 1035 · A device reconnected by its words says so before its syncing starts again
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md).
+> Changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md).
 <!-- /made -->
 
 > Changes 0454 (a device's request answered by the one holding your identity), 0837 (a code made ready ahead) and 1025

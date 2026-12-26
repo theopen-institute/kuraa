@@ -4,7 +4,7 @@
 //
 // - **Who reads, for sealing:** a space's audience alone (Policy.audienceReaders: its readers; never a server; the
 //   owner only where named, or by their rule that they read everything, as readers agreed: 0073 step 5). A reader's
-//   device seals each epoch's key once for each reader, to the person's own key (1039), which every device of theirs
+//   device seals each epoch's key once for each reader, to the person's own key (1041), which every device of theirs
 //   has and their backup key opens; and to a server's device of theirs by its own key. What was sealed to each device
 //   before still opens.
 // - **Made as a space is sealed:** before sealedPacks.ts appends a pack of a space this device's person reads (the
@@ -57,7 +57,7 @@ export interface KeyringContext {
   box(): Promise<BoxPair>;
   /** This device's X-Wing key (boxKey.ts, 0755); null where it has none. */
   xwing(): Promise<BoxPair | null>;
-  /** Its person's own key as this device has it, and those it had before (personKey.ts, 1039); none where it has none. */
+  /** Its person's own key as this device has it, and those it had before (personKey.ts, 1041); none where it has none. */
   personKeys(): Promise<BoxPair[]>;
   /** Whether the workspace is sealed (0073), and whether this device carries in it (any device there: 0829). */
   /** Whether anything in the workspace is sealed (Policy.someSealed): it alone, or some of its spaces (0938). */
@@ -137,7 +137,7 @@ export class SpaceKeyring {
     return { policy, ...sealing };
   }
 
-  /** The keys a space's key is sealed for, by what their lockboxes name them by (lockboxFor): each reader's own key (1039; Sealing.seals). */
+  /** The keys a space's key is sealed for, by what their lockboxes name them by (lockboxFor): each reader's own key (1041; Sealing.seals). */
   private sealFor(r: Readers, space: string): Map<string, string> {
     const out = new Map<string, string>();
     for (const person of r.policy.audienceReaders(space)) for (const s of r.people.get(person)?.seals ?? []) out.set(lockboxFor(s), s);
@@ -146,7 +146,7 @@ export class SpaceKeyring {
 
   /**
    * The keys of a space's readers that are sealed to no more and still read: each device's own X-Wing key, and the
-   * backup key with its X-Wing half, sealed to before a person had a key of their own (1039). An epoch sealed to one
+   * backup key with its X-Wing half, sealed to before a person had a key of their own (1041). An epoch sealed to one
    * is not made anew for it (as for a key that reads no more), only sealed to the person's key too. A device removed
    * is none of them from then on, so the next sealing is under a new epoch.
    */
@@ -160,7 +160,7 @@ export class SpaceKeyring {
   }
 
   /**
-   * What this device seals a key to for itself: its person's own key (1039), or its own X-Wing key where it is a
+   * What this device seals a key to for itself: its person's own key (1041), or its own X-Wing key where it is a
    * server's device, or its person has no key named yet (it opens what is sealed to it all the same). Null where it
    * has no X-Wing key.
    */
@@ -171,7 +171,7 @@ export class SpaceKeyring {
     return own && seals.includes(own) ? own : (seals.find((x) => boxes.some((b) => b.publicKey.toString('hex') === x)) ?? own);
   }
 
-  /** What opens a lockbox here: this device's box key and X-Wing key (0755), and its person's own key, with those before it (1039). */
+  /** What opens a lockbox here: this device's box key and X-Wing key (0755), and its person's own key, with those before it (1041). */
   private async mine(): Promise<BoxPair[]> {
     const [box, xwing, person] = await Promise.all([this.ctx.box(), this.ctx.xwing().catch(() => null), this.ctx.personKeys()]);
     return [box, ...(xwing ? [xwing] : []), ...person];
@@ -237,7 +237,7 @@ export class SpaceKeyring {
   private sealingToNamed = false;
 
   /**
-   * Each space's latest epochs this device opens, sealed to a reader's key named since that has none of them (1039, 2a:
+   * Each space's latest epochs this device opens, sealed to a reader's key named since that has none of them (1041, 2a:
    * a person's own key as their identity first names it, or makes it anew; 0871: a key not yet known here as an epoch
    * was made would otherwise wait for the next sealing), as prepare seals them, where every key they are sealed for
    * still reads. Done as the members change (one of them may name a key); how many lockboxes were made.

@@ -244,7 +244,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(r2.xwing).toBeUndefined();
   });
 
-  it('names the person’s own sealing key as a device offers it signing in, and keeps none of it (1039)', async () => {
+  it('names the person’s own sealing key as a device offers it signing in, and keeps none of it (1041)', async () => {
     const x = accounts();
     const { account } = await madeAccount(x);
     const laptop = await device();
@@ -643,7 +643,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await expect(x.a.act({ grant: await granted(x, account, 'act', account.person, old), act: old })).rejects.toEqual(refusal(400));
   });
 
-  it('vouches for the key a device of the account’s has when it signs in again; one removed gets the key it asks with (1037)', async () => {
+  it('vouches for the key a device of the account’s has when it signs in again; one removed gets the key it asks with (1040)', async () => {
     const x = accounts();
     const laptop = await made(x);
     const { account } = laptop;

@@ -1,4 +1,4 @@
-// Which turnings away of a join stand however often it is tried (1037: join.ts, refusalLasts): a join cut short is
+// Which turnings away of a join stand however often it is tried (1040: join.ts, refusalLasts): a join cut short is
 // gone on with through the others (hub-joins.ts, goOnWith).
 import { describe, expect, it } from 'vitest';
 import { refusalLasts } from '../src/peers/join.js';

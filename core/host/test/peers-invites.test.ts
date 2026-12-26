@@ -127,7 +127,7 @@ describe('invite links', () => {
 
   // The audit of 25 December: a join stopped midway (the app closed, the phone put away) left its folder half made and
   // the link used, so the same person, asking again, was told "the link was used, or revoked", for good.
-  it('for one person: let the one it was used by in again, into a new folder, and still no one else (1037)', async () => {
+  it('for one person: let the one it was used by in again, into a new folder, and still no one else (1040)', async () => {
     const dirA = repo();
     const a = await start(dirA);
     const link = await inviteFrom(a);
@@ -385,7 +385,7 @@ describe('what a device says to whoever connects', () => {
     const all = JSON.stringify(said);
     for (const s of [ws, ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
     link.close();
-    // Nor is it told whether the workspace is held here, asked by its tag on a connection (1037, sixth decision): a
+    // Nor is it told whether the workspace is held here, asked by its tag on a connection (1040, sixth decision): a
     // key never in it, showing nothing, a made-up code or a link no member signed, is not answered; this device is.
     const eve = crypto.keyPair().publicKey.toString('hex');
     const node = a.host.peers!.node;

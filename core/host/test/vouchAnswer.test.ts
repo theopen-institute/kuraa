@@ -1,4 +1,4 @@
-// The answer to a device's request to be yours, saved before it is kept and kept again as the device starts (1037).
+// The answer to a device's request to be yours, saved before it is kept and kept again as the device starts (1040).
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -12,7 +12,7 @@ const signingOf = async (file: string) => (await signingKey(signingFile(file))).
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v)) as unknown;
 const YOU: YouGiven = { workspace: { id: 'ab'.repeat(16), secret: 'cd'.repeat(32), forkedFrom: null, genesis: null, branch: 'main', records: [] }, from: { key: 'ef'.repeat(32), name: 'Laptop' } };
 
-describe('an answer to a device’s request, saved before it is kept (1037)', () => {
+describe('an answer to a device’s request, saved before it is kept (1040)', () => {
   const before = process.env.KURAA_PERSON;
   let a = '';
   let b = '';

@@ -84,7 +84,7 @@ export interface DeviceFor {
    * open what waits on one (your settings, 0205), as it does when the identity is made from a page.
    */
   personMade?: () => void;
-  /** Told as what this workspace knows of whose the devices are may have changed (1039): for the hub to say its person's devices in their other workspaces here. */
+  /** Told as what this workspace knows of whose the devices are may have changed (1041): for the hub to say its person's devices in their other workspaces here. */
   whoseChanged?: () => void;
   /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
   vouched?: Vouched;

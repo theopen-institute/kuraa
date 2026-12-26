@@ -114,7 +114,7 @@ const goesOnFrom = (r: MemberRecord): string | undefined => {
 export interface Sealing {
   boxes: string[];
   xwings: string[];
-  /** What is sealed for the person is sealed to (1039): their own key, where their identity named one; and each server's device of theirs, by its own key. */
+  /** What is sealed for the person is sealed to (1041): their own key, where their identity named one; and each server's device of theirs, by its own key. */
   seals: string[];
   backup: string | null;
   /** The backup key's X-Wing half, where the backup key named it (0806: backupXwing.ts); what is sealed for the backup goes to it then. */
@@ -331,7 +331,7 @@ export class Identity {
     return this.settings.deviceKey();
   }
 
-  /** The key this folder had before it took the device's one (1037, carries/device-one-key.ts); null where none. */
+  /** The key this folder had before it took the device's one (1040, carries/device-one-key.ts); null where none. */
   deviceKeyBefore(): Promise<SecretPair | null> {
     return this.settings.deviceKeyBefore();
   }
@@ -341,7 +341,7 @@ export class Identity {
     return this.remoteSet.members();
   }
 
-  /** Every device key in, a key a device was under before too (1037; remotes.ts): for whose word counts, not whom to meet. */
+  /** Every device key in, a key a device was under before too (1040; remotes.ts): for whose word counts, not whom to meet. */
   membersOfRecord(): Promise<Member[]> {
     return this.remoteSet.membersOfRecord();
   }
@@ -484,7 +484,7 @@ export class Identity {
     return this.secret.sealed(outgoing);
   }
 
-  /** The secret that counts opened here where it can be now, and sealed to each person's key named since its removal was made (1039, 2a: workspaceSecret.ts). */
+  /** The secret that counts opened here where it can be now, and sealed to each person's key named since its removal was made (1041, 2a: workspaceSecret.ts). */
   async passSecret(): Promise<number> {
     await this.secret.applySecret();
     return this.secret.pass();
@@ -755,7 +755,7 @@ export class Identity {
       if (box && !e.boxes.includes(box)) e.boxes.push(box);
       if (xwing && !e.xwings.includes(xwing)) e.xwings.push(xwing);
       if (xwing) sealOfKey.set(key, xwing);
-      // Sealed to the person's own key (1039), once for all their devices; a server's device of theirs by its own key
+      // Sealed to the person's own key (1041), once for all their devices; a server's device of theirs by its own key
       // (decision 3). A person whose identity has named no key yet, or whose key leaves in a key of theirs revoked since
       // (who.ts, personKeys: the device removed may have it), is sealed to by each device's own key, until one is named.
       const seal = (!sealedByOwn(w, key) && w.personKeys.get(p.key)?.xwing) || xwing;
@@ -816,14 +816,14 @@ export class Identity {
     return this.keyRecords.vouchFrom(v, key);
   }
 
-  /** What this workspace has of a person's devices, their keys revoked and their identity's log: what `carry` says in their other workspaces (1039). */
+  /** What this workspace has of a person's devices, their keys revoked and their identity's log: what `carry` says in their other workspaces (1041). */
   async saidOf(person: string): Promise<MemberRecord[]> {
     const list = await this.records();
-    // Their keys as their identity's statements count them, and its revocations that count (the audit of 1039: by any
+    // Their keys as their identity's statements count them, and its revocations that count (the audit of 1041: by any
     // vouch naming them, and any revocation, another's made-up key was carried as theirs and a key of theirs dropped).
     const keys = new Set([...(await this.who(list)).personOf].filter(([, p]) => p.key === person).map(([k]) => k));
     const revoked = new Set(revocationsCounting(list, this.identities(list)).filter((r) => r.person === person));
-    // A binding that names its device: made under the device's one key (1037), or carried here already. A key a folder
+    // A binding that names its device: made under the device's one key (1040), or carried here already. A key a folder
     // had of its own is that folder's alone. And of the devices bound to one signing key the one bound last, none that
     // said it moved.
     const moved = new Set(list.filter((r) => r.kind === 'moved').map((r) => r.by));
@@ -832,7 +832,7 @@ export class Identity {
     return list.filter((r) => (r.kind === 'signs' ? r.device !== undefined && last.get(r.subject) === r && !moved.has(aboutOf(r)) : r.kind === 'key-event' ? r.subject === person : r.kind === 'revoke-key' ? revoked.has(r) : (r.kind === 'vouch' || r.kind === 'xwing') && r.person === person && keys.has(r.subject)));
   }
 
-  /** Say, in this workspace, what a person's other workspaces here have of their devices (1039: keyRecords.ts, carry). */
+  /** Say, in this workspace, what a person's other workspaces here have of their devices (1041: keyRecords.ts, carry). */
   carry(person: string, theirs: MemberRecord[], had: (() => Promise<TipsApart>) | null): Promise<number> {
     return this.keyRecords.carry(person, theirs, had);
   }
@@ -852,17 +852,17 @@ export class Identity {
     return this.keyRecords.backupXwingSaid(person, backup);
   }
 
-  /** Say, in this workspace, a person's own sealing key as their identity named it (1039: keyRecords.ts). */
+  /** Say, in this workspace, a person's own sealing key as their identity named it (1041: keyRecords.ts). */
   personKeyNamed(statement: PersonKeyStatement): Promise<void> {
     return this.keyRecords.personKeyNamed(statement);
   }
 
-  /** A person's own sealing key as this workspace has it named (1039: keyRecords.ts). */
+  /** A person's own sealing key as this workspace has it named (1041: keyRecords.ts). */
   personKeySaid(person: string): Promise<PersonKeyStatement | null> {
     return this.keyRecords.personKeySaid(person);
   }
 
-  /** A person's own sealing key as this workspace has it sealed to one of their keys (1039: keyRecords.ts). */
+  /** A person's own sealing key as this workspace has it sealed to one of their keys (1041: keyRecords.ts). */
   personKeySealed(person: string, to: string, xwing: string, toXwing: string): Promise<string[]> {
     return this.keyRecords.personKeySealed(person, to, xwing, toXwing);
   }
@@ -879,7 +879,7 @@ export class Identity {
     return this.keyRecords.personKeyOwes(person);
   }
 
-  /** A person's own sealing key sealed to each device of theirs here that lacks it (1039: keyRecords.ts). */
+  /** A person's own sealing key sealed to each device of theirs here that lacks it (1041: keyRecords.ts). */
   passPersonKey(person: string, xwing: string, seal: (to: string) => string): Promise<number> {
     return this.keyRecords.passPersonKey(person, xwing, seal);
   }
@@ -901,7 +901,7 @@ export class Identity {
   /** Signing keys of devices retired here (0433: removed with `secret: false`): their revocation carries no new secret, so each may come back by signing in again. */
   private readonly retired = new Set<string>();
 
-  /** Whether this folder is under its device's one key (1037: node.ts says so as it starts): its binding names the device, for the person's other devices to carry (1039). */
+  /** Whether this folder is under its device's one key (1040: node.ts says so as it starts): its binding names the device, for the person's other devices to carry (1041). */
   oneKey = false;
 
   /** A device retired (0433): the revocation of `key`, the key it signs with, carries no new secret when this workspace passes it on (revokeKey). */

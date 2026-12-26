@@ -1,4 +1,4 @@
-// One device is one device (1037): signed in again by its words, twice, it is one row on each side; under one key in every
+// One device is one device (1040): signed in again by its words, twice, it is one row on each side; under one key in every
 // workspace it shares with another device, it goes on in one when taken out of another; and removed as lost while it
 // was off, it is told so, gets nothing written since, and is brought back by its words.
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ const RUNTIMES: Runtime[] = ['node', 'bare'];
 
 beforeAll(() => phonePacked(), 400_000);
 
-describe.concurrent('one device, one device (1037)', () => {
+describe.concurrent('one device, one device (1040)', () => {
   it.each(RUNTIMES)('signed in again by its words twice (%s): one row on each side, and its work goes both ways', (runtime) =>
     trial('again', async (w) => {
       const a = await w.device('laptop').start();

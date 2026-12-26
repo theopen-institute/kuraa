@@ -51,7 +51,7 @@ export const POLICY_AWAITED = 'it is still waiting for the workspace’s policy:
  */
 export const SERVER_ONE_PERSON = 'a server lets people in only by a link for one person';
 
-/** What a device removed is turned away with: a join turned away so joins as a new device (hub-joins.ts, 1037). */
+/** What a device removed is turned away with: a join turned away so joins as a new device (hub-joins.ts, 1040). */
 export const REMOVED = 'this device was removed from the workspace';
 
 /**
@@ -325,7 +325,7 @@ export class Inviting {
   }
 
   /**
-   * Whether a link for one person, used, was used by the holder of `signer`, who may be let in by it again (1037): a
+   * Whether a link for one person, used, was used by the holder of `signer`, who may be let in by it again (1040): a
    * join stopped midway (the app closed, the phone put away) left its folder half made and the link used, for good.
    * A device said in the policy that it let that key in by it (admit, in a record that counts); no one revoked the
    * link on purpose; the key was not cut or dropped; and where its join has counted, its person is in still. It lets

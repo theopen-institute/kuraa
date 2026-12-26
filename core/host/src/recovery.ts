@@ -29,7 +29,7 @@ export interface Recovering {
   /** A server account that kept the identity (0611), worthless now, deleted. */
   accountLeft(): Promise<void>;
   /**
-   * In each workspace, the key this person had (1039) opened with the identity's backup key's X-Wing half (made again
+   * In each workspace, the key this person had (1041) opened with the identity's backup key's X-Wing half (made again
    * from the recovery key in hand), and kept as one of before: what was sealed for you opens here (0806, steps 0 and
    * 4). How many workspaces.
    */

@@ -199,7 +199,7 @@ describe('joining, and staying connected', () => {
     expect(devices.find((d) => d.name === 'below')).toMatchObject({ online: false, through: [bee] });
     expect(devices.find((d) => d.name === 'bee')).toMatchObject({ online: true, through: [] });
     // Ada's device dials the one above it, for a while, then lets it be; the one below dials Ada's. Each under its own
-    // key (1037), as every device is on the DHT.
+    // key (1040), as every device is on the DHT.
     expect(seen.dialled).toContain(above);
     expect(seen.dialled).not.toContain(below);
     await until(() => seen.left.includes(above), 3000, 'above let be');

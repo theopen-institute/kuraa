@@ -133,7 +133,7 @@ export const workspacesStrings = {
       return 'Opening…';
     },
     /**
-     * A join by a link cut short and gone on with (1037): its row in this menu, named by whose device made the link (a
+     * A join by a link cut short and gone on with (1040): its row in this menu, named by whose device made the link (a
      * link does not say what its workspace is called), and what it says when pointed at; and what is said once when it
      * is given up.
      */

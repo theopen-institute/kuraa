@@ -138,11 +138,11 @@ export const pairingRoutes: Route<PersonHere>[] = [
       await hostPerson(host);
       const keys = await personKeys(host);
       const offered = await keys.requestKey();
-      // With the key it has already (1037): the same identity answering vouches for that one, and it stays the device it was.
+      // With the key it has already (1040): the same identity answering vouches for that one, and it stays the device it was.
       shown = keys.deviceRequest(offered.key.publicKey.toString('hex'), await host.person.deviceName(), offered.box, offered.xwing, keys.keptSaid(offered));
       answer = async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
-        // The answer saved, then kept from there (1037: the vouch, its X-Wing key as your identity named it, your
+        // The answer saved, then kept from there (1040: the vouch, its X-Wing key as your identity named it, your
         // settings' key and where they are): stopped among those writes, this device keeps the rest as it starts.
         // Refused here, said here (1035): the other device is told only that this one did not finish.
         let kept: Awaited<ReturnType<typeof takeAnswer>> | undefined;
@@ -155,8 +155,8 @@ export const pairingRoutes: Route<PersonHere>[] = [
         // Answered now (1035): what follows takes a phone many seconds, longer than the other device waits.
         void (async () => {
           // A new signing key (another identity's was here, or this device's was removed): each copy starts again with
-          // it, as signing in again does. The key it had, kept (1037), restarts nothing.
-          // Whatever that restart comes to, your settings are taken (1037).
+          // it, as signing in again does. The key it had, kept (1040), restarts nothing.
+          // Whatever that restart comes to, your settings are taken (1040).
           if (asked.pending) await host.person.comeBack().catch((e: Error) => host.log(`this device’s syncing starting again: ${e.message}`));
           if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
           await personChanged(host);

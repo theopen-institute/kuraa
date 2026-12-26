@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-347 not decided and 513 left for later, in 403 records.
-342 not decided and 509 left for later, in 404 records.
+351 not decided and 522 left for later, in 405 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -18,9 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 124
-- [Sync, history and backups](#sync-history-and-backups): 120
-- [Identity, keys and permissions](#identity-keys-and-permissions): 127
+- [Identity, keys and permissions](#identity-keys-and-permissions): 133
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -1859,16 +1856,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What your settings' syncing waited for as it closed on the iPhone: its log says, the next time (4).
 
-### [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md) Joining, leaving and coming back on one set of rules
+### [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) Joining, leaving and coming back on one set of rules
 
-*Not decided* ([Not decided](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md#not-decided)):
+*Not decided* ([Not decided](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md#not-decided)):
 
 - Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts, or a policy that needs none (step 5).
 - A device with no internet on a local network finds the others there by the workspace's secret still (the local network's key): one that missed two secrets is not found there until it has been online once.
 - A fork made in place keeps its folder's key, and asks a device first for the fork, then for the workspace it came from: with a device that holds both under one key, it has the fork's link alone.
 - Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one that can.
 
-*Later* ([Later](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md#later)):
+*Later* ([Later](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md#later)):
 
 - Two folders of one workspace on a device (a folder duplicated and opened as a device of its own), or a workspace and its fork, are under the device's one key and give the same tag: the first is answered for, the…
 - A device removed while it had no link for a workspace, its connection held by another workspace, stays carried that workspace's sealed pack logs (ciphertext of later packs only) until the connection closes.
@@ -1878,7 +1875,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The limits before a device is let in (what it may send, how many wait) counted for a connection, not for each workspace on it.
 - From a review of the branch (2026-12-25), proposed and not built: - One journal for a way in.
 - An act that gives a device a new key of its own, for someone who needs to be rid of a person removed (what a key that lasts gives away, above).
-- Before 1039 is built on it (the owner, 2026-12-26): the transport half as it stands tried as a build that is not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on…
+- Before 1041 is built on it (the owner, 2026-12-26): the transport half as it stands tried as a build that is not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on…
 - The trial on a copy of real state: `dev/scripts/trial-on-copy/` (its README says how the copy is made and kept apart, and how the Keychain is asked).
 - A computer restored from a backup, or moved to a new one (found by the trial on a copy, 2026-12-26; older than this record): the logs sealed packs travel in (hypercore's, in each repository's `kuraa/pack-logs`) carry…
 - No merge and no release (the owner, 2026-12-26) until the trials have run as tests against the branch, and the owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.
@@ -2335,20 +2332,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Someone else's claim joined on one device of yours, another having the workspace as it was: you own neither, so the two still write by turns until the other hears that you left.
 
-### [1039](1039-a-persons-key-and-three-acts.md) A person's key, and three acts: a device joins a person, a person or a server joins a workspace
-
-*Not decided* ([Not decided](1039-a-persons-key-and-three-acts.md#not-decided)):
-
-- What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has opened since: as today, until someone in it is online; whether that needs saying in the app.
-- Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says otherwise.
-- Whether `kuraa-person-key` is signed only in the acts that need it (first naming, removing a device, a recovery, a move).
-- A removal signed by a server whose answer is lost: the server has forgotten the device and named the new key, and the device asking holds neither.
-- A recovery names the key more than once (at once, then as the keys it dropped are revoked): each naming begins a new epoch in every sealed space.
-
-*Later* ([Later](1039-a-persons-key-and-three-acts.md#later)):
-
-- A policy that needs no single confirming device (1021: the primary device, which alone settles the order of changes).
-- Any device of yours asking the holder to sign (the narrow form of "any device may add a device"): the holder's signing asked for over the link from any device of yours, with you present (0578), and no second signer.
 ### [1039](1039-the-policy-of-protocol-34-reviewed.md) The policy of protocol 34 reviewed: three faults shown, and what the gate loses
 
 *Not decided* ([Not decided](1039-the-policy-of-protocol-34-reviewed.md#not-decided)):
@@ -2365,6 +2348,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A drop of a key no one has claimed refused.
 - The taken-out mark and `effect`'s second checks removed.
 - The wiki saying that work is judged by the policy as it stands when it comes.
+
+### [1041](1041-a-persons-key-and-three-acts.md) A person's key, and three acts: a device joins a person, a person or a server joins a workspace
+
+*Not decided* ([Not decided](1041-a-persons-key-and-three-acts.md#not-decided)):
+
+- What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has opened since: as today, until someone in it is online; whether that needs saying in the app.
+- Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says otherwise.
+- Whether `kuraa-person-key` is signed only in the acts that need it (first naming, removing a device, a recovery, a move).
+- A removal signed by a server whose answer is lost: the server has forgotten the device and named the new key, and the device asking holds neither.
+- A recovery names the key more than once (at once, then as the keys it dropped are revoked): each naming begins a new epoch in every sealed space.
+
+*Later* ([Later](1041-a-persons-key-and-three-acts.md#later)):
+
+- A policy that needs no single confirming device (1021: the primary device, which alone settles the order of changes).
+- Any device of yours asking the holder to sign (the narrow form of "any device may add a device"): the holder's signing asked for over the link from any device of yours, with you present (0578), and no second signer.
 
 ## Hosts, hubs and servers
 

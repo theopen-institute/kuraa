@@ -110,7 +110,7 @@ describe('finding each other, and what it costs (0050)', () => {
     expect(topics(a)).toEqual(topicsFor(now).map((t) => t.toString('hex')).sort());
   });
 
-  it('are on the DHT under their own keys, whatever the secret is: a device that missed a new one is found, let in and handed it (1037)', async () => {
+  it('are on the DHT under their own keys, whatever the secret is: a device that missed a new one is found, let in and handed it (1040)', async () => {
     const { a, b, dirA, dirB } = await pair({ net: { lan: false } }, { net: { lan: false } });
     const under = (h: RunningHost) => (swarmOf(h) as { keyPair: { publicKey: Buffer } }).keyPair.publicKey.toString('hex');
     const secret = git(dirA, 'config', 'kuraa.secret');

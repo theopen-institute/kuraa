@@ -3,10 +3,10 @@ status: in progress
 area: sync
 changes: [0433, 0454, 0677, 0916, 1018, 1025, 1029, 1035]
 ---
-# 1037 · Joining, leaving and coming back on one set of rules
+# 1040 · Joining, leaving and coming back on one set of rules
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1039](1039-a-persons-key-and-three-acts.md).
+> Changed by [1041](1041-a-persons-key-and-three-acts.md).
 <!-- /made -->
 
 **Status: in progress.** Step 1 built in part, step 2 but for recovery, step 3a, 3b, 3c. Asked for by the owner (2026-12-25) after an audit of every way a device, a
@@ -112,7 +112,7 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      it is let in, carries the key of before with that key's signature over the new key and the device it is
      said to (`was`, keyBefore.ts): who holds the key of a device in the workspace, not out of it, is heard as
      that device is, shown to be in by its records, and handed the secret. Both are the carry's, marked
-     `TRANSITION(1037, until 0.40)`, and go then with the answering on the name of before 1037 (asking.ts): by
+     `TRANSITION(1040, until 0.40)`, and go then with the answering on the name of before 1040 (asking.ts): by
      then every device has met the others under its one key, or joins again. The `moved` record is read for as
      long as records are. Not
      carried: a workspace the device's key was removed from, one this device is out of, a folder whose key's
@@ -167,7 +167,7 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
        is taken out as the next secret is kept.
      - *A workspace's secret taken from your list*: the taking is gone (`handedOn`, a secret or records handed to a
        copy that exists), in a workspace and in your settings alike: a device signed in again takes nothing of what
-       it is handed where it holds the store already. A secret made anew comes sealed to the person's key (1039) or
+       it is handed where it holds the store already. A secret made anew comes sealed to the person's key (1041) or
        the device's own, over the connection the two devices keep (3a). Two guards of 1029 and 1030 stay, reading
        only: a device whose secret is neither the one listed nor the last removal's does not write its own over the
        one listed (without it two devices wrote the entry by turns, 85 times a minute each), and a workspace
@@ -177,21 +177,21 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
        that secret to be answered at all, and finds the others by it; the first secret of a workspace is sealed
        nowhere. So the entry keeps it, sealed to your devices as before.
      - What is given up, known: a device no key of which a secret was sealed to, whose person has named no key,
-       waits for the device keeping the identity (the sync light says so, 1039) where before it was handed the
+       waits for the device keeping the identity (the sync light says so, 1041) where before it was handed the
        secret at sign-in; a device removed and signed in again whose X-Wing key no identity has named keeps the
        secret of before in your settings (once it is back the revocation carries none that counts, 1029), where
        before its settings were copied anew: the two sync all the same, as devices (3a); a device signed in and not removed has no button that shows its words (the route answers
        still); should your settings and workspaces drift apart for a cause not yet met, nothing says so; and the
        words kept on screen until answered (1035) have no browser test left, as the one there was ran on the notice.
      With them, at 0.40, goes what only carries devices across this change
-     (the `TRANSITION(1037…)` marks: answering under the keys of before, `was` in a hello, `device-before.json`
-     once its record is said, the name of before 1037 answered).
+     (the `TRANSITION(1040…)` marks: answering under the keys of before, `was` in a hello, `device-before.json`
+     once its record is said, the name of before 1040 answered).
 4. **One group of devices for each person.** Your identity's statements say which devices are yours, once; a workspace
    names people, and a person's devices are in. Adding or removing a device is one act, on your identity, and every
    workspace and your settings follow it: nothing joins your settings, or each workspace, apart. A workspace's own
    removal of one device of someone's goes: its person removes it, or the person is taken out. A link is spent once
    the one joining has it on disk, and a join stopped midway goes on as the device starts.
-   *Built by [1039](1039-a-persons-key-and-three-acts.md) (the owner, 2026-12-26), by a sealing key of the person's,
+   *Built by [1041](1041-a-persons-key-and-three-acts.md) (the owner, 2026-12-26), by a sealing key of the person's,
    in the same release as this record's protocol 35.*
 5. **The primary device stays as it is (1021) for now.** With a key that lasts it no longer ends at a Reconnect. A
    policy that needs none is a decision of its own, after these are in use.
@@ -208,11 +208,11 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    whose timing could tell the two apart. A link is checked against the revocations the answering device has: one
    behind on them answers a link revoked since, which gives away only that it holds the workspace, to someone who
    was given a link to it; being let in is checked apart, as it was. A key the records have as out is answered until it has been told so,
-   once, as now. *Built with [1039](1039-a-persons-key-and-three-acts.md)'s step 4* (`asking.ts`, `PeerNode.mayAsk`); it
+   once, as now. *Built with [1041](1041-a-persons-key-and-three-acts.md)'s step 4* (`asking.ts`, `PeerNode.mayAsk`); it
    was not built before it, as: today a device is unknown by its key as it asks in more ways than by a link (a device of yours signing
    in, one copying a workspace from another of yours, one coming back by its proof, one carried to a new key), each
    shown by a proof of its own in the hello that follows, and the ask would have to carry and check every one of
-   them. With 1039 a person's devices are named by the statement, which is in the records before a device connects:
+   them. With 1041 a person's devices are named by the statement, which is in the records before a device connects:
    then the only device unknown by its key is one joining by a link, and the rule is the few lines it reads as.
 
 **A break in the protocol (35)**: devices of before are under keys of the week, and name their channels without a
@@ -224,7 +224,7 @@ workspace's tag. Every device and server updates together; the files and their h
   settings' store on the one swarm (3a), or a join under way, a phone's swarm never slept in the background and its
   DHT node was not bound again on return. Now the hub tells your settings' store too, and the swarm sleeps once a
   node on it has let go and none has come back since: one that says neither (a join, a copy) keeps it neither way.
-- **Your settings taken from another device got a key of their own**, a second swarm, and the carry of before 1037
+- **Your settings taken from another device got a key of their own**, a second swarm, and the carry of before 1040
   at the next start, so the code marked to go at 0.40 ran at every new sign-in. They are copied under the device's
   one key, as a workspace is.
 - **A failed join or copy left its history folder apart** (0700), one for each try gone on with, each with the
@@ -333,7 +333,7 @@ The build installed on the owner's Mac and iPhone, on their real workspaces, the
   with people named by their part, the conclusions and their disproof) are in
   [docs/spikes/join-leave-audit/](../spikes/join-leave-audit/README.md), which says which of its scripts the trials
   replaced.*
-- **Before 1039 is built on it** (the owner, 2026-12-26): the transport half as it stands tried as a build that is
+- **Before 1041 is built on it** (the owner, 2026-12-26): the transport half as it stands tried as a build that is
   not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on devices
   done once more on the whole before the release. What it needs is put to the owner first; nothing of theirs is
   touched without their word.

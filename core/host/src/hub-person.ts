@@ -376,7 +376,7 @@ export class HubPerson {
   private carryAgain = false;
 
   /**
-   * What each workspace open here has of your devices, said in the others that lack it (1039, step 4: keyRecords.ts,
+   * What each workspace open here has of your devices, said in the others that lack it (1041, step 4: keyRecords.ts,
    * carry): a device of yours is in every workspace a device of yours holds, by your identity's statement, and one
    * removed is out of each. As any of them hears of a device (PeerOptions.whoseChanged); one at a time.
    */

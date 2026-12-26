@@ -25,7 +25,7 @@ export interface WorkspaceSyncContext {
   canAdd: Readonly<Ref<boolean>>;
   /** What the open workspace is called, in the menu. */
   workspaceTitle: () => string;
-  /** Joins by a link being gone on with (1037), for the menu. */
+  /** Joins by a link being gone on with (1040), for the menu. */
   joining?: Readonly<Ref<{ from?: string; waits: string }[]>>;
   /** A workspace's key (0532), one of the first nine's: shown beside it in the menu. */
   keyOf?: (w: HubWorkspace) => string | null;

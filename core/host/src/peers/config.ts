@@ -216,7 +216,7 @@ export class WorkspaceConfig {
     return deviceKeyPair(this.stateDir, this.person ?? onePerson());
   }
 
-  /** The key this folder had before it took the device's one (1037), where it was set aside and is here still. */
+  /** The key this folder had before it took the device's one (1040), where it was set aside and is here still. */
   deviceKeyBefore(): Promise<SecretPair | null> {
     return deviceKeyBeforePair(this.stateDir, this.person ?? onePerson());
   }

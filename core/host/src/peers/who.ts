@@ -38,7 +38,7 @@ export interface Who {
    * key: no device signing with it says its name), and the server device it signs in through (its key; null: none said).
    */
   keyNames: Map<string, { name: string; server: string | null }>;
-  /** The key each device says it is under now, where it said so under its key of before (1037: a `moved` record, its latest). */
+  /** The key each device says it is under now, where it said so under its key of before (1040: a `moved` record, its latest). */
   movedTo: Map<string, string>;
   /** The box key a person's identity named for each of their keys (0702: its statement as a device), the latest; where it named one (0708). */
   boxes: Map<string, string>;
@@ -48,7 +48,7 @@ export interface Who {
    */
   xwings: Map<string, string>;
   /**
-   * Each person's own sealing key (1039), as their identity named it: the statement that counts (personKey.ts,
+   * Each person's own sealing key (1041), as their identity named it: the statement that counts (personKey.ts,
    * personKeyOf), by the identity's ID; where it named one.
    */
   personKeys: Map<string, PersonKeyStatement>;
@@ -167,7 +167,7 @@ export function standing(list: MemberRecord[], claims: readonly string[]): Membe
 }
 
 /**
- * Whether a signing key is sealed to by its own X-Wing key and never its person's (1039, decision 3): a key that runs
+ * Whether a signing key is sealed to by its own X-Wing key and never its person's (1041, decision 3): a key that runs
  * on a server, as its person's identity says. Either its statement names it among their devices (keyNames: a server's
  * device, or one its person named in Settings, 0550), or their own key's statement that counts here is made without it
  * while it is theirs still (a server keeping the identity lists its own device for them so: a signed fact, there
@@ -278,7 +278,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     }
     c.ops = heads;
   }
-  // Each person's own sealing key (1039), as their identity's key now, or one it moved from since its last recovery, named it.
+  // Each person's own sealing key (1041), as their identity's key now, or one it moved from since its last recovery, named it.
   const personKeySaid = new Map<string, PersonKeyStatement[]>();
   for (const r of list) if (r.kind === 'person-key') add(personKeySaid, r.subject, { person: r.subject, personKey: r.personKey!, xwing: r.xwing!, n: r.n!, ...(r.without ? { without: r.without } : {}), proof: r.proof! });
   const personKeys = new Map<string, PersonKeyStatement>();
@@ -352,7 +352,7 @@ export interface DevicesInOut {
   /** Of those out, the devices of people who left the workspace by themselves (0702, M15): where it went on, they say. */
   left?: Set<string>;
   /**
-   * Of those in, the keys a device was under before (1037: its folder's, before it took its device's one key), each with
+   * Of those in, the keys a device was under before (1040: its folder's, before it took its device's one key), each with
    * the key it is under now: in still, as what it signed and the links it made count as they did, and no device to meet,
    * dial or list. Only where it said so itself, and the key it names is in too and signs with the same key: the same
    * computer of the same person, so nothing of who may do what turns on it.

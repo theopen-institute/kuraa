@@ -1,4 +1,4 @@
-// The key a device has already, said as it asks to be yours again (1037): its words (holder.ts, deviceRequest) and a
+// The key a device has already, said as it asks to be yours again (1040): its words (holder.ts, deviceRequest) and a
 // server's sign-in (the server's accounts) carry it, and whoever answers vouches for that key instead of the one made
 // for the request, so the device stays the device it was. One rule for both (keyToVouch): the identity is the
 // answerer's, the key kept signed for this very request (so only a device that holds it can have it vouched for, and

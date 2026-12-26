@@ -126,7 +126,7 @@ function accept(sock: Socket, handlers: Map<string, TcpHandler[]>): void {
       }
       sock.off('readable', onReadable);
       const m = PRELUDE.exec(head.subarray(0, nl + 1).toString('latin1'));
-      // A key's first: every workspace of a device under one key takes its connections alike (1037; connections.ts, tcpAccept).
+      // A key's first: every workspace of a device under one key takes its connections alike (1040; connections.ts, tcpAccept).
       const handler = m && handlers.get(m[1]!)?.[0];
       if (!handler) return void sock.destroy();
       const rest = head.subarray(nl + 1);

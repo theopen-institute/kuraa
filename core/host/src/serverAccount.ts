@@ -263,7 +263,7 @@ export async function accountAct(headers: Record<string, string | string[] | und
   if (typeof given !== 'string' || !given) throw new AccountActNeeded(act, new URL(account.server).hostname);
   const grant = grantOf(given);
   if (!grant) throw new HttpError(400, 'Not an approval from your server’s page');
-  // `personKey`: what this device offers of its person's key with the act (1039), made only once the act is approved.
+  // `personKey`: what this device offers of its person's key with the act (1041), made only once the act is approved.
   return callAccount(account.server, '/act', { grant, act, ...(personKey ? { personKey: await personKey() } : {}) });
 }
 

@@ -56,7 +56,7 @@ export interface DeviceAsking {
   kept?: KeptSaid;
 }
 
-/** Which key to vouch for (1037, keptKey.ts): the one the device has already, unless it is among those `removed`. */
+/** Which key to vouch for (1040, keptKey.ts): the one the device has already, unless it is among those `removed`. */
 export const deviceToVouch = (r: DeviceAsking, person: string, removed: ReadonlySet<string>): DeviceAsking => keyToVouch(r, person, (key) => !removed.has(key));
 
 /** A device's X-Wing key as it asks with it (0755): the key, and its word for it by the signing key it asks with. */
@@ -74,7 +74,7 @@ export function readDeviceRequest(line: string): DeviceAsking {
   const v = readLine(line, 'kuraa-device');
   if (!v || !isHexKey(v.signing) || !isHexKey(v.box) || typeof v.name !== 'string') throw new Error('Not a device’s request');
   const xwing = typeof v.xwing === 'string' && typeof v.xwingProof === 'string' && xwingWordHolds(v.signing, v.xwing, v.xwingProof) ? { xwing: v.xwing, proof: v.xwingProof } : undefined;
-  // The key it has already (1037), where it says one: its word for the X-Wing key only where it holds.
+  // The key it has already (1040), where it says one: its word for the X-Wing key only where it holds.
   const keptXwing = typeof v.kept === 'string' && typeof v.xwing === 'string' && typeof v.keptXwingProof === 'string' && isHexKey(v.kept) && xwingWordHolds(v.kept, v.xwing, v.keptXwingProof)
     ? { xwing: { xwing: v.xwing, proof: v.keptXwingProof } } : {};
   const kept = typeof v.kept === 'string' && isHexKey(v.kept) && typeof v.keptOf === 'string' && typeof v.keptProof === 'string' ? { kept: { signing: v.kept, id: v.keptOf, proof: v.keptProof, ...keptXwing } } : {};
@@ -101,7 +101,7 @@ export type AskedKey = ({ key: SecretPair; pending: true } | { key: SigningKey; 
   file?: string;
   box?: string;
   xwing?: XwingAsked;
-  /** The key this device has already (1037), offered beside one made for the request: vouched for, it is kept. */
+  /** The key this device has already (1040), offered beside one made for the request: vouched for, it is kept. */
   kept?: { key: SigningKey; id: string; xwing?: XwingAsked };
 };
 
@@ -113,7 +113,7 @@ export function keptSaid(asked: AskedKey): KeptSaid | undefined {
 }
 
 /**
- * The key an answer vouches for (1037): the one this device had already, where the answer is for it, and nothing of
+ * The key an answer vouches for (1040): the one this device had already, where the answer is for it, and nothing of
  * the device changes; else the one asked with. What keepVouched and keepXwingAnswered are then given.
  */
 export function keyAnswered(v: unknown, asked: AskedKey): AskedKey {
@@ -129,7 +129,7 @@ export async function requestKey(file = personFile()): Promise<AskedKey & { file
   const asked: AskedKey = here ? { key: crypto.keyPair(), pending: true } : { key: await signingKey(signingFile(file)), pending: false };
   // Its X-Wing key too (0755), with the word of the key it asks with, so the holder names it as it adds it.
   const xwing = (await xwingKeys(file).catch(() => null))?.publicKey.toString('hex');
-  // The key it has, where the identity here vouched for it (1037): the same identity answering keeps it this device's.
+  // The key it has, where the identity here vouched for it (1040): the same identity answering keeps it this device's.
   const vouched = here && !holdsIdentity(here) ? await vouchedHere(file) : null;
   const own = vouched && vouched.id === here!.id ? await signingKey(signingFile(file)) : null;
   const kept = own ? { kept: { key: own, id: here!.id, ...(xwing ? { xwing: { xwing, proof: xwingWord(own, xwing) } } : {}) } } : {};
@@ -139,7 +139,7 @@ export async function requestKey(file = personFile()): Promise<AskedKey & { file
 /**
  * An answer to this device's request that is not for it to keep, now or later (it vouches for another key, or the
  * identity is held here): told apart from one that could not be kept just now (the key store locked, the disk full),
- * which is kept as the device next starts (vouchAnswer.ts, 1037).
+ * which is kept as the device next starts (vouchAnswer.ts, 1040).
  */
 export class AnswerNotKept extends Error {
   override name = 'AnswerNotKept';

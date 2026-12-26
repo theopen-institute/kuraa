@@ -1,5 +1,5 @@
 // A device of yours that was off while others were removed (each removal makes every workspace's secret, and your
-// settings', anew), on again: it finds the others by itself and has what was written meanwhile (1037, 3a). With the
+// settings', anew), on again: it finds the others by itself and has what was written meanwhile (1040, 3a). With the
 // folders of before carried under the device's one key as it starts (3b), on one device or on all at once. With a
 // server among the devices, and with only the server on. On Node and on the phone's runtime.
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ const TRIALS: [string, Trial][] = [
   ['on the phone’s runtime, both devices carried at once, with a server', { runtime: 'bare', carried: 'both', server: true }],
 ];
 
-describe.concurrent('a device off while two others were removed, on again (1037)', () => {
+describe.concurrent('a device off while two others were removed, on again (1040)', () => {
   it.each(TRIALS)('%s: finds the others by itself and has what was written meanwhile', (_, t) =>
     trial('behind', async (w) => {
       const a = await w.device('laptop').start();

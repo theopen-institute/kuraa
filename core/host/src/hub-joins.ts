@@ -29,7 +29,7 @@ export const JOINING_MARK = '.joining-';
 
 /**
  * A join under way, marked beside its folder until it is listed or its folder taken away (0832; every hub's since
- * 1037): a start removes a folder its list does not name only where this mark says it is a join cut short. Written
+ * 1040): a start removes a folder its list does not name only where this mark says it is a join cut short. Written
  * before the folder is made; where the mark could not be written, the join does not go on. With the link it is by, on
  * a device of a person's, read by it alone: a join cut short is tried again as the device starts (HubJoins.resumeLeft).
  * A copy of one of your workspaces cut short (no link) has what it left taken away, and is offered to copy as before.
@@ -82,7 +82,7 @@ export interface HubJoinsPort {
   readonly profile: Pick<HubProfile, 'isServer' | 'mayCreate'>;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
   readonly personFile: string;
-  /** Where the device's one key is taken from for a workspace (hub.ts, deviceKeyFrom: 1037); none, a key of its own. */
+  /** Where the device's one key is taken from for a workspace (hub.ts, deviceKeyFrom: 1040); none, a key of its own. */
   deviceKeyFrom(workspace: string): Promise<string | undefined>;
   /** The device's one key was turned away from a workspace as removed (hub.ts, deviceKeyOut). */
   deviceKeyOut(workspace: string): Promise<void>;
@@ -186,7 +186,7 @@ export class HubJoins {
   }
 
   /**
-   * Joins cut short as this device last stopped (1037: the app closed or the phone put away while a workspace was being
+   * Joins cut short as this device last stopped (1040: the app closed or the phone put away while a workspace was being
    * let in or copied), gone on with as it starts: what each left taken away (its folder was the join's own, made empty,
    * and never listed), and the workspace joined again by the link kept in its mark. The device that let it in lets it
    * in again by that link, though it is for one person and used: it was used by this very person (Identity.usedBy).
@@ -238,7 +238,7 @@ export class HubJoins {
 
   /** The links whose joins are being gone on with now (goOnWith). */
   private readonly goingOn = new Set<string>();
-  /** The same, for the list (1037): whose device made each link, and what its join waits for, as its last try said. */
+  /** The same, for the list (1040): whose device made each link, and what its join waits for, as its last try said. */
   readonly again = new Map<string, { from?: string; waits: string }>();
   /** Joins gone on with and given up, for a reason that will not change: for the page to say once, the last few. */
   readonly gaveUp: { id: string; from?: string; why: string; at: string }[] = [];
@@ -447,7 +447,7 @@ export class HubJoins {
           // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
           const oneKey = deviceKey ? undefined : await this.p.deviceKeyFrom(workspace);
           const joinAs = (deviceKeyFrom: string | undefined) => joinWorkspace({ ...(deviceKeyFrom ? { deviceKeyFrom } : {}), signal: this.p.signal, dir, invitation, ...(this.p.o.joinPace?.lookMs ? { timeoutMs: this.p.o.joinPace.lookMs } : {}), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
-          // Turned away as removed under the device's one key (1037): joined as a new device, under a key of the
+          // Turned away as removed under the device's one key (1040): joined as a new device, under a key of the
           // workspace's own, as a removed copy joined again ever was (0730); noted, so its other ways in do the same.
           joined = await joinAs(oneKey).catch(async (err: Error) => {
             if (!oneKey || !(err instanceof LinkRefused && err.removed)) throw err;

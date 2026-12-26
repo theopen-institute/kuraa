@@ -137,9 +137,9 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now(), yours:
     out.push({ level: 'delayed', text: S.syncTrouble.noServer(time(new Date(state.noContactSince).toISOString())) });
   // Work shared with you whose key only another reader's device passes on (0777): said once it has waited a while.
   if (state.keyAwaitedSince && now - state.keyAwaitedSince >= LONG_BEHIND_MS) out.push({ level: 'delayed', text: S.syncTrouble.keyAwaited });
-  // This device has not its person's own key yet (1039): what the wait is for, said at once.
+  // This device has not its person's own key yet (1041): what the wait is for, said at once.
   if (state.ownKeyAwaited) out.push({ level: 'delayed', text: S.syncTrouble.ownKeyAwaited });
-  // Their own key is still to be named (1039): what does it, here or on the device that keeps their identity.
+  // Their own key is still to be named (1041): what does it, here or on the device that keeps their identity.
   if (state.ownKeyOwed) out.push({ level: 'delayed', text: state.ownKeyOwed === 'here' ? S.syncTrouble.ownKeyOwedHere : state.ownKeyOwed === 'server' ? S.syncTrouble.ownKeyOwedServer : S.syncTrouble.ownKeyOwedElsewhere });
   // Work held back for part of the policy no device connected has brought (0899, R2): said once it has waited a while.
   for (const w of state.policyWaits ?? []) {

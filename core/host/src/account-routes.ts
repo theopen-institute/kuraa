@@ -104,12 +104,12 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const { server, grant, again } = await read(body({ server: given('server'), grant: Grant, again: z.boolean().optional() }));
     const origin = serverOrigin(server);
     const keys = await notHeldHere(host);
-    // Or signed in before the server named its X-Wing key (0871), or your own key (1039): signing in again names it.
+    // Or signed in before the server named its X-Wing key (0871), or your own key (1041): signing in again names it.
     if (again && (!before.identity || !(before.removed || before.xwingUnnamed || before.identity.keyToSignIn))) throw new HttpError(409, 'This device was not removed. There is nothing to sign in to again.');
     const offered = await keys.requestKey();
     const kept = keys.keptSaid(offered);
     // Its X-Wing key too, with its key's word for it, for the identity there to name as it vouches (0870).
-    // And what it has of your own sealing key (1039): the statement kept, and a key for the identity there to name where it has none.
+    // And what it has of your own sealing key (1041): the statement kept, and a key for the identity there to name where it has none.
     const personKey = await (await loadPersonKey()).offerPersonKey(before.identity?.id ?? null, host.keys.file);
     const r = await callAccount<{ vouched: unknown; xwing?: unknown; personKey?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: offered.key.publicKey.toString('hex'), name: await deviceName(host), box: offered.box, ...(offered.xwing ? { xwing: offered.xwing } : {}), ...(kept ? { kept } : {}), personKey } });
 
@@ -117,7 +117,7 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     // Another identity's account, approved by mistake: nothing kept, the identity here as it was.
     const whose = (r.vouched as { id?: unknown; name?: unknown } | null)?.id;
     if (again && whose !== before.identity!.id) throw new HttpError(409, `That account is not ${before.identity!.name}’s: sign in again with theirs`);
-    // The answer saved, then kept from there (1037), as one to this device's words is: the vouch, for the key this
+    // The answer saved, then kept from there (1040), as one to this device's words is: the vouch, for the key this
     // device had already where the identity there vouched for that one; its X-Wing key as named in the same act
     // (0870); where your settings are. Stopped among those writes, it keeps the rest as it starts.
     let taken: Awaited<ReturnType<typeof takeAnswer>> | undefined;

@@ -107,7 +107,7 @@ export class Reaching {
   dial(key: string): void {
     const swarm = this.ctx.swarm();
     if (!swarm || this.ctx.closing() || key === this.ctx.myKey() || this.ctx.links().has(key) || this.dialling.has(key)) return;
-    // Under its own key (1037), whatever secret it has.
+    // Under its own key (1040), whatever secret it has.
     const pk = Buffer.from(key, 'hex');
     swarm.joinPeer(pk);
     const t = setTimeout(() => {

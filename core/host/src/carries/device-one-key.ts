@@ -1,7 +1,7 @@
 // The folders of before brought under the device's one key
-// (docs/decisions/1037-joining-leaving-and-coming-back-on-one-set-of-rules.md, step 3b).
+// (docs/decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md, step 3b).
 //
-// Before 1037 each workspace's folder made a device key of its own, so two devices had a connection for each workspace
+// Before 1040 each workspace's folder made a device key of its own, so two devices had a connection for each workspace
 // they shared, and a device was as many devices as it had workspaces. Since, a workspace new here takes the device's one
 // key (storedKeys.ts, takeDeviceKey), and a folder that had a key kept it. This carries those: the folder's key is set
 // aside (`device-before.json`, beside where it was, its secret left where it is kept), and the folder takes the
@@ -57,7 +57,7 @@ async function toCarry(ctx: DeviceContext): Promise<{ dir: string; stateDir: str
 
 export default carry({
   id: 'device-one-key',
-  record: '1037',
+  record: '1040',
   version: '0.38.0',
   scope: 'device',
   what: 'bringing your workspaces on this device under the device’s one key, so two devices have one connection for all they share',

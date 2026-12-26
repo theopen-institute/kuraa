@@ -114,7 +114,7 @@ export class Admission {
       const checked = await this.checkByLink(link, h);
       if ('why' in checked) return checked;
       if ((await this.ctx.identity.removed()).includes(link.key)) return { why: REMOVED };
-      // Let in by it before (1037: its join stopped midway): nothing said or used up again.
+      // Let in by it before (1040: its join stopped midway): nothing said or used up again.
       if (!checked.again && !(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
       const name = await this.admit(link.key, h.name ?? 'device');
       if (!name) return { why: REMOVED };
@@ -141,7 +141,7 @@ export class Admission {
       if (h.signer !== undefined && (await this.ctx.identity.letInBy(l.id, h.signer))) return { l, before: true };
       const checked = await this.checkByLink(link, h);
       if ('why' in checked) return checked;
-      // Used by this very key before (1037): as one let in by it before.
+      // Used by this very key before (1040): as one let in by it before.
       if (checked.again) return { l: checked.l, before: true };
       if (!(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
       return { l: checked.l, before: false };
@@ -172,7 +172,7 @@ export class Admission {
   /** The link a device shows checked (byLink), and that the device holds it: why not, or the link. */
   private async checkByLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; again?: true }> {
     let why = await this.refuseLink(h.link!);
-    // A link for one person, used by this very key (1037, Identity.usedBy): its holder is let in by it again, shown
+    // A link for one person, used by this very key (1040, Identity.usedBy): its holder is let in by it again, shown
     // below to hold the link and the key as at the first time.
     let again = false;
     if (why && h.signer !== undefined) {
@@ -208,7 +208,7 @@ export class Admission {
   }
 
   /**
-   * Whether a device shows it holds an invite link that lets someone in here (1037's sixth decision: asked on a
+   * Whether a device shows it holds an invite link that lets someone in here (1040's sixth decision: asked on a
    * connection, node.ts mayAsk): a link a member signed, not expired, not revoked (or for one person, used by this
    * very key), with its key's word for the signing key and that key's for the device, as byLink checks. Nothing is
    * used up, and no one let in.

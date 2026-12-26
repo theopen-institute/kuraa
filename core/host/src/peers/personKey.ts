@@ -1,4 +1,4 @@
-// A person's own sealing key (1039): an X-Wing key pair of the person's, apart from their identity's signing key, to
+// A person's own sealing key (1041): an X-Wing key pair of the person's, apart from their identity's signing key, to
 // which what is sealed for them is sealed once, in place of once for each of their devices in each workspace. Its public
 // half is named by the identity (PersonKeyStatement: `kuraa-person-key`, numbered), kept beside the person's file
 // (`person-key-named.json`) and said in each workspace as a record (`person-key`), which anyone passes on. Its secret
@@ -235,7 +235,7 @@ export async function backupHalvesHere(file: string): Promise<SecretPair[]> {
 /**
  * Whether this person's own key is still to be named by their identity here: none named that counts, or the one
  * named leaves in a key known revoked (a key owed). What the device keeping the identity in the key store asks its
- * person to confirm for, once (1039: person.ts, keyToConfirm).
+ * person to confirm for, once (1041: person.ts, keyToConfirm).
  */
 export async function personKeyToName(id: string, state: IdentityState | null, file: string, revoked = revokedFile(file)): Promise<boolean> {
   const kept = await personKeyNamedHere(id, file);
@@ -340,7 +340,7 @@ function revokedBy(events: readonly KeyEvent[], said: unknown): string[] {
  * A key made to be named (offered to the server keeping the identity, or about to be named here) is kept apart until a
  * statement names it: never in the place of a key that is named. Each in a file of its own, and kept until one of them
  * is named and taken (takeOffered): an answer lost on the way left the identity naming a key the device had let go
- * of, which no device then held (the fifth review, and the audit of 1039). The last few only.
+ * of, which no device then held (the fifth review, and the audit of 1041). The last few only.
  */
 const OFFER = /^person-key-offered-[0-9a-f]{16}\.json$/;
 const OFFERS_KEPT = 8;

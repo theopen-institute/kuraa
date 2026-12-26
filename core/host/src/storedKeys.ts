@@ -414,7 +414,7 @@ export const deviceKeyPair = (stateDir: string, personFile: string | null): Prom
   storedPair(deviceKeyFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE, () => crypto.keyPair());
 
 /**
- * The device's one key (1037), kept in `from` and made the first time it is asked for, taken as a workspace's where its
+ * The device's one key (1040), kept in `from` and made the first time it is asked for, taken as a workspace's where its
  * repository has none yet: its `device.json` names the same key (under the app, by its name in the key store; else its
  * file, copied), so every workspace made, joined or copied here from then on is this device under one key, and two
  * devices have one connection for all the workspaces they share (peers/deviceSwarm.ts). A repository that has a key
@@ -439,8 +439,8 @@ export async function takeDeviceKey(stateDir: string, from: string, personFile: 
   await createOnly(file, await readFile(from, 'utf8'), { parents: false });
 }
 
-// TRANSITION(1037, until 0.40): the key of before kept, to answer under it and to show it (peers/keyBefore.ts); from then only its file is read, to forget its secret (forgetDeviceKey).
-/** Where a workspace's device key of before the device's one is set aside (carries/device-one-key.ts, 1037). */
+// TRANSITION(1040, until 0.40): the key of before kept, to answer under it and to show it (peers/keyBefore.ts); from then only its file is read, to forget its secret (forgetDeviceKey).
+/** Where a workspace's device key of before the device's one is set aside (carries/device-one-key.ts, 1040). */
 export const deviceKeyBeforeFile = (stateDir: string): string => join(stateDir, 'device-before.json');
 
 /** The key a workspace's folder had before it took the device's one, where it was set aside and its secret is here still; else null. */
@@ -478,7 +478,7 @@ export async function keptDeviceKey(stateDir: string): Promise<{ publicKey: stri
  * left naming it, so the folder opened again is told to be no longer this computer's device rather than made one anew.
  */
 export async function forgetDeviceKey(stateDir: string): Promise<void> {
-  // The key the folder had before it took the device's one too (1037), where it was set aside.
+  // The key the folder had before it took the device's one too (1040), where it was set aside.
   for (const file of [deviceKeyFile(stateDir), deviceKeyBeforeFile(stateDir)]) {
     const v = await keyFileAt(file).catch(() => null);
     if (typeof v?.keyStore === 'string') await outOfStore(v.keyStore, file);

@@ -311,7 +311,7 @@ export class Members {
 
   /**
    * Remove a device of this device's person's, for good, and tell the others: by its own person alone, and from every
-   * workspace of theirs (1039, decision 5: no device is removed from one workspace only; someone else's is out as its
+   * workspace of theirs (1041, decision 5: no device is removed from one workspace only; someone else's is out as its
    * person is taken out). It keeps its copy. Its signing key is revoked by their identity, where this device keeps it,
    * with the commits this device has; what it signs from now on counts for nothing, and their other devices say so
    * in their other workspaces (keyRecords.ts, carry). The workspace's secret is made anew, so the device, which knew the

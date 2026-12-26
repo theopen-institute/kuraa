@@ -1,4 +1,4 @@
-// A device's swarm (1037, deviceSwarm.ts): the workspaces under one key on one Hyperswarm, a connection given to those
+// A device's swarm (1040, deviceSwarm.ts): the workspaces under one key on one Hyperswarm, a connection given to those
 // it is asked for, and the swarm let go of and taken up with the app whatever order the calls come in.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import crypto from 'hypercore-crypto';
@@ -73,7 +73,7 @@ describe('a device’s swarm', () => {
     expect(yc.given).toHaveLength(0);
   }, 40_000);
 
-  it('answers only who may ask: anyone else is given no link, and no word, as for a workspace not held (1037, sixth decision)', async () => {
+  it('answers only who may ask: anyone else is given no link, and no word, as for a workspace not held (1040, sixth decision)', async () => {
     const x = crypto.keyPair();
     const y = crypto.keyPair();
     const xa = await seat(x, 'kept');

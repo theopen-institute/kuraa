@@ -662,11 +662,11 @@ describe('equal members, and forks', () => {
       expect(await again.host.person.removedHere()).toBe(false);
     });
 
-    // Until 1037 it was never taken back that way once the workspace had a new secret: it looked for the others by the
+    // Until 1040 it was never taken back that way once the workspace had a new secret: it looked for the others by the
     // secret it knew and found no one, and came back only by Reconnect… (1025), which gave it the secret from your
     // list. What lets it back is its person's identity vouching for a new key of its, which whoever holds a device
     // removed cannot have; the secret was no second lock, only the reason it was not found.
-    it('takes it back once its person’s identity vouches for a new key of its, though the workspace has a new secret meanwhile (1037)', async () => {
+    it('takes it back once its person’s identity vouches for a new key of its, though the workspace has a new secret meanwhile (1040)', async () => {
       const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
       // Its removal carried the workspace's secret anew (0916), sealed to no key of its.
       const now = git(dirA, 'config', 'kuraa.secret');
@@ -849,7 +849,7 @@ describe('equal members, and forks', () => {
     expect(git(dirA, 'remote').split('\n')).toContain('cee');
     const adaKey = (await a.host.peers!.status()).device.key;
     expect((await api(c, `/api/peers/devices/${adaKey}`, { method: 'DELETE' })).status).toBe(403);
-    // Ada, the owner, removes no computer of Cy's (1039: its own person does, everywhere): she takes Cy out, and every
+    // Ada, the owner, removes no computer of Cy's (1041: its own person does, everywhere): she takes Cy out, and every
     // device turns his away.
     const cyKey = (await c.host.peers!.status()).device.key;
     await expect(a.host.peers!.removeDevice(cyKey)).rejects.toThrow('removed by its own person');

@@ -509,7 +509,7 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
       bootstrap: o.bootstrap,
       answer: async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown };
-        // The key this app had already, where their identity vouched for that one (1037).
+        // The key this app had already, where their identity vouched for that one (1040).
         const asked = keyAnswered(r.vouched, offered);
         const vouched = readVouched(r.vouched, asked.key.publicKey.toString('hex'), asked.box);
         if (!vouched) throw new Error('That answer does not vouch for this device’s key');

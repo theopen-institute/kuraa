@@ -30,7 +30,7 @@ function menu(pressed: string[] = [], o: { canAdd?: boolean } = {}) {
 }
 
 describe('the workspaces menu', () => {
-  it('lists a join cut short and gone on with after the workspaces, greyed, saying what it waits for (1037)', () => {
+  it('lists a join cut short and gone on with after the workspaces, greyed, saying what it waits for (1040)', () => {
     const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined };
     const items = workspaceMenuItems({
       workspaces: [{ id: 'a', name: 'Thesis', peers: true }],

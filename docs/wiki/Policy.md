@@ -56,7 +56,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Revoking an invite link | `unlink` |
 | Making someone an admin or a member (`role`); adding to a group (`group`) | `grant` |
 | Taking someone out (`remove-person`), or leaving | `revoke`, with the commits the remover had (its *cutoff*); for each space they read of which the remover held nothing, the first device of one of its readers to take it in says that space's `cutoff` ([0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)) |
-| Block access, of a server whose key may be in someone else's hands | `drop` of its key, for good (a person's device is never dropped: its person revokes its key, [1039](../decisions/1039-a-persons-key-and-three-acts.md)) |
+| Block access, of a server whose key may be in someone else's hands | `drop` of its key, for good (a person's device is never dropped: its person revokes its key, [1041](../decisions/1041-a-persons-key-and-three-acts.md)) |
 | Make owner… (`owner`) | `owner` |
 | Lost their identity key? › Give them the place… on the lost identity's page ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md), [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)) | `grant`s, `perm`s and `space`s naming the new identity where the old one was, then the old one's `revoke`; and a `continues` record, which only shows it. Spaces the admin may not change are proposed to whoever may, and carried over only as they accept ([0702](../decisions/0702-one-holder-and-devices.md)) |
 | Invite back in their place… ([0738](../decisions/0738-a-lost-identity-succeeded.md)) | an ordinary link for one person; its place kept on the admin's device alone, given by the same operations as Give their place… as the join counts |
@@ -75,7 +75,7 @@ workspace keeps about itself: people's identities and their key changes (`key-ev
 [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing key is whose (`vouch`, `revoke-key`,
 `signs`), invite links (`link`, `revoke-link`), the checkpoints of the order (`checkpoint`), and how much of the policy
 a device holds (`ack`). The workspace's secret travels inside the operation or record that takes someone out, sealed once
-for each person still in, to their own key ([0916](../decisions/0916-the-removal-carries-the-secret.md), [1039](../decisions/1039-a-persons-key-and-three-acts.md); `person-key`, `person-key-for` and `secret-for` are that key named, passed to their devices, and the secret sealed to a key named later). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
+for each person still in, to their own key ([0916](../decisions/0916-the-removal-carries-the-secret.md), [1041](../decisions/1041-a-persons-key-and-three-acts.md); `person-key`, `person-key-for` and `secret-for` are that key named, passed to their devices, and the secret sealed to a key named later). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
 `remove`, `base`) are no longer read ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
 device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
@@ -84,7 +84,7 @@ reaches every device through any other ([records.ts](../../core/host/src/peers/r
 **A person's devices are in every workspace of theirs.** A device's binding to the key it writes with (`signs`) is
 that key's signature over the device and the device's own beside it, so any other device of the same person carries it, with the identity's
 statement for the key, into each workspace it holds; a key of theirs revoked in one workspace is revoked in the
-others the same way ([1039](../decisions/1039-a-persons-key-and-three-acts.md)). So a new device is known in a
+others the same way ([1041](../decisions/1041-a-persons-key-and-three-acts.md)). So a new device is known in a
 workspace before it has a copy of it, and a removed one is out of all of them. No one removes one device from one
 workspace only.
 
@@ -100,7 +100,7 @@ theirs that has heard of the removal is next on with it.
 connection, and each asks on it for the workspaces it wants, by a tag made from the workspace's ID and both keys. A
 yes is given to a device in the workspace, or one that shows its secret, the key its folder had before, or an invite
 link a member signed; anyone else, and anyone asking for a workspace not held, hears nothing, so yes cannot be told
-from no ([1037](../decisions/1037-joining-leaving-and-coming-back-on-one-set-of-rules.md),
+from no ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md),
 [asking.ts](../../core/host/src/peers/asking.ts)).
 
 1. **A hello says what a device holds.** As two devices connect, each says in its hello a hash of

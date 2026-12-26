@@ -184,13 +184,13 @@ export function rolesFor(i: Info, p: Someone): RoleChoice[] {
 }
 
 /**
- * Whether you may remove a person's computer (lost, stolen or retired): it is yours (1039: removed by its own person,
+ * Whether you may remove a person's computer (lost, stolen or retired): it is yours (1041: removed by its own person,
  * everywhere). Never this computer: another says so of it.
  */
 export function mayBlock(i: Info, p: Someone | undefined, d: Device): boolean {
   // Another copy here (0138): blocking it would block this computer too.
   if (!i.canInvite || i.removed || d.server || d.thisComputer) return false;
-  // Yours alone (1039): someone else's is out as they are taken out of the workspace.
+  // Yours alone (1041): someone else's is out as they are taken out of the workspace.
   return !!p?.you;
 }
 

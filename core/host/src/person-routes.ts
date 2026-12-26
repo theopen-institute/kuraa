@@ -68,7 +68,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) throw new HttpError(409, 'Your identity key is on your server. Sign in on the new device with your account there.');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
-    // A device of yours asking again is vouched for by the key it has (1037), unless that key was removed.
+    // A device of yours asking again is vouched for by the key it has (1040), unless that key was removed.
     const removed = new Set((await keys.revokedKeys()).map((r) => r.key));
     await askByWords(host, res, typed, 'device', {
       read: (line) => keys.deviceToVouch(keys.readDeviceRequest(line), p.id, removed),
@@ -166,7 +166,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     // passkey on its page, which names the device; its key never lent.
     if (held && !keys.holdsIdentity(held) && (await readAccount(host.keys.file))) {
       const name = (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0] ?? null;
-      // With a key of yours made here for the server to name anew (1039, decision 6): the device removed had the one before.
+      // With a key of yours made here for the server to name anew (1041, decision 6): the device removed had the one before.
       const own = await loadPersonKey();
       const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true }, async () => {
         // And the revocations this device can show (its own, and those its workspaces had), for the key to be named without those too.
@@ -320,7 +320,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     });
     return { person: await hostPerson(host) };
   }),
-  // Your own key named by your identity (1039), which signs only in an act you confirm where the key store keeps it:
+  // Your own key named by your identity (1041), which signs only in an act you confirm where the key store keeps it:
   // the act itself names it, as any act does (person.ts, nameOwnPersonKey), and your workspaces then say it.
   gated(PERSON.confirmKey, async ({ host }) => {
     const keys = await personKeys(host);

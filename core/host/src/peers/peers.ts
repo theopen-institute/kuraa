@@ -112,7 +112,7 @@ export interface PeerOptions {
    * tests, and a server and a device on one computer. Refused otherwise.
    */
   dialThisComputer?: boolean;
-  /** Where the device's one key is kept (NodeOptions.deviceKeyFrom, 1037): its hub's. */
+  /** Where the device's one key is kept (NodeOptions.deviceKeyFrom, 1040): its hub's. */
   deviceKeyFrom?: string;
   /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
   webOrigin?: string;
@@ -233,9 +233,9 @@ export interface PeersStatus {
    * while this device was away, to a key only another reader's device passes on. Null where none waits.
    */
   keyAwaitedSince: number | null;
-  /** This device waits for its person's own key (1039: self.ts), which another device of theirs, on once, or their recovery key gives it; what is sealed for them opens then. */
+  /** This device waits for its person's own key (1041: self.ts), which another device of theirs, on once, or their recovery key gives it; what is sealed for them opens then. */
   ownKeyAwaited: boolean;
-  /** This device's person's own key is still to be named by their identity (1039: self.ts): kept `here`, in this device's key store, where they confirm it is them; or `elsewhere`. Null where it is named. */
+  /** This device's person's own key is still to be named by their identity (1041: self.ts): kept `here`, in this device's key store, where they confirm it is them; or `elsewhere`. Null where it is named. */
   ownKeyOwed: 'here' | 'elsewhere' | 'server' | null;
   /**
    * Work held back for policy operations this device lacks (0071; 0899, R2): whose, on what, and since when it has

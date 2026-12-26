@@ -130,7 +130,7 @@ impl Act {
         }
         match kind {
             "kuraa-xwing" => xwing_said_by_key(&f),
-            // The person's own sealing key named (1039): an X-Wing key, numbered, the keys revoked it is made without
+            // The person's own sealing key named (1041): an X-Wing key, numbered, the keys revoked it is made without
             // (signing keys, listed), and nothing else.
             "kuraa-person-key" => {
                 (f.len() == 4 || (f.len() == 5 && f[4].split(',').count() <= 256 && f[4].split(',').all(|k| hex_of(k, 32).is_some())))

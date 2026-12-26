@@ -1,4 +1,4 @@
-// A person's devices said in every workspace a device of theirs holds (docs/decisions/1039-a-persons-key-and-three-acts.md,
+// A person's devices said in every workspace a device of theirs holds (docs/decisions/1041-a-persons-key-and-three-acts.md,
 // step 4): a device with no copy of a workspace is in it by its person's statement, carried there by another of their
 // devices from a workspace both hold.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
 
 const node = (h: RunningHub, id: string) => h.hub.hostOf(id)!.host.peers!.node;
 
-describe('a person’s devices, said in every workspace a device of theirs holds (1039)', () => {
+describe('a person’s devices, said in every workspace a device of theirs holds (1041)', () => {
   it('a device with no copy of a workspace is in it, carried from one both hold', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-carried-people-'), 'ada', 'person.json'));
     const first = await hub(ada);

@@ -167,7 +167,7 @@ export interface AppHubOptions extends HubCommonOptions {
    */
   personFile?: string;
   /**
-   * Where this device's one key is kept (1037): every workspace made, joined or copied here is this device under it
+   * Where this device's one key is kept (1040): every workspace made, joined or copied here is this device under it
    * (storedKeys.ts, takeDeviceKey), so two devices have one connection for all they share. Beside what is the device's
    * and this hub's alone (two hubs on one computer never share it). None: each workspace a key of its own, as a
    * server's and a server device's are (deviceKeyFor).
@@ -506,7 +506,7 @@ export interface HubList {
   /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
   trash: boolean;
   /**
-   * Joins by a link that were cut short and are being gone on with (1037): whose device made each link, where it says,
+   * Joins by a link that were cut short and are being gone on with (1040): whose device made each link, where it says,
    * and what the join waits for. Not workspaces yet: said where a join under way shows, until each is joined or given up.
    */
   joining?: { from?: string; waits: string }[];

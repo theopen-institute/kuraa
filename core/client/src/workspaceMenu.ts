@@ -32,7 +32,7 @@ export interface WorkspaceMenuState {
   trouble: Record<string, string[]>;
   /** How badly, by id (0662): its dot yellow where syncing is delayed, red where it fails (red where not said). */
   level?: Record<string, 'delayed' | 'failing'>;
-  /** Joins by a link being gone on with (1037): a row each, to read. */
+  /** Joins by a link being gone on with (1040): a row each, to read. */
   joining?: { from?: string; waits: string }[];
   /** A workspace's key (0532): one of the first nine's. */
   keyOf?: (w: HubWorkspace) => string | null;
@@ -87,7 +87,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         ...(waiting?.bar ? { progress: { ...waiting.bar, testid: `workspace-progress:${w.id}` } } : {}),
       };
     }),
-    // A join cut short, gone on with (1037): where a copy under way shows, greyed, saying what it waits for. Not to choose.
+    // A join cut short, gone on with (1040): where a copy under way shows, greyed, saying what it waits for. Not to choose.
     ...(s.joining ?? []).map((j, i) => ({
       label: S.workspaceSwitcher.joiningAgain(j.from),
       run: () => undefined,

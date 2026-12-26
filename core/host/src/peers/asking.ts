@@ -1,9 +1,9 @@
-// What two devices ask of each other on a connection (1037): a channel of the connection's own, no workspace's, on which
+// What two devices ask of each other on a connection (1040): a channel of the connection's own, no workspace's, on which
 // each end names the workspaces it wants a link for there, by their tags (link.ts, linkTag), and is answered yes, or
 // not at all. A link is made at both ends on a yes, on channels named for the tag.
 //
 // One rule, whatever number of workspaces are on the connection: a workspace asks where it looks for the device (it
-// dials it, or found it on its topic), and answers when asked, and only who may ask (1037's sixth decision): a device
+// dials it, or found it on its topic), and answers when asked, and only who may ask (1040's sixth decision): a device
 // in the workspace, one that was, or one that shows what lets it in (its key of before, an invite link a member
 // signed). Anyone else hears nothing, as does whoever asks for a workspace this device has not: a tag is made from
 // the workspace's id and both keys, which someone removed knows, and yes must not be told from no. So an ask not
@@ -16,8 +16,8 @@ import type { SwarmConnection } from 'hyperswarm';
 /** The channel's name: the connection's, with no workspace's tag. */
 export const ASKING = 'kuraa/ask/1';
 
-// TRANSITION(1037, until 0.40): a Kuraa of before answered on its own name, to be told why the two do not sync.
-/** The name a Kuraa of before 1037 opens for its one workspace (link.ts, CONTROL): answered, to say why the two do not sync. */
+// TRANSITION(1040, until 0.40): a Kuraa of before answered on its own name, to be told why the two do not sync.
+/** The name a Kuraa of before 1040 opens for its one workspace (link.ts, CONTROL): answered, to say why the two do not sync. */
 const BEFORE = 'kuraa/control/1';
 
 /** How long the other end has to say what it wants, where no workspace holds the connection: one that says nothing is none of ours. */
@@ -58,11 +58,11 @@ export interface Asker {
   closing(): boolean;
   /** What it shows a device it asks (Shown); nothing where its key is all it has. */
   shows(key: string): Promise<Shown | undefined>;
-  /** Whether a device, showing this, may be told the workspace is held here (1037's sixth decision). */
+  /** Whether a device, showing this, may be told the workspace is held here (1040's sixth decision). */
   mayAsk(key: string, shown: Shown | undefined): Promise<boolean>;
   /**
    * A link for this workspace on the connection, on the channels of `tag`; `letGo`, called once that link is gone.
-   * `before`: asked for by the name of before 1037, with no tag.
+   * `before`: asked for by the name of before 1040, with no tag.
    */
   connected(conn: SwarmConnection, tag: string, letGo: () => void, before?: boolean): void;
 }

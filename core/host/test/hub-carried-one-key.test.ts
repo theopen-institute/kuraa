@@ -1,5 +1,5 @@
-// The folders of before brought under the device's one key (docs/decisions/1037, step 3b; carries/device-one-key.ts):
-// two devices whose workspaces each had a key of its own, as before 1037, start again on hubs that keep the device's
+// The folders of before brought under the device's one key (docs/decisions/1040, step 3b; carries/device-one-key.ts):
+// two devices whose workspaces each had a key of its own, as before 1040, start again on hubs that keep the device's
 // key; each folder takes it, they sync over one connection, each lists the other once and itself not twice, a link
 // made before lets a third person in, and a removal after is taken by the device carried.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -38,7 +38,7 @@ afterEach(async () => {
 type Device = { person: Person; root: string; keyFile: string; signing: ReturnType<typeof crypto.keyPair> };
 const device = (person: Person): Device => ({ person, root: temp('kuraa-carry-'), keyFile: join(temp('kuraa-carry-device-'), 'device-key.json'), signing: crypto.keyPair() });
 
-/** A hub on a device's folders: as before 1037, each workspace a key of its own, or keeping the device's one key. */
+/** A hub on a device's folders: as before 1040, each workspace a key of its own, or keeping the device's one key. */
 async function hub(d: Device, oneKey: boolean): Promise<RunningHub> {
   const h = await startHub({ root: d.root, ...(oneKey ? { deviceKeyFile: d.keyFile } : {}), ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[${d.person.name}] ${m}`) } : {}), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person: d.person, signing: d.signing } });
   running.push(h);
@@ -81,14 +81,14 @@ const dirOf = (h: RunningHub, id: string) => (peers(h, id).node as unknown as { 
 const before = (dir: string) => join(execFileSync('git', ['-C', dir, 'rev-parse', '--absolute-git-dir'], { encoding: 'utf8' }).trim(), 'kuraa', 'device-before.json');
 const listed = async (h: RunningHub, id: string) => (await peers(h, id).status()).devices.filter((d) => !d.server).map((d) => `${d.person}:${d.key.slice(0, 8)}`);
 
-describe('the folders of before, brought under the device’s one key (1037)', () => {
+describe('the folders of before, brought under the device’s one key (1040)', () => {
   it('carries each folder as its hub starts, once, and the workspaces go on as they were', async () => {
     const people = temp('kuraa-carry-people-');
     const ada = device(await createPerson('Ada', join(people, 'ada', 'person.json')));
     const bo = device(await createPerson('Bo', join(people, 'bo', 'person.json')));
     const cy = device(await createPerson('Cy', join(people, 'cy', 'person.json')));
 
-    // As before 1037: a key for each workspace on each device.
+    // As before 1040: a key for each workspace on each device.
     let a = await hub(ada, false);
     let b = await hub(bo, false);
     await made(a, 'Field');

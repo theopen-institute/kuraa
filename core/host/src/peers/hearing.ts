@@ -199,13 +199,13 @@ export class Hearing {
 
   async hello(link: PeerLink, h: Hello): Promise<void> {
     const ws = this.ctx.ws();
-    // Shown to know the secret; or (1037) to hold the key its folder had before it took its device's one, a device in
+    // Shown to know the secret; or (1040) to hold the key its folder had before it took its device's one, a device in
     // the workspace: heard as that device, which may have missed a secret made anew (keyBefore.ts).
     const proven = belongs(ws.secret, link.key, this.ctx.myKey(), h.belongs) || (await this.wasIn(link, h));
     // Its workspace unsaid (0674), to a device it does not know: this one's, where it shows it knows the secret, or is
     // a member as this device's records say (its secret may be newer: this device let in by one out since, 0670); and,
     // joining (no secret to check it by), the one this device joins, which the welcome's records show or do not.
-    // Or a device known here that may come back (1037): removed by its own person, it missed the secret made anew then.
+    // Or a device known here that may come back (1040): removed by its own person, it missed the secret made anew then.
     const ours = h.workspace === '' && (proven || this.ctx.joining() || this.ctx.mayComeBack(link.key) || (await this.ctx.identity.members()).some((m) => m.key === link.key));
     if (ours) h = { ...h, workspace: ws.id, forkedFrom: ws.forkedFrom };
     // Shown to know the workspace's secret, as only a device in it does (0136): it may be told who this one is.
@@ -215,7 +215,7 @@ export class Hearing {
   }
 
   /** Whether a hello shows its device holds the key of a device in the workspace, not out of it: its key before (keyBefore.ts). */
-  // TRANSITION(1037, until 0.40): a device heard by the key its folder had before (keyBefore.ts).
+  // TRANSITION(1040, until 0.40): a device heard by the key its folder had before (keyBefore.ts).
   private wasIn(link: PeerLink, h: Hello): Promise<boolean> {
     return this.wasInBy(link.key, h.was);
   }
@@ -326,7 +326,7 @@ export class Hearing {
     const same = h.workspace === this.ctx.ws().id;
     // One that may come back (0433) is heard out: shown to know the secret, its proof may show a new key (shownIn).
     if (this.ctx.isOut(link.key) && !(this.ctx.mayComeBack(link.key) && same)) {
-      // Told so, once (1037): its connection shows it holds the key removed, whatever secret it still has; with what
+      // Told so, once (1040): its connection shows it holds the key removed, whatever secret it still has; with what
       // says its key was revoked, where that is why, which it can check for itself.
       if (same) {
         const told = await this.ctx.identity.revocationsOf(link.key);
@@ -361,7 +361,7 @@ export class Hearing {
       // Shown to know the secret, but not yet what shows it is in (0136): that comes in a hello of its own, as this
       // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
       // A device that may come back (0433) shows the link it joined by, long used: its proof is waited for all the same.
-      // One that may come back is waited for though it does not know the secret (1037): made anew as it was removed.
+      // One that may come back is waited for though it does not know the secret (1040): made anew as it was removed.
       if (same && (link.belongs || this.ctx.mayComeBack(link.key)) && !h.proof && (h.link === undefined || this.ctx.mayComeBack(link.key))) return this.awaits(link, h, 'proving');
       if (!same || h.link === undefined) return this.turnAway(link, h, 'not in this workspace');
       member = await this.byLink(link, h);
@@ -389,7 +389,7 @@ export class Hearing {
    * Only from one that has shown it knows the workspace's secret (0136): weighing costs, and no other sends any.
    */
   private async shownIn(link: PeerLink, h: Hello): Promise<Member | undefined> {
-    // Or, without the secret, a device known here that may come back (1037): its connection shows it holds that
+    // Or, without the secret, a device known here that may come back (1040): its connection shows it holds that
     // device's key, and it missed the secret made anew as it was removed.
     if (!(link.belongs || this.ctx.mayComeBack(link.key)) || !h.proof?.length) return undefined;
     const under = this.weighing.get(link.key);

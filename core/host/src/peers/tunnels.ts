@@ -104,7 +104,7 @@ export class Tunnels {
     // Nor for, nor to, a device out since it was let in (isOut), while it is let go of.
     if (!link.accepted || this.ctx.closing() || this.ctx.isOut(link.key) || this.ctx.isOut(ask.to)) return void stream.destroy();
     // This computer's device under that key: this workspace's, where it has one (several workspaces may be under one
-    // key, 1037); else another workspace's, the one the ask's code names where it names one (sayAlso).
+    // key, 1040); else another workspace's, the one the ask's code names where it names one (sayAlso).
     const under = [...localNodes(this.ctx.computer())].filter((n) => n.ctx.myKey() === ask.to && !n.ctx.closing());
     const here = under.find((n) => n.ctx.ws()?.id === this.ctx.ws()!.id) ?? (ask.code ? under.find((n) => n.alsoCode(ask.to, ask.from) === ask.code) : under[0]);
     if (here) {

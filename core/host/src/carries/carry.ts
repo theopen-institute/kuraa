@@ -49,7 +49,7 @@ export interface DeviceContext extends Place {
   /** The hub's own settings' file (settings.ts: `pnpm host`'s settings.json, the desktop's preferences.json), where it keeps one. */
   settings?: string;
   /**
-   * The device's one key (1037), where their hub keeps one: its file; the workspaces (by id) it was removed from, each
+   * The device's one key (1040), where their hub keeps one: its file; the workspaces (by id) it was removed from, each
    * under a key of its own since; and the folders that hold a workspace of theirs here, their settings' store among them.
    */
   oneKey?: { file: string; out: readonly string[]; folders: readonly string[] };

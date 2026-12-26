@@ -181,7 +181,7 @@ export const PROTOCOL = 35;
  * would not read a removal that leaves spaces to their readers, nor their cutoffs.
  * 34 since 1000 (A1): a device from before would not read a removal at all, as
  * it says the spaces' commits apart.
- * 35 since 1037: a device from before is under a key from the workspace's secret, not its own, and names its channels
+ * 35 since 1040: a device from before is under a key from the workspace's secret, not its own, and names its channels
  * without the workspace's tag (linkTag); it is answered on the old name only to hear why the two do not sync.
  *
  * As it stands (1000, Not decided 2: the owner, 2026-12-21), it is PROTOCOL itself, and kept so for now: nothing older
@@ -454,7 +454,7 @@ export type ControlMessage =
        */
       belongs?: string;
       /**
-       * The key this device's folder had before it took the device's one key (1037), with that key's word for it to
+       * The key this device's folder had before it took the device's one key (1040), with that key's word for it to
        * the device it says it to (keyBefore.ts): heard as the device it was, though it missed a secret made anew.
        */
       was?: { key: string; signature: string };
@@ -638,19 +638,19 @@ export interface LinkOptions {
   /** What all the node's links may hold at once (0807): shared by them; none, this link's own. */
   budget?: LinkBudget;
   /**
-   * The workspace's tag on this connection (1037, linkTag): part of the name of every channel of the link, so the links
+   * The workspace's tag on this connection (1040, linkTag): part of the name of every channel of the link, so the links
    * of several workspaces go over the one connection two devices have. None: the names alone (a link made by hand).
    */
   tag?: string;
   /**
-   * How the link lets go of a connection it shares (1037): called as it closes, in place of destroying the connection,
+   * How the link lets go of a connection it shares (1040): called as it closes, in place of destroying the connection,
    * once its own channels are closed. None: the connection is the link's own, and destroyed with it.
    */
   release?(): void;
 }
 
 /**
- * A workspace's tag on the connection between two devices (1037): from its id and both their keys, the same at both
+ * A workspace's tag on the connection between two devices (1040): from its id and both their keys, the same at both
  * ends, so each workspace the two share has channels of its own on the one connection, and a device told a tag learns
  * of a workspace only what it knew (its id).
  */
@@ -1321,7 +1321,7 @@ export class PeerLink extends LinkLife {
     this.openTheirs();
     this.theyLetIn();
     if (this.release) {
-      // The connection is shared (1037): this workspace's channels closed, its names waited on no longer, and its hold
+      // The connection is shared (1040): this workspace's channels closed, its names waited on no longer, and its hold
       // on the connection let go of; the other workspaces' links go on.
       const conn = this.conn as unknown as { off?(e: string, fn: () => void): void };
       conn.off?.('error', this.gone);

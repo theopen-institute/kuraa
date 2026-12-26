@@ -1,4 +1,4 @@
-// The answer to this device's request to be yours, saved before any of it is kept (docs/decisions/1037): the vouch for
+// The answer to this device's request to be yours, saved before any of it is kept (docs/decisions/1040): the vouch for
 // its key, its X-Wing key as your identity named it, and where your settings are and the key they are sealed with, as
 // the one keeping your identity gave them (its words answered, 0454; a server's sign-in, 0611). Keeping it is several
 // writes (the key asked with, the vouch, your identity's public half, the X-Wing statement, the settings' key, the note
@@ -16,7 +16,7 @@ import { loadHolder, loadPerson, loadPersonKey, type AskedKey, type YouGiven } f
 export interface VouchAnswer {
   vouched?: unknown;
   xwing?: unknown;
-  /** Your own sealing key as your identity named it (1039), where a server keeps the identity and named one. */
+  /** Your own sealing key as your identity named it (1041), where a server keeps the identity and named one. */
   personKey?: unknown;
   you?: unknown;
 }
@@ -76,7 +76,7 @@ async function keepAnswer(r: VouchAnswer, offered: AskedKey, person: string, o: 
   }
   // Its X-Wing key as your identity named it in the same act (0755); none where it asked with none (named later).
   await keepXwingAnswered(r.xwing, asked, person).catch((e: Error) => o.log(`this device’s X-Wing key: ${e.message}`));
-  // Your own sealing key as the server keeping your identity named it (1039): the one this device offered, kept, where it is that one.
+  // Your own sealing key as the server keeping your identity named it (1041): the one this device offered, kept, where it is that one.
   const kept = r.personKey !== undefined ? await (await loadPerson()).readPerson(person) : null;
   if (kept) await (await loadPersonKey()).keepPersonKeyAnswered(r.personKey, kept.events, person).catch((e: Error) => o.log(`your own key: ${e.message}`));
   // The key your settings are sealed with, as the holder has it (0205, 0454).
@@ -115,7 +115,7 @@ export async function answerLeft(person: string, o: AnswerKept): Promise<boolean
     const offered: AskedKey = made ? { ...base, key: made, pending: true } : base;
     await keepAnswer(saved?.r ?? {}, offered, person, o);
     await drop();
-    o.log('this device was vouched for by your identity’s holder as it last stopped: what that brought is kept now (1037)');
+    o.log('this device was vouched for by your identity’s holder as it last stopped: what that brought is kept now (1040)');
     return true;
   } catch (e) {
     const gone = await notToKeep(e);

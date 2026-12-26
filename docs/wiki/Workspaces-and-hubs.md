@@ -111,7 +111,7 @@ A join by an invite link that was cut short (Kuraa closed, or no device that cou
 with by itself, again at each start and now and then while Kuraa runs. Meanwhile the menu shows it greyed too, as
 *Workspace from Ada’s Mac* (the device that made the link), its icon saying *Joining again…* and what it waits for.
 If the link will never let you in (expired, revoked, used by someone else), Kuraa says so once, with why: ask for a
-new link ([1037](../decisions/1037-joining-leaving-and-coming-back-on-one-set-of-rules.md)).
+new link ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md)).
 
 As Kuraa starts, it opens the workspace you had on screen first, then the others together once its first screen is
 shown, a few seconds at most; what changed in their folders while Kuraa was not running is looked for after that too,

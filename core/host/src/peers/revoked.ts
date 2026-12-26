@@ -66,7 +66,7 @@ export async function forgetRevoked(keys: string[], file = revokedFile()): Promi
 }
 
 /**
- * Keys of this person's that a workspace here has revoked by their identity (1039): with those kept here, what their
+ * Keys of this person's that a workspace here has revoked by their identity (1041): with those kept here, what their
  * own sealing key is named without (personKey.ts). A device that came to hold the identity later has no list of what
  * the one before revoked; the workspaces have. Kept beside the list, each with the identity's word for it as the workspace
  * has it, so that a server keeping the identity can be shown it (the review of 26 December: it was shown only what

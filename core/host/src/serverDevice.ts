@@ -34,7 +34,7 @@ export async function deviceAsked(ask: (request: AddRequest) => Promise<AddAnswe
   // to it is kept by carriers from the first (0755). A server from before gives none, and is named in a later act.
   const xwing = typeof k.xwing === 'string' && typeof k.xwingProof === 'string' && xwingWordHolds(k.key, k.xwing, k.xwingProof) ? nameXwing(person, k.key, k.xwing, k.xwingProof) : undefined;
   // Said in the statement to run on that server (`server`, its key: 0702), so every device of the person's seals it
-  // what is for it by its own keys, and never the person's own key (1039, decision 3).
+  // what is for it by its own keys, and never the person's own key (1041, decision 3).
   const a = await ask({ t: 'device', vouched: vouchFor(person, k.key, person.name, { box: k.box, keyName: name, server }), ...(you ? { you } : {}), ...(xwing ? { xwing } : {}) });
   if (a.t !== 'device' || typeof a.link !== 'string' || !/^https?:\/\//.test(a.link)) throw new HttpError(502, `“${name}” gave an answer this app does not read: update it`);
   return { link: a.link, expires: a.expires };

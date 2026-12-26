@@ -74,7 +74,7 @@ import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '.
 import type { SealedRefs } from './sealedRefs.js';
 
 /**
- * The stores whose pack logs are carried on each connection (1037). Two devices have one connection through the DHT for
+ * The stores whose pack logs are carried on each connection (1040). Two devices have one connection through the DHT for
  * all the workspaces they share (deviceSwarm.ts), and Corestore answers on a connection, for a log not open yet, from
  * the store that replicated on it last. So where several stores are on one, a log asked for is looked for in each.
  *

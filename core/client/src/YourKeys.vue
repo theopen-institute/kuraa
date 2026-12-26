@@ -432,7 +432,7 @@ async function stopMove() {
   }
 }
 
-/** Your own key named by your identity (1039), asking that it is you. */
+/** Your own key named by your identity (1041), asking that it is you. */
 async function confirmKey() {
   if (!person.value || sayingName.value) return;
   sayingName.value = true;
@@ -838,7 +838,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <div class="menu-actions"><button type="button" class="primary" data-testid="xwing-unnamed-again" @click="againAtServer">{{ S.account.againServer }}</button></div>
         </section>
 
-        <!-- Your own key not yet named where a server keeps your identity (1039): it names it as this device signs in again. -->
+        <!-- Your own key not yet named where a server keeps your identity (1041): it names it as this device signs in again. -->
         <section v-else-if="me.identity?.keyToSignIn && account" class="settings-part account-warning" data-testid="key-to-sign-in">
           <p role="alert">{{ S.account.keyToSignIn }}</p>
           <div class="menu-actions"><button type="button" class="primary" data-testid="key-to-sign-in-again" @click="againAtServer">{{ S.account.againServer }}</button></div>
@@ -912,7 +912,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>
               <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="say-name" @click="sayName">{{ S.account.sayName }}</button></div>
             </div>
-            <!-- Its person's own key still to be named (1039), after an update or a device's removal: named once you confirm it is you. -->
+            <!-- Its person's own key still to be named (1041), after an update or a device's removal: named once you confirm it is you. -->
             <div v-if="me.identity.keyToConfirm" class="account-warning" data-testid="key-to-confirm">
               <p class="menu-facts">{{ S.account.keyToConfirm }}</p>
               <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="confirm-key" @click="confirmKey">{{ S.account.sayName }}</button></div>

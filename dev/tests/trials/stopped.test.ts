@@ -1,4 +1,4 @@
-// A way in stopped at any moment, and the device started again and left alone (1037, steps 1 and 2): it ends in, by
+// A way in stopped at any moment, and the device started again and left alone (1040, steps 1 and 2): it ends in, by
 // itself, or plainly not in; never between, and never as two devices. The new device is killed after each file it
 // gives a name to (stop-after.mjs: each step of what it does that lasts), one trial for each step; on the phone's
 // runtime, which no preload reaches, at moments after the other device says yes.

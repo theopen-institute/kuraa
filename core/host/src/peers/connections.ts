@@ -133,7 +133,7 @@ export interface ConnectionsContext {
   log(m: string): void;
 }
 
-/** The workspaces taking connections over TCP in this process, by their device's key (taking): one key may have several (1037). */
+/** The workspaces taking connections over TCP in this process, by their device's key (taking): one key may have several (1040). */
 const takers = new Map<string, Set<Connections>>();
 
 export class Connections {
@@ -260,7 +260,7 @@ export class Connections {
   }
 
   /**
-   * A connection over TCP for this device's key. Several workspaces may be under the one key (1037): once the other
+   * A connection over TCP for this device's key. Several workspaces may be under the one key (1040): once the other
    * end has proved its key, the connection is the workspace's whose channel it opens (link.ts, linkTag), a link like
    * any other there, unless there is one.
    */

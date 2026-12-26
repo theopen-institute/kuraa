@@ -122,7 +122,7 @@ export const POINTS = Object.freeze({
   'kuraa.running': '1.0', // service point
   'kuraa.publications': '1.0', // service point
   // How the open workspace's other devices and online copies stand (0417 §6, sync.ts): a page part's, by name. 1.1: work
-  // waiting for its key (`keyAwaitedSince`); 1.2 (0899): work held back for the policy (`policyWaits`); 1.3 (1039): this device waiting for its person's own key
+  // waiting for its key (`keyAwaitedSince`); 1.2 (0899): work held back for the policy (`policyWaits`); 1.3 (1041): this device waiting for its person's own key
   // (`ownKeyAwaited`); 1.4: their own key still to be named (`ownKeyOwed`).
   'kuraa.sync-state': '1.4', // service point
   // A document's live state, its room over the session (0423 §4, rooms.ts): a page part's, by name, `workspace.live` in

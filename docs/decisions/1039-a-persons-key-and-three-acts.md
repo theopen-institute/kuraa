@@ -167,9 +167,12 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
    - **Which of a person's devices runs on a server is said in its statement** (`server`, the server's key, 0702's
      field: `serverDevice.ts`), from now on as a server is made one of your devices. Until now it was said only where
      a key was named afterwards, so nothing signed told the others; they go by it to seal such a device what is for
-     it by its own key and never the person's (decision 3). **Server devices made before carry statements that do
-     not say it, and are sealed the person's key like any device of theirs: to close in step 4**, where the person's
-     one statement lists each device and says so, and before any release.
+     it by its own key and never the person's (decision 3). Server devices made before carry statements that do
+     not say it. *Closed in step 4*: the others go by whether the identity named the key among its person's devices
+     at all (`keyName`, inside what the identity signed), which it has done for a server's device since 0702 and
+     otherwise only for a browser's key; so a server device of before is sealed by its own key as ever, and never
+     the person's. Nothing is asked of the holder for it (its signer would sign a statement for a key not its own
+     only in the act that makes the server a device of yours).
    - No carry file of its own: the person's key is made and named as a device with the identity starts or next acts,
      and the sealing towards people's keys is what every device does from then on (2a), for a workspace from before
      as for a new one.
@@ -205,8 +208,7 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      dropped from that workspace alone. A server's key is still dropped (`drop`: Block access), and a drop made before
      still counts.
    - Not built yet: the journal; what a device says for itself in each
-     workspace (it still says its own, beside what is carried); who is answered "do you hold it"; the server devices
-     of before; what a device waiting for its person's key says in the app.
+     workspace (it still says its own, beside what is carried); who is answered "do you hold it"; what a device waiting for its person's key says in the app.
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
    Not done.
 

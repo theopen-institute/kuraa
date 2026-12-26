@@ -766,7 +766,7 @@ export class Identity {
       if (xwing) sealOfKey.set(key, xwing);
       // Sealed to the person's own key (1039), once for all their devices; a server's device of theirs by its own key
       // (decision 3). A person whose identity has named no key yet is sealed nothing, until it has (2a).
-      const seal = w.keyNames.get(key)?.server ? xwing : w.personKeys.get(p.key)?.xwing;
+      const seal = w.keyNames.has(key) ? xwing : w.personKeys.get(p.key)?.xwing;
       if (seal && !e.seals.includes(seal)) e.seals.push(seal);
       people.set(p.key, e);
     }

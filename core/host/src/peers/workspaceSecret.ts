@@ -145,7 +145,7 @@ export class WorkspaceSecret {
     for (const device of devices.in.keys()) {
       if (outgoing.has(device)) continue;
       const signing = who.signsWith.get(device);
-      const xwing = signing && (who.keyNames.get(signing)?.server ? who.xwings.get(signing) : who.personKeys.get(who.personOf.get(signing)?.key ?? '')?.xwing);
+      const xwing = signing && (who.keyNames.has(signing) ? who.xwings.get(signing) : who.personKeys.get(who.personOf.get(signing)?.key ?? '')?.xwing);
       if (xwing) to.add(xwing);
       else unnamed++;
     }

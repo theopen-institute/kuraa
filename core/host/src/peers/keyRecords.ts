@@ -272,7 +272,7 @@ export class KeyRecords {
     const to: [string, string][] = [];
     for (const [key, p] of w.personOf) {
       const x = w.xwings.get(key);
-      if (p.key === person && x && !w.keyNames.get(key)?.server) to.push([key, x]);
+      if (p.key === person && x && !w.keyNames.has(key)) to.push([key, x]);
     }
     const backup = await this.ctx.backupXwingOf(person);
     if (backup) to.push([person, backup]);

@@ -110,7 +110,8 @@ export interface GossipContext {
   /** Joining, and whether this device is in with its own join yet (node.ts, welcomed). */
   joining(): boolean;
   joinedIn(): boolean;
-  close(): Promise<void>;
+  /** This device reads itself as out: it listens a while before it closes (nodeMembership.ts, listenOut). */
+  listenOut(): void;
   dial(key: string): void;
   letGo(link: PeerLink): void;
   secretChanged(): Promise<void>;
@@ -323,11 +324,11 @@ export class Gossip {
     // Out by its person's own leaving: closed once those connected hold what it said (Peers.reachedSince), not now.
     if (removed.has(this.ctx.myKey()) && this.ctx.leaving()) return;
     if (removed.has(this.ctx.myKey())) {
-      this.ctx.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
       // The others told first what this device made or took that they lack (its own key dropped here, 0138: found
       // out by a record taken before the change itself had gone out).
       await this.membersChanged(link).catch(() => undefined);
-      await this.ctx.close();
+      // Not closed at once (1039, 3): it listens a while, in case the others refuse the removal it holds.
+      this.ctx.listenOut();
       return;
     }
     for (const m of await this.ctx.identity.members()) {

@@ -157,7 +157,8 @@ than 1 GB free; with less than 10 GB, one workspace at a time, each no more than
 
 ## Taken out of a workspace
 
-- **Removed** by the owner (*Remove from workspace…*): it stops syncing there as soon as it hears,
+- **Removed** by the owner (*Remove from workspace…*): it stops syncing there as soon as it hears
+  (listening ten minutes more, in case the others read the removal as refused),
   and keeps its copy **a week** (`--keep-removed-days`), in case the removal was a mistake: invited
   back within it, it takes up where it was. After that, if it is still out, it deletes the copy.
   `server list` says *removed* meanwhile.

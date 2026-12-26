@@ -341,7 +341,7 @@ export class PeerNode {
       isOut: (key) => this.isOut(key),
       joining: () => !!this.o.joining,
       joinedIn: () => this.welcomes.joinedIn,
-      close: () => this.close(),
+      listenOut: () => this.membership.listenOut(() => this.close()),
       dial: (key) => this.dial(key),
       letGo: (link) => this.membership.letGo(link),
       secretChanged: () => this.secretChanged(),
@@ -580,13 +580,11 @@ export class PeerNode {
     steps.begin('reading the workspace’s policy: its records');
     this.gossiping.told(await this.identity.records());
     await this.refresh(steps);
-    // Out of the workspace already (removed, or its person taken out): it no longer syncs, so it looks for no one,
-    // as when it takes the record of it (takeRecords). Every device would turn it away, for as long as it ran (0138).
-    if (!joinAs && !this.o.joining && (await this.identity.removed()).includes(this.myKey)) {
-      this.o.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
-      await this.close();
-      return;
-    }
+    // Out of the workspace already (removed, or its person taken out): it syncs nothing, as when it takes the record
+    // of it (gossip.ts, changed). Every device that reads it as out turns it away (0138); but the removal it holds may
+    // be one the others refuse, which only they can tell it, so it looks for them a while before it closes, at each
+    // start (1039, 3: closed at once, here and there, it stayed out for good).
+    if (!joinAs && !this.o.joining && (await this.identity.removed()).includes(this.myKey)) this.membership.listenOut(() => this.close());
     // The policy's order read, its next checkpoint written on its owner's device (0903): not waited for.
     this.orderChanged();
     if (!(await this.transport.start(steps))) return;

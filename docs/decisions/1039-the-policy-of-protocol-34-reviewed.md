@@ -1,11 +1,11 @@
 ---
-status: proposed
+status: in progress
 area: people
 changes: [1013, 1020]
 ---
 # 1039 · The policy of protocol 34 reviewed: three faults shown, and what the gate loses
 
-**Status: a review's findings and the mends it proposes (2026-12-26). Nothing is decided and nothing is built.** **Held by the owner the same day: not finished, to be taken up again.** Asked
+**Status: a review's findings and the mends it proposes (2026-12-26). Step 2 is built; the rest is neither decided nor built.** **Held by the owner the same day, but for step 2: not finished, to be taken up again.** Asked
 for by the owner after the refactor of [1013](1013-one-log-read-from-the-top.md) and
 [1020](1020-the-log-begun-again-in-place.md): a fresh reading of the policy as `main` has it (0c8ca78f2), against one
 aim: simple and sturdy for people who work apart and offline and broadly trust each other, where the policy helps
@@ -162,11 +162,18 @@ Findings 1 to 3 all come from one device settling the order for the others.
 
 ## Steps
 
-None built.
+Step 2 built; the others not.
 
 1. Finding 1: the identity's signature on a genesis that goes on; no following past an `at` not held. A change of
    protocol.
-2. Finding 3: a device's own removal acted on once placed, or policy records asked for while out.
+2. Finding 3: a device's own removal acted on once placed, or policy records asked for while out. *Built*, the second
+   and lesser way, as it changes nothing of what the records make: a device that reads itself as out no longer closes
+   at once. It tells the others what it holds, then listens ten minutes (`LISTEN_OUT_MS`) with every device held back
+   as [0670](0670-the-removals-gaps.md) holds one whose key is not shown: no work sent, served or fetched, the
+   records of who is in still taken. Records that put it back in end the wait and it syncs again; otherwise it closes
+   as before. At each start too, so a device already out by such a removal is mended by starting it while one of the
+   others is on. (`peers-out-listens.test.ts`: without it the member's device stays out.) Not mended: a device whose
+   others are all off for those ten minutes, until it is started again.
 3. Finding 2: the narrower rule in the tail. A change of what the same records make: every device together.
 4. *What the gate loses* 1 to 4, each from a failing test.
 5. The smaller ones, as the owner chooses.
@@ -177,7 +184,8 @@ None built.
   operations and makes it a thing the owner is asked for.
 - Whether whoever is removed, and a key cut, lose what they made beside it (finding 2): it narrows the owner's rule
   of 23 December for those two alone.
-- Whether a device out by an order not placed yet goes on listening (finding 3), and for how long.
+- Whether a device out by an order not placed yet goes on listening (finding 3), and for how long. *Settled here,
+  step 2: ten minutes, when it takes the removal and at each start.*
 - Whether "the owner reads everything" binds a space's maker, or its words change.
 - Whether, with finding 2's rule, the writer is still wanted.
 

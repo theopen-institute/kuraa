@@ -5,7 +5,8 @@
 // rules (policy.ts). A file whose last change among them is by someone who may
 // not change it keeps this side's version in the merge; the change is refused,
 // and kept on record in the merge (`Kuraa-Refused`). A later change by someone who
-// may takes the file up.
+// may takes the file up. A change by someone who may, coming in beneath the refused one, is brought in first
+// (1039: GateResult.beneath), so the version kept holds it.
 // Every device holding the same policy judges the same commits alike.
 //
 // Signed commits say which policy they were made under (`Kuraa-Policy`): a
@@ -24,7 +25,9 @@
 // merges, as anyone's, are judged only by what they hold beyond the merge.
 // In a space the removal left open (0959: its maker held nothing of it), its
 // readers' cutoffs of it count too; until one has come, such a commit waits,
-// as for policy operations not here yet, and is not refused.
+// as for policy operations not here yet, and is not refused. A commit their cutoff names that is not here is
+// waited for too, an hour (1000, A1); refused then by what is here, the merge says so (UNSURE_TRAILER), and the
+// change is put back once that commit has come and it counts (1039: countsNow; bringing.ts, restoreCounted).
 //
 // Whoever made it, a change that would put a link (a symlink) in the workspace,
 // or a path that differs from another in it only by case or Unicode form (one
@@ -113,14 +116,28 @@ const GATE_CACHE_MAX = 50_000;
 
 /** A merge's record of a change it refused: `<commit> <path>`. */
 export const REFUSED_TRAILER = 'Kuraa-Refused';
+/**
+ * A merge's record that a change it refused was refused by what was here (1039, the gate's 2): its maker out of the
+ * workspace, and a commit their cutoff names not held, waited for no longer. `<commit> <path>`, as the refusal. Judged
+ * again once that commit has come (countsNow), and the change put back where it counts (bringing.ts, restoreCounted).
+ */
+export const UNSURE_TRAILER = 'Kuraa-Unsure';
+/** A commit's record that it puts back a change refused so, which counts: `<commit> <path>`, as the refusal. */
+export const RESTORED_TRAILER = 'Kuraa-Restored';
 
 export interface GateResult {
   /** Files that keep this side's version: path → its blob here (null: not here). */
   keeps: Map<string, string | null>;
   /** The changes refused, for the merge to keep on record: the commit proposing each file's text, and whose it is. */
-  refused: { commit: string; path: string; by: string | null }[];
+  refused: { commit: string; path: string; by: string | null; unsure?: true }[];
   /** Policy operations named by commits coming in that this device does not hold yet: wait for them. */
   waitFor: string[];
+  /**
+   * Commits coming in that hold a file as someone who may change it left it, beneath a change of it that is refused
+   * (1039, the gate's 1): each is brought in first (merging.ts, mergeJudged), so that the file kept as it is here holds
+   * the allowed change, and refusing what was made on top of it takes nothing else away.
+   */
+  beneath?: string[];
 }
 
 /** A merge's record of which version of merging made it. */
@@ -281,7 +298,10 @@ function madeHere(message: string, ctx: GateContext): boolean {
   if (!ctx.workspace) return true;
   const names = trailers(message, WORKSPACE_TRAILER).flatMap((n) => n.split(/\s+/)).filter((n) => n);
   if (!names.every((n) => n === ctx.workspace || (ctx.whole && !!ctx.forkedFrom && n === ctx.forkedFrom))) return false;
-  if (ctx.whole) return true;
+  // Its signer's own word that it was made here (1039, the gate's 3): enough, whatever policy it names. An operation
+  // waited for an hour and given up on would else make it the bringing device's: refused from a server, taken from
+  // its maker's own device.
+  if (ctx.whole || names.includes(ctx.workspace)) return true;
   const held = ctx.held ?? ctx.known;
   return trailers(message, POLICY_TRAILER).flatMap((n) => n.split(/\s+/)).filter(isHexKey).every((h) => held.has(h));
 }
@@ -350,6 +370,21 @@ export async function restsOnAbsent(git: Repository, commit: string, ours: strin
   return (await attribute(git, commit, { ...membersOnly(given), whole: ours === null })).unsure;
 }
 
+/**
+ * What a change refused by what was here (UNSURE_TRAILER) is now: its maker's to make (`counts`), by a commit their
+ * cutoff names that has come since; `refused`, with all of them here; or `unsure` still, one not here yet.
+ */
+export async function countsNow(git: Repository, commit: string, path: string, given: GateContext): Promise<'counts' | 'refused' | 'unsure'> {
+  const ctx: GateContext = { ...membersOnly(given), whole: false };
+  const made = await git.commit(commit);
+  if (!made) return 'unsure';
+  const a = await attribute(git, commit, ctx, made.message);
+  if (a.unsure) return 'unsure';
+  if (a.cut || a.waits || a.stranger) return 'refused';
+  const beside = ownerOf(path) ? await besideDocument(git, commit, made.parents[0] ?? null, path) : undefined;
+  return mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null, beside) ? 'counts' : 'refused';
+}
+
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
 export async function gate(git: Repository, ours: string | null, theirs: string, given: GateContext): Promise<GateResult> {
   const ctx: GateContext = { ...membersOnly(given), whole: ours === null };
@@ -370,7 +405,11 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   // as it stands at each commit, from the commits before it (0136), and at the last, what is refused of the whole. A
   // refusal carried to where the other side of a merge moved the file says the mover's version there (`moved`), to keep
   // on a device without the file at that name.
-  type Taint = { commit: string; by: string | null; moved?: string | null } | null;
+  // Where someone who may had changed the file, among these commits, beneath the refused change: the commit that holds
+  // it as they left it (`beneath`: the refused commit's parent), brought in first (GateResult.beneath). Not part of a
+  // commit's verdict kept (it is the parents', as `carried` is).
+  // `unsure`: refused as its maker is out, by what is here, a commit their cutoff names not held (UNSURE_TRAILER).
+  type Taint = { commit: string; by: string | null; moved?: string | null; beneath?: string; unsure?: true } | null;
   let tainted = new Map<string, Taint>();
   const states = new Map<string, typeof tainted>();
   const blobAt = async (commit: string, path: string) => (await git.objectAt(commit, path)) ?? '';
@@ -439,13 +478,21 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     const { state, carried } = await inherited(c, parents);
     tainted = state;
     states.set(c, tainted);
+    // A refused change of a file takes with it where the allowed one beneath it is: where one before it was refused
+    // too, that one's; else its parent, where these commits changed the file before it (a merge's own change: none).
+    const say = (path: string, t: Taint) => {
+      const before = tainted.get(path);
+      // A merge's own change refused: the side of it that holds the file as someone who may left it.
+      const beneath = !t ? undefined : before ? before.beneath : !tainted.has(path) ? undefined : parents.length === 1 ? parents[0] : parents.find((p) => states.get(p)?.has(path) && states.get(p)!.get(path) === null);
+      tainted.set(path, t && beneath ? { ...t, beneath } : t);
+    };
     if (known) {
-      for (const [path, t] of known) tainted.set(path, t);
+      for (const [path, t] of known) say(path, t);
     } else {
       const said: [string, Taint][] = [];
       const strangerBefore = waitPeople.size + waitCutoffs.size + waitHeads.size;
       const sure = await judgeOne(c, parents, (path, t) => {
-        tainted.set(path, t);
+        say(path, t);
         said.push([path, t]);
       });
       // Not kept where it is waited on (0121): judged again once the person's join has come, or the wait is over; nor
@@ -512,28 +559,88 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       : (await git.changes(parents[0] ?? null, c)).map((x) => x.path);
     const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
     // Someone's own files moved unchanged with their document (0082): anyone may.
-    const moved = parents.length >= 2 ? new Set<string>() : await ownMoves(git, c);
+    // Only with a document its maker may move, at both names (1039, the gate's 4): else the document stays and the
+    // files would end beside none, no one's own.
+    const moves = parents.length >= 2 ? new Map<string, [string, string]>() : await ownMoves(git, c);
+    const moved = new Set([...moves].flatMap(([path, docs]) => (docs.every((d) => !unsafe.has(d) && mayChangeCounted(ctx.policy, by, d, ctx.space ?? null)) ? [path] : [])));
+    // Changes it puts back that a merge kept out by what was there then (1039): no one's change, whoever made it.
+    const back = await putBack(c, parents, message, changed);
+    if (back.heads.length) {
+      for (const h of back.heads) waitHeads.add(h);
+      return false;
+    }
     for (const path of changed) {
+      if (back.paths.has(path) && !unsafe.has(path)) {
+        set(path, null);
+        continue;
+      }
       // Someone's own file counts as theirs only beside a document that is there (in the commit, or before it: one deleted).
       const beside = ownerOf(path) ? await besideDocument(git, c, parents[0] ?? null, path) : undefined;
       // By someone who may: taken, and whatever was refused before it with it.
       if (!cut && !unsafe.has(path) && (mayChangeCounted(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
-      else set(path, { commit: c, by });
+      else set(path, { commit: c, by, ...(cut && unsure ? { unsure: true as const } : {}) });
     }
     return sure;
+  }
+  /**
+   * The files a commit puts back (RESTORED_TRAILER) as this device would itself (1039, the gate's 2), so no one's
+   * change, whoever signed it: else what no one left may change (the own notes of whoever was taken out) could be put
+   * back by no one. Each on these terms, which leave its maker nothing to choose. The commit is made on a merge of
+   * two that says it kept that change out by what was there (UNSURE_TRAILER). The change is the last to the file on a
+   * side of that merge whose version the merge does not hold: one beneath a later change the merge kept out for
+   * another reason would bring that one back with it. It counts here (attribute, and the rules); where that rests
+   * on a commit not here, it is waited for as any is (`heads`), then judged as its signer's change. And the commit
+   * has the file as the plain merge of the two sides does, made again here.
+   */
+  async function putBack(c: string, parents: string[], message: string, changed: string[]): Promise<{ paths: Set<string>; heads: string[] }> {
+    const paths = new Set<string>();
+    const heads: string[] = [];
+    const said = trailers(message, RESTORED_TRAILER);
+    if (parents.length !== 1 || !said.length || !ctx.remake) return { paths, heads };
+    const merge = await git.commit(parents[0]!);
+    if (!merge || merge.parents.length !== 2) return { paths, heads };
+    const kept = new Set(trailers(merge.message, UNSURE_TRAILER));
+    let plain: Set<string> | null = null;
+    let parted: string | null | undefined;
+    for (const line of said) {
+      const at = line.indexOf(' ');
+      const [commit, path] = [line.slice(0, at), line.slice(at + 1)];
+      if (at < 0 || !kept.has(line) || !changed.includes(path)) continue;
+      if (parted === undefined) parted = await git.mergeBase(merge.parents[0]!, merge.parents[1]!);
+      const mine = await blobAt(merge.oid, path);
+      let last = false;
+      for (const p of merge.parents) {
+        if ((await blobAt(p, path)) === mine) continue;
+        if ((await git.log({ from: [p], not: parted ? [parted] : [], paths: [path], max: 1 }))[0]?.oid === commit) last = true;
+      }
+      if (!last) continue;
+      const made = await git.commit(commit);
+      if (!made) continue;
+      const a = await attribute(git, commit, ctx, made.message);
+      if (a.unsure) heads.push(...a.heads);
+      if (a.unsure || a.cut || a.waits || a.stranger) continue;
+      const beside = ownerOf(path) ? await besideDocument(git, commit, made.parents[0] ?? null, path) : undefined;
+      if (!mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null, beside)) continue;
+      plain ??= new Set((await git.changes(await ctx.remake(merge.parents[0]!, merge.parents[1]!), c)).map((x) => x.path));
+      if (!plain.has(path)) paths.add(path);
+    }
+    return { paths, heads };
   }
   // Waiting for someone's join (0121), or a cut's commit (1000, A1): said as waiting, as for policy operations not here yet.
   if (waitPeople.size || waitCutoffs.size || waitHeads.size) return { ...none, waitFor: [...[...waitPeople].map((p) => `person:${p}`), ...[...waitCutoffs].map((w) => `cutoff:${w}`), ...[...waitHeads].map((h) => `commit:${h}`)].sort() };
   const keeps = new Map<string, string | null>();
   const refused: GateResult['refused'] = [];
+  const beneath = new Set<string>();
   for (const [path, t] of [...tainted].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!t) continue;
     const here = ours ? (await git.list(ours, { paths: [path] }))[0] : undefined;
+    // An allowed change beneath the refused one, which this side does not hold as it is: brought in first.
+    if (ours && t.beneath && (await git.objectAt(t.beneath, path)) !== (here?.oid ?? null)) beneath.add(t.beneath);
     // A refusal carried to where the file was moved, on a device without the file at that name: the mover's version.
     keeps.set(path, here ? here.oid : t.moved ?? null);
-    refused.push({ commit: t.commit, path, by: t.by ? ctx.nameOf(t.by) ?? null : null });
+    refused.push({ commit: t.commit, path, by: t.by ? ctx.nameOf(t.by) ?? null : null, ...(t.unsure ? { unsure: true as const } : {}) });
   }
-  return { keeps, refused, waitFor: [] };
+  return { keeps, refused, waitFor: [], ...(beneath.size ? { beneath: [...beneath].sort() } : {}) };
 }
 
 /** The paths where a merge differs from any of its parents, each once. */
@@ -559,9 +666,10 @@ async function besideDocument(git: Repository, commit: string, parent: string | 
  * and the document the new one is beside was put there, in the same commit. A
  * document renamed carries the files kept beside it this way, everyone's:
  * moving them changes nothing of theirs. A move of them anywhere else is not one.
+ * Each path with the two names of the document it moved with.
  */
-async function ownMoves(git: Repository, commit: string): Promise<Set<string>> {
-  const out = new Set<string>();
+async function ownMoves(git: Repository, commit: string): Promise<Map<string, [string, string]>> {
+  const out = new Map<string, [string, string]>();
   const parent = (await git.commit(commit))?.parents[0] ?? null;
   const changed = await git.changes(parent, commit).catch(() => []);
   const deleted = new Set<string>();
@@ -580,17 +688,24 @@ async function ownMoves(git: Repository, commit: string): Promise<Set<string>> {
     else if (kind === 'A') added.push({ path, key: `${name}\0${c.new!.oid}` });
   }
   // Whether `from` and `to` are beside documents moved in this commit, by the same ending (`.annotations`).
-  const withDocument = (from: string, to: string) => documentsBeside(from).some((d1) => {
-    const ending = from.slice(d1.length, from.lastIndexOf('/'));
-    const d2 = to.slice(0, to.lastIndexOf('/') - ending.length);
-    return deleted.has(d1) && addedAll.has(d2) && to.slice(d2.length, to.lastIndexOf('/')) === ending;
-  });
+  // The documents `from` and `to` are beside, moved in this commit, by the same ending (`.annotations`); or none.
+  const withDocument = (from: string, to: string): [string, string] | null => {
+    for (const d1 of documentsBeside(from)) {
+      const ending = from.slice(d1.length, from.lastIndexOf('/'));
+      const d2 = to.slice(0, to.lastIndexOf('/') - ending.length);
+      if (deleted.has(d1) && addedAll.has(d2) && to.slice(d2.length, to.lastIndexOf('/')) === ending) return [d1, d2];
+    }
+    return null;
+  };
   for (const a of added) {
-    const from = gone.get(a.key);
-    const i = from?.findIndex((f) => withDocument(f, a.path)) ?? -1;
-    if (i < 0) continue;
-    out.add(a.path);
-    out.add(from!.splice(i, 1)[0]!);
+    const from = gone.get(a.key) ?? [];
+    for (let i = 0; i < from.length; i++) {
+      const docs = withDocument(from[i]!, a.path);
+      if (!docs) continue;
+      out.set(a.path, docs);
+      out.set(from.splice(i, 1)[0]!, docs);
+      break;
+    }
   }
   return out;
 }
@@ -696,20 +811,34 @@ async function mergeChanges(git: Repository, merge: string, parents: string[], m
    * (0099): the last change to the path on each side whose version the merge does
    * not hold was made by someone who may not change it here (or by a server, or no
    * one known). A merge's word alone would let whoever made it undo anyone's change.
+   *
+   * And nothing beneath that change that counts is dropped with it (1039): where someone who may had changed the
+   * file on that side, under the changes kept out, the merge holds the file as the plain merge of its other side
+   * with that commit does (made again here; a device makes two merges for it, mergeJudged, and the second has no
+   * such commit on the side it keeps out). Else the last change alone was looked at, and a merge by a device not
+   * updated, or a changed app, took an allowed change away with a refused one made on top of it, unseen.
    */
   const wouldRefuse = async (path: string, mine: string | null): Promise<boolean> => {
     const parted = await mergeBase();
     for (const p of parents) {
       if ((await blobAt(git, p, path)) === mine) continue;
-      const last = (await git.log({ from: [p], not: parted ? [parted] : [], paths: [path], max: 1 }))[0]?.oid;
-      if (!last) continue;
-      // Whose it is as the gate would judge it (attribute): a change this device would take, not kept out.
+      const changes = (await git.log({ from: [p], not: parted ? [parted] : [], paths: [path] })).map((c) => c.oid);
+      // Whose each is as the gate would judge it (attribute): one this device would take is not kept out.
       // Where that rests on a cut's commit not here (1000, A1), the merge waits for it as a commit would (attributed).
-      const a = await attribute(git, last, ctx);
-      attributed?.(a);
-      const { by: who, cut } = a;
-      if (cut || !who) continue;
-      if (mayChangeCounted(ctx.policy, who, path, ctx.space ?? null)) return false;
+      const counts = async (c: string) => {
+        const a = await attribute(git, c, ctx);
+        attributed?.(a);
+        return !a.cut && !!a.by && mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null);
+      };
+      if (!changes.length) continue;
+      if (await counts(changes[0]!)) return false;
+      // The latest beneath it that counts: the merge is to hold the file as the plain merge with that commit does.
+      for (const c of changes.slice(1)) {
+        if (!(await counts(c))) continue;
+        const other = parents.length === 2 ? parents.find((x) => x !== p) : undefined;
+        if (!other || !ctx.remake || (await files(await ctx.remake(other, c), merge)).includes(path)) return false;
+        break;
+      }
     }
     return true;
   };

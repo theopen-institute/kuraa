@@ -62,6 +62,12 @@ export interface SyncHost {
   dropUnreached(turn: Turn): Promise<number>;
   /** Make a merge's tree again, of two commits. */
   remakeMergeTree(a: string, b: string): Promise<string>;
+  /**
+   * Put back changes a merge of this branch's (a space's, where one is said) kept out by what was here then, which
+   * count (1039, the gate's 2: bringing.ts, restoreCounted): a commit on the merge, signed here, with each file as the
+   * plain merge has it, brought into the branch as work is. Whether it made one. A host without it puts none back.
+   */
+  restoreRefused?(turn: Turn, branch: string, merge: string, changes: { commit: string; path: string }[], space?: string | null): Promise<boolean>;
   /** Who may change what, where work comes in (0066): set by the peer layer while it runs. */
   gate: ((x: string | null, y: string, space?: string | null, o?: { ours?: boolean }) => Promise<GateResult>) | null;
 

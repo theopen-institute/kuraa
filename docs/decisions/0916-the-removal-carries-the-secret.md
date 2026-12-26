@@ -7,7 +7,7 @@ replaces: [0517]
 # 0916 · The removal carries the secret
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [1025](1025-settings-met-again-and-where-each-workspace-is.md), [1029](1029-a-workspaces-new-secret-from-your-list.md) and [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md).
+> Changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [1025](1025-settings-met-again-and-where-each-workspace-is.md), [1029](1029-a-workspaces-new-secret-from-your-list.md), [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md) and [1039](1039-a-persons-key-and-three-acts.md).
 <!-- /made -->
 
 > Changes [0050](0050-networking-review.md), whose secret is made anew as a record when a device is removed;

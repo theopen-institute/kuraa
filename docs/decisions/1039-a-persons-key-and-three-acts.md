@@ -1,0 +1,113 @@
+---
+status: decided
+area: people
+changes: [0073, 0778, 0916, 0938, 1029, 1030, 1037]
+---
+# 1039 · A person's key, and three acts: a device joins a person, a person or a server joins a workspace
+
+**Status: decided by the owner (2026-12-26), as relayed from the review of 1037; written for the owner to read before
+any of it is built. Nothing built.**
+
+Builds [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md)'s step 4 (one group of devices for each
+person), and changes how it is reached: by a key of the person's, which that record did not have.
+
+## What is wrong
+
+A workspace's policy names people. Everything beneath it still names devices, one workspace at a time:
+
+- each device says in each workspace which signing key it writes with, and its person's identity vouches for it there;
+- a workspace's secret is sealed in each removal to every device left in, one by one, and a sealed space's keys to
+  every device of every reader, at every epoch;
+- a device new to its person can open none of it. In each workspace a device that is in, and online, has to seal the
+  secret and the keys to it or hand them to it. Until then it is "added, and it has nothing", and what was built for
+  that case is most of what fails in use: the hand of a secret between your devices, the secret of before
+  ([0916](0916-the-removal-carries-the-secret.md)), your settings' second copy of each workspace's secret
+  ([1029](1029-a-workspaces-new-secret-from-your-list.md), [1030](1030-a-claim-of-yours-stays-in-your-list.md)),
+  Reconnect…;
+- your settings are a workspace with a membership of its own, joined apart.
+
+So a device added is joined once for its person and then once more for each workspace, by other devices, later.
+
+## The decision
+
+1. **A person has a sealing key.** An X-Wing key pair of the person's, apart from the identity's signing key, which
+   stays in one place, read by no host and confirmed before it signs
+   ([0702](0702-one-holder-and-devices.md), [0454](0454-one-place-holds-your-identity.md),
+   [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md)). Its public half is in the person's statement.
+   Its secret half is sealed to each of the person's devices, to the device's own X-Wing key, as the device is added,
+   by the holder, in the same act.
+2. **What is sealed for a person is sealed to that key, once.** A workspace's secret in a removal, a sealed space's
+   keys at each epoch, a private file ([0938](0938-private-files-sealed-in-an-unsealed-workspace.md)). A device new
+   to its person opens all that is already in the records with the one key it was given. No device of any workspace
+   need be online for it, and nothing is handed.
+3. **Servers and server devices are not given it.** A server is in a workspace by its own key, and is sealed to by
+   that key, as now. A server device (a person's seat on a server, [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md),
+   [0781](0781-a-server-devices-own-keys.md)) is sealed to by its own keys too: a person's key there would let that
+   server's operator read every workspace of the person, not only those kept on that server. So there are two kinds
+   of recipient, people and servers; and a server that keeps a person's identity
+   ([0611](0611-server-held-identities.md)) signs for them as now and holds no sealing key of theirs.
+4. **Three acts, and no others.**
+   - *A device joins a person*: the holder states the device, and seals the person's key to it. Signing in, adding a
+     device and recovery are this one act.
+   - *A person joins a workspace*: by a link or by being added. Their devices are in, all of them, by the person's
+     statement; nothing is said for a device in the workspace.
+   - *A server joins a workspace*: by its own key.
+   Beside them, and not membership: *a device takes a copy* of a workspace its person is in (its folder, its history
+   fetched). A device may hold no copy of a workspace; it is in all the same.
+5. **Removing one device of someone's from one workspace only goes.** A feature deleted. A person removes a device
+   of theirs, everywhere; or a workspace takes the person out. (1037's step 4 said so; said again here as what it is.)
+6. **Removing a device of yours** gives you a new sealing key, sealed to the devices left and said in your statement;
+   each workspace's secret and each sealed space's keys are then made anew towards it by whoever is in each, as they
+   are today towards the devices left. The time in which the device removed can still read what is written is what it
+   is today. A device that kept the key of before opens what was sealed to it before: no worse than a device's own key
+   today.
+7. **The journal of a way in** (1037, Later) is written once, on this: an entry for each of the three acts, and the
+   steps of a device's copy. With it a folder reads the device's key itself, not a copy of it (1037's fourth decision).
+8. **One release**: protocol 35 with this, so that real devices cross one break and one carry. The carry makes each
+   person's key at their holder, seals it to their devices, and has each workspace's secret and sealed spaces made
+   anew towards people's keys once.
+
+## What it lets go, and what it adds
+
+Counted from reading, not from a deletion tried. To go: the sealing to each device, one by one (`spaceKeyring.ts`,
+`spaceKeys.ts`, `workspaceSecret.ts`); the hand of a secret between your own devices; the secret of before; your
+settings' second copy of secrets (1029, 1030); what a device says and is vouched for in each workspace
+(`keyRecords.ts`, the device's half of `welcomes.ts` and `admission.ts`); a key dropped from one workspace
+(`policy.out.keys`, `device-key-out.json`); a device in already let in by a link
+(0883); your settings joined apart. To come: the person's key
+(made, sealed to each device, made anew on a removal), its place in the statement, the carry, the journal.
+
+**A condition** (the owner): the aim is fewer lines and fewer notes on disk. The count is kept as it is built,
+against `130084cf7`: there, `core/host/src` is 397 files and 106,993 lines. If the person's key with the three acts
+does not end below where it began, the building stops and the owner is told before it goes on.
+
+## Steps
+
+Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from the start.
+
+1. The person's key: made at the holder, in the statement, sealed to each device as it is added; a device opens it.
+   Not built.
+2. Sealing to people: a workspace's secret in a removal, a sealed space's keys, private files; servers and server
+   devices by their own keys. The carry. Not built.
+3. What step 2 makes needless taken away: the hand between your own devices, the secret of before, the settings'
+   second copy. Not built.
+4. The three acts on the journal; a workspace reads a person's devices from the statement alone; what a device says
+   in each workspace, and a device's removal from one workspace, taken away; the folder reads the device's key. Not built.
+5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
+   Not done.
+
+## Not decided
+
+- What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has
+  opened since: as today, until someone in it is online; whether that needs saying in the app.
+- Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says
+  otherwise.
+
+## Later
+
+- **Any device of yours asking the holder to sign** (the narrow form of "any device may add a device"): the holder's
+  signing asked for over the link from any device of yours, with you present (0578), and no second signer. To build
+  only if waiting for the holder proves a nuisance in use. Not built now (the owner, 2026-12-26): the one keeping
+  your identity stays the only signer of your devices, and the recovery key covers its loss. A second signer would
+  bring back, for each person, the question of which of two changes made apart goes first, which the primary device
+  ([1021](1021-the-writer-is-the-device-its-owner-says.md)) was audited nine times over.

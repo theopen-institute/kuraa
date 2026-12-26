@@ -5,6 +5,10 @@ changes: [0433, 0454, 0677, 0916, 1018, 1025, 1029, 1035]
 ---
 # 1037 · Joining, leaving and coming back on one set of rules
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1039](1039-a-persons-key-and-three-acts.md).
+<!-- /made -->
+
 **Status: in progress.** Step 1 built in part, step 2 but for recovery, step 3a, 3b, 3c. Asked for by the owner (2026-12-25) after an audit of every way a device, a
 person or a server joins, leaves, is lost and comes back: "I want the structural defects found and removed, not another
 round of patches."
@@ -162,6 +166,8 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    workspace and your settings follow it: nothing joins your settings, or each workspace, apart. A workspace's own
    removal of one device of someone's goes: its person removes it, or the person is taken out. A link is spent once
    the one joining has it on disk, and a join stopped midway goes on as the device starts.
+   *Built by [1039](1039-a-persons-key-and-three-acts.md) (the owner, 2026-12-26), by a sealing key of the person's,
+   in the same release as this record's protocol 35.*
 5. **The primary device stays as it is (1021) for now.** With a key that lasts it no longer ends at a Reconnect. A
    policy that needs none is a decision of its own, after these are in use.
 
@@ -234,5 +240,9 @@ workspace's tag. Every device and server updates together; the files and their h
   the folder taking the workspace's name and the list saying so left the workspace listed with "Its folder is gone"
   for good (now found again under its name, `foundByName`); and a device stopped as git wrote its index left the
   index's lock, and took in no change after (now taken away as the folder is held, like the branches' locks).*
+- **Before 1039 is built on it** (the owner, 2026-12-26): the transport half as it stands tried as a build that is
+  not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on devices
+  done once more on the whole before the release. What it needs is put to the owner first; nothing of theirs is
+  touched without their word.
 - **No merge and no release** (the owner, 2026-12-26) until the trials have run as tests against the branch, and the
   owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.

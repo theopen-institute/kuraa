@@ -246,8 +246,8 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      as a join's is, nothing used up); the ask carries what it shows. No one is told no: an ask for a workspace not
      held here, and one from a key that may not ask, are both met with silence, and an ask not answered in ten seconds
      counts as no for the asker. A device joining answers anyone, knowing no one yet.
-     *As built, to confirm with the owner*: a key the records have as removed is answered every time, not once, so
-     that it is told it is out however often it connects (what it asks by, it knew already). And the name a Kuraa
+     A key the records have as removed is answered every time, not once, so that it is told it is out however often
+     it connects (what it asks by, it knew already): confirmed by the owner, 2026-12-26. And the name a Kuraa
      of before 1037 opens is still answered by the first workspace here, to say why the two do not sync (a
      `TRANSITION(1037)`, to go at 0.40).
    - **Mended after the fifth review and an audit of this step** (2026-12-26):
@@ -273,7 +273,7 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      so after step 5's trial, before the release. *Your settings' second copy of each workspace's secret* (1029,
      1030: `handedOn`, `kuraa.secretbefore`) and your settings joined apart: with a device in by its person's
      statement, heard by its key and opening the secret with its person's key, nothing here needs them; they are
-     among the ways out 1037 holds (3d) until the release after the one the devices have run, and go with those.
+     among the ways out of 1037's 3d, which go in this release (the owner, 2026-12-26).
      *What a device says for itself in each workspace* stays: it is the same statement the others carry.
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
    Not done.
@@ -284,18 +284,25 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
   opened since: as today, until someone in it is online; whether that needs saying in the app.
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says
   otherwise.
-- **Whether the app asks once, after the update, on the device that holds your identity.** Where the key store keeps
-  the identity it signs only in an act you confirm, so your key is named at your next act there (adding or removing
-  a device, a rename). Until then you are sealed to by each device's own key, as before this record (decision 2, as
-  amended), so nothing is lost by waiting; what waits is the gain (a new device of yours opening everything at once).
-  The same wait holds for a key owed after a removal the holder did not finish. An ask once after updating, "Confirm
-  it is you to finish updating", would end the wait sooner. For the owner.
+- **Whether the app asks once, after the update, on the device that holds your identity.** *Decided by the owner
+  (2026-12-26): yes, and built.* Where the key store keeps the identity and your own key is still to be named (none
+  named that counts, or one owed after a removal), Settings › You says "Confirm it is you to finish updating your
+  devices." with **Confirm…**, an act of its own that names the key (`keyToConfirm`, `PERSON.confirmKey`). And the
+  sync light says what waits, in each workspace where your key is not named: on that device, "Confirm it is you under
+  Settings › You to finish updating your devices."; on your others, "Waiting for the device that keeps your identity
+  to be opened once." (`ownKeyOwed`, `kuraa.sync-state` 1.4). Until then you are sealed to by each device's own key
+  (decision 2, as amended), so nothing is lost by waiting.
 - **Whether `kuraa-person-key` is signed only in the acts that need it** (first naming, removing a device, a
   recovery, a move). Today any act signs it, so that the holder names a key at its next act whatever that is; tied to
   four acts, a person who only ever renames would never have one. Left as it is unless the ask above is built, which
   would be the act for it.
 
 ## Later
+
+- **A policy that needs no single confirming device** ([1021](1021-the-writer-is-the-device-its-owner-says.md): the
+  primary device, which alone settles the order of changes). With a device's key lasting (1037) and a person's
+  devices one group (this record), what is left of "only one device can" is the device keeping your identity and the
+  workspace's primary device. To look at once this has run on devices (the owner, 2026-12-26: under Later).
 
 - **Any device of yours asking the holder to sign** (the narrow form of "any device may add a device"): the holder's
   signing asked for over the link from any device of yours, with you present (0578), and no second signer. To build

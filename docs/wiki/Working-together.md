@@ -323,7 +323,10 @@ yours lists it the same; a browser approved before that is named so by the devic
 opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)), unless its key is in the system's key
 store, which is read only for something you do (0578). Renamed in Settings › You, your workspaces show the new name
 once your identity signs it: **Confirm…** beside *Confirm it is you, and your workspaces show* the new name, or the next thing you do
-with your identity. Each of your devices opens a view of its own from its row, as a person does in People: what is
+with your identity. After an update that changes how your devices are sealed to, or after you remove a device, the
+same device may ask once, *Confirm it is you to finish updating your devices*: it names your own key, to which what is
+shared with you is sealed once for all your devices; until you do, the sync light says what waits, and nothing is lost
+([1039](../decisions/1039-a-persons-key-and-three-acts.md)). Each of your devices opens a view of its own from its row, as a person does in People: what is
 known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
 signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your

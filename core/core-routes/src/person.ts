@@ -29,6 +29,12 @@ export interface PersonInfo {
      */
     nameToSay?: boolean;
     /**
+     * Your own key, to which what is sealed for you is sealed once (1039), is still to be named by your identity, kept
+     * in this device's key store: after an update, or after a device was removed. Named once you confirm it is you
+     * (`confirmKey`), or do anything else with your identity here.
+     */
+    keyToConfirm?: boolean;
+    /**
      * When a move of your identity from this device's key, which this device never made, was seen (0702, M6): its key
      * is kept here and the move not followed, until you stop it (`stopMove`) or recover your identity.
      */
@@ -153,4 +159,6 @@ export const PERSON = {
   serverDevice: coreRoute({ method: 'POST', path: '/api/person/server/device', body: wire<{ address: string }>(), reply: wire<{ link: string; expires: number; name: string }>() }),
   /** Your new name said by your identity (0578), asking that it is you. */
   sayName: coreRoute({ method: 'POST', path: '/api/person/name', reply: AFTER }),
+  /** Your own key named by your identity (1039: `keyToConfirm`), asking that it is you. */
+  confirmKey: coreRoute({ method: 'POST', path: '/api/person/key/confirm', reply: AFTER }),
 } as const;

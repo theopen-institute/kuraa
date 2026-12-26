@@ -433,6 +433,16 @@ async function stopMove() {
   }
 }
 
+/** Your own key named by your identity (1039), asking that it is you. */
+async function confirmKey() {
+  if (!person.value || sayingName.value) return;
+  sayingName.value = true;
+  try {
+    await done(await person.value.confirmKey(), S.account.keyConfirmed);
+  } finally {
+    sayingName.value = false;
+  }
+}
 /** Your new name said by your identity (0578), asking that it is you. */
 const sayingName = ref(false);
 async function sayName() {
@@ -916,6 +926,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">
               <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>
               <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="say-name" @click="sayName">{{ S.account.sayName }}</button></div>
+            </div>
+            <!-- Its person's own key still to be named (1039), after an update or a device's removal: named once you confirm it is you. -->
+            <div v-if="me.identity.keyToConfirm" class="account-warning" data-testid="key-to-confirm">
+              <p class="menu-facts">{{ S.account.keyToConfirm }}</p>
+              <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="confirm-key" @click="confirmKey">{{ S.account.sayName }}</button></div>
             </div>
             <!-- Its backup key's X-Wing half not yet named (0806, step 4): the recovery key used once, pasted or the one here. -->
             <div v-if="me.identity.backupXwing === 'asked' && !me.identity.movedWithout" class="account-warning" data-testid="backup-xwing">

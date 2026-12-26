@@ -36,6 +36,8 @@ export type PeersInfo =
       keyAwaitedSince?: number | null;
       /** This device waits for your own key (1039), which another device of yours, or your recovery key, gives it. */
       ownKeyAwaited?: boolean;
+      /** Your own key is still to be named by your identity (1039), kept `here` or `elsewhere`; null or absent where it is named. */
+      ownKeyOwed?: 'here' | 'elsewhere' | null;
       /**
        * Work held back for part of the workspace's policy this device lacks (0899, R2): whose, on what (a branch, or
        * `space`), and since when it has waited while some device was connected to ask; null, none asked yet.

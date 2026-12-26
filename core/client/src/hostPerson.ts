@@ -118,6 +118,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       }
     },
     sayName: () => attempt(() => api.sayName()),
+    confirmKey: () => attempt(() => api.confirmKey()),
   };
 }
 

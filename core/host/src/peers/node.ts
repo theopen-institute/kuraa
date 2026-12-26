@@ -1233,6 +1233,11 @@ export class PeerNode {
     return this.membership.self.waits;
   }
 
+  /** Whether this device's person's own key is still to be named, and where (1039: self.ts). */
+  ownKeyOwed(): 'here' | 'elsewhere' | null {
+    return this.membership.self.owed;
+  }
+
   /** What this workspace has of this device's person's devices (1039: Identity.saidOf), for their other workspaces here. */
   async yoursSaid(): Promise<MemberRecord[]> {
     const me = await this.membership.self.me();

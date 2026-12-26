@@ -34,6 +34,9 @@ export const syncTroubleWords = messages('core', {
   keyAwaited: 'Some work shared with you can’t open here yet. It opens once someone else it is shared with is online.',
   /** This device has not its person's own key yet (1039): what gives it. */
   ownKeyAwaited: 'Waiting for another of your devices to be online once, or for your recovery key.',
+  /** Their own key still to be named by their identity (1039), after an update or a device removed: where it is kept. */
+  ownKeyOwedHere: 'Confirm it is you under Settings › You to finish updating your devices.',
+  ownKeyOwedElsewhere: 'Waiting for the device that keeps your identity to be opened once.',
   /** Work held back for part of the workspace's policy no device online holds (0899, R2); `branch` null: work in a space. */
   policyAwaited: (device: string, branch: string | null, since: string) => `Work from ${device}${branch ? ` on ${branch}` : ''} has been waiting since ${since} for a permissions change to reach this device. It comes in once a device that has it is online.`,
   /** The light's words for what clicking it does. */

@@ -157,6 +157,13 @@ export class Self {
   private taken = false;
   /** Whether this device waits for its person's own key (1039): named in this workspace, and sealed to this device by no other of theirs yet. Said in the app (syncTrouble.ts). */
   waits = false;
+  /**
+   * Whether this person's own key is still to be named here (1039): their identity has named none that counts in this
+   * workspace (not yet since the update, or a device of theirs was removed and the key made without it has not come).
+   * `here`: this device keeps their identity in its key store, and names it once they confirm it is them; `elsewhere`:
+   * the device, or the server, that keeps it does. Meanwhile each device of theirs is sealed to by its own key.
+   */
+  owed: 'here' | 'elsewhere' | null = null;
 
   /** Whether the person's key was taken here since this was last asked: what is sealed to it opens now. */
   keyTaken(): boolean {
@@ -178,6 +185,9 @@ export class Self {
     const person = await this.person();
     const file = this.file();
     const named = person && (await this.ctx.identity.personKeySaid(person.id));
+    // Said only of a device that is its person's here already, and not one sealed to by its own key for good.
+    const mine = person && !named ? (await this.signingKeyNow()).publicKey.toString('hex') : null;
+    this.owed = person && mine && (await this.ctx.identity.personIdOf(mine)) === person.id && !(await this.ctx.identity.sealedByOwn(mine)) && !identityInHand(person) ? (person.inStore ? 'here' : 'elsewhere') : null;
     if (!person || !named) return false;
     let here = await personKeyHere(file);
     if (here?.publicKey.toString('hex') !== named.xwing) {

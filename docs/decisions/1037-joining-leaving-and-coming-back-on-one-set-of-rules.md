@@ -155,10 +155,10 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      computers' other workspaces over one link (`also`, tunnels.ts) are still there beside it.
    - **d. What goes with them**: Reconnect… (1025), the secret before (0916), a workspace's secret taken from your list
      (1029, 1030), "your settings have lost a device", and the settings' second copy of each workspace's secret.
-     *Not built, and held on purpose*: these are the ways out when a device does not come back by itself, and the
-     ways that replace them (3a to 3c, the carry) have run on real host processes only, where they showed two
-     faults that reading had not. They go in the release after the one in which the new ways have run on the
-     owner's devices, not in the same one. With them, at 0.40, goes what only carries devices across this change
+     Held at first for the release after the one in which the new ways had run on the owner's devices: these are
+     the ways out when a device does not come back by itself, and the ways that replace them (3a to 3c, the carry)
+     had run on real host processes only. *Decided by the owner (2026-12-26): deleted in this release*, the one
+     the trial on devices is made on, so that the trial tries what goes out. With them, at 0.40, goes what only carries devices across this change
      (the `TRANSITION(1037…)` marks: answering under the keys of before, `was` in a hello, `device-before.json`
      once its record is said, the name of before 1037 answered).
 4. **One group of devices for each person.** Your identity's statements say which devices are yours, once; a workspace
@@ -234,7 +234,7 @@ workspace's tag. Every device and server updates together; the files and their h
     handed down, not in lists of the process.
   - **The order** (the owner, 2026-12-26): the trials made tests; what a trial on devices needs, put to the owner;
     a join gone on with shown; the tag from the secret; then the journal with the key referred to, all before the
-    next release. The deletions of 3d stay for the release after the one the devices have run.
+    next release. The deletions of 3d: in this release too (the owner, later the same day).
 - A join gone on with shown (the owner, 2026-12-26): where a join under way shows, as "Joining again…" with what it
   waits for; when it gives up, said once, with why and what to do. No new section or dialog. *Done: a greyed row in
   the workspaces' menu, where a copy under way shows, named for whose device made the link (a link does not say what

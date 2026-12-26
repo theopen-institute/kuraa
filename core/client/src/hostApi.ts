@@ -521,6 +521,7 @@ export class HostApi {
   accountMoveOut(grant: AccountGrant) { return this.call(ACCOUNT.moveOut, { body: { grant } }); }
   /** Your new name said by your identity (0578), asking that it is you. */
   sayName() { return this.call(PERSON.sayName); }
+  confirmKey() { return this.call(PERSON.confirmKey); }
   recoveryLine() { return this.call(PERSON.recovery).then((r) => r.line); }
   recoverySaved() { return this.call(PERSON.recoverySaved); }
   /** Your backup key's X-Wing half named once (0806): with the recovery key pasted, or the one on this device. */

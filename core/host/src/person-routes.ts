@@ -316,6 +316,19 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     });
     return { person: await hostPerson(host) };
   }),
+  // Your own key named by your identity (1039), which signs only in an act you confirm where the key store keeps it:
+  // the act itself names it, as any act does (person.ts, nameOwnPersonKey), and your workspaces then say it.
+  gated(PERSON.confirmKey, async ({ host }) => {
+    const keys = await personKeys(host);
+    const p = await keys.readPerson();
+    if (!p || !keys.holdsIdentity(p)) throw new HttpError(404, 'Your identity is not kept on this device');
+    await keys.identityAct('finish updating Kuraa on your devices', async () => {
+      // The key asked for, which nothing else in this act would: with it held, the act names your own key.
+      await keys.unlocked(p);
+      await personChanged(host);
+    });
+    return { person: await hostPerson(host) };
+  }),
 ];
 
 // Personal backups (0422; the online copy before it, 0059, 0115): the person's copies of this workspace, kept in their

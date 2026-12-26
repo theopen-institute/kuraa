@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-346 not decided and 509 left for later, in 403 records.
+345 not decided and 510 left for later, in 403 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -2326,11 +2326,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has opened since: as today, until someone in it is online; whether that needs saying in the app.
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says otherwise.
-- Whether the app asks once, after the update, on the device that holds your identity: Where the key store keeps the identity it signs only in an act you confirm, so your key is named at your next act there (adding or…
 - Whether `kuraa-person-key` is signed only in the acts that need it (first naming, removing a device, a recovery, a move).
 
 *Later* ([Later](1039-a-persons-key-and-three-acts.md#later)):
 
+- A policy that needs no single confirming device (1021: the primary device, which alone settles the order of changes).
 - Any device of yours asking the holder to sign (the narrow form of "any device may add a device"): the holder's signing asked for over the link from any device of yours, with you present (0578), and no second signer.
 
 ## Hosts, hubs and servers

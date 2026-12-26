@@ -100,6 +100,9 @@ describe('what keeps a workspace from syncing', () => {
     expect(healthOf(syncStateOf(peers([device({ name: 'srv', server: true })], { keyAwaitedSince: NOW - 20 * MIN }), []), NOW)).toBe('delayed');
     // Waiting for your own key (1039): said at once, with what gives it.
     expect(syncTrouble(peers([device({ name: 'srv', server: true })], { ownKeyAwaited: true }), [], NOW)).toEqual([S.syncTrouble.ownKeyAwaited]);
+    // Your own key still to be named (1039): what does it, here or where your identity is kept.
+    expect(syncTrouble(peers([device({ name: 'srv', server: true })], { ownKeyOwed: 'here' }), [], NOW)).toEqual([S.syncTrouble.ownKeyOwedHere]);
+    expect(syncTrouble(peers([device({ name: 'srv', server: true })], { ownKeyOwed: 'elsewhere' }), [], NOW)).toEqual([S.syncTrouble.ownKeyOwedElsewhere]);
   });
 
   it('says work held back for part of the policy once it has waited a while with someone to ask (0899, R2)', () => {

@@ -207,6 +207,16 @@ export async function recoverPersonKey(sealed: string, of: string, backup: Signi
 }
 
 /**
+ * Whether this person's own key is still to be named by their identity here: none named that counts, or the one
+ * named leaves in a key known revoked (a key owed). What the device keeping the identity in the key store asks its
+ * person to confirm for, once (1039: person.ts, keyToConfirm).
+ */
+export async function personKeyToName(id: string, state: IdentityState | null, file: string, revoked = revokedFile(file)): Promise<boolean> {
+  const kept = await personKeyNamedHere(id, file);
+  return !kept || personKeyPlace(state, kept.personKey) < 0 || !personKeyLeavesOut(kept, await personKeyWithout(file, revoked));
+}
+
+/**
  * `pair` named as the person's key and kept as it, the identity's key in hand or held for the act: kept first as a key
  * offered (not yet the person's), then named, then kept in the place of the one before (which stays beside it). Stopped
  * between, either nothing names it, and the key still owed is made at the next naming; or it is named and found among

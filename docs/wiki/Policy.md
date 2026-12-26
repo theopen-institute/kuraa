@@ -81,6 +81,20 @@ device keeps them in its workspace's git folder (`kuraa/records.json`; the git f
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
 reaches every device through any other ([records.ts](../../core/host/src/peers/records.ts)).
 
+**A person's devices are in every workspace of theirs.** A device's binding to the key it writes with (`signs`) is
+that key's own signature over the device, so any other device of the same person carries it, with the identity's
+statement for the key, into each workspace it holds; a key of theirs revoked in one workspace is revoked in the
+others the same way ([1039](../decisions/1039-a-persons-key-and-three-acts.md)). So a new device is known in a
+workspace before it has a copy of it, and a removed one is out of all of them. No one removes one device from one
+workspace only.
+
+**Before any hello, a device says whether it holds a workspace only to who may ask.** Two devices have one
+connection, and each asks on it for the workspaces it wants, by a tag made from the workspace's ID and both keys. A
+yes is given to a device in the workspace, or one that shows its secret, the key its folder had before, or an invite
+link a member signed; anyone else, and anyone asking for a workspace not held, hears nothing, so yes cannot be told
+from no ([1037](../decisions/1037-joining-leaving-and-coming-back-on-one-set-of-rules.md),
+[asking.ts](../../core/host/src/peers/asking.ts)).
+
 1. **A hello says what a device holds.** As two devices connect, each says in its hello a hash of
    all the records it holds. The same records give the same hash, in any order.
 2. **Different hashes: asked for.** A device whose hash differs sends a `want`, listing what it holds; the

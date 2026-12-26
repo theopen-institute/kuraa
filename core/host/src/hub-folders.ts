@@ -107,6 +107,24 @@ export class HubFolders {
   }
 
   /**
+   * The folders whose history a move left behind followed now, before the device's carries read them (1037): an
+   * iPhone's app is given new folders at each update, so the carry of that update met every workspace with its
+   * history where it was, could not read it, and passed over it, until the next start. The rest is said as each opens.
+   */
+  async followMoved(dirs: readonly string[]): Promise<void> {
+    for (const dir of dirs) {
+      try {
+        const state = await repositoryState(dir, this.p.repositories);
+        if (state.kind !== 'moved') continue;
+        await followMove(dir);
+        this.p.log(`${dir}: its folder was moved, from ${state.from}: its history follows`);
+      } catch {
+        // Not this one's to say: checked, and said, as the workspace opens (repositoryChecked).
+      }
+    }
+  }
+
+  /**
    * A listed workspace's history, kept beside its folder (0700), checked as it opens: a record left behind by a move
    * followed; a folder on another's history, or whose history is not here, not opened, saying why. Where its history is
    * here as its entry noted, and the folder points to another computer's (1000 B8: a cloud storage service brought that

@@ -547,7 +547,9 @@ export class Hub implements HubServed, HubParts {
     if (!this.newerData) {
       // The folders of before brought under the device's one key (1037): those on the list, and your settings' store.
       const keyFile = this.o.deviceKeyFile && !this.profile.isServer ? this.o.deviceKeyFile : null;
-      const oneKey = keyFile ? { oneKey: { file: keyFile, out: await this.deviceKeyOutOf(), folders: [...(await this.listedFolders()), ...(this.o.you?.dir ? [this.o.you.dir] : [])] } } : {};
+      const listed = keyFile ? await this.listedFolders() : [];
+      await this.places.followMoved(listed);
+      const oneKey = keyFile ? { oneKey: { file: keyFile, out: await this.deviceKeyOutOf(), folders: [...listed, ...(this.o.you?.dir ? [this.o.you.dir] : [])] } } : {};
       await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, ...(this.o.settings ? { settings: this.o.settings.file } : {}), ...oneKey, log: (m) => this.log(m), server: this.profile.isServer });
       // Its settings as a carry left them (1000 M1: R's images among R's options).
       this.o.settings?.reread();

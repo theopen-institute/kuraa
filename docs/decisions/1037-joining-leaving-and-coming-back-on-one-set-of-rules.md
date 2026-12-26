@@ -245,6 +245,20 @@ workspace's tag. Every device and server updates together; the files and their h
   let go of as the channel or the link closes, sending nothing. The trial's logs say when each line was said, and
   `KURAA_TRIALS_SHOW=<file>` keeps those of a trial that passed.
 
+## Found by the trial on the owner's devices (2026-12-26)
+
+The build installed on the owner's Mac and iPhone, on their real workspaces, the Mac's Kuraa data copied aside first.
+
+- **The Mac**: its 8 workspaces and your settings carried to the device's one key in half a second, each opened and
+  syncing, no one read as removed, the Keychain asked for nothing.
+- **The iPhone carried only your settings at its first start; its six workspaces were passed over** until the next.
+  An install or update gives an iPhone's app new folders; the list follows them before the hub reads it (0275), but
+  each workspace's history follows only as the workspace opens (0700), after the carries. The carry read each folder
+  by a pointer to where its history had been, could not, and left it, saying nothing. Every update on an iPhone was
+  such a start. The hub now follows the moved folders before the device's carries run (`HubFolders.followMoved`).
+- Not this record's, seen in the iPhone's log before and after: "the key store did not take … signing/…, kept in
+  its file", hundreds of times a start (1,832 times in the log of before this build).
+
 ## Not decided
 
 - Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts,

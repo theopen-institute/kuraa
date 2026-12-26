@@ -4,7 +4,7 @@
 // made before lets a third person in, and a removal after is taken by the device carried.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -166,6 +166,35 @@ describe('the folders of before, brought under the device’s one key (1037)', (
     expect([keyOf(a, 'field'), keyOf(b, field.id)]).toEqual(now);
     expect(keyOf(a, 'second')).toBe(now[0]);
   }, 400_000);
+  // Found on the owner's iPhone (2026-12-26): an update gives the app new folders, the carry ran before each
+  // workspace's history had followed the move, read none of them and passed over them all until the next start.
+  it('carries a folder whose history a move of the app’s folders left behind, at that start', async () => {
+    const people = temp('kuraa-carry-people-');
+    const ada = device(await createPerson('Ada', join(people, 'ada', 'person.json')));
+    const homes = temp('kuraa-carry-homes-');
+    const start = (root: string, repositories: string, oneKey: boolean) =>
+      startHub({ root, repositories, ...(oneKey ? { deviceKeyFile: ada.keyFile } : {}), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada.person, signing: ada.signing } });
+    let a = await start(join(homes, 'was', 'root'), join(homes, 'was', 'repositories'), false);
+    running.push(a);
+    await made(a, 'Field');
+    // Shared, so it has a device: a link made.
+    await link(a, 'field');
+    await open(a, 'field');
+    const was = keyOf(a, 'field');
+    expect(dirOf(a, 'field').startsWith(join(homes, 'was', 'root'))).toBe(true);
+    await stop(a);
+    // The app's folders moved, its list following them (the phone's followMoved): each folder still points to its
+    // history where it was.
+    renameSync(join(homes, 'was'), join(homes, 'now'));
+    const registry = join(homes, 'now', 'root', '.kuraa-workspaces.json');
+    writeFileSync(registry, readFileSync(registry, 'utf8').replaceAll(join(homes, 'was'), join(homes, 'now')));
+    a = await start(join(homes, 'now', 'root'), join(homes, 'now', 'repositories'), true);
+    running.push(a);
+    await open(a, 'field');
+    expect(keyOf(a, 'field')).not.toBe(was);
+    expect(keyOf(a, 'field')).toBe((JSON.parse(readFileSync(ada.keyFile, 'utf8')) as { publicKey: string }).publicKey);
+  }, 120_000);
+
   it('lets a device in that was carried while it was behind a secret made anew, by its key of before', async () => {
     const people = temp('kuraa-carry-people-');
     const ada = device(await createPerson('Ada', join(people, 'ada', 'person.json')));

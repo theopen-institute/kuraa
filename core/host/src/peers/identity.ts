@@ -1346,9 +1346,11 @@ export class Identity {
       await this.reconcileNow().catch(() => undefined);
       // Whom the beginning names as reading a sealed space, that the policy held until now did not: withheld from here,
       // whatever the state says its readers agreed to (1039). None where the state is what this device worked out.
+      // Never this device's own person: what it gives itself is nothing to withhold.
+      const me = await this.whoIs((await this.deviceKey()).publicKey.toString('hex'));
       const named = new Map<string, string[]>();
       for (const [space, now] of this.sealedReaders(await this.policy())) {
-        const added = [...now].filter((p) => !read.get(space)?.has(p)).sort();
+        const added = [...now].filter((p) => p !== me && !read.get(space)?.has(p)).sort();
         if (added.length) named.set(space, added);
       }
       if (named.size) {

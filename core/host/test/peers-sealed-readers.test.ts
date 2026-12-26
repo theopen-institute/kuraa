@@ -3,7 +3,7 @@
 // is made by hand, as whoever held the writer's device with a changed app would, and handed to a device that was away.
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { api, git, pair, start, until } from './peers-setup.js';
 import type { RunningHost } from './kuraa-host.js';
 import { lockboxFor } from '../src/peers/spaceKeys.js';
@@ -71,6 +71,22 @@ describe('a reader a beginning named, on a real host (1040)', () => {
     await b2.host.serial((turn) => b2.host.commitPaths(turn, ['plan.md'], 'Candles'));
     await new Promise((r) => setTimeout(r, 2000));
     expect(await given()).toEqual({ sealed: false, access: 'no', shown: false, tips: false });
+    // Ada's device opens again, and goes on under the beginning too, as the changed app that made it would: the two
+    // are connected, under one genesis, and to both she reads the space. Hers is still given nothing of it.
+    const a2 = await start(dirA);
+    const adas = a2.host.peers!.node;
+    expect(await (adas.identity as unknown as { goOnUnder(genesis: string, from: string): Promise<boolean> }).goOnUnder(forged, pin)).toBe(true);
+    await adas.membersChanged();
+    expect((await policyOf(a2)).audienceReaders(space).has(ada)).toBe(true);
+    await until(async () => (await b2.host.peers!.status()).devices.some((d) => d.key === adasDevice && d.online), 60_000, 'the two devices connected');
+    const onAdas = async () => ({
+      ref: git(dirA, 'for-each-ref', '--format=%(refname)', `${SPACES}${space}/`) !== '',
+      sealed: (await lockboxes(a2)).some((f) => adasBoxes.has(f)),
+      file: existsSync(join(dirA, 'plan.md')),
+    });
+    await new Promise((r) => setTimeout(r, 8000));
+    expect(await onAdas()).toEqual({ ref: false, sealed: false, file: false });
+    expect(await given()).toEqual({ sealed: false, access: 'no', shown: false, tips: false });
     // Bo is asked, as of anyone proposed to a space's readers.
     const asked = (await (await api(b2, '/api/access?path=plan.md')).json()) as { readers: { proposed?: string[]; asked?: boolean } };
     expect(asked.readers).toMatchObject({ proposed: [ada], asked: true });
@@ -78,6 +94,9 @@ describe('a reader a beginning named, on a real host (1040)', () => {
     expect((await api(b2, '/api/audience/agree', { method: 'POST', body: JSON.stringify({ path: 'plan.md' }) })).status).toBe(200);
     await until(async () => (await given()).sealed, 30_000, 'the space’s key sealed for Ada once Bo agreed');
     expect(await given()).toEqual({ sealed: true, access: 'read', shown: true, tips: true });
-    void dirA;
-  }, 240_000);
+    // And her device takes it from his, connected as they are: the space, its key, the file.
+    await until(async () => { const o = await onAdas(); return o.ref && o.sealed && o.file; }, 90_000, 'the space on Ada’s device once Bo agreed').catch(() => undefined);
+    expect({ ...(await onAdas()), withheldOnAdas: [...(await adas.identity.withheldReaders()).keys()] }).toEqual({ ref: true, sealed: true, file: true, withheldOnAdas: [] });
+    await until(() => readFileSync(join(dirA, 'plan.md'), 'utf8').includes('Dee brings candles'), 60_000, 'Bo’s latest change in Ada’s folder');
+  }, 400_000);
 });

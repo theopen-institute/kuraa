@@ -73,5 +73,7 @@ No change of protocol: the records are as they were, and every device judges the
 - With *Owner can read everything* on, a space made after a beginning names whoever the beginning made owner.
 - Run on a real host too (`peers-sealed-readers.test.ts`: a sealed workspace, the beginning made by hand on its
   owner's device and handed to a reader's device that was away; no key sealed, no access, no ref shown, no tip said,
-  until its person's **Yes**). Not run: the two devices connected as it happens, and a reader's lockbox ending it
+  until its person's **Yes**), and with the two devices connected under the beginning: the owner's is sent no ref,
+  no key and no file until then, and all three after. That run showed a device noting its own person, named by the
+  beginning, and so never taking the space: a device notes no one of its own. Not run: a reader's lockbox ending it
   between hosts (on the keyring alone).

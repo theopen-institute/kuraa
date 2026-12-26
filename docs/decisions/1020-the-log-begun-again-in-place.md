@@ -6,7 +6,7 @@ changes: [0136, 0702, 0753, 0915, 0941, 1013]
 # 1020 · The log begun again in place: tidied by the owner's device, and no one's share of it counted
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1021](1021-the-writer-is-the-device-its-owner-says.md).
+> Changed by [1021](1021-the-writer-is-the-device-its-owner-says.md) and [1039](1039-the-policy-of-protocol-34-reviewed.md).
 <!-- /made -->
 
 **Status: decided by the owner (24 December), from the seventh audit's finding on the shares. Built: the log begun again from where it stands (by the writer by itself once it has grown, and by the owner by hand), no one's share counted. The rewind to an earlier point was built and then removed the same day, at the owner's word (*The rewind removed*, below): what this record says of `rewound`, of points to go back to and of the Go back dialog is no longer so. Tried between devices in tests, the button in a browser test; nothing on real devices.**

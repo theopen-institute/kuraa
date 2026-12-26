@@ -111,6 +111,9 @@ class DeviceSwarm {
     const asking = new Asking(conn, key, holders, () => conn.destroy(), () => holders()[0]);
     const held: Held = { conn, asking };
     this.conns.set(key, held);
+    // One connection for every workspace the two devices share: each workspace's link listens for its end, so more
+    // than Node's ten listeners is no leak here (a Mac of 8 workspaces warned of one at each connection).
+    (conn as unknown as { setMaxListeners?(n: number): void }).setMaxListeners?.(0);
     // The device found on another topic once connected (Hyperswarm makes no second connection for it): the workspaces
     // of that topic ask then, as they would have had it been found on theirs first.
     const onTopic = (t: Buffer) => {

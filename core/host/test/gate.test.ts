@@ -820,6 +820,30 @@ describe('the gate, step 4', () => {
     }
   });
 
+  it('moves no one’s own files with a document whose move is refused: they stay beside it (1039, the gate’s 4)', async () => {
+    const r = repo();
+    const ctx: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
+    const own = `notes.md.annotations/@${ada.id}.jsonld`;
+    const moved = `field.md.annotations/@${ada.id}.jsonld`;
+    mkdirSync(join(r.dir, 'notes.md.annotations'));
+    const adas = await commit(r, own, '{"said":"Ada’s"}\n', ada.key);
+    // Bo, who may not change the document, moves it, and Ada's notes beside it with it.
+    renameSync(join(r.dir, 'notes.md'), join(r.dir, 'field.md'));
+    renameSync(join(r.dir, 'notes.md.annotations'), join(r.dir, 'field.md.annotations'));
+    const bos = await commitSigned(r.git, ['notes.md', 'field.md', own, moved], 'Rename notes.md to field.md', bo.key);
+    const out = await gate(r.git, adas, bos, ctx);
+    // The document stays (a copy under the new name, which he may make, comes beside it), and her notes stay with it.
+    expect(out.refused.map((x) => x.path).sort()).toEqual([moved, 'notes.md', own].sort());
+    // By Ada, who may, the same move is taken whole.
+    run(r.dir, 'checkout', '-q', '-f', '-b', 'side', adas);
+    renameSync(join(r.dir, 'notes.md'), join(r.dir, 'field.md'));
+    renameSync(join(r.dir, 'notes.md.annotations'), join(r.dir, 'field.md.annotations'));
+    const hers = await commitSigned(r.git, ['notes.md', 'field.md', own, moved], 'Rename notes.md to field.md', ada.key);
+    expect((await gate(r.git, adas, hers, ctx)).refused).toEqual([]);
+    // And by Bo where he may change the document: Ada's notes go with it, as ever (0082).
+    expect((await gate(r.git, adas, bos, policy())).refused).toEqual([]);
+  });
+
   it('judges a merge that differs from a side on someone’s own file, where there are no rules: kept as its owner made it (0975, PA-3)', async () => {
     const r = repo();
     const own = `notes.md.annotations/@${bo.id}.jsonld`;
@@ -916,6 +940,12 @@ describe('the gate, step 4', () => {
     for (const lines of [[`Kuraa-Policy: ${heads.join(' ')}`, `Kuraa-Workspace: ${WS}`], [`Kuraa-Policy: ${heads.join(' ')}`], []]) {
       expect(await refused(await bos(lines)), lines.join(', ')).toEqual([]);
     }
+    // Saying this workspace, and naming an operation this device waited for and gave up on (known, not held): his
+    // still, whoever brings it, a server too (1039, the gate's 3).
+    const gaveUp = await bos([`Kuraa-Policy: ${heads.join(' ')} ${theirOps[0]}`, `Kuraa-Workspace: ${WS}`]);
+    expect(await refused(gaveUp)).toEqual([]);
+    expect((await gate(r.git, r.base, gaveUp, { ...ctx, from: null })).refused).toEqual([]);
+    expect((await gate(r.git, r.base, gaveUp, { ...ctx, from: bo.id })).refused).toEqual([]);
     // A history judged whole (a first one, its sender's to answer for, 0970): from before, naming operations no device
     // holds (those before a fresh start, 0712) is his, as before; saying another workspace is not.
     expect(await refused(before, null)).toEqual([]);

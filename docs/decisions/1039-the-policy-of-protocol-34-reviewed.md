@@ -161,9 +161,18 @@ From the second reviewer's reading; each to be shown by a test first.
 3. **A signed commit naming an operation this device gave up waiting for is judged as whoever brought it**: refused
    from a server, taken from its maker's own device, while the log says "judged by the policy held here".
    *Direction:* a signed trailer naming this workspace is enough to count the commit as its signer's.
+   *Shown, and built so.* Run: a commit signed by who alone may change the file, saying this workspace and naming an
+   operation known and not held, was refused as its bringer's from another person's device (and from a server). Now a
+   commit that says this workspace, and no other, is its signer's whatever policy it names (`madeHere`): the name is
+   under their signature. One made before commits said their workspace is told by the operations it names, as before.
 4. **Others' own files are moved by someone who may not move the document**: the document's change is refused, the
    move of everyone's files beside it taken, and they end beside no document, where they are no one's own.
    *Direction:* a move counts only where its maker may change the document at both names.
+   *Shown, and built so.* Run: a member moved a document only its owner may change, and the owner's notes beside it;
+   the document stayed and the notes went. Now the files moved with a document count as moved only where the commit's
+   maker may change the document at both names (`ownMoves` says which document each went with); else each is judged
+   as any change to someone's own file, and stays. Where they may make the new name and not take away the old, a copy
+   of the document comes under the new name, with no one's notes.
 5. **Writing in a space does not ask whether its maker reads it** (`mayWrite` asks `mayRead` for own files alone).
    Small: transport stops it in practice.
 6. **Commits are judged by the policy as it stands when they come**, this device's own unmerged work too. It settles
@@ -197,7 +206,7 @@ None built.
    protocol.
 2. Finding 3: a device's own removal acted on once placed, or policy records asked for while out.
 3. Finding 2: the narrower rule in the tail. A change of what the same records make: every device together.
-4. *What the gate loses* 1 to 4, each from a failing test. 1 and 2 *built*; 3 and 4 not traced.
+4. *What the gate loses* 1 to 4, each from a failing test. All four *built*.
 5. The smaller ones, as the owner chooses.
 
 ## Not decided

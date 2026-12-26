@@ -298,7 +298,10 @@ function madeHere(message: string, ctx: GateContext): boolean {
   if (!ctx.workspace) return true;
   const names = trailers(message, WORKSPACE_TRAILER).flatMap((n) => n.split(/\s+/)).filter((n) => n);
   if (!names.every((n) => n === ctx.workspace || (ctx.whole && !!ctx.forkedFrom && n === ctx.forkedFrom))) return false;
-  if (ctx.whole) return true;
+  // Its signer's own word that it was made here (1039, the gate's 3): enough, whatever policy it names. An operation
+  // waited for an hour and given up on would else make it the bringing device's: refused from a server, taken from
+  // its maker's own device.
+  if (ctx.whole || names.includes(ctx.workspace)) return true;
   const held = ctx.held ?? ctx.known;
   return trailers(message, POLICY_TRAILER).flatMap((n) => n.split(/\s+/)).filter(isHexKey).every((h) => held.has(h));
 }
@@ -556,7 +559,10 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       : (await git.changes(parents[0] ?? null, c)).map((x) => x.path);
     const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
     // Someone's own files moved unchanged with their document (0082): anyone may.
-    const moved = parents.length >= 2 ? new Set<string>() : await ownMoves(git, c);
+    // Only with a document its maker may move, at both names (1039, the gate's 4): else the document stays and the
+    // files would end beside none, no one's own.
+    const moves = parents.length >= 2 ? new Map<string, [string, string]>() : await ownMoves(git, c);
+    const moved = new Set([...moves].flatMap(([path, docs]) => (docs.every((d) => !unsafe.has(d) && mayChangeCounted(ctx.policy, by, d, ctx.space ?? null)) ? [path] : [])));
     // Changes it puts back that a merge kept out by what was there then (1039): no one's change, whoever made it.
     const back = await putBack(c, parents, message, changed);
     if (back.heads.length) {
@@ -660,9 +666,10 @@ async function besideDocument(git: Repository, commit: string, parent: string | 
  * and the document the new one is beside was put there, in the same commit. A
  * document renamed carries the files kept beside it this way, everyone's:
  * moving them changes nothing of theirs. A move of them anywhere else is not one.
+ * Each path with the two names of the document it moved with.
  */
-async function ownMoves(git: Repository, commit: string): Promise<Set<string>> {
-  const out = new Set<string>();
+async function ownMoves(git: Repository, commit: string): Promise<Map<string, [string, string]>> {
+  const out = new Map<string, [string, string]>();
   const parent = (await git.commit(commit))?.parents[0] ?? null;
   const changed = await git.changes(parent, commit).catch(() => []);
   const deleted = new Set<string>();
@@ -681,17 +688,24 @@ async function ownMoves(git: Repository, commit: string): Promise<Set<string>> {
     else if (kind === 'A') added.push({ path, key: `${name}\0${c.new!.oid}` });
   }
   // Whether `from` and `to` are beside documents moved in this commit, by the same ending (`.annotations`).
-  const withDocument = (from: string, to: string) => documentsBeside(from).some((d1) => {
-    const ending = from.slice(d1.length, from.lastIndexOf('/'));
-    const d2 = to.slice(0, to.lastIndexOf('/') - ending.length);
-    return deleted.has(d1) && addedAll.has(d2) && to.slice(d2.length, to.lastIndexOf('/')) === ending;
-  });
+  // The documents `from` and `to` are beside, moved in this commit, by the same ending (`.annotations`); or none.
+  const withDocument = (from: string, to: string): [string, string] | null => {
+    for (const d1 of documentsBeside(from)) {
+      const ending = from.slice(d1.length, from.lastIndexOf('/'));
+      const d2 = to.slice(0, to.lastIndexOf('/') - ending.length);
+      if (deleted.has(d1) && addedAll.has(d2) && to.slice(d2.length, to.lastIndexOf('/')) === ending) return [d1, d2];
+    }
+    return null;
+  };
   for (const a of added) {
-    const from = gone.get(a.key);
-    const i = from?.findIndex((f) => withDocument(f, a.path)) ?? -1;
-    if (i < 0) continue;
-    out.add(a.path);
-    out.add(from!.splice(i, 1)[0]!);
+    const from = gone.get(a.key) ?? [];
+    for (let i = 0; i < from.length; i++) {
+      const docs = withDocument(from[i]!, a.path);
+      if (!docs) continue;
+      out.set(a.path, docs);
+      out.set(from.splice(i, 1)[0]!, docs);
+      break;
+    }
   }
   return out;
 }

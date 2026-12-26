@@ -33,9 +33,8 @@ import { Gossip } from './gossip.js';
 import type { MemberRecord } from './records.js';
 import { Hellos } from './hellos.js';
 import type { Via } from './connections.js';
-import Protomux from 'protomux';
 import { takeDeviceKey } from '../storedKeys.js';
-import { BEFORE_LET_IN, CONTROL, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, linkTag, type ControlMessage } from './link.js';
+import { BEFORE_LET_IN, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, linkTag, type ControlMessage } from './link.js';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
@@ -73,8 +72,6 @@ export const STILL_ARRIVING = 'This copy of the workspace is still arriving. Try
 /** On a server, whose port anyone reaches (0112): a stranger's time to be let in, and how many may wait at once. */
 const SERVER_HELLO_MS = 15_000;
 const MAX_UNACCEPTED = 64;
-/** How long a connection of this node's own is kept where the other end had none of what was asked for on it (ownLetGo). */
-const UNASKED_MS = 3000;
 
 /** How long closing waits for one of its steps (1035): well over what each takes where it ends at all. */
 const CLOSE_STEP_MS = 40_000;
@@ -249,7 +246,8 @@ export class PeerNode {
       isServerDevice: (device) => this.isServerDevice(device),
       isOut: (key) => this.isOut(key),
       refuse: (key) => this.membership.refuse(key),
-      linkUp: (conn, key, letGo, before) => this.linkUp(conn, key, letGo, false, before),
+      linkUp: (conn, key, letGo, tag, before) => this.linkUp(conn, key, letGo, tag, before),
+      tags: (key) => this.tags(key),
       helloFor: (link) => this.helloFor(link),
       membersChanged: () => this.membersChanged(),
       signingKeyNow: () => this.signingKeyNow(),
@@ -1024,41 +1022,26 @@ export class PeerNode {
   }
 
   /**
-   * A link on a connection, to the device whose it is (`key`), on channels named for this workspace (1037, linkTag).
-   * `letGo`: how a connection shared with other workspaces is let go of (the device's swarm, deviceSwarm.ts); none, the
-   * connection is this link's and closed with it. A fork's device asks first as its own workspace's, and, where the
-   * other end has none of that (its channel closed before any hello), as a device of the workspace it came from asks
-   * that one's (`ofOrigin`): which of the two a device holds is not told by its key. A Kuraa of before 1037 opens the
-   * channel by its name alone: answered so (`before`), for the two to hear in their hellos why they do not sync.
+   * This workspace's tags on a connection with a device (1037; link.ts, linkTag; asking.ts): its own, which it answers
+   * to, and, a fork's, that of the workspace it came from, asked for where the other end has none of the fork: which
+   * of the two a device holds is not told by its key.
    */
-  private readonly sameConnection = new WeakSet<PeerLink>();
-
-  /**
-   * A connection of this node's own (TCP, the local network, a tunnel) let go of by its link: closed, at once where the
-   * other end was heard on it, else in a while unless a link is on it by then (the other end asked for what it has).
-   */
-  private ownLetGo(conn: SwarmConnection, key: string, heard: boolean): void {
-    if (heard) return void conn.destroy();
-    const t = setTimeout(() => {
-      const link = this.links.get(key);
-      if (!link || link.closed || link.conn !== conn) conn.destroy();
-    }, UNASKED_MS);
-    t.unref?.();
+  tags(key: string): string[] {
+    const origin = this.ws.forkedFrom?.split('@')[0];
+    return [linkTag(this.ws.id, this.myKey, key), ...(origin ? [linkTag(origin, this.myKey, key)] : [])];
   }
 
-  private linkUp(conn: SwarmConnection, key: string, letGo: (heard: boolean) => void = (heard) => this.ownLetGo(conn, key, heard), ofOrigin = false, before = false): void {
-    const origin = this.ws.forkedFrom?.split('@')[0];
-    const tag = before ? '' : linkTag(ofOrigin && origin ? origin : this.ws.id, this.myKey, key);
-    const mux = Protomux.from(conn);
-    // On a connection of this node's own the name of before is answered here; on the device's swarm's, once for the
-    // connection, there (deviceSwarm.ts): several workspaces' links are on it, and one would take the other's answer away.
-    const own = this.transport.connections.isOwn(conn);
-    if (!before && own) mux.pair({ protocol: CONTROL }, () => (this.closing ? undefined : this.linkUp(conn, key, letGo, false, true)));
+  /**
+   * A link on a connection, to the device whose it is (`key`), on the channels of `tag`, as the two ends agreed on it
+   * (asking.ts): this workspace's, or that of the workspace it was forked from. `letGo`: called once the link is gone;
+   * the connection is closed by whoever shares it out, once no workspace holds it (the device's swarm, deviceSwarm.ts;
+   * one of this node's own, connections.ts). A Kuraa of before 1037 opens the channel by its name alone: answered so
+   * (`before`), for the two to hear in their hellos why they do not sync.
+   */
+  private linkUp(conn: SwarmConnection, key: string, letGo: () => void, tag: string, before = false): void {
     // A new connection to a device replaces its link: what was going on the old one is cut (0901), said where it was.
     const old = this.links.get(key);
     if (old && !old.closed && old.accepted && old.openStreams > 0) this.o.log(`peers: ${old.remote ?? `${key.slice(0, 8)}…`} connected again; ${old.openStreams} stream${old.openStreams === 1 ? '' : 's'} on the connection before cut`);
-    // On this same connection (asked again as its origin's, or as a Kuraa of before): the connection goes on.
-    if (old?.conn === conn) this.sameConnection.add(old);
     old?.close();
     // So many not let in yet at once (0112): past that, the one waiting longest makes way, as a device that is in is let in
     // at its hello, a moment after connecting.
@@ -1099,21 +1082,14 @@ export class PeerNode {
       beforeLetIn: () => (this.o.joining ? JOINING_BEFORE_LET_IN : BEFORE_LET_IN),
       log: (m) => this.o.log(m),
       budget: this.budget,
-      tag,
+      tag: before ? '' : tag,
       release: () => {
-        if (this.sameConnection.has(link)) return;
         // The device is out of this workspace, and this workspace's pack logs were carried on the connection
         // (sealedPacks.ts): closed, as Corestore is taken off a connection only as it closes, so it is carried them no
         // longer. The other workspaces the two share connect again. Not for a link that closed otherwise (the other
         // end's node closing to go on as another, a link made again): its connection goes on as before.
         if (!this.closing && this.isOut(key) && this.history.sealedPacks.carriesOn(conn)) return void conn.destroy();
-        if (!before && own) mux.unpair({ protocol: CONTROL });
-        const gone = (conn as unknown as { destroyed?: boolean; destroying?: boolean });
-        // Heard on it (or done with it, or with everything): let go of for good. Never heard: the other end has none of
-        // what was asked for, and may ask for what it has in a moment (letGo keeps the connection a while for it).
-        const heard = !!link.hello || link.refused || this.closing;
-        if (heard || before || ofOrigin || !origin || gone.destroyed || gone.destroying) return letGo(heard);
-        queueMicrotask(() => (this.closing || this.links.has(key) || gone.destroyed ? letGo(false) : this.linkUp(conn, key, letGo, true)));
+        letGo();
       },
     });
     this.links.set(key, link);

@@ -20,16 +20,19 @@ describe('a device’s swarm', () => {
     await testnet.destroy();
   });
 
+  const tagOf = (name: string) => crypto.hash(Buffer.from(name)).toString('hex').slice(0, 32);
+
   /** A workspace's place on a device's swarm: it asks for `name` on each connection it is given, and says which it was given. */
   const seat = async (keyPair: ReturnType<typeof crypto.keyPair>, name: string) => {
     const given: SwarmConnection[] = [];
     const opened: SwarmConnection[] = [];
     const holder: SeatHolder = {
       refuses: () => false,
-      names: () => [name],
-      connected: (conn, letGo) => {
+      // Its tag on a connection: the same at both ends, as a workspace's is.
+      tags: () => [tagOf(name)],
+      connected: (conn, tag, letGo) => {
         given.push(conn);
-        const ch = Protomux.from(conn).createChannel({ protocol: name, onopen: () => opened.push(conn), onclose: () => letGo(opened.includes(conn)) });
+        const ch = Protomux.from(conn).createChannel({ protocol: `test/${tag}`, onopen: () => opened.push(conn), onclose: () => letGo() });
         ch?.open();
       },
       relayThrough: () => null,

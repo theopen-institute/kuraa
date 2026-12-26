@@ -88,14 +88,20 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    - **c. One swarm for a device's key** (`peers/deviceSwarm.ts`), each workspace a set of channels on the connection
      two devices share, not a connection for each workspace. *Built*: a link's channels are named with the
      workspace's tag, from its id and both devices' keys, the same at both ends; a workspace's node has a seat on the
-     swarm, which dials a device for as long as any workspace asks, turns one away before its hello only where every
-     workspace here would, gives a connection to the workspace that dialled the device or found it on its topic, and
-     to any other when the other end asks for it by name, and closes a connection once no workspace holds it. A link
-     lets go of a connection it shares instead of closing it. Among several workspaces a device opens no channel for
-     a workspace it was not asked for or did not look the device up in, so a device connecting learns of no
-     workspace but those it names. TCP and the local network still make a connection for each workspace (the
-     listener gives one to the workspace whose channel it opens), and tunnels tell the workspaces under one key
-     apart by a code from the workspace's secret. The exchange of whose a connection is (0677, `whose.ts`) is
+     swarm, which dials a device for as long as any workspace asks and turns one away before its hello only where every
+     workspace here would. A connection has a channel of its own, no workspace's (`peers/asking.ts`, `kuraa/ask/1`):
+     as it opens each end names the workspaces it wants a link for there, by their tags, and is answered yes or no
+     for each; a link is made at both ends on a yes. A workspace asks where it looks for the device (it dialled it,
+     or found it on its topic) and answers when asked; one opened later asks then, and is the answer to what the
+     other end asked before. A fork's device asks as its own workspace, then as the one it came from, in one ask.
+     So nothing is read from silence: the waits (three seconds for the other end to ask, three for a connection no
+     one held), "no hello" read as "has not this workspace", the fork's second try, and the rule of its own for a
+     device with one workspace are deleted. A connection is closed once no workspace holds it, nothing asked waits
+     for its answer and the other end has said what it wants; an end that says nothing is given ten seconds. A link
+     lets go of a connection it shares instead of closing it. A device is told of no workspace it did not name by
+     its tag, which takes the workspace's id and both keys to make. TCP, the local network and tunnels ask the same
+     way on the connections they make, still one for each workspace (the listener gives one to the workspace asked
+     for), and tunnels tell the workspaces under one key apart by a code from the workspace's secret. The exchange of whose a connection is (0677, `whose.ts`) is
      deleted. **Protocol 35**: a Kuraa of before names its channels without the tag and is answered on the old
      name, so both hear in their hellos why they do not sync. Sealed workspaces' pack logs go over a shared connection too, each store answering
      for its own logs (Corestore answers for one store on a connection: where several are on one, a log asked for is
@@ -103,7 +109,8 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      the connection is closed with that workspace's link, as Corestore is taken off one only as it closes; the other
      workspaces the two share connect again. The swarm is let go of with the
      app and taken up again by the state last asked for, one turn at a time, not by the order the calls came in. A
-     Kuraa of before is answered once for a connection, by the first workspace here. Not done: the links between two
+     Kuraa of before, which asks nothing and opens the old name, is answered once for a connection, by the first
+     workspace here. Not done: the links between two
      computers' other workspaces over one link (`also`, tunnels.ts) are still there beside it.
    - **d. What goes with them**: Reconnect… (1025), the secret before (0916), a workspace's secret taken from your list
      (1029, 1030), "your settings have lost a device", and the settings' second copy of each workspace's secret.
@@ -151,10 +158,8 @@ workspace's tag. Every device and server updates together; the files and their h
     of its own. One file for a way in under way (what was handed, which steps are done), and one function that goes on
     from it at each start and as the network or the other device returns, for words, a server's sign-in, a link, a
     copy and recovery.
-  - **One channel for the connection itself**, the two devices' and no workspace's, on which each end names the
-    workspaces it asks for and is answered yes or no, and on which "your key was removed" is said. It takes the place
-    of the waits (three seconds for the other end to ask), of reading "no hello" as "has not this workspace", and of
-    the fork's second try as its origin's; and one rule whatever number of workspaces are on the swarm.
+  - **One channel for the connection itself**: *built*, in 3c, but for one part: "your key was removed" is still
+    said by the workspace's link as it turns the device away, not on the connection's channel.
   - **The device's key referred to, not copied** into each workspace's `device.json`; and the sharing kept by the hub
     and handed down, not in lists of the process.
   - **The order**: the carry for folders of before and the deletions of 3d before anything more is added, as every

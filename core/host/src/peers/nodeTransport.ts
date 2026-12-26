@@ -21,7 +21,7 @@ import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
 import { Connections } from './connections.js';
-import { CONTROL, linkTag, type ControlMessage, type PeerLink } from './link.js';
+import type { ControlMessage, PeerLink } from './link.js';
 import { hereLines, triesLines, watchTry, type Try } from './pair-diagnosis.js';
 import type { NodeOptions } from './nodeTypes.js';
 
@@ -50,7 +50,9 @@ export interface TransportContext {
   /** Whether to turn a device away before it says anything (node.ts, refuse). */
   refuse(device: string): boolean;
   /** A link on a connection, to the device whose it is (node.ts, linkUp). */
-  linkUp(conn: SwarmConnection, key: string, letGo?: (heard: boolean) => void, before?: boolean): void;
+  linkUp(conn: SwarmConnection, key: string, letGo: () => void, tag: string, before?: boolean): void;
+  /** This workspace's tags on a connection with a device (asking.ts, Asker.tags): its own, then that of the workspace it was forked from. */
+  tags(key: string): string[];
   /** A hello for a device (node.ts, helloFor). */
   helloFor(link: PeerLink): Promise<ControlMessage>;
   /** The members changed (node.ts, membersChanged). */
@@ -169,7 +171,7 @@ export class NodeTransport {
     this.connections = new Connections({
       myKey: () => ctx.myKey(),
       key: () => ctx.key(),
-      workspace: () => ctx.ws().id,
+      tags: (key) => ctx.tags(key),
       closing: () => ctx.closing(),
       links: () => ctx.links(),
       identity: ctx.identity,
@@ -179,7 +181,7 @@ export class NodeTransport {
       isOut: (key) => ctx.isOut(key),
       direct: (key) => this.o.direct?.(key),
       mayDialThisComputer: (key, address) => !!this.o.dialThisComputer || !!this.o.ownHints?.includes(`${key}@${address}`),
-      connected: (conn, before) => this.connected(conn, before),
+      linkUp: (conn, key, letGo, tag, before) => ctx.linkUp(conn, key, letGo, tag, before),
       report: () => this.o.report,
       log: (m) => ctx.log(m),
     });
@@ -267,9 +269,8 @@ export class NodeTransport {
       holder: {
         // A device connected on the local network or over TCP is not connected to again through the DHT.
         refuses: (key) => key === mine || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false,
-        names: (key) => [`${CONTROL}/${linkTag(this.ctx.ws().id, mine, key)}`],
-        connected: (conn, letGo, before) => this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), letGo, before),
-        nameBefore: CONTROL,
+        tags: (key) => this.ctx.tags(key),
+        connected: (conn, tag, letGo, before) => this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), letGo, tag, before),
         relayThrough: (force) => this.net.relayFor(force),
         // A server connects to every member of a workspace, and strangers can connect to it (0112): more than the 64 a
         // device's swarm keeps, so connections no one lets in yet do not stop it reaching members.
@@ -465,11 +466,6 @@ export class NodeTransport {
   /** A link to the device, not closed. */
   live(key: string): boolean {
     return this.connections.live(key);
-  }
-
-  /** A connection of this layer's own made (TCP, the local network, a tunnel), under the device's own key: a link, for this workspace, on it. */
-  private connected(conn: SwarmConnection, before = false): void {
-    this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), undefined, before);
   }
 
   /** What is remembered of these devices (removed ones: nodeMembership.ts, refresh) let go of. */

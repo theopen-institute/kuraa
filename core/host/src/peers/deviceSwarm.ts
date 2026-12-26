@@ -6,37 +6,22 @@
 // go of with the app, when a connection no workspace holds is closed, and when the swarm itself is.
 import Hyperswarm, { type Discovery, type PeerInfo, type SwarmConnection } from 'hyperswarm';
 import type HyperDHT from 'hyperdht';
-import Protomux from 'protomux';
 import type { SecretPair } from '../base/keys.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { QUIET_MS } from './connections.js';
+import { Asking, type Asker } from './asking.js';
 
-/** How long a connection that no workspace holds is kept, where several are on the swarm: for the other end to ask for one. */
-export const UNHELD_MS = 3000;
-
-/** What a seat's holder (a workspace's node: nodeTransport.ts) answers and is told. */
-export interface SeatHolder {
-  /** Whether it wants no connection through the DHT with a device: turned away, or linked another way already. */
-  refuses(key: string): boolean;
-  /** The names of the channels a device opens to ask for this workspace on a connection (link.ts, linkTag). */
-  names(key: string): string[];
-  /**
-   * A connection for this workspace: a link is made on it; `letGo`, called once that link (and any made after it on the
-   * same connection) is gone. `before`: asked for by the name of before 1037, with no workspace's tag (link.ts).
-   */
-  connected(conn: SwarmConnection, letGo: (heard: boolean) => void, before?: boolean): void;
-  /** The name a Kuraa of before 1037 asks by, where this workspace answers it (to say why the two do not sync). */
-  nameBefore?: string;
+/** What a seat's holder (a workspace's node: nodeTransport.ts) answers and is told: what a connection asks it (asking.ts), and what the swarm does. */
+export interface SeatHolder extends Asker {
   /** A relay to go through (network.ts, relayFor). */
   relayThrough(force: boolean | undefined): Buffer | null;
   /** More devices than Hyperswarm's own most (a server's, 0112). */
   maxPeers?: number;
   /** A try to reach a device through the DHT, for a join's report (pair-diagnosis.ts). */
   tried?(publicKey: Buffer, opts: unknown, socket: unknown): void;
-  closing(): boolean;
 }
 
-interface Held { conn: SwarmConnection; holds: Set<SwarmSeat>; unheld: NodeJS.Timeout | null }
+interface Held { conn: SwarmConnection; asking: Asking }
 
 /** The swarms of this process: by DHT (its bootstrap nodes) and device key. */
 const swarms = new Map<string, Promise<DeviceSwarm>>();
@@ -83,66 +68,29 @@ class DeviceSwarm {
     this.swarm.on('connection', (conn, info) => this.connected(conn, info));
   }
 
-  /** A connection through the DHT: gone quiet counts as gone; given to the workspaces it is for. */
+  /**
+   * A connection through the DHT: gone quiet counts as gone. What it is for is asked on it (asking.ts): each workspace
+   * here that dials the device, or found it on its topic, asks for a link; any other answers when asked; and it is
+   * closed once no workspace holds it and nothing asked waits for an answer.
+   */
   private connected(conn: SwarmConnection, info: PeerInfo): void {
     const key = conn.remotePublicKey.toString('hex');
     (conn as unknown as { setTimeout?(ms: number): void }).setTimeout?.(QUIET_MS);
     conn.on('error', () => undefined);
-    const held: Held = { conn, holds: new Set(), unheld: null };
+    const holders = () => [...this.seats].map((s) => s.holder);
+    const asking = new Asking(conn, key, holders, () => conn.destroy(), () => holders()[0]);
+    const held: Held = { conn, asking };
     this.conns.set(key, held);
     conn.on('close', () => {
-      if (held.unheld) clearTimeout(held.unheld);
       if (this.conns.get(key) === held) this.conns.delete(key);
     });
     const found = new Set((info?.topics ?? []).map((t) => t.toString('hex')));
-    // A Kuraa of before names no workspace: answered once for the connection, by the first workspace here that would.
-    const first = [...this.seats].find((x) => x.holder.nameBefore);
-    if (first) Protomux.from(conn).pair({ protocol: first.holder.nameBefore! }, () => this.give([...this.seats].find((x) => x.holder.nameBefore) ?? first, key, true));
-    for (const seat of [...this.seats]) {
-      this.answer(seat, held, key);
-      // Alone on the swarm, every connection is its workspace's, as it ever was. Among several: the workspace that dials
-      // the device or found it on its topic asks; the others answer when asked (answer), so a device is told of no
-      // workspace it did not ask for or was not looked for in.
-      if (this.seats.size === 1 || seat.dials(key) || seat.on(found)) this.give(seat, key);
-    }
-    this.unheldSoon(held);
+    asking.start([...this.seats].filter((s) => s.dials(key) || s.on(found)).map((s) => s.holder));
   }
 
-  /** The names a seat answers on, on a connection: the other end asking for its workspace gives it the connection. */
-  answer(seat: SwarmSeat, held: Held, key: string): void {
-    const mux = Protomux.from(held.conn);
-    for (const name of seat.holder.names(key)) mux.pair({ protocol: name }, () => this.give(seat, key));
-  }
-
-  /** Give a seat the connection to a device, if there is one and it does not hold it. */
-  give(seat: SwarmSeat, key: string, before = false): void {
-    const held = this.conns.get(key);
-    if (!held || held.holds.has(seat) || !this.seats.has(seat) || seat.holder.closing() || seat.holder.refuses(key)) return;
-    if ((held.conn as unknown as { destroyed?: boolean; destroying?: boolean }).destroyed || (held.conn as unknown as { destroying?: boolean }).destroying) return;
-    held.holds.add(seat);
-    if (held.unheld) clearTimeout(held.unheld);
-    held.unheld = null;
-    let let_ = false;
-    seat.holder.connected(held.conn, (heard) => {
-      if (let_) return;
-      let_ = true;
-      held.holds.delete(seat);
-      this.unheldSoon(held, heard);
-    }, before);
-  }
-
-  /**
-   * A connection no workspace holds: closed, at once where one workspace is on the swarm and it heard the other end on it
-   * (as its link closing did); else in a while, for the other end to ask for a workspace it has.
-   */
-  private unheldSoon(held: Held, heard = false): void {
-    if (held.holds.size || held.unheld) return;
-    if (heard && this.seats.size <= 1) return void held.conn.destroy();
-    held.unheld = setTimeout(() => {
-      held.unheld = null;
-      if (!held.holds.size) held.conn.destroy();
-    }, UNHELD_MS);
-    held.unheld.unref?.();
+  /** A seat asks for the device on the connection there is, if there is one. */
+  ask(seat: SwarmSeat, key: string): void {
+    if (this.seats.has(seat)) this.conns.get(key)?.asking.ask(seat.holder);
   }
 
   dial(key: string): void {
@@ -208,19 +156,10 @@ class DeviceSwarm {
   async leave(seat: SwarmSeat, quitting: boolean): Promise<void> {
     this.seats.delete(seat);
     this.away.delete(seat);
-    for (const [key, held] of this.conns) {
-      held.holds.delete(seat);
-      // The names it answered on, on each connection: no longer, unless another workspace here answers on them too (a
-      // node that joined and the one that goes on as the member, for a moment both on the swarm).
-      const mux = Protomux.from(held.conn);
-      for (const name of seat.holder.names(key)) mux.unpair({ protocol: name });
-      for (const other of this.seats) this.answer(other, held, key);
-      if (this.seats.size) this.unheldSoon(held);
-    }
+    for (const held of this.conns.values()) held.asking.gone(seat.holder);
     // The seats left may all be away (the one that went was not), or the reverse.
     if (this.seats.size) return void this.settle().catch(() => undefined);
     if (swarms.get(this.id) === this.made) swarms.delete(this.id);
-    for (const held of this.conns.values()) if (held.unheld) clearTimeout(held.unheld);
     const swarm = this.swarm;
     if (quitting) return void (await swarm.destroy({ force: true }));
     // Its server closed beside its topics let go of, not after them (0996): a topic it announces waits for the server
@@ -301,12 +240,12 @@ export class SwarmSeat {
       this.dialled.add(key);
       this.shared.dial(key);
     }
-    this.shared.give(this, key);
+    this.shared.ask(this, key);
   }
 
-  /** Take the connection the swarm has to a device, if it has one this workspace does not hold (and would dial for, or is alone here). */
+  /** Ask on the connection the swarm has to a device, if it has one and this workspace dials the device (a link it had another way is gone). */
   offer(key: string): void {
-    if (!this.closed && (this.shared.seats.size === 1 || this.dialled.has(key))) this.shared.give(this, key);
+    if (!this.closed && this.dialled.has(key)) this.shared.ask(this, key);
   }
 
   leavePeer(publicKey: Buffer): void {
@@ -359,7 +298,7 @@ export async function takeSeat(o: { bootstrap?: unknown[]; dht: { port?: number;
   const most = Math.max(...[...shared.seats].map((s) => s.holder.maxPeers ?? 0));
   if (most) (shared.swarm as unknown as { maxPeers: number }).maxPeers = most;
   // The connections open already: this workspace answers on them too, and asks as it dials (joinPeer).
-  for (const [key, held] of shared.conns) shared.answer(seat, held, key);
+  for (const held of shared.conns.values()) held.asking.added(seat.holder);
   // A swarm let go of with the app is taken up for a workspace that has not let go.
   void shared.settle().catch(() => undefined);
   return seat;

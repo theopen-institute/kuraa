@@ -12,8 +12,8 @@ import type { SwarmConnection } from 'hyperswarm';
 import type { SecretPair } from '../base/keys.js';
 import type { Identity } from './identity.js';
 import type { Hints } from './hints.js';
-import Protomux from 'protomux';
-import { CONTROL, linkTag, type PeerLink } from './link.js';
+import type { PeerLink } from './link.js';
+import { Asking, type Asker } from './asking.js';
 import { dialTcp, parseAddress } from './tcp.js';
 import type { JoinReport } from './joinReport.js';
 
@@ -106,8 +106,8 @@ const fromLocalNetwork = (address: string): boolean => {
 export interface ConnectionsContext {
   myKey(): string;
   key(): SecretPair;
-  /** The workspace's id: what its channels on a connection are named from (link.ts, linkTag). */
-  workspace(): string;
+  /** This workspace's tags on a connection with a device (asking.ts, Asker.tags). */
+  tags(key: string): string[];
   closing(): boolean;
   links(): Map<string, PeerLink>;
   readonly identity: Identity;
@@ -124,8 +124,8 @@ export interface ConnectionsContext {
    * (NodeOptions.dialThisComputer), or where this computer named that address itself (NodeOptions.ownHints).
    */
   mayDialThisComputer(key: string, address: string): boolean;
-  /** A connection whose other end proved its key: a link (nodeTransport.ts, connected). */
-  connected(conn: SwarmConnection, before?: boolean): void;
+  /** A link for this workspace on a connection whose other end proved its key (node.ts, linkUp). */
+  linkUp(conn: SwarmConnection, key: string, letGo: () => void, tag: string, before?: boolean): void;
   /** Joining: where each try is said for the join's report (0996). */
   report?(): JoinReport | undefined;
   log(m: string): void;
@@ -272,22 +272,34 @@ export class Connections {
       const key = stream.remotePublicKey?.toString('hex');
       if (!ok || !key) return void stream.destroy();
       (stream as unknown as { rawStream?: { setTimeout?(ms: number): void } }).rawStream?.setTimeout?.(0);
-      const mux = Protomux.from(stream);
-      const all = [...(takers.get(mine) ?? [this])];
-      for (const c of all) mux.pair({ protocol: `${CONTROL}/${linkTag(c.ctx.workspace(), mine, key)}` }, () => c.accepted(stream, kind, key, settled));
-      // A Kuraa of before 1037 names no workspace: answered by the first, to hear in the hellos why the two do not sync.
-      mux.pair({ protocol: CONTROL }, () => all[0]!.accepted(stream, kind, key, settled, true));
+      // The workspaces under this key that take TCP connections now: each answers when the other end asks for it.
+      const askers = () => [...(takers.get(mine) ?? [this])].map((c) => c.asker(stream, kind, settled));
+      new Asking(stream as unknown as SwarmConnection, key, askers, () => stream.destroy(), () => askers()[0]).start([]);
     }, () => stream.destroy());
   }
 
-  /** A connection taken over TCP (tcpAccept) asks for this workspace: a link, as for one dialled (ownOpened). */
-  private accepted(stream: NoiseSecretStream, kind: 'lan' | 'tcp', key: string, settled: () => void, before = false): void {
-    const has = this.ctx.links().get(key);
-    if (this.ctx.closing() || (has && !has.closed && (has.conn as unknown) === stream) || this.ctx.refuse(key) || (this.live(key) && !this.replaces(key, stream, kind)) || this.ctx.direct(key) === false) return;
-    this.kinds.set(stream, kind);
-    // Counted, by the listener, until it is let in (0121): said so at its hello (hello).
-    this.settles.set(stream, settled);
-    this.ctx.connected(stream as unknown as SwarmConnection, before);
+  /** This workspace as a connection of its own asks it (asking.ts): it takes the link unless it has one that stays, and the listener is told once it is let in. */
+  private readonly askers = new WeakMap<object, Asker>();
+  private asker(stream: NoiseSecretStream, kind: Exclude<Via, 'internet'>, settled?: () => void): Asker {
+    let a = this.askers.get(stream);
+    if (!a) {
+      a = {
+        tags: (key) => this.ctx.tags(key),
+        refuses: (key) => {
+          const has = this.ctx.links().get(key);
+          return (!!has && !has.closed && (has.conn as unknown) === stream) || this.ctx.refuse(key) || (this.live(key) && !this.replaces(key, stream, kind)) || (kind !== 'tunnel' && this.ctx.direct(key) === false);
+        },
+        closing: () => this.ctx.closing(),
+        connected: (conn, tag, letGo, before) => {
+          this.kinds.set(stream, kind);
+          // Counted, by the listener, until it is let in (0121): said so at its hello (hello).
+          if (settled) this.settles.set(stream, settled);
+          this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), letGo, tag, before);
+        },
+      };
+      this.askers.set(stream, a);
+    }
+    return a;
   }
 
   /** Whether this workspace takes connections over TCP now (transport.ts): among those its key's connections may be for. */
@@ -324,11 +336,13 @@ export class Connections {
     void stream.opened.then((ok) => {
       done(ok, error || 'closed before the first exchange ended');
       const key = stream.remotePublicKey?.toString('hex');
-      if (!ok || !key || (expect && key !== expect) || this.ctx.closing() || this.ctx.refuse(key) || (this.live(key) && !this.replaces(key, stream, kind)) || (kind !== 'tunnel' && this.ctx.direct(key) === false)) return void stream.destroy();
+      if (!ok || !key || (expect && key !== expect) || this.ctx.closing()) return void stream.destroy();
       (stream as unknown as { rawStream?: { setTimeout?(ms: number): void } }).rawStream?.setTimeout?.(0);
-      this.kinds.set(stream, kind);
       if (also) this.alsoStreams.add(stream);
-      this.ctx.connected(stream as unknown as SwarmConnection);
+      // This workspace asks for the device on it, and answers where the other end asks (a tunnel is opened at both ends).
+      const a = this.asker(stream, kind);
+      if (a.refuses(key)) return void stream.destroy();
+      new Asking(stream as unknown as SwarmConnection, key, () => [a], () => stream.destroy(), () => a).start([a]);
     }, (e: Error) => {
       done(false, error || e.message);
       stream.destroy();

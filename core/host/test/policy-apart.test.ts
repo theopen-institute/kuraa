@@ -1,7 +1,7 @@
 // Things done apart, with the writer away, on real identities, invite links and checkpointing (1013; found by the
 // review of 24 December).
 import { afterEach, describe, expect, it } from 'vitest';
-import { another, clean, device, found, grant, letIn, meet, removeP, role, says, someone, type Dev, type P } from './policySim.js';
+import { another, clean, device, found, give, grant, letIn, meet, removeP, role, says, someone, type Dev, type P } from './policySim.js';
 import { decodeLink } from '../src/peers/invite.js';
 
 afterEach(clean);
@@ -35,6 +35,36 @@ describe('someone taken out while, apart, they let others in', () => {
     expect((await laptop.id.settled()).tail).toEqual([]);
     expect(await Promise.all(people.map((p) => role(laptop, p)))).toEqual(['member', 'member']);
     expect(await role(laptop, bo)).toBeNull();
+  });
+});
+
+describe('someone taken out who, apart, makes rules of their own (1039, finding 2)', () => {
+  it('what they made beside their removal comes after it, and counts for nothing: before the writer places it, and after', async () => {
+    const ada = someone('Ada'), bo = someone('Bo'), cy = someone('Cy');
+    const laptop = await found(ada);
+    const phone = await another(laptop, 'phone');
+    const bos = (await letIn(laptop, bo))!;
+    const cys = (await letIn(laptop, cy))!;
+    await grant(laptop, bo, 'admin');
+    for (const d of [bos, cys, phone]) await meet(laptop, d);
+    await laptop.cp.writeNow();
+    for (const d of [bos, cys, phone]) await meet(laptop, d);
+    // Ada's phone, not the writer, takes Bo out; Cy's device hears. Bo's, without it, says only Bo may change any file.
+    await removeP(phone, bo);
+    await meet(phone, cys);
+    await bos.id.adminOp({ t: 'perm', path: '', write: [bo.id] } as never, bos.key as never);
+    await give(bos, cys);
+    const may = async (d: Dev, p: P) => (await d.id.policy()).mayWrite(p.id, 'notes.md');
+    expect(await role(cys, bo)).toBeNull();
+    expect([await may(cys, cy), await may(cys, ada)]).toEqual([true, true]);
+    // The writer hears both and places them: the removal first.
+    await give(cys, laptop);
+    await laptop.cp.writeNow();
+    expect((await laptop.id.settled()).tail).toEqual([]);
+    expect(await role(laptop, bo)).toBeNull();
+    expect([await may(laptop, cy), await may(laptop, ada)]).toEqual([true, true]);
+    await give(laptop, cys);
+    expect([await may(cys, cy), await may(cys, ada)]).toEqual([true, true]);
   });
 });
 

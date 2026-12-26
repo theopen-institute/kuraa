@@ -68,8 +68,16 @@ const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * and the others' statements for it are not in the order.
  * `withTail` false: what is placed alone, as the chain is read (checkpoints.ts).
  * `followed`: a handover this device followed in the chain of before the log began again (below, at the ranks).
+ *
+ * One thing is taken away from what was made beside a removal (1039, finding 2): what whoever it takes out made
+ * themselves. An operation by someone a `revoke` takes out or a `grant` makes a member only, or signed by a key a
+ * `drop` cuts, goes after that removal where the removal's maker had not seen it (not a revocation's key: below). Everything anyone
+ * else made beside it keeps its place, and so does what a person made beside their own leaving, and their word that
+ * let someone in by a link (not a cut key's). Two removals of each
+ * other's makers are a ring: the one that would be refused as the log stands there (`pin`: read so far) is not waited
+ * for; of two that would both count (two keys of one person), the lesser key's goes first.
  */
-export function logOrder(records: readonly MemberRecord[], workspace: string, placed: readonly string[], withTail = true, followed?: string | null): Log {
+export function logOrder(records: readonly MemberRecord[], workspace: string, placed: readonly string[], withTail = true, followed?: string | null, pin?: string | null): Log {
   const mine = records.filter((r) => r.workspace === workspace);
   const held = new Map<string, MemberRecord>();
   const claims = new Map<string, MemberRecord[]>();
@@ -280,6 +288,61 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       next.set(k, [...(next.get(k) ?? []), n]);
     }
   }
+  // What whoever a removal takes out made beside it: after the removal (1039, finding 2). Waited for apart, as a join
+  // for its admit: two removals of each other's makers are a ring.
+  const removals = new Set<string>();
+  const makerOf = (r: MemberRecord) => r.person ?? (r.signer ? claimant.get(r.signer) : undefined);
+  const pastOf = (heads: readonly string[]): Set<string> => {
+    const seen = new Set<string>();
+    for (const todo = [...heads]; todo.length;) {
+      const id = todo.pop()!;
+      if (seen.has(id) || done.has(`p:${id}`)) continue;
+      seen.add(id);
+      todo.push(...(ops.get(id)?.parents ?? []));
+    }
+    return seen;
+  };
+  for (const n of [...nodes.values()]) {
+    const r = n.r;
+    const op = r.kind === 'policy' ? r.op : undefined;
+    const by = op ? makerOf(r) : undefined;
+    const person = (op?.t === 'revoke' || (op?.t === 'grant' && op.role === 'member' && op.group === 'workspace')) && op.who !== by ? op.who : undefined;
+    // Not a revocation: what its maker had seen is whoever passes it on's to say (0708), not under the identity's
+    // signature, so it keeps nothing back, as before (1013).
+    const key = op?.t === 'drop' && op.key !== r.signer ? op.key : undefined;
+    if (!person && !key) continue;
+    let past: Set<string> | undefined;
+    let after: Set<string> | undefined;
+    for (const o of nodes.values()) {
+      if (o === n || o.r.kind !== 'policy' || !(key ? o.r.signer === key : makerOf(o.r) === person)) continue;
+      // Not their word that let someone in by a link (the owner, 23 December: those they let in, not knowing, stay in,
+      // to be taken out by a new entry). A key cut lets no one in beside its cut.
+      if (person && o.r.op?.t === 'admit') continue;
+      past ??= pastOf(r.parents ?? []);
+      if (past.has(o.r.subject)) continue;
+      // Made knowing of it: after it already.
+      if ((after ??= restingOn(r.subject)).has(o.r.subject)) continue;
+      if (o.admits?.has(n.key)) continue;
+      (o.admits ??= new Set()).add(n.key);
+      o.needs++;
+      letting.set(n.key, [...(letting.get(n.key) ?? []), o]);
+      removals.add(n.key);
+    }
+  }
+  // Whether a removal would be refused as the log stands so far: for a ring of them (below).
+  const refusedNow = (so: readonly string[]): ((key: string) => boolean) => {
+    if (!pin) return () => false;
+    const list = [...order];
+    for (const k of so) list.push(...(claimOf(k) ? (standing.has(k) ? claims.get(k) ?? [] : []) : held.has(k) ? [held.get(k)!] : []));
+    const policy = policyByLog(list, workspace, pin);
+    const who = whoOf(list, identitiesOf(list), true);
+    return (key) => {
+      const r = nodes.get(key)!.r;
+      if (r.kind !== 'policy' || !r.op || !r.signer) return false;
+      const by = personOfKey(who, r.signer);
+      return !by || policy.refuses(policyEntry(r).op, by, r.signer) !== null;
+    };
+  };
   // A change of an identity goes just before the first operation that rests on it (in the operations' own order), and
   // one that nothing rests on after them all: before it, what its keys had made would be by a key cut.
   const at = new Map(linear.map((id, i) => [`p:${id}`, i]));
@@ -321,8 +384,24 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     // Nothing free, and joins that wait only for their admits (a ring through them: the second full audit): the
     // least of them goes without, and what rests on it after. It then falls before its admit, as it would have
     // with no such wait, and counts or not as the log has it there.
-    const stuck = [...nodes.values()].filter((n) => !gone.has(n.key) && !!n.admits?.size && n.needs === n.admits.size).sort((a, b) => least(a.key, b.key))[0];
+    const all = [...nodes.values()].filter((n) => !gone.has(n.key) && !!n.admits?.size && n.needs === n.admits.size).sort((a, b) => least(a.key, b.key));
+    const stuck = all[0];
     if (!stuck) break;
+    // A ring through removals: those that would be refused here are waited for no longer; then, if none was, the least.
+    const waited = all.flatMap((n) => [...n.admits!].filter((a) => removals.has(a) && !gone.has(a)).map((a) => [n, a] as const));
+    if (waited.length) {
+      const refused = refusedNow(tail);
+      let freed = false;
+      for (const [n, a] of waited) {
+        if (!refused(a)) continue;
+        n.admits!.delete(a);
+        if (--n.needs === 0) {
+          ready.push(n);
+          freed = true;
+        }
+      }
+      if (freed) continue;
+    }
     stuck.admits!.clear();
     stuck.needs = 0;
     ready.push(stuck);

@@ -82,7 +82,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const lastId = read.chain.length ? read.chain[read.chain.length - 1]!.id : null;
   const lastAt = lastId ? records.filter((r) => r.kind === 'checkpoint' && r.subject === lastId).map((r) => r.at) : [];
   const before = begunWith(mine, workspace, pin);
-  const log = logOrder(mine, workspace, [...before, ...read.keys], true, followed);
+  const log = logOrder(mine, workspace, [...before, ...read.keys], true, followed, pin);
   const one = new Map<string, MemberRecord>();
   const claims: string[] = [];
   for (const r of log.order) {

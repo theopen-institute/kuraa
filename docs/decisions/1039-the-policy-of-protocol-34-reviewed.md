@@ -5,7 +5,7 @@ changes: [1013, 1020]
 ---
 # 1039 · The policy of protocol 34 reviewed: three faults shown, and what the gate loses
 
-**Status: a review's findings and the mends it proposes (2026-12-26). Step 2 is built; the rest is neither decided nor built.** **Held by the owner the same day, but for step 2: not finished, to be taken up again.** Asked
+**Status: a review's findings and the mends it proposes (2026-12-26). Steps 2, 3 and 4 are built and merged (2026-12-26); finding 1 and the smaller ones are neither decided nor built.** **Held by the owner the same day, but for step 2: not finished, to be taken up again.** Asked
 for by the owner after the refactor of [1013](1013-one-log-read-from-the-top.md) and
 [1020](1020-the-log-begun-again-in-place.md): a fresh reading of the policy as `main` has it (0c8ca78f2), against one
 aim: simple and sturdy for people who work apart and offline and broadly trust each other, where the policy helps
@@ -81,6 +81,35 @@ signed by a key a drop or a revocation cuts, goes **after** that removal where t
 Everything anyone else made beside it keeps its place, as now. No ring can come of it between people (only the owner
 takes an admin out, and no one the owner); between two keys of one person that drop each other, the lesser ID first,
 as elsewhere.
+
+**Built, and merged at the owner's word (26 December 2026)** (`log.ts`, `logOrder`). Shown first: the run above as a test, in
+which neither the member nor the owner may change a file on `main`. Then the rule, as soft waits in the tail (as a
+join's for its admit): an operation by someone a `revoke` takes out or a `grant` makes a member only, or signed by a
+key a `drop` cuts, waits for that removal where the removal's maker had not seen it. Narrower than
+proposed, to leave the owner's rule where it was meant:
+
+- **Not their word that let someone in by a link** (`admit`): those an admin let in, not knowing they were being
+  taken out, stay in, as the owner decided. A cut key's admits do go after its cut.
+- **Not what a person made beside their own leaving**, nor a recovery or move of an identity: as before.
+- **Not a revocation's key**, so not the device lost and signed out by its person, the finding's second case. Tried
+  and taken out: what a revocation's maker had seen (`policyHeads`) is said by whoever passes the record on, the
+  identity's key signing the revoked key alone. A rule resting on it lets whoever holds the device say its later
+  work was seen, or any member say that nothing was, and cut more than its person saw: the hole
+  [0708](0708-four-holes-in-the-identity-closed.md) closed, which 1013's rule keeps shut by asking nothing of it.
+  Closing this case needs what was seen under the identity's signature: a change of the record's form, and of
+  protocol.
+- **A ring**, which a member can make by "taking out" whoever takes them out, is not broken by ID (they could then
+  choose theirs): the removal that would be refused as the log stands there is waited for no longer. Of two that
+  would both count (two keys of one person dropping each other), the lesser key's first. Run twelve times with
+  fresh keys: the rule of whoever was taken out came after their removal each time.
+
+What it reverses: none of 1013's tests, as narrowed. What is new: someone added to the workspace directly (not by a
+link) by an admin being taken out, or by a device being dropped, is not in; honest changes made on a device before
+its drop, not yet seen by the dropper, count for nothing.
+
+Between versions: only what is not placed is read otherwise; a device follows what the writer places in the order
+it places it. So the rule holds once the writer has it, and until then devices of the two versions may read the
+tail apart.
 
 ### 3. A device believes a removal the rest of the workspace refuses, and stays out
 
@@ -200,7 +229,7 @@ Findings 1 to 3 all come from one device settling the order for the others.
 
 ## Steps
 
-Step 2 built; the others not.
+Steps 2, 3 and 4 built; 1 and 5 not.
 
 1. Finding 1: the identity's signature on a genesis that goes on; no following past an `at` not held. A change of
    protocol.
@@ -212,7 +241,7 @@ Step 2 built; the others not.
    as before. At each start too, so a device already out by such a removal is mended by starting it while one of the
    others is on. (`peers-out-listens.test.ts`: without it the member's device stays out.) Not mended: a device whose
    others are all off for those ten minutes, until it is started again.
-3. Finding 2: the narrower rule in the tail. A change of what the same records make: every device together.
+3. Finding 2: the narrower rule in the tail. *Built*, and merged at the owner's word (26 December 2026).
 4. *What the gate loses* 1 to 4, each from a failing test. All four *built*.
 5. The smaller ones, as the owner chooses.
 
@@ -224,7 +253,8 @@ Step 2 built; the others not.
   holding all of it, so the lesser mend may be enough, a device not following in silence a beginning that changes the
   owner or that it cannot check. Not tried: whether the stolen device removed first stops it already.
 - Whether whoever is removed, and a key cut, lose what they made beside it (finding 2): it narrows the owner's rule
-  of 23 December for those two alone.
+  of 23 December for those two alone. *Settled here, step 3, merged at the owner's word (26 December 2026): for a
+  person removed and a dropped key, not for a revocation.*
 - Whether a device out by an order not placed yet goes on listening (finding 3), and for how long. *Settled here,
   step 2: ten minutes, when it takes the removal and at each start.*
 - Whether "the owner reads everything" binds a space's maker, or its words change.

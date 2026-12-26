@@ -5,7 +5,7 @@ changes: [1013, 1020]
 ---
 # 1039 · The policy of protocol 34 reviewed: three faults shown, and what the gate loses
 
-**Status: a review's findings and the mends it proposes (2026-12-26). Nothing is decided and nothing is built.** Asked
+**Status: a review's findings and the mends it proposes (2026-12-26). Nothing is decided and nothing is built.** **Held by the owner the same day: not finished, to be taken up again.** Asked
 for by the owner after the refactor of [1013](1013-one-log-read-from-the-top.md) and
 [1020](1020-the-log-begun-again-in-place.md): a fresh reading of the policy as `main` has it (0c8ca78f2), against one
 aim: simple and sturdy for people who work apart and offline and broadly trust each other, where the policy helps

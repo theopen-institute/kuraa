@@ -9,6 +9,7 @@ import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from '../src/peers/invite.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
+import { belongsFor } from '../src/peers/topics.js';
 import { type RecordParts } from '../src/peers/gossip.js';
 import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
@@ -388,6 +389,13 @@ describe('what a device says to whoever connects', () => {
     const all = JSON.stringify(said);
     for (const s of [ws, ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
     link.close();
+    // Nor is it told whether the workspace is held here, asked by its tag on a connection (1037, sixth decision): a
+    // key never in it, showing nothing, a made-up code or a link no member signed, is not answered; this device is.
+    const eve = crypto.keyPair().publicKey.toString('hex');
+    const node = a.host.peers!.node;
+    expect(await node.mayAsk(eve, undefined)).toBe(false);
+    expect(await node.mayAsk(eve, { belongs: crypto.randomBytes(32).toString('hex'), link: 'kuraa-invite:nothing', signer: eve })).toBe(false);
+    expect(await node.mayAsk(eve, { belongs: belongsFor(git(dirA, 'config', 'kuraa.secret'), eve, device.key) })).toBe(true);
   });
 
   it('lets in a device of someone given a place, whose records it has not had, by what that one shows once it has shown it knows the secret', async () => {

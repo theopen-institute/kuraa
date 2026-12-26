@@ -207,6 +207,23 @@ export class Admission {
     return { l, ...(again ? { again: true as const } : {}) };
   }
 
+  /**
+   * Whether a device shows it holds an invite link that lets someone in here (1037's sixth decision: asked on a
+   * connection, node.ts mayAsk): a link a member signed, not expired, not revoked (or for one person, used by this
+   * very key), with its key's word for the signing key and that key's for the device, as byLink checks. Nothing is
+   * used up, and no one let in.
+   */
+  async holdsLink(device: string, s: { link?: string; signer?: string; linkProof?: string; holderProof?: string }): Promise<boolean> {
+    if (typeof s.link !== 'string' || typeof s.signer !== 'string') return false;
+    try {
+      if ((await this.refuseLink(s.link)) && !((await this.usedAgain(s.link, s.signer)) && !(await this.refuseLink(s.link, true)))) return false;
+      const l = decodeLink(s.link);
+      return linkProven(l, s.signer, s.linkProof) && holderProven(l, s.signer, device, s.holderProof);
+    } catch {
+      return false;
+    }
+  }
+
   /** Whether the link shown is one for one person that `signer` was let in by (Identity.usedBy). */
   private async usedAgain(code: string, signer: string): Promise<boolean> {
     try {

@@ -13,7 +13,7 @@ import type { SecretPair } from '../base/keys.js';
 import type { Identity } from './identity.js';
 import type { Hints } from './hints.js';
 import type { PeerLink } from './link.js';
-import { Asking, type Asker } from './asking.js';
+import { Asking, type Asker, type Shown } from './asking.js';
 import { dialTcp, parseAddress } from './tcp.js';
 import type { JoinReport } from './joinReport.js';
 
@@ -108,6 +108,8 @@ export interface ConnectionsContext {
   key(): SecretPair;
   /** This workspace's tags on a connection with a device (asking.ts, Asker.tags). */
   tags(key: string): string[];
+  shows(key: string): Promise<Shown | undefined>;
+  mayAsk(key: string, shown: Shown | undefined): Promise<boolean>;
   closing(): boolean;
   links(): Map<string, PeerLink>;
   readonly identity: Identity;
@@ -285,6 +287,8 @@ export class Connections {
     if (!a) {
       a = {
         tags: (key) => this.ctx.tags(key),
+        shows: (key) => this.ctx.shows(key),
+        mayAsk: (key, shown) => this.ctx.mayAsk(key, shown),
         refuses: (key) => {
           const has = this.ctx.links().get(key);
           return (!!has && !has.closed && (has.conn as unknown) === stream) || this.ctx.refuse(key) || (this.live(key) && !this.replaces(key, stream, kind)) || (kind !== 'tunnel' && this.ctx.direct(key) === false);

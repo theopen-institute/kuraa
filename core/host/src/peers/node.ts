@@ -13,6 +13,8 @@
 // In three parts (0792 R6), each an object the node owns: how this device reaches the others (nodeTransport.ts), who is
 // in and what each may do (nodeMembership.ts), and the history between devices (nodeHistory.ts). The node itself keeps
 // the links, what is said and heard on them, and starting, joining and closing.
+import type { Shown } from './asking.js';
+import { belongs } from './topics.js';
 import type { Capability } from './policy.js';
 import type { Person } from './person.js';
 import type { SecretPair } from '../base/keys.js';
@@ -255,6 +257,8 @@ export class PeerNode {
       refuse: (key) => this.membership.refuse(key),
       linkUp: (conn, key, letGo, tag, before) => this.linkUp(conn, key, letGo, tag, before),
       tags: (key) => this.tags(key),
+      shows: (key) => this.hellos.shows(key),
+      mayAsk: (key, shown) => this.mayAsk(key, shown),
       helloFor: (link) => this.helloFor(link),
       membersChanged: () => this.membersChanged(),
       signingKeyNow: () => this.signingKeyNow(),
@@ -1038,6 +1042,21 @@ export class PeerNode {
   async refresh(steps?: StepTimer): Promise<void> {
     await this.membership.refresh(steps);
     this.history.policyRead();
+  }
+
+  /**
+   * Whether a device asking for this workspace on a connection is told it is held here (1037's sixth decision;
+   * asking.ts): a device in it, as the records say, or one that was (it is told it is out, as ever: what it asks by,
+   * it knew); one showing the workspace's secret, its key of before, or an invite link that lets someone in. Joining, anyone: this device
+   * knows no one yet. Anyone else hears nothing.
+   */
+  async mayAsk(key: string, shown: Shown | undefined): Promise<boolean> {
+    if (this.closing) return false;
+    if (this.joining) return true;
+    if ((await this.identity.membersOfRecord()).some((m) => m.key === key) || (await this.identity.removed()).includes(key)) return true;
+    // Or one that shows it knows the secret, as only a device in does (0136): its records may not have come yet.
+    if (this.ws.secret && belongs(this.ws.secret, key, this.myKey, shown?.belongs)) return true;
+    return (await this.hearing.wasInBy(key, shown?.was)) || this.membership.admission.holdsLink(key, shown ?? {});
   }
 
   /**

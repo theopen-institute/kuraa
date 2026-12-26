@@ -209,8 +209,19 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      still counts.
    - **What a device waiting for its person's key says**: "Waiting for another of your devices to be online once, or
      for your recovery key.", among the sync light's lines, at once (`ownKeyAwaited`, `kuraa.sync-state` 1.3).
+   - **A device says whether it holds a workspace only to who may ask** (1037's sixth decision). On a connection, an
+     ask by a workspace's tag is answered yes only to a device in it as the records say, or one that shows the
+     workspace's secret (its records may not have come yet: a device of yours just signed in, a copy made from your
+     list, someone just let in), its key of before, or an invite link a member signed that lets someone in (checked
+     as a join's is, nothing used up); the ask carries what it shows. No one is told no: an ask for a workspace not
+     held here, and one from a key that may not ask, are both met with silence, and an ask not answered in ten seconds
+     counts as no for the asker. A device joining answers anyone, knowing no one yet.
+     *As built, to confirm with the owner*: a key the records have as removed is answered every time, not once, so
+     that it is told it is out however often it connects (what it asks by, it knew already). And the name a Kuraa
+     of before 1037 opens is still answered by the first workspace here, to say why the two do not sync (a
+     `TRANSITION(1037)`, to go at 0.40).
    - Not built yet: the journal; what a device says for itself in each
-     workspace (it still says its own, beside what is carried); who is answered "do you hold it".
+     workspace (it still says its own, beside what is carried).
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
    Not done.
 

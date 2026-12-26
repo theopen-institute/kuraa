@@ -31,6 +31,8 @@ describe('a device’s swarm', () => {
       refuses: () => false,
       // Its tag on a connection: the same at both ends, as a workspace's is.
       tags: () => [tagOf(name)],
+      shows: async () => undefined,
+      mayAsk: async () => true,
       connected: (conn, tag, letGo) => {
         given.push(conn);
         const ch = Protomux.from(conn).createChannel({ protocol: `test/${tag}`, onopen: () => opened.push(conn), onclose: () => letGo() });
@@ -69,6 +71,20 @@ describe('a device’s swarm', () => {
     await vi.waitFor(() => expect(yb.opened).toHaveLength(1));
     expect(xb.opened[0]).toBe(xa.opened[0]);
     expect(yc.given).toHaveLength(0);
+  }, 40_000);
+
+  it('answers only who may ask: anyone else is given no link, and no word, as for a workspace not held (1037, sixth decision)', async () => {
+    const x = crypto.keyPair();
+    const y = crypto.keyPair();
+    const xa = await seat(x, 'kept');
+    const xn = await seat(x, 'not held there');
+    const ya = await seat(y, 'kept', { mayAsk: async () => false });
+    xa.seat.joinPeer(y.publicKey);
+    xn.seat.joinPeer(y.publicKey);
+    await new Promise((r) => setTimeout(r, 2000));
+    expect(xa.given).toHaveLength(0);
+    expect(xn.given).toHaveLength(0);
+    expect(ya.given).toHaveLength(0);
   }, 40_000);
 
   it('links a workspace opened at one end after the other asked for it, at both ends', async () => {

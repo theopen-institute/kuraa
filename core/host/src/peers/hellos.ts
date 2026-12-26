@@ -7,6 +7,7 @@ import type { Ref, Repository } from '../repository.js';
 import type { WorkspaceIdentity } from './config.js';
 import { digestOf } from './gossip.js';
 import type { Identity } from './identity.js';
+import type { Shown } from './asking.js';
 import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from './invite.js';
 import { minProtocolFor, PROTOCOL, refsSeqNow, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
 import type { Offer } from './offers.js';
@@ -147,6 +148,22 @@ export class Hellos {
       // it in as the one it joined through did.
       ...(this.ctx.joining() && this.ctx.ticket() ? await this.joiningProof(this.ctx.ticket()!) : shown && paired && !link.accepted ? await this.joinedProof(shown, link.key) : {}),
     };
+  }
+
+  /**
+   * What this device shows a device it asks for the workspace on a connection (1037's sixth decision; asking.ts):
+   * that it knows the workspace's secret, its key of before, and the link it joins by, or joined by, with the words
+   * that show it holds it, as a hello shows them. Joined, only to a device in the workspace as this one's records say, as its hello does. Nothing where its
+   * key is all it has to show.
+   */
+  async shows(to: string): Promise<Shown | undefined> {
+    const joining = this.ctx.joining();
+    const was = joining ? null : this.ctx.was(to);
+    const link = await this.linkToShow();
+    const by = !link ? {} : joining && this.ctx.ticket() ? await this.joiningProof(this.ctx.ticket()!) : (await this.ctx.identity.members()).some((m) => m.key === to) ? await this.joinedProof(link, to) : {};
+    const secret = joining ? '' : this.ctx.ws().secret;
+    const shown = { ...(secret ? { belongs: belongsFor(secret, this.ctx.myKey(), to) } : {}), ...(was ? { was } : {}), ...(link && by.linkProof ? { link: withoutSecret(link), ...by } : {}) };
+    return Object.keys(shown).length ? shown : undefined;
   }
 
   /**

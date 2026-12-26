@@ -3,6 +3,7 @@
 // relays; tunnels through the devices here; dialling and looking the workspace up; and what it remembers of the others
 // between runs. The transport part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it reaches
 // through TransportContext; the links made on its connections are the node's (linkUp).
+import type { Shown } from './asking.js';
 import type HyperDHT from 'hyperdht';
 import type { Discovery, SwarmConnection } from 'hyperswarm';
 import { takeSeat, type SwarmSeat } from './deviceSwarm.js';
@@ -62,6 +63,9 @@ export interface TransportContext {
   linkUp(conn: SwarmConnection, key: string, letGo: () => void, tag: string, before?: boolean): void;
   /** This workspace's tags on a connection with a device (asking.ts, Asker.tags): its own, then that of the workspace it was forked from. */
   tags(key: string): string[];
+  /** What it shows a device it asks, and whether one asking is answered (asking.ts, Asker; node.ts, mayAsk). */
+  shows(key: string): Promise<Shown | undefined>;
+  mayAsk(key: string, shown: Shown | undefined): Promise<boolean>;
   /** A hello for a device (node.ts, helloFor). */
   helloFor(link: PeerLink): Promise<ControlMessage>;
   /** The members changed (node.ts, membersChanged). */
@@ -181,6 +185,8 @@ export class NodeTransport {
       myKey: () => ctx.myKey(),
       key: () => ctx.key(),
       tags: (key) => ctx.tags(key),
+      shows: (key) => ctx.shows(key),
+      mayAsk: (key, shown) => ctx.mayAsk(key, shown),
       closing: () => ctx.closing(),
       links: () => ctx.links(),
       identity: ctx.identity,
@@ -279,6 +285,8 @@ export class NodeTransport {
         // A device connected on the local network or over TCP is not connected to again through the DHT.
         refuses: (key) => key === mine || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false,
         tags: (key) => this.ctx.tags(key),
+        shows: (key) => this.ctx.shows(key),
+        mayAsk: (key, shown) => this.ctx.mayAsk(key, shown),
         connected: (conn, tag, letGo, before) => this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), letGo, tag, before),
         relayThrough: (force) => this.net.relayFor(force),
         // A server connects to every member of a workspace, and strangers can connect to it (0112): more than the 64 a

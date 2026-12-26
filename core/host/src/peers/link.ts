@@ -6,7 +6,7 @@
 // proved it holds the key it claims (`remotePublicKey`), or, connected under a key
 // of the week, signed for its device key over the connection (whose.ts, 0677).
 import { Duplex } from 'node:stream';
-import { randomBytes } from '../base/crypto.js';
+import { hashing, randomBytes } from '../base/crypto.js';
 import Protomux, { type Channel, type Encoding, type Message } from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
@@ -155,7 +155,7 @@ export const CONTROL = 'kuraa/control/1';
  * would read another policy from the same records: MIN_PROTOCOL); all that rides on 34 is gathered in 1013, *Protocol
  * 34: what it breaks*.
  */
-export const PROTOCOL = 34;
+export const PROTOCOL = 35;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -181,13 +181,15 @@ export const PROTOCOL = 34;
  * would not read a removal that leaves spaces to their readers, nor their cutoffs.
  * 34 since 1000 (A1): a device from before would not read a removal at all, as
  * it says the spaces' commits apart.
+ * 35 since 1037: a device from before is under a key from the workspace's secret, not its own, and names its channels
+ * without the workspace's tag (linkTag); it is answered on the old name only to hear why the two do not sync.
  *
  * As it stands (1000, Not decided 2: the owner, 2026-12-21), it is PROTOCOL itself, and kept so for now: nothing older
  * syncs, a release that raises the protocol cuts off every device not yet updated, and what raises it is gathered into
  * one release. Syncing with the one before, as above, is the rule for when it is lowered again; until then the floors
  * below (each workspace's, minProtocolFor, and Hearing.turnAwayOlder) are reached by nothing.
  */
-export const MIN_PROTOCOL = 34;
+export const MIN_PROTOCOL = 35;
 
 /**
  * The oldest protocol synced in within a sealed workspace (0073, *Decided* 15): one that knows the marker, and judges by
@@ -358,7 +360,7 @@ const SAY_MALFORMED = 5;
  * (keys, hex); `also`: between two computers' devices over a link the two have
  * for another workspace, kept as a direct link is (node.ts, also).
  */
-export interface TunnelAsk { to: string; from: string; also?: boolean }
+export interface TunnelAsk { to: string; from: string; also?: boolean; /** Which of the computer's workspaces under that key an `also` is for (tunnels.ts, alsoCode). */ code?: string }
 
 /** A message on the rooms or data channel: its fields as JSON, less those that are bytes, which follow as they are. */
 interface RoomFrame { meta: Record<string, unknown> & { bin?: string[] }; data: Buffer[] }
@@ -632,12 +634,39 @@ export interface LinkOptions {
   log?(m: string): void;
   /** What all the node's links may hold at once (0807): shared by them; none, this link's own. */
   budget?: LinkBudget;
-  /** The device key it is known by, where it said whose it is over a connection made under another (whose.ts, 0677). */
-  key?: string;
+  /**
+   * The workspace's tag on this connection (1037, linkTag): part of the name of every channel of the link, so the links
+   * of several workspaces go over the one connection two devices have. None: the names alone (a link made by hand).
+   */
+  tag?: string;
+  /**
+   * How the link lets go of a connection it shares (1037): called as it closes, in place of destroying the connection,
+   * once its own channels are closed. None: the connection is the link's own, and destroyed with it.
+   */
+  release?(): void;
+}
+
+/**
+ * A workspace's tag on the connection between two devices (1037): from its id and both their keys, the same at both
+ * ends, so each workspace the two share has channels of its own on the one connection, and a device told a tag learns
+ * of a workspace only what it knew (its id).
+ */
+export function linkTag(workspace: string, a: string, b: string): string {
+  const [low, high] = a < b ? [a, b] : [b, a];
+  return hashing('sha256').update(`kuraa link\0${workspace}\0${low}\0${high}`).digest('hex').slice(0, 32);
 }
 
 export class PeerLink extends LinkLife {
   readonly key: string;
+  /** The workspace's tag on the connection (LinkOptions.tag), in every channel's name. */
+  private readonly tag: string;
+  private readonly release: (() => void) | null;
+  /** Every channel of the link open now: closed with it where the connection is shared (close). */
+  private readonly channels = new Set<Channel>();
+  /** A channel's name on this connection: the protocol's, and the workspace's tag. */
+  private named(protocol: string): string {
+    return this.tag ? `${protocol}/${this.tag}` : protocol;
+  }
   private readonly mux: Protomux;
   private readonly control: Channel;
   private readonly send_: Message<unknown>;
@@ -765,7 +794,9 @@ export class PeerLink extends LinkLife {
 
   constructor(readonly conn: SwarmConnection, private readonly onClose: () => void, o: LinkOptions = {}) {
     super();
-    this.key = o.key ?? conn.remotePublicKey.toString('hex');
+    this.key = conn.remotePublicKey.toString('hex');
+    this.tag = o.tag ?? '';
+    this.release = o.release ?? null;
     const most = o.beforeLetIn ?? BEFORE_LET_IN;
     this.beforeLetIn = typeof most === 'function' ? most : () => most;
     this.log = o.log ?? (() => undefined);
@@ -773,7 +804,7 @@ export class PeerLink extends LinkLife {
     this.budget.links.add(this);
     this.mux = Protomux.from(conn);
     // Written out: nothing waits (backlog). Every channel is told, as they share the connection.
-    this.control = this.mux.createChannel({ protocol: CONTROL, onclose: () => this.close(), ondrain: () => this.setBacklog(0) })!;
+    this.control = this.mux.createChannel({ protocol: this.named(CONTROL), onclose: () => this.close(), ondrain: () => this.setBacklog(0) })!;
     this.send_ = this.control.addMessage({
       encoding: this.sizes.control,
       // Room and data messages come only on their own channels.
@@ -786,21 +817,24 @@ export class PeerLink extends LinkLife {
     // Rooms and device data only with a device let in (0615), as streams are (below): opened at the other end first, the
     // channel waits here, what comes on it held unread (protomux, as for any channel not yet opened at one end), and
     // is taken once the device is let in, as it was sent; never let in, none of it is.
-    this.mux.pair({ protocol: ROOMS }, () => this.whenLetIn);
-    this.mux.pair({ protocol: DATA }, () => this.whenLetIn);
+    this.mux.pair({ protocol: this.named(ROOMS) }, () => this.whenLetIn);
+    this.mux.pair({ protocol: this.named(DATA) }, () => this.whenLetIn);
     // Streams only from a device let in (0136): opened for anyone, each took up to GIT_OVERRUN of what it was sent before
     // any request came to be refused (node.ts, serveGit, tunnelAsked), so a stranger had a device hold MAX_STREAMS times
     // that for as long as it was given to say hello. Not opened here, the channel is closed at the other end (protomux).
-    this.mux.pair({ protocol: GIT }, (id) => this.acceptGit(id));
-    this.mux.pair({ protocol: TUNNEL }, (id) => {
+    this.mux.pair({ protocol: this.named(GIT) }, (id) => this.acceptGit(id));
+    this.mux.pair({ protocol: this.named(TUNNEL) }, (id) => {
       if (id && this.accepted && this.streams < MAX_STREAMS) this.byteChannel(TUNNEL, id, null, true);
     });
-    this.mux.pair({ protocol: WORK }, (id) => {
+    this.mux.pair({ protocol: this.named(WORK) }, (id) => {
       if (id && this.accepted && this.streams < MAX_STREAMS) this.byteChannel(WORK, id, null, true);
     });
-    conn.on('error', () => this.close());
-    conn.on('close', () => this.close());
+    conn.on('error', this.gone);
+    conn.on('close', this.gone);
   }
+
+  /** The connection gone: so is the link. */
+  private readonly gone = () => this.close();
 
   send(m: ControlMessage): void {
     if (!this.closed) this.sending(() => this.send_.send(m), this.sizes.control, m.type);
@@ -809,13 +843,13 @@ export class PeerLink extends LinkLife {
   /** The rooms and data channels, opened as the other end is let in (accepted). */
   private openChannels(): void {
     this.rooms = this.mux.createChannel({
-      protocol: ROOMS,
+      protocol: this.named(ROOMS),
       onopen: () => {
         this.letInThere = true;
         this.theyLetIn();
       },
     });
-    this.dataChannel = this.mux.createChannel({ protocol: DATA, ondrain: () => void (this.dataBacked = false) });
+    this.dataChannel = this.mux.createChannel({ protocol: this.named(DATA), ondrain: () => void (this.dataBacked = false) });
     // The connection gone already: none.
     if (this.rooms) {
       this.sendFrame = this.rooms.addMessage({ encoding: this.sizes.rooms, onmessage: (f) => this.receiveFrame(f) });
@@ -1163,7 +1197,7 @@ export class PeerLink extends LinkLife {
       },
     });
     const made = this.mux.createChannel({
-      protocol,
+      protocol: this.named(protocol),
       id,
       ondrain: () => {
         backedUp = false;
@@ -1175,6 +1209,7 @@ export class PeerLink extends LinkLife {
           this.streams--;
         }
         release();
+        if (made) this.channels.delete(made);
         if (!ended) stream.push(null);
         stream.destroy();
       },
@@ -1191,6 +1226,7 @@ export class PeerLink extends LinkLife {
       return stream;
     }
     const channel = made;
+    this.channels.add(channel);
     // One request a channel: protomux delivers a message as often as it is sent, and each request served runs a
     // process (git upload-pack) or opens a connection (a tunnel), which MAX_STREAMS, counting channels, did not bound.
     let asked = false;
@@ -1211,7 +1247,7 @@ export class PeerLink extends LinkLife {
         } else {
           const r = m as { to?: unknown; from?: unknown };
           const key = /^[0-9a-f]{64}$/;
-          if (this.tunnelHandler && typeof r.to === 'string' && key.test(r.to) && typeof r.from === 'string' && key.test(r.from)) this.tunnelHandler({ to: r.to, from: r.from, ...((m as { also?: unknown }).also === true ? { also: true } : {}) }, stream);
+          if (this.tunnelHandler && typeof r.to === 'string' && key.test(r.to) && typeof r.from === 'string' && key.test(r.from)) this.tunnelHandler({ to: r.to, from: r.from, ...((m as { also?: unknown }).also === true ? { also: true } : {}), ...(typeof (m as { code?: unknown }).code === 'string' && /^[0-9a-f]{32}$/.test((m as { code: string }).code) ? { code: (m as { code: string }).code } : {}) }, stream);
           else stream.destroy();
         }
       },
@@ -1267,7 +1303,20 @@ export class PeerLink extends LinkLife {
     this.budget.links.delete(this);
     this.openTheirs();
     this.theyLetIn();
-    this.conn.destroy();
+    if (this.release) {
+      // The connection is shared (1037): this workspace's channels closed, its names waited on no longer, and its hold
+      // on the connection let go of; the other workspaces' links go on.
+      const conn = this.conn as unknown as { off?(e: string, fn: () => void): void };
+      conn.off?.('error', this.gone);
+      conn.off?.('close', this.gone);
+      for (const p of [ROOMS, DATA, GIT, TUNNEL, WORK]) this.mux.unpair({ protocol: this.named(p) });
+      for (const ch of [this.control, this.rooms, this.dataChannel, ...this.channels]) ch?.close();
+      this.channels.clear();
+      if (this.held) this.conn.resume();
+      this.release();
+    } else {
+      this.conn.destroy();
+    }
     this.onClose();
   }
 }

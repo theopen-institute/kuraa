@@ -12,7 +12,8 @@ import type { SwarmConnection } from 'hyperswarm';
 import type { SecretPair } from '../base/keys.js';
 import type { Identity } from './identity.js';
 import type { Hints } from './hints.js';
-import type { PeerLink } from './link.js';
+import Protomux from 'protomux';
+import { CONTROL, linkTag, type PeerLink } from './link.js';
 import { dialTcp, parseAddress } from './tcp.js';
 import type { JoinReport } from './joinReport.js';
 
@@ -105,6 +106,8 @@ const fromLocalNetwork = (address: string): boolean => {
 export interface ConnectionsContext {
   myKey(): string;
   key(): SecretPair;
+  /** The workspace's id: what its channels on a connection are named from (link.ts, linkTag). */
+  workspace(): string;
   closing(): boolean;
   links(): Map<string, PeerLink>;
   readonly identity: Identity;
@@ -122,11 +125,14 @@ export interface ConnectionsContext {
    */
   mayDialThisComputer(key: string, address: string): boolean;
   /** A connection whose other end proved its key: a link (nodeTransport.ts, connected). */
-  connected(conn: SwarmConnection): void;
+  connected(conn: SwarmConnection, before?: boolean): void;
   /** Joining: where each try is said for the join's report (0996). */
   report?(): JoinReport | undefined;
   log(m: string): void;
 }
+
+/** The workspaces taking connections over TCP in this process, by their device's key (taking): one key may have several (1037). */
+const takers = new Map<string, Set<Connections>>();
 
 export class Connections {
   /** On the local network: devices with a lower key heard of, to connect to if they do not (lanFound). */
@@ -251,13 +257,45 @@ export class Connections {
     });
   }
 
+  /**
+   * A connection over TCP for this device's key. Several workspaces may be under the one key (1037): once the other
+   * end has proved its key, the connection is the workspace's whose channel it opens (link.ts, linkTag), a link like
+   * any other there, unless there is one.
+   */
   tcpAccept(sock: Socket, settled: () => void): void {
     const kind = fromLocalNetwork(sock.remoteAddress ?? '') ? 'lan' : 'tcp';
     const stream = new NoiseSecretStream(false, sock, { keyPair: this.ctx.key(), keepAlive: 5000 });
+    stream.on('error', () => undefined);
+    stream.setTimeout(QUIET_MS);
+    const mine = this.ctx.myKey();
+    void stream.opened.then((ok) => {
+      const key = stream.remotePublicKey?.toString('hex');
+      if (!ok || !key) return void stream.destroy();
+      (stream as unknown as { rawStream?: { setTimeout?(ms: number): void } }).rawStream?.setTimeout?.(0);
+      const mux = Protomux.from(stream);
+      const all = [...(takers.get(mine) ?? [this])];
+      for (const c of all) mux.pair({ protocol: `${CONTROL}/${linkTag(c.ctx.workspace(), mine, key)}` }, () => c.accepted(stream, kind, key, settled));
+      // A Kuraa of before 1037 names no workspace: answered by the first, to hear in the hellos why the two do not sync.
+      mux.pair({ protocol: CONTROL }, () => all[0]!.accepted(stream, kind, key, settled, true));
+    }, () => stream.destroy());
+  }
+
+  /** A connection taken over TCP (tcpAccept) asks for this workspace: a link, as for one dialled (ownOpened). */
+  private accepted(stream: NoiseSecretStream, kind: 'lan' | 'tcp', key: string, settled: () => void, before = false): void {
+    const has = this.ctx.links().get(key);
+    if (this.ctx.closing() || (has && !has.closed && (has.conn as unknown) === stream) || this.ctx.refuse(key) || (this.live(key) && !this.replaces(key, stream, kind)) || this.ctx.direct(key) === false) return;
+    this.kinds.set(stream, kind);
     // Counted, by the listener, until it is let in (0121): said so at its hello (hello).
     this.settles.set(stream, settled);
-    stream.once('close', () => this.settles.delete(stream));
-    this.ownOpened(stream, kind, () => undefined);
+    this.ctx.connected(stream as unknown as SwarmConnection, before);
+  }
+
+  /** Whether this workspace takes connections over TCP now (transport.ts): among those its key's connections may be for. */
+  taking(on: boolean): void {
+    const mine = this.ctx.myKey();
+    const set = takers.get(mine) ?? new Set<Connections>();
+    if (on) takers.set(mine, set.add(this));
+    else if (set.delete(this) && !set.size) takers.delete(mine);
   }
 
   /** TCP connections not let in yet, and how to tell the listener they are (tcp.ts, 0121). */

@@ -16,7 +16,7 @@ interface Listener {
   server: Server;
   port: number;
   /** Each device of this process that takes connections, by key. */
-  handlers: Map<string, TcpHandler>;
+  handlers: Map<string, TcpHandler[]>;
 }
 
 let listening: Promise<Listener | null> | null = null;
@@ -31,7 +31,7 @@ const EVERY_ADDRESS = (globalThis as { Bare?: unknown }).Bare ? '::' : undefined
 
 function open(port: number, log: (m: string) => void): Promise<Listener | null> {
   return new Promise((resolve) => {
-    const handlers = new Map<string, TcpHandler>();
+    const handlers = new Map<string, TcpHandler[]>();
     const server = createServer((sock) => accept(sock, handlers));
     server.on('error', (e) => {
       log(`peers: cannot take connections over TCP${port ? ` on port ${port}` : ''}: ${e.message}`);
@@ -87,7 +87,7 @@ export function addressGroup(addr: string): string {
  */
 export type TcpHandler = (sock: Socket, settled: () => void) => void;
 
-function accept(sock: Socket, handlers: Map<string, TcpHandler>): void {
+function accept(sock: Socket, handlers: Map<string, TcpHandler[]>): void {
   sock.on('error', () => undefined);
   // A server's port is open to anyone (0099): connections not let in hold a socket each, so only so many; each
   // address, only so many of those; and when all are taken, the one waiting longest makes way (0112), as an honest
@@ -126,7 +126,8 @@ function accept(sock: Socket, handlers: Map<string, TcpHandler>): void {
       }
       sock.off('readable', onReadable);
       const m = PRELUDE.exec(head.subarray(0, nl + 1).toString('latin1'));
-      const handler = m && handlers.get(m[1]!);
+      // A key's first: every workspace of a device under one key takes its connections alike (1037; connections.ts, tcpAccept).
+      const handler = m && handlers.get(m[1]!)?.[0];
       if (!handler) return void sock.destroy();
       const rest = head.subarray(nl + 1);
       if (rest.length) sock.unshift(rest);
@@ -154,11 +155,13 @@ export async function listenTcp(key: string, port: number | undefined, onSocket:
     return null;
   }
   if (port && l.port !== port) log(`peers: taking connections over TCP on port ${l.port}, not ${port}: another workspace asked first`);
-  l.handlers.set(key, onSocket);
+  l.handlers.set(key, [...(l.handlers.get(key) ?? []), onSocket]);
   return {
     port: l.port,
     stop: () => {
-      if (l.handlers.get(key) === onSocket) l.handlers.delete(key);
+      const left = (l.handlers.get(key) ?? []).filter((h) => h !== onSocket);
+      if (left.length) l.handlers.set(key, left);
+      else l.handlers.delete(key);
       // The last: the port is let go of.
       if (!l.handlers.size && listener === l) {
         l.server.close();

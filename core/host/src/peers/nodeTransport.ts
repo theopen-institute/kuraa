@@ -4,13 +4,13 @@
 // between runs. The transport part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it reaches
 // through TransportContext; the links made on its connections are the node's (linkUp).
 import type HyperDHT from 'hyperdht';
-import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
-import Protomux from 'protomux';
+import type { Discovery, SwarmConnection } from 'hyperswarm';
+import { takeSeat, type SwarmSeat } from './deviceSwarm.js';
 import type { SecretPair } from '../base/keys.js';
 import { SAVING_BATTERY } from '../base/paces.js';
 import type { SigningKey } from '../signer.js';
 import type { StepTimer } from '../slowSteps.js';
-import { bootstrapNode, useDht } from './dht.js';
+import { bootstrapNode } from './dht.js';
 import { isRelayKey, useRelay } from './relay.js';
 import type { Identity } from './identity.js';
 import type { Member, WorkspaceIdentity } from './config.js';
@@ -20,10 +20,9 @@ import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
-import { Connections, QUIET_MS } from './connections.js';
-import { CONTROL, type ControlMessage, type PeerLink } from './link.js';
-import { whose } from './whose.js';
-import { hereLines, triesLines, watchedConnects, type Try } from './pair-diagnosis.js';
+import { Connections } from './connections.js';
+import { CONTROL, linkTag, type ControlMessage, type PeerLink } from './link.js';
+import { hereLines, triesLines, watchTry, type Try } from './pair-diagnosis.js';
 import type { NodeOptions } from './nodeTypes.js';
 
 /** A DHT let go of this slowly, as the app goes away, is said in the log (Hub.suspend waits LET_GO_MS for it). */
@@ -51,7 +50,7 @@ export interface TransportContext {
   /** Whether to turn a device away before it says anything (node.ts, refuse). */
   refuse(device: string): boolean;
   /** A link on a connection, to the device whose it is (node.ts, linkUp). */
-  linkUp(conn: SwarmConnection, key: string): void;
+  linkUp(conn: SwarmConnection, key: string, letGo?: (heard: boolean) => void, before?: boolean): void;
   /** A hello for a device (node.ts, helloFor). */
   helloFor(link: PeerLink): Promise<ControlMessage>;
   /** The members changed (node.ts, membersChanged). */
@@ -69,10 +68,8 @@ const NETWORK_SOON_MS = 1000;
 const LOST_SOON_MS = 2000;
 
 export class NodeTransport {
-  /** Hyperswarm, on the process's DHT node, once started (start), and made again under a new key (rekey). */
-  swarm: Hyperswarm | null = null;
-  /** The DHT node's options, for the swarm made on it. */
-  private dhtOptions: { port?: number; ephemeral?: true } = {};
+  /** This node's seat on its device's swarm (deviceSwarm.ts: Hyperswarm on the process's DHT node, one for the key), once started. */
+  swarm: SwarmSeat | null = null;
   /** Taking connections over TCP and saying where on the local network (transport.ts), once started. */
   local: LocalTransport | null = null;
   /** The topics this device is on, chosen again as they change (announcing.ts). */
@@ -113,15 +110,9 @@ export class NodeTransport {
       void this.announcing.retopic();
     },
     close: async () => {
-      const swarm = this.swarm;
-      if (!swarm) return;
-      // Quitting, the notices on the DHT are left to expire (0774); `force` leaves the shared DHT node alone (dht.ts).
-      if (this.ctx.quitting()) return void (await swarm.destroy({ force: true }));
-      // Its server closed beside its topics let go of, not after them (0996): a topic it announces waits for the server
-      // to listen, which waits for the DHT to answer, and where the DHT cannot be reached (a network letting no UDP out)
-      // that is some 6 s on, a join through a server alone waiting as long to open. Closing the server ends that wait.
-      await Promise.all([swarm.server.close(), swarm.clear()]);
-      await swarm.destroy();
+      // Off the device's swarm, which goes with its last workspace (deviceSwarm.ts); quitting, the notices on the DHT are
+      // left to expire (0774).
+      await this.swarm?.close(this.ctx.quitting());
     },
   };
 
@@ -178,6 +169,7 @@ export class NodeTransport {
     this.connections = new Connections({
       myKey: () => ctx.myKey(),
       key: () => ctx.key(),
+      workspace: () => ctx.ws().id,
       closing: () => ctx.closing(),
       links: () => ctx.links(),
       identity: ctx.identity,
@@ -187,7 +179,7 @@ export class NodeTransport {
       isOut: (key) => ctx.isOut(key),
       direct: (key) => this.o.direct?.(key),
       mayDialThisComputer: (key, address) => !!this.o.dialThisComputer || !!this.o.ownHints?.includes(`${key}@${address}`),
-      connected: (conn) => this.connected(conn),
+      connected: (conn, before) => this.connected(conn, before),
       report: () => this.o.report,
       log: (m) => ctx.log(m),
     });
@@ -261,30 +253,49 @@ export class NodeTransport {
     await this.hintsStore.read();
     if (this.ctx.closing()) return false;
     this.tunnels.register();
-    // The process's DHT node, shared with every other workspace's swarm (dht.ts); this workspace's own key.
+    // The device's swarm on the process's DHT node (deviceSwarm.ts), under this device's own key (1037), whatever the
+    // workspace's secret is: a device that missed a new secret, or every one since it was last here, is found and finds
+    // the others all the same, as a server always was (0677). One swarm for the key: where several workspaces are under
+    // it, they share it and its connections.
     const dhtOptions = { port: this.o.dhtPort, ephemeral: this.o.serveDht === false ? (true as const) : undefined };
-    this.dhtOptions = dhtOptions;
     steps.begin('starting the DHT node');
-    const dht = await useDht(this.o.bootstrap?.map(bootstrapNode), dhtOptions);
+    const mine = this.ctx.myKey();
+    const seat = await takeSeat({
+      bootstrap: this.o.bootstrap,
+      dht: dhtOptions,
+      keyPair: this.ctx.key(),
+      holder: {
+        // A device connected on the local network or over TCP is not connected to again through the DHT.
+        refuses: (key) => key === mine || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false,
+        names: (key) => [`${CONTROL}/${linkTag(this.ctx.ws().id, mine, key)}`],
+        connected: (conn, letGo) => this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), letGo),
+        relayThrough: (force) => this.net.relayFor(force),
+        // A server connects to every member of a workspace, and strangers can connect to it (0112): more than the 64 a
+        // device's swarm keeps, so connections no one lets in yet do not stop it reaching members.
+        ...(this.o.maxPeers ? { maxPeers: this.o.maxPeers } : {}),
+        // Joining: each try to reach a device kept with why it failed, which Hyperswarm keeps to itself (pair-diagnosis.ts).
+        ...(this.o.joining ? { tried: (publicKey: Buffer, opts: unknown, socket: unknown) => watchTry(this.tries, this.o.report, publicKey, opts, socket) } : {}),
+        closing: () => this.ctx.closing(),
+      },
+    });
     // A fixed port asked for and taken by something else: the DHT node is on another, which members told of the one
     // asked for will not find (0099). Said, so whoever runs it can see why.
     // Its server socket, once bound: address() gives the client socket while the node deems itself firewalled, which
     // is never the port asked for, and was said as taken when it was not.
     const asked = this.o.dhtPort;
+    const dht = seat.dht as unknown as HyperDHT;
     if (asked) {
       void dht.ready().then(() => {
         const on = (dht as unknown as { localAddress?: () => { port?: number } | null }).localAddress?.()?.port;
         if (on && on !== asked) this.ctx.log(`peers: the DHT node is on UDP port ${on}, not ${asked}: that port is taken by something else, or the node was made without it`);
       }, () => undefined);
     }
-    // Closed meanwhile: close() found no swarm to destroy, so this lets go of the node.
+    // Closed meanwhile: close() found no swarm to leave, so this does.
     if (this.ctx.closing()) {
-      await dht.destroy();
+      await seat.close(this.ctx.quitting());
       return false;
     }
-    // Under this device's own key (1037), whatever the workspace's secret is: a device that missed a new secret, or
-    // every one since it was last here, is found and finds the others all the same, as a server always was (0677).
-    this.swarm = this.makeSwarm(dht, this.ctx.key());
+    this.swarm = seat;
     if (this.o.offerRelay !== false) {
       // Offered once it is up, never waited for: on a network that blocks the DHT (a school's, say) it takes
       // minutes to give up, and the workspace (and the app's window) would wait as long to open.
@@ -328,30 +339,6 @@ export class NodeTransport {
     return true;
   }
 
-  /**
-   * A swarm on the DHT node, under `keyPair`, this device's own (1037). A device connected on the local network or
-   * over TCP is not connected to again through the DHT. Hyperswarm bans whomever its firewall refuses, for good: a
-   * device let go of when its link closes (unban). One not known is judged by whose it says it is once connected
-   * (connected).
-   */
-  private makeSwarm(dht: unknown, keyPair: SecretPair): Hyperswarm {
-    const swarm = new Hyperswarm({
-      keyPair,
-      // Joining: each try to reach a device kept with why it failed, which Hyperswarm keeps to itself (pair-diagnosis.ts).
-      dht: this.o.joining ? watchedConnects(dht as HyperDHT, this.tries, this.o.report).dht : dht,
-      firewall: (remote) => {
-        const key = remote.toString('hex');
-        return key === this.ctx.myKey() || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false;
-      },
-      relayThrough: (force) => this.net.relayFor(force),
-      // A server connects to every member of a workspace, and strangers can connect to it (0112): more than the 64 a
-      // device's swarm keeps, so connections no one lets in yet do not stop it reaching members.
-      ...(this.o.maxPeers ? { maxPeers: this.o.maxPeers } : {}),
-    });
-    swarm.on('connection', (conn) => this.connected(conn));
-    return swarm;
-  }
-
   /** What a join saw of the network, as lines for Details: each try to reach a device and why it failed, and how this computer stands. */
   seenLines(): string[] {
     return [...triesLines(this.tries, 'The device'), ...this.hereLines()];
@@ -364,7 +351,7 @@ export class NodeTransport {
   }
 
   /** What the DHT node says of the network, followed: as the swarm starts, and for each made again (rekey). */
-  private watchNetwork(swarm: Hyperswarm): void {
+  private watchNetwork(swarm: SwarmSeat): void {
     swarm.dht.on('network-change', () => {
       if (this.swarm !== swarm) return;
       this.networkChanged();
@@ -460,6 +447,7 @@ export class NodeTransport {
       port: this.o.peerPort,
       lan: this.o.lan !== false,
       accept: (sock, settled) => this.connections.tcpAccept(sock, settled),
+      taking: (on) => this.connections.taking(on),
       keys: () => this.announcing.lanKeys,
       found: (key, host, p) => this.connections.lanFound(key, host, p),
       log: (m) => this.ctx.log(m),
@@ -478,29 +466,9 @@ export class NodeTransport {
     return this.connections.live(key);
   }
 
-  /**
-   * A connection made. Through the DHT, it is known by whose it says it is first (whose.ts, 0677: a member is there
-   * under a key of the week), and judged again by that key; this layer's own are made under the device key already.
-   */
-  private connected(conn: SwarmConnection): void {
-    if (this.connections.isOwn(conn)) return this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'));
-    // Through the DHT: gone quiet (its keepalives stop) counts as gone, as for this layer's own (QUIET_MS).
-    (conn as unknown as { setTimeout?(ms: number): void }).setTimeout?.(QUIET_MS);
-    conn.on('error', () => undefined);
-    // The other end's link opens its control channel as it connects: held, not refused, until this end's link opens it
-    // too (protomux refuses a channel opened at one end that nothing here waits for).
-    const mux = Protomux.from(conn);
-    let release = () => undefined as void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    mux.pair({ protocol: CONTROL }, () => held);
-    void whose(conn, this.ctx.key()).then((key) => {
-      const under = conn.remotePublicKey.toString('hex');
-      const gone = (conn as unknown as { destroyed?: boolean }).destroyed;
-      if (!key || gone || this.ctx.closing() || (key !== under && (key === this.ctx.myKey() || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false))) conn.destroy();
-      else this.ctx.linkUp(conn, key);
-      mux.unpair({ protocol: CONTROL });
-      release();
-    });
+  /** A connection of this layer's own made (TCP, the local network, a tunnel), under the device's own key: a link, for this workspace, on it. */
+  private connected(conn: SwarmConnection, before = false): void {
+    this.ctx.linkUp(conn, conn.remotePublicKey.toString('hex'), undefined, before);
   }
 
   /** What is remembered of these devices (removed ones: nodeMembership.ts, refresh) let go of. */

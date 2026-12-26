@@ -31,8 +31,8 @@ function xor(a: Buffer, b: Buffer): Buffer {
  * ends here; and over one link to another computer, the others find the
  * workspaces they share with it (also).
  */
-const computers = new Map<string, Map<string, Tunnels>>();
-const localNodes = (computer: string) => computers.get(computer) ?? computers.set(computer, new Map()).get(computer)!;
+const computers = new Map<string, Set<Tunnels>>();
+const localNodes = (computer: string) => computers.get(computer) ?? computers.set(computer, new Set()).get(computer)!;
 
 /** What tunnels reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface TunnelsContext {
@@ -66,17 +66,17 @@ export class Tunnels {
 
   /** This node, among this computer's (it has started): tunnels for it end here. */
   register(): void {
-    localNodes(this.ctx.computer()).set(this.ctx.myKey(), this);
+    localNodes(this.ctx.computer()).add(this);
   }
 
   /** This node no longer among this computer's (it is closing), unless another took its place. */
   unregister(): void {
-    if (localNodes(this.ctx.computer()).get(this.ctx.myKey()) === this) localNodes(this.ctx.computer()).delete(this.ctx.myKey());
+    localNodes(this.ctx.computer()).delete(this);
   }
 
   /** The other workspaces of this computer that devices connected here share with it: over the same links. */
   sayAlsoToOthers(): void {
-    for (const other of localNodes(this.ctx.computer()).values()) if (other !== this) for (const l of other.ctx.links().values()) if (l.accepted) other.sayAlso(l);
+    for (const other of localNodes(this.ctx.computer())) if (other !== this) for (const l of other.ctx.links().values()) if (l.accepted) other.sayAlso(l);
   }
 
   /**
@@ -88,7 +88,9 @@ export class Tunnels {
   tunnelTo(key: string, via: PeerLink, also = false): void {
     if (this.ctx.closing() || key === this.ctx.myKey() || this.ctx.isOut(key) || this.ctx.live(key) || this.ctx.ownDialling().has(key) || via.closed) return;
     this.ctx.ownDialling().add(key);
-    const raw = via.openTunnel({ to: key, from: this.ctx.myKey(), ...(also ? { also: true } : {}) });
+    // For another workspace of the two computers: said which, as only a device that knows its secret can tell (sayAlso).
+    const code = also ? this.alsoCode(key, this.ctx.myKey()) : null;
+    const raw = via.openTunnel({ to: key, from: this.ctx.myKey(), ...(also ? { also: true } : {}), ...(code ? { code } : {}) });
     const stream = new NoiseSecretStream(true, raw, { keyPair: this.ctx.key(), remotePublicKey: Buffer.from(key, 'hex'), keepAlive: 5000 });
     this.ctx.ownOpened(stream, 'tunnel', () => this.ctx.ownDialling().delete(key), key, also);
   }
@@ -101,7 +103,10 @@ export class Tunnels {
   tunnelAsked(link: PeerLink, ask: TunnelAsk, stream: Duplex): void {
     // Nor for, nor to, a device out since it was let in (isOut), while it is let go of.
     if (!link.accepted || this.ctx.closing() || this.ctx.isOut(link.key) || this.ctx.isOut(ask.to)) return void stream.destroy();
-    const here = localNodes(this.ctx.computer()).get(ask.to);
+    // This computer's device under that key: this workspace's, where it has one (several workspaces may be under one
+    // key, 1037); else another workspace's, the one the ask's code names where it names one (sayAlso).
+    const under = [...localNodes(this.ctx.computer())].filter((n) => n.ctx.myKey() === ask.to && !n.ctx.closing());
+    const here = under.find((n) => n.ctx.ws()?.id === this.ctx.ws()!.id) ?? (ask.code ? under.find((n) => n.alsoCode(ask.to, ask.from) === ask.code) : under[0]);
     if (here) {
       if (here.ctx.ws()?.id === this.ctx.ws()!.id) return here.tunnelArrived(ask.from, stream, !!ask.also);
       // Another workspace's device on this computer (one link per pair of computers): only for a device that is in
@@ -129,6 +134,12 @@ export class Tunnels {
     pipeline(onward, stream, end);
   }
 
+  /** This workspace's code between two devices, for a tunnel asked on another workspace's link: from its secret, none without. */
+  alsoCode(to: string, from: string): string | null {
+    const secret = this.ctx.ws()?.secret;
+    return secret ? keyedHashing('sha256', lanKeyFor(secret)).update(`kuraa also tunnel\0${to}\0${from}`).digest('hex').slice(0, 32) : null;
+  }
+
   /** A tunnel from another device has reached this one: a link like any other, once it proves it is `from`. */
   tunnelArrived(from: string, stream: Duplex, also = false): void {
     if (this.ctx.closing() || this.ctx.refuse(from) || this.ctx.live(from)) return void stream.destroy();
@@ -144,7 +155,7 @@ export class Tunnels {
    */
   sayAlso(link: PeerLink): void {
     const entries = [];
-    for (const n of localNodes(this.ctx.computer()).values()) {
+    for (const n of localNodes(this.ctx.computer())) {
       if (n === this || !n.ctx.ws()?.secret) continue;
       const k = lanKeyFor(n.ctx.ws()!.secret);
       const pad = keyedHashing('sha256', k).update(`kuraa also key\0${this.ctx.myKey()}\0${link.key}`).digest();
@@ -157,7 +168,7 @@ export class Tunnels {
   heardAlso(link: PeerLink, entries: { t: string; k: string }[]): void {
     const said = new Map<string, string>();
     for (const e of entries.slice(0, MAX_ALSO)) said.set(e.t, e.k);
-    for (const n of localNodes(this.ctx.computer()).values()) {
+    for (const n of localNodes(this.ctx.computer())) {
       if (n === this || !n.ctx.ws()?.secret || n.ctx.closing()) continue;
       const k = lanKeyFor(n.ctx.ws()!.secret);
       const enc = said.get(keyedHashing('sha256', k).update(`kuraa also\0${link.key}\0${this.ctx.myKey()}`).digest('hex').slice(0, 32));

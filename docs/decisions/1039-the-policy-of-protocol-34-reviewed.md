@@ -130,8 +130,14 @@ From the second reviewer's reading; each to be shown by a test first.
    then what was made on top of it with that merge, where the file is kept as the first merge has it. Both are merges
    as devices make and check them already, the same two whichever side a device is on, so nothing of how a merge is
    judged changes, nor the version of merging. A device not updated yet makes the one merge as before, and loses as
-   before where its merge is the one others move onto. Not built: the check of a merge's word that it kept a file
-   (`wouldRefuse`) still looks at the last change alone on each side.
+   before; but its merge's word that it kept the file out is no longer taken where it drops a change that counts
+   (below), so the others, and that change's maker, keep it.
+   *The check of a merge's word, shown and built too.* It looked at the last change alone on each side
+   (`wouldRefuse`): run, the one merge made the old way, dropping the allowed change with the refused one, was taken
+   by its maker's own device with nothing refused. Now, where someone who may had changed the file beneath what was
+   kept out, the merge is to hold the file as the plain merge of its other side with that commit does, made again
+   here; else what it holds is its maker's own change, judged as any. And a merge's own change refused on top of an
+   allowed one says the side that holds it, to bring in first, as a commit's does.
 2. **After the hour's wait, a refusal that rests on a cutoff commit not held is written into a merge**, and nothing
    judges it again when the commit comes. In spaces the cutoff's tips are every space's in one list
    ([1000](1000-what-the-review-of-21-december-found.md), A1), so some are always absent to a device that does not
@@ -148,7 +154,8 @@ From the second reviewer's reading; each to be shown by a test first.
    back too; on terms that leave its maker nothing to choose: made on a merge that says it kept that change out so,
    the change the last to the file on that side, counting on the device that judges, and the file as the plain merge
    has it, made again there. Run between real hosts (`peers-put-back.test.ts`), the one commit not yet come set up by
-   hand; in a space, not run. Not built: refusals written before this, which say nothing to look for. A device not
+   hand; in a space, run on the gate and the functions that put back (`gate.test.ts`: judged there as in the
+   workspace's own history, and put back into the space), not between hosts. Not built: refusals written before this, which say nothing to look for. A device not
    updated judges the commit as its signer's change, and refuses it where they may not change the file. Two devices
    that both see it may each put it back: the same file twice, merged as one. The cutoff named for each space is as
    it was.

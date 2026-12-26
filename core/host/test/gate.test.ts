@@ -18,7 +18,8 @@ import { PeerNode, STILL_ARRIVING } from '../src/peers/node.js';
 import { personFile } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { startHost } from './kuraa-host.js';
-import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { makeOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { spaceRef } from '../src/base/spaceRefs.js';
 import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import type { Repository } from '../src/repository.js';
@@ -436,6 +437,52 @@ describe('the gate, step 4', () => {
     expect(brought).toBeNull();
   });
 
+  it('puts back in a space too what a reader removed made before their cutoff, refused after the hour (1039)', async () => {
+    // A space Ada and Bo read; Bo's work in it before he was taken out, the second commit what the removal names.
+    const all = repo();
+    const space = spaceIdFor(WS, ada.id, '5e'.repeat(16));
+    const first = await commit(all, 'free.md', 'Bo’s, before he was taken out.\n', bo.key);
+    const head = await commit(all, 'notes.md', '# Notes\n\nThe tide was out.\n\nBo’s last line.\n', bo.key);
+    const p = { ...policy({ t: 'space', id: space, audience: [ada.id, bo.id].sort(), nonce: '5e'.repeat(16) }, { t: 'revoke', group: 'workspace', who: bo.id, cutoff: [head] }), space };
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-gate-'));
+    dirs.push(dir);
+    run(dir, 'init', '-q', '-b', 'main');
+    run(dir, 'fetch', '-q', all.dir, first);
+    const git = repositoryAt(dir);
+    const typeFor = (path: string, h: string) => registry.resolve(path, h);
+    const show = (c: string, path: string) => run(dir, 'show', `${c}:${path}`);
+    // As in the workspace's own history: counted while the cutoff's commit is here, refused by what is here without it.
+    expect((await gate(all.git, all.base, first, p)).refused).toEqual([]);
+    const g = await gate(git, all.base, first, p);
+    expect(g.refused).toEqual([{ commit: first, path: 'free.md', by: 'Bo', unsure: true }]);
+    const merged = await mergeCommits(git, all.base, first, { typeFor, keeps: g.keeps, refused: g.refused });
+    run(dir, 'fetch', '-q', all.dir, head);
+    const late = await gate(git, merged.commit, head, p);
+    const tip = (await mergeCommits(git, merged.commit, head, { typeFor, keeps: late.keeps, refused: late.refused })).commit;
+    expect(show(tip, 'free.md')).toBe('Anyone may.');
+    run(dir, 'update-ref', spaceRef(space, 'main'), tip);
+    // The device looks again at the space's history, and brings what it puts back into the space.
+    let brought: { space: string; branch: string; commit: string } | null = null;
+    const integrator = new Integrator(
+      { git, log: () => undefined, bringSpace: async (_turn: unknown, id: string, branch: string, c: string) => void (brought = { space: id, branch, commit: c }) } as never,
+      { mergeTypes: () => registry, signRaw: (raw: Buffer) => signCommitObject(raw, ada.key), trailersHere: async () => [`Kuraa-Workspace: ${WS}`] } as never,
+    );
+    const sync = Object.assign(Object.create(Bringing.prototype) as object, {
+      host: { git, log: () => undefined, restoreRefused: (turn: never, branch: string, merge: string, changes: { commit: string; path: string }[], in_: string | null) => integrator.restoreRefused(turn, branch, merge, changes, in_) },
+      node: { ws: { id: WS, forkedFrom: null }, myKey: hex(ada.key) }, bringing: null, unsure: new Map(), gateContext: async () => p,
+    }) as unknown as { restoreCounted(turn: unknown, branch: string, space: string | null): Promise<void> };
+    // Nothing of it in the workspace's own history, which has no such branch here.
+    await sync.restoreCounted(null, 'main', null);
+    expect(brought).toBeNull();
+    await sync.restoreCounted(null, 'main', space);
+    expect(brought).toMatchObject({ space, branch: 'main' });
+    const ctx: GateContext = { ...p, workspace: WS, remake: async (x, y) => run(dir, 'rev-parse', `${(await mergeCommits(git, x, y, { typeFor })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
+    expect(await gate(git, tip, brought!.commit, ctx)).toMatchObject({ refused: [], waitFor: [] });
+    const end = (await mergeCommits(git, tip, brought!.commit, { typeFor })).commit;
+    expect(show(end, 'free.md')).toBe('Bo’s, before he was taken out.');
+    expect(show(end, 'notes.md')).toContain('Bo’s last line.');
+  });
+
   it('makes no removal’s cutoff on a copy of the workspace still arriving, which would cut all the person did (1013, the review’s 13)', async () => {
     const r = repo();
     const node = (o: { copying?: boolean; joining?: boolean }) => new PeerNode({ dir: r.dir, git: r.git, stateDir: join(r.dir, '.git', 'kuraa'), branch: async () => 'main', keys: new PersonKeys(personFile()), log: () => undefined, ...o });
@@ -628,6 +675,14 @@ describe('the gate, step 4', () => {
       }
       // With no allowed change beneath it among the commits coming, as before: nothing to bring in first.
       expect((await gate(r.git, adas, bos, ctx)).beneath).toBeUndefined();
+      // The one merge a device not updated makes, or a changed app: the file kept as the third device had it, Ada's
+      // change dropped with Bo's. Its word that it kept the file out is not taken: no one who may change the file made
+      // that merge, and on Ada's device, and on one at the start, her change stays.
+      const g = await gate(r.git, thirds, bos, ctx);
+      const old = await mergeCommits(r.git, thirds, bos, { typeFor: (path, head) => registry.resolve(path, head), keeps: g.keeps, refused: g.refused, signature: h.host.mergeSignature });
+      expect(run(r.dir, 'show', `${old.commit}:notes.md`)).toBe('# Notes\n\nThe tide was out.');
+      expect((await gate(r.git, adas, old.commit, ctx)).refused.map((x) => [x.path, x.commit])).toEqual([['notes.md', old.commit]]);
+      expect(run(r.dir, 'show', `${(await h.host.merge(adas, old.commit)).commit}:notes.md`)).toBe('# Field notes\n\nThe tide was out.');
     } finally {
       await h.close();
     }

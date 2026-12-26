@@ -479,7 +479,8 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     // too, that one's; else its parent, where these commits changed the file before it (a merge's own change: none).
     const say = (path: string, t: Taint) => {
       const before = tainted.get(path);
-      const beneath = !t ? undefined : before ? before.beneath : parents.length === 1 && tainted.has(path) ? parents[0] : undefined;
+      // A merge's own change refused: the side of it that holds the file as someone who may left it.
+      const beneath = !t ? undefined : before ? before.beneath : !tainted.has(path) ? undefined : parents.length === 1 ? parents[0] : parents.find((p) => states.get(p)?.has(path) && states.get(p)!.get(path) === null);
       tainted.set(path, t && beneath ? { ...t, beneath } : t);
     };
     if (known) {
@@ -796,20 +797,34 @@ async function mergeChanges(git: Repository, merge: string, parents: string[], m
    * (0099): the last change to the path on each side whose version the merge does
    * not hold was made by someone who may not change it here (or by a server, or no
    * one known). A merge's word alone would let whoever made it undo anyone's change.
+   *
+   * And nothing beneath that change that counts is dropped with it (1039): where someone who may had changed the
+   * file on that side, under the changes kept out, the merge holds the file as the plain merge of its other side
+   * with that commit does (made again here; a device makes two merges for it, mergeJudged, and the second has no
+   * such commit on the side it keeps out). Else the last change alone was looked at, and a merge by a device not
+   * updated, or a changed app, took an allowed change away with a refused one made on top of it, unseen.
    */
   const wouldRefuse = async (path: string, mine: string | null): Promise<boolean> => {
     const parted = await mergeBase();
     for (const p of parents) {
       if ((await blobAt(git, p, path)) === mine) continue;
-      const last = (await git.log({ from: [p], not: parted ? [parted] : [], paths: [path], max: 1 }))[0]?.oid;
-      if (!last) continue;
-      // Whose it is as the gate would judge it (attribute): a change this device would take, not kept out.
+      const changes = (await git.log({ from: [p], not: parted ? [parted] : [], paths: [path] })).map((c) => c.oid);
+      // Whose each is as the gate would judge it (attribute): one this device would take is not kept out.
       // Where that rests on a cut's commit not here (1000, A1), the merge waits for it as a commit would (attributed).
-      const a = await attribute(git, last, ctx);
-      attributed?.(a);
-      const { by: who, cut } = a;
-      if (cut || !who) continue;
-      if (mayChangeCounted(ctx.policy, who, path, ctx.space ?? null)) return false;
+      const counts = async (c: string) => {
+        const a = await attribute(git, c, ctx);
+        attributed?.(a);
+        return !a.cut && !!a.by && mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null);
+      };
+      if (!changes.length) continue;
+      if (await counts(changes[0]!)) return false;
+      // The latest beneath it that counts: the merge is to hold the file as the plain merge with that commit does.
+      for (const c of changes.slice(1)) {
+        if (!(await counts(c))) continue;
+        const other = parents.length === 2 ? parents.find((x) => x !== p) : undefined;
+        if (!other || !ctx.remake || (await files(await ctx.remake(other, c), merge)).includes(path)) return false;
+        break;
+      }
     }
     return true;
   };

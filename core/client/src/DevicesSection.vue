@@ -46,6 +46,19 @@ const { info, load } = usePeers(() => props.api);
 // Busy while something is done, what went wrong said, the people read again after (actions.ts).
 const { busy, error, act } = useAction(load);
 
+/**
+ * The primary device taken from an earlier sign-in of one of this person's devices (1044): that sign-in signed out by
+ * their identity, as any device of theirs is in Settings › You (it asks that it is them), which leaves no primary
+ * device to wait for; then this device made it.
+ */
+async function takeFromGone() {
+  const i = info.value;
+  const key = i?.enabled ? i.settling?.writerGone : undefined;
+  if (!key) return;
+  await props.api.revokeKey(key);
+  await props.api.orderHere(true);
+}
+
 /** Add a server… open (0507): your servers, and an invite link for any other. */
 const addingServer = ref(false);
 /** Go back to an earlier point… (1020) is open. */
@@ -99,7 +112,8 @@ const UNSETTLED_MS = 60 * 60_000;
 const unsettled = (i: Info) => {
   const s = i.removed ? null : i.settling;
   // Said at once where it waits for this person to choose which of their devices is the primary one (1026).
-  if (!s || s.unmovedSince === null || (!s.canTake && Date.now() - s.unmovedSince < UNSETTLED_MS)) return null;
+  // And where the primary device is an earlier sign-in of theirs that no device uses (1044): theirs to end, here.
+  if (!s || s.unmovedSince === null || (!s.canTake && !s.writerGone && Date.now() - s.unmovedSince < UNSETTLED_MS)) return null;
   return time(new Date(s.unmovedSince).toISOString());
 };
 
@@ -162,7 +176,7 @@ const noContact = (i: Info) =>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->
     <p v-for="h in info.writesHeld ?? []" :key="`${h.settings ? 's' : 'r'}:${h.kind}`" class="menu-facts warn" role="status" data-testid="writes-held">{{ S.devices.writesHeld(h.made, S.devices.writesHeldWhat(h.kind, !!h.settings)) }}</p>
-    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : info.settling?.canTake ? S.devices.unsettledChoose : info.settling?.ownersOther ? S.devices.unsettledYours(unsettled(info)!) : info.settling?.notBegun ? S.devices.unsettledNotBegun : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
+    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : info.settling?.canTake ? S.devices.unsettledChoose : info.settling?.writerGone ? S.devices.unsettledGone : info.settling?.ownersOther ? S.devices.unsettledYours(unsettled(info)!) : info.settling?.notBegun ? S.devices.unsettledNotBegun : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
     <p v-if="!info.removed && info.settling?.disagrees" class="menu-facts warn" role="status" data-testid="disagrees">{{ S.devices.disagrees }}</p>
     <p v-if="!info.removed && networkSaid(info)" class="menu-facts warn" data-testid="this-network">{{ networkSaid(info) }}</p>
 
@@ -222,6 +236,8 @@ const noContact = (i: Info) =>
       <!-- The owner's device, where none of theirs is the primary one, settling the changes to who is in (1013, 1021): made so here. Moving
            it off the device that does, and tidying the record, are How it is kept's (WorkspaceKept; the owner, 25 December). -->
       <button v-if="info.settling?.canTake" type="button" :disabled="busy" data-testid="order-here" @click="act(() => api.orderHere(true))">{{ S.devices.orderHere }}</button>
+      <!-- The primary device an earlier sign-in of theirs that no device uses (1044): signed out by their identity, then this one made it. -->
+      <button v-else-if="info.settling?.writerGone" type="button" :disabled="busy" data-testid="order-here-gone" @click="act(takeFromGone)">{{ S.devices.orderHere }}</button>
     </div>
 
     <FormerServers v-if="!hasServers(info) && info.people?.formerServers?.length && managesServers(info)" :formers="info.people.formerServers" :busy="busy" @block="blockFormer" />

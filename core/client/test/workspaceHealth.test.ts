@@ -58,6 +58,8 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 10 * 60_000, waitingFor: null } }) }), NOW)).toEqual([]);
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: null } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettled(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: 'p:' + 'a'.repeat(64) } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettledAwaiting(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
+    // The primary device an earlier sign-in of the owner's own device, used by none (1044): said at once, to them.
+    expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 60_000, waitingFor: null, writer: 'elsewhere', ownersOther: true, writerGone: 'b'.repeat(64) } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettledGone, where: 'people' }]);
     // Another state than the owner's device says (1013): said at once, failing.
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 3, unmovedSince: null, waitingFor: null, disagrees: 1 } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.disagrees, where: 'people' }]);
     // A dispute (1013): two histories that end with two owners.

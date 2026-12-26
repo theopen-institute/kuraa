@@ -335,6 +335,8 @@ export const settingsStrings = {
     unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s primary device. It settles them once it is online. If it is lost, the owner signs it out and chooses another of theirs.', 'since'),
     unsettledChoose: 'This workspace needs a primary device: one of yours, often on, to settle changes to who is in it. Choose it in People, on that device.',
     unsettledNotBegun: 'Changes to who is in this workspace are waiting for the owner to open it with this version of Kuraa.',
+    /** 1044: said to the owner, whose device signed in again and left the primary device behind. */
+    unsettledGone: 'This workspace’s primary device was one of your devices before it signed in again, so it settles nothing now. Make this device the primary one in People.',
     unsettledAwaiting: message('Changes to who is in this workspace have been waiting since {since} for one from the owner’s device that has not reached this device yet. It comes once a device that has it is online.', 'since'),
     /** 1013: two branches of checkpoints with as many writers, that end with two owners. */
     dispute: 'This workspace has two histories that disagree about who owns it. Every device follows the same one. If it is the wrong one, the owner can claim the workspace again.',

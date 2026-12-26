@@ -1054,7 +1054,7 @@ jobs:
             echo "::error::The app carries Sparkle $carried (apps/notes-mac/Package.swift) and this job fetches $SPARKLE_VERSION's tools: set SPARKLE_VERSION and SPARKLE_SHA256 here to the same release."
             exit 1
           fi
-          curl -sSfL -o "$RUNNER_TEMP/sparkle.tar.xz" "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          curl -sSfL --retry 4 --retry-all-errors -o "$RUNNER_TEMP/sparkle.tar.xz" "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
           echo "$SPARKLE_SHA256  $RUNNER_TEMP/sparkle.tar.xz" | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/sparkle"
           tar -xJf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle" bin/generate_appcast

@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { arch, env, platform } from 'node:process';
 import { brotliDecompressSync } from 'node:zlib';
-import { Buffer } from 'node:buffer';
+import { download } from '../../../dev/scripts/download.mjs';
 import { builtFrom, PIN_HOW, published, readSources, releaseUrl, sha256, unpinned } from './pins.mjs';
 
 const PKG = join(import.meta.dirname, '..');
@@ -32,9 +32,7 @@ export async function fetched(tag, name, want) {
   let packed = existsSync(file) ? readFileSync(file) : null;
   if (!packed || sha256(packed) !== want.sha256) {
     const url = releaseUrl(tag, name);
-    const res = await globalThis.fetch(url, { redirect: 'follow' });
-    if (!res.ok) throw new Error(`${url}: ${res.status}`);
-    packed = Buffer.from(await res.arrayBuffer());
+    packed = await download(url);
     if (sha256(packed) !== want.sha256 || packed.length !== want.bytes) throw new Error(`${url} is not what sources.json pins`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(`${file}.part`, packed);

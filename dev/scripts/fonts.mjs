@@ -22,13 +22,13 @@
 // a font of that name installed on the computer, perhaps another version, is never mixed with these, and a theme's own
 // font file never mistaken for one. Needs tar. The packages are kept in the cache folder (KURAA_FONTS_CACHE, else the
 // user's cache folder: kuraa/fonts); Adobe's is large (41 MB), fetched once.
-import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { env, platform, stdout } from 'node:process';
+import { download } from './download.mjs';
 
 const STATIC = ['400.css', '400-italic.css', '700.css', '700-italic.css'];
 const OPTICAL = ['opsz.css', 'opsz-italic.css'];
@@ -94,9 +94,7 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 async function cached(url, expected, path) {
   if (!existsSync(path)) {
     stdout.write(`fetching ${url}\n`);
-    const res = await globalThis.fetch(url);
-    if (!res.ok) throw new Error(`${url}: ${res.status}`);
-    writeFileSync(path, Buffer.from(await res.arrayBuffer()));
+    writeFileSync(path, await download(url));
   }
   const got = sha256(readFileSync(path));
   if (got !== expected) {

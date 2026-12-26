@@ -19,7 +19,6 @@
 // (https://github.com/Myriad-Dreamin/typst.ts). The fonts are typst-assets'
 // (https://github.com/typst/typst-assets), each under its own licence (SIL Open
 // Font License, GUST Font License, Bitstream Vera), which the font files carry.
-import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -27,6 +26,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { argv, env, exit, pid, platform, stderr, stdout } from 'node:process';
+import { download } from './download.mjs';
 
 // What is fetched, and its checksums: @kuraa-writer/render-pandoc's sources.json, which the app fetches from too
 // when it is first needed (0135).
@@ -45,10 +45,9 @@ export function cacheDir() {
   return join(base, 'kuraa', 'render-tools');
 }
 
-async function download(url, sha256) {
-  const res = await globalThis.fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
+/** `once`: not asked for again where it fails (an install, which goes on without it, does not wait where it is offline). */
+async function checked(url, sha256, once) {
+  const bytes = await download(url, once ? { waits: [] } : {});
   const got = createHash('sha256').update(bytes).digest('hex');
   if (got !== sha256) throw new ChecksumMismatch(`${url}: checksum ${got}, expected ${sha256}`);
   return bytes;
@@ -75,11 +74,11 @@ async function fill(dir, make) {
   return true;
 }
 
-export async function fetchPandoc(cache = cacheDir()) {
+export async function fetchPandoc(cache = cacheDir(), once = false) {
   const dir = join(cache, `pandoc-${PANDOC.version}`);
   const fetched = await fill(dir, async (tmp) => {
     const archive = join(tmp, 'pandoc.zip');
-    writeFileSync(archive, await download(PANDOC.url, PANDOC.sha256));
+    writeFileSync(archive, await checked(PANDOC.url, PANDOC.sha256, once));
     try {
       // bsdtar (macOS, Windows) reads zip; on Linux, unzip.
       if (platform === 'linux') execFileSync('unzip', ['-q', archive, '-d', tmp]);
@@ -96,10 +95,10 @@ export async function fetchPandoc(cache = cacheDir()) {
   return dir;
 }
 
-export async function fetchFonts(cache = cacheDir()) {
+export async function fetchFonts(cache = cacheDir(), once = false) {
   const dir = join(cache, `typst-fonts-${FONTS_TAG}`);
   const fetched = await fill(dir, async (tmp) => {
-    for (const [name, sha256] of FONTS) writeFileSync(join(tmp, name), await download(`${SOURCES.fonts.base}${name}`, sha256));
+    for (const [name, sha256] of FONTS) writeFileSync(join(tmp, name), await checked(`${SOURCES.fonts.base}${name}`, sha256, once));
   });
   stdout.write(`Typst's fonts (${FONTS_TAG}): ${fetched ? 'fetched' : 'already there'}\n`);
   return dir;
@@ -154,8 +153,8 @@ async function main() {
     stderr.write(`Could not place Mermaid (${e.message}); this checkout's host offers to download it.\n`);
   }
   try {
-    const pandoc = await fetchPandoc();
-    const fonts = await fetchFonts();
+    const pandoc = await fetchPandoc(undefined, quiet);
+    const fonts = await fetchFonts(undefined, quiet);
     if (into) {
       const copy = (from, to, filter = () => true) => {
         rmSync(to, { recursive: true, force: true });

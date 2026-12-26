@@ -563,8 +563,10 @@ const made = new Map<string, SetItem>();
 function took() {
   const r = asked.value.value;
   if (!r) return;
-  // Kept for the next opening of it (1036), which shows it until the host has answered.
-  if (!asked.placeholder.value) lastShown.set(folder, r);
+  // Kept for the next opening of it (1036), which shows it until the host has answered; one not a set is not.
+  const answered = !asked.placeholder.value;
+  if (answered && r.set) lastShown.set(folder, r);
+  else if (answered) lastShown.delete(folder);
   // While the set's own changes are on their way, what is shown is what was asked for.
   if (!saving) set.value = r.set;
   // Those added here and not yet in an answer (one asked before each was made) kept, so none goes and comes back.
@@ -572,8 +574,8 @@ function took() {
   items.value = withWriting(made.size ? [...r.items, ...made.values()] : r.items);
   // A set just made here, with no columns yet: its columns, to choose them. Only then: one left without columns
   // opens as its list, the columns behind their button.
-  if (first && takeJustMade(folder) && r.set && !r.set.properties.length) void nextTick(() => dropDown('columns'));
-  first = false;
+  if (answered && first && takeJustMade(folder) && r.set && !r.set.properties.length) void nextTick(() => dropDown('columns'));
+  if (answered) first = false;
   failed.value = null;
 }
 watch(asked.answeredAt, took, { immediate: true });

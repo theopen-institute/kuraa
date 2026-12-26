@@ -363,8 +363,8 @@ A component that brings a feature by its host part and block renderers by its pa
 ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md) §5).
 
 - `ctx.files` (`kuraa.page.files`): the workspace's files (list, open, create, move, delete, place, their marks), each
-  write gated by `may`; one still being made opened at once, its title shown until it is there (`openWhenMade`, 1.7,
-  [1016](../decisions/1016-the-ways-of-opening-one-list.md)); files from the computer added to a folder as they are, as a drop on the file list adds them
+  write gated by `may`; one still being made opened at once, its title shown and its text typed until it is there (`openWhenMade`, 1.7,
+  [1016](../decisions/1016-the-ways-of-opening-one-list.md), [1036](../decisions/1036-the-iphones-page-kept-as-its-host-starts-again.md)); files from the computer added to a folder as they are, as a drop on the file list adds them
   (`add`, 1.2: Import's for what it makes no documents of, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)); told of a change
   (`onChange`), with the file where one alone changed as its document is edited (1.4, [0835](../decisions/0835-a-title-typed-told-of-its-file-alone.md)); and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file

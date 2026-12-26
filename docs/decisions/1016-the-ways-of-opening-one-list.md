@@ -6,7 +6,7 @@ changes: [0490, 0541, 0596, 0679, 1002]
 # 1016 · The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1026](1026-the-reports-of-25-december.md).
+> Changed by [1026](1026-the-reports-of-25-december.md) and [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-23), who took [1015](1015-the-iphones-reports-of-23-december.md)'s recommendations. Built.**

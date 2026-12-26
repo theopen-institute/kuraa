@@ -173,11 +173,8 @@ const viewReady = computed(() => !!props.app.documentView(props.v.id));
 
 /** What is written in its document before it is there (1036): its field has the focus as it comes. */
 const ahead = computed(() => props.app.aheadIn(props.v.id));
-let focused: unknown = null;
-function takeFocus(el: unknown) {
-  if (el instanceof HTMLElement && el !== focused) el.focus({ preventScroll: true });
-  focused = el;
-}
+/** As it is in the page: a ref's function is called before that, when it cannot have the focus yet. */
+const vTakeFocus = { mounted: (el: HTMLElement) => el.focus({ preventScroll: true }) };
 
 /** Its document's menu at its top right (⋯, or the monogram in its place): a document shown, its tabs not in the row. */
 const docMenuHere = computed(() => !props.v.pane.viewing && !props.inRow);
@@ -291,7 +288,7 @@ onBeforeUnmount(() => gripDown?.());
       <div v-if="ahead" :key="ahead.id" class="pane-making" :class="{ 'bar-to-come': app.formatBar }" role="group" :aria-label="S.panes.making(ahead.title)" data-testid="pane-making">
         <div class="pane-making-page">
           <h1 class="pane-making-title">{{ ahead.title }}</h1>
-          <textarea :ref="takeFocus" v-model="ahead.words" class="pane-making-text" rows="1" :aria-label="ahead.title" data-testid="pane-making-text" @compositionstart="ahead.composing = true" @compositionend="ahead.composing = false" />
+          <textarea v-take-focus v-model="ahead.words" class="pane-making-text" rows="1" :aria-label="ahead.title" data-testid="pane-making-text" @compositionstart="ahead.composing = true" @compositionend="ahead.composing = false" />
         </div>
       </div>
       <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->

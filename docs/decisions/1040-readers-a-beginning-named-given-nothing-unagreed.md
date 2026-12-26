@@ -71,4 +71,7 @@ No change of protocol: the records are as they were, and every device judges the
 - A workspace that is not sealed is as it was: its owner reads everything, so whoever a beginning makes its owner
   does. With the audit of forking (1039, finding 1).
 - With *Owner can read everything* on, a space made after a beginning names whoever the beginning made owner.
-- Not run between real hosts: on the simulator and on the keyring.
+- Run on a real host too (`peers-sealed-readers.test.ts`: a sealed workspace, the beginning made by hand on its
+  owner's device and handed to a reader's device that was away; no key sealed, no access, no ref shown, no tip said,
+  until its person's **Yes**). Not run: the two devices connected as it happens, and a reader's lockbox ending it
+  between hosts (on the keyring alone).

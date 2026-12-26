@@ -2342,7 +2342,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A space this device first learns of from a beginning: everyone it names is noted, and only this person's Yes ends it, as the device knew no reader of it.
 - A workspace that is not sealed is as it was: its owner reads everything, so whoever a beginning makes its owner does.
 - With Owner can read everything on, a space made after a beginning names whoever the beginning made owner.
-- Not run between real hosts: on the simulator and on the keyring.
+- Run on a real host too (`peers-sealed-readers.test.ts`: a sealed workspace, the beginning made by hand on its owner's device and handed to a reader's device that was away; no key sealed, no access, no ref shown, no…
 
 ## Hosts, hubs and servers
 

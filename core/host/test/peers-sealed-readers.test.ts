@@ -1,0 +1,83 @@
+// Whom a beginning of the log names as reading a sealed space, that a device did not know to read it, is given
+// nothing of the space by that device (1040): on a real host, with its own identity, keyring and access. The beginning
+// is made by hand, as whoever held the writer's device with a changed app would, and handed to a device that was away.
+import { describe, expect, it } from 'vitest';
+import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { api, git, pair, start, until } from './peers-setup.js';
+import type { RunningHost } from './kuraa-host.js';
+import { lockboxFor } from '../src/peers/spaceKeys.js';
+import { SPACES } from '../src/base/spaceRefs.js';
+
+describe('a reader a beginning named, on a real host (1040)', () => {
+  it('is sealed no key of the space and shown none of it by a device that was away, until its person agrees', async () => {
+    const sealedOnly = { net: { spacesSealedOnly: true, unsealed: true } };
+    const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    const adasDevice = (await a.host.peers!.status()).device.key;
+    const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
+    // Bo's plan, read by him alone, in a workspace its owner seals; written under the space's key.
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nAda’s surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo] }) })).status).toBe(200);
+    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/spaces/'))![1]!;
+    await until(async () => (await policyOf(a)).spaces.has(space), 30_000, 'Bo’s space known on Ada’s device');
+    await a.host.peers!.seal();
+    await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nAda’s surprise party is on Friday. Cy brings cake.\n');
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
+    const lockboxes = async (h: RunningHost) => (await h.host.peers!.node.spaceKeys.records(space)).flatMap((r) => (r.kind === 'lockbox' ? [r.for] : []));
+    await until(async () => (await lockboxes(b)).length > 0, 30_000, 'the space’s key made on Bo’s device');
+    await until(async () => { const s = await a.host.peers!.node.settling(); return s.settled === s.of; }, 30_000, 'all placed on Ada’s device');
+    await until(async () => (await b.host.peers!.node.identity.pin()) === (await a.host.peers!.node.identity.pin()), 30_000, 'both under one genesis');
+
+    // Bo's device away while Ada's confirms more.
+    await b.close();
+    await a.host.peers!.setRole(bo, 'admin');
+    await until(async () => { const s = await a.host.peers!.node.settling(); return s.settled === s.of; }, 30_000, 'the change placed on Ada’s device');
+    // Whoever holds Ada's device begins the log again, its state saying she reads Bo's space, agreed to.
+    const id = a.host.peers!.node.identity as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } };
+    const pin = (await a.host.peers!.node.identity.pin())!;
+    const read = await a.host.peers!.node.identity.settled();
+    const good = (await policyOf(a)).state!(pin);
+    const spaces = good.spaces.map(([s, x]) => (s === space ? [s, { ...x, audience: [...x.audience, ada].sort() }] : [s, x])) as typeof good.spaces;
+    const forged = await id.making.makePolicy({ t: 'genesis', state: { ...good, spaces, at: read.chain.at(-1)!.id } }, await a.host.peers!.node.signingKeyNow());
+    const record = (await a.host.peers!.node.identity.records()).filter((r) => r.subject === forged);
+    expect(record).toHaveLength(1);
+    await a.close();
+
+    // Bo's device, back and behind, is handed it: it has only the writer's word, and goes on under it.
+    const b2 = await start(dirB);
+    const node = b2.host.peers!.node;
+    await node.identity.takeRecords(JSON.parse(JSON.stringify(record)));
+    expect(await node.identity.begunSaid(), 'what Bo’s device says of the beginning').not.toMatchObject({ differs: true });
+    expect(await node.identity.pin()).toBe(forged);
+    await node.membersChanged();
+    // To its policy Ada reads the space, no one proposed.
+    expect((await policyOf(b2)).audienceReaders(space).has(ada)).toBe(true);
+    expect((await policyOf(b2)).proposed(space).size).toBe(0);
+    // It gives her nothing of it: no key sealed, as the members change or as it seals next; no ref shown, no tip said.
+    const adasBoxes = new Set(((await node.identity.sealing()).people.get(ada)?.seals ?? []).map((k) => lockboxFor(k)));
+    expect(adasBoxes.size).toBeGreaterThan(0);
+    const access = (node as unknown as { membership: { access: { spaceAccess(d: string, s: string): string; hiddenRefs(d: string): string[]; spaceHeads(d: string): Promise<Record<string, string>> } } }).membership.access;
+    const given = async () => ({
+      sealed: (await lockboxes(b2)).some((f) => adasBoxes.has(f)),
+      access: access.spaceAccess(adasDevice, space),
+      shown: access.hiddenRefs(adasDevice).includes(`!${SPACES}${space}/`),
+      tips: Object.keys(await access.spaceHeads(adasDevice)).some((k) => k.startsWith(`${space}/`)),
+    });
+    await node.spaceKeys.sealToNamed();
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nAda’s surprise party is on Friday. Cy brings cake. Dee brings candles.\n');
+    await b2.host.serial((turn) => b2.host.commitPaths(turn, ['plan.md'], 'Candles'));
+    await new Promise((r) => setTimeout(r, 2000));
+    expect(await given()).toEqual({ sealed: false, access: 'no', shown: false, tips: false });
+    // Bo is asked, as of anyone proposed to a space's readers.
+    const asked = (await (await api(b2, '/api/access?path=plan.md')).json()) as { readers: { proposed?: string[]; asked?: boolean } };
+    expect(asked.readers).toMatchObject({ proposed: [ada], asked: true });
+    // He says yes: she is given it as any reader is.
+    expect((await api(b2, '/api/audience/agree', { method: 'POST', body: JSON.stringify({ path: 'plan.md' }) })).status).toBe(200);
+    await until(async () => (await given()).sealed, 30_000, 'the space’s key sealed for Ada once Bo agreed');
+    expect(await given()).toEqual({ sealed: true, access: 'read', shown: true, tips: true });
+    void dirA;
+  }, 240_000);
+});

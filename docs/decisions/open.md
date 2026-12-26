@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 500 left for later, in 402 records.
+340 not decided and 500 left for later, in 402 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 120
-- [Identity, keys and permissions](#identity-keys-and-permissions): 118
+- [Sync, history and backups](#sync-history-and-backups): 123
+- [Identity, keys and permissions](#identity-keys-and-permissions): 117
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -1847,6 +1847,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What your settings' syncing waited for as it closed on the iPhone: its log says, the next time (4).
 
+### [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md) Joining, leaving and coming back on one set of rules
+
+*Not decided* ([Not decided](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md#not-decided)):
+
+- Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts.
+- Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one that can.
+
+*Later* ([Later](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md#later)):
+
+- The trials of the audit (real hosts stopped after each write, with a server among them, on Node and on Bare) made tests of the repository.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2285,12 +2296,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1021-the-writer-is-the-device-its-owner-says.md#not-decided)):
 
 - Whether a server of the owner's may be chosen as the writer (1013's open item, as before).
-
-### [1025](1025-settings-met-again-and-where-each-workspace-is.md) Your settings met again by a device signed in again, and where each workspace is
-
-*Later* ([Later](1025-settings-met-again-and-where-each-workspace-is.md#later)):
-
-- Reconnecting makes the device a new signing key, as every sign-in does; the one before stays yours, with no device signing by it, until it is removed.
 
 ### [1029](1029-a-workspaces-new-secret-from-your-list.md) A workspace's new secret taken from your list, by a device signed in again
 

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, signHex, statementMessage, verifyHex } from '@kuraa-writer/host';
 import { createPerson, readPerson, signingFile, signingKey } from '../../host/src/peers/person.js';
-import { keepVouched, keepXwingAnswered, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
+import { keepVouched, keepXwingAnswered, keptSaid, keyAnswered, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
 import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
@@ -570,6 +570,26 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // Without a box key, from before statements (0702): no device of theirs since 0712, so not vouched for.
     const old = { kind: 'vouch' as const, key: 'ef'.repeat(32), name: 'Old phone' };
     await expect(x.a.act({ grant: await granted(x, account, 'act', account.person, old), act: old })).rejects.toEqual(refusal(400));
+  });
+
+  it('vouches for the key a device of the account’s has when it signs in again; one removed gets the key it asks with (1037)', async () => {
+    const x = accounts();
+    const laptop = await made(x);
+    const { account } = laptop;
+    const had = laptop.asked.key.publicKey.toString('hex');
+    process.env.KURAA_PERSON = laptop.file;
+    const again = await requestKey(laptop.file);
+    const said = { signing: again.key.publicKey.toString('hex'), name: 'Laptop', box: again.box, ...(again.xwing ? { xwing: again.xwing } : {}), kept: keptSaid(again) };
+    expect(said.kept).toMatchObject({ signing: had, id: account.person });
+    const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: said });
+    expect(keyAnswered(r.vouched, again).key.publicKey.toString('hex')).toBe(had);
+    expect(account.devices.map((d) => d.key)).toEqual([had]);
+    // Removed, it is vouched for by the key made for the request.
+    const removal = { kind: 'revoke' as const, key: had, name: 'Laptop', lost: false };
+    await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal });
+    const after = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: said });
+    expect(keyAnswered(after.vouched, again).pending).toBe(true);
+    expect(account.devices.map((d) => d.key)).toEqual([said.signing]);
   });
 
   it('takes an identity from the device holding it (Move…), approved by its new address and passkey; the recovery key stays the person’s', async () => {

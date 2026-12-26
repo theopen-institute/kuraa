@@ -68,8 +68,10 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) throw new HttpError(409, 'Your identity key is on your server. Sign in on the new device with your account there.');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
+    // A device of yours asking again is vouched for by the key it has (1037), unless that key was removed.
+    const removed = new Set((await keys.revokedKeys()).map((r) => r.key));
     await askByWords(host, res, typed, 'device', {
-      read: (line) => keys.readDeviceRequest(line),
+      read: (line) => keys.deviceToVouch(keys.readDeviceRequest(line), p.id, removed),
       // Once its person says it is theirs: the identity's key read for this, asking for their presence (0578).
       reply: (r) => keys.identityAct(`add ${r.name} to your devices`, async () => {
         const you = await youSource(host);

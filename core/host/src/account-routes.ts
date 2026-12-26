@@ -104,9 +104,12 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const keys = await notHeldHere(host);
     // Or signed in before the server named its X-Wing key (0871): signing in again names it.
     if (again && (!before.identity || !(before.removed || before.xwingUnnamed))) throw new HttpError(409, 'This device was not removed. There is nothing to sign in to again.');
-    const asked = await keys.requestKey();
+    const offered = await keys.requestKey();
+    const kept = keys.keptSaid(offered);
     // Its X-Wing key too, with its key's word for it, for the identity there to name as it vouches (0870).
-    const r = await callAccount<{ vouched: unknown; xwing?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host), box: asked.box, ...(asked.xwing ? { xwing: asked.xwing } : {}) } });
+    const r = await callAccount<{ vouched: unknown; xwing?: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: offered.key.publicKey.toString('hex'), name: await deviceName(host), box: offered.box, ...(offered.xwing ? { xwing: offered.xwing } : {}), ...(kept ? { kept } : {}) } });
+    // The key this device had already, where the identity there vouched for that one (1037).
+    const asked = keys.keyAnswered(r.vouched, offered);
     if (typeof r.email !== 'string') throw new HttpError(502, `${origin} did not say which account you signed in to`);
     // Another identity's account, approved by mistake: nothing kept, the identity here as it was.
     const whose = (r.vouched as { id?: unknown; name?: unknown } | null)?.id;

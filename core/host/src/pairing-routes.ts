@@ -130,10 +130,12 @@ export const pairingRoutes: Route<PersonHere>[] = [
       // This device asking your identity's holder to vouch for its key (0454): it shows the words, the holder types them.
       await hostPerson(host);
       const keys = await personKeys(host);
-      const asked = await keys.requestKey();
-      shown = keys.deviceRequest(asked.key.publicKey.toString('hex'), await host.person.deviceName(), asked.box, asked.xwing);
+      const offered = await keys.requestKey();
+      // With the key it has already (1037): the same identity answering vouches for that one, and it stays the device it was.
+      shown = keys.deviceRequest(offered.key.publicKey.toString('hex'), await host.person.deviceName(), offered.box, offered.xwing, keys.keptSaid(offered));
       answer = async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
+        const asked = keys.keyAnswered(r.vouched, offered);
         // Refused here, said here (1035): the other device is told only that this one did not finish.
         await keysDo(async () => void (await keys.keepVouched(r.vouched, asked))).catch((e: Error) => {
           host.log(`this device’s words were answered, and the answer not taken: ${e.message}`);
@@ -147,7 +149,8 @@ export const pairingRoutes: Route<PersonHere>[] = [
         host.log('this device was vouched for by your identity’s holder (0454)');
         // Answered now (1035): what follows takes a phone many seconds, longer than the other device waits.
         void (async () => {
-          // A new signing key (another identity's was here): each copy starts again with it, as signing in again does.
+          // A new signing key (another identity's was here, or this device's was removed): each copy starts again with
+          // it, as signing in again does. The key it had, kept (1037), restarts nothing.
           if (asked.pending) await host.person.comeBack();
           if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
           await personChanged(host);

@@ -6,7 +6,7 @@ changes: [0376, 0433, 0916, 0974, 1025]
 # 1029 · A workspace's new secret taken from your list, by a device signed in again
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1030](1030-a-claim-of-yours-stays-in-your-list.md).
+> Changed by [1030](1030-a-claim-of-yours-stays-in-your-list.md) and [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md).
 <!-- /made -->
 
 **Status: done**, not yet tried on devices. Asked for by the owner (2026-12-25), after

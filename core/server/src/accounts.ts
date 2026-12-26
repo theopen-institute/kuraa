@@ -197,6 +197,8 @@ export interface DeviceSaid {
   box: string;
   /** Its X-Wing key (0755), with its signing key's word for it: named as it signs in, and the vault sealed to it (0870). */
   xwing?: { xwing: string; proof: string };
+  /** The key it has already (1037), and the identity that vouched for it: vouched for here where it is this account's still. */
+  kept?: { signing: string; id: string; xwing?: { xwing: string; proof: string } };
 }
 
 /** What a device signing in is given: the identity's vouch for its key, and the settings' workspace, where there is one. */
@@ -429,7 +431,12 @@ export function deviceSaid(v: unknown): DeviceSaid {
   // Its X-Wing key where its own key's word for it holds (0870); a word that does not hold is left out, not refused.
   const x = d.xwing as { xwing?: unknown; proof?: unknown } | undefined;
   const xwing = x && typeof x.xwing === 'string' && XWING_HEX.test(x.xwing) && typeof x.proof === 'string' && xwingWordHolds(d.signing, x.xwing, x.proof) ? { xwing: { xwing: x.xwing, proof: x.proof } } : {};
-  return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device', box: d.box, ...xwing };
+  const k = d.kept as { signing?: unknown; id?: unknown; xwing?: { xwing?: unknown; proof?: unknown } } | undefined;
+  const kx = k?.xwing;
+  const kept = k && typeof k.signing === 'string' && HEX64.test(k.signing) && typeof k.id === 'string'
+    ? { kept: { signing: k.signing, id: k.id, ...(kx && typeof kx.xwing === 'string' && XWING_HEX.test(kx.xwing) && typeof kx.proof === 'string' && xwingWordHolds(k.signing, kx.xwing, kx.proof) ? { xwing: { xwing: kx.xwing, proof: kx.proof } } : {}) } }
+    : {};
+  return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device', box: d.box, ...xwing, ...kept };
 }
 
 /** An X-Wing key as written (0755): 1216 bytes, hex. */
@@ -1291,8 +1298,13 @@ export class Accounts {
 
   /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
   async signIn(body: { grant?: unknown; device?: unknown }): Promise<SignedIn & { email: string }> {
-    const device = deviceSaid(body.device);
+    const said = deviceSaid(body.device);
     const { account, unlocked } = await this.granted(body.grant, 'sign-in');
+    // A device of this account's signing in again is vouched for by the key it has (1037): one removed is not among them.
+    const k = said.kept;
+    const device: DeviceSaid = k && k.id === account.person && account.devices.some((d) => d.key === k.signing)
+      ? { signing: k.signing, name: said.name, box: said.box, ...(k.xwing ? { xwing: k.xwing } : {}) }
+      : said;
     const added = !account.devices.some((d) => d.key === device.signing);
     const { vouched, xwing } = this.vouch(account, unlocked, device);
     account.changed = this.now();

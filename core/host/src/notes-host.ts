@@ -493,24 +493,25 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
   const peers = h.peers;
   if (!peers) throw new Error('Not syncing yet');
   const { readPerson } = await loadPerson();
-  const { deviceRequest, keepVouched, keepXwingAnswered, requestKey } = await loadHolder();
+  const { deviceRequest, keepVouched, keepXwingAnswered, keptSaid, keyAnswered, requestKey } = await loadHolder();
   const { readVouched } = await loadApprovals();
   const mine = await readPerson(o.file);
   const others = async () => (await peers.node.identity.people()).filter((p) => p.key !== mine?.id);
   if (!(await others()).length) {
     throw new Error('Invite Kuraa to these notes first (Sync › Invite a Device…).');
   }
-  const asked = await requestKey(o.file);
-  const key = asked.key.publicKey.toString('hex');
+  const offered = await requestKey(o.file);
   const { offerPairing } = await loadPairing();
   return new Promise((resolve, reject) => {
     let made: { name: string } | null = null;
     // With its X-Wing key and its word for it (0779), so the holder names it as it adds this app, as for any device.
-    const offer = offerPairing('device', deviceRequest(key, o.name, asked.box, asked.xwing), {
+    const offer = offerPairing('device', deviceRequest(offered.key.publicKey.toString('hex'), o.name, offered.box, offered.xwing, keptSaid(offered)), {
       bootstrap: o.bootstrap,
       answer: async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown };
-        const vouched = readVouched(r.vouched, key, asked.box);
+        // The key this app had already, where their identity vouched for that one (1037).
+        const asked = keyAnswered(r.vouched, offered);
+        const vouched = readVouched(r.vouched, asked.key.publicKey.toString('hex'), asked.box);
         if (!vouched) throw new Error('That answer does not vouch for this device’s key');
         if (!(await others()).some((p) => p.key === vouched.id)) throw new Error(`${vouched.name} is not in these notes: invite Kuraa to them first`);
         // What the notes app's own identity owns, handed to theirs while its key is here.

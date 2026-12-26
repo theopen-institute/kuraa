@@ -1,0 +1,91 @@
+// A join by a link cut short, gone on with as the device starts (docs/decisions/1037, step 2): the mark beside the
+// folder keeps the link; what the join left is taken away and the workspace joined again, by itself.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { createPerson, type Person } from '../src/peers/person.js';
+import { startHub, type RunningHub } from './kuraa-host.js';
+
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
+const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 };
+
+let testnet: Testnet;
+const dirs: string[] = [];
+const running: RunningHub[] = [];
+const temp = (prefix: string) => {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(d);
+  return d;
+};
+
+beforeAll(async () => {
+  testnet = await createTestnet(3);
+});
+afterAll(async () => {
+  await testnet.destroy();
+});
+afterEach(async () => {
+  for (const h of running.splice(0)) await h.close().catch(() => undefined);
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+async function hub(person: Person, root = temp('kuraa-resumed-'), signing = crypto.keyPair()): Promise<RunningHub> {
+  const h = await startHub({ root, log: process.env.PEER_LOG ? (m: string) => console.log(m) : undefined, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing } });
+  running.push(h);
+  return h;
+}
+
+const call = (h: RunningHub, path: string, init: RequestInit = {}) =>
+  fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+
+async function until(cond: () => boolean | Promise<boolean>, ms: number, what: string): Promise<void> {
+  const end = Date.now() + ms * SLOW;
+  while (Date.now() < end) {
+    if (await cond()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+type Listed = { id: string; name: string; path: string };
+const listed = async (h: RunningHub) => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: Listed[] }).workspaces;
+
+describe('a join by a link cut short (1037)', () => {
+  it('is gone on with as the device starts: what it left taken away, the workspace joined by the link its mark kept', async () => {
+    const people = temp('kuraa-resumed-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const a = await hub(ada);
+    expect((await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field' }) })).status).toBe(201);
+    await call(a, '/w/field/api/files', { method: 'POST', body: JSON.stringify({ path: 'one.md', content: '# One\n' }) });
+    const link = ((await (await call(a, '/w/field/api/peers/links', { method: 'POST', body: JSON.stringify({ hours: 1, once: true }) })).json()) as { link: string }).link;
+
+    // What a join stopped midway leaves on Bo's device: its mark, with the link, and a folder half made, on no list.
+    const root = temp('kuraa-resumed-root-');
+    mkdirSync(join(root, 'shared-workspace'), { recursive: true });
+    writeFileSync(join(root, 'shared-workspace', 'half.md'), 'half');
+    writeFileSync(join(root, '.joining-shared-workspace'), JSON.stringify({ at: new Date().toISOString(), invitation: link }), { mode: 0o600 });
+
+    const signing = crypto.keyPair();
+    const b = await hub(bo, root, signing);
+    await until(async () => (await listed(b)).length === 1, 60_000, 'the workspace joined, by itself');
+    const [ws] = await listed(b);
+    await until(() => existsSync(join(ws!.path, 'one.md')), 30_000, 'its files on Bo’s device');
+    await until(() => !existsSync(join(root, '.joining-shared-workspace')), 20_000, 'the join’s mark gone once it is in');
+    expect(existsSync(join(ws!.path, 'half.md'))).toBe(false);
+    expect((await a.hub.hostOf('field')!.host.peers!.people()).people.some((p) => p.id === bo.id)).toBe(true);
+
+    // A mark that keeps no link (one of a Kuraa of before, or not read): taken away with what it left, nothing joined.
+    await b.close();
+    running.splice(running.indexOf(b), 1);
+    mkdirSync(join(root, 'left-behind'), { recursive: true });
+    writeFileSync(join(root, '.joining-left-behind'), '');
+    const again = await hub(bo, root, signing);
+    await until(() => !existsSync(join(root, '.joining-left-behind')), 20_000, 'the mark with no link taken away');
+    expect(existsSync(join(root, 'left-behind'))).toBe(false);
+    expect((await listed(again)).map((w) => w.id)).toEqual([ws!.id]);
+  }, 180_000);
+});

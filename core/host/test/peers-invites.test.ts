@@ -9,6 +9,7 @@ import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from '../src/peers/invite.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
+import { belongsFor } from '../src/peers/topics.js';
 import { type RecordParts } from '../src/peers/gossip.js';
 import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
@@ -16,7 +17,7 @@ import { repositoryAt } from '../src/repositoryAt.js';
 import { failedJoins } from '../src/peers/joinReport.js';
 import { LET_IN_AGAIN } from '../src/peers/inviting.js';
 import { LinkLife } from '../src/peers/linkState.js';
-import { NOTES, SLOW, api, dirs, file, git, hosts, inviteFrom, joinWorkspace, personFor, repo, start, testnet, until } from './peers-setup.js';
+import { NOTES, SLOW, api, dirs, file, git, hosts, inviteFrom, joinWorkspace, people, personFor, repo, signingKeyFor, signingKeys, start, testnet, until } from './peers-setup.js';
 
 /** A device's link as its messages are handed to a node here, on no connection: what the node says to it kept in `said`. */
 class StandIn extends LinkLife {
@@ -122,6 +123,35 @@ describe('invite links', () => {
     // announced a while: 0677).
     await until(async () => (await b.host.peers!.node.identity.revokedLinks()).includes(decodeLink(link).id), 15_000, 'Bo’s device learns it was used');
     await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was used, or revoked');
+  });
+
+  // The audit of 25 December: a join stopped midway (the app closed, the phone put away) left its folder half made and
+  // the link used, so the same person, asking again, was told "the link was used, or revoked", for good.
+  it('for one person: let the one it was used by in again, into a new folder, and still no one else (1040)', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const link = await inviteFrom(a);
+    const dirB = await joinBy(link, 'bee');
+    await until(async () => (await a.host.peers!.links()).map((l) => l.state).join() === 'used', 15_000, 'the link used');
+    // Bo's join stopped there: its folder never opened again. The same person, the same key, a new folder.
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-bee-again-'));
+    dirs.push(parent);
+    const again = join(parent, 'notes');
+    people.set(again, await personFor(dirB));
+    signingKeys.set(again, signingKeyFor(dirB));
+    await joinWorkspace({ dir: again, invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    const b = await start(again);
+    await until(async () => (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'Bo’s new folder paired');
+    expect((await a.host.peers!.people()).people.filter((p) => p.name === 'Bo')).toHaveLength(1);
+    // Anyone else by it: as before.
+    await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was used, or revoked');
+    // Revoked on purpose, not the one it was used by either.
+    await a.host.peers!.revokeLink(decodeLink(link).id);
+    const third = join(mkdtempSync(join(tmpdir(), 'kuraa-peer-bee-third-')), 'notes');
+    dirs.push(third);
+    people.set(third, await personFor(dirB));
+    signingKeys.set(third, signingKeyFor(dirB));
+    await expect(joinWorkspace({ dir: third, invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 })).rejects.toThrow('the link was');
   });
 
   // The audit of 2026-12: a device joining whose connection was replaced while it was let in had its link for one person
@@ -343,22 +373,25 @@ describe('what a device says to whoever connects', () => {
     const ada = await personFor(dirA);
     const { device } = await a.host.peers!.status();
     const ws = (await a.host.peers!.node.identity.workspace())!.id;
-    // A stranger dials Ada's device by its key, as anyone who has seen it can.
+    // A stranger dials Ada's device by its key, as anyone who has seen it can, and asks as a Kuraa of before did, by
+    // the old name: it hears nothing at all (asking.ts: answered only to a key the workspace would tell it is held),
+    // where before the review of 26 December it was given a link and a hello saying nothing.
     const said: ControlMessage[] = [];
     const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
     link.onMessage((m) => said.push(m));
-    await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
-    const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
-    expect(hello.workspace).toBe('');
-    expect(hello.digest).toBe('');
-    for (const k of ['forkedFrom', 'name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
-    // A code it made up, and no proof: turned away, told nothing more.
     link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
-    await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');
-    expect(said.filter((m) => m.type === 'hello')).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 3000 * SLOW));
+    expect(said).toEqual([]);
     const all = JSON.stringify(said);
     for (const s of [ws, ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
     link.close();
+    // Nor is it told whether the workspace is held here, asked by its tag on a connection (1040, sixth decision): a
+    // key never in it, showing nothing, a made-up code or a link no member signed, is not answered; this device is.
+    const eve = crypto.keyPair().publicKey.toString('hex');
+    const node = a.host.peers!.node;
+    expect(await node.mayAsk(eve, undefined)).toBe(false);
+    expect(await node.mayAsk(eve, { belongs: crypto.randomBytes(32).toString('hex'), link: 'kuraa-invite:nothing', signer: eve })).toBe(false);
+    expect(await node.mayAsk(eve, { belongs: belongsFor(git(dirA, 'config', 'kuraa.secret'), eve, device.key) })).toBe(true);
   });
 
   it('lets in a device of someone given a place, whose records it has not had, by what that one shows once it has shown it knows the secret', async () => {
@@ -388,20 +421,6 @@ describe('what a device says to whoever connects', () => {
 
   // The audit of 2026-12: each hello a stranger sent in the moment before its link closed was heard, and each turned
   // away again (tens of thousands of them, as fast as they came).
-  it('hears one hello from a device turned away, however many it sends', async () => {
-    const port = await freePort();
-    const a = await start(repo(), { net: { peerPort: port, publicAddress: '127.0.0.1' } });
-    const { device } = await a.host.peers!.status();
-    const said: ControlMessage[] = [];
-    const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
-    link.onMessage((m) => said.push(m));
-    await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
-    const hello = { type: 'hello', workspace: 'ff'.repeat(16), forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL } as ControlMessage;
-    for (let i = 0; i < 20_000; i++) link.send(hello);
-    await until(() => link.closed, 10_000, 'the stranger let go of');
-    expect(said.filter((m) => m.type === 'bye')).toHaveLength(1);
-  });
-
   // 1032: the device turning another away said nothing in its own log, and only it knows why.
   it('says in its log which device it turned away and why: once for each reason, and so many an hour', async () => {
     const a = await start(repo());

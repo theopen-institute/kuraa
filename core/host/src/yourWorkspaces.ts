@@ -83,8 +83,6 @@ export interface YoursNow {
   arriving: boolean;
   /** Your other computers, as your settings' syncing knows them: connected now, else when last (ms since 1970; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
-  /** Those your workspaces here meet and your settings do not (unmet, 1025), with when your settings last did. */
-  unmet?: Unmet[];
   /** Where else each workspace on this hub's list is (1025), by its id there: your other computers, then its servers, by name. */
   where?: Record<string, string[]>;
   /**
@@ -92,35 +90,6 @@ export interface YoursNow {
    * passkey (none listed yet); `asked`, the list is as they answered; `no-key`, this browser cannot confirm, so cannot ask.
    */
   ask?: 'ask' | 'asked' | 'no-key';
-}
-
-/** A computer of yours that syncs your workspaces with this one, but not your settings (1025): its name, and when they last did (ms). */
-export interface Unmet {
-  name: string;
-  since: number;
-}
-
-/** How much later your workspaces must have met a computer than your settings, for the two to be apart (unmet): not a moment's difference, nor a day's. */
-export const UNMET_MS = 24 * 60 * 60 * 1000;
-
-/**
- * The computers of yours your settings have lost (1025): each met by a workspace here in the last day, a day or more
- * after your settings last met it, though both look for it alike (the iPhone of 21 December, whose settings looked by
- * a secret made anew since). One your settings never met is not told of: it may have been added a moment ago. Nor a
- * key its computer has no more: signed in again it signs by a new one, and the two times of the one before stay apart
- * for good, so not one your settings have since met by another key under the same name. `settings` and `workspaces`:
- * what each knows of your keys (keysOf); `self`: this computer's key. A browser on a server is no computer (`within`).
- */
-export function unmet(settings: KeysKnown, workspaces: KeysKnown, self: string, now = Date.now()): Unmet[] {
-  const cut = new Set([...settings.cut, ...workspaces.cut, self]);
-  const last = new Map(settings.keys.map((k) => [k.key, k.seen]));
-  return workspaces.keys.flatMap((k) => {
-    const { seen } = k;
-    const since = last.get(k.key) ?? null;
-    if (cut.has(k.key) || k.within || seen === null || since === null || seen - since < UNMET_MS || now - seen >= UNMET_MS) return [];
-    const back = settings.keys.some((x) => x.key !== k.key && !cut.has(x.key) && x.seen !== null && x.seen >= seen && x.names.some((n) => k.names.includes(n)));
-    return back ? [] : [{ name: k.names[0] ?? 'a device of yours', since }];
-  });
 }
 
 /** A workspace offered to a server device of yours that asked (0467): by name, and the computers of yours that hold it. */

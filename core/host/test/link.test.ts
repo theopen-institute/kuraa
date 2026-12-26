@@ -158,10 +158,13 @@ describe('git streams between devices', () => {
     const [a, b] = linked(false);
     a.letIn();
     const asking = a.openGit('kuraa-pack', '1');
-    asking.write(Buffer.from('ask'));
+    // The write held for the other end is let go of too: Bare's streams destroy only once it has ended, so a fetch
+    // asked of a device that never let this one in (this device removed) never ended there.
+    const written = new Promise((r) => asking.write(Buffer.from('ask'), r));
     const closed = new Promise((r) => asking.once('close', r));
     a.close();
     await closed;
+    await written;
     expect(asking.destroyed).toBe(true);
     expect(a.openStreams).toBe(0);
     b.close();

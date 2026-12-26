@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import type { Repository } from '../repository.js';
 import { makeFolderIn, readIfThere, reservedName, writeAtomic } from '../base/files.js';
 import type { SecretPair } from '../base/keys.js';
-import { deviceKeyPair } from '../storedKeys.js';
+import { deviceKeyBeforePair, deviceKeyPair } from '../storedKeys.js';
 import { personFile } from './person.js';
 import { isHexKey } from './shapes.js';
 
@@ -169,11 +169,6 @@ export class WorkspaceConfig {
     return this.get('kuraa.originsecret');
   }
 
-  /** The workspace's secret before the one it has now (0916: kept as a removal's secret is taken), if any. */
-  async secretBefore(): Promise<string | null> {
-    return this.get('kuraa.secretbefore');
-  }
-
   /** A secret of this copy's own, drawn now (0916: a workspace begun again here): in the config alone. */
   async secretAnew(): Promise<void> {
     await this.closeConfig();
@@ -219,6 +214,11 @@ export class WorkspaceConfig {
    */
   deviceKey(): Promise<SecretPair> {
     return deviceKeyPair(this.stateDir, this.person ?? onePerson());
+  }
+
+  /** The key this folder had before it took the device's one (1040), where it was set aside and is here still. */
+  deviceKeyBefore(): Promise<SecretPair | null> {
+    return deviceKeyBeforePair(this.stateDir, this.person ?? onePerson());
   }
 
   /** The kuraa:// remotes: the devices git fetches from. */

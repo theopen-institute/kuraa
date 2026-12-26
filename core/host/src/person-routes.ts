@@ -14,7 +14,7 @@ import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
 import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
-import { isPairCode } from './peers/index.js';
+import { isPairCode, loadPersonKey } from './peers/index.js';
 import { recoverIdentity } from './recovery.js';
 import { recoveryChoice } from './recoveryChoice.js';
 import { boxKeys } from './sealing.js';
@@ -68,8 +68,10 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) throw new HttpError(409, 'Your identity key is on your server. Sign in on the new device with your account there.');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
+    // A device of yours asking again is vouched for by the key it has (1040), unless that key was removed.
+    const removed = new Set((await keys.revokedKeys()).map((r) => r.key));
     await askByWords(host, res, typed, 'device', {
-      read: (line) => keys.readDeviceRequest(line),
+      read: (line) => keys.deviceToVouch(keys.readDeviceRequest(line), p.id, removed),
       // Once its person says it is theirs: the identity's key read for this, asking for their presence (0578).
       reply: (r) => keys.identityAct(`add ${r.name} to your devices`, async () => {
         const you = await youSource(host);
@@ -164,9 +166,16 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     // passkey on its page, which names the device; its key never lent.
     if (held && !keys.holdsIdentity(held) && (await readAccount(host.keys.file))) {
       const name = (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0] ?? null;
-      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true });
+      // With a key of yours made here for the server to name anew (1041, decision 6): the device removed had the one before.
+      const own = await loadPersonKey();
+      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true }, async () => {
+        // And the revocations this device can show (its own, and those its workspaces had), for the key to be named without those too.
+        const { offer, revoked } = await own.offerPersonKey(null, host.keys.file);
+        return { offer, ...(revoked ? { revoked } : {}) };
+      });
       if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
       await keysDo(async () => keys.keepRevoked(r.revoked!));
+      await own.keepPersonKeyAnswered(r.personKey, held.events, host.keys.file);
     } else {
       // The device as your workspaces name it, for the dialog (0743, step 5), its key with it.
       const name = (held && (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0]) || 'a device of yours';
@@ -310,6 +319,22 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
       await personChanged(host);
     });
     return { person: await hostPerson(host) };
+  }),
+  // Your own key named by your identity (1041), which signs only in an act you confirm where the key store keeps it:
+  // the act itself names it, as any act does (person.ts, nameOwnPersonKey), and your workspaces then say it.
+  gated(PERSON.confirmKey, async ({ host }) => {
+    const keys = await personKeys(host);
+    const p = await keys.readPerson();
+    if (!p || !keys.holdsIdentity(p)) throw new HttpError(404, 'Your identity is not kept on this device');
+    await keys.identityAct('finish updating Kuraa on your devices', async () => {
+      // The key asked for, which nothing else in this act would: with it held, the act names your own key.
+      await keys.unlocked(p);
+      await personChanged(host);
+    });
+    const person = await hostPerson(host);
+    // The naming is tried inside the act and its failure only logged there (person.ts): said here, not "Done".
+    if (person?.identity?.keyToConfirm) throw new HttpError(500, 'Kuraa could not finish updating your devices. Try again; if it stays, the log says why.');
+    return { person };
   }),
 ];
 

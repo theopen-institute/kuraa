@@ -53,7 +53,7 @@ export interface IntakeContext {
   devices(): Promise<DevicesInOut>;
   members(): Promise<Member[]>;
   /** Who may remove a device (Identity.managers, 0068). */
-  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once' | 'owners' | 'linkMakers' | 'trusted'>>;
+  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once' | 'owners' | 'linkMakers' | 'trusted' | 'sealedFor' | 'servers'>>;
   /** This device's clock (Identity.clock). */
   clock(): number;
   /** Apply a record taken; if it cannot be now, it will be (reconcile) before the next change. */
@@ -235,7 +235,7 @@ export class RecordIntake {
           if (r.kind === 'policy') standing.held = (standing.held ?? 0) + 1;
           if (r.kind === 'checkpoint') standing.begun?.checkpoints.add(r.subject);
           // The secret, its mark (0517), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
-          if (CHANGES_WHO.has(r.kind)) secret = true;
+          if (CHANGES_WHO.has(r.kind) || r.kind === 'secret-for') secret = true;
           await this.ctx.applyOrLater(r, { rethrow: false, secretLater: true });
           // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.
           // A checkpoint may place a revocation that waited for it.

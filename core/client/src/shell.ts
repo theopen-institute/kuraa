@@ -246,6 +246,8 @@ export interface PersonShell {
   nameKey(key: string, name: string, server: string | null): Promise<number | string>;
   /** Your new name said by your identity in your workspaces (0578: `nameToSay`), asking that it is you; an error message, or null. */
   sayName(): Promise<string | null>;
+  /** Your own key named by your identity (1041: `keyToConfirm`), asking that it is you; an error message, or null. */
+  confirmKey(): Promise<string | null>;
 }
 
 export const webShell: Shell = { managesHost: false };

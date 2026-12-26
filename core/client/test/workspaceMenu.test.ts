@@ -30,6 +30,17 @@ function menu(pressed: string[] = [], o: { canAdd?: boolean } = {}) {
 }
 
 describe('the workspaces menu', () => {
+  it('lists a join cut short and gone on with after the workspaces, greyed, saying what it waits for (1040)', () => {
+    const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined };
+    const items = workspaceMenuItems({
+      workspaces: [{ id: 'a', name: 'Thesis', peers: true }],
+      joining: [{ from: 'Ada’s Mac', waits: 'No device that can let you in was online.' }, { waits: 'Looking for a device that can let you in.' }],
+      current: 'a', name: 'Thesis', canAdd: true, trouble: {},
+    }, act);
+    expect(items.map((i) => i.label)).toEqual(['Thesis', 'Workspace from Ada’s Mac', 'Workspace from a link', 'Add a workspace…']);
+    expect(items[1]).toMatchObject({ pending: true, status: { icon: 'syncing', label: 'Joining again… No device that can let you in was online.' } });
+    expect(items[2]).toMatchObject({ pending: true, status: { label: 'Joining again… Looking for a device that can let you in.' } });
+  });
   it('greys one copied here, its name alone, a turning sync icon saying how it goes (0562, 0534)', () => {
     const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined };
     const item = (copy?: JoinStatus, opening = true) => workspaceMenuItems({

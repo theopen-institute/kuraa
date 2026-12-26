@@ -56,7 +56,7 @@ export async function boxKeys(person = personStore().personFile()): Promise<Held
 export const xwingFile = (person = personStore().personFile()) => join(dirname(person), 'xwing.json');
 
 /** An X-Wing key pair from its secret (a seed of 32 bytes, hex), its public half made from it; null where it is not one. */
-function xwingFromSecret(secret: unknown): SecretPair | null {
+export function xwingFromSecret(secret: unknown): SecretPair | null {
   if (typeof secret !== 'string' || !KEY_TEXT.test(secret)) return null;
   const secretKey = Buffer.from(secret, 'hex');
   return { publicKey: xwingPublicOf(secretKey), secretKey };

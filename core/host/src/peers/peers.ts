@@ -78,6 +78,8 @@ export interface PeerOptions {
   person?: Person | null;
   /** Told once a workspace's peers made this computer an identity, there being none (NodeOptions.personMade). */
   personMade?: () => void;
+  /** Told as a workspace's word of whose the devices are may have changed (DeviceFor.whoseChanged). */
+  whoseChanged?: () => void;
   /**
    * A person whose identity is on another computer, which vouched for this
    * computer's signing key (0170: a server device, approved from their own
@@ -110,6 +112,8 @@ export interface PeerOptions {
    * tests, and a server and a device on one computer. Refused otherwise.
    */
   dialThisComputer?: boolean;
+  /** Where the device's one key is kept (NodeOptions.deviceKeyFrom, 1040): its hub's. */
+  deviceKeyFrom?: string;
   /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
   webOrigin?: string;
   /** false: never serve the public DHT. */
@@ -229,6 +233,10 @@ export interface PeersStatus {
    * while this device was away, to a key only another reader's device passes on. Null where none waits.
    */
   keyAwaitedSince: number | null;
+  /** This device waits for its person's own key (1041: self.ts), which another device of theirs, on once, or their recovery key gives it; what is sealed for them opens then. */
+  ownKeyAwaited: boolean;
+  /** This device's person's own key is still to be named by their identity (1041: self.ts): kept `here`, in this device's key store, where they confirm it is them; or `elsewhere`. Null where it is named. */
+  ownKeyOwed: 'here' | 'elsewhere' | 'server' | null;
   /**
    * Work held back for policy operations this device lacks (0071; 0899, R2): whose, on what, and since when it has
    * waited while some device was connected to ask (null: none asked yet). Each is given up on after an hour of that.
@@ -455,6 +463,7 @@ export class Peers {
       dhtPort: opts.dhtPort,
       serveDht: opts.serveDht,
       ...(opts.dialThisComputer ? { dialThisComputer: true } : {}),
+      ...(opts.deviceKeyFrom ? { deviceKeyFrom: opts.deviceKeyFrom } : {}),
       webOrigin: opts.webOrigin,
       direct: opts.direct,
       tunnelAfterMs: opts.tunnelAfterMs,
@@ -1291,6 +1300,8 @@ export class Peers {
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       keyAwaitedSince: await this.node.sealedPacks.keyAwaitedSince(),
+      ownKeyAwaited: this.node.ownKeyAwaited(),
+      ownKeyOwed: this.node.ownKeyOwed(),
       policyWaits: this.sync.policyWaits().map((w) => ({ what: w.what, from: devices.find((d) => d.key === w.from)?.name ?? 'another device', since: w.since })),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
       settling: await this.node.settling(),

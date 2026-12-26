@@ -438,6 +438,7 @@ export const settingsStrings = {
       joined: 'People gone on in a workspace founded again',
       xwing: 'Keys for encrypting to a device',
       'backup-xwing': 'Keys for encrypting to a recovery key',
+      moved: 'Devices under a new key of their own',
     } as Record<string, string>,
     people: 'People and permissions',
     noPeople: 'Only you. It doesn’t sync with anyone yet.',

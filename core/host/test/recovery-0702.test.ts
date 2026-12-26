@@ -96,7 +96,7 @@ describe('recovery as one procedure (0702, step 1)', () => {
     expect(given[0]!.publicKey.toString('hex')).toBe(backupNamed(made.events));
     expect(given[0]!.secretKey).toBeDefined();
     expect(given[1]!.publicKey.toString('hex')).toBe(named!.xwing);
-    expect(logs).toContain('opened 2 sealed spaces of yours again with your backup key');
+    expect(logs).toContain('what is sealed for you opened again with your backup key in 2 workspaces');
   });
 
   it('refuses a recovery key already used, wherever the log gathered shows it (H2)', async () => {

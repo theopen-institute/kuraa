@@ -1,0 +1,53 @@
+Kuraa-Release: v0.38.0
+
+Each device now keeps one key of its own, and each person has one key that opens everything shared with them, so a device you add or bring back has your workspaces without waiting for another device in each.
+
+## Update every device
+
+**Devices on 0.37 and devices on this version can't sync with each other.** Update every device, Kuraa Notes too, to keep syncing. Servers update themselves within hours.
+
+After the update:
+
+- **Open Kuraa once on the device that keeps your identity.** If **Settings › You** says *Confirm it is you to finish updating your devices*, choose **Confirm…** there. Until then your other devices say *Waiting for the device that keeps your identity to be opened once*; they keep syncing meanwhile, and nothing is lost by waiting.
+- **If a server keeps your identity**, a device signed in before says *Sign in again to finish updating your devices*. Sign in again under **Settings › You**.
+- **On an iPhone, open each workspace once.**
+- Invite links made before the update still work.
+
+## New
+
+- **A device keeps its key** (1040). Signing in again, joining again and recovery no longer give a device a new key, so it is listed once, and a workspace whose changes it confirms goes on being confirmed.
+- **Your devices are yours once, everywhere** (1041). Adding a device to your identity lets it into every workspace you are in, and removing one takes it out of all of them. A new device opens what was shared with you before it came, with no other device of that workspace online.
+- **A way in that was interrupted goes on by itself** (1040). A device stopped while signing in or joining takes it up again as it starts. A join still under way shows in the workspaces' menu as *Joining again…*, with what it waits for; one given up says why, once.
+- **A device finds the others whatever it missed** (1040). One that was off while people were removed meets the others again without a server among them, and one removed while it was off is told so.
+- **On a phone, the sidebar lies beneath the page** (1037). The page moves aside from over it, under your finger or as you press the button.
+
+## Changed
+
+- **Reconnect… is gone** (1040), with the notice *your settings have lost a device*. What they mended now mends itself.
+- **One device of someone's can no longer be removed from one workspace alone** (1041). Its person removes it, everywhere, or the workspace takes the person out.
+- **Every device of yours can open every workspace of yours** (1041), a phone and Kuraa Notes among them, whether or not it keeps a copy. A lost device reaches all of them until you remove it: remove it under **Settings › You** as soon as you can.
+- **A device's key is its lasting address on the network** (1040). Anyone who was ever in a workspace with a device can see when it is online, and from which address, after they are removed too.
+- **A device that reads itself as removed listens ten minutes more** for what shows it is not (1039), before it stops syncing.
+- **What a removed person or a signed-out device made beside its removal counts after it** (1039), so it can no longer undo the removal or act past it.
+- **Readers of an end-to-end encrypted space that a device did not see agreed to are given nothing by it** (1042) until someone it knew to read the space has given them its key, or you say **Yes** to them under **Permissions**.
+
+## Fixed
+
+- **A change you may make is no longer lost with one you may not** (1039). A refused change made on top of an allowed one took the allowed one with it.
+- **Earlier work of someone since removed is put back** where it was dropped with their later work (1039).
+- **Other people's own files stay where they are** when a move of their document is refused (1039).
+- **The iPhone's page no longer reloads half a second after you come back to the app** (1036), losing what you had begun.
+- **A document's cover, icon and the line under its title come with its text** (1036), not a moment after.
+- **A document made from a set can be written in at once** (1036), from the moment you press Return.
+- **A set opened again shows its last rows at once** (1036).
+- **An update on an iPhone no longer leaves its workspaces behind** (1040) until the next start.
+- **A removed device signed in again on a phone** no longer waits 40 seconds before it comes back (1040).
+- **A workspace listed with *Its folder is gone*** after a join stopped midway is found again (1040), and a folder Kuraa was stopped in while saving takes changes again.
+- **Downloads are tried again when they fail** as a release is built.
+
+## Kuraa Notes
+
+- Update Kuraa Notes with your other devices: it syncs only with devices on this version.
+- It keeps one key of its own, as every device now does, and is let in to your notes by your identity, once.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.37.2...v0.38.0

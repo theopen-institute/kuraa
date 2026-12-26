@@ -114,6 +114,7 @@ import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
 import { waysToOpen } from './waysToOpen.js';
+import { useWritingAhead } from './writingAhead.js';
 import { sheetSwipe } from './sheetSwipe.js';
 import { useHostLooks } from './hostLooks.js';
 import { onThemeChosen, refreshOwnThemes, setThemeKeeper } from './theme.js';
@@ -1231,6 +1232,14 @@ const groupIds = computed(() => Object.keys(layout.value.groups));
 useJoinedPanes(() => oneAtATime.value);
 // What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
 // drops, a split resized (paneCommands.ts).
+// A document opened as it is made, written in before it is there (1036, writingAhead.ts).
+const ahead = useWritingAhead({
+  docs: () => docs,
+  append: () => {
+    const host = api.value;
+    return (p, text) => host.appendToFile(p, text);
+  },
+});
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
 const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
@@ -1242,6 +1251,7 @@ const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab,
   // Not a document still being made, nor a new one with no file yet: neither is there for another window to show.
   openWindow: (target) => target.kind !== 'making' && !(target.kind === 'file' && drafts.value.has(target.path)) && !!props.shell.openWindow?.({ id: L.newId('w'), ...(chosen.value ? { workspace: chosen.value } : {}), shows: L.targetOf(target) as unknown as Json }),
   created: (p) => created(p),
+  ahead,
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
   // A pane gone to by its key (0993): the focus in its document; where it shows none, out of the pane left, so that
   // what is typed next goes into no other.
@@ -1452,6 +1462,7 @@ const paneApp = makePaneApp(shellState, {
   },
   pickTab: (group) => (newTabIn.value = group),
   bodyRef,
+  aheadIn: (group) => ahead.of(shellState.panes.tabOf(group)),
   closePane,
   goTab,
   folderScrolled,

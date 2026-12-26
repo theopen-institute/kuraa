@@ -339,7 +339,7 @@ export class HostApi {
   commitInfo(hash: string) { return this.call(HISTORY.commit, { params: { hash } }); }
   createFolder(path: string) { return this.call(FILES.folder, { body: { path, by: credited() } }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
-  appendToFile(path: string, text: string, by: Asker | null) { return this.call(FILES.append, { body: { path, text, by } }); }
+  appendToFile(path: string, text: string, by: Asker | null = credited()) { return this.call(FILES.append, { body: { path, text, by } }); }
   /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
   createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}), by: credited() } }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */

@@ -565,6 +565,11 @@ test('Open what you add opens one added by Return at once (1002)', async ({ page
     return { at: [x, y, width, height].map(Math.round), size: getComputedStyle(el).fontSize };
   });
   const making = await placed(page.getByTestId('pane-making').locator('h1'));
+  // Typed before it is there (1036): its field has the cursor at once, and the editor takes the words and the cursor.
+  await expect(page.getByTestId('pane-making-text')).toBeFocused();
+  await page.keyboard.type('By Friday.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Bring nails.');
   make();
   await expect(page.getByTestId('pane-making')).toHaveCount(0);
   await expect(page.locator('h1.editor-title')).toHaveText('Mend the fence');
@@ -573,13 +578,30 @@ test('Open what you add opens one added by Return at once (1002)', async ({ page
     const at = document.activeElement;
     return at instanceof HTMLElement && at.isContentEditable && !at.matches('.editor-title');
   })).toBe(true);
-  await page.keyboard.type('Two posts.');
-  await expect.poll(() => readIn(`${folder}/mend-the-fence.md`)).toContain('Two posts.');
+  await page.keyboard.type(' Two posts.');
+  await expect.poll(() => readIn(`${folder}/mend-the-fence.md`)).toContain('By Friday.\n\nBring nails. Two posts.');
+
+  // Left before it is made: what was typed is in it all the same.
+  let later = () => {};
+  const heldAgain = new Promise<void>((r) => (later = r));
+  await page.unroute('**/api/features/sets/item*');
+  await page.route('**/api/features/sets/item*', async (route) => {
+    await heldAgain;
+    await route.continue();
+  });
+  await page.getByTestId('pane-back').click();
+  await field.fill('Oil the hinge');
+  await field.press('Enter');
+  await expect(page.getByTestId('pane-making-text')).toBeFocused();
+  await page.keyboard.type('The left one.');
+  await page.getByTestId('pane-back').click();
+  await expect(page.getByTestId('set-view')).toBeVisible();
+  later();
+  await expect.poll(() => { try { return readIn(`${folder}/oil-the-hinge.md`); } catch { return ''; } }).toContain('The left one.');
   await page.unroute('**/api/features/sets/item*');
 
   // Not made: back at the set, said, and what was typed in its field again.
   await page.route('**/api/features/sets/item*', (route) => route.fulfill({ status: 500, json: { error: 'No room' } }));
-  await page.getByTestId('pane-back').click();
   await field.fill('Paint the door');
   await field.press('Enter');
   await expect(page.getByTestId('set-view')).toBeVisible();

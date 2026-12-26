@@ -124,6 +124,16 @@ const previewBar = shallowRef<{ view: EditorView; items: FormatBarItem[] } | nul
  */
 const barView = shallowRef<EditorView | null>(null);
 /**
+ * The preview's view, whose header what is drawn around the title reads until the live editor's is made (1036): the band,
+ * the icon and the line under the title are there with the text, not after it, moving the page as they came.
+ */
+const previewView = shallowRef<EditorView | null>(null);
+/** The document's title is drawn, in the preview or the live editor: what goes around it is drawn, once for both. */
+const titled = computed(() => !!(barView.value ?? previewView.value));
+/** Where the band over the page goes (OverTitle): the scroller shown, the preview's or the live editor's. */
+const previewBand = useTemplateRef<HTMLDivElement>('previewBand');
+const liveBand = useTemplateRef<HTMLDivElement>('liveBand');
+/**
  * The preview touched since it last had the focus, and whether it has it (0653 on a touch screen): its bar at the foot,
  * above the keyboard, as the live editor's is; and, as the live editor takes over typing, its bar there at once.
  */
@@ -143,6 +153,7 @@ const previewShown = computed(() => loading.value && !error.value && preview.val
 /** How typing goes for this person in the preview, as in the live editor (smart punctuation). */
 const previewTyping = () => ({ smartPunctuation: smartPunctuationOn(props.ctx.you) });
 function previewDrawn(v: EditorView, pctx: EditorContext) {
+  previewView.value = markRaw(v);
   let items: FormatBarItem[] = [];
   try {
     items = frame.type.lines ? [] : (formatEditor.value?.bar?.(pctx) ?? []);
@@ -211,6 +222,8 @@ underTitle.dataset.testid = 'under-title';
 const overTitle = document.createElement('div');
 overTitle.className = 'editor-over-title';
 overTitle.dataset.testid = 'over-title';
+/** Both, for the title drawn; none in a component's view. The preview's title has them, then the live editor's, made in its place. */
+const titleRows = () => (props.embedded ? {} : { under: underTitle, over: overTitle });
 /** The workspace's files as the open document reaches them, for what is drawn over its title (0414: an image kept beside it). */
 const pageFiles = shallowRef<WorkspaceFiles | null>(null);
 /** Images added over the title (0414: header art uploaded) through the dialog for images (0108), as the text's are. */
@@ -245,9 +258,9 @@ const stopFormats = formats.onChange(() => {
   formatEditor.value = formats.editor(frame.type.id) ?? undefined;
 });
 onBeforeUnmount(stopFormats);
-/** The open document's header (docHeader.ts), through its live view: none where its type's header is no block. */
+/** The open document's header (docHeader.ts), through its live view, or the preview's until it is made: none where its type's header is no block. */
 const openHeaderNow = () => {
-  const v = view.value;
+  const v = barView.value ?? previewView.value;
   return v && !v.isDestroyed ? openHeader(frame.type, v) : null;
 };
 
@@ -294,7 +307,7 @@ function onBlankMouseDown(e: MouseEvent) {
   // The band over the title (0414) is its parts': a press there is theirs (a cover dragged), not the text's. So is one in
   // a dialog opened from over the title (the icon picker: 0413), which is inside this scroller though drawn over the page:
   // taken, it kept the dialog's fields (the emoji search) from ever having the focus.
-  if ((e.target as Element).closest?.('.over-title-band, dialog')) return;
+  if ((e.target as Element).closest?.('.editor-over-title-band, dialog')) return;
   e.preventDefault();
   const { doc } = v.state;
   if (e.shiftKey) {
@@ -581,6 +594,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   view.value = null;
   preview.value = null;
   previewBar.value = null;
+  previewView.value = null;
   barView.value = null;
   slow.value = false;
   const slowTimer = setTimeout(() => (slow.value = true), SLOW_MS);
@@ -616,6 +630,14 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     }
   }, () => undefined);
 
+  // The workspace's files as it reaches them: before its room is there, as the band over its preview shows a picture.
+  const files: DocumentFiles = ctx.files.of(path);
+  pageFiles.value = files;
+  disposeFiles = () => {
+    if (pageFiles.value === files) pageFiles.value = null;
+    files.close();
+  };
+
   // Its chunks as its type reads them (0428 §3: `semantics.code`).
   const code = type.semantics?.code;
   // The document's runner, where its type runs code (Running code's `code.runner`, 1000 M2): the room's, told what the
@@ -647,12 +669,6 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const layout = type.lines;
     // A source file gets line editing; anything else gets its format's editor
     // module (cues, keys, behaviour), then undo/redo and ProseMirror's base keys.
-    const files: DocumentFiles = ctx.files.of(path);
-    pageFiles.value = files;
-    disposeFiles = () => {
-      if (pageFiles.value === files) pageFiles.value = null;
-      files.close();
-    };
     // A note about the document (an editor module's), said as the page says one about the open document (0136); none
     // inside a component's view, where it is not the document open.
     const notify = (text: string, kind: 'info' | 'warn' = 'info') => {
@@ -662,7 +678,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // service it asks for (0428 §1); none, and nothing is cited.
     const references = ctx.provider('citing')?.();
     // The rows over and under the title (0413, 0375), around the title the editor draws: none in a component's view.
-    const rows = props.embedded ? {} : { under: underTitle, over: overTitle };
+    const rows = titleRows();
     // The device's spell checker, for the format's own menus (a table's), where it has one: asked each time it is wanted.
     const spelling = ctx.platform('spelling') ? { suggest: (word: string) => ctx.platform('spelling')?.suggest(word) ?? null, learn: (word: string) => ctx.platform('spelling')?.learn(word) } : undefined;
     // Images pasted or dropped are added through the window's dialog (0108); questions asked as the window asks them.
@@ -807,6 +823,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     }
     barView.value = markRaw(pmView);
     previewBar.value = null;
+    previewView.value = null;
     // The live editor is shown (in place of the preview) before anything is told it is ready:
     // what follows (go to a conflict, a search match, the title) scrolls and focuses it.
     loading.value = false;
@@ -815,6 +832,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     await nextTick();
     if (cancelled) return;
     view.value = markRaw(pmView);
+    docVersion.value++; // What is drawn around the title, there since the preview, reads the live document.
     performance.mark('kuraa:start:editor');
     // CodeMirror, not read before the first screen (0997), there by the time a code block is typed.
     if (!readOnly.value) loadCodemirrorSoon();
@@ -965,7 +983,7 @@ const dropCaret = shallowRef<DropCaret | null>(null);
 let stopBlankDrops: (() => void) | null = null;
 onMounted(() => {
   if (!scroller.value) return;
-  stopBlankDrops = blankDrops(scroller.value, () => (showSource.value ? null : view.value), (at) => (dropCaret.value = at), (t) => !!t.closest('.over-title-band, dialog, .editor-title-block'));
+  stopBlankDrops = blankDrops(scroller.value, () => (showSource.value ? null : view.value), (at) => (dropCaret.value = at), (t) => !!t.closest('.editor-over-title-band, dialog, .editor-title-block'));
 });
 onBeforeUnmount(() => stopBlankDrops?.());
 onBeforeUnmount(() => {
@@ -1580,17 +1598,17 @@ watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && !previewShown && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
     <div v-if="previewShown" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
-      <ReadOnlyDoc ref="previewDoc" :text="preview!" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
+      <div ref="previewBand" class="editor-over-title-at" />
+      <ReadOnlyDoc ref="previewDoc" :text="preview!" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" :rows="titleRows()" @drawn="previewDrawn" @changed="previewTick++" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
-    <Teleport v-if="view && !embedded" :to="underTitle">
-      <UnderTitle :parts="underParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" />
+    <Teleport v-if="titled && !embedded" :to="underTitle">
+      <UnderTitle :parts="underParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion + previewTick" />
     </Teleport>
     <!-- Features' own parts over this editor's top right (find's bar: 0313), each its element. -->
     <div v-show="view && !showSource" ref="overs" class="editor-overs" />
     <div v-show="!showSource && !previewShown" ref="scroller" :class="['editor-scroll', { 'editor-margin-tags': marginTags, 'editor-margin-marks': margin.length > 0, 'editor-under-bar': topBarShown }]" :data-features="featuresHere || undefined" @mousedown="onBlankMouseDown" @contextmenu="onTextMenu">
-      <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
-      <OverTitle v-if="view && !embedded && !frame.type.lines && frame.type.header?.block" :parts="overParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" :dialog="ctx.window.dialog" />
+      <div ref="liveBand" class="editor-over-title-at" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
       <div v-if="dropCaret" class="editor-drop-caret" :style="{ top: `${dropCaret.top}px`, left: `${dropCaret.left}px`, height: `${dropCaret.height}px` }" data-testid="drop-caret" />
       <button
@@ -1628,6 +1646,11 @@ watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
         >{{ a.label }}</button>
       </div>
     </div>
+    <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the
+         format's editor puts there. One for the preview and the live editor (1036): moved as the one takes the other's place. -->
+    <Teleport v-if="titled && !embedded && !frame.type.lines && frame.type.header?.block && (previewShown ? previewBand : liveBand)" :to="previewShown ? previewBand : liveBand">
+      <OverTitle :parts="overParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion + previewTick" :files="pageFiles" :row="overTitle" :dialog="ctx.window.dialog" />
+    </Teleport>
     <div v-if="showSource && view" ref="sourceMount" class="editor-source" />
     <Teleport v-if="topBarShown && barNow && barPlace" :to="barPlace">
       <FormatBar :view="barNow.view" :items="barNow.items" :undo="barNow.undo" :redo="barNow.redo" :tick="tick + previewTick" :key-label="ctx.keyLabel" :fades="barFades" place="top" />

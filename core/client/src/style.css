@@ -378,7 +378,8 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .app:not(.page-alone) .peek.sheet:has(.centre-stack, .pane-making):not(:has(.format-bar-place > *)) > .peek-pane { margin-top: var(--sp-12); }
 /* A document still being made (1016): its title where it will be, sized and placed as the editor's (`.editor-mount`,
    `.editor-title` in its styles; sets.spec.ts holds the two together). */
-.pane-making { height: 100%; overflow: auto; scrollbar-gutter: stable; }
+/* Over the document as it opens under it (1036), and under Back and Forward. */
+.pane-making { position: absolute; inset: 0; z-index: 15; background: var(--surface); overflow: auto; scrollbar-gutter: stable; }
 .pane-making-page { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: max(calc(clamp(var(--sp-48), 12vh, 140px) * var(--doc-above, 12) / 12), calc(var(--page-top-clear, 0px) + var(--sp-30))) var(--sp-24) 0; font: var(--doc-size)/var(--doc-leading) var(--serif); }
 /* Under the room the way back (38px) and the formatting bar (44px) will take, where the bar is over the text (0396). */
 @media not (pointer: coarse) {
@@ -386,6 +387,8 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
   .bar-to-come > .pane-making-page { padding-top: calc(clamp(var(--sp-32), 12vh, 140px) * var(--doc-above, 12) / 12); }
 }
 .pane-making-title { margin: 0; font-family: var(--title); font-variation-settings: var(--title-axes); font-weight: var(--title-weight); font-size: calc(1em + 0.75em * var(--doc-headings)); line-height: 1.25; font-variant-numeric: lining-nums; font-variant-ligatures: no-common-ligatures; overflow-wrap: anywhere; }
+/* Its text, typed before it is there: the title's room below it, as `.editor-title` keeps, and as tall as what is in it. */
+.pane-making-text { display: block; box-sizing: border-box; width: 100%; min-height: 40vh; margin: calc(0.6 * (1em + 0.75em * var(--doc-headings))) 0 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; caret-color: var(--accent); font: inherit; font-variation-settings: var(--serif-axes); font-weight: var(--serif-weight); resize: none; outline: none; field-sizing: content; }
 @container (max-width: 480px) { .pane-making-page { padding-left: var(--sp-18); padding-right: var(--sp-18); } }
 /* Where a drop would land (0489): the room what is dragged would take there, over the main area, one at a time. */
 .drop-zone { position: absolute; z-index: 30; pointer-events: none; transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s; }

@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-338 not decided and 505 left for later, in 403 records.
+337 not decided and 505 left for later, in 403 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 157
+- [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 120
@@ -1279,10 +1279,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A set's file merged by its keys, as `features.json` is, so that no marks are made: two changes of one setting would then take one of them, and two of different settings both.
 
 ### [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) The iPhone's page kept as its host starts again, and a new document written in at once
-
-*Not decided* ([Not decided](1036-the-iphones-page-kept-as-its-host-starts-again.md#not-decided)):
-
-- Notes released only as Notes changes: A Kuraa release makes one of Kuraa Notes where anything in it changed (0636), and the host it carries changes nearly every time.
 
 *Later* ([Later](1036-the-iphones-page-kept-as-its-host-starts-again.md#later)):
 

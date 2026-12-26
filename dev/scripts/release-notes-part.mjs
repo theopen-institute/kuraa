@@ -1,12 +1,16 @@
 // node dev/scripts/release-notes-part.mjs kuraa|notes < notes: a release's notes (0261, in its tag's message) as Kuraa's
 // release takes them, or as Kuraa Notes' own release does (0636). Kuraa Notes' are the section headed "## Kuraa Notes"
 // (pnpm release drafts it where its apps changed: release-notes.mjs), to the next "## " heading or the compare link;
-// Kuraa's are the rest. Either may be empty: Kuraa Notes' release then says only what it was released with.
+// Kuraa's are the rest. Either may be empty: Kuraa Notes' release then says only what it was released with, where it is
+// released (notes-changed.mjs, 1038: a section with words in it sends it out).
 import { Buffer } from 'node:buffer';
 import { argv, exit, stderr, stdin, stdout } from 'node:process';
 import { resolve } from 'node:path';
 
 export const HEADING = '## Kuraa Notes';
+
+/** Whether `text` has Kuraa Notes' section: which sends it out, whatever changed (1038). */
+export const hasNotesPart = (text) => notesPart(text, 'notes') !== '';
 
 /** The part of `text` that `which` ('kuraa' or 'notes') releases with, trimmed, ending in a newline where not empty. */
 export function notesPart(text, which) {

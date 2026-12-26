@@ -44,10 +44,11 @@
 #           cancelled
 #
 # Kuraa Notes (0601) is released with it, at its version, as a release of its own
-# here, notes-v<version> (0636), where it changed since its last
-# (dev/scripts/notes-changed.mjs); else not at all:
+# here, notes-v<version> (0636), where its own code changed since its last, its
+# copies would be cut off, or the notes have a section for it (1038,
+# dev/scripts/notes-changed.mjs); else not at all:
 #
-#   notes   whether it changed
+#   notes   whether it goes out
 #   notes-draft  a draft release for it, never the latest (installed apps and
 #           servers look at the latest), with the notes' "## Kuraa Notes"
 #           section (dev/scripts/release-notes-part.mjs), which Kuraa's leave out
@@ -62,8 +63,9 @@
 # installed copies of Kuraa Notes look, under releases/latest, as Kuraa's look for
 # latest.json. So it waits for notes-mac to end, but not for it to pass: a failure
 # of Kuraa Notes holds back no release of Kuraa. Its draft stays a draft, without
-# its tag, so the next release of Kuraa releases it (it has still changed since its
-# last), and Kuraa's release carries the last appcast that was published.
+# its tag, so the next release of Kuraa releases it where its code or the protocol
+# had changed (they still have since its last; one sent out by the notes' section
+# alone needs the section again), and Kuraa's release carries the last appcast that was published.
 #
 # Each release is one deployment to the `release` environment, which says how it
 # stands: made in progress by draft (linking to this run), and again by a re-run's jobs, a success once publish
@@ -875,30 +877,37 @@ jobs:
           url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
           gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state=success -f environment_url="$url" -f log_url="$RUN" -f description="Kuraa ${TAG#v} published" > /dev/null
 
-  # Kuraa Notes (0601, 0636): whether it changed since its last release, the newest notes-v<version> tag in the release
-  # commit's history (dev/scripts/notes-changed.mjs: its apps, what builds them, what its host's bundle is made of). All of
-  # the history and its tags; the packages installed, as esbuild reads them to say what the bundle is made of.
+  # Kuraa Notes (0601, 0636, 1038): whether it goes out, since its last release, the newest notes-v<version> tag in the
+  # release commit's history (dev/scripts/notes-changed.mjs): its own code changed, its copies would be cut off, its last
+  # is weeks old, or the release's notes, in the tag's message, have a section for it. All of the history and its tags;
+  # nothing installed, as git alone says it.
   notes:
     needs: tag
     if: needs.tag.outputs.tag != ''
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
     outputs:
       release: ${{ steps.changed.outputs.release }}
       since: ${{ steps.changed.outputs.since }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
           fetch-depth: 0
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Whether Kuraa Notes changed
+      - name: Whether Kuraa Notes goes out
         id: changed
-        run: node dev/scripts/notes-changed.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The notes as notes-draft reads them: the tag's message without its first line, empty where it has none.
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
+          : > "$RUNNER_TEMP/tagged.md"
+          if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
+          fi
+          node dev/scripts/notes-changed.mjs --notes "$RUNNER_TEMP/tagged.md"
 
   # Its release, a draft until publish publishes it, before Kuraa's (0887): titled "Kuraa Notes <version>", its tag
   # notes-<tag> made on the release commit once published, and never the latest release (installed copies of Kuraa, and

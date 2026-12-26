@@ -28,6 +28,15 @@ network and server.
    person reads as removed, what was carried, every connection tried beyond this computer (all refused), and, with
    `--server <id>`, whether a server of the trial's joined that workspace and got what the copy wrote.
 
-First run, 2026-12-26, on the owner's Mac, before the Keychain was bounded as above: one workspace of eight opened and
-was carried, with its devices and servers read as in; the others stopped at keys the Keychain did not give. Every
-connection beyond the computer was refused.
+Run on the owner's Mac, 2026-12-26, on one workspace shared with a second person and two servers, sealed from its
+servers: six keys asked of the Keychain, each once. The workspace and the settings' store were carried to the device's
+one key; the workspace opened with its 7 devices and 2 servers read as in, the device and its person not read as
+removed; a server of the trial's joined by a link, was read as in, connected, and was sent the sealed packs of every
+device's log (344 MB), which it carries and cannot read. Not shown by it: that the copy's last write was in what the
+server carried (the check looked for a file in the clear, which a server of a sealed workspace never has; it now
+counts the logs carried). Every connection beyond the computer was refused (the catalogue of components, the
+workspace's real server). An earlier run that day, before the Keychain was bounded as above, asked again at each
+refusal until it was stopped.
+
+It found one thing that is not the branch's: the pack logs refuse to open from a copy ("Invalid device file, was
+modified"); `copy.mts` takes their mark out of the copy. A computer restored from a backup is such a copy (1037, Later).

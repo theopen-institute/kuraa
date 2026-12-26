@@ -44,6 +44,10 @@ const walk = (dir: string, each: (file: string, name: string) => void, depth = 0
 let rewritten = 0;
 walk(home, (file, name) => {
   if (/^\.?dht-nodes\.json/.test(name) || /^(host|you|hub)\.lock$/.test(name) || name.endsWith('.takeover')) return rmSync(file, { force: true });
+  // The pack logs' mark of the device they were made on (hypercore's CORESTORE file, which holds the file's own number
+  // on disk): a copy's is refused ("Invalid device file, was modified"), as two copies of one log must never both
+  // write. The copy's is made anew; it meets no one the real one meets.
+  if (name === 'CORESTORE' && file.includes('pack-logs')) return rmSync(file, { force: true });
   // Where a path of the real home is written: a repository's config (its folder), a folder's .git (its repository), a list of workspaces.
   if (!(name === 'config' || name === '.git' || name === 'workspaces.json') || statSync(file).size > 1_000_000) return;
   const text = readFileSync(file, 'utf8');

@@ -263,9 +263,16 @@ workspace's tag. Every device and server updates together; the files and their h
   done once more on the whole before the release. What it needs is put to the owner first; nothing of theirs is
   touched without their word.
 - The trial on a copy of real state: `dev/scripts/trial-on-copy/` (its README says how the copy is made and kept
-  apart, and how the Keychain is asked). *Run once on the owner's Mac (2026-12-26): one workspace of eight opened and
-  was carried, its devices and servers read as in; the others stopped at keys the Keychain did not give, as it asked
-  for each item on the screen, again at each refusal, until it was stopped. Now each name is asked once, and only
-  those listed beforehand; not run again until the owner says. Every connection beyond the computer was refused.*
+  apart, and how the Keychain is asked). *Run on the owner's Mac (2026-12-26) on one workspace shared with a second person
+  and two servers: carried to the device's one key, opened with its 7 devices and 2 servers read as in, no one read
+  as removed; a server of the trial's joined by a link and was sent every device's sealed packs. Every connection
+  beyond the computer was refused. Not yet: the owner's other workspaces, the second person's Mac, and two real
+  devices meeting, which a copy cannot show. Its README says the rest, and what went wrong with the Keychain first.*
+- **A computer restored from a backup, or moved to a new one** (found by the trial on a copy, 2026-12-26; older
+  than this record): the logs sealed packs travel in (hypercore's, in each repository's `kuraa/pack-logs`) carry a
+  mark of the disk they were made on, and refuse to open from a copy ("Invalid device file, was modified"), as two
+  copies of one log must never both write. A Mac restored by Time Machine or brought over by Migration Assistant is
+  such a copy: its sealed packs would then go to no one and come from no one, said only in the log. To decide: that
+  device's logs begun anew under a key of their own as the mark is found wrong, and said in Health. Not built.
 - **No merge and no release** (the owner, 2026-12-26) until the trials have run as tests against the branch, and the
   owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.

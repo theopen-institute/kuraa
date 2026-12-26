@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-344 not decided and 508 left for later, in 403 records.
+344 not decided and 509 left for later, in 403 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 132
+- [Sync, history and backups](#sync-history-and-backups): 133
 - [Identity, keys and permissions](#identity-keys-and-permissions): 120
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1865,6 +1865,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - An act that gives a device a new key of its own, for someone who needs to be rid of a person removed (what a key that lasts gives away, above).
 - Before 1039 is built on it (the owner, 2026-12-26): the transport half as it stands tried as a build that is not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on…
 - The trial on a copy of real state: `dev/scripts/trial-on-copy/` (its README says how the copy is made and kept apart, and how the Keychain is asked).
+- A computer restored from a backup, or moved to a new one (found by the trial on a copy, 2026-12-26; older than this record): the logs sealed packs travel in (hypercore's, in each repository's `kuraa/pack-logs`) carry…
 - No merge and no release (the owner, 2026-12-26) until the trials have run as tests against the branch, and the owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.
 
 ## Identity, keys and permissions

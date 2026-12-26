@@ -11,7 +11,7 @@
 // each once (a dialog on the screen for each, wanting the login password): never run before the person whose Keychain
 // it is has seen the list and said yes.
 import { spawn } from 'node:child_process';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { World, freePort, sleep, until } from '../../tests/trials/harness.js';
@@ -27,7 +27,12 @@ if (real && real.ino === copied.ino && real.dev === copied.dev) throw new Error(
 chmodSync(base, 0o700);
 const ask = process.argv.includes('--ask');
 const NAMES = join(base, 'names.txt');
-const names = existsSync(NAMES) ? readFileSync(NAMES, 'utf8').split('\n').filter(Boolean) : [];
+// Never a credential for something outside Kuraa (a tablet's pairing, a library's key): the trial reaches nothing outside.
+const ofDevice = (n: string) => !/(^|\/)features[./]/.test(n);
+const MORE = join(base, 'names-more.txt');
+const names = [NAMES, MORE].flatMap((f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean) : [])).filter(ofDevice).filter((n, i, all) => all.indexOf(n) === i);
+if (ask) writeFileSync(NAMES, `${names.join('\n')}\n`, { mode: 0o600 });
+if (ask) rmSync(MORE, { force: true });
 if (ask && !names.length) throw new Error(`--ask, and no names to ask for in ${NAMES}: run without it first`);
 const arg = (name: string) => ((i) => (i > 0 ? process.argv[i + 1] : undefined))(process.argv.indexOf(name));
 const serverFor = arg('--server');
@@ -48,7 +53,7 @@ const lines: string[] = [];
 const child = spawn(process.execPath, ['--import', 'tsx', '--import', join(import.meta.dirname, 'preload.ts'), join(ROOT, 'apps/kuraa/src/host-cli.ts'), '--port', String(port), ...world.bootstrap.flatMap((b) => ['--bootstrap', b])], {
   cwd: ROOT,
   stdio: ['ignore', 'pipe', 'pipe'],
-  env: { ...process.env, HOME: home, KURAA_TOKEN: TOKEN, KURAA_KEYCHAIN: 'off', KURAA_DEVICE_NAME: '', KC_OVERLAY: join(base, 'key-store-overlay.json'), ...(ask ? { KC_NAMES: NAMES, KC_MOST: String(names.length) } : { KC_NAMES: '', KC_MOST: '0', KC_WANTED: NAMES }), KC_PORTS: process.env.KC_PORTS ?? '', KURAA_PERSON: undefined, KURAA_YOU: undefined } as NodeJS.ProcessEnv,
+  env: { ...process.env, HOME: home, KURAA_TOKEN: TOKEN, KURAA_KEYCHAIN: 'off', KURAA_DEVICE_NAME: '', KC_OVERLAY: join(base, 'key-store-overlay.json'), ...(ask ? { KC_NAMES: NAMES, KC_MOST: String(names.length), KC_WANTED: MORE } : { KC_NAMES: '', KC_MOST: '0', KC_WANTED: NAMES }), KC_PORTS: process.env.KC_PORTS ?? '', KURAA_PERSON: undefined, KURAA_YOU: undefined } as NodeJS.ProcessEnv,
 });
 let exited: string | number | null | undefined;
 for (const s of [child.stdout, child.stderr]) {
@@ -103,7 +108,11 @@ try {
   if (!ask) {
     const wanted = existsSync(NAMES) ? readFileSync(NAMES, 'utf8').split('\n').filter(Boolean) : [];
     say(`\nnothing was asked of the Keychain. With --ask, ${wanted.length} names would be, each once (more may follow once these are had):`);
-    for (const n of wanted) say(`  ${n.replace(/[0-9a-f]{24,}/g, (h) => `${h.slice(0, 8)}…`)}`);
+    for (const n of wanted.filter(ofDevice)) say(`  ${n.replace(/[0-9a-f]{24,}/g, (h) => `${h.slice(0, 8)}…`)}`);
+  }
+  if (ask && existsSync(MORE)) {
+    const more = readFileSync(MORE, 'utf8').split('\n').filter(Boolean).filter(ofDevice).filter((n) => !names.includes(n));
+    if (more.length) say(`\nwanted too, and not asked for this time (asked for at the next run with --ask): ${more.length}\n${more.map((n) => `  ${n.replace(/[0-9a-f]{24,}/g, (h) => `${h.slice(0, 8)}…`)}`).join('\n')}`);
   }
   // That the copy met nothing but this trial's own: every connection it tried elsewhere, refused, and where its
   // devices were reached from. Two hosts under one device's key must never meet (the real Kuraa runs beside it).
@@ -122,8 +131,25 @@ try {
       const walk = (d: string, depth = 0): boolean => depth < 6 && readdirSync(d, { withFileTypes: true }).some((e) => (e.isDirectory() ? !e.name.startsWith('.git') && walk(join(d, e.name), depth + 1) : e.name === name));
       return walk(server.home);
     };
-    const reached = await until(async () => found(), Boolean, 120_000, 'what the copy wrote to reach the server').then(() => true, () => false);
-    say(reached ? '- the server has what the copy wrote after it joined' : `- THE SERVER DID NOT GET WHAT THE COPY WROTE\n${server.tail(15)}`);
+    const reached = await until(async () => found(), Boolean, Number(process.env.KC_SERVER_S ?? 180) * 1000, 'what the copy wrote to reach the server').then(() => true, () => false);
+    appendFileSync(LOG, `\n[the server's lines]\n${server.lines.join('\n')}\n`);
+    // A workspace sealed from its servers (0757): the server carries its sealed packs and reads none of it, so no file
+    // of it is ever there in the clear. Then: how many devices' logs it carries.
+    const carried = (() => {
+      const find = (d: string, depth = 0): string | null => {
+        if (depth > 7) return null;
+        for (const e of readdirSync(d, { withFileTypes: true })) {
+          if (e.isFile() && e.name === 'pack-logs.json') return join(d, e.name);
+          const below = e.isDirectory() && e.name !== 'pack-logs' && e.name !== 'objects' ? find(join(d, e.name), depth + 1) : null;
+          if (below) return below;
+        }
+        return null;
+      };
+      const file = find(server.home);
+      return file ? Object.keys((JSON.parse(readFileSync(file, 'utf8')) as { carried?: object }).carried ?? {}).length : 0;
+    })();
+    if (!reached && carried) say(`- the server carries the workspace sealed, and reads none of it: ${carried} devices' logs carried (no file of it is there in the clear, by design)`);
+    else say(reached ? '- the server has what the copy wrote after it joined' : `- THE SERVER DID NOT GET WHAT THE COPY WROTE\n${server.tail(15, /brought|fail|could not|refus|not taken|waits|copied|merged|moved to/i)}`);
   }
   if (stay) {
     say(`\nleft running ${stay} s`);

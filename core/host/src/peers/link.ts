@@ -1169,7 +1169,8 @@ export class PeerLink extends LinkLife {
     // A write held for the other end to let this device in: let go of as the channel or the link closes, sending
     // nothing, as one waiting for the window is. Bare's streams (streamx) destroy only once the write under way has
     // ended, so a fetch asked of a device that never let this one in (this device removed) never ended there, and the
-    // node closing waited its whole while for it.
+    // node closing waited its whole while for it. Ended with no error, though nothing was sent: the writer would take
+    // the piece for sent, were the stream not destroyed in the same turn (each caller of letGo does), so none goes on.
     const letGo = () => {
       const h = held;
       held = null;

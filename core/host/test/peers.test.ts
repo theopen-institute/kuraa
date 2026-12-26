@@ -354,7 +354,8 @@ describe('a branch new to a device (0970)', () => {
     const bee = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/remotes/').split('\n').find((r) => r.endsWith('/draft'));
     expect(bee).toBeTruthy();
     expect(has(dirA, 'refs/heads/draft')).toBe(false);
-  });
+    // What it waits for above may together take longer than a test is given.
+  }, 120_000 * SLOW);
 });
 
 describe('a personal backup (0115)', () => {

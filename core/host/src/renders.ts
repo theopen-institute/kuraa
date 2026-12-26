@@ -229,6 +229,8 @@ export class Renders {
   private readonly current = new Map<string, Listed>();
   /** One render at a time per document. */
   private readonly queues = new Map<string, Promise<unknown>>();
+  /** What renders came to, being written now. */
+  private readonly keeping = new Set<Promise<void>>();
   private readonly closing = new AbortController();
   /** Renders where code runs, at once on this host: as many as its sessions. */
   private readonly engines = new Slots(() => this.o.runner.maxSessions);
@@ -502,7 +504,12 @@ export class Renders {
       // Kept, then no longer live: else, between the two, it is neither, and what it made from (or that it is done at
       // all) is asked of a file not yet written.
       // Stopped, no one wanting it: not kept, over what the last one came to.
-      if (!entry.stop.signal.aborted) await this.keep(s).catch((e: Error) => this.o.log(`could not keep the render of ${path}: ${e.message}`));
+      if (!entry.stop.signal.aborted) {
+        const kept = this.keep(s).catch((e: Error) => this.o.log(`could not keep the render of ${path}: ${e.message}`));
+        this.keeping.add(kept);
+        await kept;
+        this.keeping.delete(kept);
+      }
       over();
       return s;
     });
@@ -772,8 +779,10 @@ export class Renders {
     await writeAtomic(join(this.dir(state.path), `${state.format}.json`), JSON.stringify(state));
   }
 
-  close(): void {
+  /** Stops what is rendering, and waits for what a render already done came to to be written: else, said to be done, it would be forgotten at the next start. */
+  async close(): Promise<void> {
     this.closing.abort();
+    await Promise.all(this.keeping);
   }
 }
 

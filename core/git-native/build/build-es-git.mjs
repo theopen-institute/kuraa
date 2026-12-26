@@ -18,10 +18,10 @@
 // The patch is made again from a working clone of es-git whose branch has Kuraa's additions on the pinned commit:
 //   node core/git-native/build/build-es-git.mjs --make-patch <clone>
 import { execFileSync } from 'node:child_process';
-import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
+import { download } from '../../../dev/scripts/download.mjs';
 import { licences } from './licences.mjs';
 import { argv, arch, env, exit, platform, stdout } from 'node:process';
 
@@ -91,9 +91,7 @@ async function libgit2Crate() {
   const name = `libgit2-sys-${version}`;
   const crate = join(WORK, `${name}.crate`);
   if (!existsSync(crate) || sha256(readFileSync(crate)) !== checksum) {
-    const res = await globalThis.fetch(`https://static.crates.io/crates/libgit2-sys/${name}.crate`);
-    if (!res.ok) throw new Error(`crates.io answered ${res.status} for ${name}.crate`);
-    const bytes = Buffer.from(await res.arrayBuffer());
+    const bytes = await download(`https://static.crates.io/crates/libgit2-sys/${name}.crate`);
     if (sha256(bytes) !== checksum) throw new Error(`${name}.crate is not the one es-git's Cargo.lock pins (sha256 ${checksum})`);
     writeFileSync(crate, bytes);
   }

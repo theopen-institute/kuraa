@@ -5,6 +5,10 @@ changes: [0868, 0256]
 ---
 # 0956 · The sealed repository collected by what is kept, and copies of the history taken in once
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1043](1043-a-sealed-commit-here-without-its-trees.md).
+<!-- /made -->
+
 > Changes [0868](0868-sealed-packs-on-refs-of-their-own.md) (item 7: what clears a chain's old line; *Taking a sealed
 > ref*: what another chain reaches through its parents; item 5: what a fetch serves) and
 > [0256](0256-housekeeping-without-git.md) (Kuraa's own housekeeping: loose objects a pack holds too, and

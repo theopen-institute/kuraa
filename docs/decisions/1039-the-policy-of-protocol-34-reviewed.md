@@ -137,7 +137,7 @@ From the second reviewer's reading; each to be shown by a test first.
    by its maker's own device with nothing refused. Now, where someone who may had changed the file beneath what was
    kept out, the merge is to hold the file as the plain merge of its other side with that commit does, made again
    here; else what it holds is its maker's own change, judged as any. And a merge's own change refused on top of an
-   allowed one says the side that holds it, to bring in first, as a commit's does.
+   allowed one says the side that holds it, to bring in first, as a commit's does (run).
 2. **After the hour's wait, a refusal that rests on a cutoff commit not held is written into a merge**, and nothing
    judges it again when the commit comes. In spaces the cutoff's tips are every space's in one list
    ([1000](1000-what-the-review-of-21-december-found.md), A1), so some are always absent to a device that does not
@@ -154,8 +154,7 @@ From the second reviewer's reading; each to be shown by a test first.
    back too; on terms that leave its maker nothing to choose: made on a merge that says it kept that change out so,
    the change the last to the file on that side, counting on the device that judges, and the file as the plain merge
    has it, made again there. Run between real hosts (`peers-put-back.test.ts`), the one commit not yet come set up by
-   hand; in a space, run on the gate and the functions that put back (`gate.test.ts`: judged there as in the
-   workspace's own history, and put back into the space), not between hosts. Not built: refusals written before this, which say nothing to look for. A device not
+   hand; in a space, run so too, three devices that read it. Not built: refusals written before this, which say nothing to look for. A device not
    updated judges the commit as its signer's change, and refuses it where they may not change the file. Two devices
    that both see it may each put it back: the same file twice, merged as one. The cutoff named for each space is as
    it was.

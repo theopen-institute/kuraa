@@ -688,6 +688,36 @@ describe('the gate, step 4', () => {
     }
   });
 
+  it('keeps an allowed change though the refused one on top of it is a merge’s own (1039)', async () => {
+    const r = repo();
+    const p = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
+    // Ada changes her file. Bo's device merges that with work of its own, and its merge changes her file besides.
+    const adas = await commit(r, 'notes.md', '# Field notes\n\nThe tide was out.\n', ada.key);
+    run(r.dir, 'checkout', '-q', '-b', 'bos', r.base);
+    const side = await commit(r, 'free.md', 'Bo’s.\n', bo.key);
+    run(r.dir, 'checkout', '-q', '-b', 'third', r.base);
+    writeFileSync(join(r.dir, 'third.md'), 'The third device’s.\n');
+    const thirds = await commitSigned(r.git, ['third.md'], 'Add third.md', ada.key);
+    const h = await startHost({ dir: r.dir });
+    try {
+      const ctx: GateContext = { ...p, remake: (a, b) => h.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(h.host.mergeSignature) };
+      h.host.gate = (x, y) => gate(h.host.git, x, y, ctx);
+      const plain = (await mergeCommits(r.git, adas, side, { typeFor: (path, head) => registry.resolve(path, head), signature: h.host.mergeSignature })).commit;
+      const [blob] = await r.git.writeBlobs(['# Field notes\n\nThe tide was out.\n\nBo’s line.\n']);
+      const tree = await r.git.writeTree((await r.git.treeAt(plain))!, new Map([['notes.md', { mode: '100644', oid: blob! }]]));
+      const merge = await r.git.writeCommit({ tree, parents: [adas, side], message: `Merge\n\nKuraa-Merge: ${mergeTrailerValue(h.host.mergeSignature)}\n`, sign: (raw) => signCommitObject(raw, bo.key), gitSigns: false });
+      // Refused as Bo's change, and the gate says the side that holds Ada's, to bring in first.
+      expect(await gate(r.git, thirds, merge, ctx)).toMatchObject({ refused: [{ commit: merge, path: 'notes.md', by: 'Bo' }], beneath: [adas] });
+      const onThird = await h.host.merge(thirds, merge);
+      expect(run(r.dir, 'show', `${onThird.commit}:notes.md`)).toBe('# Field notes\n\nThe tide was out.');
+      expect(run(r.dir, 'show', `${onThird.commit}:free.md`)).toBe('Bo’s.');
+      // Ada's own device, and one at the start, take that as it is.
+      for (const ours of [adas, r.base]) expect((await h.host.merge(ours, onThird.commit)).commit).toBe(onThird.commit);
+    } finally {
+      await h.close();
+    }
+  });
+
   it('takes a merge that kept a file as it was where both sides’ changes to it were kept out', async () => {
     const r = repo();
     const ctx: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });

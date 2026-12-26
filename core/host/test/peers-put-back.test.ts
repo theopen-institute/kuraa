@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { signCommitObject } from '../src/signing.js';
 import { POLICY_WAIT_MS } from '../src/peers/policyWaiting.js';
 import type { Repository } from '../src/repository.js';
-import { SLOW, dirs, git, head, inviteFrom, joinWorkspace, pair, personFor, signingKeyFor, start, testnet, until } from './peers-setup.js';
+import { SLOW, api, dirs, git, head, inviteFrom, joinWorkspace, pair, personFor, signingKeyFor, start, testnet, until } from './peers-setup.js';
 
 describe('a change kept out before a removal’s cutoff had come (1039)', () => {
   it('is put back on every device once the commit the removal names comes', async () => {
@@ -67,5 +67,62 @@ describe('a change kept out before a removal’s cutoff had come (1039)', () => 
     expect(git(dirA, 'log', '--format=%B')).toContain(`Kuraa-Restored: ${first} bo.md`);
     // Put back once, by one device.
     expect(git(dirA, 'log', '--format=%s').split('\n').filter((s) => s.startsWith('Put back'))).toHaveLength(1);
+  }, 300_000);
+
+  it('is put back in a space too, on every device that reads it', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const ada = (await personFor(dirA)).id;
+    const bo = (await personFor(dirB)).id;
+    const boKey = signingKeyFor(dirB);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
+    dirs.push(parent);
+    const dirC = join(parent, 'notes');
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    let c = await start(dirC);
+    const cy = (await personFor(dirC)).id;
+    await until(async () => (await a.host.peers!.node.policy()).policy.role(cy) === 'member', 20_000, 'Cy in, on Ada’s device');
+    // A plan the three of them read, in a space of its own.
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nFriday.\n' }) })).status).toBe(201);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada, bo, cy] }) })).status).toBe(200);
+    const ref = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(ref)![1]!;
+    const tipOf = (dir: string) => git(dir, 'for-each-ref', '--format=%(objectname)', ref);
+    await until(() => !!tipOf(dirC) && tipOf(dirC) === tipOf(dirA) && tipOf(dirB) === tipOf(dirA), 45_000 * SLOW, 'the space on all three devices');
+    await b.close();
+    await c.close();
+
+    // Bo's work in the space, as his device signs it: two commits, which Ada's device holds as it takes him out, on a
+    // branch of the space beside its own; Cy's will have the first alone.
+    const ws = a.host.peers!.node.ws.id;
+    const made = async (on: string, text: string) => {
+      const [blob] = await a.host.git.writeBlobs([text]);
+      const tree = await a.host.git.writeTree((await a.host.git.treeAt(on))!, new Map([['plan.md', { mode: '100644', oid: blob! }]]));
+      return a.host.git.writeCommit({ tree, parents: [on], message: `Change plan.md\n\nKuraa-Workspace: ${ws}\n`, author: { name: 'Bo', email: 'bo@example.org', time: Math.floor(Date.now() / 1000), zone: '+0000' }, sign: (raw) => signCommitObject(raw, boKey), gitSigns: false });
+    };
+    const first = await made(tipOf(dirA), '# Plan\n\nFriday.\n\nBo brings the cake.\n');
+    const last = await made(first, '# Plan\n\nFriday.\n\nBo brings the cake.\n\nAnd candles.\n');
+    git(dirA, 'update-ref', `refs/spaces/${space}/heads/bos`, last);
+    await a.host.peers!.removePerson(bo);
+    await until(async () => { const s = await a.host.peers!.node.settling(); return s.settled === s.of; }, 20_000, 'Bo’s removal placed');
+    const cut = (await a.host.peers!.node.policy()).policy.out.people.get(bo);
+    expect([...(cut?.inSpaces ?? cut?.commits ?? [])]).toContain(last);
+    git(dirA, 'update-ref', '-d', `refs/spaces/${space}/heads/bos`);
+
+    // Cy's device hears of the removal, holds Bo's first commit alone, has waited its hour, and brings it into the space.
+    c = await start(dirC);
+    await until(async () => (await c.host.peers!.node.policy()).policy.role(bo) === null, 30_000 * SLOW, 'Bo out, on Cy’s device');
+    git(dirC, 'fetch', '-q', await a.host.git.gitDir(), first);
+    expect(await c.host.git.has(last)).toBe(false);
+    const sync = (c.host.peers as unknown as { sync: { waited: Map<string, { ms: number; last: number; said: boolean }> } }).sync;
+    for (const h of [...(cut?.inSpaces ?? []), ...(cut?.commits ?? [])]) if (!(await c.host.git.has(h))) sync.waited.set(`commit:${h}`, { ms: POLICY_WAIT_MS, last: Date.now(), said: false });
+    await c.host.serial((turn) => c.host.bringSpace(turn, space, 'main', first));
+    expect(git(dirC, 'log', '-1', '--format=%B', ref)).toContain(`Kuraa-Unsure: ${first} plan.md`);
+    expect(readFileSync(join(dirC, 'plan.md'), 'utf8')).not.toContain('Bo brings the cake');
+
+    // Ada's device, which holds the commit the removal names, takes that merge from Cy's, and puts the change back in
+    // the space; Cy's takes that from it.
+    await until(() => [dirA, dirC].every((dir) => existsSync(join(dir, 'plan.md')) && readFileSync(join(dir, 'plan.md'), 'utf8').includes('Bo brings the cake')), 90_000 * SLOW, 'Bo’s change back in the plan on both devices');
+    await until(() => tipOf(dirC) === tipOf(dirA), 30_000 * SLOW, 'the space at one commit on both');
+    expect(git(dirA, 'log', '--format=%B', ref)).toContain(`Kuraa-Restored: ${first} plan.md`);
   }, 300_000);
 });

@@ -14,7 +14,7 @@ import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
 import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
-import { isPairCode } from './peers/index.js';
+import { isPairCode, loadPersonKey } from './peers/index.js';
 import { recoverIdentity } from './recovery.js';
 import { recoveryChoice } from './recoveryChoice.js';
 import { boxKeys } from './sealing.js';
@@ -166,9 +166,12 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     // passkey on its page, which names the device; its key never lent.
     if (held && !keys.holdsIdentity(held) && (await readAccount(host.keys.file))) {
       const name = (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0] ?? null;
-      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true });
+      // With a key of yours made here for the server to name anew (1039, decision 6): the device removed had the one before.
+      const own = await loadPersonKey();
+      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true }, async () => ({ offer: (await own.offerPersonKey(null, host.keys.file)).offer }));
       if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
       await keysDo(async () => keys.keepRevoked(r.revoked!));
+      await own.keepPersonKeyAnswered(r.personKey, held.events, host.keys.file);
     } else {
       // The device as your workspaces name it, for the dialog (0743, step 5), its key with it.
       const name = (held && (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0]) || 'a device of yours';

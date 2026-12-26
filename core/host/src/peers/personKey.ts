@@ -268,3 +268,13 @@ export function personKeyForAccount(person: Person, account: PersonKeyStatement 
   if (now) return now.personKey === person.publicKey.toString('hex') ? now : namePersonKey(person, now.xwing, now.n);
   return typeof o?.offer === 'string' && XWING.test(o.offer) ? namePersonKey(person, o.offer, account?.n) : null;
 }
+
+/**
+ * The key a server keeping an identity names anew as it signs a device's removal (decision 6): the one the device
+ * asking offers (`said`: PersonKeyOffered, made for this offer alone), numbered past the account's. Null where it
+ * offers none: the key stays, and the device removed has it still.
+ */
+export function personKeyAnewForAccount(person: Person, account: PersonKeyStatement | undefined, said: unknown): PersonKeyStatement | null {
+  const offer = (said as { offer?: unknown } | null)?.offer;
+  return typeof offer === 'string' && XWING.test(offer) ? namePersonKey(person, offer, account?.n) : null;
+}

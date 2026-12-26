@@ -22,7 +22,7 @@ import { Accounts, AccountRefused, PASSKEY_WAIT_MS, accountKeysSealed, emailOf, 
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/serverDevices.js';
 import { Web } from '../src/web.js';
-import { keepPersonKeyAnswered, offerPersonKey, personKeyHere, personKeyNamedHere } from '../../host/src/peers/personKey.js';
+import { keepPersonKeyAnswered, offerPersonKey, personKeyHere, personKeyNamedHere, personKeysHere } from '../../host/src/peers/personKey.js';
 
 const SERVER = 'ee'.repeat(32);
 const dirs: string[] = [];
@@ -275,6 +275,18 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const tablet = await device();
     const r3 = await x.a.signIn({ grant: await granted(x, other.account, 'sign-in'), device: { ...tablet.said('Tablet'), personKey: { named: r.personKey } } });
     expect(r3.personKey).toBeUndefined();
+    // The phone removed (decision 6): the server names anew the key the laptop offers with the act, numbered past the
+    // first, and the laptop keeps it as the person's, the one before beside it.
+    const removal = { kind: 'revoke' as const, key: phone.said('Phone').signing, name: 'Phone', lost: true };
+    const anew = await offerPersonKey(null, laptop.file);
+    const gone = await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal, personKey: { offer: anew.offer } });
+    expect(gone.personKey).toMatchObject({ person: account.person, xwing: anew.offer });
+    expect(gone.personKey!.n).toBeGreaterThan(r.personKey!.n);
+    expect(await keepPersonKeyAnswered(gone.personKey, person.events, laptop.file)).toBe(true);
+    expect((await personKeysHere(laptop.file)).map((k) => k.publicKey.toString('hex'))).toEqual([anew.offer, offered.offer]);
+    // With nothing offered the key stays as it is.
+    const removal2 = { ...removal, key: 'cd'.repeat(32) };
+    expect((await x.a.act({ grant: await granted(x, account, 'act', account.person, removal2), act: removal2 })).personKey).toBeUndefined();
   });
 
   it('adds a passkey from a device of its person’s, or by mail always (0952); lists them for a device, and removes one by an act (0702, M2)', async () => {

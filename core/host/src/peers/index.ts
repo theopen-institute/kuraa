@@ -53,7 +53,7 @@ export { MOST_PATH, type Asker, type MessageWork, type StreamWork, type WorkAnsw
 export type { OfferingDevice, WorkElsewhere, WorkGiven } from './workElsewhere.js';
 export { keptWord, keptWordHolds, keyToVouch, type KeptSaid } from './keptKey.js';
 export { keepXwingNamed, nameXwing, readXwingStatement, xwingWord, xwingWordHolds, type XwingStatement } from './xwingNamed.js';
-export { personKeyForAccount, readPersonKeyStatement, type PersonKeyOffered, type PersonKeyStatement } from './personKey.js';
+export { personKeyAnewForAccount, personKeyForAccount, readPersonKeyStatement, type PersonKeyOffered, type PersonKeyStatement } from './personKey.js';
 export { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './yoursAsk.js';
 
 // Modules of the layer loaded where first asked for, each whole: the peers and what brings the network with them, and those

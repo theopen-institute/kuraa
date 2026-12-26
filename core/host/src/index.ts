@@ -36,7 +36,7 @@ export { homeAsTilde, makeReport, packReport, REPORT_MOST, reportsOrigin, sealRe
 export { openReport, xwingMake, xwingPublicOf } from './signerCore.js';
 export { boxKeys, keepBoxKeys, keepXwingKeys, newBoxKeys, newXwingKeys, openSealedTo, sealToKey, xwingKeys, type BoxKeys } from './boxKey.js';
 export { keepXwingNamed, nameXwing, readXwingStatement, xwingWord, xwingWordHolds, type XwingStatement } from './peers/index.js';
-export { personKeyForAccount, readPersonKeyStatement, type PersonKeyOffered, type PersonKeyStatement } from './peers/index.js';
+export { personKeyAnewForAccount, personKeyForAccount, readPersonKeyStatement, type PersonKeyOffered, type PersonKeyStatement } from './peers/index.js';
 export { keptWord, keptWordHolds, keyToVouch, type KeptSaid } from './peers/index.js';
 /** A folder's own key store (0709): a server device, its keys sealed by its person's passkeys. */
 export { useFolderKeyStore } from './folderStores.js';

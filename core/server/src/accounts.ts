@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, nameXwing, personKeyForAccount, type PersonKeyStatement, xwingWordHolds, keyToVouch, type KeptSaid, type XwingStatement, accountGoneMessage, accountYouMessage, handoverText, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, nameXwing, personKeyAnewForAccount, personKeyForAccount, type PersonKeyStatement, xwingWordHolds, keyToVouch, type KeptSaid, type XwingStatement, accountGoneMessage, accountYouMessage, handoverText, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealToKey, signHex, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -1486,7 +1486,7 @@ export class Accounts {
    * forgotten here. Adding one: its vouch, kept among the account's. A new name: kept, and the device asking's vouch
    * under it.
    */
-  async act(body: { grant?: unknown; act?: unknown }): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: Vouched; handed?: { personKey: string; given: string } }> {
+  async act(body: { grant?: unknown; act?: unknown; personKey?: unknown }): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; personKey?: PersonKeyStatement; vouched?: Vouched; handed?: { personKey: string; given: string } }> {
     const g = this.grant(body.grant, 'act');
     const asked = actOf(body.act);
     if (!g.act || !asked || !sameAct(g.act, asked)) throw new AccountRefused(403, 'Not the act approved on the page');
@@ -1500,7 +1500,10 @@ export class Accounts {
     let out: Awaited<ReturnType<Accounts['act']>>;
     if (act.kind === 'revoke') {
       account.devices = account.devices.filter((d) => d.key !== act.key);
-      out = { revoked: { key: act.key, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) } };
+      // Their own key named anew (1039, decision 6), the one the device asking offers: the device removed had the one before.
+      const personKey = personKeyAnewForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, body.personKey);
+      if (personKey) account.personKey = personKey;
+      out = { revoked: { key: act.key, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) }, ...(personKey ? { personKey } : {}) };
     } else if (act.kind === 'vouch') {
       out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: act.name, ...(act.box ? { box: act.box } : {}) }).vouched };
     } else if (act.kind === 'name') {

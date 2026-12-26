@@ -82,6 +82,35 @@ Everything anyone else made beside it keeps its place, as now. No ring can come 
 takes an admin out, and no one the owner); between two keys of one person that drop each other, the lesser ID first,
 as elsewhere.
 
+**Built, on a branch, for the owner to decide by** (`log.ts`, `logOrder`). Shown first: the run above as a test, in
+which neither the member nor the owner may change a file on `main`. Then the rule, as soft waits in the tail (as a
+join's for its admit): an operation by someone a `revoke` takes out or a `grant` makes a member only, or signed by a
+key a `drop` cuts, waits for that removal where the removal's maker had not seen it. Narrower than
+proposed, to leave the owner's rule where it was meant:
+
+- **Not their word that let someone in by a link** (`admit`): those an admin let in, not knowing they were being
+  taken out, stay in, as the owner decided. A cut key's admits do go after its cut.
+- **Not what a person made beside their own leaving**, nor a recovery or move of an identity: as before.
+- **Not a revocation's key**, so not the device lost and signed out by its person, the finding's second case. Tried
+  and taken out: what a revocation's maker had seen (`policyHeads`) is said by whoever passes the record on, the
+  identity's key signing the revoked key alone. A rule resting on it lets whoever holds the device say its later
+  work was seen, or any member say that nothing was, and cut more than its person saw: the hole
+  [0708](0708-four-holes-in-the-identity-closed.md) closed, which 1013's rule keeps shut by asking nothing of it.
+  Closing this case needs what was seen under the identity's signature: a change of the record's form, and of
+  protocol.
+- **A ring**, which a member can make by "taking out" whoever takes them out, is not broken by ID (they could then
+  choose theirs): the removal that would be refused as the log stands there is waited for no longer. Of two that
+  would both count (two keys of one person dropping each other), the lesser key's first. Run twelve times with
+  fresh keys: the rule of whoever was taken out came after their removal each time.
+
+What it reverses: none of 1013's tests, as narrowed. What is new: someone added to the workspace directly (not by a
+link) by an admin being taken out, or by a device being dropped, is not in; honest changes made on a device before
+its drop, not yet seen by the dropper, count for nothing.
+
+Between versions: only what is not placed is read otherwise; a device follows what the writer places in the order
+it places it. So the rule holds once the writer has it, and until then devices of the two versions may read the
+tail apart.
+
 ### 3. A device believes a removal the rest of the workspace refuses, and stays out
 
 *Run, as far as the policy; the node's part read.* The owner removed an admin on the writer, which placed it. The
@@ -167,7 +196,7 @@ None built.
 1. Finding 1: the identity's signature on a genesis that goes on; no following past an `at` not held. A change of
    protocol.
 2. Finding 3: a device's own removal acted on once placed, or policy records asked for while out.
-3. Finding 2: the narrower rule in the tail. A change of what the same records make: every device together.
+3. Finding 2: the narrower rule in the tail. *Built on a branch, not decided.*
 4. *What the gate loses* 1 to 4, each from a failing test.
 5. The smaller ones, as the owner chooses.
 

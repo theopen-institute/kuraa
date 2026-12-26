@@ -186,16 +186,21 @@ names the signing key it is said with and carries that key's signature
   ([0942](../decisions/0942-a-handover-is-final.md): final still against everything placed after it, no longer
   against a branch built beside it). A handover by a device's key alone, as made before, counts for nothing since
   0.37.
-- **What is not placed yet: nothing taken away from what was made beside it** (1013). Each entry comes after what
+- **What is not placed yet: nothing taken away from what was made beside it, but what whoever is taken out made
+  themselves** (1013, 1039). Each entry comes after what
   it rests on: a change after its parents and after the claim on the key that made it, a claim after the
   identity's change that brought in the key stating it, a revocation after the changes its maker says it had
   seen; a change that names its maker waits for their claim on its key to be here. Of those free to go, the
   identities that begin, the claims and the changes go first; then what takes away (someone taken out, a device
   dropped, a link closed); then what cuts a
   key (a revocation; a recovery or move of an identity, which leaves keys behind); last a handover. So someone
-  let in by an admin who was being taken out at that moment, or by a device that is then lost or revoked, before
-  the writer had placed it, stays in; what a cut key made
-  beside its cut counts, and is undone by a new change if it should not; and a handover made beside a cut of its
+  let in by a link by an admin who was being taken out at that moment, before the writer had placed it, stays in.
+  One thing is taken away ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2): a change by
+  someone a removal takes out (or makes a member only), or signed by a device dropped, that the removal's maker had
+  not seen, comes after the removal, and counts or not as it would made after it: a rule made by an admin being taken
+  out does not stand. What anyone else made beside it keeps its place, and so does what a key made beside its
+  revocation (a device signed out by its person: what the revocation had seen is not under their signature), undone
+  by a new change if it should not. And a handover made beside a cut of its
   key, the one thing no later change undoes, counts for nothing and is made again if it was meant
   ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). Once the writer has placed a cut,
   nothing its key makes after counts.

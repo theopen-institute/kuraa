@@ -81,7 +81,16 @@ class DeviceSwarm {
     const asking = new Asking(conn, key, holders, () => conn.destroy(), () => holders()[0]);
     const held: Held = { conn, asking };
     this.conns.set(key, held);
+    // The device found on another topic once connected (Hyperswarm makes no second connection for it): the workspaces
+    // of that topic ask then, as they would have had it been found on theirs first.
+    const onTopic = (t: Buffer) => {
+      const topic = new Set([t.toString('hex')]);
+      for (const s of this.seats) if (s.on(topic)) asking.ask(s.holder);
+    };
+    const told = info as unknown as { on?(e: 'topic', f: (t: Buffer) => void): void; off?(e: 'topic', f: (t: Buffer) => void): void } | undefined;
+    told?.on?.('topic', onTopic);
     conn.on('close', () => {
+      told?.off?.('topic', onTopic);
       if (this.conns.get(key) === held) this.conns.delete(key);
     });
     const found = new Set((info?.topics ?? []).map((t) => t.toString('hex')));

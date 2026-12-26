@@ -5,7 +5,7 @@ changes: [0433, 0454, 0677, 0916, 1018, 1025, 1029, 1035]
 ---
 # 1037 · Joining, leaving and coming back on one set of rules
 
-**Status: in progress.** Step 1 built in part, step 2 but for recovery, step 3a, 3b for new workspaces, 3c. Asked for by the owner (2026-12-25) after an audit of every way a device, a
+**Status: in progress.** Step 1 built in part, step 2 but for recovery, step 3a, 3b, 3c. Asked for by the owner (2026-12-25) after an audit of every way a device, a
 person or a server joins, leaves, is lost and comes back: "I want the structural defects found and removed, not another
 round of patches."
 
@@ -79,12 +79,23 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      a hub given a folder of workspaces keeps it there, so `pnpm dev` and the app on one computer stay two devices):
      a workspace made, joined or copied here takes it where its folder has no key yet (`takeDeviceKey`), so a device
      is one device in every workspace, and a join made again is the same device, with no second row. *Built*, with
-     these left as they were: a workspace that has a key keeps it (no folder of before is changed, and none is
-     carried over yet); a server and a server device keep a key for each workspace (0099, 0933: a server taken out
+     these left as they were: a server and a server device keep a key for each workspace (0099, 0933: a server taken out
      comes back as a new device); a hub of one folder (`--dir`) and the hosts the tests start have none. A device
      whose one key was removed from a workspace joins it again under a key of that workspace's own, as a removed
      copy ever did (0730): turned away as removed, the hub notes the workspace (`device-key-out.json`) and joins once
-     more. That exception goes with step 4, where a removal is the person's.
+     more. That exception goes with step 4, where a removal is the person's. **The folders of before are carried**
+     (`carries/device-one-key.ts`, as a person's Kuraa starts, before a workspace opens): each folder on the hub's
+     list, and your settings' store, whose key is not the device's has its key set aside (`device-before.json`, its
+     secret left where it is kept) and takes the device's. It is then a device anew of the same person: it says
+     under the new key which key it signs with, the same as before, and who is in a workspace, who is its primary
+     device and who may do what are all told by that key, so nothing of the policy moves and no secret is made
+     anew. The key of before stays in the records as a device that never comes: the others list the two as one
+     (deviceCopies.ts), and this device leaves it out of its own list. The links it made stay good (signed by the
+     key of before, in the workspace still, and answered by any device that may let their holder in). Not
+     carried: a workspace the device's key was removed from, one this device is out of, a folder whose key's
+     secret is not on this computer, a second folder of one workspace. Its cost: what the device kept of its own
+     on components' shelves (`refs/kuraa/data/<shelf>/<key>`) stays under the key of before, as another device's,
+     and the key of before is still looked for by every device, as any device long gone is. Both go with step 4.
    - **c. One swarm for a device's key** (`peers/deviceSwarm.ts`), each workspace a set of channels on the connection
      two devices share, not a connection for each workspace. *Built*: a link's channels are named with the
      workspace's tag, from its id and both devices' keys, the same at both ends; a workspace's node has a seat on the
@@ -97,7 +108,8 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      So nothing is read from silence: the waits (three seconds for the other end to ask, three for a connection no
      one held), "no hello" read as "has not this workspace", the fork's second try, and the rule of its own for a
      device with one workspace are deleted. A connection is closed once no workspace holds it, nothing asked waits
-     for its answer and the other end has said what it wants; an end that says nothing is given ten seconds. A link
+     for its answer and the other end has said what it wants; an end that says nothing is given ten seconds. A workspace whose topic finds a device already connected asks then (Hyperswarm makes no second connection, and
+     says the topic). A link
      lets go of a connection it shares instead of closing it. A device is told of no workspace it did not name by
      its tag, which takes the workspace's id and both keys to make. TCP, the local network and tunnels ask the same
      way on the connections they make, still one for each workspace (the listener gives one to the workspace asked
@@ -146,8 +158,7 @@ workspace's tag. Every device and server updates together; the files and their h
 
 ## Later
 
-- The folders of before brought under the device's one key (a carry: the new key vouched into each workspace, the old
-  one left as a device that is gone), and with it step 1's rest.
+- Step 1's rest, now that the folders of before are under the device's one key (3b).
 - One connection for TCP and the local network too, and the `also` tunnels deleted.
 - The limits before a device is let in (what it may send, how many wait) counted for a connection, not for each
   workspace on it.
@@ -162,8 +173,7 @@ workspace's tag. Every device and server updates together; the files and their h
     said by the workspace's link as it turns the device away, not on the connection's channel.
   - **The device's key referred to, not copied** into each workspace's `device.json`; and the sharing kept by the hub
     and handed down, not in lists of the process.
-  - **The order**: the carry for folders of before and the deletions of 3d before anything more is added, as every
-    device in use holds only folders of before, each alone on a swarm, and new workspaces beside them share one: the
-    least tried mix.
+  - **The order**: the carry for folders of before (*built*, 3b) and the deletions of 3d before anything more is
+    added.
 - The trials of the audit (real hosts stopped after each write, with a server among them, on Node and on Bare) made
   tests of the repository.

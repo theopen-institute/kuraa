@@ -545,7 +545,10 @@ export class Hub implements HubServed, HubParts {
     // from which version on it does (1000 R8).
     this.log(carriedFromSaid());
     if (!this.newerData) {
-      await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, ...(this.o.settings ? { settings: this.o.settings.file } : {}), log: (m) => this.log(m), server: this.profile.isServer });
+      // The folders of before brought under the device's one key (1037): those on the list, and your settings' store.
+      const keyFile = this.o.deviceKeyFile && !this.profile.isServer ? this.o.deviceKeyFile : null;
+      const oneKey = keyFile ? { oneKey: { file: keyFile, out: await this.deviceKeyOutOf(), folders: [...(await this.listedFolders()), ...(this.o.you?.dir ? [this.o.you.dir] : [])] } } : {};
+      await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, ...(this.o.settings ? { settings: this.o.settings.file } : {}), ...oneKey, log: (m) => this.log(m), server: this.profile.isServer });
       // Its settings as a carry left them (1000 M1: R's images among R's options).
       this.o.settings?.reread();
     }
@@ -918,6 +921,16 @@ export class Hub implements HubServed, HubParts {
   /** Where the workspaces this device's one key is out of are noted (deviceKeyFrom). */
   private get deviceKeyOutFile(): string | null {
     return this.o.deviceKeyFile && !this.profile.isServer ? this.o.deviceKeyFile.replace(/\.json$/, '') + '-out.json' : null;
+  }
+
+  /** The folders on this hub's list, read from its file before the list itself is (start): none where it is not there or not read. */
+  private async listedFolders(): Promise<string[]> {
+    try {
+      const v = JSON.parse((await readIfThere(this.registry)) ?? '[]') as unknown;
+      return Array.isArray(v) ? v.flatMap((e) => (typeof (e as { dir?: unknown })?.dir === 'string' ? [(e as { dir: string }).dir] : [])) : [];
+    } catch {
+      return [];
+    }
   }
 
   private async deviceKeyOutOf(): Promise<string[]> {

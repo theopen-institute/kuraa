@@ -52,6 +52,7 @@ import type { SigningKey } from '../signer.js';
 import { recordKey } from './records.js';
 import { latestEach } from './recordIndex.js';
 import { oneEachDevice } from './deviceCopies.js';
+import { deviceKeyBeforeFile, publicKeyAt } from '../storedKeys.js';
 
 /** How soon this device tells the others its device data changed (run outputs), in ms: sooner than branches, which come in bursts. */
 const DATA_ANNOUNCE_MS = 20;
@@ -431,7 +432,7 @@ export class Peers {
   constructor(
     private readonly host: SyncHost,
     private readonly opts: PeerOptions,
-    stateDir: string,
+    private readonly stateDir: string,
     given: { rooms?: (node: PeerNode) => PeerRooms; data?: (channel: DataChannel) => PeerData; work?: WorkGiven } = {},
   ) {
     this.makeData = given.data ?? null;
@@ -1251,7 +1252,10 @@ export class Peers {
     const mine = (await this.node.signingKeyNow()).publicKey.toString('hex');
     const names = await id.deviceNames();
     const head = await this.myHead();
+    // This folder's key before it took the device's one (1037, carries/device-one-key.ts): this device still, not listed apart.
+    const before = await publicKeyAt(deviceKeyBeforeFile(this.stateDir));
     for (const m of await id.devicesToMeet()) {
+      if (m.key === before) continue;
       const link = this.node.links.get(m.key);
       const held = link?.accepted && !link.closed && this.sameWorkspace(link) ? await this.holding(link, head) : null;
       devices.push({

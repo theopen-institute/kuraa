@@ -1860,7 +1860,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md#later)):
 
-- The folders of before brought under the device's one key (a carry: the new key vouched into each workspace, the old one left as a device that is gone), and with it step 1's rest.
+- Step 1's rest, now that the folders of before are under the device's one key (3b).
 - One connection for TCP and the local network too, and the `also` tunnels deleted.
 - The limits before a device is let in (what it may send, how many wait) counted for a connection, not for each workspace on it.
 - From a review of the branch (2026-12-25), proposed and not built: - One journal for a way in.

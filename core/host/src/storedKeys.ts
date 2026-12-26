@@ -439,6 +439,17 @@ export async function takeDeviceKey(stateDir: string, from: string, personFile: 
   await createOnly(file, await readFile(from, 'utf8'), { parents: false });
 }
 
+/** Where a workspace's device key of before the device's one is set aside (carries/device-one-key.ts, 1037). */
+export const deviceKeyBeforeFile = (stateDir: string): string => join(stateDir, 'device-before.json');
+
+/** The public half a key's file names, without making one or reading its secret; null where there is none or it names none. */
+export async function publicKeyAt(file: string): Promise<string | null> {
+  const v = await keyFileAt(file).catch(() => null);
+  if (!v) return null;
+  if (typeof v.publicKey === 'string' && /^[0-9a-f]{64}$/.test(v.publicKey)) return v.publicKey;
+  return keyFromSecret(v.secretKey)?.publicKey.toString('hex') ?? null;
+}
+
 /**
  * The device key a repository keeps, without making one or reading its secret: its public half, and whether this
  * computer has its secret (false where its file names one in a key store this computer's has not, or has none at all).

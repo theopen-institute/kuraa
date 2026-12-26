@@ -1,0 +1,14 @@
+; The sandbox a trial on a copy of real state runs in (dev/scripts/trial-on-copy/run.mts): nothing written under the
+; real home folder (REAL_HOME), and nothing said to, or heard from, any computer but this one.
+; It does NOT keep the process from the Keychain: that is reached through the system's own services, which a sandbox
+; of this kind lets through. What is read there is bounded by preload.ts alone (the names a run is given, each asked
+; once).
+(version 1)
+(allow default)
+(deny file-write* (subpath (param "REAL_HOME")))
+(deny network*)
+(allow network-bind)
+(allow network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote unix-socket))
+(allow network-inbound (local unix-socket))

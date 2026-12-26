@@ -70,7 +70,7 @@ export async function within<T>(get: () => T | Promise<T>, ok: (v: T) => unknown
 }
 
 /** A port free now, for a process started in a moment. */
-const freePort = () =>
+export const freePort = () =>
   new Promise<number>((resolve, reject) => {
     const s = createServer();
     s.once('error', reject);

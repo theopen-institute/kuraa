@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-346 not decided and 507 left for later, in 403 records.
+344 not decided and 508 left for later, in 403 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 131
-- [Identity, keys and permissions](#identity-keys-and-permissions): 122
+- [Sync, history and backups](#sync-history-and-backups): 132
+- [Identity, keys and permissions](#identity-keys-and-permissions): 120
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -1864,6 +1864,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - From a review of the branch (2026-12-25), proposed and not built: - One journal for a way in.
 - An act that gives a device a new key of its own, for someone who needs to be rid of a person removed (what a key that lasts gives away, above).
 - Before 1039 is built on it (the owner, 2026-12-26): the transport half as it stands tried as a build that is not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on…
+- The trial on a copy of real state: `dev/scripts/trial-on-copy/` (its README says how the copy is made and kept apart, and how the Keychain is asked).
 - No merge and no release (the owner, 2026-12-26) until the trials have run as tests against the branch, and the owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.
 
 ## Identity, keys and permissions
@@ -2322,8 +2323,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1039-a-persons-key-and-three-acts.md#not-decided)):
 
-- For the owner, before code: a device signed in through a server waits: With decision 3 (a server holds no sealing key of yours), a device that signs in through a server that keeps your identity can open nothing until…
-- Every device of yours opens every workspace of yours, the notes app and a phone holding one copy among them.
 - What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has opened since: as today, until someone in it is online; whether that needs saying in the app.
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says otherwise.
 

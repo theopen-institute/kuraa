@@ -247,7 +247,8 @@ export class HubJoins {
     if (this.gaveUp.some((x) => x.id === g.id)) return;
     this.gaveUp.push({ ...g, at: new Date().toISOString() });
     while (this.gaveUp.length > 8) this.gaveUp.shift();
-    await writeAtomic(join(this.p.root(), GAVE_UP), `${JSON.stringify(this.gaveUp)}\n`, { mode: 0o600 }).catch(() => undefined);
+    await writeAtomic(join(this.p.root(), GAVE_UP), `${JSON.stringify(this.gaveUp)}\n`, { mode: 0o600 })
+      .catch((e: Error) => this.p.log(`a join given up could not be kept to be said later (${e.message}): said only while Kuraa runs`));
   }
 
   private async readGivenUp(): Promise<void> {

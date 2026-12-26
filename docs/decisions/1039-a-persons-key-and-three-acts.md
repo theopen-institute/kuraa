@@ -8,7 +8,8 @@ changes: [0073, 0778, 0916, 0938, 1029, 1030, 1037]
 **Status: decided by the owner (2026-12-26), as relayed from the review of 1037; written for the owner to read before
 any of it is built. Amended the same day after a review by reading (who makes the key where a server keeps the
 identity, recovery, the time before every person has a key): decision 1's second half, 2a, 4 and 8 below, and the
-first item under Not decided, which is the owner's to say before code. Nothing built.**
+owner's answers the same day (the wait for a device signed in through a server; every device of yours opening every
+workspace of yours). Nothing built.**
 
 Builds [1037](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md)'s step 4 (one group of devices for each
 person), and changes how it is reached: by a key of the person's, which that record did not have.
@@ -42,9 +43,14 @@ So a device added is joined once for its person and then once more for each work
    statement, not the identity. Where the holder is a device, that is the holder, in the act that adds the device,
    and the new device has everything at once. Where a server keeps the identity
    ([0611](0611-server-held-identities.md)) the server signs the statement and holds no sealing key (decision 3), so a
-   device signed in through it **waits for another device of the person's to be online once**, or for the recovery
-   key (below), and the app says which it waits for. That is what such a device does today for each workspace; here it
-   is once, for the person.
+   device signed in through it **waits until any other device of the person's has been on once since** (the owner,
+   2026-12-26: the wait, not a server that can read). The two need not be on together: the key sealed to the new
+   device is a record like any other, carried by the workspaces' devices and servers, which cannot open it, and it
+   waits there to be taken. Once for each new device; and again only when a device of theirs is removed and the
+   person's key is made anew. Meanwhile the device says, where a workspace not ready shows: *Waiting for another of
+   your devices to be online once, or for your recovery key.* What is left is one device, lost, or the others off for
+   good: there the recovery key is the way in (below). That is what such a device does today for each workspace; here
+   it is once, for the person.
    The key is made by the first device of the person's that runs this version. Two that make one apart: the one the
    statement names is the key; the other is dropped, nothing having been sealed to it.
    **And to the recovery key**: the person's key is sealed to the recovery key's X-Wing key as well (the one the
@@ -78,6 +84,8 @@ So a device added is joined once for its person and then once more for each work
    - *A server joins a workspace*: by its own key.
    Beside them, and not membership: *a device takes a copy* of a workspace its person is in (its folder, its history
    fetched). A device may hold no copy of a workspace; it is in all the same.
+   **Every device of a person's opens every workspace of theirs** (accepted by the owner, 2026-12-26), the notes app
+   and a phone holding one copy among them. A device that should open less would be a person of its own.
 5. **Removing one device of someone's from one workspace only goes.** A feature deleted. A person removes a device
    of theirs, everywhere; or a workspace takes the person out. (1037's step 4 said so; said again here as what it is.)
 6. **Removing a device of yours** gives you a new sealing key, sealed to the devices left and said in your statement;
@@ -123,15 +131,6 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
 
 ## Not decided
 
-- **For the owner, before code: a device signed in through a server waits.** With decision 3 (a server holds no
-  sealing key of yours), a device that signs in through a server that keeps your identity can open nothing until
-  another device of yours has been online once, or you type the recovery key. Today it waits the same way, workspace
-  by workspace; but it is the path a server's accounts make the usual one. The other way is a server that keeps your
-  identity keeping your sealing key too: then signing in is whole at once, and that server's operator can read every
-  workspace of yours, on that server or not. Recommended: the wait, said in the app as it happens.
-- **Every device of yours opens every workspace of yours**, the notes app and a phone holding one copy among them. No
-  worse than your settings' second copy of each secret today, but now by design. Accepted unless the owner says
-  otherwise; a device that should open less would be a person of its own.
 - What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has
   opened since: as today, until someone in it is online; whether that needs saying in the app.
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says

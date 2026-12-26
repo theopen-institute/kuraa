@@ -169,7 +169,10 @@ export async function holdFolder(gitDir: string): Promise<() => Promise<void>> {
   await mkdir(join(gitDir, 'kuraa'), { recursive: true });
   const file = join(gitDir, 'kuraa', 'host.lock');
   // Its lock there, and not this process's: the Kuraa that last held the folder did not close (killed, or the computer
-  // went down). Only then may git's index lock be one it left.
+  // went down). Only then may git's index lock be one it left. Every close lets go of it, on Node and on Bare alike
+  // (holdShared's last holder removes the file; a phone's host put to sleep keeps it, and is its holder still; one
+  // the system then ends leaves it, which is this case). Where its holder runs still, holdShared refuses below, before
+  // any lock of git's is looked at; two hubs of this process starting on it at once are both before their first git.
   // eslint-disable-next-line kuraa/read-not-absent -- most often none is there
   const left = !shared.has(file) && !!(await stat(file).catch(() => null));
   const letGo = await holdShared(file, (pid) => new Error(`This workspace is open in another Kuraa on this computer (process ${pid}). Close it there, then open it here.`));

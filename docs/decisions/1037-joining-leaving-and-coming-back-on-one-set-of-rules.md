@@ -170,6 +170,19 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    in the same release as this record's protocol 35.*
 5. **The primary device stays as it is (1021) for now.** With a key that lasts it no longer ends at a Reconnect. A
    policy that needs none is a decision of its own, after these are in use.
+6. **A device says whether it holds a workspace only to who may ask** (the owner, 2026-12-26; in place of a tag made
+   from the workspace's secret, decided the same day and found not to keep someone removed out: a device behind two
+   removals, and a device joining, have no secret of now and must still be answered by the tag from the id, which
+   someone removed can ask by under a new key). The tags stay as they are. On a connection's asking, a device whose
+   key is in the workspace is answered as now, and so is one that may come back (out only by its own person's word)
+   and one showing its key of before; any other is answered only on showing an invite link a member signed, not
+   expired and not revoked; everyone else is given no answer either way, so that yes and no cannot be told from
+   silence. The honest end never waits: whoever asks with a key that is in, or a link, is always answered. What is
+   left: whoever holds a link still good for a workspace can ask a device whether it holds it, which is what the link
+   was given for. A stranger is sent nothing whether the device holds the workspace or not, so there is no answer
+   whose timing could tell the two apart. A link is checked against the revocations the answering device has: one
+   behind on them answers a link revoked since, which gives away only that it holds the workspace, to someone who
+   was given a link to it; being let in is checked apart, as it was. Not built.
 
 **A break in the protocol (35)**: devices of before are under keys of the week, and name their channels without a
 workspace's tag. Every device and server updates together; the files and their history are not touched.
@@ -182,16 +195,6 @@ workspace's tag. Every device and server updates together; the files and their h
   network's key): one that missed two secrets is not found there until it has been online once.
 - A fork made in place keeps its folder's key, and asks a device first for the fork, then for the workspace it came
   from: with a device that holds both under one key, it has the fork's link alone.
-- Whether a workspace's tag should come from its secret, not its id: as built, someone who knows a workspace's id and a
-  device's key can learn whether that device holds it (never what is in it). A device joining has no secret yet.
-  *Decided by the owner (2026-12-26): from its secret once a device is in, so that someone removed cannot ask a device
-  which workspaces it holds; a device joining keeps the tag from the id until it is in. Not built yet (below, the order).*
-  **Put back to the owner before it is built**: as decided it does not keep someone removed out. A device that is
-  behind (off through two removals) has only a secret of before, or none it can use, and must still be answered, as
-  must a device joining, which has none: so a device would go on answering the tag from the id to whoever asks, and
-  someone removed asks that way, under a new key. What would keep them out is to answer by who asks, the tags as they
-  are: a device in the workspace by its key is answered; any other only on showing a link that a member signed, not
-  expired or revoked. One change, in the ask (asking.ts), not in the tags.
 - **What a key that lasts gives away.** A device's key is its address on the network, and since stage a it never
   changes. Anyone who was ever in a workspace with a device knows that key, and can from then on, after being removed
   too, see when the device is online and from which IP address, whatever workspaces it holds; and with a workspace's
@@ -245,12 +248,18 @@ workspace's tag. Every device and server updates together; the files and their h
   They are part of `pnpm test`, and so of Check's four parts on CI, in both of its variants; about eleven minutes
   here, three at once, and not timed on a runner, as nothing is pushed: at the first full run, if they make one part
   much the longest, they get a job of their own, run once. The rules they test are beside them
-  (`dev/tests/trials/RULES.md`, the audit's "what must always be true"). The audit's other notes (two maps of the
-  code as it was, the history of reports, the disproof) are in `audit/` in the worktree, not committed: the history
-  names people; the owner says whether they are kept, and where.*
+  (`dev/tests/trials/RULES.md`, the audit's "what must always be true"). The audit's notes (the rules, two maps of the code as it was, the history of reports
+  with people named by their part, the conclusions and their disproof) are in
+  [docs/spikes/join-leave-audit/](../spikes/join-leave-audit/README.md), which says which of its scripts the trials
+  replaced.*
 - **Before 1039 is built on it** (the owner, 2026-12-26): the transport half as it stands tried as a build that is
   not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on devices
   done once more on the whole before the release. What it needs is put to the owner first; nothing of theirs is
   touched without their word.
+- The trial on a copy of real state: `dev/scripts/trial-on-copy/` (its README says how the copy is made and kept
+  apart, and how the Keychain is asked). *Run once on the owner's Mac (2026-12-26): one workspace of eight opened and
+  was carried, its devices and servers read as in; the others stopped at keys the Keychain did not give, as it asked
+  for each item on the screen, again at each refusal, until it was stopped. Now each name is asked once, and only
+  those listed beforehand; not run again until the owner says. Every connection beyond the computer was refused.*
 - **No merge and no release** (the owner, 2026-12-26) until the trials have run as tests against the branch, and the
   owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.

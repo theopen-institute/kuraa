@@ -27,7 +27,7 @@ export class Access {
   constructor(private readonly ctx: AccessContext) {}
 
   /** Who may write where, as the policy said when the members last changed (mayWrite). */
-  private now: { policy: Policy; personOf: Map<string, string> } | null = null;
+  private now: { policy: Policy; personOf: Map<string, string>; withheld: Map<string, Set<string>> } | null = null;
 
   /** The policy as it was when the members last changed; null before. */
   get policy(): Policy | null {
@@ -42,7 +42,7 @@ export class Access {
       if (id) personOf.set(d, id);
     }
     const wasExposed = this.can(this.ctx.myKey(), 'exposed');
-    this.now = { policy: await this.ctx.identity.policy(), personOf };
+    this.now = { policy: await this.ctx.identity.policy(), personOf, withheld: await this.ctx.identity.withheldReaders() };
     // Taken in as a server just now (0121): how it stands said to the members connected, and every few minutes after.
     if (!wasExposed && this.can(this.ctx.myKey(), 'exposed') && !this.ctx.closing()) void this.ctx.sayHealth().catch(() => undefined);
   }
@@ -98,6 +98,16 @@ export class Access {
     return !!a?.policy.can(a.personOf.get(device) ?? null, cap);
   }
 
+  /**
+   * Whether a person reads a space, for what this device gives of it: as the policy says, but for whom a beginning of
+   * the log named there that this device did not know to read it (1039: Identity.withheldReaders), given nothing of
+   * a sealed space until a reader it knew has sealed them its key, or its own person agrees.
+   */
+  readsSpace(person: string | null, space: string): boolean {
+    const a = this.now;
+    return !!a && a.policy.mayRead(person, space) && !(person && a.withheld.get(space)?.has(person));
+  }
+
   /** Whose a device is (its person's identity ID; a server's key, for a server's: 0099), as the records said when the members last changed; null if no one's known. */
   personOfDevice(device: string): string | null {
     return this.now?.personOf.get(device) ?? null;
@@ -119,7 +129,7 @@ export class Access {
     const a = this.now;
     if (!a) return hidden;
     const person = a.personOf.get(device) ?? null;
-    for (const id of a.policy.spaces.keys()) if (a.policy.mayRead(person, id)) hidden.push(`!${SPACES}${id}/`);
+    for (const id of a.policy.spaces.keys()) if (this.readsSpace(person, id)) hidden.push(`!${SPACES}${id}/`);
     return hidden;
   }
 
@@ -131,7 +141,7 @@ export class Access {
     const heads: Record<string, string> = {};
     for (const { name: ref, oid } of refs) {
       const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(ref);
-      if (m && a?.policy.mayRead(person, m[1]!)) heads[`${m[1]}/${m[2]}`] = oid;
+      if (m && this.readsSpace(person, m[1]!)) heads[`${m[1]}/${m[2]}`] = oid;
     }
     return heads;
   }
@@ -141,7 +151,7 @@ export class Access {
     const a = this.now;
     // The workspace's own history, sealed as a space (0757), is known without a record of its own.
     if (!a || !a.policy.founded || !(a.policy.spaces.has(space) || (a.policy.sealed && space === a.policy.everyone))) return 'unknown';
-    return a.policy.mayRead(a.personOf.get(device) ?? null, space) ? 'read' : 'no';
+    return this.readsSpace(a.personOf.get(device) ?? null, space) ? 'read' : 'no';
   }
 
   /**
@@ -152,6 +162,6 @@ export class Access {
     if (space === null) return !this.withholdsBranches(device);
     const a = this.now;
     if (!a || !a.policy.founded) return false;
-    return a.policy.mayRead(a.personOf.get(device) ?? null, space);
+    return this.readsSpace(a.personOf.get(device) ?? null, space);
   }
 }

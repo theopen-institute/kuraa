@@ -137,7 +137,7 @@ who had been settled in (`who`), the end of the chain of before, where it stood 
 one signed by the writer as it reads the chain, or by a key that is the owner's now (`goOnIfBegun`, tried after every
 batch of records and as the device starts; of several, the least ID, and of two that go on from the same genesis, the one
 by a key that is the owner's now, then the lesser, even where the other is pinned already), and where it holds what
-`at` names and all its chain places, only one whose state is the state it works out at its chain's end (`checked`). It pins the genesis first, then lets go of all it
+`at` names and all its chain places, only one whose state is the state it works out at its chain's end (`checked`). Whoever the beginning names as reading a sealed space that the device did not know to read it is given nothing of the space by that device (no key sealed, none of it served) until a reader it knew has sealed them its latest key, or its own person agrees ([1042](../decisions/1042-readers-a-beginning-named-given-nothing-unagreed.md)). It pins the genesis first, then lets go of all it
 holds that does not follow from it (`leaveBefore`; `policyOrder.ts`, `followsFrom`: the operations that descend from
 the pinned genesis, the checkpoints from the one that places it, and the acknowledgements, links and link revocations
 made under it, each of which names its genesis, `under`), keeping the genesis of each beginning before; what goes is

@@ -60,6 +60,7 @@ function policyWith(...ops: PolicyOp[]): Policy {
  * (0755), whether it carries in a sealed workspace, and its keyring.
  */
 interface Device {
+  withheld: Map<string, Set<string>>;
   of: ReturnType<typeof person> | null;
   signing: { publicKey: Buffer; secretKey: Buffer };
   box: BoxPair;
@@ -128,8 +129,18 @@ async function settle() {
 function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carries?: boolean; owns?: BoxPair[] } = {}): Device {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-space-keys-'));
   dirs.push(dir);
-  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing === false ? null : xwingMake(), carries: !!o.carries, owns: o.owns ?? null, links: [] as FakeLink[], held: new Set<string>() } as unknown as Device;
-  const identity = { policy: async () => world.policy, sealing: async () => sealing() } as unknown as Identity;
+  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing === false ? null : xwingMake(), carries: !!o.carries, owns: o.owns ?? null, links: [] as FakeLink[], held: new Set<string>(), withheld: new Map<string, Set<string>>() } as unknown as Device;
+  const identity = {
+    policy: async () => world.policy, sealing: async () => sealing(),
+    // Whom this device seals nothing of a space (1039), as its identity keeps them.
+    withheldReaders: async () => new Map([...d.withheld].map(([space, people]) => [space, new Set(people)])),
+    letRead: async (space: string, people?: string[]) => {
+      const left = people ? [...(d.withheld.get(space) ?? [])].filter((p) => !people.includes(p)) : [];
+      if (left.length) d.withheld.set(space, new Set(left));
+      else d.withheld.delete(space);
+      return true;
+    },
+  } as unknown as Identity;
   d.ring = new SpaceKeyring({
     stateDir: () => dir,
     workspace: () => WS,
@@ -513,6 +524,61 @@ describe('a space’s keys', () => {
 // Readers come and go at random while devices seal and meet (0792, A3): whatever happens, no epoch a device seals under
 // once someone stops reading opens with any key of theirs, from every record anyone holds, unless they read again after;
 // and once every device has met, an epoch sealed under opens on every reader's device, and on no one else's.
+describe('a reader a beginning of the log named, that a device did not know to read the space (1039)', () => {
+  const sealedTo = async (d: Device, epoch: string) => new Set((await d.ring.records(SPACE)).flatMap((r) => (r.kind === 'lockbox' && r.epoch === epoch ? [r.for] : [])));
+
+  it('is sealed nothing by that device, the latest key nor a new one, until a reader it knew has sealed them the latest', async () => {
+    world.devices = [];
+    world.sealed = false;
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
+    const laptop = device(ada);
+    const bos = device(bo);
+    await join2(laptop, bos);
+    const first = (await laptop.ring.prepare(SPACE))!;
+    await settle();
+    // The policy now says Cy reads it, agreed to; and Cy's device is in.
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id, cy.id] });
+    const cys = device(cy);
+    const cyBox = lockboxFor(hex(cy.own!));
+    await join2(laptop, cys);
+    await join2(bos, cys);
+    // As it stood: a device seals the latest key, under which all so far was written, to whoever the policy names.
+    expect(await bos.ring.sealToNamed()).toBeGreaterThan(0);
+    expect((await sealedTo(bos, first.epoch)).has(cyBox)).toBe(true);
+    // The laptop did not know Cy to read it (it went on under a beginning that named him): it seals him nothing,
+    // as the members change or as it next seals, and makes no new key for that (he reads it, to the policy).
+    world.devices = [];
+    const laptop2 = device(ada);
+    const bos2 = device(bo);
+    await join2(laptop2, bos2);
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
+    const began = (await laptop2.ring.prepare(SPACE))!;
+    await settle();
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id, cy.id] });
+    const cys2 = device(cy);
+    const cyBox2 = lockboxFor(hex(cy.own!));
+    await join2(laptop2, cys2);
+    for (const d of [laptop2, bos2]) d.withheld.set(SPACE, new Set([cy.id]));
+    expect(await laptop2.ring.sealToNamed()).toBe(0);
+    expect((await laptop2.ring.prepare(SPACE))!.epoch).toBe(began.epoch);
+    await settle();
+    expect((await sealedTo(laptop2, began.epoch)).has(cyBox2)).toBe(false);
+    expect(await cys2.ring.open(SPACE, began.epoch)).toBeNull();
+    // A lockbox Cy's own device makes for itself shows nothing: his are his own.
+    await cys2.ring.sealToNamed();
+    await settle();
+    expect(laptop2.withheld.get(SPACE)?.has(cy.id)).toBe(true);
+    // Bo's person agrees on his device (Identity.agree: withheld from no longer there), and it seals Cy the latest key.
+    bos2.withheld.delete(SPACE);
+    expect(await bos2.ring.sealToNamed()).toBeGreaterThan(0);
+    await settle();
+    expect(await cys2.ring.open(SPACE, began.epoch)).toEqual(began.key);
+    // The laptop holds that lockbox, made by a reader it knew: Cy is withheld from no longer there either.
+    await laptop2.ring.sealToNamed();
+    expect(laptop2.withheld.has(SPACE)).toBe(false);
+  });
+});
+
 describe('a space’s keys, as readers come and go (properties)', () => {
   const RUNS = Number(process.env.KURAA_FUZZ_RUNS ?? 25);
   const SEED = Number(process.env.KURAA_FUZZ_SEED ?? 792);

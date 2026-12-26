@@ -29,7 +29,7 @@ import { serialQueue } from '../base/serial.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import type { Policy } from './policy.js';
-import { carriable, lockboxFor, makeEpoch, makeLockbox, readSpaceKeyRecord, spaceDigest, spaceKeyRecordKey, SpaceKeys, type BoxPair, type SpaceKeyRecord } from './spaceKeys.js';
+import { carriable, lockboxFor, makeEpoch, makeLockbox, readSpaceKeyRecord, spaceDigest, spaceKeyRecordKey, SpaceKeys, type BoxPair, type Lockbox, type SpaceKeyRecord } from './spaceKeys.js';
 import type { Sealing } from './identity.js';
 import type { EpochKey } from '../signer.js';
 import type { SigningKey } from '../signer.js';
@@ -78,6 +78,8 @@ interface Readers {
   people: Map<string, Sealing>;
   personOfKey: Map<string, string>;
   sealOfKey: Map<string, string>;
+  /** Whom this device seals nothing of a space, though the policy says they read it (1039: Identity.withheldReaders). */
+  withheld: Map<string, Set<string>>;
   /** Whose each key was that is no one's now (revoked, or left behind in a recovery: who.ts, cut). None: none known. */
   onceOfKey?: Map<string, string>;
 }
@@ -133,8 +135,47 @@ export class SpaceKeyring {
   }
 
   private async readers(): Promise<Readers> {
-    const [policy, sealing] = await Promise.all([this.ctx.identity.policy(), this.ctx.identity.sealing()]);
-    return { policy, ...sealing };
+    const [policy, sealing, withheld] = await Promise.all([this.ctx.identity.policy(), this.ctx.identity.sealing(), this.ctx.identity.withheldReaders()]);
+    const r = { policy, ...sealing, withheld };
+    if (withheld.size) await this.shown(r);
+    return r;
+  }
+
+  /**
+   * Those withheld from (Readers.withheld) whom a reader this device knew has sealed a space's latest key: withheld
+   * from no longer (1039). A lockbox of one of the space's latest epochs, for a key of theirs, made by the key of
+   * someone else who reads the space and is not withheld from: a reader this device knew, or one shown so before.
+   * Someone named by a state alone has no such lockbox, and can make none that counts: theirs are their own.
+   */
+  private async shown(r: Readers): Promise<void> {
+    for (const [space, people] of r.withheld) {
+      const records = await this.records(space);
+      const heads = new Set(this.keysOf(r, space, records).heads().map((h) => h.id));
+      const boxes = records.filter((x): x is Lockbox => x.kind === 'lockbox' && heads.has(x.epoch));
+      for (let more = true; more; ) {
+        more = false;
+        for (const p of [...people]) {
+          const theirs = this.boxesOf(r, p);
+          const by = boxes.find((l) => theirs.has(l.for) && ((q) => !!q && q !== p && !people.has(q) && r.policy.audienceReaders(space).has(q))(r.personOfKey.get(l.by)));
+          if (!by) continue;
+          people.delete(p);
+          more = true;
+          await this.ctx.identity.letRead(space, [p]);
+          this.ctx.log(`peers: a reader of a sealed space this device did not know to read it has its key from one it knew: no longer withheld from`);
+        }
+      }
+      if (!people.size) r.withheld.delete(space);
+    }
+  }
+
+  /** What a person's lockboxes name their keys by: what is sealed for them is sealed to (1041; Sealing.seals). */
+  private boxesOf(r: Readers, person: string): Set<string> {
+    return new Set((r.people.get(person)?.seals ?? []).map((k) => lockboxFor(k)));
+  }
+
+  /** The keys of those a space's key is not sealed to by this device, though they read it (Readers.withheld). */
+  private notSealedTo(r: Readers, space: string): Set<string> {
+    return new Set([...(r.withheld.get(space) ?? [])].flatMap((p) => [...this.boxesOf(r, p)]));
   }
 
   /** The keys a space's key is sealed for, by what their lockboxes name them by (lockboxFor): each reader's own key (1041; Sealing.seals). */
@@ -227,7 +268,9 @@ export class SpaceKeyring {
         this.opened.set(epoch.id, key);
         chosen = { id: epoch.id, key, sealed: new Set() };
       } else chosen = { ...fresh[0]!, sealed: keys.sealedFor(fresh[0]!.id) };
-      for (const [id, b] of want) if (!chosen.sealed.has(id)) made.push(makeLockbox(this.ctx.workspace(), space, chosen.id, chosen.key, b, me));
+      // Not to those withheld from (1039); they count as readers still for whether a new epoch is due, above.
+      const not = this.notSealedTo(r, space);
+      for (const [id, b] of want) if (!chosen.sealed.has(id) && !not.has(id)) made.push(makeLockbox(this.ctx.workspace(), space, chosen.id, chosen.key, b, me));
       if ((await this.keep(made)).length) this.sayAll();
       return { epoch: chosen.id, key: chosen.key };
     });
@@ -256,12 +299,13 @@ export class SpaceKeyring {
       for (const space of new Set((await this.records()).map((x) => x.space))) {
         if (!r.policy.audienceReaders(space).has(mine)) continue;
         const want = this.sealFor(r, space);
+        const not = this.notSealedTo(r, space);
         const keys = this.keysOf(r, space, await this.records(space));
         const still = this.still(r, space);
         for (const h of keys.heads()) {
           const sealed = keys.sealedFor(h.id);
           if (![...sealed].every((b) => want.has(b) || still.has(b))) continue;
-          const lacking = [...want].filter(([id]) => !sealed.has(id));
+          const lacking = [...want].filter(([id]) => !sealed.has(id) && !not.has(id));
           if (!lacking.length) continue;
           const key = this.keyOf(keys, h.id, boxes);
           if (!key) continue;

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-351 not decided and 522 left for later, in 405 records.
+352 not decided and 526 left for later, in 406 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 133
+- [Identity, keys and permissions](#identity-keys-and-permissions): 138
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -2363,6 +2363,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A policy that needs no single confirming device (1021: the primary device, which alone settles the order of changes).
 - Any device of yours asking the holder to sign (the narrow form of "any device may add a device"): the holder's signing asked for over the link from any device of yours, with you present (0578), and no second signer.
+
+### [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md) Readers a beginning of the log named are given nothing of a sealed space until agreed to here
+
+*Not decided* ([Not decided](1042-readers-a-beginning-named-given-nothing-unagreed.md#not-decided)):
+
+- Whether a beginning should carry the readers' signed agreements themselves, checked by every device, which would cover a device that comes to read a space after (a change of protocol; with 1039's finding 1).
+
+*Later* ([Later](1042-readers-a-beginning-named-given-nothing-unagreed.md#later)):
+
+- A space this device first learns of from a beginning: everyone it names is noted, and only this person's Yes ends it, as the device knew no reader of it.
+- A workspace that is not sealed is as it was: its owner reads everything, so whoever a beginning makes its owner does.
+- With Owner can read everything on, a space made after a beginning names whoever the beginning made owner.
+- Run on a real host too (`peers-sealed-readers.test.ts`: a sealed workspace, the beginning made by hand on its owner's device and handed to a reader's device that was away; no key sealed, no access, no ref shown, no…
 
 ## Hosts, hubs and servers
 

@@ -116,7 +116,11 @@ from no ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-
    device asking again and again is answered in batches: no member can make the others do unbounded work.
 4. **Taken, then acted on.** Once the members change, the device connects to those now in, tells and lets go
    of those now out, and says its new hash to the rest. A device that learns it is itself out first tells the
-   others what it holds that they lack, then stops syncing.
+   others what it holds that they lack, then stops syncing: it sends and takes no work. It stays connected ten
+   minutes more, at each start too, taking only the records of who is in: a removal the others refuse (its signer was
+   removed first, on devices this one had not heard from) is put right by their records, and the device is back in
+   without being invited again ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md)). Still out after the
+   ten minutes, it closes.
 
 **The owner's checkpoints put them in one order.** A `checkpoint` is a record a device of the workspace's
 owner makes ([checkpoints.ts](../../core/host/src/peers/checkpoints.ts),

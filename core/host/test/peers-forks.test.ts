@@ -726,13 +726,14 @@ describe('equal members, and forks', () => {
     await b.host.peers!.node.membersChanged();
     await until(async () => (await a.host.peers!.status()).removed, 20_000, 'the first copy takes its removal');
     expect((await b.host.peers!.status()).removed).toBe(true);
-    // Started again, it does not look for anyone; claiming it is suggested (0740, 0753).
+    // Started again, it is out still, and claiming it is suggested (0740, 0753). It listens a while before it closes
+    // (1039: the others may read otherwise), nothing of its work given to anyone meanwhile.
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);
     const again = await start(dirA);
     const status = await again.host.peers!.status();
     expect(status).toMatchObject({ removed: true, mayFoundAlone: true });
-    expect(swarmOf(again)).toBeFalsy();
+    expect(again.host.peers!.node.heldBack(bKey)).toBe(true);
 
     // Claimed: a workspace of its own, Ada its owner, syncing again; its files and history as they were.
     const commit = head(dirA);
@@ -741,6 +742,7 @@ describe('equal members, and forks', () => {
     expect(fresh).toMatchObject({ removed: false, mayFoundAlone: false });
     expect(fresh.people.people).toEqual([expect.objectContaining({ id: (await personFor(dirA)).id, role: 'owner', you: true })]);
     expect(swarmOf(again)).toBeTruthy();
+    expect(again.host.peers!.node.heldBack(bKey)).toBe(false);
     expect(head(dirA)).toBe(commit);
     expect(file(dirA)).toBe(NOTES);
     expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'afresh.md', content: '# Afresh\n' }) })).status).toBe(201);

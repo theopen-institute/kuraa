@@ -220,8 +220,13 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      that it is told it is out however often it connects (what it asks by, it knew already). And the name a Kuraa
      of before 1037 opens is still answered by the first workspace here, to say why the two do not sync (a
      `TRANSITION(1037)`, to go at 0.40).
-   - Not built yet: the journal; what a device says for itself in each
-     workspace (it still says its own, beside what is carried).
+   - **Left, and why.** *The journal, with the folder reading the device's key itself*: the owner's order
+     (1037, Later, 2026-12-26) puts it after what is built has run on devices, the ways in moved over one at a time;
+     so after step 5's trial, before the release. *Your settings' second copy of each workspace's secret* (1029,
+     1030: `handedOn`, `kuraa.secretbefore`) and your settings joined apart: with a device in by its person's
+     statement, heard by its key and opening the secret with its person's key, nothing here needs them; they are
+     among the ways out 1037 holds (3d) until the release after the one the devices have run, and go with those.
+     *What a device says for itself in each workspace* stays: it is the same statement the others carry.
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
    Not done.
 

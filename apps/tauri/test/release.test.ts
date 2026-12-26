@@ -57,6 +57,7 @@ function repository(): { dir: string; origin: string; other: string } {
   mkdirSync(join(dir, 'core/host/src/peers'), { recursive: true });
   cpSync(SCRIPT, join(dir, 'dev/scripts/release.mjs'));
   cpSync(NOTES_SCRIPT, join(dir, 'dev/scripts/release-notes.mjs'));
+  for (const f of ['notes-changed.mjs', 'release-notes-part.mjs']) cpSync(resolve(NOTES_SCRIPT, '..', f), join(dir, 'dev/scripts', f));
   cpSync(CI_MAIN_SCRIPT, join(dir, 'dev/scripts/ci-main.mjs'));
   cpSync(KITS_SCRIPT, join(dir, 'dev/scripts/kit-versions.mjs'));
   cpSync(FOLDERS_SCRIPT, join(dir, 'dev/scripts/package-folders.mjs'));

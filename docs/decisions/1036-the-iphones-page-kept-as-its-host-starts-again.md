@@ -31,6 +31,7 @@ changes: [0653, 0984, 1016]
 - **Notes released only as Notes changes.** A Kuraa release makes one of Kuraa Notes where anything in it changed (0636),
   and the host it carries changes nearly every time. Recommended: only where the notes apps' own code changed, where
   devices of the two versions could not sync, or when asked.
+  *Settled by [1038](1038-kuraa-notes-released-for-its-own-changes.md).*
 - **The drawer beneath the page on a phone**, the page moving aside from over it. Recommended, once the lag reported on an
   older iPhone is understood, as it moves the whole page with the finger.
   *Done in [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md).*

@@ -113,20 +113,30 @@ the release once it passes.
    ([0758](../decisions/0758-testflight-after-the-release.md)). A release that stays a draft sends nothing there.
 
 **Kuraa Notes** goes out with it, at the same version, as a release of its own on GitHub, *Kuraa Notes 0.2.0*
-(`notes-v0.2.0`), where it changed since its last release
-([0636](../decisions/0636-kuraa-notes-released-with-kuraa.md)); else Kuraa is released alone. The workflow's **notes**
-job says which, and why (`node dev/scripts/notes-changed.mjs` says the same here: its apps, what builds them, and what its
-host is made of). Then **notes-draft** makes its draft, never the latest release (installed apps and servers read the
+(`notes-v0.2.0`), where one of these holds
+([0636](../decisions/0636-kuraa-notes-released-with-kuraa.md),
+[1038](../decisions/1038-kuraa-notes-released-for-its-own-changes.md)); else Kuraa is released alone:
+
+- its own code changed since its last release: its apps, or its host's own files;
+- the copies people have would be cut off: the protocol changed, or workspaces need something they do not know to save;
+- its last release is nine weeks old (TestFlight's builds open for 90 days);
+- the release's notes have a `## Kuraa Notes` section with something in it.
+
+The last is for a change in the host it shares with Kuraa, which alone does not send it out. `pnpm release` says, as it
+drafts the notes and again as it releases, whether Kuraa Notes goes out and why, or lists what changed of what the two
+share. Where one of those mends what its people would feel (changes lost, syncing, keys, security), ask the owner whether
+Kuraa Notes goes out too, and write the section if so. The workflow's **notes** job decides by the same
+(`node dev/scripts/notes-changed.mjs`). Then **notes-draft** makes its draft, never the latest release (installed apps and servers read the
 latest); **notes-mac** adds the Mac app to it, signed and notarized, and the appcast installed copies update from,
 signed with the updater key ([0872](../decisions/0872-kuraa-notes-for-mac-updates-itself.md)); **notes-ios** sends
 the iPhone app to TestFlight once Kuraa's release is published. Kuraa's **publish** publishes Kuraa Notes' release
 first, where its Mac app is in it, then puts the newest Kuraa Notes appcast in Kuraa's release as `notes-appcast.xml`,
 and publishes that: installed copies of Kuraa Notes for Mac look at `releases/latest/download/notes-appcast.xml`, as
-Kuraa's look for `latest.json` ([0887](../decisions/0887-kuraa-notes-appcast-in-kuraas-release.md)). A release in which
-Kuraa Notes did not change carries the last one's appcast forward. So publish waits for **notes-mac** to end, but not
+Kuraa's look for `latest.json` ([0887](../decisions/0887-kuraa-notes-appcast-in-kuraas-release.md)). A release that
+Kuraa Notes does not go out with carries the last one's appcast forward. So publish waits for **notes-mac** to end, but not
 for it to pass: if a Kuraa Notes job fails, Kuraa is released all the same, and Kuraa Notes goes out with the next
-release. Its notes are the `## Kuraa Notes` section
-of the release's notes, which the draft has where its apps changed (the merges that changed them): write it, or delete
+release (where only the section sent it out, write it there again). Its notes are the `## Kuraa Notes` section
+of the release's notes, which the draft has where its own code changed (the merges that changed it): write it, or delete
 it, and Kuraa Notes' release says only which Kuraa it went out with. Kuraa's release leaves that section out.
 
 Every push to `main`, and every pull request, runs the same checks (`.github/workflows/check.yml`), and

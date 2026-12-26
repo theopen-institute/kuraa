@@ -13,18 +13,18 @@
 // - "Kuraa Notes", where its apps changed since its last release (notes-v<version>): the merges that changed them, for
 //   Kuraa Notes' own release, which takes this section, Kuraa's leaving it out (release-notes-part.mjs, 0636); those
 //   that changed nothing else but docs are left out of "Changes". Kuraa Notes is released where
-//   dev/scripts/notes-changed.mjs says it changed, whatever this section says.
+//   dev/scripts/notes-changed.mjs says so, this section among its reasons (1038): one written where its own code did
+//   not change sends it out.
 // - The compare link.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
 import { resolve } from 'node:path';
 import process from 'node:process';
+import { OWN as NOTES_APPS } from './notes-changed.mjs';
 
 export const DRAFT_MARK = '<!-- Drafted by pnpm release';
 const LINK = 'core/host/src/peers/link.ts';
 const DECISIONS = 'docs/decisions/';
-/** Kuraa Notes' apps (0601), for its section. */
-const NOTES_APPS = ['apps/notes-mac', 'apps/notes-ios'];
 
 // What a merge says when it moves code and changes nothing it does.
 const UNCHANGED = /no change in what| in parts, step \d+|nothing it does changed|nothing [\w ]+ changes?\b|moved from [\w./]+ as (it|they) w(as|ere)|each body as it was/i;

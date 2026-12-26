@@ -526,6 +526,40 @@ describe('the gate, step 4', () => {
     expect([...(await gate(r.git, r.base, without, ctx)).keeps.keys()]).toEqual([]);
   });
 
+  it('keeps an allowed change though a refused one was made on top of it, on every device, its maker’s too (1039)', async () => {
+    const r = repo();
+    const p = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
+    // Ada changes her file; Bo, who may not, changes it on top of hers.
+    const adas = await commit(r, 'notes.md', '# Field notes\n\nThe tide was out.\n', ada.key);
+    const bos = await commit(r, 'notes.md', '# Field notes\n\nThe tide was out.\n\nBo’s line.\n', bo.key);
+    // A third device, with work of its own from the start, which has neither.
+    run(r.dir, 'checkout', '-q', '-b', 'third', r.base);
+    const thirds = await commit(r, 'free.md', 'The third device’s.\n', ada.key);
+    const h = await startHost({ dir: r.dir });
+    try {
+      const ctx: GateContext = { ...p, remake: (a, b) => h.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(h.host.mergeSignature) };
+      h.host.gate = (x, y) => gate(h.host.git, x, y, ctx);
+      // The gate says where Ada's change is, to bring in first.
+      expect(await gate(r.git, thirds, bos, ctx)).toMatchObject({ refused: [{ commit: bos, path: 'notes.md', by: 'Bo' }], beneath: [adas] });
+      // The third device brings Bo's work in: Ada's change beneath it is there, Bo's is not.
+      const onThird = await h.host.merge(thirds, bos);
+      expect(run(r.dir, 'show', `${onThird.commit}:notes.md`)).toBe('# Field notes\n\nThe tide was out.');
+      expect(run(r.dir, 'show', `${onThird.commit}:free.md`)).toBe('The third device’s.');
+      expect(run(r.dir, 'log', '-1', '--format=%B', onThird.commit)).toContain(`Kuraa-Refused: ${bos} notes.md`);
+      // Bo's device, bringing the third's in, makes the same merge (0025).
+      expect((await h.host.merge(bos, thirds)).commit).toBe(onThird.commit);
+      // Ada's own device, at her change, moves onto it and keeps her change; one at the start takes it whole.
+      for (const ours of [adas, r.base]) {
+        expect(await gate(r.git, ours, onThird.commit, ctx)).toMatchObject({ refused: [], waitFor: [] });
+        expect((await h.host.merge(ours, onThird.commit)).commit).toBe(onThird.commit);
+      }
+      // With no allowed change beneath it among the commits coming, as before: nothing to bring in first.
+      expect((await gate(r.git, adas, bos, ctx)).beneath).toBeUndefined();
+    } finally {
+      await h.close();
+    }
+  });
+
   it('takes a merge that kept a file as it was where both sides’ changes to it were kept out', async () => {
     const r = repo();
     const ctx: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });

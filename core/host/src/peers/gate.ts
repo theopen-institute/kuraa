@@ -5,7 +5,8 @@
 // rules (policy.ts). A file whose last change among them is by someone who may
 // not change it keeps this side's version in the merge; the change is refused,
 // and kept on record in the merge (`Kuraa-Refused`). A later change by someone who
-// may takes the file up.
+// may takes the file up. A change by someone who may, coming in beneath the refused one, is brought in first
+// (1039: GateResult.beneath), so the version kept holds it.
 // Every device holding the same policy judges the same commits alike.
 //
 // Signed commits say which policy they were made under (`Kuraa-Policy`): a
@@ -121,6 +122,12 @@ export interface GateResult {
   refused: { commit: string; path: string; by: string | null }[];
   /** Policy operations named by commits coming in that this device does not hold yet: wait for them. */
   waitFor: string[];
+  /**
+   * Commits coming in that hold a file as someone who may change it left it, beneath a change of it that is refused
+   * (1039, the gate's 1): each is brought in first (merging.ts, mergeJudged), so that the file kept as it is here holds
+   * the allowed change, and refusing what was made on top of it takes nothing else away.
+   */
+  beneath?: string[];
 }
 
 /** A merge's record of which version of merging made it. */
@@ -370,7 +377,10 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   // as it stands at each commit, from the commits before it (0136), and at the last, what is refused of the whole. A
   // refusal carried to where the other side of a merge moved the file says the mover's version there (`moved`), to keep
   // on a device without the file at that name.
-  type Taint = { commit: string; by: string | null; moved?: string | null } | null;
+  // Where someone who may had changed the file, among these commits, beneath the refused change: the commit that holds
+  // it as they left it (`beneath`: the refused commit's parent), brought in first (GateResult.beneath). Not part of a
+  // commit's verdict kept (it is the parents', as `carried` is).
+  type Taint = { commit: string; by: string | null; moved?: string | null; beneath?: string } | null;
   let tainted = new Map<string, Taint>();
   const states = new Map<string, typeof tainted>();
   const blobAt = async (commit: string, path: string) => (await git.objectAt(commit, path)) ?? '';
@@ -439,13 +449,20 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     const { state, carried } = await inherited(c, parents);
     tainted = state;
     states.set(c, tainted);
+    // A refused change of a file takes with it where the allowed one beneath it is: where one before it was refused
+    // too, that one's; else its parent, where these commits changed the file before it (a merge's own change: none).
+    const say = (path: string, t: Taint) => {
+      const before = tainted.get(path);
+      const beneath = !t ? undefined : before ? before.beneath : parents.length === 1 && tainted.has(path) ? parents[0] : undefined;
+      tainted.set(path, t && beneath ? { ...t, beneath } : t);
+    };
     if (known) {
-      for (const [path, t] of known) tainted.set(path, t);
+      for (const [path, t] of known) say(path, t);
     } else {
       const said: [string, Taint][] = [];
       const strangerBefore = waitPeople.size + waitCutoffs.size + waitHeads.size;
       const sure = await judgeOne(c, parents, (path, t) => {
-        tainted.set(path, t);
+        say(path, t);
         said.push([path, t]);
       });
       // Not kept where it is waited on (0121): judged again once the person's join has come, or the wait is over; nor
@@ -526,14 +543,17 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   if (waitPeople.size || waitCutoffs.size || waitHeads.size) return { ...none, waitFor: [...[...waitPeople].map((p) => `person:${p}`), ...[...waitCutoffs].map((w) => `cutoff:${w}`), ...[...waitHeads].map((h) => `commit:${h}`)].sort() };
   const keeps = new Map<string, string | null>();
   const refused: GateResult['refused'] = [];
+  const beneath = new Set<string>();
   for (const [path, t] of [...tainted].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!t) continue;
     const here = ours ? (await git.list(ours, { paths: [path] }))[0] : undefined;
+    // An allowed change beneath the refused one, which this side does not hold as it is: brought in first.
+    if (ours && t.beneath && (await git.objectAt(t.beneath, path)) !== (here?.oid ?? null)) beneath.add(t.beneath);
     // A refusal carried to where the file was moved, on a device without the file at that name: the mover's version.
     keeps.set(path, here ? here.oid : t.moved ?? null);
     refused.push({ commit: t.commit, path, by: t.by ? ctx.nameOf(t.by) ?? null : null });
   }
-  return { keeps, refused, waitFor: [] };
+  return { keeps, refused, waitFor: [], ...(beneath.size ? { beneath: [...beneath].sort() } : {}) };
 }
 
 /** The paths where a merge differs from any of its parents, each once. */

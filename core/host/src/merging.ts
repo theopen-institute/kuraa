@@ -621,6 +621,16 @@ export interface JudgedMerge {
 export async function mergeJudged(m: JudgedMerge, x: string, y: string, space: string | null = null): Promise<MergeOutcome> {
   const g = m.gate ? await judgeBoth(m, m.gate, x, y, space) : null;
   if (g?.waitFor.length) throw new WaitingForPolicy(g.waitFor);
+  // A refused change made on top of an allowed one to the same file (1039, the gate's 1): the commit that holds the
+  // allowed one is merged with the other side first, then what was made on top of it with that merge, where the file
+  // is kept as that merge has it. Two merges as any device makes and checks them, and the same two whichever side a
+  // device is on (the lowest such commit first). It ends: each such commit is in the history of what is merged next.
+  if (g?.first) {
+    const [beneath, side, other] = g.first;
+    const under = await mergeJudged(m, other, beneath, space);
+    const rest = await mergeJudged(m, under.commit, side, space);
+    return { ...rest, conflicts: [...under.conflicts, ...rest.conflicts], copies: [...new Set([...under.copies, ...rest.copies])] };
+  }
   return mergeCommits(m.git, x, y, { typeFor: m.typeFor, keeps: g?.keeps, refused: g?.refused, signature: m.signature });
 }
 
@@ -628,7 +638,7 @@ export async function mergeJudged(m: JudgedMerge, x: string, y: string, space: s
  * A file kept as it was keeps the side whose change was not refused; where both sides' were, it keeps its version
  * where they meet.
  */
-async function judgeBoth(m: JudgedMerge, gate: NonNullable<MergeGate>, x: string, y: string, space: string | null): Promise<GateResult> {
+async function judgeBoth(m: JudgedMerge, gate: NonNullable<MergeGate>, x: string, y: string, space: string | null): Promise<GateResult & { first?: [beneath: string, side: string, other: string] }> {
   const [theirs, ours] = await Promise.all([gate(x, y, space), gate(y, x, space, { ours: true })]);
   const waitFor = [...new Set([...theirs.waitFor, ...ours.waitFor])].sort();
   if (waitFor.length) return { keeps: new Map(), refused: [], waitFor };
@@ -639,7 +649,9 @@ async function judgeBoth(m: JudgedMerge, gate: NonNullable<MergeGate>, x: string
     for (const path of both) keeps.set(path, base ? await m.git.objectAt(base, path) : null);
   }
   const refused = [...theirs.refused, ...ours.refused].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.commit < b.commit ? -1 : a.commit > b.commit ? 1 : 0));
-  return { keeps, refused, waitFor: [] };
+  // A commit to bring in first (GateResult.beneath): the lowest of both sides', with the side it is of and the other.
+  const firsts = [...(theirs.beneath ?? []).map((c): [string, string, string] => [c, y, x]), ...(ours.beneath ?? []).map((c): [string, string, string] => [c, x, y])].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return { keeps, refused, waitFor: [], ...(firsts[0] ? { first: firsts[0] } : {}) };
 }
 
 /** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */

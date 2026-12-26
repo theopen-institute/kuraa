@@ -308,7 +308,9 @@ made at the same time the one giving less counted). Once a checkpoint comes, it 
 
 - **Commits coming in** ([gate.ts](../../core/host/src/peers/gate.ts)). Each new commit is judged by who
   signed it, against the rules. A file changed by someone who may not change it keeps this device's
-  version in the merge; the change stays in the history, listed as *not kept*. A commit by someone taken
+  version in the merge; the change stays in the history, listed as *not kept*. Where it was made on top of a
+  change by someone who may, coming in with it, that one is brought in first, and kept
+  ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md)). A commit by someone taken
   out, or by a key revoked, counts only if it is among the commits their removal named. A server's commits
   change nothing. Every device holding the same policy judges the same commits alike.
 - **Who is sent what.** A space's history goes only to the devices of the people who read it.

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: in progress
 area: people
 changes: [1013, 1020]
 ---
@@ -123,6 +123,15 @@ From the second reviewer's reading; each to be shown by a test first.
    change beneath it by someone else is not merged either, and the note of what was not kept names only the refused
    commit's maker. The allowed author's own device then moves onto that merge and loses the change, told nothing.
    *Direction:* keep the file as the last allowed commit left it.
+   *Shown, and built.* Run with three devices: the third kept the file as it had it, and the allowed change's maker's
+   own device fast-forwarded onto that merge and lost the change. Now the gate says, for a file refused, the commit
+   that holds it as someone who may left it beneath the refused change, where that came in with it
+   (`GateResult.beneath`), and the merge every device makes (`mergeJudged`) is two: that commit with this side first,
+   then what was made on top of it with that merge, where the file is kept as the first merge has it. Both are merges
+   as devices make and check them already, the same two whichever side a device is on, so nothing of how a merge is
+   judged changes, nor the version of merging. A device not updated yet makes the one merge as before, and loses as
+   before where its merge is the one others move onto. Not built: the check of a merge's word that it kept a file
+   (`wouldRefuse`) still looks at the last change alone on each side.
 2. **After the hour's wait, a refusal that rests on a cutoff commit not held is written into a merge**, and nothing
    judges it again when the commit comes. In spaces the cutoff's tips are every space's in one list
    ([1000](1000-what-the-review-of-21-december-found.md), A1), so some are always absent to a device that does not
@@ -168,7 +177,9 @@ None built.
    protocol.
 2. Finding 3: a device's own removal acted on once placed, or policy records asked for while out.
 3. Finding 2: the narrower rule in the tail. A change of what the same records make: every device together.
-4. *What the gate loses* 1 to 4, each from a failing test.
+4. *What the gate loses* 1 to 4, each from a failing test. 1 *built*; 2 shown by a test (the change of someone removed,
+   made before their cutoff and refused after the hour, stays out once the cutoff's commit comes, on every device),
+   not mended.
 5. The smaller ones, as the owner chooses.
 
 ## Not decided

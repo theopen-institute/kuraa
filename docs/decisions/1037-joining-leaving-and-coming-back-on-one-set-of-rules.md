@@ -135,6 +135,10 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      computers' other workspaces over one link (`also`, tunnels.ts) are still there beside it.
    - **d. What goes with them**: Reconnect… (1025), the secret before (0916), a workspace's secret taken from your list
      (1029, 1030), "your settings have lost a device", and the settings' second copy of each workspace's secret.
+     *Not built, and held on purpose*: these are the ways out when a device does not come back by itself, and the
+     ways that replace them (3a to 3c, the carry) have run on real host processes only, where they showed two
+     faults that reading had not. They go in the release after the one in which the new ways have run on the
+     owner's devices, not in the same one.
 4. **One group of devices for each person.** Your identity's statements say which devices are yours, once; a workspace
    names people, and a person's devices are in. Adding or removing a device is one act, on your identity, and every
    workspace and your settings follow it: nothing joins your settings, or each workspace, apart. A workspace's own
@@ -183,6 +187,6 @@ workspace's tag. Every device and server updates together; the files and their h
   - **The device's key referred to, not copied** into each workspace's `device.json`; and the sharing kept by the hub
     and handed down, not in lists of the process.
   - **The order**: the carry for folders of before (*built*, 3b) and the deletions of 3d before anything more is
-    added.
+    added. So the journal, the key referred to and the lists handed down wait for 3d, which waits for the devices.
 - The trials of the audit (real hosts stopped after each write, with a server among them, on Node and on Bare) made
   tests of the repository.

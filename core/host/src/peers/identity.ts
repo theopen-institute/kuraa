@@ -16,7 +16,8 @@
 //   (records.ts). The config above is what the records this device took say, applied.
 import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
-import { personKeysHere, type PersonKeyStatement } from './personKey.js';
+import { personKeyFor, personKeysHere, type PersonKeyStatement } from './personKey.js';
+import { lockboxFor } from './spaceKeys.js';
 import { hashing } from '../base/crypto.js';
 import { mkdir, rm } from 'node:fs/promises';
 import { isThereAsync, readIfThere } from '../base/files.js';
@@ -27,7 +28,7 @@ import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
-import { aboutOf, genesisHeld, policyEntry, readRecord, signRecord, statementNumber, type MemberRecord, type RecordKind } from './records.js';
+import { aboutOf, genesisHeld, policyEntry, readRecord, sealedSlot, signRecord, statementNumber, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
 import { boundGrantMessage, genesisStateHolds, linkProofMessage, stateText, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
@@ -765,8 +766,9 @@ export class Identity {
       if (xwing && !e.xwings.includes(xwing)) e.xwings.push(xwing);
       if (xwing) sealOfKey.set(key, xwing);
       // Sealed to the person's own key (1039), once for all their devices; a server's device of theirs by its own key
-      // (decision 3). A person whose identity has named no key yet is sealed nothing, until it has (2a).
-      const seal = w.keyNames.has(key) ? xwing : w.personKeys.get(p.key)?.xwing;
+      // (decision 3). A person whose identity has named no key yet, or whose key leaves in a key of theirs revoked since
+      // (who.ts, personKeys: the device removed may have it), is sealed to by each device's own key, until one is named.
+      const seal = (!w.keyNames.has(key) && w.personKeys.get(p.key)?.xwing) || xwing;
       if (seal && !e.seals.includes(seal)) e.seals.push(seal);
       people.set(p.key, e);
     }
@@ -827,18 +829,21 @@ export class Identity {
   /** What this workspace has of a person's devices, their keys revoked and their identity's log: what `carry` says in their other workspaces (1039). */
   async saidOf(person: string): Promise<MemberRecord[]> {
     const list = await this.records();
-    const keys = new Set(list.filter((r) => r.kind === 'vouch' && r.person === person).map((r) => r.subject));
+    // Their keys as their identity's statements count them, and its revocations that count (the audit of 1039: by any
+    // vouch naming them, and any revocation, another's made-up key was carried as theirs and a key of theirs dropped).
+    const keys = new Set([...(await this.who(list)).personOf].filter(([, p]) => p.key === person).map(([k]) => k));
+    const revoked = new Set(revocationsCounting(list, this.identities(list)).filter((r) => r.person === person));
     // A binding that names its device: made under the device's one key (1037), or carried here already. A key a folder
     // had of its own is that folder's alone. And of the devices bound to one signing key the one bound last, none that
     // said it moved.
     const moved = new Set(list.filter((r) => r.kind === 'moved').map((r) => r.by));
     const last = new Map<string, MemberRecord>();
     for (const r of list) if (r.kind === 'signs' && keys.has(r.subject) && (r.n ?? 0) >= (last.get(r.subject)?.n ?? 0)) last.set(r.subject, r);
-    return list.filter((r) => (r.kind === 'signs' ? r.device !== undefined && last.get(r.subject) === r && !moved.has(aboutOf(r)) : r.kind === 'key-event' ? r.subject === person : (r.kind === 'vouch' || r.kind === 'xwing' || r.kind === 'revoke-key') && r.person === person));
+    return list.filter((r) => (r.kind === 'signs' ? r.device !== undefined && last.get(r.subject) === r && !moved.has(aboutOf(r)) : r.kind === 'key-event' ? r.subject === person : r.kind === 'revoke-key' ? revoked.has(r) : (r.kind === 'vouch' || r.kind === 'xwing') && r.person === person && keys.has(r.subject)));
   }
 
   /** Say, in this workspace, what a person's other workspaces here have of their devices (1039: keyRecords.ts, carry). */
-  carry(person: string, theirs: MemberRecord[], had: () => Promise<TipsApart>): Promise<number> {
+  carry(person: string, theirs: MemberRecord[], had: (() => Promise<TipsApart>) | null): Promise<number> {
     return this.keyRecords.carry(person, theirs, had);
   }
 
@@ -868,8 +873,22 @@ export class Identity {
   }
 
   /** A person's own sealing key as this workspace has it sealed to one of their keys (1039: keyRecords.ts). */
-  personKeySealed(person: string, to: string, xwing: string, toXwing: string): Promise<string | null> {
+  personKeySealed(person: string, to: string, xwing: string, toXwing: string): Promise<string[]> {
     return this.keyRecords.personKeySealed(person, to, xwing, toXwing);
+  }
+
+  /**
+   * Whether a signing key is sealed to by its own X-Wing key, never its person's (decision 3): its identity named it
+   * among their devices (who.ts, keyNames: a server's device; or one its person named in Settings, 0550, which no
+   * record tells from a server's made before the statement said which server).
+   */
+  async sealedByOwn(key: string): Promise<boolean> {
+    return (await this.who(await this.records())).keyNames.has(key);
+  }
+
+  /** The keys of `person`'s revoked that their statement here leaves in (keyRecords.ts). */
+  personKeyOwes(person: string): Promise<string[]> {
+    return this.keyRecords.personKeyOwes(person);
   }
 
   /** A person's own sealing key sealed to each device of theirs here that lacks it (1039: keyRecords.ts). */
@@ -898,8 +917,9 @@ export class Identity {
   oneKey = false;
 
   /** A device retired (0433): the revocation of `key`, the key it signs with, carries no new secret when this workspace passes it on (revokeKey). */
-  retire(key: string): void {
-    this.retired.add(key);
+  retire(key: string, retired = true): void {
+    if (retired) this.retired.add(key);
+    else this.retired.delete(key);
   }
 
   /**
@@ -1577,7 +1597,24 @@ export class Identity {
     const trusted = new Set([...w.personOf].filter(([, p]) => policy.isAdmin(p.key)).map(([key]) => key));
     // The keys that are or were theirs: whose beginning of the log beside the pinned one is held (records.ts, genesisHeld).
     const ownerKeys = new Set([...[...w.personOf].filter(([, p]) => owners.has(p.key)).map(([key]) => key), ...[...w.cut].filter(([, c]) => !!c.person && owners.has(c.person)).map(([key]) => key)]);
-    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted, ownerKeys };
+    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted, ownerKeys, ...this.sealable(records, w) };
+  }
+
+  /** What may be sealed here, and by whom not (records.ts, Standing.sealedFor and servers). */
+  private sealable(records: MemberRecord[], w: Who): Pick<Standing, 'sealedFor' | 'servers'> {
+    const named = new Map<string, Set<string>>();
+    const to = new Map<string, [string, string][]>();
+    const put = (person: string, subject: string, xwing: string) => to.set(person, [...(to.get(person) ?? []), [subject, xwing]]);
+    for (const r of records) {
+      if (r.kind === 'person-key') named.set(r.subject, (named.get(r.subject) ?? new Set()).add(r.xwing!));
+      if (r.kind === 'backup-xwing' && r.xwing) put(r.subject, r.subject, r.xwing);
+    }
+    for (const [key, p] of w.personOf) if (w.xwings.has(key) && !w.keyNames.has(key)) put(p.key, key, w.xwings.get(key)!);
+    const sealedFor = new Set<string>();
+    for (const [person, xwings] of named) for (const x of xwings) for (const [subject, toXwing] of to.get(person) ?? []) sealedFor.add(sealedSlot({ kind: 'person-key-for', person, subject, of: personKeyFor(x, toXwing) }));
+    const lockboxes = [...new Set([...[...named.values()].flatMap((s) => [...s]), ...w.xwings.values()])].map(lockboxFor);
+    for (const r of records) if (r.secret) for (const l of lockboxes) sealedFor.add(sealedSlot({ kind: 'secret-for', subject: l, of: r.secret.hash }));
+    return { sealedFor, servers: new Set([...w.signsWith].filter(([, key]) => w.keyNames.has(key)).map(([d]) => d)) };
   }
 
   /** The person (identity ID) a device is, as its signing key's vouch says; null if none. */

@@ -1501,7 +1501,7 @@ export class Accounts {
     if (act.kind === 'revoke') {
       account.devices = account.devices.filter((d) => d.key !== act.key);
       // Their own key named anew (1039, decision 6), the one the device asking offers: the device removed had the one before.
-      const personKey = personKeyAnewForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, body.personKey);
+      const personKey = personKeyAnewForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, body.personKey, act.key);
       if (personKey) account.personKey = personKey;
       out = { revoked: { key: act.key, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) }, ...(personKey ? { personKey } : {}) };
     } else if (act.kind === 'vouch') {

@@ -892,6 +892,8 @@ export class PeerNode {
   async historyCame(): Promise<void> {
     if (!this.membership.historyCame() || this.closing) return;
     if (await this.saysWhose()) await this.membersChanged();
+    // And the revocations its person's other workspaces here have, held back until now (carry).
+    this.o.whoseChanged?.();
   }
 
   /** Whose this device is said where that changed, and a join that waited for it made (welcomes.ts, joinAgain). Whether either was. */
@@ -1240,7 +1242,7 @@ export class PeerNode {
   /** What this device's person's other workspaces here have of their devices, said in this one (1039: keyRecords.ts, carry), and told to the devices connected. */
   async carry(theirs: MemberRecord[]): Promise<void> {
     const me = await this.membership.self.me();
-    if (me && !this.closing && (await this.identity.carry(me.id, theirs, () => this.tipsApart()))) await this.membersChanged();
+    if (me && !this.closing && (await this.identity.carry(me.id, theirs, this.membership.holdsWorkspace() ? () => this.tipsApart() : null))) await this.membersChanged();
   }
 
   /** The person's own key taken or passed on (passPersonKey), not waited for; what it made told to the devices connected. */

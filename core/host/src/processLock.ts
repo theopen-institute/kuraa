@@ -193,12 +193,17 @@ const REF_LOCK_STALE_MS = 10_000;
  * close: unlike a branch's, the index's lock is held for minutes by a person's own git (a commit with its editor
  * open, a long add), and one of a while ago may be held now. One too new to tell is looked at once more when it
  * would be old, so a Kuraa started again at once after it was killed is not left with it.
+ *
+ * The config's lock with it, and at once however new (the trials again: a device killed as it wrote the config and
+ * started half a second later could not open the workspace, "failed to lock file … config.lock", and nothing tried
+ * again): git holds it for the moment of one write, so one found where the last Kuraa did not close is that Kuraa's.
  */
 export async function clearRefLocks(gitDir: string, o: { index?: boolean } = {}, again = true): Promise<void> {
   const heads = join(gitDir, 'refs', 'heads');
   // eslint-disable-next-line kuraa/read-not-absent -- no branches yet: nothing locked
   const names = await readdir(heads).catch(() => [] as string[]);
   const locks = [join(gitDir, 'HEAD.lock'), join(gitDir, 'packed-refs.lock'), ...(o.index ? [join(gitDir, 'index.lock')] : []), ...names.filter((n) => n.endsWith('.lock')).map((n) => join(heads, n))];
+  if (o.index) await rm(join(gitDir, 'config.lock'), { force: true });
   let young = false;
   for (const file of locks) {
     // eslint-disable-next-line kuraa/read-not-absent -- most often none is there

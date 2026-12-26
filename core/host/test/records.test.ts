@@ -11,7 +11,7 @@ import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { RecordStore } from '../src/peers/recordStore.js';
 import { decodeLink, secretHashOf, type InviteLink } from '../src/peers/invite.js';
-import { checkpointMessage, judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type MemberRecord, type Standing } from '../src/peers/records.js';
+import { bindingDeviceMessage, bindingMessage, checkpointMessage, judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type MemberRecord, type Standing } from '../src/peers/records.js';
 import { nameXwing, readXwingStatement, xwingWord } from '../src/peers/xwingNamed.js';
 import { cutKeysOf, identitiesOf, whoOf } from '../src/peers/who.js';
 import { xwingMake } from '../src/signerCore.js';
@@ -121,6 +121,14 @@ describe('records a device makes about itself', () => {
     const signs = signRecord({ kind: 'signs', workspace: ws.id, subject: hex(boKey), proof: sign(signsMessage(hex(bo)), boKey, 'device') }, bo);
     // A device cannot claim a key it does not hold: the key's own signature is missing.
     expect(readRecord(signRecord({ kind: 'signs', workspace: ws.id, subject: hex(boKey), proof: sign(signsMessage(hex(bo)), mallory, 'device') }, bo))).toBeNull();
+    // Nor can anyone bind another's device to a key of their own making (1039: a binding that names its device, which
+    // another carries, holds the device's own word too): by the key's word alone, Bo's device was no one's from then on.
+    const n = Date.now();
+    const forged = { kind: 'signs' as const, workspace: ws.id, subject: hex(mallory), device: hex(bo), n, proof: sign(bindingMessage(hex(bo), undefined, undefined, n), mallory, 'device') };
+    expect(readRecord(signRecord(forged, mallory))).toBeNull();
+    expect(readRecord(signRecord({ ...forged, deviceProof: sign(bindingDeviceMessage(hex(bo), hex(mallory), n), mallory, 'device') }, mallory))).toBeNull();
+    const carried = { ...forged, subject: hex(boKey), proof: sign(bindingMessage(hex(bo), undefined, undefined, n), boKey, 'device'), deviceProof: sign(bindingDeviceMessage(hex(bo), hex(boKey), n), bo, 'device') };
+    expect(readRecord(signRecord(carried, mallory))).not.toBeNull();
     const vouch = vouchFor(ws.id, boKey, boIdentity, 'Bo');
     // No one vouches for a key in another's name, nor claims another's key: both the identity and the key sign.
     expect(readRecord({ ...vouch, proof: sign(vouchMessage(hex(boKey), boIdentity.id, 'Bo'), mallory, 'identity') })).toBeNull();
@@ -1013,12 +1021,14 @@ describe('a device and its records', () => {
     it('is sealed to a person’s key named after the removal, by a device in that holds it, once (1039, 2a)', async () => {
       const { a, ws, another, personC, secretOf, remove, nameOwn } = await shared({ named: false });
       const made = await remove();
-      // Cy's identity has named no key: the removal seals him nothing, and there is none to seal to yet.
+      // Cy's identity has named no key: the removal seals to his device's own key, as before 1039 (decision 2, as
+      // amended: sealed nothing, he opened nothing written after until his holder's next act), and there is no more to seal.
       expect(await a.id.passSecret()).toBe(0);
       const c = await another(personC);
       await c.takeRecords(await a.id.records());
-      expect(await secretOf(c)).toBe(ws.secret);
-      // Named: Ada's device seals the secret to it, as a record of its own, and Cy's device opens it.
+      expect(await secretOf(c)).toBe(made);
+      expect(ws.secret).not.toBe(made);
+      // Named: Ada's device seals the secret to it too, as a record of its own, for his devices to come.
       await nameOwn();
       expect(await a.id.passSecret()).toBe(1);
       expect(await a.id.passSecret()).toBe(0);

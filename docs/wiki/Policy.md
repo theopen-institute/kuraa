@@ -82,11 +82,19 @@ folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)
 reaches every device through any other ([records.ts](../../core/host/src/peers/records.ts)).
 
 **A person's devices are in every workspace of theirs.** A device's binding to the key it writes with (`signs`) is
-that key's own signature over the device, so any other device of the same person carries it, with the identity's
+that key's signature over the device and the device's own beside it, so any other device of the same person carries it, with the identity's
 statement for the key, into each workspace it holds; a key of theirs revoked in one workspace is revoked in the
 others the same way ([1039](../decisions/1039-a-persons-key-and-three-acts.md)). So a new device is known in a
 workspace before it has a copy of it, and a removed one is out of all of them. No one removes one device from one
 workspace only.
+
+**Removing a device of yours makes your own key anew, without it.** The statement naming the new key lists your
+revoked keys under your identity's signature: no device seals the key to one of them, and a workspace that knows a
+key of yours revoked which your statement leaves in takes the statement to name no key, and seals to each of your
+remaining devices by its own key until a statement without it arrives. So the order in which the removal and the new
+statement reach a workspace gives the removed device nothing. A lost device reaches every workspace of its person's
+until its removal reaches that workspace: at once where the removing device has it open, elsewhere when any device of
+theirs that has heard of the removal is next on with it.
 
 **Before any hello, a device says whether it holds a workspace only to who may ask.** Two devices have one
 connection, and each asks on it for the workspaces it wants, by a tag made from the workspace's ID and both keys. A

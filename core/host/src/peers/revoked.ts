@@ -58,9 +58,45 @@ export async function forgetRevoked(keys: string[], file = revokedFile()): Promi
   const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
     const list = await revokedKeys(file);
     if (list.some((r) => gone.has(r.key))) await writePrivate(file, JSON.stringify(list.filter((r) => !gone.has(r.key)), null, 1));
+    const seen = await revokedSeen(file);
+    if (seen.some((k) => gone.has(k))) await writePrivate(seenFile(file), JSON.stringify(seen.filter((k) => !gone.has(k))));
   });
   revoking.set(file, turn);
   await turn;
+}
+
+/**
+ * Keys of this person's that a workspace here has revoked by their identity (1039): with those kept here, what their
+ * own sealing key is named without (personKey.ts). A device that came to hold the identity later has no list of what
+ * the one before revoked; the workspaces have. Kept beside the list, as plain keys (their revocations are the workspaces').
+ */
+const seenFile = (file: string) => join(dirname(file), 'revoked-seen.json');
+
+export async function revokedSeen(file = revokedFile()): Promise<string[]> {
+  const text = await readIfThere(seenFile(file));
+  if (text === null) return [];
+  try {
+    const list: unknown = JSON.parse(text);
+    return Array.isArray(list) ? list.filter(isHexKey) : [];
+    // Not read: seen again in any workspace that has them.
+  } catch {
+    return [];
+  }
+}
+
+/** `keys` kept as seen revoked; whether any was not yet. */
+export async function noteRevokedSeen(keys: readonly string[], file = revokedFile()): Promise<boolean> {
+  if (!keys.length) return false;
+  let added = false;
+  const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const had = await revokedSeen(file);
+    const all = [...new Set([...had, ...keys.filter(isHexKey)])].sort();
+    added = all.length > had.length;
+    if (added) await writePrivate(seenFile(file), JSON.stringify(all));
+  });
+  revoking.set(file, turn);
+  await turn;
+  return added;
 }
 
 /** Whether `proof` is `key`'s own revocation of itself (0454: a browser signed out), as who.ts counts one. */

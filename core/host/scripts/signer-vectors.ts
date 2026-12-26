@@ -137,6 +137,8 @@ const messages = {
   personKey: nul('kuraa-person-key', 'a'.repeat(64), hex(xwingPublic), '1766700000000'),
   personKeyNoNumber: nul('kuraa-person-key', 'a'.repeat(64), hex(xwingPublic), '0'),
   personKeyNoKey: nul('kuraa-person-key', 'a'.repeat(64), 'b'.repeat(64), '1'),
+  personKeyWithout: nul('kuraa-person-key', 'a'.repeat(64), hex(xwingPublic), '2', `${'c'.repeat(64)},${'d'.repeat(64)}`),
+  personKeyWithoutNoKey: nul('kuraa-person-key', 'a'.repeat(64), hex(xwingPublic), '2', `${'c'.repeat(64)},x`),
   xwingNotSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(device, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
 };
 const own = (k: string) => k === devicePub;

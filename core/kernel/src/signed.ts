@@ -163,8 +163,21 @@ export const xwingStatementText = (key: string, person: string, xwing: string, n
  * What a person's identity signs to name the person's own sealing key (1039): an X-Wing key of the person's, apart from
  * the identity's key, to which what is sealed for them is sealed once; numbered (`n`, as a statement's, 0713: under the
  * identity's latest key the higher counts). Nothing is sealed to a key no such statement names.
+ *
+ * `without`: the signing keys of theirs revoked, which this key is made without (sorted; none, no field): it is never
+ * sealed to one of them, whatever a workspace's records say yet, and a statement that leaves out a key a workspace
+ * knows revoked for the person names no key there (the reviews of 1039: the order records came in let a device removed
+ * be sealed the key made anew, or what was sealed after its removal).
  */
-export const personKeyText = (person: string, xwing: string, n: number) => signedText('kuraa-person-key', person, xwing, String(n));
+export const personKeyText = (person: string, xwing: string, n: number, without: readonly string[] = []) =>
+  signedText('kuraa-person-key', person, xwing, String(n), ...(without.length ? [without.join(',')] : []));
+
+/**
+ * A device's own word for its binding (1039): what the device's key signs beside the signing key's, where the binding
+ * names the device, so that another device of its person's carries it into a workspace and no one else binds the
+ * device to a key of their choosing.
+ */
+export const bindingDeviceText = (device: string, key: string, n: number) => signedText('kuraa-signs-device', device, key, String(n));
 
 /**
  * A device's binding in a workspace (0713): what a computer's signing key signs to say this workspace's device key

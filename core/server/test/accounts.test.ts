@@ -280,10 +280,25 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const removal = { kind: 'revoke' as const, key: phone.said('Phone').signing, name: 'Phone', lost: true };
     const anew = await offerPersonKey(null, laptop.file);
     const gone = await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal, personKey: { offer: anew.offer } });
-    expect(gone.personKey).toMatchObject({ person: account.person, xwing: anew.offer });
+    // Made without the key removed: sealed to it by no one, whatever a workspace's records say of it yet.
+    expect(gone.personKey).toMatchObject({ person: account.person, xwing: anew.offer, without: [removal.key] });
     expect(gone.personKey!.n).toBeGreaterThan(r.personKey!.n);
     expect(await keepPersonKeyAnswered(gone.personKey, person.events, laptop.file)).toBe(true);
     expect((await personKeysHere(laptop.file)).map((k) => k.publicKey.toString('hex'))).toEqual([anew.offer, offered.offer]);
+    // An answer lost on the way (the fifth review): the device offers another key as it asks again, the server answers
+    // with the one it named, and the device still has that one, kept until an answer settled it.
+    const tablet2 = await device();
+    const lost = await offerPersonKey(null, tablet2.file);
+    const y = accounts();
+    const made = await madeAccount(y, 'cy@example.org', 'Cy');
+    const first = await y.a.signIn({ grant: await granted(y, made.account, 'sign-in'), device: { ...tablet2.said('Tablet'), personKey: lost } });
+    const again = await offerPersonKey(null, tablet2.file);
+    expect(again.offer).not.toBe(lost.offer);
+    const answered = await y.a.signIn({ grant: await granted(y, made.account, 'sign-in'), device: { ...tablet2.said('Tablet'), personKey: again } });
+    expect(answered.personKey).toEqual(first.personKey);
+    const cy = await keepVouched(answered.vouched, tablet2.asked, tablet2.file);
+    expect(await keepPersonKeyAnswered(answered.personKey, cy.events, tablet2.file)).toBe(true);
+    expect((await personKeyHere(tablet2.file))!.publicKey.toString('hex')).toBe(lost.offer);
     // With nothing offered the key stays as it is.
     const removal2 = { ...removal, key: 'cd'.repeat(32) };
     expect((await x.a.act({ grant: await granted(x, account, 'act', account.person, removal2), act: removal2 })).personKey).toBeUndefined();

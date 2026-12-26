@@ -331,8 +331,12 @@ export class Members {
     // block this computer itself, for good.
     if (target && target === (await this.node.signingKeyNow()).publicKey.toString('hex')) throw new HttpError(409, ANOTHER_COPY_HERE);
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
+    // Retired before its revocation is said (the revocation then carries no new secret), and not left so where nothing was revoked.
     if (o.secret === false && target) this.node.identity.retire(target);
-    if (!(await this.revokeOwn(key))) throw new HttpError(409, 'Your identity key is on another device of yours. Remove this device there.');
+    const revoked = await this.revokeOwn(key).catch((e: unknown) => e as Error);
+    if (revoked !== true && target) this.node.identity.retire(target, false);
+    if (revoked instanceof Error) throw revoked;
+    if (!revoked) throw new HttpError(409, 'Your identity key is on another device of yours. Remove this device there.');
     // The links for anyone it joined by, which it holds whole (0659): revoked, so whoever has it cannot join again by one.
     // Every link still open too, where asked (0676): lost or stolen, it may hold any of them.
     await this.closeLinks(o.closeLinks ? {} : { joinedBy: (signer) => signer === target });

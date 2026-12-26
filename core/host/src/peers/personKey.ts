@@ -12,11 +12,12 @@
 //
 // Where a server keeps the identity (0611) it names the key and holds none of it: a device signing in offers one made
 // for the offer (offerPersonKey), which the server names where the identity has none named, and the device keeps only
-// once named (keepPersonKeyAnswered).
+// once named (keepPersonKeyAnswered). The server holds none of it by its own conduct, not by a check: with the identity's
+// key unlocked it could name a key of its own, as 0611 says of the devices it vouches for.
 //
 // The host reads the secret half (to seal it to the next device), as it reads your settings' key: a fault in the host
 // could read it, as it can read every workspace open here.
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { personKeyText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../base/crypto.js';
@@ -24,6 +25,7 @@ import { absent } from '../base/files.js';
 import { writePrivate, type SecretPair } from '../base/keys.js';
 import { openSealedTo, sealToKey, xwingFromSecret } from '../boxKey.js';
 import { forgetKeyFile, readPair, writePair, type StoredPair } from '../storedKeys.js';
+import { revokedFile, revokedKeys, revokedSeen } from './revoked.js';
 import { xwingMake } from '../signerCore.js';
 import { signHex, type SigningKey } from '../signer.js';
 import { identityKeyOf } from './identityActs.js';
@@ -41,30 +43,55 @@ export interface PersonKeyStatement {
   /** The X-Wing key's public half, hex. */
   xwing: string;
   n: number;
+  /**
+   * The signing keys of theirs revoked that this key is made without (sorted; none where it leaves none out): never
+   * sealed to one of them, and it names no key where a workspace knows another of theirs revoked (who.ts).
+   */
+  without?: string[];
   proof: string;
 }
 
 const XWING = /^[0-9a-f]{2432}$/;
+/** The most keys a statement leaves out (the signers sign no more: signerActs.ts). */
+const WITHOUT_MOST = 256;
 
-export const personKeyMessage = (person: string, xwing: string, n: number) => Buffer.from(personKeyText(person, xwing, n));
+export const personKeyMessage = (person: string, xwing: string, n: number, without: readonly string[] = []) => Buffer.from(personKeyText(person, xwing, n, without));
 
-/** `xwing` named as this identity's sealing key (its key in hand, or held for the act in hand), numbered past `after`. */
-export function namePersonKey(p: Person, xwing: string, after = 0): PersonKeyStatement {
+/** `xwing` named as this identity's sealing key (its key in hand, or held for the act in hand), numbered past `after`, made `without` those keys. */
+export function namePersonKey(p: Person, xwing: string, after = 0, without: Iterable<string> = []): PersonKeyStatement {
   if (!XWING.test(xwing)) throw new Error('Not an X-Wing key');
   const n = statementNumber(after);
-  return { person: p.id, personKey: p.publicKey.toString('hex'), xwing, n, proof: signHex('identity', identityKeyOf(p), personKeyMessage(p.id, xwing, n)) };
+  const out = [...new Set(without)].filter(isHexKey).sort().slice(0, WITHOUT_MOST);
+  return { person: p.id, personKey: p.publicKey.toString('hex'), xwing, n, ...(out.length ? { without: out } : {}), proof: signHex('identity', identityKeyOf(p), personKeyMessage(p.id, xwing, n, out)) };
+}
+
+/** Whether a statement leaves out every one of `keys`; where it does not, a new key is owed. */
+export const personKeyLeavesOut = (s: Pick<PersonKeyStatement, 'without'>, keys: Iterable<string>): boolean => {
+  for (const k of keys) if (!s.without?.includes(k)) return false;
+  return true;
+};
+
+/**
+ * The keys this person's own key is to be named without, as this device knows them: those their identity revoked here
+ * (revoked.json; not a browser's own word for itself, which never had the key), and those a workspace here has revoked
+ * by it (revoked.ts, revokedSeen).
+ */
+export async function personKeyWithout(file: string, revoked = revokedFile(file)): Promise<string[]> {
+  return [...new Set([...(await revokedKeys(revoked)).filter((r) => r.by !== r.key).map((r) => r.key), ...(await revokedSeen(revoked))])].sort();
 }
 
 /** A statement read, its signature checked (whether the identity's key counts is personKeyCounts'); null if it is not one. */
 export function readPersonKeyStatement(v: unknown): PersonKeyStatement | null {
   const x = v as Partial<PersonKeyStatement> | null;
   if (!x || !isHexKey(x.person) || typeof x.personKey !== 'string' || typeof x.xwing !== 'string' || !XWING.test(x.xwing) || !isSignature(x.proof) || !Number.isSafeInteger(x.n) || x.n! < 1) return null;
+  const without = x.without;
+  if (without !== undefined && (!Array.isArray(without) || !without.length || without.length > WITHOUT_MOST || !without.every((k, i) => isHexKey(k) && (i === 0 || without[i - 1]! < k)))) return null;
   try {
-    if (!verifyHex(x.personKey, personKeyMessage(x.person, x.xwing, x.n!), x.proof)) return null;
+    if (!verifyHex(x.personKey, personKeyMessage(x.person, x.xwing, x.n!, without), x.proof)) return null;
   } catch {
     return null;
   }
-  return { person: x.person, personKey: x.personKey, xwing: x.xwing, n: x.n!, proof: x.proof };
+  return { person: x.person, personKey: x.personKey, xwing: x.xwing, n: x.n!, ...(without ? { without } : {}), proof: x.proof };
 }
 
 /**
@@ -178,36 +205,53 @@ export async function recoverPersonKey(sealed: string, of: string, backup: Signi
 }
 
 /**
- * The person's key made anew and named (decision 6: a device of theirs was removed, which had the one before), the
- * identity's key in hand or held for the act; the one before kept beside it, for what was sealed to it.
+ * `pair` named as the person's key and kept as it, the identity's key in hand or held for the act: kept first as a key
+ * offered (not yet the person's), then named, then kept in the place of the one before (which stays beside it). Stopped
+ * between, either nothing names it, and the key still owed is made at the next naming; or it is named and found among
+ * those offered (takeOffered). Kept the other way about, a device stopped after keeping it had a key no statement
+ * named, took the one of before back from the workspace, and the device removed kept the person's key (the fifth review).
  */
-export async function personKeyAnew(p: Person, file: string): Promise<PersonKeyStatement> {
-  const kept = await personKeyNamedHere(p.id, file);
-  const pair = xwingMake();
-  await keepPersonKey(pair, file);
-  const named = namePersonKey(p, pair.publicKey.toString('hex'), kept?.n);
+async function nameAndKeep(p: Person, pair: SecretPair, after: number | undefined, without: Iterable<string>, file: string): Promise<PersonKeyStatement> {
+  const xwing = pair.publicKey.toString('hex');
+  const here = (await personKeyHere(file))?.publicKey.toString('hex') === xwing;
+  if (!here) await keepOffer(pair, file);
+  const named = namePersonKey(p, xwing, after, without);
   await keepPersonKeyNamed(named, file);
+  if (!here) await takeOffered(xwing, file);
   return named;
+}
+
+/**
+ * The person's key made anew and named (decision 6: a device of theirs was removed, which had the one before), the
+ * identity's key in hand or held for the act; the one before kept beside it, for what was sealed to it. Made without
+ * every key known revoked, the one just removed among them.
+ */
+export async function personKeyAnew(p: Person, file: string, revoked = revokedFile(file)): Promise<PersonKeyStatement> {
+  const kept = await personKeyNamedHere(p.id, file);
+  return nameAndKeep(p, xwingMake(), kept?.n, [...(await personKeyWithout(file, revoked)), ...(kept?.without ?? [])], file);
 }
 
 /**
  * The person's sealing key named by their identity, its key in hand (in its file, or held for the act in hand): the one
  * `kept` names, named again under the identity's key now where this device has its secret (the identity moved here);
- * a new one where none is named, or the one named is of before a recovery. Kept beside the person's file. `kept` given
- * back where it stands and there is nothing to sign.
+ * a new one where none is named, the one named is of before a recovery, or it leaves in a key known revoked since (a
+ * removal stopped before its new key was named, or a key another device revoked while it held the identity: the
+ * device removed may have the one named). Kept beside the person's file. `kept` given back where it stands and there
+ * is nothing to sign.
  */
-export async function ownPersonKeyNamed(p: Person, state: IdentityState | null, kept: PersonKeyStatement | null, file: string): Promise<PersonKeyStatement | null> {
+export async function ownPersonKeyNamed(p: Person, state: IdentityState | null, kept: PersonKeyStatement | null, file: string, revoked = revokedFile(file)): Promise<PersonKeyStatement | null> {
   const pk = p.publicKey.toString('hex');
   const counts = !!kept && personKeyPlace(state, kept.personKey) >= 0;
-  if (kept && counts && kept.personKey === pk) return kept;
+  // One named and not yet kept as the person's (nameAndKeep, stopped between).
+  if (kept && counts) await takeOffered(kept.xwing, file);
+  const without = await personKeyWithout(file, revoked);
+  const owed = !!kept && counts && !personKeyLeavesOut(kept, without);
+  if (kept && counts && !owed && kept.personKey === pk) return kept;
   const here = await personKeyHere(file);
   // Named by a key the identity moved from: named again by the key now, only by a device that has it.
-  if (kept && counts && here?.publicKey.toString('hex') !== kept.xwing) return kept;
-  const pair = kept && counts ? here! : !kept && here ? here : xwingMake();
-  if (pair !== here) await keepPersonKey(pair, file);
-  const named = namePersonKey(p, pair.publicKey.toString('hex'), kept?.n);
-  await keepPersonKeyNamed(named, file);
-  return named;
+  if (kept && counts && !owed && here?.publicKey.toString('hex') !== kept.xwing) return kept;
+  const pair = owed ? xwingMake() : kept && counts ? here! : !kept && here ? here : xwingMake();
+  return nameAndKeep(p, pair, kept?.n, [...without, ...(kept && counts ? kept.without ?? [] : [])], file);
 }
 
 // Where a server keeps the identity (0611) ---------------------------------------------------
@@ -216,38 +260,68 @@ export async function ownPersonKeyNamed(p: Person, state: IdentityState | null, 
 export interface PersonKeyOffered {
   named?: PersonKeyStatement;
   offer?: string;
+  /** The keys this device knows revoked for the person. */
+  without?: string[];
 }
 
-/** Where a key made to be offered is kept until the answer names it, or does not: never the place of a key that is named. */
-const offeredFile = (person: string) => join(dirname(person), 'person-key-offered.json');
+/**
+ * A key made to be named (offered to the server keeping the identity, or about to be named here) is kept apart until a
+ * statement names it: never in the place of a key that is named. Each in a file of its own, and kept until one of them
+ * is named and taken (takeOffered): an answer lost on the way left the identity naming a key the device had let go
+ * of, which no device then held (the fifth review, and the audit of 1039). The last few only.
+ */
+const OFFER = /^person-key-offered-[0-9a-f]{16}\.json$/;
+const OFFERS_KEPT = 8;
+const offerFile = (person: string, xwing: string) => join(dirname(person), `person-key-offered-${xwing.slice(0, 16)}.json`);
 const OFFERED: StoredPair = { kind: 'person-key-offered', pair: xwingFromSecret, damaged: 'replace' };
+
+const offersHere = async (person: string): Promise<string[]> => {
+  const dir = dirname(person);
+  const names = (await readdir(dir).catch((e) => absent(e, [] as string[]))).filter((f) => OFFER.test(f));
+  // eslint-disable-next-line kuraa/read-not-absent -- only the order they are let go of in
+  const at = await Promise.all(names.map(async (f) => ({ f: join(dir, f), t: (await stat(join(dir, f)).catch(() => null))?.mtimeMs ?? 0 })));
+  return at.sort((a, b) => a.t - b.t).map((x) => x.f);
+};
+
+async function keepOffer(pair: SecretPair, person: string): Promise<void> {
+  await writePair(offerFile(person, pair.publicKey.toString('hex')), pair, OFFERED);
+  for (const f of (await offersHere(person)).slice(0, -OFFERS_KEPT)) await forgetKeyFile(f);
+}
+
+/** The key offered that is `xwing`, now named, kept as the person's, and the others offered let go of: whether one was. */
+export async function takeOffered(xwing: string, person: string): Promise<boolean> {
+  const f = offerFile(person, xwing);
+  const pair = (await offersHere(person)).includes(f) ? await readPair(f, OFFERED).catch(() => null) : null;
+  if (pair?.publicKey.toString('hex') !== xwing) return false;
+  await keepPersonKey(pair, person);
+  for (const o of await offersHere(person)) await forgetKeyFile(o);
+  return true;
+}
 
 /**
  * What this device says of its person's key as it signs in to the server keeping their identity: the statement kept
- * here for the identity it had (`id`), and a key made now for this offer alone, kept apart until it is named: one
- * offered before and not known named is never offered again, so no key is ever named for two identities.
+ * here for the identity it had (`id`), a key made now for this offer alone (one offered before is never offered again,
+ * so no key is ever named for two identities), and the keys it knows revoked, for the key to be named without.
  */
 export async function offerPersonKey(id: string | null, file: string): Promise<PersonKeyOffered> {
   const named = id ? await personKeyNamedHere(id, file) : null;
   const pair = xwingMake();
-  await forgetKeyFile(offeredFile(file));
-  await writePair(offeredFile(file), pair, OFFERED);
-  return { ...(named ? { named } : {}), offer: pair.publicKey.toString('hex') };
+  await keepOffer(pair, file);
+  const without = await personKeyWithout(file).catch(() => []);
+  return { ...(named ? { named } : {}), offer: pair.publicKey.toString('hex'), ...(without.length ? { without } : {}) };
 }
 
 /**
  * The statement the server answered with kept here, for the identity `events` are the log of, where it counts and is
- * not behind the one kept; the key offered kept as the person's where it is the one named, and let go of either way.
- * Whether a statement was kept.
+ * not behind the one kept; the key offered that it names kept as the person's (this offer or an earlier one, whose
+ * answer was lost). Whether a statement was kept.
  */
 export async function keepPersonKeyAnswered(v: unknown, events: KeyEvent[], file: string): Promise<boolean> {
-  const offered = await readPair(offeredFile(file), OFFERED).catch(() => null);
   const state = resolve(events);
   const s = readPersonKeyStatement(v);
   const counts = !!s && !!state && s.person === state.id && personKeyPlace(state, s.personKey) >= 0;
-  if (counts && offered?.publicKey.toString('hex') === s.xwing) await keepPersonKey(offered, file);
-  await forgetKeyFile(offeredFile(file));
   if (!counts) return false;
+  await takeOffered(s.xwing, file);
   const kept = await personKeyNamedHere(s.person, file);
   if (kept && (kept.proof === s.proof || (personKeyPlace(state, kept.personKey) >= 0 && personKeyLater(state, kept, s)))) return false;
   await keepPersonKeyNamed(s, file);
@@ -263,18 +337,24 @@ export async function keepPersonKeyAnswered(v: unknown, events: KeyEvent[], file
 export function personKeyForAccount(person: Person, account: PersonKeyStatement | undefined, said: unknown): PersonKeyStatement | null {
   const state = resolve(person.events);
   if (!state) return null;
-  const o = said as { named?: unknown; offer?: unknown } | null;
+  const o = said as { named?: unknown; offer?: unknown; without?: unknown } | null;
+  const offer = typeof o?.offer === 'string' && XWING.test(o.offer) ? o.offer : null;
+  const known = Array.isArray(o?.without) ? o.without.filter(isHexKey).slice(0, WITHOUT_MOST) : [];
   const now = personKeyOf(state, [account, readPersonKeyStatement(o?.named)].filter((s): s is PersonKeyStatement => !!s));
-  if (now) return now.personKey === person.publicKey.toString('hex') ? now : namePersonKey(person, now.xwing, now.n);
-  return typeof o?.offer === 'string' && XWING.test(o.offer) ? namePersonKey(person, o.offer, account?.n) : null;
+  // The one named leaves in a key the device knows revoked: the key it offers named in its place, without them.
+  if (now && offer && !personKeyLeavesOut(now, known)) return namePersonKey(person, offer, now.n, [...known, ...(now.without ?? [])]);
+  if (now) return now.personKey === person.publicKey.toString('hex') ? now : namePersonKey(person, now.xwing, now.n, now.without);
+  return offer ? namePersonKey(person, offer, account?.n, known) : null;
 }
 
 /**
  * The key a server keeping an identity names anew as it signs a device's removal (decision 6): the one the device
- * asking offers (`said`: PersonKeyOffered, made for this offer alone), numbered past the account's. Null where it
- * offers none: the key stays, and the device removed has it still.
+ * asking offers (`said`: PersonKeyOffered, made for this offer alone), numbered past the account's, made without the
+ * key removed (`key`) and those left out before. Null where it offers none: the key stays, and the device removed has
+ * it still.
  */
-export function personKeyAnewForAccount(person: Person, account: PersonKeyStatement | undefined, said: unknown): PersonKeyStatement | null {
-  const offer = (said as { offer?: unknown } | null)?.offer;
-  return typeof offer === 'string' && XWING.test(offer) ? namePersonKey(person, offer, account?.n) : null;
+export function personKeyAnewForAccount(person: Person, account: PersonKeyStatement | undefined, said: unknown, key: string): PersonKeyStatement | null {
+  const o = said as { offer?: unknown; without?: unknown } | null;
+  const known = Array.isArray(o?.without) ? o.without.filter(isHexKey).slice(0, WITHOUT_MOST) : [];
+  return typeof o?.offer === 'string' && XWING.test(o.offer) ? namePersonKey(person, o.offer, account?.n, [key, ...known, ...(account?.without ?? [])]) : null;
 }

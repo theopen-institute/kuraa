@@ -6,7 +6,7 @@
 // it reaches through KeyRecordsContext.
 import type { TipsApart } from './tips.js';
 import { latestBy, saidLater } from './recordIndex.js';
-import { aboutOf, sign, bindingMessage, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
+import { aboutOf, sign, bindingDeviceMessage, bindingMessage, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
 import type { Policy } from './policy.js';
 import type { SealedSecret } from './policyOps.js';
 import { eventHash, type KeyEvent } from './kel.js';
@@ -20,7 +20,7 @@ import { readBackupXwing, type BackupXwing } from './backupXwing.js';
 import { personKeyFor, type PersonKeyStatement } from './personKey.js';
 
 /** What a record of a key made here carries besides its kind and subject (Identity.decide). */
-type Said = { of?: string; sealed?: string; xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; lost?: true; writer?: string; device?: string };
+type Said = { deviceProof?: string; without?: string[]; of?: string; sealed?: string; xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; lost?: true; writer?: string; device?: string };
 
 /**
  * How a key is named (nameKey, 0550 and 0713) by the identity in hand: a statement anew for a key whose latest names its
@@ -86,7 +86,7 @@ export class KeyRecords {
    */
   private async bind(self: string, key: KeyPair, name: string | undefined, latest: MemberRecord | undefined, writer = latest?.writer): Promise<void> {
     const n = Math.max((latest?.n ?? 0) + 1, Date.now());
-    await this.ctx.decide('signs', key.publicKey.toString('hex'), { proof: sign(bindingMessage(self, writer, name, n), key, 'device'), n, ...(name !== undefined ? { name } : {}), ...(writer ? { writer } : {}), ...(this.ctx.oneKey() ? { device: self } : {}) });
+    await this.ctx.decide('signs', key.publicKey.toString('hex'), { proof: sign(bindingMessage(self, writer, name, n), key, 'device'), n, ...(name !== undefined ? { name } : {}), ...(writer ? { writer } : {}), ...(this.ctx.oneKey() ? { device: self, deviceProof: sign(bindingDeviceMessage(self, key.publicKey.toString('hex'), n), await this.ctx.deviceKey(), 'device') } : {}) });
   }
 
   /**
@@ -96,8 +96,10 @@ export class KeyRecords {
    * here by its person's statement, before it has a copy of the workspace. And each of their keys revoked there, revoked
    * here (with the commits this device has here: `had`), so a device removed is out of every workspace any device of
    * theirs holds; nothing of a key revoked is carried. Not what is here already, or a later one is. How many were said.
+   * `had` null where this device does not hold the workspace yet: no revocation is said then (its cutoff would void all
+   * the key ever did here, 0708), and carried once it does.
    */
-  async carry(person: string, theirs: MemberRecord[], had: () => Promise<TipsApart>): Promise<number> {
+  async carry(person: string, theirs: MemberRecord[], had: (() => Promise<TipsApart>) | null): Promise<number> {
     if (!(await this.ctx.workspace()) || !theirs.length) return 0;
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const list = await this.ctx.records();
@@ -106,19 +108,20 @@ export class KeyRecords {
     for (const r of theirs) {
       if (r.kind !== 'revoke-key' || r.person !== person) continue;
       cut.add(r.subject);
-      if (list.some((x) => x.kind === 'revoke-key' && x.subject === r.subject && x.personKey === r.personKey)) continue;
+      if (!had || list.some((x) => x.kind === 'revoke-key' && x.subject === r.subject && x.personKey === r.personKey)) continue;
       await this.revokeKey(person, r.personKey!, r.subject, r.proof!, await had(), { lost: r.lost === true });
       said++;
     }
-    for (const x of list) if (x.kind === 'revoke-key' && x.person === person) cut.add(x.subject);
+    // Those revoked here, as they count (who.ts): one that does not, which an admin's device may say, stops nothing.
+    for (const [key, c] of (await this.ctx.who(list)).cut) if (c.person === person) cut.add(key);
     await this.publishIdentity(theirs.filter((r) => r.kind === 'key-event' && r.subject === person).map((r) => r.event!));
     for (const r of theirs) {
       if (cut.has(r.subject)) continue;
       if (r.kind === 'signs') {
         // Numbered (0713), and of no log in a base (0504's, which was a workspace's own).
         const device = aboutOf(r);
-        if (device === self || r.n === undefined || r.writer !== undefined || (latestBy('signs', device, list)?.n ?? 0) >= r.n) continue;
-        await this.ctx.decide('signs', r.subject, { proof: r.proof!, n: r.n, device, ...(r.name !== undefined ? { name: r.name } : {}) });
+        if (device === self || r.n === undefined || r.deviceProof === undefined || r.writer !== undefined || (latestBy('signs', device, list)?.n ?? 0) >= r.n) continue;
+        await this.ctx.decide('signs', r.subject, { proof: r.proof!, n: r.n, device, deviceProof: r.deviceProof, ...(r.name !== undefined ? { name: r.name } : {}) });
       } else if ((r.kind === 'vouch' || r.kind === 'xwing') && r.person === person && r.n !== undefined) {
         const here = list.filter((x) => x.kind === r.kind && x.person === person && x.personKey === r.personKey && x.subject === r.subject);
         if (here.some((x) => x.proof === r.proof || (x.n ?? 0) >= r.n!)) continue;
@@ -239,7 +242,7 @@ export class KeyRecords {
     if (!(await this.ctx.workspace())) return;
     const theirs = (await this.ctx.records()).filter((r) => r.kind === 'person-key' && r.subject === s.person && r.personKey === s.personKey);
     if (theirs.some((r) => r.proof === s.proof || (r.n ?? 0) >= s.n)) return;
-    await this.ctx.decide('person-key', s.person, { person: s.person, personKey: s.personKey, proof: s.proof, xwing: s.xwing, n: s.n });
+    await this.ctx.decide('person-key', s.person, { person: s.person, personKey: s.personKey, proof: s.proof, xwing: s.xwing, n: s.n, ...(s.without ? { without: s.without } : {}) });
   }
 
   /** A person's own sealing key as this workspace has it named (1039: the statement that counts, who.ts); null where none. */
@@ -248,11 +251,17 @@ export class KeyRecords {
     return (await this.ctx.who(await this.ctx.records())).personKeys.get(person) ?? null;
   }
 
-  /** What this workspace has of `person`'s key `xwing` sealed to `to`'s X-Wing key `toXwing` (1039); null where none. */
-  async personKeySealed(person: string, to: string, xwing: string, toXwing: string): Promise<string | null> {
-    if (!(await this.ctx.workspace())) return null;
+  /** What this workspace has of `person`'s key `xwing` sealed to `to`'s X-Wing key `toXwing` (1039), one from each device that sealed it. */
+  async personKeySealed(person: string, to: string, xwing: string, toXwing: string): Promise<string[]> {
+    if (!(await this.ctx.workspace())) return [];
     const of = personKeyFor(xwing, toXwing);
-    return (await this.ctx.records()).find((r) => r.kind === 'person-key-for' && r.person === person && r.subject === to && r.of === of)?.sealed ?? null;
+    return (await this.ctx.records()).filter((r) => r.kind === 'person-key-for' && r.person === person && r.subject === to && r.of === of).map((r) => r.sealed!);
+  }
+
+  /** The keys of `person`'s their identity revoked that the statement this workspace has for them leaves in (who.ts, personKeyOwes). */
+  async personKeyOwes(person: string): Promise<string[]> {
+    if (!(await this.ctx.workspace())) return [];
+    return (await this.ctx.who(await this.ctx.records())).personKeyOwes.get(person) ?? [];
   }
 
   /**
@@ -265,14 +274,18 @@ export class KeyRecords {
     if (!(await this.ctx.workspace())) return 0;
     const list = await this.ctx.records();
     const w = await this.ctx.who(list);
-    if (w.personKeys.get(person)?.xwing !== xwing) return 0;
+    const named = w.personKeys.get(person);
+    if (named?.xwing !== xwing) return 0;
     // One for each key and recipient (`of`): a key of before stays sealed to the backup key's half beside the one now,
-    // for a recovery with no device left to open.
-    const had = new Set(list.filter((r) => r.kind === 'person-key-for' && r.person === person).map((r) => `${r.subject}\0${r.of}`));
+    // for a recovery with no device left to open. Counted only where a device now theirs, and no server's, made it:
+    // one from a device since removed may hold anything.
+    const theirs = (r: MemberRecord) => { const k = w.signsWith.get(r.by); return !!k && w.personOf.get(k)?.key === person && !w.keyNames.has(k); };
+    const had = new Set(list.filter((r) => r.kind === 'person-key-for' && r.person === person && theirs(r)).map((r) => `${r.subject}\0${r.of}`));
     const to: [string, string][] = [];
     for (const [key, p] of w.personOf) {
       const x = w.xwings.get(key);
-      if (p.key === person && x && !w.keyNames.has(key)) to.push([key, x]);
+      // Never to a key the statement is made without, whatever the records here say of it yet (its revocation may come later).
+      if (p.key === person && x && !w.keyNames.has(key) && !named.without?.includes(key)) to.push([key, x]);
     }
     const backup = await this.ctx.backupXwingOf(person);
     if (backup) to.push([person, backup]);

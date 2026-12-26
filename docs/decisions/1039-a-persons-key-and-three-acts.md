@@ -75,6 +75,11 @@ So a device added is joined once for its person and then once more for each work
    keys at each epoch, a private file ([0938](0938-private-files-sealed-in-an-unsealed-workspace.md)). A device new
    to its person opens all that is already in the records with the one key it was given. No device of any workspace
    need be online for it, and nothing is handed.
+   **A person with no key that counts in a workspace** is sealed to by each of their devices' own keys there, as
+   before this record, until one does (amended 2026-12-26, after the fifth review: as first built they were sealed
+   nothing, and a person whose holder had not yet named a key opened nothing written after a removal, with nothing
+   said). That is a person whose identity has named none yet, and one whose statement leaves in a key the workspace
+   knows revoked (decision 6).
    **A person with no key yet, or a new one** (2a): whoever is in a workspace and holds its secret and its spaces'
    keys seals them to a person's key as it first appears in their statement, or changes. One mechanism for three
    cases: a person whose devices have not run this version yet, a person who removed a device (decision 6), and a
@@ -87,7 +92,11 @@ So a device added is joined once for its person and then once more for each work
    [0781](0781-a-server-devices-own-keys.md)) is sealed to by its own keys too: a person's key there would let that
    server's operator read every workspace of the person, not only those kept on that server. So there are two kinds
    of recipient, people and servers; and a server that keeps a person's identity
-   ([0611](0611-server-held-identities.md)) signs for them as now and holds no sealing key of theirs.
+   ([0611](0611-server-held-identities.md)) signs for them as now and holds no sealing key of theirs. That it holds
+   none is the server's good conduct, not something a device can check: with the identity's key unlocked it could
+   name a key of its own, quietly, as 0611 says it could vouch for a device of its own. A key named among a person's
+   devices in Settings ([0550](0550-a-browser-named-in-its-vouch.md)) is sealed to by its own key too: no record tells
+   it from a server's device made before the statement said which server, and it waits for nothing.
 4. **Three acts, and no others.**
    - *A device joins a person*: the holder states the device, and seals the person's key to it. Signing in, adding a
      device and recovery are this one act.
@@ -101,6 +110,11 @@ So a device added is joined once for its person and then once more for each work
    fetched). A device may hold no copy of a workspace; it is in all the same.
    **Every device of a person's opens every workspace of theirs** (accepted by the owner, 2026-12-26), the notes app
    and a phone holding one copy among them. A device that should open less would be a person of its own.
+   **So a lost or stolen device reaches every workspace of its person's**, those it never held a copy of among them:
+   it is in each by the statement, and the person's key it holds opens what is sealed for them there. It reaches them
+   until its removal does: at once in the workspaces open on the device that removes it, and in each other workspace
+   as soon as any device of the person's that has heard of the removal is next on with that workspace open. What is
+   written in a workspace before that, it can read.
 5. **Removing one device of someone's from one workspace only goes.** A feature deleted. A person removes a device
    of theirs, everywhere; or a workspace takes the person out. (1037's step 4 said so; said again here as what it is.)
 6. **Removing a device of yours** gives you a new sealing key, sealed to the devices left and said in your statement;
@@ -108,6 +122,14 @@ So a device added is joined once for its person and then once more for each work
    are today towards the devices left. The time in which the device removed can still read what is written is what it
    is today. A device that kept the key of before opens what was sealed to it before: no worse than a device's own key
    today.
+   **The new key says which keys it is made without** (amended 2026-12-26, after the fifth review and the audit of
+   step 4): the statement lists the person's revoked signing keys, under the identity's signature. No device seals the
+   key to one of them, whatever a workspace's records say yet; and in a workspace that knows a key of theirs revoked
+   which their statement leaves in, the statement names no key, and they are sealed to by each remaining device's own
+   key until one made without it comes. So neither order of arrival, the removal first or the new statement first,
+   gives the device removed the new key or what is sealed after its removal. As first built both did: a workspace
+   that had the new statement before the revocation sealed the new key to the device removed, and one that had the
+   revocation first sealed its new secret to the key of before.
 7. **The journal of a way in** (1037, Later) is written once, on this: an entry for each of the three acts, and the
    steps of a device's copy. With it a folder reads the device's key itself, not a copy of it (1037's fourth decision).
 8. **One release, one number**: protocol 35 with this (35 has not been released, so there is no 36), so that real
@@ -220,6 +242,19 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      that it is told it is out however often it connects (what it asks by, it knew already). And the name a Kuraa
      of before 1037 opens is still answered by the first workspace here, to say why the two do not sync (a
      `TRANSITION(1037)`, to go at 0.40).
+   - **Mended after the fifth review and an audit of this step** (2026-12-26):
+     a binding that names its device carries the device's own signature beside the signing key's (by the key's
+     alone, any member bound someone's device to a key of their own making, the device was no one's from then on,
+     and its person's other devices carried the forgery to their other workspaces); only keys and revocations that
+     count are carried; a revocation is carried into a workspace only once the device holds it (its cutoff would void
+     what the key did there); the person's key named without the keys revoked (decision 6); a key made to be named
+     is kept apart until a statement names it, and every key offered to a server is kept until an answer settles one
+     (a lost answer left the identity naming a key no device held; a removal stopped between keeping the new key and
+     naming it left the removed device with the person's key); a key owed (a revoked key the statement leaves in) is
+     made at the holder's next naming; what is sealed for a person is kept one from each device that made it, counted
+     only from a device now theirs, never taken from a server's device, and taken only where it says a key or secret
+     that exists (a removed device replaced the seal a recovery needs with junk, and any member could fill every
+     device's records); a removal refused leaves nothing retired.
    - **Left, and why.** *The journal, with the folder reading the device's key itself*: the owner's order
      (1037, Later, 2026-12-26) puts it after what is built has run on devices, the ways in moved over one at a time;
      so after step 5's trial, before the release. *Your settings' second copy of each workspace's secret* (1029,
@@ -238,9 +273,14 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
   otherwise.
 - **Whether the app asks once, after the update, on the device that holds your identity.** Where the key store keeps
   the identity it signs only in an act you confirm, so your key is named at your next act there (adding or removing
-  a device, a rename), and until then nothing can be sealed to you as a person (2a). Left so, someone who never acts
-  on that device would open nothing written after a removal. Recommended: that device asks once after updating,
-  "Confirm it is you to finish updating", as an act of its own. To decide before step 2 is released.
+  a device, a rename). Until then you are sealed to by each device's own key, as before this record (decision 2, as
+  amended), so nothing is lost by waiting; what waits is the gain (a new device of yours opening everything at once).
+  The same wait holds for a key owed after a removal the holder did not finish. An ask once after updating, "Confirm
+  it is you to finish updating", would end the wait sooner. For the owner.
+- **Whether `kuraa-person-key` is signed only in the acts that need it** (first naming, removing a device, a
+  recovery, a move). Today any act signs it, so that the holder names a key at its next act whatever that is; tied to
+  four acts, a person who only ever renames would never have one. Left as it is unless the ask above is built, which
+  would be the act for it.
 
 ## Later
 

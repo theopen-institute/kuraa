@@ -24,7 +24,10 @@ export interface Held {
   said: Map<string, MemberRecord[]>;
 }
 
-export const saidKey = (r: MemberRecord) => `${r.kind}\0${r.person}\0${r.subject}\0${r.kind === 'person-key-for' ? r.of : r.personKey}`;
+// What is sealed (person-key-for, secret-for) by its maker too: one from each device, so that none, a device since
+// removed or a server's least of all, puts junk in the place of another's (the fifth review: a recovery with no device
+// left then opened nothing).
+export const saidKey = (r: MemberRecord) => `${r.kind}\0${r.person}\0${r.subject}\0${r.kind === 'person-key-for' ? `${r.of}\0${r.by}` : r.kind === 'secret-for' ? r.by : r.personKey}`;
 
 export function heldAdd(held: Held, r: MemberRecord): void {
   held.sigs.add(r.sig);

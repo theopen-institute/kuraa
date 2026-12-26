@@ -53,7 +53,7 @@ export interface IntakeContext {
   devices(): Promise<DevicesInOut>;
   members(): Promise<Member[]>;
   /** Who may remove a device (Identity.managers, 0068). */
-  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once' | 'owners' | 'linkMakers' | 'trusted'>>;
+  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once' | 'owners' | 'linkMakers' | 'trusted' | 'sealedFor' | 'servers'>>;
   /** This device's clock (Identity.clock). */
   clock(): number;
   /** Apply a record taken; if it cannot be now, it will be (reconcile) before the next change. */

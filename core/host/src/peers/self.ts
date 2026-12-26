@@ -11,13 +11,13 @@ import { boxKeys, xwingFile, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord, type XwingStatement } from './xwingNamed.js';
 import { backupXwingHere, keepBackupXwing, type BackupXwing } from './backupXwing.js';
 import { backupNamed } from './backupKey.js';
-import { keepPersonKeyNamed, ownPersonKeyNamed, personKeyHere, personKeyLater, personKeyNamedHere, personKeyPlace, recoverPersonKey, sealPersonKey, takePersonKey, type PersonKeyStatement } from './personKey.js';
+import { keepPersonKeyNamed, ownPersonKeyNamed, personKeyHere, personKeyLater, personKeyNamedHere, personKeyPlace, recoverPersonKey, sealPersonKey, takeOffered, takePersonKey, type PersonKeyStatement } from './personKey.js';
 import { resolve } from './kel.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
 import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, readPerson, signingFile, signingKey, type Person, type PersonKeys, type Vouched } from './person.js';
-import { revokedFile, revokedKeys } from './revoked.js';
+import { noteRevokedSeen, revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
 import type { TipsApart } from './tips.js';
@@ -139,12 +139,16 @@ export class Self {
     const file = this.file();
     const state = resolve(person.events, person.id);
     let kept = await personKeyNamedHere(person.id, file);
+    const revoked = this.ctx.revokedFile() ?? revokedFile(file);
+    // The keys of theirs this workspace knows revoked that the statement here leaves in: kept, for the key to be named
+    // anew without them (personKey.ts: now where the identity's key is in hand, else in the holder's next act).
+    await noteRevokedSeen(await this.ctx.identity.personKeyOwes(person.id), revoked);
     const found = await this.ctx.identity.personKeySaid(person.id);
     if (state && found && found.proof !== kept?.proof && personKeyPlace(state, found.personKey) >= 0 && (!kept || personKeyLater(state, found, kept))) {
       await keepPersonKeyNamed(found, file);
       kept = found;
     }
-    if (identityInHand(person)) return ownPersonKeyNamed(person, state, kept, file);
+    if (identityInHand(person)) return ownPersonKeyNamed(person, state, kept, file, revoked);
     return kept && personKeyPlace(state, kept.personKey) >= 0 ? kept : null;
   }
 
@@ -178,9 +182,20 @@ export class Self {
     let here = await personKeyHere(file);
     if (here?.publicKey.toString('hex') !== named.xwing) {
       const me = (await this.signingKeyNow()).publicKey.toString('hex');
+      // A key sealed to by its own (Identity.sealedByOwn) is sealed nothing of the person's: it waits for none.
+      if (await this.ctx.identity.sealedByOwn(me)) {
+        this.passedFor = records;
+        this.waits = false;
+        return false;
+      }
       const xwing = await xwingKeys(file);
-      const sealed = await this.ctx.identity.personKeySealed(person.id, me, named.xwing, xwing.publicKey.toString('hex'));
-      if (!sealed || !(await takePersonKey(sealed, xwing, named.xwing, file))) {
+      // One this device made to be named, and named since (personKey.ts, takeOffered); else one sealed to this device,
+      // by whichever device's seal opens to the key named.
+      let took = await takeOffered(named.xwing, file);
+      for (const sealed of took ? [] : await this.ctx.identity.personKeySealed(person.id, me, named.xwing, xwing.publicKey.toString('hex'))) {
+        if ((took = await takePersonKey(sealed, xwing, named.xwing, file))) break;
+      }
+      if (!took) {
         this.passedFor = records;
         this.waits = true;
         return false;

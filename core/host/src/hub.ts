@@ -43,7 +43,7 @@ import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
 import { answerLeft } from './vouchAnswer.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
-import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
+import { keepToOwner, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
 import { LET_GO_MS } from './base/paces.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
@@ -277,11 +277,13 @@ export class Hub implements HubServed, HubParts {
       root: () => this.root, you: () => this.you, yours: () => this.yours, pastVersions: () => this.device.pastVersionsSetting,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id) => this.remove(id), peerOptions: () => this.peerOptions(),
+      deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace), deviceKeyOut: (workspace) => this.deviceKeyOut(workspace),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, relays: async () => (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [], openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
       entries: () => this.table.entries(), you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.places.apartFor(),
+      deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace),
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.nodes.sourceOf(e), copyHere: (w, name, copy) => this.joining.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.joining.copyFromDevices(...a), unmet: () => this.person.unmet(), metIn: () => this.person.metIn(), log: (m) => this.log(m),
     });
@@ -903,12 +905,47 @@ export class Hub implements HubServed, HubParts {
     const server = this.profile.hasPerson ? {} : { person: null };
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    const fromHub = { wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    // The device's one key (1037), for a workspace new here.
+    const oneKey = this.o.deviceKeyFile && !this.profile.isServer ? { deviceKeyFrom: this.o.deviceKeyFile } : {};
+    const fromHub = { ...oneKey, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
     const named = this.o.settings.current.deviceName;
     return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...fromHub };
+  }
+
+  /** Where the workspaces this device's one key is out of are noted (deviceKeyFrom). */
+  private get deviceKeyOutFile(): string | null {
+    return this.o.deviceKeyFile && !this.profile.isServer ? this.o.deviceKeyFile.replace(/\.json$/, '') + '-out.json' : null;
+  }
+
+  private async deviceKeyOutOf(): Promise<string[]> {
+    const file = this.deviceKeyOutFile;
+    if (!file) return [];
+    const text = await readIfThere(file);
+    if (text === null) return [];
+    const v = JSON.parse(text) as unknown;
+    return Array.isArray(v) ? v.filter((w): w is string => typeof w === 'string') : [];
+  }
+
+  /**
+   * Where the device's one key is taken from for a workspace joined or copied here (1037, HubOptions.deviceKeyFile);
+   * none for a workspace that key was removed from, which the device joins again under a key of the workspace's own,
+   * as a removed copy joined again ever did (0730): the others turn the key removed away.
+   */
+  private async deviceKeyFrom(workspace: string): Promise<string | undefined> {
+    const file = this.o.deviceKeyFile;
+    if (!file || this.profile.isServer || (await this.deviceKeyOutOf()).includes(workspace)) return undefined;
+    return file;
+  }
+
+  /** The device's one key was turned away from a workspace as removed: noted, so it joins under a key of the workspace's own. */
+  private async deviceKeyOut(workspace: string): Promise<void> {
+    const file = this.deviceKeyOutFile;
+    if (!file) return;
+    const out = await this.deviceKeyOutOf();
+    if (!out.includes(workspace)) await writeAtomic(file, JSON.stringify([...out, workspace]), { mode: 0o600 });
   }
 
   /** What this hub's device is called in a workspace it joins or copies: as its person named it, else as a server device is (0170). */

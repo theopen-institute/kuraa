@@ -65,6 +65,10 @@ export interface HubJoinsPort {
   readonly profile: Pick<HubProfile, 'isServer' | 'mayCreate'>;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
   readonly personFile: string;
+  /** Where the device's one key is taken from for a workspace (hub.ts, deviceKeyFrom: 1037); none, a key of its own. */
+  deviceKeyFrom(workspace: string): Promise<string | undefined>;
+  /** The device's one key was turned away from a workspace as removed (hub.ts, deviceKeyOut). */
+  deviceKeyOut(workspace: string): Promise<void>;
   readonly keys: PersonKeys;
   /** Where a token for a site is added (1000 K9: the git site's label that keeps them), said where a site asks for one. */
   tokensAt?(): string | null;
@@ -323,7 +327,17 @@ export class HubJoins {
           const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, lan } = given;
           const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(workspace) : undefined;
           // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
-          joined = await joinWorkspace({ signal: this.p.signal, dir, invitation, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
+          const oneKey = deviceKey ? undefined : await this.p.deviceKeyFrom(workspace);
+          const joinAs = (deviceKeyFrom: string | undefined) => joinWorkspace({ ...(deviceKeyFrom ? { deviceKeyFrom } : {}), signal: this.p.signal, dir, invitation, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
+          // Turned away as removed under the device's one key (1037): joined as a new device, under a key of the
+          // workspace's own, as a removed copy joined again ever was (0730); noted, so its other ways in do the same.
+          joined = await joinAs(oneKey).catch(async (err: Error) => {
+            if (!oneKey || !/removed from the workspace/.test(err.message)) throw err;
+            this.p.log(`[${id}] this device's key was removed from the workspace: joining as a new device`);
+            await this.p.deviceKeyOut(workspace);
+            await removeHalfJoined(dir);
+            return joinAs(undefined);
+          });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -451,7 +465,9 @@ export class HubJoins {
     const given = this.p.peerOptions();
     const { bootstrap, relays, lan } = given;
     const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(src.workspace.id) : undefined;
+    const deviceKeyFrom = deviceKey ? undefined : await this.p.deviceKeyFrom(src.workspace.id);
     const copied = await copyFromDevice({
+      ...(deviceKeyFrom ? { deviceKeyFrom } : {}),
       signal: this.p.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.p.log(`[${id}] ${m}`), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...deviceFor(given, this.p.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
       ...(given.branchesSealedOnly ? { branchesSealedOnly: true } : {}), ...(servers ? { servers } : {}),

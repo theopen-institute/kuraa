@@ -41,6 +41,8 @@ export interface HubYoursPort {
   readonly o: Pick<HubOptions, 'deviceKeyFor' | 'serverDeviceListed' | 'serversReachMs' | 'yoursReachMs'>;
   /** What kind of hub (hub-profile.ts): a server device's asks your computers for your workspaces (0467). */
   readonly profile: Pick<HubProfile, 'isServerDevice'>;
+  /** Where the device's one key is taken from for a workspace (hub.ts, deviceKeyFrom: 1037); none, a key of its own. */
+  deviceKeyFrom(workspace: string): Promise<string | undefined>;
   /** Whose hub this is, and their keys (person.ts). */
   readonly personFile: string;
   readonly keys: PersonKeys;
@@ -429,11 +431,13 @@ export class HubYours {
         }
       }
       const deviceKey = this.p.o.deviceKeyFor ? await this.p.o.deviceKeyFor(entry.workspace.id) : undefined;
+      const deviceKeyFrom = deviceKey ? undefined : await this.p.deviceKeyFrom(entry.workspace.id);
       const store = this.p.you() ?? null;
       tell({ step: 'copying', slowNetwork: false, ...(backups[0] ? { from: shownBackup(backups[0].url) } : {}) });
       const copied = await copyFromBackup({
         signal: this.p.signal, dir, workspace: entry.workspace, backups, env: NON_INTERACTIVE, log: (m) => this.p.log(`[${id}] ${m}`),
         login: (url) => backupSignIn(this.p.personFile, store, url), tokensAt: () => this.p.tokensAt?.() ?? null, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(deviceKey ? { deviceKey } : {}),
+        ...(deviceKeyFrom ? { deviceKeyFrom, personFile: this.p.personFile } : {}),
         apart: this.p.apart(),
       });
       return { backup: shownBackup(copied.from) };

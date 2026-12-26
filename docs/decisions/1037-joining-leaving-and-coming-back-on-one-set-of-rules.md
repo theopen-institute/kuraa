@@ -5,7 +5,7 @@ changes: [0433, 0454, 0677, 0916, 1018, 1025, 1029, 1035]
 ---
 # 1037 · Joining, leaving and coming back on one set of rules
 
-**Status: in progress.** Step 1 built in part, step 2 but for recovery, step 3a. Asked for by the owner (2026-12-25) after an audit of every way a device, a
+**Status: in progress.** Step 1 built in part, step 2 but for recovery, step 3a, 3b for new workspaces, 3c. Asked for by the owner (2026-12-25) after an audit of every way a device, a
 person or a server joins, leaves, is lost and comes back: "I want the structural defects found and removed, not another
 round of patches."
 
@@ -67,11 +67,31 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      what lets it back is your identity's vouch for a new key of its, which whoever holds a removed device cannot
      have. The secret only kept it from being found, and Reconnect… then gave it the secret. *Built*; the protocol's
      number is raised with stage c, the break being one.
-   - **b. One device key for all a hub's workspaces**, kept beside your identity's file, not one for each folder: a
-     device is one device everywhere, joining again is the same device, and the join mark and kept key a server has
-     (0099, 0832) are every hub's.
-   - **c. One swarm for the hub**, each workspace a channel on the connection two devices share, not a connection for
-     each workspace they share.
+   - **b. One device key for a device's workspaces**, kept by its hub (`device-key.json`, beside your identity's file;
+     a hub given a folder of workspaces keeps it there, so `pnpm dev` and the app on one computer stay two devices):
+     a workspace made, joined or copied here takes it where its folder has no key yet (`takeDeviceKey`), so a device
+     is one device in every workspace, and a join made again is the same device, with no second row. *Built*, with
+     these left as they were: a workspace that has a key keeps it (no folder of before is changed, and none is
+     carried over yet); a server and a server device keep a key for each workspace (0099, 0933: a server taken out
+     comes back as a new device); a hub of one folder (`--dir`) and the hosts the tests start have none. A device
+     whose one key was removed from a workspace joins it again under a key of that workspace's own, as a removed
+     copy ever did (0730): turned away as removed, the hub notes the workspace (`device-key-out.json`) and joins once
+     more. That exception goes with step 4, where a removal is the person's.
+   - **c. One swarm for a device's key** (`peers/deviceSwarm.ts`), each workspace a set of channels on the connection
+     two devices share, not a connection for each workspace. *Built*: a link's channels are named with the
+     workspace's tag, from its id and both devices' keys, the same at both ends; a workspace's node has a seat on the
+     swarm, which dials a device for as long as any workspace asks, turns one away before its hello only where every
+     workspace here would, gives a connection to the workspace that dialled the device or found it on its topic, and
+     to any other when the other end asks for it by name, and closes a connection once no workspace holds it. A link
+     lets go of a connection it shares instead of closing it. Among several workspaces a device opens no channel for
+     a workspace it was not asked for or did not look the device up in, so a device connecting learns of no
+     workspace but those it names. TCP and the local network still make a connection for each workspace (the
+     listener gives one to the workspace whose channel it opens), and tunnels tell the workspaces under one key
+     apart by a code from the workspace's secret. The exchange of whose a connection is (0677, `whose.ts`) is
+     deleted. **Protocol 35**: a Kuraa of before names its channels without the tag and is answered on the old
+     name, so both hear in their hellos why they do not sync. Not done: the links between two computers' other
+     workspaces over one link (`also`, tunnels.ts) are still there beside it; sealed workspaces' pack logs
+     (Corestore, one handler for a connection) are not yet shared by two sealed workspaces on one connection.
    - **d. What goes with them**: Reconnect… (1025), the secret before (0916), a workspace's secret taken from your list
      (1029, 1030), "your settings have lost a device", and the settings' second copy of each workspace's secret.
 4. **One group of devices for each person.** Your identity's statements say which devices are yours, once; a workspace
@@ -82,8 +102,8 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
 5. **The primary device stays as it is (1021) for now.** With a key that lasts it no longer ends at a Reconnect. A
    policy that needs none is a decision of its own, after these are in use.
 
-**A break in the protocol**: devices of before are under keys of the week, and are not found. Every device and server
-updates together; the files and their history are not touched.
+**A break in the protocol (35)**: devices of before are under keys of the week, and name their channels without a
+workspace's tag. Every device and server updates together; the files and their history are not touched.
 
 ## Not decided
 
@@ -91,10 +111,21 @@ updates together; the files and their history are not touched.
   or a policy that needs none (step 5).
 - A device with no internet on a local network finds the others there by the workspace's secret still (the local
   network's key): one that missed two secrets is not found there until it has been online once.
+- A fork made in place keeps its folder's key, and asks a device first for the fork, then for the workspace it came
+  from: with a device that holds both under one key, it has the fork's link alone.
+- Whether a workspace's tag should come from its secret, not its id: as built, someone who knows a workspace's id and a
+  device's key can learn whether that device holds it (never what is in it). A device joining has no secret yet.
 - Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one
   that can.
 
 ## Later
+
+- The folders of before brought under the device's one key (a carry: the new key vouched into each workspace, the old
+  one left as a device that is gone), and with it step 1's rest.
+- One connection for TCP and the local network too, and the `also` tunnels deleted.
+- Two sealed workspaces' pack logs on one connection (one handler for Corestore's channel, asking each store).
+- The limits before a device is let in (what it may send, how many wait) counted for a connection, not for each
+  workspace on it.
 
 - The trials of the audit (real hosts stopped after each write, with a server among them, on Node and on Bare) made
   tests of the repository.

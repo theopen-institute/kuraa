@@ -110,6 +110,8 @@ export interface PeerOptions {
    * tests, and a server and a device on one computer. Refused otherwise.
    */
   dialThisComputer?: boolean;
+  /** Where the device's one key is kept (NodeOptions.deviceKeyFrom, 1037): its hub's. */
+  deviceKeyFrom?: string;
   /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
   webOrigin?: string;
   /** false: never serve the public DHT. */
@@ -455,6 +457,7 @@ export class Peers {
       dhtPort: opts.dhtPort,
       serveDht: opts.serveDht,
       ...(opts.dialThisComputer ? { dialThisComputer: true } : {}),
+      ...(opts.deviceKeyFrom ? { deviceKeyFrom: opts.deviceKeyFrom } : {}),
       webOrigin: opts.webOrigin,
       direct: opts.direct,
       tunnelAfterMs: opts.tunnelAfterMs,

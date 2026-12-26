@@ -162,6 +162,13 @@ export interface AppHubOptions extends HubCommonOptions {
    */
   personFile?: string;
   /**
+   * Where this device's one key is kept (1037): every workspace made, joined or copied here is this device under it
+   * (storedKeys.ts, takeDeviceKey), so two devices have one connection for all they share. Beside what is the device's
+   * and this hub's alone (two hubs on one computer never share it). None: each workspace a key of its own, as a
+   * server's and a server device's are (deviceKeyFor).
+   */
+  deviceKeyFile?: string;
+  /**
    * Whose documents the system's search holds (0402; 0479: each person's own, their documents given as theirs).
    * Default: the hub's person's (`people`).
    */

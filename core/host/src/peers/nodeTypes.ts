@@ -128,6 +128,11 @@ export interface NodeOptions extends DeviceFor {
    */
   dialThisComputer?: boolean;
   /**
+   * Where the device's one key is kept (1037: storedKeys.ts, takeDeviceKey), taken as this workspace's where its
+   * repository has no device key yet. None: a key of the workspace's own, made as it is first asked for.
+   */
+  deviceKeyFrom?: string;
+  /**
    * `key@host:port`: addresses this computer named itself for a device (a server device's copy from the server it is
    * on, 0170: copyFromDevice): dialled even where they are this computer's own (0977).
    */

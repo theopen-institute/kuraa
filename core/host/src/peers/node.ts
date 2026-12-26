@@ -34,6 +34,7 @@ import type { MemberRecord } from './records.js';
 import { Hellos } from './hellos.js';
 import type { Via } from './connections.js';
 import Protomux from 'protomux';
+import { takeDeviceKey } from '../storedKeys.js';
 import { BEFORE_LET_IN, CONTROL, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, linkTag, type ControlMessage } from './link.js';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
@@ -557,6 +558,8 @@ export class PeerNode {
 
   private async startNow(found: boolean, steps: StepTimer): Promise<void> {
     steps.begin('reading this device and its workspace');
+    // A workspace new here is this device under its one key (1037), where its hub keeps one.
+    if (this.o.deviceKeyFrom) await takeDeviceKey(this.o.stateDir, this.o.deviceKeyFrom, this.o.keys.file ?? null);
     const ws = await this.identity.workspace();
     const joinAs = this.o.joinAs;
     if (!ws && !found && !joinAs) throw new Error('This repository is not a workspace shared between devices yet');

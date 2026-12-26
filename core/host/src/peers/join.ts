@@ -13,6 +13,7 @@
 // workspace's host to go on with (PeerNode.becomeMember) rather than connect to
 // every device anew. Steps are told to `progress` as they happen.
 import { mkdir, readdir } from 'node:fs/promises';
+import { takeDeviceKey } from '../storedKeys.js';
 import { writeAtomic } from '../base/files.js';
 import { awaitHistory } from '../base/historyAwaited.js';
 import { join, resolve } from 'node:path';
@@ -77,6 +78,8 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * join tried again is the same device; else one made for the new folder.
    */
   deviceKey?: SecretPair;
+  /** Where the device's one key is kept (1037, NodeOptions.deviceKeyFrom): joined as that device, where no key is given. */
+  deviceKeyFrom?: string;
   /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
   signal?: AbortSignal;
   /**
@@ -171,6 +174,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey && !o.inPlace) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom && !o.inPlace) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null));
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
   // devices it names; the secret comes with the welcome.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
@@ -178,7 +182,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
   // Each way it tries and how each ends (0996), said in the log as the join ends, where it failed or fell back.
   const report = new JoinReport();
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, report, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.dialThisComputer ? { dialThisComputer: true } : {}), ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, report, ticket: link, joinAs, ...deviceFor(o, o.keys), ...(o.deviceKeyFrom ? { deviceKeyFrom: o.deviceKeyFrom } : {}), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.dialThisComputer ? { dialThisComputer: true } : {}), ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
   // Joined by a way it fell back on (a try failed first, or in over a server's TCP address): its report in the log.
   const reportFellBack = () => {
     if (report.fellBack()) log(report.lines(`joined, let in by ${welcomes.first?.from ?? 'a device'}`, node.joinSeen().here).join('\n'));
@@ -592,6 +596,8 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   progress?: (p: JoinProgress) => void;
   keep?: boolean;
   deviceKey?: SecretPair;
+  /** Where the device's one key is kept (1037, NodeOptions.deviceKeyFrom). */
+  deviceKeyFrom?: string;
   /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
   signal?: AbortSignal;
   /**
@@ -629,12 +635,14 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null));
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
     ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
     ...(o.dialThisComputer ? { dialThisComputer: true } : {}),
     ...(o.fromHere && o.from.tcp && !o.servers ? { ownHints: [`${o.from.key}@${o.from.tcp}`] } : {}),
     ...deviceFor(o, o.keys),
+    ...(o.deviceKeyFrom ? { deviceKeyFrom: o.deviceKeyFrom } : {}),
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
     ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}),
   });
@@ -785,6 +793,10 @@ export interface BackupCopyOptions {
   /** What this device is called. */
   name?: string;
   deviceKey?: SecretPair;
+  /** Where the device's one key is kept (1037, NodeOptions.deviceKeyFrom). */
+  deviceKeyFrom?: string;
+  /** Whose device it is: their identity's file, for where the key's secret is kept (storedKeys.ts). */
+  personFile?: string;
   /** How long one fetch may take. Default 30 minutes: a first copy may be large. */
   timeoutMs?: number;
   log?: (m: string) => void;
@@ -820,6 +832,7 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.personFile ?? null));
   const identity = new Identity(git, stateDir);
   const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;
   await identity.adopt({ id, secret, forkedFrom });

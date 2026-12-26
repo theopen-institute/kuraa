@@ -6,6 +6,7 @@
 // where it listens kept from one start to the next (0244). What every device's host does alike before (its log kept,
 // errors nothing caught borne, its memory and network heard, its data folder held) is its start's, which the entry is
 // given (deviceStart.ts, 1000 S1). Node's and Bare's alike: only Node's modules Bare's runtime maps.
+import { dirname, join } from 'node:path';
 import { createServer } from 'node:net';
 import { appPlatform, type AppCall, type AppPlatform } from './appPlatform.js';
 import { DeviceBudget } from './budget.js';
@@ -158,6 +159,8 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
     you: { dir: youDir(person.file) },
     // Whose hub it is (0479): their identity's file, never a default for the whole process.
     personFile: person.file,
+    // The device's one key (1037), this person's here: beside their identity.
+    deviceKeyFile: join(dirname(person.file), 'device-key.json'),
   });
   if (kept) await keepPort(kept, started.url, started.token);
   return started;

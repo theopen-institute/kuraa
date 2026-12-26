@@ -414,6 +414,28 @@ export const deviceKeyPair = (stateDir: string, personFile: string | null): Prom
   storedPair(deviceKeyFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE, () => crypto.keyPair());
 
 /**
+ * The device's one key (1037), kept in `from` and made the first time it is asked for, taken as a workspace's where its
+ * repository has none yet: its `device.json` names the same key (under the app, by its name in the key store; else its
+ * file, copied), so every workspace made, joined or copied here from then on is this device under one key, and two
+ * devices have one connection for all the workspaces they share (peers/deviceSwarm.ts). A repository that has a key
+ * keeps it. Where the device's key cannot be had (its file names a secret the store has not), the workspace has one of
+ * its own, as before.
+ */
+export async function takeDeviceKey(stateDir: string, from: string, personFile: string | null): Promise<void> {
+  const file = deviceKeyFile(stateDir);
+  if ((await keyFileAt(file).catch(() => null)) || resolve(from) === resolve(file)) return;
+  try {
+    // Its folder made where there is none (the device's, beside its settings), unlike a workspace's.
+    const { parents: _made, ...kept } = DEVICE;
+    await storedPair(from, { ...kept, ...(personFile ? { place: personFile } : {}) }, () => crypto.keyPair());
+    await createOnly(file, await readFile(from, 'utf8'), { parents: false });
+  } catch (e) {
+    if (e instanceof KeyNotHere) return;
+    throw e;
+  }
+}
+
+/**
  * The device key a repository keeps, without making one or reading its secret: its public half, and whether this
  * computer has its secret (false where its file names one in a key store this computer's has not, or has none at all).
  * Null where there is none, or it cannot be read. Thrown (KeyStoreUnavailable) where the store fails to answer now.

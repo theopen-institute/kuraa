@@ -78,6 +78,8 @@ export interface PeerOptions {
   person?: Person | null;
   /** Told once a workspace's peers made this computer an identity, there being none (NodeOptions.personMade). */
   personMade?: () => void;
+  /** Told as a workspace's word of whose the devices are may have changed (DeviceFor.whoseChanged). */
+  whoseChanged?: () => void;
   /**
    * A person whose identity is on another computer, which vouched for this
    * computer's signing key (0170: a server device, approved from their own

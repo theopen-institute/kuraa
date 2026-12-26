@@ -6,7 +6,7 @@
 // it reaches through KeyRecordsContext.
 import type { TipsApart } from './tips.js';
 import { latestBy, saidLater } from './recordIndex.js';
-import { sign, bindingMessage, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
+import { aboutOf, sign, bindingMessage, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
 import type { Policy } from './policy.js';
 import type { SealedSecret } from './policyOps.js';
 import { eventHash, type KeyEvent } from './kel.js';
@@ -20,7 +20,7 @@ import { readBackupXwing, type BackupXwing } from './backupXwing.js';
 import { personKeyFor, type PersonKeyStatement } from './personKey.js';
 
 /** What a record of a key made here carries besides its kind and subject (Identity.decide). */
-type Said = { of?: string; sealed?: string; xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
+type Said = { of?: string; sealed?: string; xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; lost?: true; writer?: string; device?: string };
 
 /**
  * How a key is named (nameKey, 0550 and 0713) by the identity in hand: a statement anew for a key whose latest names its
@@ -37,6 +37,8 @@ export interface KeyRecordsContext {
   workspace(): Promise<WorkspaceIdentity | null>;
   deviceKey(): Promise<KeyPair>;
   deviceName(): Promise<string>;
+  /** Whether this folder is under its device's one key (1037), the same in every workspace of the device's. */
+  oneKey(): boolean;
   pin(): Promise<string | null>;
   records(): Promise<MemberRecord[]>;
   policy(): Promise<Policy>;
@@ -64,14 +66,15 @@ export class KeyRecords {
 
   /**
    * Say, in this workspace, that this device's commits are signed with this key: its binding (0713), signed by the key.
-   * Again where the key, the device's name or its log changes.
+   * Again where the key, the device's name or its log changes. Under the device's one key (1037) it names the device, the
+   * same in every workspace: what another of its person's devices carries into a workspace it has no copy of (carry).
    */
   async signsWith(key: SigningKey): Promise<void> {
     if (!(await this.ctx.workspace())) return;
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const name = await this.ctx.deviceName();
     const latest = latestBy('signs', self, await this.ctx.records());
-    if (latest?.subject === key.publicKey.toString('hex') && latest.name === name) return;
+    if (latest?.subject === key.publicKey.toString('hex') && latest.name === name && (latest.device !== undefined || !this.ctx.oneKey())) return;
     // With this device's name (0072): what the others call it; and its log in the base, as it said (0504).
     await this.bind(self, key, name, latest);
   }
@@ -83,7 +86,48 @@ export class KeyRecords {
    */
   private async bind(self: string, key: KeyPair, name: string | undefined, latest: MemberRecord | undefined, writer = latest?.writer): Promise<void> {
     const n = Math.max((latest?.n ?? 0) + 1, Date.now());
-    await this.ctx.decide('signs', key.publicKey.toString('hex'), { proof: sign(bindingMessage(self, writer, name, n), key, 'device'), n, ...(name !== undefined ? { name } : {}), ...(writer ? { writer } : {}) });
+    await this.ctx.decide('signs', key.publicKey.toString('hex'), { proof: sign(bindingMessage(self, writer, name, n), key, 'device'), n, ...(name !== undefined ? { name } : {}), ...(writer ? { writer } : {}), ...(this.ctx.oneKey() ? { device: self } : {}) });
+  }
+
+  /**
+   * Say, in this workspace, what the person's other workspaces on this device have of their devices (1039, step 4): each
+   * device's binding to its signing key, as that key signed it (carried as it is, naming the device), the key's
+   * statement by their identity, and its X-Wing key as named; their identity's log first. So a device of theirs is in
+   * here by its person's statement, before it has a copy of the workspace. And each of their keys revoked there, revoked
+   * here (with the commits this device has here: `had`), so a device removed is out of every workspace any device of
+   * theirs holds; nothing of a key revoked is carried. Not what is here already, or a later one is. How many were said.
+   */
+  async carry(person: string, theirs: MemberRecord[], had: () => Promise<TipsApart>): Promise<number> {
+    if (!(await this.ctx.workspace()) || !theirs.length) return 0;
+    const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
+    const list = await this.ctx.records();
+    let said = 0;
+    const cut = new Set<string>();
+    for (const r of theirs) {
+      if (r.kind !== 'revoke-key' || r.person !== person) continue;
+      cut.add(r.subject);
+      if (list.some((x) => x.kind === 'revoke-key' && x.subject === r.subject && x.personKey === r.personKey)) continue;
+      await this.revokeKey(person, r.personKey!, r.subject, r.proof!, await had(), { lost: r.lost === true });
+      said++;
+    }
+    for (const x of list) if (x.kind === 'revoke-key' && x.person === person) cut.add(x.subject);
+    await this.publishIdentity(theirs.filter((r) => r.kind === 'key-event' && r.subject === person).map((r) => r.event!));
+    for (const r of theirs) {
+      if (cut.has(r.subject)) continue;
+      if (r.kind === 'signs') {
+        // Numbered (0713), and of no log in a base (0504's, which was a workspace's own).
+        const device = aboutOf(r);
+        if (device === self || r.n === undefined || r.writer !== undefined || (latestBy('signs', device, list)?.n ?? 0) >= r.n) continue;
+        await this.ctx.decide('signs', r.subject, { proof: r.proof!, n: r.n, device, ...(r.name !== undefined ? { name: r.name } : {}) });
+      } else if ((r.kind === 'vouch' || r.kind === 'xwing') && r.person === person && r.n !== undefined) {
+        const here = list.filter((x) => x.kind === r.kind && x.person === person && x.personKey === r.personKey && x.subject === r.subject);
+        if (here.some((x) => x.proof === r.proof || (x.n ?? 0) >= r.n!)) continue;
+        if (r.kind === 'xwing') await this.ctx.decide('xwing', r.subject, { person, personKey: r.personKey!, proof: r.proof!, keyProof: r.keyProof!, xwing: r.xwing!, n: r.n });
+        else await this.ctx.decide('vouch', r.subject, { person, personKey: r.personKey!, name: r.name!, proof: r.proof!, keyProof: r.keyProof!, box: r.box, n: r.n, ...(r.keyName !== undefined ? { keyName: r.keyName } : {}), ...(r.server !== undefined ? { server: r.server } : {}) });
+      } else continue;
+      said++;
+    }
+    return said;
   }
 
   /**

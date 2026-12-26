@@ -84,6 +84,8 @@ export interface DeviceFor {
    * open what waits on one (your settings, 0205), as it does when the identity is made from a page.
    */
   personMade?: () => void;
+  /** Told as what this workspace knows of whose the devices are may have changed (1039): for the hub to say its person's devices in their other workspaces here. */
+  whoseChanged?: () => void;
   /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
   vouched?: Vouched;
   /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
@@ -105,5 +107,5 @@ export const personOf = async (given: Pick<DeviceFor, 'person'>, keys: PersonKey
 
 /** Of options that say whom a device is for, those (DeviceFor), with whose keys they are. */
 export const deviceFor = (o: Partial<Omit<DeviceFor, 'keys'>>, keys: PersonKeys): DeviceFor => ({
-  keys, person: o.person, personMade: o.personMade, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer,
+  keys, person: o.person, personMade: o.personMade, whoseChanged: o.whoseChanged, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer,
 });

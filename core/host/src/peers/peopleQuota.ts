@@ -31,7 +31,7 @@
 // together, past OUTSIDERS_MOST, are kept only as far as they rank first: a flood of made-up makers can hold up someone
 // joining (whose vouch comes before the policy has them in), never anyone in the workspace.
 import { eventHash, nextDigest, resolveAll, vouchCounts, type IdentityState, type KeyEvent, type Move, type Rotation } from './kel.js';
-import type { MemberRecord, RecordKind } from './records.js';
+import { aboutOf, type MemberRecord, type RecordKind } from './records.js';
 import { saidKey } from './recordIndex.js';
 import { backupNamed } from './backupKey.js';
 import { personKeyPlace } from './personKey.js';
@@ -236,7 +236,7 @@ export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEO
     past(l.map((r) => [`${rank(r)}\0${r.kind === 'backup-xwing' ? r.sig : saidKey(r)}`, r]), most.person, over);
   }
   // A signing key's: the devices that sign with it (one each: the latest is kept, recordStore.ts), then what it said.
-  for (const l of byKey.values()) past(l.map((r) => [r.kind === 'signs' ? `0${r.by}` : `1${r.kind}\0${r.sig}`, r]), most.key, over);
+  for (const l of byKey.values()) past(l.map((r) => [r.kind === 'signs' ? `0${aboutOf(r)}` : `1${r.kind}\0${r.sig}`, r]), most.key, over);
   for (const r of over) kept.delete(r);
   return { over, kept };
 }
@@ -281,7 +281,7 @@ export function overOutsiders(kept: Map<MemberRecord, string>, isIn: (who: strin
     if (isInside === undefined) known.set(maker, (isInside = inside(maker)));
     if (isInside) continue;
     // By maker, then as within its share (an identity's events before what its keys said).
-    const within = r.kind === 'key-event' ? `0${eventRank(r.event!)}` : r.kind === 'signs' ? `1${r.by}` : `2${r.kind === 'vouch' || r.kind === 'xwing' ? saidKey(r) : r.sig}`;
+    const within = r.kind === 'key-event' ? `0${eventRank(r.event!)}` : r.kind === 'signs' ? `1${aboutOf(r)}` : `2${r.kind === 'vouch' || r.kind === 'xwing' ? saidKey(r) : r.sig}`;
     outside.push([`${maker}\0${within}`, r]);
   }
   past(outside, most.outsiders, over);

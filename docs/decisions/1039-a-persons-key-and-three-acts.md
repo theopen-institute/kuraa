@@ -185,7 +185,22 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
 4. The three acts on the journal; a workspace reads a person's devices from the statement alone; what a device says
    in each workspace, and a device's removal from one workspace, taken away; the folder reads the device's key. And
    a device says whether it holds a workspace only to who may ask (1037's step 6): a device the statement names, or
-   one showing a link. Not built.
+   one showing a link. *Built in part*:
+   - **A person's devices said in every workspace a device of theirs holds.** A device's binding to the key it writes
+     with (`signs`) is that key's own signature over the device, so another device carries it as it is: the record
+     names the device it is of (`device`), and counts as that device's. Each device of a person's says, in every
+     workspace open on it, what its other workspaces have of that person's devices (the binding, the statement, the
+     X-Wing key as named, the identity's log), as any of them hears of one (`carryDevices`, `KeyRecords.carry`). So a
+     device is in a workspace it has no copy of, and is heard there by its key alone, with no secret to show. A key of
+     theirs revoked in one workspace is revoked in the others by the same carry, with the commits the carrying device
+     has there, and nothing of a revoked key is carried: before, only the device holding the identity said a
+     revocation in the person's other workspaces. Only what is numbered (0713) is carried, and only a binding that
+     names its device: a device under its one key (1037) says its own so, in each workspace (said again once, where
+     its latest does not), and a key a folder had of its own before, or has still (a device not yet updated), is that
+     folder's alone and is carried nowhere. Of the devices bound to one signing key, the one bound last.
+   - Not built yet: the journal; the removal of one device from one workspace; what a device says for itself in each
+     workspace (it still says its own, beside what is carried); who is answered "do you hold it"; the server devices
+     of before; what a device waiting for its person's key says in the app.
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
    Not done.
 

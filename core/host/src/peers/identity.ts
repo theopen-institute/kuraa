@@ -27,7 +27,7 @@ import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
-import { genesisHeld, policyEntry, readRecord, signRecord, statementNumber, type MemberRecord, type RecordKind } from './records.js';
+import { aboutOf, genesisHeld, policyEntry, readRecord, signRecord, statementNumber, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
 import { boundGrantMessage, genesisStateHolds, linkProofMessage, stateText, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
@@ -274,6 +274,7 @@ export class Identity {
       pin: () => this.pin(),
       records: () => this.records(),
       policy: () => this.policy(),
+      oneKey: () => this.oneKey,
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       who: (list) => this.who(list),
       sealedSecret: (outgoing) => this.secret.sealed(outgoing),
@@ -823,6 +824,24 @@ export class Identity {
     return this.keyRecords.vouchFrom(v, key);
   }
 
+  /** What this workspace has of a person's devices, their keys revoked and their identity's log: what `carry` says in their other workspaces (1039). */
+  async saidOf(person: string): Promise<MemberRecord[]> {
+    const list = await this.records();
+    const keys = new Set(list.filter((r) => r.kind === 'vouch' && r.person === person).map((r) => r.subject));
+    // A binding that names its device: made under the device's one key (1037), or carried here already. A key a folder
+    // had of its own is that folder's alone. And of the devices bound to one signing key the one bound last, none that
+    // said it moved.
+    const moved = new Set(list.filter((r) => r.kind === 'moved').map((r) => r.by));
+    const last = new Map<string, MemberRecord>();
+    for (const r of list) if (r.kind === 'signs' && keys.has(r.subject) && (r.n ?? 0) >= (last.get(r.subject)?.n ?? 0)) last.set(r.subject, r);
+    return list.filter((r) => (r.kind === 'signs' ? r.device !== undefined && last.get(r.subject) === r && !moved.has(aboutOf(r)) : r.kind === 'key-event' ? r.subject === person : (r.kind === 'vouch' || r.kind === 'xwing' || r.kind === 'revoke-key') && r.person === person));
+  }
+
+  /** Say, in this workspace, what a person's other workspaces here have of their devices (1039: keyRecords.ts, carry). */
+  carry(person: string, theirs: MemberRecord[], had: () => Promise<TipsApart>): Promise<number> {
+    return this.keyRecords.carry(person, theirs, had);
+  }
+
   /** Say, in this workspace, a device's X-Wing key as its identity named it (0755: keyRecords.ts). */
   xwingNamed(statement: XwingStatement): Promise<void> {
     return this.keyRecords.xwingNamed(statement);
@@ -874,6 +893,9 @@ export class Identity {
 
   /** Signing keys of devices retired here (0433: removed with `secret: false`): their revocation carries no new secret, so each may come back by signing in again. */
   private readonly retired = new Set<string>();
+
+  /** Whether this folder is under its device's one key (1037: node.ts says so as it starts): its binding names the device, for the person's other devices to carry (1039). */
+  oneKey = false;
 
   /** A device retired (0433): the revocation of `key`, the key it signs with, carries no new secret when this workspace passes it on (revokeKey). */
   retire(key: string): void {

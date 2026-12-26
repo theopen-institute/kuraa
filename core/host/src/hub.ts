@@ -910,7 +910,7 @@ export class Hub implements HubServed, HubParts {
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
     // The device's one key (1037), for a workspace new here.
     const oneKey = this.o.deviceKeyFile && !this.profile.isServer ? { deviceKeyFrom: this.o.deviceKeyFile } : {};
-    const fromHub = { ...oneKey, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    const fromHub = { ...oneKey, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)), whoseChanged: () => this.person.carryDevices() };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.

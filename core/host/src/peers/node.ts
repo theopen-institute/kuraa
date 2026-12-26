@@ -590,6 +590,7 @@ export class PeerNode {
     steps.begin('reading this device and its workspace');
     // A workspace new here is this device under its one key (1037), where its hub keeps one.
     if (this.o.deviceKeyFrom) await takeDeviceKey(this.o.stateDir, this.o.deviceKeyFrom, this.o.keys.file ?? null);
+    this.identity.oneKey = !!this.o.deviceKeyFrom;
     const ws = await this.identity.workspace();
     const joinAs = this.o.joinAs;
     if (!ws && !found && !joinAs) throw new Error('This repository is not a workspace shared between devices yet');
@@ -1206,9 +1207,22 @@ export class PeerNode {
     return 1;
   }
 
+  /** What this workspace has of this device's person's devices (1039: Identity.saidOf), for their other workspaces here. */
+  async yoursSaid(): Promise<MemberRecord[]> {
+    const me = await this.membership.self.me();
+    return me && !this.closing ? this.identity.saidOf(me.id) : [];
+  }
+
+  /** What this device's person's other workspaces here have of their devices, said in this one (1039: keyRecords.ts, carry), and told to the devices connected. */
+  async carry(theirs: MemberRecord[]): Promise<void> {
+    const me = await this.membership.self.me();
+    if (me && !this.closing && (await this.identity.carry(me.id, theirs, () => this.tipsApart()))) await this.membersChanged();
+  }
+
   /** The person's own key taken or passed on (passPersonKey), not waited for; what it made told to the devices connected. */
   private passKeyOn(): void {
     if (this.closing) return;
+    this.o.whoseChanged?.();
     void this.passPersonKey().then((passed) => (passed && !this.closing ? this.gossiping.membersChanged() : undefined)).catch((e: Error) => this.logUnlessClosing(e));
   }
 

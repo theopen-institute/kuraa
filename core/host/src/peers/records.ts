@@ -146,6 +146,8 @@ export interface MemberRecord {
   expires?: number;
   /** signs: the device's log in the workspace's base, which 0504 kept and 0903 ended, hex: read as it was signed, said no more. */
   writer?: string;
+  /** signs: the device it binds, where another of its person's said it for it (1039: carried into a workspace the device has no copy of); none, its maker. */
+  device?: string;
   /** checkpoint (0903; its ID the subject): the checkpoint it follows (its ID); none, the first. */
   previous?: string;
   /** checkpoint: the records it places after `previous`, in order, each by its key (recordKey). */
@@ -211,7 +213,9 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const under = r.under !== undefined ? ['under', r.under] : [];
   // A person's key sealed to a device of theirs (1039), likewise.
   const sealed = r.sealed !== undefined ? ['sealed', r.of ?? '', r.sealed] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret, ...under, ...sealed));
+  // The device a binding is of, said by another (1039), likewise.
+  const device = r.device !== undefined ? ['device', r.device] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret, ...under, ...sealed, ...device));
 }
 
 /** What a signing key signed to say a device signs with it, before bindings were numbered (0713: read, never made). */
@@ -219,7 +223,7 @@ export const signsMessage = (device: string) => Buffer.from(signedText('kuraa-si
 /** What a signing key signs to bind a device to it in a workspace (0713): the device, its log in the base, its name, numbered. */
 export const bindingMessage = (device: string, writer: string | undefined, name: string | undefined, n: number) => Buffer.from(bindingText(device, writer, name, n));
 /** What a `signs` record's proof signs: its binding (0713) where numbered, else the device alone, as before. */
-export const signsProofMessage = (r: Pick<MemberRecord, 'by' | 'writer' | 'name' | 'n'>) => (r.n !== undefined ? bindingMessage(r.by, r.writer, r.name, r.n) : signsMessage(r.by));
+export const signsProofMessage = (r: Pick<MemberRecord, 'by' | 'device' | 'writer' | 'name' | 'n'>) => (r.n !== undefined ? bindingMessage(aboutOf(r), r.writer, r.name, r.n) : signsMessage(aboutOf(r)));
 /** What a person's identity (its key, for its ID) and a signing key both sign to say the key is theirs (in every workspace). */
 // Held by a server (0174): another message, so the mark is in what the identity signs, and cannot be taken off. With
 // the device's box key (0702), its statement as a device, which alone counts from rules 17 on.
@@ -284,6 +288,8 @@ export const sign = (message: Buffer, key: SigningKey, role: Role) => signHex(ro
 
 /** Whether a record is one a device makes about itself (signs; ack, 0072; moved, 1037): the latest of each device counts. */
 export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack' || k === 'moved';
+/** The device such a record is about: its maker, or the device a binding names (1039: its proof is the signing key's over that device, so no one binds a device to a key that did not sign it). */
+export const aboutOf = (r: Pick<MemberRecord, 'by' | 'device'>) => r.device ?? r.by;
 
 /**
  * Whether a record is one a person makes, with their identity's signature (vouch, revoke-key, xwing, person-key): any
@@ -381,7 +387,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId, under: hexKey.optional() }),
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0), under: hexKey.optional() }),
   // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
-  anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
+  anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional(), device: hexKey.optional() }),
   // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys
   // (as many as wait: one that appoints must place what lets it, wherever that falls; a record's size is the transport's to bound).
   // The signing key it is said with, and that key's signature of it (0940: checkpointMessage); one from before names none.

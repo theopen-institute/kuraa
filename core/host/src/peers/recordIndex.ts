@@ -1,7 +1,7 @@
 // What a list of records holds, looked up (0099, 0225): the index Identity keeps of the records it keeps (keepRecord),
 // so that thousands coming at once are not each checked against every record held, and the latest of what a device
 // said about itself. Pure: Identity keeps the index, for the list it was made from.
-import { aboutItself, byPerson, type MemberRecord, type RecordKind } from './records.js';
+import { aboutItself, aboutOf, byPerson, type MemberRecord, type RecordKind } from './records.js';
 import { eventHash } from './kel.js';
 
 /** Add to a list kept under a key: not copied for each (a key may have thousands). */
@@ -30,7 +30,7 @@ export function heldAdd(held: Held, r: MemberRecord): void {
   held.sigs.add(r.sig);
   if (r.kind === 'key-event' && r.event) held.events.add(eventHash(r.event));
   if (r.kind === 'policy') held.ops.add(r.subject);
-  if (aboutItself(r.kind)) add(held.about, `${r.kind}\0${r.by}`, r);
+  if (aboutItself(r.kind)) add(held.about, `${r.kind}\0${aboutOf(r)}`, r);
   if (byPerson(r.kind)) add(held.said, saidKey(r), r);
 }
 
@@ -41,7 +41,7 @@ export function heldDrop(held: Held, r: MemberRecord): void {
   if (r.kind === 'key-event' && r.event) held.events.delete(eventHash(r.event));
   if (r.kind === 'policy') held.ops.delete(r.subject);
   const lists = aboutItself(r.kind) ? held.about : byPerson(r.kind) ? held.said : null;
-  const key = aboutItself(r.kind) ? `${r.kind}\0${r.by}` : saidKey(r);
+  const key = aboutItself(r.kind) ? `${r.kind}\0${aboutOf(r)}` : saidKey(r);
   const left = lists?.get(key)?.filter((x) => x !== r);
   if (lists && left?.length) lists.set(key, left);
   else lists?.delete(key);
@@ -62,7 +62,7 @@ export function saidLater(b: Pick<MemberRecord, 'n' | 'at' | 'sig'>, a: Pick<Mem
 /** The latest record of a kind a device made about itself (signs, by its number: saidLater). */
 export function latestBy(kind: RecordKind, by: string, list: MemberRecord[]): MemberRecord | undefined {
   let best: MemberRecord | undefined;
-  for (const r of list) if (r.kind === kind && r.by === by && (!best || saidLater(r, best))) best = r;
+  for (const r of list) if (r.kind === kind && aboutOf(r) === by && (!best || saidLater(r, best))) best = r;
   return best;
 }
 
@@ -71,8 +71,8 @@ export function latestEach(kind: RecordKind, list: readonly MemberRecord[]): Map
   const best = new Map<string, MemberRecord>();
   for (const r of list) {
     if (r.kind !== kind) continue;
-    const now = best.get(r.by);
-    if (!now || saidLater(r, now)) best.set(r.by, r);
+    const now = best.get(aboutOf(r));
+    if (!now || saidLater(r, now)) best.set(aboutOf(r), r);
   }
   return best;
 }

@@ -378,6 +378,26 @@ export class HubPerson {
     return named.length;
   }
 
+  private sayingDevices: Promise<void> | null = null;
+  private carryAgain = false;
+
+  /**
+   * What each workspace open here has of your devices, said in the others that lack it (1039, step 4: keyRecords.ts,
+   * carry): a device of yours is in every workspace a device of yours holds, by your identity's statement, and one
+   * removed is out of each. As any of them hears of a device (PeerOptions.whoseChanged); one at a time.
+   */
+  carryDevices(): void {
+    if (this.sayingDevices) return void (this.carryAgain = true);
+    this.sayingDevices = (async () => {
+      do {
+        this.carryAgain = false;
+        const nodes = this.allHosts().flatMap((h) => (h.peers ? [h.peers.node] : []));
+        const said = await Promise.all(nodes.map((n) => n.yoursSaid().catch(() => [])));
+        await Promise.all(nodes.map((n, i) => n.carry(said.flatMap((s, j) => (j === i ? [] : s))).catch((e: Error) => this.p.log(`your devices, said in a workspace: ${e.message}`))));
+      } while (this.carryAgain);
+    })().finally(() => (this.sayingDevices = null));
+  }
+
   /**
    * The signing keys known here to have been your identity's and to be yours no longer (0660): cut, revoked. Empty where
    * your identity is not here.

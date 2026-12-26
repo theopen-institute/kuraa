@@ -47,6 +47,9 @@ export function byeHeardHere(reason: string): string {
   return reason;
 }
 
+/** Whether a turning away says the two run Kuraas that do not sync, as it went or as heard here: mended by an update, not for good. */
+export const saysOlder = (reason: string): boolean => [THEY_ARE_OLDER, I_AM_OLDER].some((r) => reason === r || reason === byeHeardHere(r));
+
 /**
  * The most hellos taken from a device not let in yet (0225: a stranger's tens of thousands, each heard, in the moment
  * before its link closed): its first, the one with what shows it is in (prove), and what it says again as it learns

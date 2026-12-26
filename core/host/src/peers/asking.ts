@@ -54,6 +54,8 @@ export class Asking {
   readonly holds = new Set<Asker>();
   /** What this end asked and is not answered yet: by the ask's first tag. */
   private readonly pending = new Map<string, Asker>();
+  /** What this end asked and was answered no: a yes that comes later (the workspace opened there since: added) makes the link here too. */
+  private readonly refused = new Map<string, Asker>();
   /** What the other end asked for that no workspace here had: answered yes if one comes (added). */
   private readonly asked = new Map<string, string[]>();
   private spoke = false;
@@ -116,6 +118,7 @@ export class Asking {
   gone(a: Asker): void {
     this.holds.delete(a);
     for (const [first, who] of this.pending) if (who === a) this.pending.delete(first);
+    for (const [first, who] of this.refused) if (who === a) this.refused.delete(first);
     this.settle();
   }
 
@@ -124,6 +127,7 @@ export class Asking {
     if (a.refuses(this.key) || a.closing() || this.holds.has(a)) return null;
     const tags = a.tags(this.key).slice(0, TAGS_MOST);
     if (!tags.length || this.pending.has(tags[0]!)) return null;
+    this.refused.delete(tags[0]!);
     this.pending.set(tags[0]!, a);
     return tags;
   }
@@ -143,11 +147,15 @@ export class Asking {
       }
     } else if (isTag(said.yes) && isTag(said.of)) {
       // Only what this end asked: a yes to nothing asked makes no link.
-      const a = this.pending.get(said.of);
+      const a = this.pending.get(said.of) ?? this.refused.get(said.of);
       this.pending.delete(said.of);
+      this.refused.delete(said.of);
       if (a && a.tags(this.key).includes(said.yes)) this.give(a, said.yes);
     } else if (isTag(said.no)) {
+      // Kept as refused for now: the other end answers yes if the workspace opens there while the connection lasts.
+      const a = this.pending.get(said.no);
       this.pending.delete(said.no);
+      if (a) this.refused.set(said.no, a);
     }
     this.settle();
   }
@@ -191,6 +199,7 @@ export class Asking {
     if (this.silent) clearTimeout(this.silent);
     this.silent = null;
     this.pending.clear();
+    this.refused.clear();
     this.asked.clear();
     if (idle) this.idle();
   }

@@ -27,7 +27,8 @@ import type { PastVersionsSetting } from './letGo.js';
 import { createOnly, keyJson, type SecretPair } from '../base/keys.js';
 import { gate, restsOnAbsent, type GateContext } from './gate.js';
 import { Identity } from './identity.js';
-import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, REMOVED, SERVER_ONE_PERSON } from './inviting.js';
+import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, POLICY_AWAITED, REMOVED, SERVER_ONE_PERSON } from './inviting.js';
+import { saysOlder } from './hearing.js';
 import { syncGitOf, type TokensAt } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
@@ -259,7 +260,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        reject(new LinkRefused(`Could not join: ${why}`, { lasting: true, removed: why.includes(REMOVED) }));
+        reject(new LinkRefused(`Could not join: ${why}`, { lasting: refusalLasts(reason), removed: why.includes(REMOVED) }));
       }, 8000);
     };
     // Out even with its join (0099): said at once, as why.
@@ -768,6 +769,13 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
 
 /** How long a copy from a device has (copyFromDevice): to be let in, by default, and to fetch, from its start. */
 const COPY_MS = 120_000;
+
+/**
+ * Whether a device's turning a join away will stand however often it is tried (LinkRefused.lasting): the link itself
+ * refused (used, revoked, expired, its maker out). Not where the device could not say yet (its policy not here), nor
+ * where the two run Kuraas that do not sync, which an update mends: a join cut short is gone on with through those.
+ */
+export const refusalLasts = (reason: string): boolean => !reason.includes(POLICY_AWAITED) && !saysOlder(reason);
 
 /** None of the devices a copy could come from answered in time (copyFromDevice): not one that refused. */
 export class Unreached extends Error {

@@ -69,6 +69,25 @@ describe('a device’s swarm', () => {
     expect(yc.given).toHaveLength(0);
   }, 40_000);
 
+  it('links a workspace opened at one end after the other asked for it, at both ends', async () => {
+    const x = crypto.keyPair();
+    const y = crypto.keyPair();
+    const xa = await seat(x, 'a');
+    const xd = await seat(x, 'd');
+    const ya = await seat(y, 'a');
+    xa.seat.joinPeer(y.publicKey);
+    await vi.waitFor(() => expect(ya.opened).toHaveLength(1), { timeout: 20_000 });
+    // Asked for where the other end has not opened it yet: answered no.
+    xd.seat.joinPeer(y.publicKey);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(xd.given).toHaveLength(0);
+    // Opened there since: linked on the connection there is, at both ends.
+    const yd = await seat(y, 'd');
+    await vi.waitFor(() => expect(yd.opened).toHaveLength(1));
+    await vi.waitFor(() => expect(xd.opened).toHaveLength(1));
+    expect(xd.opened[0]).toBe(xa.opened[0]);
+  }, 40_000);
+
   it('ends let go of, or awake, as last asked, whatever was under way', async () => {
     const k = crypto.keyPair();
     const a = (await seat(k, 'a')).seat;

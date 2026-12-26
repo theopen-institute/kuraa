@@ -43,7 +43,7 @@ const SPENT_LINK_MS = 7 * 24 * 3_600_000;
 export const NOT_MINE_TO_LET_IN = 'only a device of someone who may invite people lets people in by a link';
 
 /** Why no device lets anyone in while the policy it is pinned to is not here (1012: Policy.awaits). */
-const POLICY_AWAITED = 'it is still waiting for the workspace’s policy: try again in a moment';
+export const POLICY_AWAITED = 'it is still waiting for the workspace’s policy: try again in a moment';
 
 /**
  * What a server says to one joining by a link for anyone (0112): it lets people in only by a link for one person. Not a

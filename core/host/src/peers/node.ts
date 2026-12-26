@@ -357,6 +357,7 @@ export class PeerNode {
       sayCutoffs: () => this.sayCutoffs(),
       lost: (r) => this.events.lost?.(r),
       readersChanged: () => this.history.readersChanged(),
+      whoseChanged: () => this.passKeyOn(),
       keyEvents: async () => {
         if (await this.membership.self.followLog()) void this.membersChanged().catch(() => undefined);
       },
@@ -607,6 +608,7 @@ export class PeerNode {
     steps.begin('saying whose this device is');
     await this.membership.self.ensurePerson();
     await this.membership.self.syncPerson();
+    await this.passPersonKey();
     steps.begin('writing the workspace’s policy down');
     // The policy written down, if there is none: a workspace made now has its own genesis. A device joining writes
     // none: it takes the workspace's.
@@ -1209,7 +1211,45 @@ export class PeerNode {
   membersChanged(except?: PeerLink): Promise<void> {
     this.orderChanged();
     this.history.membersChanged();
+    this.passKeyOn();
     return this.gossiping.membersChanged(except);
+  }
+
+  /** The person's own key taken or passed on (passPersonKey), not waited for; what it made told to the devices connected. */
+  private passKeyOn(): void {
+    if (this.closing) return;
+    void this.passPersonKey().then((passed) => (passed && !this.closing ? this.gossiping.membersChanged() : undefined)).catch((e: Error) => this.logUnlessClosing(e));
+  }
+
+  /** The person's own key being passed on (passPersonKey), and whether the records changed meanwhile. */
+  private passingKey: Promise<boolean> | null = null;
+  private passKeyAgain = false;
+
+  /**
+   * This device's person's own sealing key (1039) taken here where the workspace has it sealed to this device, and sealed
+   * to each device of theirs here that lacks it (self.ts): as this device starts in the workspace, and as its records
+   * change. One at a time; whether any record was made.
+   */
+  private passPersonKey(): Promise<boolean> {
+    if (this.passingKey) {
+      this.passKeyAgain = true;
+      return this.passingKey;
+    }
+    this.passingKey = (async () => {
+      let passed = false;
+      try {
+        do {
+          this.passKeyAgain = false;
+          passed = (await this.membership.self.passPersonKey()) || passed;
+        } while (this.passKeyAgain && !this.closing);
+      } catch (e) {
+        this.o.log(`peers: your own key not passed on: ${(e as Error).message}`);
+      } finally {
+        this.passingKey = null;
+      }
+      return passed;
+    })();
+    return this.passingKey;
   }
 
   /**

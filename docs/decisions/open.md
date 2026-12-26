@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-344 not decided and 509 left for later, in 403 records.
+345 not decided and 509 left for later, in 403 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 133
-- [Identity, keys and permissions](#identity-keys-and-permissions): 120
+- [Identity, keys and permissions](#identity-keys-and-permissions): 121
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -2326,6 +2326,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has opened since: as today, until someone in it is online; whether that needs saying in the app.
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says otherwise.
+- Whether the app asks once, after the update, on the device that holds your identity: Where the key store keeps the identity it signs only in an act you confirm, so your key is named at your next act there (adding or…
 
 *Later* ([Later](1039-a-persons-key-and-three-acts.md#later)):
 

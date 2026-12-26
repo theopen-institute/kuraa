@@ -17,7 +17,8 @@
 //   - `own` (any act that declares nothing more): nothing besides.
 // And in any act, a device of yours' X-Wing key named (0755: `kuraa-xwing`), where the statement carries that device's
 // own word for it, its signing key's signature, which is checked here: the identity names no X-Wing key a device did
-// not say, so nothing but a device's own key gives it one.
+// not say, so nothing but a device's own key gives it one. And the person's own sealing key named (1039:
+// `kuraa-person-key`), as the holder next signs: an X-Wing key, numbered, and nothing else.
 import crypto from 'hypercore-crypto';
 import { xwingKeyText } from '@kuraa-writer/kernel/signed';
 
@@ -111,6 +112,7 @@ export function actPermits(a: ActSaid, message: Buffer, own: (key: string) => bo
   const [kind, subject] = f;
   if (kind && ABOUT_A_KEY.has(kind)) return (!!subject && own(subject)) || (a.t === 'add' && subject === a.key) || a.t === 'server-device';
   if (kind === 'kuraa-xwing') return xwingSaidByKey(f);
+  if (kind === 'kuraa-person-key') return f.length === 4 && ED25519.test(f[1] ?? '') && XWING.test(f[2] ?? '') && /^[1-9][0-9]{0,15}$/.test(f[3] ?? '');
   if (kind === 'kuraa-revoke-key') return a.t === 'remove' && subject === a.key;
   if (kind === 'kuraa-handover') return a.t === 'owner' && f.length === 6 && f[3] === a.to;
   if (kind === 'kuraa-account-gone') return a.t === 'remove' && f[3] === a.key;

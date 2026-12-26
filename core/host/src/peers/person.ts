@@ -24,6 +24,7 @@ import { backupXwingHere, backupXwingOf, keepBackupXwing, nameBackupXwing, type 
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
+import { ownPersonKeyNamed, personKeyNamedHere } from './personKey.js';
 import { keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from '../base/keys.js';
 import { absent, readIfThere, renameOver, writeAtomic } from '../base/files.js';
@@ -281,6 +282,7 @@ export async function identityKey(p: Person): Promise<SigningKey> {
   // This device's own vouch made as the identity is now (its key, its name), while the key is held for the act (vouchOwn).
   await vouchOwn(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s own vouch not kept: ${e.message}`));
   await nameOwnXwing(p, p.inStore.file).catch((e: Error) => ks.log(`identity: this device’s X-Wing key not named: ${e.message}`));
+  await nameOwnPersonKey(p, p.inStore.file).catch((e: Error) => ks.log(`identity: your own key not named: ${e.message}`));
   await identityActs().runWhileHeld(p);
   return { publicKey: p.publicKey };
 }
@@ -321,6 +323,15 @@ async function nameOwnXwing(p: Person, file: string): Promise<void> {
   const now = await xwingNamedHere(k, xwing, file);
   if (now && now.person === p.id && now.personKey === p.publicKey.toString('hex')) return;
   await keepXwingNamed(nameXwing(p, k, xwing, xwingWord(signing, xwing), now?.n), file);
+}
+
+/**
+ * The person's own sealing key (1039) named by the identity this device keeps in the key store, as its own X-Wing key is
+ * (nameOwnXwing): in any act, while the key is held for it; made where none is named. Said in each workspace (self.ts).
+ */
+async function nameOwnPersonKey(p: Person, file: string): Promise<void> {
+  if (!identityInHand(p) || identityHome(file) !== 'store') return;
+  await ownPersonKeyNamed(p, resolve(p.events, p.id), await personKeyNamedHere(p.id, file), file);
 }
 
 /**

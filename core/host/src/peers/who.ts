@@ -8,6 +8,7 @@ import type { Policy } from './policy.js';
 import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { withCutoff, type Cut } from './cuts.js';
 import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
+import { personKeyOf, type PersonKeyStatement } from './personKey.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
 export function recordsKey(list: MemberRecord[]): string {
@@ -46,6 +47,11 @@ export interface Who {
    * for it (as a vouch's); where it named one. Never one the device says alone (0708).
    */
   xwings: Map<string, string>;
+  /**
+   * Each person's own sealing key (1039), as their identity named it: the statement that counts (personKey.ts,
+   * personKeyOf), by the identity's ID; where it named one.
+   */
+  personKeys: Map<string, PersonKeyStatement>;
 }
 
 /**
@@ -252,7 +258,15 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     }
     c.ops = heads;
   }
-  return { signsWith, names, personOf, cut, keyNames, boxes, xwings, movedTo };
+  // Each person's own sealing key (1039), as their identity's key now, or one it moved from since its last recovery, named it.
+  const personKeySaid = new Map<string, PersonKeyStatement[]>();
+  for (const r of list) if (r.kind === 'person-key') add(personKeySaid, r.subject, { person: r.subject, personKey: r.personKey!, xwing: r.xwing!, n: r.n!, proof: r.proof! });
+  const personKeys = new Map<string, PersonKeyStatement>();
+  for (const [person, said] of personKeySaid) {
+    const s = personKeyOf(ids.get(person), said);
+    if (s) personKeys.set(person, s);
+  }
+  return { signsWith, names, personOf, cut, keyNames, boxes, xwings, movedTo, personKeys };
 }
 
 /**

@@ -34,9 +34,10 @@ import { eventHash, nextDigest, resolveAll, vouchCounts, type IdentityState, typ
 import type { MemberRecord, RecordKind } from './records.js';
 import { saidKey } from './recordIndex.js';
 import { backupNamed } from './backupKey.js';
+import { personKeyPlace } from './personKey.js';
 
 /** The records a maker's share counts (revoke-key never: 0793): of who people are, and checkpoints (0974). */
-export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing', 'backup-xwing', 'checkpoint']);
+export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing', 'backup-xwing', 'person-key', 'checkpoint']);
 
 /**
  * Checkpoints said with one signing key (0974): far more than a chain places, as each places at least one of the order's
@@ -62,7 +63,7 @@ export const PEOPLE_MOST: PeopleMost = { keyEvents: 1_000, person: 2_000, key: 3
 
 /** Whose share a record counts in: an identity's (`i:`), or a signing key's (`k:`). */
 export function makerOf(r: MemberRecord): string | null {
-  if (r.kind === 'key-event' || r.kind === 'vouch' || r.kind === 'xwing') return `i:${r.kind === 'key-event' ? r.subject : r.person}`;
+  if (r.kind === 'key-event' || r.kind === 'vouch' || r.kind === 'xwing' || r.kind === 'person-key') return `i:${r.kind === 'key-event' ? r.subject : r.person}`;
   // A backup key's word for its X-Wing half (0806): in its identity's share, as what its keys say is.
   if (r.kind === 'backup-xwing') return `i:${r.subject}`;
   if (r.kind === 'signs') return `k:${r.subject}`;
@@ -228,7 +229,7 @@ export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEO
     // What counts as the identity's word first (0801): by the key it is said with, a thief's flood under a key a recovery
     // replaced ranked with the person's own vouches under it, by the key spoken of, and so pushed out what the recovery kept.
     // A key no event of the identity's kept names, last.
-    const counts = (r: MemberRecord) => (state && vouchCounts(state, r.personKey!, r.subject) ? '0' : '1');
+    const counts = (r: MemberRecord) => (state && (r.kind === 'person-key' ? personKeyPlace(state, r.personKey!) >= 0 : vouchCounts(state, r.personKey!, r.subject)) ? '0' : '1');
     // A backup key's word (0806): first where it is the backup key the log names now, else last of all.
     const backups = new Set(state?.events.map((e) => (e as { backup?: string }).backup).filter(Boolean));
     const rank = (r: MemberRecord) => (r.kind === 'backup-xwing' ? (r.box === backupNamed(state?.events ?? []) ? '00' : backups.has(r.box) ? '12' : '13') : `${counts(r)}${ranks.get(r.personKey!) ?? '2'}`);

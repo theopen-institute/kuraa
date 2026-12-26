@@ -4,7 +4,7 @@
     "identity": [
       "kuraa-identity",
       "kuraa-vouch", "kuraa-vouch-held", "kuraa-device", "kuraa-device-2",
-      "kuraa-key-name", "kuraa-xwing",
+      "kuraa-key-name", "kuraa-xwing", "kuraa-person-key",
       "kuraa-revoke-key",
       "kuraa-handover",
       "kuraa-account-gone",
@@ -25,5 +25,5 @@
   },
   "ownKey": ["kuraa-vouch", "kuraa-vouch-held", "kuraa-device", "kuraa-xwing-key", "kuraa-kept-key", "kuraa-device-was"],
   "serverAdd": { "identity": "as", "device": "device" },
-  "opens": ["kuraa-settings-key", "kuraa-server-device-vault", "kuraa-account-vault", "kuraa-meeting", "kuraa-workspace-secret"]
+  "opens": ["kuraa-settings-key", "kuraa-server-device-vault", "kuraa-account-vault", "kuraa-meeting", "kuraa-workspace-secret", "kuraa-person-key"]
 }

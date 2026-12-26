@@ -160,6 +160,13 @@ export const xwingStatementText = (key: string, person: string, xwing: string, n
   signedText('kuraa-xwing', key, person, xwing, String(n), keyProof);
 
 /**
+ * What a person's identity signs to name the person's own sealing key (1039): an X-Wing key of the person's, apart from
+ * the identity's key, to which what is sealed for them is sealed once; numbered (`n`, as a statement's, 0713: under the
+ * identity's latest key the higher counts). Nothing is sealed to a key no such statement names.
+ */
+export const personKeyText = (person: string, xwing: string, n: number) => signedText('kuraa-person-key', person, xwing, String(n));
+
+/**
  * A device's binding in a workspace (0713): what a computer's signing key signs to say this workspace's device key
  * signs with it, with the device's log in the base and its name ('' where none), numbered by the device (`n`, one more
  * than the highest of its own it holds). The higher number counts, never a clock; no proof is reused for another log

@@ -16,6 +16,7 @@
 //   (records.ts). The config above is what the records this device took say, applied.
 import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
+import type { PersonKeyStatement } from './personKey.js';
 import { hashing } from '../base/crypto.js';
 import { mkdir, rm } from 'node:fs/promises';
 import { isThereAsync, readIfThere } from '../base/files.js';
@@ -272,6 +273,7 @@ export class Identity {
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       who: (list) => this.who(list),
       sealedSecret: (outgoing) => this.secret.sealed(outgoing),
+      backupXwingOf: async (person) => (await this.sealing()).people.get(person)?.backupXwing ?? null,
     });
   }
 
@@ -825,6 +827,26 @@ export class Identity {
   /** What this workspace has of `person`'s backup key `backup` naming its X-Wing half (0806: keyRecords.ts). */
   backupXwingSaid(person: string, backup: string): Promise<BackupXwing | null> {
     return this.keyRecords.backupXwingSaid(person, backup);
+  }
+
+  /** Say, in this workspace, a person's own sealing key as their identity named it (1039: keyRecords.ts). */
+  personKeyNamed(statement: PersonKeyStatement): Promise<void> {
+    return this.keyRecords.personKeyNamed(statement);
+  }
+
+  /** A person's own sealing key as this workspace has it named (1039: keyRecords.ts). */
+  personKeySaid(person: string): Promise<PersonKeyStatement | null> {
+    return this.keyRecords.personKeySaid(person);
+  }
+
+  /** A person's own sealing key as this workspace has it sealed to one of their keys (1039: keyRecords.ts). */
+  personKeySealed(person: string, to: string, xwing: string, toXwing: string): Promise<string | null> {
+    return this.keyRecords.personKeySealed(person, to, xwing, toXwing);
+  }
+
+  /** A person's own sealing key sealed to each device of theirs here that lacks it (1039: keyRecords.ts). */
+  passPersonKey(person: string, xwing: string, seal: (to: string) => string): Promise<number> {
+    return this.keyRecords.passPersonKey(person, xwing, seal);
   }
 
   /** The latest statement this workspace has naming `xwing` for `key` (0755: keyRecords.ts). */

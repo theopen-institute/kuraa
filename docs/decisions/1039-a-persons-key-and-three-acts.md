@@ -51,8 +51,23 @@ So a device added is joined once for its person and then once more for each work
    your devices to be online once, or for your recovery key.* What is left is one device, lost, or the others off for
    good: there the recovery key is the way in (below). That is what such a device does today for each workspace; here
    it is once, for the person.
-   The key is made by the first device of the person's that runs this version. Two that make one apart: the one the
+   The key is made where the identity's key is: on the device that holds it, as it next signs (in its file, at once;
+   in the key store, in the person's next act there, 0578), since only that device names it and another making it
+   first would gain nothing. Where a server keeps the identity, by the first device of the person's that signs in or
+   acts there with this version, which offers it for the server to name. Two that make one apart: the one the
    statement names is the key; the other is dropped, nothing having been sealed to it.
+   (As built, 2026-12-26: the record first said "the first device of the person's that runs this version" for both.)
+   **Which statement counts**: one under the identity's key now, or under a key it moved from since its last
+   recovery, the later key's first, then the higher number. One under a key of before a recovery counts no more:
+   whoever took the identity may hold that key still.
+   **What the statement is**: `kuraa-person-key`, the identity, the X-Wing key and a number, signed by the identity's
+   key in any act, as a device's X-Wing key is named. Unlike that one it carries no device's word: a fault in the host
+   of the device holding the identity, in an act the person confirms, could name a key of its own choosing, and be
+   sealed what is sealed for the person from then on. That host reads every workspace open there already; what it
+   would gain is the workspaces that device holds no copy of, and going on after it is mended. For the audit of step 5.
+   **Where the secret half is**: read by the host (to seal it to the next device), as your settings' key is, and kept
+   as a device's own keys are (the key store, where there is one: `person-key/…`). Held by the signer alone, the host
+   never reading it, would need the signers to seal one held key to another: later, if the audit asks for it.
    **And to the recovery key**: the person's key is sealed to the recovery key's X-Wing key as well (the one the
    readers' lockboxes are sealed to today), and sealed again when the recovery key is made anew. Someone recovering
    with no device left opens the person's key with it, and so everything.
@@ -119,7 +134,13 @@ does not end below where it began, the building stops and the owner is told befo
 Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from the start.
 
 1. The person's key: made at the holder, in the statement, sealed to each device as it is added; a device opens it.
-   Not built.
+   *Built for a device that holds the identity* (`peers/personKey.ts`; records `person-key`, the statement, and
+   `person-key-for`, the key sealed to one device or to the backup key's half, by any device of the person's that has
+   it; a server's device sealed nothing): named as the identity next signs, said in each workspace, taken by a device
+   as the workspace has it sealed to it, sealed on as records of whose a device is are taken. Its test runs two real
+   devices, the second holding no identity. Not built yet: the case where a server keeps the identity; the key made
+   anew (decision 6, with step 2); a recovery opening it with the recovery key (with step 2, when there is something
+   to open).
 2. Sealing to people: a workspace's secret in a removal, a sealed space's keys, private files; servers and server
    devices by their own keys. The carry. Not built.
 3. What step 2 makes needless taken away: the hand between your own devices, the secret of before, the settings'
@@ -137,6 +158,11 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
   opened since: as today, until someone in it is online; whether that needs saying in the app.
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says
   otherwise.
+- **Whether the app asks once, after the update, on the device that holds your identity.** Where the key store keeps
+  the identity it signs only in an act you confirm, so your key is named at your next act there (adding or removing
+  a device, a rename), and until then nothing can be sealed to you as a person (2a). Left so, someone who never acts
+  on that device would open nothing written after a removal. Recommended: that device asks once after updating,
+  "Confirm it is you to finish updating", as an act of its own. To decide before step 2 is released.
 
 ## Later
 

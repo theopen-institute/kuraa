@@ -17,9 +17,10 @@ import { ownWrapped, person0, type Who } from './who.js';
 import type { SigningKey } from '../signer.js';
 import { readXwingStatement, type XwingStatement } from './xwingNamed.js';
 import { readBackupXwing, type BackupXwing } from './backupXwing.js';
+import { personKeyFor, type PersonKeyStatement } from './personKey.js';
 
 /** What a record of a key made here carries besides its kind and subject (Identity.decide). */
-type Said = { xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
+type Said = { of?: string; sealed?: string; xwing?: string; held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
 
 /**
  * How a key is named (nameKey, 0550 and 0713) by the identity in hand: a statement anew for a key whose latest names its
@@ -43,6 +44,8 @@ export interface KeyRecordsContext {
   who(list: MemberRecord[]): Promise<Who>;
   /** The workspace's secret anew, sealed to every device in but `outgoing` (0916: workspaceSecret.ts); null where none goes out. */
   sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null>;
+  /** A person's backup key's X-Wing half, as the backup key their log names now named it (0806); null where none. */
+  backupXwingOf(person: string): Promise<string | null>;
 }
 
 /**
@@ -182,6 +185,60 @@ export class KeyRecords {
     if (!(await this.ctx.workspace())) return;
     if ((await this.ctx.records()).some((r) => r.kind === 'backup-xwing' && r.subject === s.person && r.proof === s.proof)) return;
     await this.ctx.decide('backup-xwing', s.person, { box: s.backup, xwing: s.xwing, proof: s.proof });
+  }
+
+  /**
+   * Say, in this workspace, a person's own sealing key as their identity named it (1039): any device may, and anyone
+   * passes it on. Not where it has it, or a later statement by the same identity key.
+   */
+  async personKeyNamed(s: PersonKeyStatement): Promise<void> {
+    if (!(await this.ctx.workspace())) return;
+    const theirs = (await this.ctx.records()).filter((r) => r.kind === 'person-key' && r.subject === s.person && r.personKey === s.personKey);
+    if (theirs.some((r) => r.proof === s.proof || (r.n ?? 0) >= s.n)) return;
+    await this.ctx.decide('person-key', s.person, { person: s.person, personKey: s.personKey, proof: s.proof, xwing: s.xwing, n: s.n });
+  }
+
+  /** A person's own sealing key as this workspace has it named (1039: the statement that counts, who.ts); null where none. */
+  async personKeySaid(person: string): Promise<PersonKeyStatement | null> {
+    if (!(await this.ctx.workspace())) return null;
+    return (await this.ctx.who(await this.ctx.records())).personKeys.get(person) ?? null;
+  }
+
+  /** What this workspace has of `person`'s key `xwing` sealed to `to`'s X-Wing key `toXwing` (1039); null where none. */
+  async personKeySealed(person: string, to: string, xwing: string, toXwing: string): Promise<string | null> {
+    if (!(await this.ctx.workspace())) return null;
+    const of = personKeyFor(xwing, toXwing);
+    return (await this.ctx.records()).find((r) => r.kind === 'person-key-for' && r.person === person && r.subject === to && r.of === of)?.sealed ?? null;
+  }
+
+  /**
+   * A person's own sealing key (`xwing`, the one this workspace has named for them) sealed, by a device of theirs that
+   * has it (`seal`), to each device of theirs here that this workspace has it sealed to not yet (1039): to the X-Wing key
+   * their identity named for it, and to their backup key's X-Wing half. Never to a key their identity's statement says
+   * runs on a server (decision 3: a server's device is sealed to by its own keys). How many were sealed.
+   */
+  async passPersonKey(person: string, xwing: string, seal: (to: string) => string): Promise<number> {
+    if (!(await this.ctx.workspace())) return 0;
+    const list = await this.ctx.records();
+    const w = await this.ctx.who(list);
+    if (w.personKeys.get(person)?.xwing !== xwing) return 0;
+    const had = new Map(list.filter((r) => r.kind === 'person-key-for' && r.person === person).map((r) => [r.subject, r]));
+    const to: [string, string][] = [];
+    for (const [key, p] of w.personOf) {
+      const x = w.xwings.get(key);
+      if (p.key === person && x && !w.keyNames.get(key)?.server) to.push([key, x]);
+    }
+    const backup = await this.ctx.backupXwingOf(person);
+    if (backup) to.push([person, backup]);
+    let sealed = 0;
+    for (const [subject, toXwing] of to) {
+      const of = personKeyFor(xwing, toXwing);
+      const now = had.get(subject);
+      if (now?.of === of) continue;
+      await this.ctx.decide('person-key-for', subject, { person, of, sealed: seal(toXwing), n: Math.max(Date.now(), (now?.n ?? 0) + 1) });
+      sealed++;
+    }
+    return sealed;
   }
 
   /** What this workspace has of `person`'s backup key `backup` naming its X-Wing half (0806); null where none. */

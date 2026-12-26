@@ -11,6 +11,8 @@ import { boxKeys, xwingFile, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord, type XwingStatement } from './xwingNamed.js';
 import { backupXwingHere, keepBackupXwing, type BackupXwing } from './backupXwing.js';
 import { backupNamed } from './backupKey.js';
+import { keepPersonKeyNamed, ownPersonKeyNamed, personKeyHere, personKeyLater, personKeyNamedHere, personKeyPlace, sealPersonKey, takePersonKey, type PersonKeyStatement } from './personKey.js';
+import { resolve } from './kel.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
@@ -124,6 +126,62 @@ export class Self {
       kept = found;
     }
     return kept?.person === v.id && kept.personKey === v.personKey ? kept : null;
+  }
+
+  /**
+   * This person's own sealing key as their identity named it (1039): the statement kept beside their file, or one this
+   * workspace has that counts and is later (named on the device holding the identity: kept here, for every workspace);
+   * named now where the identity's key is in hand here and none is named under it. Null where none is, yet (named on the
+   * holder at its next act).
+   */
+  private async personKeyNamed(person: Person): Promise<PersonKeyStatement | null> {
+    const file = this.file();
+    const state = resolve(person.events, person.id);
+    let kept = await personKeyNamedHere(person.id, file);
+    const found = await this.ctx.identity.personKeySaid(person.id);
+    if (state && found && found.proof !== kept?.proof && personKeyPlace(state, found.personKey) >= 0 && (!kept || personKeyLater(state, found, kept))) {
+      await keepPersonKeyNamed(found, file);
+      kept = found;
+    }
+    if (identityInHand(person)) return ownPersonKeyNamed(person, state, kept, file);
+    return kept && personKeyPlace(state, kept.personKey) >= 0 ? kept : null;
+  }
+
+  /** The records the person's key was last passed on for (passPersonKey): nothing to do again until they change. */
+  private passedFor: unknown = null;
+
+  /**
+   * This person's own sealing key passed on in this workspace (1039): taken here, where this device has it not and the
+   * workspace has it sealed to this device's X-Wing key; then sealed to each device of theirs here that has it sealed
+   * to it not yet, and to their backup key's half. A device that has it not waits: for any other device of theirs to
+   * have been on since, the two never needing to be on together. Whether any record was made.
+   */
+  async passPersonKey(): Promise<boolean> {
+    if (this.ctx.vouched()) return false;
+    const records = await this.ctx.identity.records();
+    if (records === this.passedFor) return false;
+    const person = await this.person();
+    const file = this.file();
+    const named = person && (await this.ctx.identity.personKeySaid(person.id));
+    if (!person || !named) return false;
+    let here = await personKeyHere(file);
+    if (here?.publicKey.toString('hex') !== named.xwing) {
+      const me = (await this.signingKeyNow()).publicKey.toString('hex');
+      const xwing = await xwingKeys(file);
+      const sealed = await this.ctx.identity.personKeySealed(person.id, me, named.xwing, xwing.publicKey.toString('hex'));
+      if (!sealed || !(await takePersonKey(sealed, xwing, named.xwing, file))) {
+        this.passedFor = records;
+        return false;
+      }
+      this.ctx.log('peers: your own key, which opens what is sealed for you, taken from another device of yours (1039)');
+      here = await personKeyHere(file);
+      if (!here) return false;
+    }
+    const pair = here;
+    const sealed = await this.ctx.identity.passPersonKey(person.id, named.xwing, (to) => sealPersonKey(pair, to));
+    if (sealed) this.ctx.log(`peers: your own key sealed to ${sealed} more of your devices here (1039)`);
+    else this.passedFor = records;
+    return sealed > 0;
   }
 
   /** This computer's person's key as last read (from its file, unless given). */
@@ -275,12 +333,14 @@ export class Self {
     const xwing = person ? await this.xwingNamed(person, key).catch(unnamed) : vouched ? await this.xwingVouched(vouched, key).catch(unnamed) : null;
     // Its person's backup key's X-Wing half (0806), said where it changes.
     const backupXwing = person ? await this.backupXwing(person).catch((e: Error) => (this.ctx.log(`peers: your backup key’s X-Wing half not read: ${e.message}`), null)) : null;
+    // Their own sealing key as their identity named it (1039), said where it changes.
+    const personKey = person ? await this.personKeyNamed(person).catch((e: Error) => (this.ctx.log(`peers: your own key not named: ${e.message}`), null)) : null;
     // Its name too (0332): renamed, it is said again, so the others call it by the new one.
     // Revocations, each with what this device has seen, are passed on only once it holds the workspace (0806): from a
     // device still joining or copying it, which has seen none of it, their cutoff would void all the key ever did (0708),
     // a recovered identity's old devices' founding and the servers they let in among it. Said again once it does.
     const holds = this.ctx.holdsWorkspace();
-    const said = `${holds ? '' : 'arriving\0'}${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${backupXwing?.proof ?? ''}:${revokedStamp}`;
+    const said = `${holds ? '' : 'arriving\0'}${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${xwing?.proof ?? ''}:${backupXwing?.proof ?? ''}:${personKey?.proof ?? ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.ctx.identity.signsWith(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
@@ -321,6 +381,7 @@ export class Self {
       });
       if (xwing) await this.ctx.identity.xwingNamed(xwing);
       if (backupXwing) await this.ctx.identity.backupXwingNamed(backupXwing);
+      if (personKey) await this.ctx.identity.personKeyNamed(personKey);
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const had = holds ? await this.ctx.tipsApart() : [];
       // Revocations kept before identities had logs were signed by the identity's first key.

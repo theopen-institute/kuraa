@@ -159,7 +159,10 @@ describe('a join by a link cut short (1040)', () => {
     await b.close();
     running.splice(running.indexOf(b), 1);
     const again = await hub(bo, root, signing, { lookMs: 4000 * SLOW, againMs: 1000 });
-    const kept = (await (await call(again, '/hub/api/workspaces')).json()) as Said;
+    // The hub reads what was kept once it has opened, not before it answers.
+    const saidAgain = async () => (await (await call(again, '/hub/api/workspaces')).json()) as Said;
+    await until(async () => !!(await saidAgain()).gaveUp?.length, 30_000, 'the join given up said again after a start');
+    const kept = await saidAgain();
     expect(kept.gaveUp).toEqual(now.gaveUp);
     expect(kept.joining).toBeUndefined();
   }, 120_000);

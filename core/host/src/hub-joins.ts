@@ -386,6 +386,11 @@ export class HubJoins {
             this.joiningWorkspaces.add(workspace);
             return { inPlace: here, workspace };
           }
+          // A copy of it here that is out: it listens a while still, in case the others read otherwise (1039, 3), under
+          // the device's key and on the connections this join needs. Joined again by a link, the others have answered:
+          // it is closed first, as it was at its removal before it listened, or the two would ask for one workspace on
+          // one connection and neither be linked.
+          if (here && peers && out) await peers.node.close().catch((e: Error) => this.p.log(`[${here.id}] its copy out of the workspace not closed before joining again: ${e.message}`));
         }
         // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
         // joined again: as the same device (deviceKeyFor) where that one is not out, as a join cut short; as a new one

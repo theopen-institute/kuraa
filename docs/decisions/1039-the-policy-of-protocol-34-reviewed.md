@@ -241,6 +241,10 @@ Steps 2, 3 and 4 built; 1 and 5 not.
    as before. At each start too, so a device already out by such a removal is mended by starting it while one of the
    others is on. (`peers-out-listens.test.ts`: without it the member's device stays out.) Not mended: a device whose
    others are all off for those ten minutes, until it is started again.
+   *Mended on 0.38.0's candidate:* a copy listening so was still open when its person joined the workspace again by
+   a link, and the two asked for one workspace on one connection, so neither was linked ("No device was online to
+   let you in"); the copy out is now closed as the join begins (`hub-joins.ts`). And a link that could not be made
+   left a timer that read it, an error nothing caught, half a minute later (`node.ts`, linkUp).
 3. Finding 2: the narrower rule in the tail. *Built*, and merged at the owner's word (26 December 2026).
 4. *What the gate loses* 1 to 4, each from a failing test. All four *built*.
 5. The smaller ones, as the owner chooses.

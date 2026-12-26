@@ -3,10 +3,10 @@
 // taking the place of one out of it (0730); a workspace copied from a device of it (0170, 0376) or from a git repository
 // (0788); each listed as opening while it is under way, said how it is going (joinStatus), and stopped and waited for
 // as the hub closes (0613 M7).
-import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, rm } from 'node:fs/promises';
+import { isAbsolute, join, resolve } from 'node:path';
 import { HttpError } from './base/errors.js';
-import { writeAtomic } from './base/files.js';
+import { readIfThere, writeAtomic } from './base/files.js';
 import { type ClaimShown, decodeLink, deviceFor, isPairCode, type OpaqueRunner, type PastVersionsSetting, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom } from './peers/index.js';
 import { redeemed } from './pairing-routes.js';
 import { joinWorkspace, copyFromDevice, type KeptHost } from './host-start.js';
@@ -27,16 +27,24 @@ import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, HubWorkspace,
 export const JOINING_MARK = '.joining-';
 
 /**
- * A server's join under way, marked beside its folder until it is listed or its folder taken away (0832): a server's
- * start removes a folder its list does not name only where this mark says it is a join cut short. Written before the
- * folder is made; where the mark could not be written, the join does not go on.
+ * A join under way, marked beside its folder until it is listed or its folder taken away (0832; every hub's since
+ * 1037): a start removes a folder its list does not name only where this mark says it is a join cut short. Written
+ * before the folder is made; where the mark could not be written, the join does not go on. With the link it is by, on
+ * a device of a person's, read by it alone: a join cut short is tried again as the device starts (HubJoins.resumeLeft).
+ * A copy of one of your workspaces cut short (no link) has what it left taken away, and is offered to copy as before.
  */
-async function markJoining(isServer: boolean, root: string, id: string): Promise<() => Promise<void>> {
-  if (!isServer) return async () => undefined;
+async function markJoining(isServer: boolean, root: string, id: string, invitation?: string): Promise<() => Promise<void>> {
   const mark = join(root, `${JOINING_MARK}${id}`);
   await mkdir(root, { recursive: true });
-  await writeAtomic(mark, `${new Date().toISOString()}\n`);
+  await writeAtomic(mark, isServer ? `${new Date().toISOString()}\n` : `${JSON.stringify({ at: new Date().toISOString(), ...(invitation ? { invitation } : {}) })}\n`, { mode: 0o600 });
   return () => rm(mark, { force: true }).then(() => undefined, () => undefined);
+}
+
+/** What a join cut short left: its folder, and its git folder where that is kept beside it (0700), as the folder's `.git` says. */
+async function removeHalfJoined(dir: string): Promise<void> {
+  const at = /^gitdir:\s*(.+)$/m.exec((await readIfThere(join(dir, '.git')).catch(() => null)) ?? '')?.[1]?.trim();
+  if (at) await rm(isAbsolute(at) ? at : resolve(dir, at), { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+  await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
 }
 
 /**
@@ -154,6 +162,37 @@ export class HubJoins {
    */
   join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
     return this.keptUnderWay(this.joinNow(invitation, progress, goOn, replaces));
+  }
+
+  /**
+   * Joins cut short as this device last stopped (1037: the app closed or the phone put away while a workspace was being
+   * let in or copied), gone on with as it starts: what each left taken away (its folder was the join's own, made empty,
+   * and never listed), and the workspace joined again by the link kept in its mark. The device that let it in lets it
+   * in again by that link, though it is for one person and used: it was used by this very person (Identity.usedBy).
+   * Not on a server, whose start takes them away itself, to be joined again by its owner (hub-server.ts, recover).
+   */
+  async resumeLeft(): Promise<void> {
+    if (this.p.profile.isServer) return;
+    const root = this.p.root();
+    // eslint-disable-next-line kuraa/read-not-absent -- no folder yet: no join was begun in it
+    const marks = (await readdir(root).catch(() => [] as string[])).filter((n) => n.startsWith(JOINING_MARK));
+    for (const name of marks) {
+      const id = name.slice(JOINING_MARK.length);
+      const mark = join(root, name);
+      if (!/^[a-z0-9-]+$/.test(id)) continue;
+      let invitation: unknown;
+      try {
+        invitation = (JSON.parse((await readIfThere(mark)) ?? 'null') as { invitation?: unknown } | null)?.invitation;
+      } catch {
+        // Not read: taken away, not tried again.
+      }
+      // Listed after all (stopped between the list's saving and the mark's going): nothing to do but the mark.
+      if (!this.p.table.get(id)) await removeHalfJoined(join(root, id));
+      await rm(mark, { force: true }).catch(() => undefined);
+      if (this.p.table.get(id) || typeof invitation !== 'string') continue;
+      this.p.log(`[${id}] a join cut short as Kuraa last stopped: what it left taken away, and joined again`);
+      void this.join(invitation).catch((e: Error) => this.p.log(`[${id}] joining again: ${e.message}`));
+    }
   }
 
   private async joinNow(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
@@ -276,7 +315,7 @@ export class HubJoins {
       const { id, dir, workspace, old, by } = prep;
       let unmark = async (): Promise<void> => undefined;
       try {
-        unmark = await markJoining(this.p.profile.isServer, this.p.root(), id);
+        unmark = await markJoining(this.p.profile.isServer, this.p.root(), id, invitation);
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.

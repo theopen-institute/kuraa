@@ -16,7 +16,7 @@ import { repositoryAt } from '../src/repositoryAt.js';
 import { failedJoins } from '../src/peers/joinReport.js';
 import { LET_IN_AGAIN } from '../src/peers/inviting.js';
 import { LinkLife } from '../src/peers/linkState.js';
-import { NOTES, SLOW, api, dirs, file, git, hosts, inviteFrom, joinWorkspace, personFor, repo, start, testnet, until } from './peers-setup.js';
+import { NOTES, SLOW, api, dirs, file, git, hosts, inviteFrom, joinWorkspace, people, personFor, repo, signingKeyFor, signingKeys, start, testnet, until } from './peers-setup.js';
 
 /** A device's link as its messages are handed to a node here, on no connection: what the node says to it kept in `said`. */
 class StandIn extends LinkLife {
@@ -122,6 +122,35 @@ describe('invite links', () => {
     // announced a while: 0677).
     await until(async () => (await b.host.peers!.node.identity.revokedLinks()).includes(decodeLink(link).id), 15_000, 'Bo’s device learns it was used');
     await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was used, or revoked');
+  });
+
+  // The audit of 25 December: a join stopped midway (the app closed, the phone put away) left its folder half made and
+  // the link used, so the same person, asking again, was told "the link was used, or revoked", for good.
+  it('for one person: let the one it was used by in again, into a new folder, and still no one else (1037)', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const link = await inviteFrom(a);
+    const dirB = await joinBy(link, 'bee');
+    await until(async () => (await a.host.peers!.links()).map((l) => l.state).join() === 'used', 15_000, 'the link used');
+    // Bo's join stopped there: its folder never opened again. The same person, the same key, a new folder.
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-bee-again-'));
+    dirs.push(parent);
+    const again = join(parent, 'notes');
+    people.set(again, await personFor(dirB));
+    signingKeys.set(again, signingKeyFor(dirB));
+    await joinWorkspace({ dir: again, invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    const b = await start(again);
+    await until(async () => (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'Bo’s new folder paired');
+    expect((await a.host.peers!.people()).people.filter((p) => p.name === 'Bo')).toHaveLength(1);
+    // Anyone else by it: as before.
+    await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was used, or revoked');
+    // Revoked on purpose, not the one it was used by either.
+    await a.host.peers!.revokeLink(decodeLink(link).id);
+    const third = join(mkdtempSync(join(tmpdir(), 'kuraa-peer-bee-third-')), 'notes');
+    dirs.push(third);
+    people.set(third, await personFor(dirB));
+    signingKeys.set(third, signingKeyFor(dirB));
+    await expect(joinWorkspace({ dir: third, invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 })).rejects.toThrow('the link was');
   });
 
   // The audit of 2026-12: a device joining whose connection was replaced while it was let in had its link for one person

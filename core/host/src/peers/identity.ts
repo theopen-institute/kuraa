@@ -1935,6 +1935,11 @@ export class Identity {
     return this.inviting.letInBy(link, signer);
   }
 
+  /** Whether a link for one person, used, was used by the holder of `signer`, who may be let in by it again (inviting.ts, usedBy). */
+  usedBy(link: string, signer: string): Promise<boolean> {
+    return this.inviting.usedBy(link, signer);
+  }
+
   /** A link for one person has let them in: on record, so no device lets anyone else in by it. */
   useLink(id: string): Promise<void> {
     return this.inviting.useLink(id);

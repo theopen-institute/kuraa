@@ -5,7 +5,7 @@ changes: [0433, 0454, 0677, 0916, 1018, 1025, 1029, 1035]
 ---
 # 1037 · Joining, leaving and coming back on one set of rules
 
-**Status: in progress.** Steps 1 and 2 built in part, step 3a built. Asked for by the owner (2026-12-25) after an audit of every way a device, a
+**Status: in progress.** Step 1 built in part, step 2 but for recovery, step 3a. Asked for by the owner (2026-12-25) after an audit of every way a device, a
 person or a server joins, leaves, is lost and comes back: "I want the structural defects found and removed, not another
 round of patches."
 
@@ -48,7 +48,12 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
    writes; where your settings are is noted beside them (`you.handed.json`) and taken at that start, into the store
    here where there is one, else awaited with none founded; a restart of syncing that fails no longer loses it. A
    device stopped after any of its first writes is in within seconds of starting again. The device that answered is
-   still told "did not finish" then. Still to do: the link, and recovery.
+   still told "did not finish" then. And a join by a link (*built*): each is marked beside its folder with its link,
+   on every hub as on a server (0832); cut short, what it left is taken away as the device starts and the workspace
+   joined again by that link. A link for one person, used, lets the one it was used by in again (their key was said
+   let in by it, no one revoked it on purpose, the key is not cut, and where the join counted the person is in still),
+   and no one else. Until step 3b such a join leaves the first folder's device listed beside the second. Still to
+   do: recovery, and the answering device told by what is saved.
 3. **One link between two devices** (the owner, 2026-12-25: "parts 1 and 2 now, part 3 later"), in stages:
    - **a. Every device under its own key on the network**, as a server always was (0677), whatever the workspace's
      secret is: the keys of the week, the swarm made again at each new secret, and dialling under the secret before

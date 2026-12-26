@@ -115,7 +115,8 @@ export class Admission {
       const checked = await this.checkByLink(link, h);
       if ('why' in checked) return checked;
       if ((await this.ctx.identity.removed()).includes(link.key)) return { why: REMOVED };
-      if (!(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
+      // Let in by it before (1037: its join stopped midway): nothing said or used up again.
+      if (!checked.again && !(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
       const name = await this.admit(link.key, h.name ?? 'device');
       if (!name) return { why: REMOVED };
       return { l: checked.l, name };
@@ -141,6 +142,8 @@ export class Admission {
       if (h.signer !== undefined && (await this.ctx.identity.letInBy(l.id, h.signer))) return { l, before: true };
       const checked = await this.checkByLink(link, h);
       if ('why' in checked) return checked;
+      // Used by this very key before (1037): as one let in by it before.
+      if (checked.again) return { l: checked.l, before: true };
       if (!(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
       return { l: checked.l, before: false };
     });
@@ -168,8 +171,18 @@ export class Admission {
   }
 
   /** The link a device shows checked (byLink), and that the device holds it: why not, or the link. */
-  private async checkByLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink }> {
-    const why = await this.refuseLink(h.link!);
+  private async checkByLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; again?: true }> {
+    let why = await this.refuseLink(h.link!);
+    // A link for one person, used by this very key (1037, Identity.usedBy): its holder is let in by it again, shown
+    // below to hold the link and the key as at the first time.
+    let again = false;
+    if (why && h.signer !== undefined) {
+      const used = await this.usedAgain(h.link!, h.signer);
+      if (used) {
+        why = await this.refuseLink(h.link!, true);
+        again = !why;
+      }
+    }
     if (why) return { why: `not paired with this device, and ${why}` };
     const l = decodeLink(h.link!);
     const exposed = this.ctx.can(this.ctx.myKey(), 'exposed');
@@ -192,11 +205,21 @@ export class Admission {
     // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
     // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).
     if (link.closed) return { why: 'its connection closed' };
-    return { l };
+    return { l, ...(again ? { again: true as const } : {}) };
+  }
+
+  /** Whether the link shown is one for one person that `signer` was let in by (Identity.usedBy). */
+  private async usedAgain(code: string, signer: string): Promise<boolean> {
+    try {
+      const l = decodeLink(code);
+      return !!l.once && (await this.ctx.identity.usedBy(l.id, signer));
+    } catch {
+      return false;
+    }
   }
 
   /** Why an invite link does not let a device in here, or null if it does. */
-  async refuseLink(code: string): Promise<string | null> {
+  async refuseLink(code: string, usedCounts = false): Promise<string | null> {
     let l;
     try {
       l = decodeLink(code);
@@ -205,6 +228,8 @@ export class Admission {
     }
     // Any member's links (0038), if an admin's grant lets its holder in (0066).
     const members = [this.ctx.myKey(), ...(await this.ctx.identity.members()).map((m) => m.key)];
-    return checkLink(l, { workspace: this.ctx.workspace(), members, revoked: await this.ctx.identity.revokedLinks() }) ?? this.ctx.identity.refuseGrant(l);
+    // `usedCounts`: for the one it was used by (usedAgain), its use is no reason to refuse; a revocation on purpose is (usedBy).
+    const revoked = (await this.ctx.identity.revokedLinks()).filter((id) => !(usedCounts && id === l.id));
+    return checkLink(l, { workspace: this.ctx.workspace(), members, revoked }) ?? this.ctx.identity.refuseGrant(l);
   }
 }

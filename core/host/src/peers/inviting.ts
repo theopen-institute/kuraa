@@ -321,6 +321,26 @@ export class Inviting {
     return !records.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && counted.has(r.subject));
   }
 
+  /**
+   * Whether a link for one person, used, was used by the holder of `signer`, who may be let in by it again (1037): a
+   * join stopped midway (the app closed, the phone put away) left its folder half made and the link used, for good.
+   * A device said in the policy that it let that key in by it (admit, in a record that counts); no one revoked the
+   * link on purpose; the key was not cut or dropped; and where its join has counted, its person is in still. It lets
+   * no one else in: who holds the link and that key is shown as at the first time (admission.ts, checkByLink).
+   */
+  async usedBy(link: string, signer: string): Promise<boolean> {
+    const records = await this.ctx.records();
+    const policy = await this.ctx.policy();
+    const policies = records.filter((r) => r.kind === 'policy');
+    if (!policies.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer && policy.counted.has(r.subject))) return false;
+    if (records.some((r) => r.kind === 'revoke-link' && r.subject === link && r.name !== 'used')) return false;
+    if (policy.out.keys.has(signer) || (await this.ctx.cutKeys()).has(signer)) return false;
+    const joined = policies.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && policy.counted.has(r.subject));
+    if (!joined) return true;
+    const person = (await this.ctx.who(records)).personOf.get(signer);
+    return !!person && !!policy.role(person.key);
+  }
+
   /** A link for one person has let them in: on record, so no device lets anyone else in by it. */
   async useLink(id: string): Promise<void> {
     await this.ctx.decide('revoke-link', id, { name: 'used' });

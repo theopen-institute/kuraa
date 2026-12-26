@@ -755,6 +755,8 @@ export class Hub implements HubServed, HubParts {
     this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
     const serving = startLine('the hub serving');
     if (serving) this.log(serving);
+    // Joins cut short as it last stopped (1037), gone on with once what it holds has opened.
+    if (!this.newerData) void this.opened().then(() => this.joining.resumeLeft()).catch((e: Error) => this.log(`joins cut short: ${e.message}`));
     // What it put away itself (0545), deleted once kept thirty days.
     void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
     return this.address;

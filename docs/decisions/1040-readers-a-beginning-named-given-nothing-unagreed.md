@@ -75,5 +75,7 @@ No change of protocol: the records are as they were, and every device judges the
   owner's device and handed to a reader's device that was away; no key sealed, no access, no ref shown, no tip said,
   until its person's **Yes**), and with the two devices connected under the beginning: the owner's is sent no ref,
   no key and no file until then, and all three after. That run showed a device noting its own person, named by the
-  beginning, and so never taking the space: a device notes no one of its own. Not run: a reader's lockbox ending it
-  between hosts (on the keyring alone).
+  beginning, and so never taking the space: a device notes no one of its own. And a reader's lockbox ending it,
+  between three hosts: the owner added and agreed to by one reader, whose device sealed the key for them, while the
+  other reader's device was away; the log then truly begun again; that device, back, held back from the owner under
+  the beginning until the first reader's device opened and it took the lockbox, with no **Yes** said on it.

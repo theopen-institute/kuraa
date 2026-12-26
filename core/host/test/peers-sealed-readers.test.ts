@@ -3,8 +3,9 @@
 // is made by hand, as whoever held the writer's device with a changed app would, and handed to a device that was away.
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { api, git, pair, start, until } from './peers-setup.js';
+import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { SLOW, api, dirs, git, inviteFrom, joinWorkspace, pair, start, testnet, until } from './peers-setup.js';
 import type { RunningHost } from './kuraa-host.js';
 import { lockboxFor } from '../src/peers/spaceKeys.js';
 import { SPACES } from '../src/base/spaceRefs.js';
@@ -98,5 +99,67 @@ describe('a reader a beginning named, on a real host (1040)', () => {
     await until(async () => { const o = await onAdas(); return o.ref && o.sealed && o.file; }, 90_000, 'the space on Ada’s device once Bo agreed').catch(() => undefined);
     expect({ ...(await onAdas()), withheldOnAdas: [...(await adas.identity.withheldReaders()).keys()] }).toEqual({ ref: true, sealed: true, file: true, withheldOnAdas: [] });
     await until(() => readFileSync(join(dirA, 'plan.md'), 'utf8').includes('Dee brings candles'), 60_000, 'Bo’s latest change in Ada’s folder');
+  }, 400_000);
+
+  it('is given the space once a reader the device knew has sealed them its key: a true beginning, made while it was away', async () => {
+    const sealedOnly = { net: { spacesSealedOnly: true, unsealed: true } };
+    const { a, b, dirB } = await pair(sealedOnly, sealedOnly);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    const adasDevice = (await a.host.peers!.status()).device.key;
+    const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
+    dirs.push(parent);
+    const dirC = join(parent, 'notes');
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    const c = await start(dirC);
+    const cy = (await c.host.peers!.node.me())!.id;
+    await until(async () => (await policyOf(b)).role(cy) === 'member', 30_000, 'Cy in, on Bo’s device');
+    // Bo's plan, read by him and Cy, in a workspace its owner seals; written under the space's key.
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nFriday.\n' }) })).status).toBe(201);
+    expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo, cy] }) })).status).toBe(200);
+    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/spaces/'))![1]!;
+    await until(async () => (await policyOf(a)).spaces.has(space) && (await policyOf(c)).spaces.has(space), 30_000, 'Bo’s space known on the others');
+    await a.host.peers!.seal();
+    await until(async () => (await policyOf(b)).sealed && (await policyOf(c)).sealed, 30_000, 'the workspace sealed on the others');
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nFriday. Cy brings cake.\n');
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
+    const lockboxes = async (h: RunningHost) => (await h.host.peers!.node.spaceKeys.records(space)).flatMap((r) => (r.kind === 'lockbox' ? [r.for] : []));
+    await until(async () => (await lockboxes(c)).length > 0, 45_000, 'the space’s key on Cy’s device');
+    await until(async () => (await c.host.peers!.node.identity.pin()) === (await a.host.peers!.node.identity.pin()), 30_000, 'all under one genesis');
+
+    // Cy's device away. Ada adds herself, Bo agrees, and his device seals her the space's key; then Ada's device
+    // begins the log again, truly, and Bo's goes on under it.
+    await c.close();
+    await a.host.peers!.node.identity.makeSpace(space, [ada, bo, cy], await a.host.peers!.node.signingKeyNow());
+    await a.host.peers!.node.membersChanged();
+    await until(async () => (await policyOf(b)).proposed(space).has(ada), 30_000, 'Ada proposed, on Bo’s device');
+    expect((await api(b, '/api/audience/agree', { method: 'POST', body: JSON.stringify({ path: 'plan.md' }) })).status).toBe(200);
+    const adasBoxes = async (h: RunningHost) => new Set(((await h.host.peers!.node.identity.sealing()).people.get(ada)?.seals ?? []).map((k) => lockboxFor(k)));
+    await until(async () => { const boxes = await adasBoxes(b); return (await lockboxes(b)).some((f) => boxes.has(f)); }, 30_000, 'the space’s key sealed for Ada by Bo’s device');
+    await until(async () => { const s = await a.host.peers!.node.settling(); return s.settled === s.of && (await policyOf(a)).audienceReaders(space).has(ada); }, 30_000, 'all placed on Ada’s device');
+    const genesis = await a.host.peers!.node.beginAgain();
+    await until(async () => (await b.host.peers!.node.identity.pin()) === genesis, 30_000, 'Bo’s device under the beginning');
+    const record = (await b.host.peers!.node.identity.records()).filter((r) => r.subject === genesis);
+    expect(record).toHaveLength(1);
+    await a.close();
+    await b.close();
+
+    // Cy's device, back and behind, alone: handed the beginning, it goes on under it, and holds back from Ada.
+    const c2 = await start(dirC);
+    const node = c2.host.peers!.node;
+    await node.identity.takeRecords(JSON.parse(JSON.stringify(record)));
+    expect(await node.identity.pin()).toBe(genesis);
+    await node.membersChanged();
+    expect([...((await node.identity.withheldReaders()).get(space) ?? [])]).toEqual([ada]);
+    const access = (node as unknown as { membership: { access: { spaceAccess(d: string, s: string): string } } }).membership.access;
+    expect(access.spaceAccess(adasDevice, space)).toBe('no');
+    // Bo's device opens: Cy's takes from it the lockbox Bo's made for Ada, a reader it knew, and holds back no longer.
+    // Nobody has said yes on Cy's device.
+    const b2 = await start(dirB);
+    await until(async () => (await node.identity.withheldReaders()).size === 0, 90_000 * SLOW, 'Cy’s device holding back from Ada no longer');
+    await node.membersChanged();
+    expect(access.spaceAccess(adasDevice, space)).toBe('read');
+    void b2;
   }, 400_000);
 });

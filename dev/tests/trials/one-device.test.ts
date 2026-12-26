@@ -1,4 +1,4 @@
-// One device is one device (1037): reconnected by its words, twice, it is one row on each side; under one key in every
+// One device is one device (1037): signed in again by its words, twice, it is one row on each side; under one key in every
 // workspace it shares with another device, it goes on in one when taken out of another; and removed as lost while it
 // was off, it is told so, gets nothing written since, and is brought back by its words.
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ const RUNTIMES: Runtime[] = ['node', 'bare'];
 beforeAll(() => phonePacked(), 400_000);
 
 describe.concurrent('one device, one device (1037)', () => {
-  it.each(RUNTIMES)('reconnected by its words twice (%s): one row on each side, and its work goes both ways', (runtime) =>
+  it.each(RUNTIMES)('signed in again by its words twice (%s): one row on each side, and its work goes both ways', (runtime) =>
     trial('again', async (w) => {
       const a = await w.device('laptop').start();
       const ws = await firstDevice(a);
@@ -17,12 +17,12 @@ describe.concurrent('one device, one device (1037)', () => {
       const wb = await bring(a, b);
       await sleep(5000);
       for (const n of [1, 2]) {
-        expect((await addByWords(a, b)).status, `the laptop's page told, at Reconnect ${n}`).toBeLessThan(300);
+        expect((await addByWords(a, b)).status, `the laptop's page told, at sign-in ${n}`).toBeLessThan(300);
         await sleep(15_000);
-        expect((await a.listed()).sort(), `the laptop's You after Reconnect ${n}`).toEqual(['laptop', 'phone']);
-        expect((await b.listed()).sort(), `the phone's You after Reconnect ${n}`).toEqual(['laptop', 'phone']);
-        expect(((await a.peers(ws.id)).devices ?? []).filter((d) => !d.server).map((d) => d.name), `the laptop's workspace after Reconnect ${n}`).toHaveLength(1);
-        expect(((await b.peers(wb)).devices ?? []).filter((d) => !d.server), `the phone's workspace after Reconnect ${n}`).toHaveLength(1);
+        expect((await a.listed()).sort(), `the laptop's You after sign-in ${n}`).toEqual(['laptop', 'phone']);
+        expect((await b.listed()).sort(), `the phone's You after sign-in ${n}`).toEqual(['laptop', 'phone']);
+        expect(((await a.peers(ws.id)).devices ?? []).filter((d) => !d.server).map((d) => d.name), `the laptop's workspace after sign-in ${n}`).toHaveLength(1);
+        expect(((await b.peers(wb)).devices ?? []).filter((d) => !d.server), `the phone's workspace after sign-in ${n}`).toHaveLength(1);
       }
       await a.write(ws.id, 'from-laptop.md');
       await b.write(wb, 'from-phone.md');

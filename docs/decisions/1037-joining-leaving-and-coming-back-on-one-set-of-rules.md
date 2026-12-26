@@ -158,7 +158,32 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      Held at first for the release after the one in which the new ways had run on the owner's devices: these are
      the ways out when a device does not come back by itself, and the ways that replace them (3a to 3c, the carry)
      had run on real host processes only. *Decided by the owner (2026-12-26): deleted in this release*, the one
-     the trial on devices is made on, so that the trial tries what goes out. With them, at 0.40, goes what only carries devices across this change
+     the trial on devices is made on, so that the trial tries what goes out. **Built**, as far as each can go:
+     - *Reconnect…* and *"your settings have lost a device"* are gone whole: the notice, its button, what worked out
+       which devices were apart (`unmet`), and the page's words for them. The words themselves stay, for a device
+       with no identity (**Sign in here**) and one removed (**Sign in again**); where else each workspace is (1025)
+       stays.
+     - *The secret before* (`kuraa.secretbefore`) is gone whole: nothing reads it, and a line an older version left
+       is taken out as the next secret is kept.
+     - *A workspace's secret taken from your list*: the taking is gone (`handedOn`, a secret or records handed to a
+       copy that exists), in a workspace and in your settings alike: a device signed in again takes nothing of what
+       it is handed where it holds the store already. A secret made anew comes sealed to the person's key (1039) or
+       the device's own, over the connection the two devices keep (3a). Two guards of 1029 and 1030 stay, reading
+       only: a device whose secret is neither the one listed nor the last removal's does not write its own over the
+       one listed (without it two devices wrote the entry by turns, 85 times a minute each), and a workspace
+       claimed on another device is listed as one you are out of.
+     - *The settings' second copy of each workspace's secret* stays, and is not a second copy: it is the only one a
+       new device has. A device that copies a workspace from your list takes its id and secret from the entry, shows
+       that secret to be answered at all, and finds the others by it; the first secret of a workspace is sealed
+       nowhere. So the entry keeps it, sealed to your devices as before.
+     - What is given up, known: a device no key of which a secret was sealed to, whose person has named no key,
+       waits for the device keeping the identity (the sync light says so, 1039) where before it was handed the
+       secret at sign-in; a device removed and signed in again whose X-Wing key no identity has named keeps the
+       secret of before in your settings (once it is back the revocation carries none that counts, 1029), where
+       before its settings were copied anew: the two sync all the same, as devices (3a); a device signed in and not removed has no button that shows its words (the route answers
+       still); should your settings and workspaces drift apart for a cause not yet met, nothing says so; and the
+       words kept on screen until answered (1035) have no browser test left, as the one there was ran on the notice.
+     With them, at 0.40, goes what only carries devices across this change
      (the `TRANSITION(1037…)` marks: answering under the keys of before, `was` in a hello, `device-before.json`
      once its record is said, the name of before 1037 answered).
 4. **One group of devices for each person.** Your identity's statements say which devices are yours, once; a workspace

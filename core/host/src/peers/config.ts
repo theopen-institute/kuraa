@@ -169,11 +169,6 @@ export class WorkspaceConfig {
     return this.get('kuraa.originsecret');
   }
 
-  /** The workspace's secret before the one it has now (0916: kept as a removal's secret is taken), if any. */
-  async secretBefore(): Promise<string | null> {
-    return this.get('kuraa.secretbefore');
-  }
-
   /** A secret of this copy's own, drawn now (0916: a workspace begun again here): in the config alone. */
   async secretAnew(): Promise<void> {
     await this.closeConfig();

@@ -923,14 +923,10 @@ export class YouKeeper {
   private async joinNow(src: YouSource): Promise<void> {
     await this.opening;
     if (this.closed) return;
-    // Already this store: what the other device knows of it taken, its secret with it (1025: this one removed and signed
-    // in again, the secret made anew meanwhile). Where the two would not find each other even so, copied anew below,
-    // and what was here filled in.
+    // Already this store: nothing taken from what was handed (1037, 3d). Its records and a secret made anew come as
+    // any device's do, over the one connection the two devices keep (1037) and sealed to your own key (1039).
     const here = this.running?.host.peers?.node;
-    if (here && (await here.identity.workspace())?.id === src.workspace.id) {
-      if (await here.handedOn(src.workspace)) return rm(this.handedFile, { force: true });
-      this.o.log(`your settings: the copy here cannot meet the one on ${src.from.name}: taken from there anew`);
-    }
+    if (here && (await here.identity.workspace())?.id === src.workspace.id) return rm(this.handedFile, { force: true });
     if (this.o.readOnly) {
       this.o.log('your settings: only read here (pnpm dev), so not taken from your other computer: the Kuraa app takes them');
       return;

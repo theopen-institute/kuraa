@@ -5,7 +5,7 @@ Each rule is numbered so that a broken test or a past failure can name the rule 
 
 ## A way in ends, one way or the other
 
-- **R1. In or not in.** A device that is added, reconnected, recovered or signed in ends up either fully in
+- **R1. In or not in.** A device that is added, recovered or signed in ends up either fully in
   (it has the person's identity, the settings, and every workspace the person has, each one syncing) or
   clearly not in (it holds nothing that makes it look in, and the other devices do not list it). There is no
   lasting state between the two.
@@ -14,9 +14,9 @@ Each rule is numbered so that a broken test or a past failure can name the rule 
 - **R3. It finishes by itself.** A path that was begun and accepted finishes later without the person doing
   it again: when the app starts again, when the network returns, when the other device comes back. The
   person never has to know that there were steps.
-- **R4. Doing it twice is the same as doing it once.** Repeating any path (the words typed again, Reconnect
+- **R4. Doing it twice is the same as doing it once.** Repeating any path (the words typed again, the button
   pressed twice, the link opened twice, sign-in repeated) changes nothing the first time did not.
-- **R5. One device is one device.** Reconnecting, recovering, updating or reinstalling-with-data never makes
+- **R5. One device is one device.** Signing in again, recovering, updating or reinstalling-with-data never makes
   a second device of the same one, and never leaves the old one listed beside the new.
 - **R6. Both sides agree.** When a path has ended, the device that came in and the devices that were there
   say the same thing about it: the same devices, people, servers and workspaces. Where they do not yet,

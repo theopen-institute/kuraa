@@ -121,7 +121,7 @@ describe.concurrent('a device on the phone’s runtime, killed a moment after th
       expect((await a.listed()).filter((n) => n === 'phone')).toHaveLength(1);
     }), 600_000);
 
-  it.each([0, 250, 1200])('reconnected by its words two removals behind, %i ms after: syncs again, and its settings meet the other', (ms) =>
+  it.each([0, 250, 1200])('signed in again by its words two removals behind, %i ms after: syncs again, and its settings meet the other', (ms) =>
     trial(`again${ms}`, async (w) => {
       const a = await w.device('laptop').start();
       const ws = await firstDevice(a);

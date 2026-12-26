@@ -203,8 +203,7 @@ export class WorkspaceSecret {
 
   /**
    * The workspace's secret as the records say (0916: the last counted removal's), opened with this device's X-Wing key
-   * and put into the config; the one before kept as `kuraa.secretbefore`, for the keys of the week the others may still
-   * be under (nodeTransport.ts). Nothing where no removal carries one, or the config holds it already. One sealed to no
+   * and put into the config. Nothing where no removal carries one, or the config holds it already. One sealed to no
    * key of this device's (named after the removal reached its maker) is said once: it opens once the person's own key is here, or a device in seals it to a key named since (pass).
    * Worked out again whenever the policy, a key's revocation or the order came (apply).
    */
@@ -245,21 +244,9 @@ export class WorkspaceSecret {
 
   private async keep(ws: WorkspaceIdentity, secret: string): Promise<void> {
     await this.ctx.settings.closeConfig();
-    await this.ctx.settings.write((g) => g.setSetting('kuraa.secretbefore', ws.secret));
     await this.ctx.settings.write((g) => g.setSetting('kuraa.secret', secret));
-  }
-
-  /**
-   * A secret another device of this person's handed this one with what it knows of the workspace (1025: node.ts,
-   * handedOn): taken where it is the counted removal's (its hash), and not held already. Whether it was taken.
-   */
-  async handed(secret: string): Promise<boolean> {
-    const ws = await this.ctx.workspace();
-    if (!ws || ws.secret === secret) return false;
-    const current = await this.current(await this.ctx.records(), ws.id, await this.ctx.pin());
-    if (!current || current.sealed.hash !== secretHashOf(secret)) return false;
-    await this.keep(ws, secret);
-    return true;
+    // The one before was kept until 1037 (0916), read by nothing now: a line left by an older version goes.
+    await this.ctx.settings.write((g) => g.unsetSetting('kuraa.secretbefore'));
   }
 
   /** Whether the secret held here is the last counted removal's, as the records say; false where none carries one. */

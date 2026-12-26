@@ -46,7 +46,6 @@ import SignInOnServer from './SignInOnServer.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignedByDevice from './SignedByDevice.vue';
 import type { YouPlace } from './settingsWindow.js';
-import { useYoursNow } from './yoursNow.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -533,28 +532,18 @@ async function addDevice() {
 /** This device's words shown (0454), for the device holding your identity to type: signing in here, or again. */
 const words = ref(false);
 /**
- * Where they are shown from (1035), kept there until they are taken or put away: what each place shows for (removed, your
- * settings apart, no identity here) ends as the other device's answer comes, while the words are still what it answers.
+ * Where they are shown from (1035), kept there until they are taken or put away: what each place shows for (removed,
+ * no identity here) ends as the other device's answer comes, while the words are still what it answers.
  */
-const wordsFrom = ref<'removed' | 'lost' | 'none'>('none');
-const lostSaid = ref<string | null>(null);
-function showWords(from: 'removed' | 'lost' | 'none') {
+const wordsFrom = ref<'removed' | 'none'>('none');
+function showWords(from: 'removed' | 'none') {
   wordsFrom.value = from;
-  lostSaid.value = lost.value;
   words.value = true;
   message.value = null;
 }
-const wordsHere = (from: 'removed' | 'lost' | 'none') => words.value && wordsFrom.value === from;
-/** Your settings apart from a device your workspaces meet (1025), said; null while they are not. */
-const { now: yours } = useYoursNow(() => props.hub ?? null);
-const lost = computed(() => {
-  const apart = yours.value?.unmet;
-  if (!apart?.length || !me.value?.identity) return null;
-  const said = me.value.identity.keyHere ? S.account.unmetHolder : S.account.unmet;
-  return said(apart.map((d) => d.name), ago(Math.max(...apart.map((d) => d.since))));
-});
+const wordsHere = (from: 'removed' | 'none') => words.value && wordsFrom.value === from;
 // Offered here, so asked for soon: made ready ahead (0837), as a phone takes ten seconds or more to be found by them.
-const offered = computed(() => !words.value && !account.value && !!me.value && !me.value.identity?.keyHere && (!!me.value.removed || !!lost.value));
+const offered = computed(() => !words.value && !account.value && !!me.value && !me.value.identity?.keyHere && !!me.value.removed);
 watch(offered, (is) => {
   if (is) void person.value?.pairing.ahead?.().catch(() => undefined);
 }, { immediate: true });
@@ -842,16 +831,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <button type="button" data-testid="again-recovery-key" @click="openRecovery()">{{ S.account.againWithKey }}</button>
           </div>
           <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
-        </section>
-        <!-- Your settings no longer meet a device your workspaces here do (1025): the two go on apart, and nothing else says so.
-             Signed in again here, this device takes them up: the words, or your passkey at the server keeping your identity. -->
-        <section v-else-if="lost || wordsHere('lost')" class="settings-part account-warning" data-testid="settings-unmet">
-          <p role="alert">{{ lost ?? lostSaid }}</p>
-          <div v-if="!me.identity?.keyHere" class="menu-actions">
-            <button v-if="account" type="button" data-testid="unmet-server" @click="againAtServer">{{ S.account.againServer }}</button>
-            <button v-else-if="!words" type="button" data-testid="unmet-words" @click="showWords('lost')">{{ S.account.reconnect }}</button>
-          </div>
-          <PairingCode v-if="words && !account && !me.identity?.keyHere" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
         </section>
         <!-- Signed in with your account before the server named this device's X-Wing key (0871): signing in again names it. -->
         <section v-else-if="me.xwingUnnamed && account" class="settings-part account-warning" data-testid="xwing-unnamed">

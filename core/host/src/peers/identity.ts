@@ -490,19 +490,9 @@ export class Identity {
     return this.secret.pass();
   }
 
-  /** A secret a device in handed this one (0916): taken where it is the counted removal's. Whether it was. */
-  handedSecret(secret: string): Promise<boolean> {
-    return this.secret.handed(secret);
-  }
-
   /** Whether the secret held here is the one the last counted removal carries (workspaceSecret.ts); false where none carries one. */
   secretCounts(): Promise<boolean> {
     return this.secret.counts();
-  }
-
-  /** The workspace's secret before the one it has now (0916), for the keys of the week the others may still be under; null where none. */
-  secretBefore(): Promise<string | null> {
-    return this.settings.secretBefore();
   }
 
   /** Whether records a device not known to be in sends could show it is (proven): cheap, before the policy is worked out. */

@@ -144,11 +144,6 @@ export const identityStrings = {
     signInHere: 'Sign in here from another device',
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
     removedHere: 'This device was removed from your devices. Sign in again to use your workspaces here.',
-    /** A device of yours that syncs your workspaces but not your settings (1025): what goes missing, and the way back. */
-    unmet: (names: string[], ago: string) => `Your settings last synced with ${list(names)} ${ago}. Workspaces made since may not be listed here. Reconnect to fix this.`,
-    /** The same, on the device with your identity key, where the words are typed. */
-    unmetHolder: (names: string[], ago: string) => `Your settings last synced with ${list(names)} ${ago}. To fix this, choose Reconnect… there, under Settings › You.`,
-    reconnect: 'Reconnect…',
     again: 'Sign in again',
     /** 0753: the recovery key in the one recovery panel, not a field of its own. */
     againWithKey: 'I have my recovery key',

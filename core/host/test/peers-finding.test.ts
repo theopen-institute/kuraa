@@ -463,7 +463,6 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(removal.op!.t === 'revoke' && removal.op.secret?.hash).toBe(secretHashOf(made));
     expect(JSON.stringify(await idA.records())).not.toContain(made);
     await until(async () => (await secretOf(idB)) === made, 15_000, 'Bo’s device on the secret the removal carries');
-    expect(await idB.secretBefore()).toBe(before);
     // Cy's device, out, never had it.
     expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(made);
   }, 120_000);

@@ -466,7 +466,7 @@ export async function newWorkspace(d: Device, name: string): Promise<{ id: strin
   return w.body.workspace as { id: string };
 }
 
-/** The device shows its words (Sign in here / Reconnect…): the offer's id and its code. */
+/** The device shows its words (Sign in here, Sign in again): the offer's id and its code. */
 export async function showWords(device: Device): Promise<{ id: string; code: string }> {
   const o = await device.post('/api/pair', { kind: 'device' });
   if (o.status !== 201) throw new Error(`${device.name} could not show its words: ${o.status} ${JSON.stringify(o.body)}`);
@@ -483,7 +483,7 @@ export async function typeWords(holder: Device, code: string): Promise<{ asking:
 /** The holder's person says it is theirs: what the page is told. */
 export const sayYes = (holder: Device, asking: string) => holder.post('/api/person/asking', { asking, yes: true });
 
-/** A device signed in (or reconnected) by its words, typed on the holder; what the holder's page is told. */
+/** A device signed in (or signed in again) by its words, typed on the holder; what the holder's page is told. */
 export async function addByWords(holder: Device, device: Device): Promise<Answer> {
   const offer = await showWords(device);
   const asks = await typeWords(holder, offer.code);

@@ -716,23 +716,6 @@ export class PeerNode {
     await this.retopic();
   }
 
-  /**
-   * What another device of this person's knows of the workspace, handed with their identity's word for this one (0454),
-   * to a copy that has it already (1025): its records taken as any device's are, and its secret, where the last counted
-   * removal among them carries it (Identity.handedSecret). A device removed and signed in again: one made anew
-   * meanwhile was sealed to no key of its, and by the one of before the others turn it away. Whether this copy finds the
-   * others now: it has the secret handed, or one its records say is newer.
-   */
-  async handedOn(ws: { secret: string; records: unknown[] }): Promise<boolean> {
-    const before = new Set((await this.identity.members()).map((m) => m.key));
-    const taken = await this.identity.takeRecords(ws.records);
-    if (taken.length) await this.gossiping.changed(before, taken);
-    await this.identity.handedSecret(ws.secret);
-    await this.secretChanged();
-    this.orderChanged();
-    return (await this.identity.workspace())?.secret === ws.secret || (await this.identity.secretCounts());
-  }
-
   /** Members not connected here that a device connected here says it is connected to. */
   through(key: string): PeerLink[] {
     return this.transport.reaching.through(key);

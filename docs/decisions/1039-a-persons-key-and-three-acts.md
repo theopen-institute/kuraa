@@ -273,7 +273,8 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      so after step 5's trial, before the release. *Your settings' second copy of each workspace's secret* (1029,
      1030: `handedOn`, `kuraa.secretbefore`) and your settings joined apart: with a device in by its person's
      statement, heard by its key and opening the secret with its person's key, nothing here needs them; they are
-     among the ways out of 1037's 3d, which go in this release (the owner, 2026-12-26).
+     among the ways out of 1037's 3d, gone in this release (the owner, 2026-12-26; 1037, 3d says what of each went
+     and what stays: the entry's own secret, which a copy made from your list begins by, and two guards that only read).
      *What a device says for itself in each workspace* stays: it is the same statement the others carry.
 5. An audit of its own, and the trial on the owner's and Mateo's devices done once on the whole, before the release.
    Not done.

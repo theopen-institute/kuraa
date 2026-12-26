@@ -12,7 +12,7 @@ import { NON_INTERACTIVE } from './git.js';
 import { repositoryAt } from './repositoryAt.js';
 import { copyFromBackup, NOT_A_COMPUTER, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom, Unreached, type YoursAsk, yoursAskMessage, yoursNonce } from './peers/index.js';
 import { backupSignIn } from './shared-credentials.js';
-import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type Unmet, type Taken, type YourWorkspace, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
+import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type Taken, type YourWorkspace, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
@@ -65,8 +65,6 @@ export interface HubYoursPort {
   joinName(): string | undefined;
   /** A new copy's git folder kept beside its folder (0700), where the hub keeps them so. */
   apart(): ((dir: string) => Promise<void>) | undefined;
-  /** Your computers your workspaces here meet and your settings do not (1025). */
-  unmet(): Promise<Unmet[]>;
   /** Your other computers each workspace open here has met lately, by its id on the list (1025). */
   metIn(): Promise<ReadonlyMap<string, string[]>>;
   /** Once every workspace that was opening has opened (or could not). */
@@ -154,11 +152,11 @@ export class HubYours {
   }
 
   /**
-   * What your list says of a workspace open here, taken by it (1029): its records, and its secret where the last
-   * removal among them carries it (PeerNode.handedOn), so that this computer, removed and signed in again, finds the
-   * others by the one made anew meanwhile. This computer's own is now the one to list (`ours`) where it is the one
-   * listed, the last removal's, or the one that took the listed one's place here; else what is listed stays (`listed`).
-   * `claimed` (1030): the one listed is your claim of it, and the copy here what you left by claiming.
+   * What your list says of a workspace open here, weighed against the copy (1029), nothing of it taken (1037, 3d: a
+   * secret made anew comes sealed to your own key, 1039). This computer's own is the one to list (`ours`) where it is
+   * the one listed or the last removal's; else what is listed stays (`listed`), so that a computer behind does not
+   * write its old one over the new. `claimed` (1030): the one listed is your claim of it, and the copy here what you
+   * left by claiming.
    */
   async take(w: YourWorkspace['workspace']): Promise<Taken> {
     let taken: Taken = 'ours';
@@ -171,7 +169,7 @@ export class HubYours {
         if (me && (await node!.identity.claimedElsewhere(w, me.id))) taken = 'claimed';
         continue;
       }
-      if (!(await node!.handedOn(w)) && (await node!.identity.secretBefore()) !== w.secret) taken = 'listed';
+      if ((await node!.identity.workspace())?.secret !== w.secret && !(await node!.identity.secretCounts())) taken = 'listed';
     }
     return taken;
   }
@@ -202,8 +200,8 @@ export class HubYours {
       .filter((d) => !d.thisComputer && !d.server)
       .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
     if (!this.p.profile.isServerDevice) {
-      const [unmet, where] = await Promise.all([this.p.unmet(), this.where()]);
-      return { workspaces, arriving, computers, ...(unmet.length ? { unmet } : {}), ...(where ? { where } : {}) };
+      const where = await this.where();
+      return { workspaces, arriving, computers, ...(where ? { where } : {}) };
     }
     // A server device (0467): the list comes only by asking your computers, as the device of yours it is (0702); once given,
     // kept (0649).
@@ -216,7 +214,7 @@ export class HubYours {
     const held = ids.filter((x): x is readonly [string, string] => !!x[1]);
     const where = await this.p.yours()?.where(held.map(([, id]) => id));
     if (!where) return null;
-    // And as the workspace itself has met them: your settings may have lost a computer it syncs with still (unmet).
+    // And as the workspace itself has met them: your settings may not have met a computer it syncs with.
     const met = await this.p.metIn();
     return Object.fromEntries(held.flatMap(([here, id]) => {
       const listed = where.get(id);

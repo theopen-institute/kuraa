@@ -17,7 +17,7 @@ import type { KeptHost } from './host-start.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
 import { Pairings } from './pairings.js';
 import type { SettingsKeys } from './settingsKeys.js';
-import { metIn, unmet, type ComputersKnown, type Unmet } from './yourWorkspaces.js';
+import { metIn, type ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
@@ -283,12 +283,6 @@ export class HubPerson {
     const nothing: KeysKnown = { keys: [], cut: [] };
     const workspaces = await Promise.all([...this.p.hosts].map(async ([id, h]) => [id, (await h.host.peers?.keysOf(p.id).catch(() => nothing)) ?? nothing] as const));
     return { settings: await you.keysOf(p.id).catch(() => nothing), workspaces: new Map(workspaces), self: (await you.node.signingKeyNow()).publicKey.toString('hex') };
-  }
-
-  /** Your computers your workspaces here meet and your settings do not (yourWorkspaces.ts, unmet: 1025). */
-  async unmet(): Promise<Unmet[]> {
-    const k = await this.keysApart();
-    return k ? unmet(k.settings, keysTogether([...k.workspaces.values()]), k.self) : [];
   }
 
   /** Your other computers each workspace open here has met lately, by its id on the list (yourWorkspaces.ts, metIn: 1025). */

@@ -1,6 +1,7 @@
 // The log begun again in place (1020): the writer makes a genesis that goes on from the pinned one, carrying the
 // policy's state; every device that reads it goes on under it by itself, and the log of before is let go of.
 import { afterEach, describe, expect, it } from 'vitest';
+import crypto from 'hypercore-crypto';
 import { another, clean, found, give, grant, hex, letIn, meet, removeP, revokeBy, role, someone, type Dev, type P } from './policySim.js';
 import { parentsFirst } from '../src/peers/intake.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -361,6 +362,44 @@ describe('the log begun again in place (1020)', () => {
     expect(await w.laptop.id.pin()).toBe(genesis);
     await all([w.laptop, w.phone, w.bos]);
     for (const d of [w.phone, w.bos]) expect(await d.id.pin(), d.label).toBe(genesis);
+  });
+});
+
+describe('a primary device left behind by its own device signing in again (1044)', () => {
+  it('say so to the owner\u2019s other device, with the key to sign out; signed out, that device takes its place and settles what waited', async () => {
+    const [ada, bo] = [someone('Ada'), someone('Bo')];
+    const laptop = await found(ada);
+    const phone = await another(laptop, 'Ada-2');
+    await all([laptop, phone]);
+    // The phone is the primary device, as it opened first.
+    expect(await phone.cp.takeTerm()).toBe(true);
+    await all([laptop, phone]);
+    // Away, it is waited for, and nothing more is said: its device signs with that key still.
+    expect(await laptop.cp.settling()).toMatchObject({ writer: 'elsewhere', ownersOther: true });
+    expect(await laptop.cp.settling()).not.toHaveProperty('writerGone');
+    // It signs in again: a new key vouched for, the one before never signed out (as a join that failed left it).
+    const before = hex(phone.key);
+    const again = crypto.keyPair();
+    await phone.id.signsWith(again as never);
+    await phone.id.vouch(ada.person, again as never, { box: 'cd'.repeat(32) });
+    const bos = (await letIn(laptop, bo))!;
+    await all([laptop, phone, bos]);
+    // Nothing settles, and no rule ends the term: the key is Ada's still. Her laptop is told which it is; Bo's not.
+    const waiting = await laptop.cp.settling();
+    expect(waiting).toMatchObject({ writer: 'elsewhere', ownersOther: true, writerGone: before });
+    expect(waiting).not.toHaveProperty('canTake');
+    expect(waiting.unmovedSince).not.toBeNull();
+    expect(await laptop.cp.takeTerm()).toBe(false);
+    expect(await bos.cp.settling()).not.toHaveProperty('writerGone');
+    // Signed out by her identity, the term is vacant: the laptop takes it where she says, and what waited is placed.
+    await revokeBy(laptop, { publicKey: Buffer.from(before, 'hex') } as never);
+    expect(await laptop.cp.settling()).toMatchObject({ canTake: true });
+    expect(await laptop.cp.settling()).not.toHaveProperty('writerGone');
+    expect(await laptop.cp.takeTerm()).toBe(true);
+    const settled = await laptop.cp.settling();
+    expect(settled).toMatchObject({ writer: 'here', unmovedSince: null });
+    await all([laptop, phone, bos]);
+    expect(await role(bos, bo)).toBe('member');
   });
 });
 

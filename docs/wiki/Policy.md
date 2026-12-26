@@ -181,6 +181,9 @@ names the signing key it is said with and carries that key's signature
   (by itself where it is the one device they have left in the workspace, else the one they choose: People,
   **Make this the primary device**; [1021](../decisions/1021-the-writer-is-the-device-its-owner-says.md)), also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
   of the owner's, when changes have waited an hour for another of their devices, and what to do if it is lost.
+  A writer whose key no device signs with any more (its device signed in again, the key of before never signed out)
+  is said to the owner's devices at once, and **Make this the primary device** there signs that key out by their
+  identity and takes the term ([1044](../decisions/1044-a-primary-device-left-behind-by-a-sign-in.md)).
   **The owner moves the writing** off a device seldom open, on that device (How it is kept, **Change the primary
   device…**): it ends its term, and the owner chooses **Make this the primary device** on another of theirs, or on
   the first again. A workspace taken off the writer's computer says the same.

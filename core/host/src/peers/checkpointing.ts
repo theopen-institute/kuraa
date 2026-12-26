@@ -65,6 +65,12 @@ export interface Settling {
    */
   canTake?: boolean;
   /**
+   * The writer is a key of the owner's that no device signs with any more (1044): its device signed in again, and the
+   * key of before was never signed out, so nothing can write under it and nothing says its term over. The key, said
+   * to the owner's own devices alone: signed out by their identity, the term is vacant and this device may take it.
+   */
+  writerGone?: string;
+  /**
    * The log's last beginning (1020), where there is something to say of it (Identity.begunSaid): changes made on
    * this device were not kept. `missed`: this device cannot
    * follow a beginning it holds, and joins again by a link.
@@ -107,7 +113,11 @@ export class Checkpointing {
     const canMove = here && (await this.another(read, key!));
     const elsewhere = !here && !!read.writer && !read.open;
     const writerName = elsewhere ? (await this.ctx.identity.namesSigningWith(read.writer!))[0] : undefined;
-    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(ownersOther && (!!read.writer || !read.waitingFor) && (await this.vacant(read)) ? { canTake: true } : {}), ...(await this.ctx.identity.begunSaid()) };
+    const canTake = ownersOther && (!!read.writer || !read.waitingFor) && (await this.vacant(read));
+    // The writer's key is the owner's still, and no device signs with it (1044): each that did says another key since,
+    // signed in again without the one before signed out. Said only to the owner's own device, which may sign it out.
+    const writerGone = ownersOther && elsewhere && !canTake && !(await this.ctx.identity.devicesSigningWith(read.writer!)).length ? read.writer! : null;
+    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(canTake ? { canTake: true } : {}), ...(writerGone ? { writerGone } : {}), ...(await this.ctx.identity.begunSaid()) };
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */

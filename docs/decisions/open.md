@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-350 not decided and 526 left for later, in 406 records.
+350 not decided and 527 left for later, in 407 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 136
+- [Identity, keys and permissions](#identity-keys-and-permissions): 137
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -2374,6 +2374,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A workspace that is not sealed is as it was: its owner reads everything, so whoever a beginning makes its owner does.
 - With Owner can read everything on, a space made after a beginning names whoever the beginning made owner.
 - Run on a real host too (`peers-sealed-readers.test.ts`: a sealed workspace, the beginning made by hand on its owner's device and handed to a reader's device that was away; no key sealed, no access, no ref shown, no…
+
+### [1044](1044-a-primary-device-left-behind-by-a-sign-in.md) A primary device left behind by its own device signing in again is said, and ended in one step
+
+*Later* ([Later](1044-a-primary-device-left-behind-by-a-sign-in.md#later)):
+
+- The other keys such sign-ins left (the workspace knows three more of the phone's) stay listed in Settings › You until removed there one by one.
 
 ## Hosts, hubs and servers
 

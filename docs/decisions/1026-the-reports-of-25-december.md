@@ -5,6 +5,10 @@ changes: [0744, 0900, 0936, 0953, 1013, 1016, 1021]
 ---
 # 1026 · The reports of 25 December: a workspace's primary device, a peek's head on its document's line, where reports may go
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1044](1044-a-primary-device-left-behind-by-a-sign-in.md).
+<!-- /made -->
+
 **Status: built (2026-12-25).** From App Testing's reports: the plain faults, and the wording the owner asked for. Not
 tried on an iPhone.
 

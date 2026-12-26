@@ -142,6 +142,8 @@ export const peopleStrings = {
     unsettledAwaiting: (since: string) => `Since ${since}, a change to who is in this workspace has not arrived here.`,
     /** 1013, 1026: the owner's device that settles these changes is the workspace's primary device; here, on another of the owner's. */
     unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for your primary device. If it is lost, sign it out in Settings › You, then choose Make this the primary device.`,
+    /** 1044: the primary device is an earlier sign-in of one of the owner's devices, which nothing uses any more; said on another of theirs. */
+    unsettledGone: 'This workspace’s primary device was one of your devices before it signed in again, so it settles nothing now. Choose Make this the primary device: that earlier sign-in is signed out.',
     /** The owner's device, where none of theirs is the primary one: the owner says which is. */
     unsettledChoose: 'This workspace needs a primary device. Choose Make this the primary device here, or on another of your devices.',
     /** 1013: on the primary device, where the owner has another: moved off it; and taken up again on one that stopped. */

@@ -53,7 +53,11 @@ const GAVE_UP_KEPT_MS = 7 * 24 * 3600_000;
 const LOOKING = 'Looking for a device that can let you in.';
 const againNote = (root: string, invitation: string): string => join(root, `${JOINING_MARK}again.${hashing('sha256').update(invitation).digest('hex').slice(0, 16)}`);
 
-/** What a join cut short left: its folder, and its git folder where that is kept beside it (0700), as the folder's `.git` says. */
+/**
+ * What a join cut short left: its folder, and its git folder where that is kept beside it (0700), as the folder's `.git`
+ * says. Every failed join or copy clears up by this (the review of 26 December: four of them removed the folder alone,
+ * and each try gone on with left another history folder apart, its device.json in it).
+ */
 async function removeHalfJoined(dir: string): Promise<void> {
   const at = /^gitdir:\s*(.+)$/m.exec((await readIfThere(join(dir, '.git')).catch(() => null)) ?? '')?.[1]?.trim();
   if (at) await rm(isAbsolute(at) ? at : resolve(dir, at), { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
@@ -453,7 +457,7 @@ export class HubJoins {
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
-          await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch((e: Error) => this.p.log(`[${id}] could not remove ${dir}: ${e.message}`));
+          await removeHalfJoined(dir);
           throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
         }
         tell({ step: 'opening', slowNetwork: false, from: joined.inviter });
@@ -471,7 +475,7 @@ export class HubJoins {
             await joined.node?.close().catch(() => undefined);
             await this.p.table.closeHost(id).catch(() => undefined);
             await this.p.table.drop(id).catch(() => undefined);
-            await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+            await removeHalfJoined(dir);
             throw err;
           }
         });
@@ -637,7 +641,7 @@ export class HubJoins {
       try {
         copied = await copy(dir, id, tell);
       } catch (err) {
-        await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+        await removeHalfJoined(dir);
         throw new HttpError(400, (err as Error).message, err);
       }
       const shownName = (await readWorkspaceName(dir)) ?? name;
@@ -650,7 +654,7 @@ export class HubJoins {
           await copied.node?.close().catch(() => undefined);
           await this.p.table.closeHost(id).catch(() => undefined);
           await this.p.table.drop(id).catch(() => undefined);
-          await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+          await removeHalfJoined(dir);
           throw err;
         }
       });

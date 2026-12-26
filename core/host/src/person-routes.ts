@@ -168,7 +168,11 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
       const name = (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0] ?? null;
       // With a key of yours made here for the server to name anew (1039, decision 6): the device removed had the one before.
       const own = await loadPersonKey();
-      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true }, async () => ({ offer: (await own.offerPersonKey(null, host.keys.file)).offer }));
+      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true }, async () => {
+        // And the revocations this device can show (its own, and those its workspaces had), for the key to be named without those too.
+        const { offer, revoked } = await own.offerPersonKey(null, host.keys.file);
+        return { offer, ...(revoked ? { revoked } : {}) };
+      });
       if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
       await keysDo(async () => keys.keepRevoked(r.revoked!));
       await own.keepPersonKeyAnswered(r.personKey, held.events, host.keys.file);
@@ -327,7 +331,10 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
       await keys.unlocked(p);
       await personChanged(host);
     });
-    return { person: await hostPerson(host) };
+    const person = await hostPerson(host);
+    // The naming is tried inside the act and its failure only logged there (person.ts): said here, not "Done".
+    if (person?.identity?.keyToConfirm) throw new HttpError(500, 'Kuraa could not finish updating your devices. Try again; if it stays, the log says why.');
+    return { person };
   }),
 ];
 

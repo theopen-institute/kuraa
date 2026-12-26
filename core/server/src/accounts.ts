@@ -362,6 +362,8 @@ export interface AccountsOptions {
   accountGone?: (person: string, passkeys: readonly AccountPasskey[]) => Promise<void>;
   /** Told when an account is made for an identity that may have a server device here already (moved here): its passkeys joined to the account's (0713). */
   accountMade?: (person: string) => Promise<void>;
+  /** The signing key of this server's own device for a person (0702), had or to be: what their own key is made without (1039, decision 3). */
+  serverDeviceKey?: (person: string) => Promise<string | null | undefined>;
   log?: (m: string) => void;
   now?: () => number;
   /** The most addresses whose wrong passcodes are counted at once (WRONG_MOST); fewer in tests. */
@@ -1306,6 +1308,12 @@ export class Accounts {
     return { vouched, xwing: nameXwing({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, device.signing, device.xwing.xwing, device.xwing.proof) };
   }
 
+  /** This server's own device for a person, by its signing key: never sealed their own key (personKeyForAccount, `apart`). */
+  private async apart(person: string): Promise<string[]> {
+    const key = await this.o.serverDeviceKey?.(person);
+    return key ? [key] : [];
+  }
+
   /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
   async signIn(body: { grant?: unknown; device?: unknown }): Promise<SignedIn & { email: string }> {
     const said = deviceSaid(body.device);
@@ -1317,7 +1325,7 @@ export class Accounts {
     // The person's own sealing key (1039), named while their identity's key is in hand: the one they have, else the
     // one this device offers. Named here, never held here.
     const secret = unlocked.secret;
-    const personKey = personKeyForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, said.personKey);
+    const personKey = personKeyForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, said.personKey, await this.apart(account.person));
     if (personKey) account.personKey = personKey;
     account.changed = this.now();
     await this.save();
@@ -1339,9 +1347,12 @@ export class Accounts {
     const personKey = secret.subarray(32).toString('hex');
     // As a device, naming the server device's box key (0702), numbered (0713): the one it has kept where nothing in it changed, so
     // signing in again says nothing new in its workspaces.
-    const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box;
+    // What it is among their devices said in it (1039, decision 3: the server's device, by the server's name), so that
+    // it is sealed to by its own keys and never their own; one kept from before that said none is stated anew.
+    const keyName = this.o.name;
+    const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box && kept.keyName === keyName;
     const n = same ? kept.n! : statementNumber(kept?.n);
-    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n)), box, n };
+    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(serverDevice, account.person, account.name, box, keyName, undefined, n)), box, n, keyName };
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account.\n\nIf it wasn’t you, remove the browser in Kuraa under Settings › You, and tell whoever runs ${this.o.name}.`);
     // Its X-Wing key named in the same act, where one not yet made gave one with its key's word for it (0779).
@@ -1501,7 +1512,7 @@ export class Accounts {
     if (act.kind === 'revoke') {
       account.devices = account.devices.filter((d) => d.key !== act.key);
       // Their own key named anew (1039, decision 6), the one the device asking offers: the device removed had the one before.
-      const personKey = personKeyAnewForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, body.personKey, act.key);
+      const personKey = personKeyAnewForAccount({ id: account.person, name: account.name, events: account.events, publicKey: secret.subarray(32), secretKey: secret }, account.personKey, body.personKey, act.key, await this.apart(account.person));
       if (personKey) account.personKey = personKey;
       out = { revoked: { key: act.key, proof: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, revokeKeyMessage(act.key)), by, ...(act.lost ? { lost: true as const } : {}) }, ...(personKey ? { personKey } : {}) };
     } else if (act.kind === 'vouch') {

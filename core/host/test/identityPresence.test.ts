@@ -141,7 +141,7 @@ describe('the identity’s key, read only for an act you start (0578)', () => {
     // Their own key (1039) is named in any act; one owed since (a key of theirs a workspace knows revoked, which the
     // statement leaves in) is asked for once, and named in the act that confirms it is them.
     expect((await personInfo()).identity?.keyToConfirm).toBeUndefined();
-    await noteRevokedSeen(['ab'.repeat(32)], revokedFile());
+    await noteRevokedSeen([{ key: 'ab'.repeat(32) }], revokedFile());
     expect((await personInfo()).identity?.keyToConfirm).toBe(true);
     await identityAct('finish updating Kuraa on your devices', async () => void (await unlocked((await readPerson())!)));
     expect((await personInfo()).identity?.keyToConfirm).toBeUndefined();

@@ -218,6 +218,26 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
 **A break in the protocol (35)**: devices of before are under keys of the week, and name their channels without a
 workspace's tag. Every device and server updates together; the files and their history are not touched.
 
+## Mended after a review of the whole afresh (2026-12-26)
+
+- **The device's swarm slept only if every node on it let go**, and the hub told only the workspaces: with your
+  settings' store on the one swarm (3a), or a join under way, a phone's swarm never slept in the background and its
+  DHT node was not bound again on return. Now the hub tells your settings' store too, and the swarm sleeps once a
+  node on it has let go and none has come back since: one that says neither (a join, a copy) keeps it neither way.
+- **Your settings taken from another device got a key of their own**, a second swarm, and the carry of before 1037
+  at the next start, so the code marked to go at 0.40 ran at every new sign-in. They are copied under the device's
+  one key, as a workspace is.
+- **A failed join or copy left its history folder apart** (0700), one for each try gone on with, each with the
+  device's key file where keys are kept in files. Every failure clears up by the one routine.
+- **A join was given up for good on any device's refusal.** While joining, anyone is answered, and the device's key
+  is the same in every workspace, so someone taken out of this one who shares another could end the join. For good
+  only on the word of the device that made the link; another's ends the try, and the join is gone on with.
+- **A Kuraa of before, asking by the old name, was answered by the first workspace here whoever it was**, with a
+  link and its hello. Answered now by the first workspace that would tell its key the workspace is held (a device on
+  its records), as any ask is, and by none otherwise.
+- A link that cannot be made on a connection (two folders of one workspace, or a workspace and its fork, both
+  answering for one tag) is none, where it threw inside the connection's handler.
+
 ## Not decided
 
 - Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts,
@@ -238,6 +258,15 @@ workspace's tag. Every device and server updates together; the files and their h
   that can.
 
 ## Later
+
+- Two folders of one workspace on a device (a folder duplicated and opened as a device of its own), or a workspace
+  and its fork, are under the device's one key and give the same tag: the first is answered for, the second syncs
+  with no one and says nothing. One function to decide which key a folder gets, for every way in, with that check
+  (the review of 26 December). Not built.
+- A device removed while it had no link for a workspace, its connection held by another workspace, stays carried
+  that workspace's sealed pack logs (ciphertext of later packs only) until the connection closes. Not built.
+- Killed after a join finished and before it is listed, the folder is removed and joined again, which needs a
+  member on though the device is in: with the journal.
 
 - Step 1's rest, now that the folders of before are under the device's one key (3b).
 - One connection for TCP and the local network too, and the `also` tunnels deleted.

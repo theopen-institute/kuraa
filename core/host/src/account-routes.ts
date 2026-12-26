@@ -104,8 +104,8 @@ export const accountRoutes: Route<PersonHere, PersonGate>[] = [
     const { server, grant, again } = await read(body({ server: given('server'), grant: Grant, again: z.boolean().optional() }));
     const origin = serverOrigin(server);
     const keys = await notHeldHere(host);
-    // Or signed in before the server named its X-Wing key (0871): signing in again names it.
-    if (again && (!before.identity || !(before.removed || before.xwingUnnamed))) throw new HttpError(409, 'This device was not removed. There is nothing to sign in to again.');
+    // Or signed in before the server named its X-Wing key (0871), or your own key (1039): signing in again names it.
+    if (again && (!before.identity || !(before.removed || before.xwingUnnamed || before.identity.keyToSignIn))) throw new HttpError(409, 'This device was not removed. There is nothing to sign in to again.');
     const offered = await keys.requestKey();
     const kept = keys.keptSaid(offered);
     // Its X-Wing key too, with its key's word for it, for the identity there to name as it vouches (0870).

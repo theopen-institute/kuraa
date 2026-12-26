@@ -373,19 +373,15 @@ describe('what a device says to whoever connects', () => {
     const ada = await personFor(dirA);
     const { device } = await a.host.peers!.status();
     const ws = (await a.host.peers!.node.identity.workspace())!.id;
-    // A stranger dials Ada's device by its key, as anyone who has seen it can.
+    // A stranger dials Ada's device by its key, as anyone who has seen it can, and asks as a Kuraa of before did, by
+    // the old name: it hears nothing at all (asking.ts: answered only to a key the workspace would tell it is held),
+    // where before the review of 26 December it was given a link and a hello saying nothing.
     const said: ControlMessage[] = [];
     const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
     link.onMessage((m) => said.push(m));
-    await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
-    const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
-    expect(hello.workspace).toBe('');
-    expect(hello.digest).toBe('');
-    for (const k of ['forkedFrom', 'name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
-    // A code it made up, and no proof: turned away, told nothing more.
     link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
-    await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');
-    expect(said.filter((m) => m.type === 'hello')).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 3000 * SLOW));
+    expect(said).toEqual([]);
     const all = JSON.stringify(said);
     for (const s of [ws, ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
     link.close();
@@ -425,20 +421,6 @@ describe('what a device says to whoever connects', () => {
 
   // The audit of 2026-12: each hello a stranger sent in the moment before its link closed was heard, and each turned
   // away again (tens of thousands of them, as fast as they came).
-  it('hears one hello from a device turned away, however many it sends', async () => {
-    const port = await freePort();
-    const a = await start(repo(), { net: { peerPort: port, publicAddress: '127.0.0.1' } });
-    const { device } = await a.host.peers!.status();
-    const said: ControlMessage[] = [];
-    const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
-    link.onMessage((m) => said.push(m));
-    await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
-    const hello = { type: 'hello', workspace: 'ff'.repeat(16), forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL } as ControlMessage;
-    for (let i = 0; i < 20_000; i++) link.send(hello);
-    await until(() => link.closed, 10_000, 'the stranger let go of');
-    expect(said.filter((m) => m.type === 'bye')).toHaveLength(1);
-  });
-
   // 1032: the device turning another away said nothing in its own log, and only it knows why.
   it('says in its log which device it turned away and why: once for each reason, and so many an hour', async () => {
     const a = await start(repo());

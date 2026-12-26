@@ -167,6 +167,16 @@ export function standing(list: MemberRecord[], claims: readonly string[]): Membe
 }
 
 /**
+ * Whether a signing key is sealed to by its own X-Wing key and never its person's (1039, decision 3): a key that runs
+ * on a server, as its person's identity says. Either its statement names it among their devices (keyNames: a server's
+ * device, or one its person named in Settings, 0550), or their own key's statement that counts here is made without it
+ * while it is theirs still (a server keeping the identity lists its own device for them so: a signed fact, there
+ * before the key is sealed to anyone). The one place this is read: what is sealed, to whom, and whose sealing counts.
+ */
+export const sealedByOwn = (w: Pick<Who, 'keyNames' | 'personOf' | 'personKeys'>, key: string): boolean =>
+  w.keyNames.has(key) || !!w.personKeys.get(w.personOf.get(key)?.key ?? '')?.without?.includes(key);
+
+/**
  * Who is who, from the records (0035, 0066): the signing key each device signs
  * with, and the person whose each signing key is: the one identity that
  * vouched for it (with a key that counts for it, by its log), with the key's

@@ -366,7 +366,7 @@ export class Members {
       await id.revokeKey(me, given.publicKey.toString('hex'), key, sign(revokeKeyMessage(key), identityKeyOf(given), 'identity'), await this.node.tipsApart());
       return true;
     }
-    const { identityAct, IdentityNotConfirmed } = await import('./person.js');
+    const { identityAct, IdentityKeyNeeded } = await import('./person.js');
     const keys = this.opts.keys;
     const p = await keys.readPerson();
     if (!p || p.id !== me) return false;
@@ -374,9 +374,13 @@ export class Members {
       // Removed by its person, here: their presence asked where the key store keeps the identity (0578).
       await identityAct('remove a device from yours', () => keys.revokeKey(key), { t: 'remove', name: device, key });
     } catch (e) {
-      // Declined: nothing is done, rather than the device dropped from this workspace alone.
-      if (e instanceof IdentityNotConfirmed) throw e;
-      return false;
+      // The identity's key is not here: said so by the caller. Anything else is said as it is (declined, the key
+      // store, a file): never as "your identity key is on another device".
+      if (e instanceof IdentityKeyNeeded) return false;
+      // The revocation kept and only what follows it failed (your own key not named anew): the device is removed, and
+      // the key is owed, named at the identity's next act.
+      if (!(await keys.revokedKeys()).some((r) => r.key === key)) throw e;
+      this.node.log(`peers: the device was removed, and your own key not named anew yet: ${(e as Error).message}`);
     }
     await this.node.signingKey();
     return true;

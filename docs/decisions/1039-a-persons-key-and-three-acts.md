@@ -268,6 +268,22 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
      statement owe, vouched for in that workspace or not; a server names a key without only the keys whose
      revocation by the identity a device shows it, signed; past 256 revoked keys the key is not named anew, and says
      so, where the list was cut short without a word.
+   - **Mended after a review of the whole afresh** (2026-12-26, of the branch with 1037's 3d gone):
+     a server keeping an identity stated its own device for that person as an ordinary device, so any device of
+     theirs sealed their own key to a key whose secret half the server's operator holds (decision 3 broken). Now a
+     server names a person's key *without* its own device for them, always, and a key still the person's that their
+     statement is made without is sealed to by its own key: one signed fact, there before the key is sealed to
+     anyone; and the device's statement says what it is (its key name, the server's). "Sealed to by its own key" is
+     one function now (`sealedByOwn`, who.ts), where it was written in four places. Where a server keeps the
+     identity, a device signed in before says "Sign in again to finish updating your devices." (Settings › You, and
+     the sync light), as the server names a key only with your passkey; it waited for "the device that keeps your
+     identity", of which there is none. A server is shown the revocations a device's workspaces hold, each with the
+     identity's word (`revoked-seen.json` keeps the proof), at sign-in and with a removal: it was shown only those
+     the device's own identity file had, and left every other revoked key in for good. A removal whose revocation
+     was kept and whose naming then failed says the device is removed and the key owed, not "your identity key is
+     on another device"; any other failure is said as it is. The key of before is kept before the new one takes its
+     place. The waiting line is cleared where the statement stops counting. **Confirm…** says so when the naming
+     failed.
    - **Left, and why.** *The journal, with the folder reading the device's key itself*: the owner's order
      (1037, Later, 2026-12-26) puts it after what is built has run on devices, the ways in moved over one at a time;
      so after step 5's trial, before the release. *Your settings' second copy of each workspace's secret* (1029,
@@ -298,6 +314,20 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
   four acts, a person who only ever renames would never have one. Left as it is unless the ask above is built, which
   would be the act for it.
 
+- **After a recovery with no device left, the key of before opened only for half an hour** (the backup key's half
+  was held in memory for 30 minutes of the one process that recovered). *Decided by the owner (2026-12-26: "do what
+  you recommend", "prefer simplicity and coherence"), and built:* the X-Wing half a recovery was made with is kept
+  beside the person's keys, as a key of before is (`person-backup-….json`), and each workspace tries it as its
+  records come. No window, and nothing to track; it goes with the device's keys when they do.
+- **A device dropped from one workspace before this version** (Block…, which is gone: decision 5) and never removed
+  by its person. *Decided by the owner (same day, same words):* the rule stays the one rule, a person's devices are
+  those their identity says, in every workspace of theirs. An old drop stops that device writing there, as it did;
+  it reads what is sealed to its person until its person removes it, or the workspace removes the person. No rule
+  of its own for it, and nothing built.
+- A removal signed by a server whose answer is lost: the server has forgotten the device and named the new key, and
+  the device asking holds neither. It still lists the device, and removing it again does both again. Not mended.
+- A recovery names the key more than once (at once, then as the keys it dropped are revoked): each naming begins a
+  new epoch in every sealed space. It settles; it is churn. Not mended.
 ## Later
 
 - **A policy that needs no single confirming device** ([1021](1021-the-writer-is-the-device-its-owner-says.md): the

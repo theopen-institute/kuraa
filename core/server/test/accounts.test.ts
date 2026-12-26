@@ -280,6 +280,16 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const removal = { kind: 'revoke' as const, key: phone.said('Phone').signing, name: 'Phone', lost: true };
     const anew = await offerPersonKey(null, laptop.file);
     const gone = await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal, personKey: { offer: anew.offer } });
+    // The server's own device for the person, stated as what it is (decision 3), and one kept from before that said
+    // none stated anew: sealed to by its own keys, never the person's own.
+    const own = { key: 'cd'.repeat(32), box: 'ce'.repeat(32) };
+    const unlockedNow = (await (x.a as unknown as { granted(g: unknown, want: string): Promise<{ unlocked: Parameters<Accounts['vouchServerDevice']>[1] }> }).granted(await granted(x, account, 'sign-in'), 'sign-in')).unlocked;
+    const stated = await x.a.vouchServerDevice(account, unlockedNow, async () => own);
+    expect(stated.vouched.keyName).toBe('Field server');
+    expect(verifyHex(stated.vouched.personKey, statementMessage(own.key, account.person, 'Ada', own.box, 'Field server', undefined, stated.vouched.n!), stated.vouched.proof)).toBe(true);
+    const { keyName: _none, ...before } = stated.vouched;
+    expect((await x.a.vouchServerDevice(account, unlockedNow, async () => own, before)).vouched.n).toBeGreaterThan(stated.vouched.n!);
+    expect((await x.a.vouchServerDevice(account, unlockedNow, async () => own, stated.vouched)).vouched.n).toBe(stated.vouched.n);
     // Made without the key removed: sealed to it by no one, whatever a workspace's records say of it yet.
     expect(gone.personKey).toMatchObject({ person: account.person, xwing: anew.offer, without: [removal.key] });
     expect(gone.personKey!.n).toBeGreaterThan(r.personKey!.n);

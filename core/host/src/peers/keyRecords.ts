@@ -13,7 +13,7 @@ import { eventHash, type KeyEvent } from './kel.js';
 import { identityKeyOf, statementNumber, type Person, type Vouched } from './person.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
-import { ownWrapped, person0, type Who } from './who.js';
+import { ownWrapped, person0, sealedByOwn, type Who } from './who.js';
 import type { SigningKey } from '../signer.js';
 import { readXwingStatement, type XwingStatement } from './xwingNamed.js';
 import { readBackupXwing, type BackupXwing } from './backupXwing.js';
@@ -259,9 +259,15 @@ export class KeyRecords {
   }
 
   /** The keys of `person`'s their identity revoked that the statement this workspace has for them leaves in (who.ts, personKeyOwes). */
-  async personKeyOwes(person: string): Promise<string[]> {
+  async personKeyOwes(person: string): Promise<{ key: string; proof?: string; by?: string }[]> {
     if (!(await this.ctx.workspace())) return [];
-    return (await this.ctx.who(await this.ctx.records())).personKeyOwes.get(person) ?? [];
+    const list = await this.ctx.records();
+    const owed = (await this.ctx.who(list)).personKeyOwes.get(person) ?? [];
+    // Each with its identity's word, as a record here has it: what a server keeping the identity is shown (revoked.ts).
+    return owed.map((key) => {
+      const r = list.find((x) => x.kind === 'revoke-key' && x.subject === key && x.person === person && x.personKey !== key && x.proof);
+      return r ? { key, proof: r.proof!, by: r.personKey! } : { key };
+    });
   }
 
   /**
@@ -279,13 +285,13 @@ export class KeyRecords {
     // One for each key and recipient (`of`): a key of before stays sealed to the backup key's half beside the one now,
     // for a recovery with no device left to open. Counted only where a device now theirs, and no server's, made it:
     // one from a device since removed may hold anything.
-    const theirs = (r: MemberRecord) => { const k = w.signsWith.get(r.by); return !!k && w.personOf.get(k)?.key === person && !w.keyNames.has(k); };
+    const theirs = (r: MemberRecord) => { const k = w.signsWith.get(r.by); return !!k && w.personOf.get(k)?.key === person && !sealedByOwn(w, k); };
     const had = new Set(list.filter((r) => r.kind === 'person-key-for' && r.person === person && theirs(r)).map((r) => `${r.subject}\0${r.of}`));
     const to: [string, string][] = [];
     for (const [key, p] of w.personOf) {
       const x = w.xwings.get(key);
       // Never to a key the statement is made without, whatever the records here say of it yet (its revocation may come later).
-      if (p.key === person && x && !w.keyNames.has(key) && !named.without?.includes(key)) to.push([key, x]);
+      if (p.key === person && x && !sealedByOwn(w, key) && !named.without?.includes(key)) to.push([key, x]);
     }
     const backup = await this.ctx.backupXwingOf(person);
     if (backup) to.push([person, backup]);

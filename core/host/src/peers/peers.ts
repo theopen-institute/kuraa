@@ -236,7 +236,7 @@ export interface PeersStatus {
   /** This device waits for its person's own key (1039: self.ts), which another device of theirs, on once, or their recovery key gives it; what is sealed for them opens then. */
   ownKeyAwaited: boolean;
   /** This device's person's own key is still to be named by their identity (1039: self.ts): kept `here`, in this device's key store, where they confirm it is them; or `elsewhere`. Null where it is named. */
-  ownKeyOwed: 'here' | 'elsewhere' | null;
+  ownKeyOwed: 'here' | 'elsewhere' | 'server' | null;
   /**
    * Work held back for policy operations this device lacks (0071; 0899, R2): whose, on what, and since when it has
    * waited while some device was connected to ask (null: none asked yet). Each is given up on after an hour of that.

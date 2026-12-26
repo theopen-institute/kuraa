@@ -14,7 +14,7 @@ import type { SealedSecret } from './policyOps.js';
 import { pinIn, type SettledRecords } from './policyOrder.js';
 import { readRecord, type MemberRecord } from './records.js';
 import { lockboxFor } from './spaceKeys.js';
-import { identitiesOf, personOfKey, revocationsCounting, type DevicesInOut, type Who } from './who.js';
+import { identitiesOf, personOfKey, revocationsCounting, sealedByOwn, type DevicesInOut, type Who } from './who.js';
 
 /** What the secret is sealed for (0802, OpenedFor): the signer opens it for the host. */
 export const SECRET_PURPOSE = 'kuraa-workspace-secret' as const;
@@ -157,7 +157,7 @@ export class WorkspaceSecret {
       // Its own where its person has named none, or theirs leaves in a key revoked since (who.ts, personKeys): the
       // device removed may have that one, and until the person's key is named anew each device left is sealed to by its own.
       const person = signing && who.personOf.get(signing)?.key;
-      const xwing = signing && ((!who.keyNames.has(signing) && !!person && !had.has(person) && who.personKeys.get(person)?.xwing) || who.xwings.get(signing));
+      const xwing = signing && ((!sealedByOwn(who, signing) && !!person && !had.has(person) && who.personKeys.get(person)?.xwing) || who.xwings.get(signing));
       if (xwing) to.add(xwing);
       else unnamed++;
     }

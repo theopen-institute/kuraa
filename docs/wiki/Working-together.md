@@ -325,7 +325,9 @@ store, which is read only for something you do (0578). Renamed in Settings › Y
 once your identity signs it: **Confirm…** beside *Confirm it is you, and your workspaces show* the new name, or the next thing you do
 with your identity. After an update that changes how your devices are sealed to, or after you remove a device, the
 same device may ask once, *Confirm it is you to finish updating your devices*: it names your own key, to which what is
-shared with you is sealed once for all your devices; until you do, the sync light says what waits, and nothing is lost
+shared with you is sealed once for all your devices; until you do, the sync light says what waits, and nothing is lost.
+Where a server keeps your identity, each device says *Sign in again to finish updating your devices* instead, with
+**Sign in again with your passkey…**: the server names the key as you sign in, and never holds it
 ([1039](../decisions/1039-a-persons-key-and-three-acts.md)). Each of your devices opens a view of its own from its row, as a person does in People: what is
 known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
 signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,

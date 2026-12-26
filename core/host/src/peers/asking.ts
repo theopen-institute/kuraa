@@ -97,7 +97,10 @@ export class Asking {
     const mux = Protomux.from(conn);
     this.channel = mux.createChannel({ protocol: ASKING, onclose: () => this.settle() });
     this.say = this.channel?.addMessage({ encoding: c.json, onmessage: (m: unknown) => this.heard(m) }) ?? null;
-    if (before) mux.pair({ protocol: BEFORE }, () => this.give(before(), '', true));
+    // A Kuraa of before asks by the old name, showing nothing: answered by the first workspace here that would tell
+    // its key the workspace is held (mayAsk: a device on its records), as any ask is, and by none otherwise. Before
+    // the review of 26 December the first workspace answered anyone, a stranger too, with a link and its hello.
+    if (before) mux.pair({ protocol: BEFORE }, () => void this.weighing(() => this.answerBefore()));
     conn.on('close', () => this.end());
   }
 
@@ -142,6 +145,13 @@ export class Asking {
         this.send({ yes: own, of: first });
         this.give(a, own);
       });
+    }
+  }
+
+  private async answerBefore(): Promise<void> {
+    for (const a of [...this.askers()]) {
+      if (a.refuses(this.key) || a.closing() || !(await this.may(a, undefined))) continue;
+      return this.give(a, '', true);
     }
   }
 
@@ -238,12 +248,20 @@ export class Asking {
     if (!a || this.done || this.holds.has(a) || a.closing() || a.refuses(this.key) || gone.destroyed || gone.destroying) return;
     this.holds.add(a);
     let let_ = false;
-    a.connected(this.conn, tag, () => {
+    const letGo = () => {
       if (let_) return;
       let_ = true;
       this.holds.delete(a);
       this.settle();
-    }, before);
+    };
+    // A link that cannot be made (its channels are there already: two folders of one workspace under one key, an
+    // origin and its fork, both answered yes for one tag; or the connection closing) is none, not an exception thrown
+    // inside the connection's handler, which nothing catches.
+    try {
+      a.connected(this.conn, tag, letGo, before);
+    } catch {
+      letGo();
+    }
   }
 
   /** No one's: no workspace holds it, the other end has said what it wants, and all this end asked is answered. */

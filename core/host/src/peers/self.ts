@@ -11,7 +11,7 @@ import { boxKeys, xwingFile, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord, type XwingStatement } from './xwingNamed.js';
 import { backupXwingHere, keepBackupXwing, type BackupXwing } from './backupXwing.js';
 import { backupNamed } from './backupKey.js';
-import { keepPersonKeyNamed, ownPersonKeyNamed, personKeyHere, personKeyLater, personKeyNamedHere, personKeyPlace, recoverPersonKey, sealPersonKey, takeOffered, takePersonKey, type PersonKeyStatement } from './personKey.js';
+import { backupHalvesHere, keepPersonKeyNamed, ownPersonKeyNamed, personKeyHere, personKeyLater, personKeyNamedHere, personKeyPlace, recoverPersonKey, sealPersonKey, takeOffered, takePersonKey, type PersonKeyStatement } from './personKey.js';
 import { resolve } from './kel.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
@@ -135,6 +135,12 @@ export class Self {
    * named now where the identity's key is in hand here and none is named under it. Null where none is, yet (named on the
    * holder at its next act).
    */
+  /** Whether a server keeps this device's person's identity (an account, 0611): no device does, and none is waited for. */
+  private async atServer(): Promise<boolean> {
+    const { readAccount } = await import('../serverAccount.js');
+    return !!(await readAccount(this.file()).catch(() => null));
+  }
+
   private async personKeyNamed(person: Person): Promise<PersonKeyStatement | null> {
     const file = this.file();
     const state = resolve(person.events, person.id);
@@ -163,7 +169,7 @@ export class Self {
    * `here`: this device keeps their identity in its key store, and names it once they confirm it is them; `elsewhere`:
    * the device, or the server, that keeps it does. Meanwhile each device of theirs is sealed to by its own key.
    */
-  owed: 'here' | 'elsewhere' | null = null;
+  owed: 'here' | 'elsewhere' | 'server' | null = null;
 
   /** Whether the person's key was taken here since this was last asked: what is sealed to it opens now. */
   keyTaken(): boolean {
@@ -184,11 +190,19 @@ export class Self {
     if (records === this.passedFor) return false;
     const person = await this.person();
     const file = this.file();
+    // After a recovery here, the half of the backup key it was made with opens the keys of before this workspace has
+    // sealed to it, whenever its records come (personKey.ts, keepBackupHalf).
+    const halves = person ? await backupHalvesHere(file) : [];
+    if (halves.length) await this.recoverPersonKey(halves);
     const named = person && (await this.ctx.identity.personKeySaid(person.id));
     // Said only of a device that is its person's here already, and not one sealed to by its own key for good.
     const mine = person && !named ? (await this.signingKeyNow()).publicKey.toString('hex') : null;
-    this.owed = person && mine && (await this.ctx.identity.personIdOf(mine)) === person.id && !(await this.ctx.identity.sealedByOwn(mine)) && !identityInHand(person) ? (person.inStore ? 'here' : 'elsewhere') : null;
-    if (!person || !named) return false;
+    this.owed = person && mine && (await this.ctx.identity.personIdOf(mine)) === person.id && !(await this.ctx.identity.sealedByOwn(mine)) && !identityInHand(person) ? (person.inStore ? 'here' : (await this.atServer()) ? 'server' : 'elsewhere') : null;
+    if (!person || !named) {
+      // No statement counts (any more): nothing is waited for from another device; a key owed is said by `owed`.
+      this.waits = false;
+      return false;
+    }
     let here = await personKeyHere(file);
     if (here?.publicKey.toString('hex') !== named.xwing) {
       const me = (await this.signingKeyNow()).publicKey.toString('hex');

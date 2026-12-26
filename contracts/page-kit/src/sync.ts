@@ -80,7 +80,7 @@ export interface SyncState {
    * where another device or a server does. Absent where it is named.
    * @since kuraa.sync-state 1.4
    */
-  ownKeyOwed?: 'here' | 'elsewhere';
+  ownKeyOwed?: 'here' | 'elsewhere' | 'server';
   /** Each other device and online copy. */
   standings: SyncStanding[];
 }

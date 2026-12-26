@@ -8,7 +8,7 @@ import { WORDS_SHOWN_HERE } from './pairing-routes.js';
 import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
-import { askMeetingAt, askMeetingPoint, type BackupKeys, backupsOfLine, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
+import { askMeetingAt, askMeetingPoint, type BackupKeys, backupsOfLine, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keepBackupHalf, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
 import type { FoundYours } from './hub-yours.js';
 import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
 import type { Host } from './host.js';
@@ -601,6 +601,9 @@ export class HubPerson {
    */
   private holdBackups(pairs: BackupKeys[], store: boolean): void {
     this.letGoOfBackups();
+    // Its X-Wing half kept with your keys (personKey.ts, keepBackupHalf): what a workspace has sealed to it opens as
+    // its records come, however late, and after a restart. What is held here opens what is here now, at once.
+    for (const pair of pairs) void keepBackupHalf(pair, this.p.personFile).catch((e: Error) => this.p.log(`your backup key: not kept to open what comes later: ${e.message}`));
     const until = Date.now() + HELD_MS;
     if (store) this.p.settingsKeys()?.recoveredWith(pairs[1]!, HELD_MS);
     const reopen = async () => {

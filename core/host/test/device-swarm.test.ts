@@ -130,7 +130,8 @@ describe('a device’s swarm', () => {
     const k = crypto.keyPair();
     const a = (await seat(k, 'a')).seat;
     const b = (await seat(k, 'b')).seat;
-    // One of two away: the swarm stays up.
+    // One of two away, the other back since: the swarm stays up.
+    await b.resume();
     await a.suspend();
     expect(a.asleep).toBe(false);
     await b.suspend();
@@ -148,15 +149,30 @@ describe('a device’s swarm', () => {
     expect(a.asleep).toBe(true);
   }, 40_000);
 
-  it('is let go of when the only workspace not away leaves, and taken up for one that comes', async () => {
+  it('is let go of when the only workspace not away leaves, and taken up as one says it is back', async () => {
     const k = crypto.keyPair();
     const a = (await seat(k, 'a')).seat;
     const b = (await seat(k, 'b')).seat;
+    await b.resume();
     await a.suspend();
     expect(a.asleep).toBe(false);
     await b.close(false);
     await vi.waitFor(() => expect(a.asleep).toBe(true));
+    // One that comes and says nothing (a join under way as the app went) leaves it as it is; saying it is back takes it up.
     const c = (await seat(k, 'c')).seat;
+    await new Promise((r) => setTimeout(r, 500));
+    expect(c.asleep).toBe(true);
+    await c.resume();
     await vi.waitFor(() => expect(c.asleep).toBe(false));
+  }, 40_000);
+
+  it('is let go of as one seat goes with the app, though another has said nothing (a join under way, your settings before they were told)', async () => {
+    const k = crypto.keyPair();
+    const a = (await seat(k, 'a')).seat;
+    const quiet = (await seat(k, 'quiet')).seat;
+    await a.suspend();
+    expect(quiet.asleep).toBe(true);
+    await a.resume();
+    expect(quiet.asleep).toBe(false);
   }, 40_000);
 });

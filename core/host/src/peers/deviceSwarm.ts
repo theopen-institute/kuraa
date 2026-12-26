@@ -227,9 +227,17 @@ class DeviceSwarm {
   asleep = false;
   private turning: Promise<void> | null = null;
 
-  /** Wanted let go of: every workspace on it has let go with the app (0360). */
+  /** The seats that came back with the app since they last let go (resume). */
+  private readonly back = new Set<SwarmSeat>();
+
+  /**
+   * Wanted let go of: a seat on it has let go with the app (0360) and none has come back since. A seat that has said
+   * neither (a join or a copy under way, taken as the app was going) keeps the swarm neither awake nor asleep: before,
+   * every seat had to let go, and one the hub does not tell kept a phone's swarm awake in the background, its DHT node
+   * never bound again on return.
+   */
   private wantsAsleep(): boolean {
-    return this.seats.size > 0 && [...this.seats].every((s) => this.away.has(s));
+    return this.away.size > 0 && this.back.size === 0;
   }
 
   /**
@@ -260,12 +268,14 @@ class DeviceSwarm {
   /** Let go of with the app (0360), once every workspace on it has: Hyperswarm closes its connections and suspends the DHT node. */
   suspend(seat: SwarmSeat, o: { log?: (m: string) => void }): Promise<void> {
     this.away.add(seat);
+    this.back.delete(seat);
     return this.settle(o);
   }
 
   /** Taken up again, as the first workspace on it comes back. */
   resume(seat: SwarmSeat, o: { log?: (m: string) => void }): Promise<void> {
     this.away.delete(seat);
+    this.back.add(seat);
     return this.settle(o);
   }
 
@@ -273,6 +283,7 @@ class DeviceSwarm {
   async leave(seat: SwarmSeat, quitting: boolean): Promise<void> {
     this.seats.delete(seat);
     this.away.delete(seat);
+    this.back.delete(seat);
     for (const held of this.conns.values()) held.asking.gone(seat.holder);
     this.unanswer(this.seats.size ? seat : null);
     // The seats left may all be away (the one that went was not), or the reverse.

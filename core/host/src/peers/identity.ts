@@ -36,7 +36,7 @@ import type { Person, Vouched } from './person.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
-import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, recordsKey, revocationsCounting, standing, whoOf, type DevicesInOut, type Who } from './who.js';
+import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, recordsKey, revocationsCounting, sealedByOwn, standing, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
 import type { Refusals } from './clashes.js';
@@ -758,7 +758,7 @@ export class Identity {
       // Sealed to the person's own key (1039), once for all their devices; a server's device of theirs by its own key
       // (decision 3). A person whose identity has named no key yet, or whose key leaves in a key of theirs revoked since
       // (who.ts, personKeys: the device removed may have it), is sealed to by each device's own key, until one is named.
-      const seal = (!w.keyNames.has(key) && w.personKeys.get(p.key)?.xwing) || xwing;
+      const seal = (!sealedByOwn(w, key) && w.personKeys.get(p.key)?.xwing) || xwing;
       if (seal && !e.seals.includes(seal)) e.seals.push(seal);
       people.set(p.key, e);
     }
@@ -868,16 +868,14 @@ export class Identity {
   }
 
   /**
-   * Whether a signing key is sealed to by its own X-Wing key, never its person's (decision 3): its identity named it
-   * among their devices (who.ts, keyNames: a server's device; or one its person named in Settings, 0550, which no
-   * record tells from a server's made before the statement said which server).
+   * Whether a signing key is sealed to by its own X-Wing key, never its person's (decision 3; who.ts, sealedByOwn).
    */
   async sealedByOwn(key: string): Promise<boolean> {
-    return (await this.who(await this.records())).keyNames.has(key);
+    return sealedByOwn(await this.who(await this.records()), key);
   }
 
   /** The keys of `person`'s revoked that their statement here leaves in (keyRecords.ts). */
-  personKeyOwes(person: string): Promise<string[]> {
+  personKeyOwes(person: string): Promise<{ key: string; proof?: string; by?: string }[]> {
     return this.keyRecords.personKeyOwes(person);
   }
 
@@ -1599,12 +1597,12 @@ export class Identity {
       if (r.kind === 'person-key') named.set(r.subject, (named.get(r.subject) ?? new Set()).add(r.xwing!));
       if (r.kind === 'backup-xwing' && r.xwing) put(r.subject, r.subject, r.xwing);
     }
-    for (const [key, p] of w.personOf) if (w.xwings.has(key) && !w.keyNames.has(key)) put(p.key, key, w.xwings.get(key)!);
+    for (const [key, p] of w.personOf) if (w.xwings.has(key) && !sealedByOwn(w, key)) put(p.key, key, w.xwings.get(key)!);
     const sealedFor = new Set<string>();
     for (const [person, xwings] of named) for (const x of xwings) for (const [subject, toXwing] of to.get(person) ?? []) sealedFor.add(sealedSlot({ kind: 'person-key-for', person, subject, of: personKeyFor(x, toXwing) }));
     const lockboxes = [...new Set([...[...named.values()].flatMap((s) => [...s]), ...w.xwings.values()])].map(lockboxFor);
     for (const r of records) if (r.secret) for (const l of lockboxes) sealedFor.add(sealedSlot({ kind: 'secret-for', subject: l, of: r.secret.hash }));
-    return { sealedFor, servers: new Set([...w.signsWith].filter(([, key]) => w.keyNames.has(key)).map(([d]) => d)) };
+    return { sealedFor, servers: new Set([...w.signsWith].filter(([, key]) => sealedByOwn(w, key)).map(([d]) => d)) };
   }
 
   /** The person (identity ID) a device is, as its signing key's vouch says; null if none. */

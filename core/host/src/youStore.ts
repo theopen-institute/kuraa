@@ -974,7 +974,9 @@ export class YouKeeper {
     try {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, also, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
-        ...deviceFor(given, this.o.keys), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
+        // Under the device's one key (1037), as every workspace copied here is: with a key of its own it had a second
+        // swarm, and the carry of before 1037 moved it at each new sign-in.
+        ...deviceFor(given, this.o.keys), ...(given.deviceKeyFrom ? { deviceKeyFrom: given.deviceKeyFrom } : {}), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
         ...(this.o.copyMs ? { timeoutMs: this.o.copyMs } : {}),
       });
     } catch (e) {

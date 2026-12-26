@@ -1217,7 +1217,7 @@ export class PeerNode {
   }
 
   /** Whether this device's person's own key is still to be named, and where (1039: self.ts). */
-  ownKeyOwed(): 'here' | 'elsewhere' | null {
+  ownKeyOwed(): 'here' | 'elsewhere' | 'server' | null {
     return this.membership.self.owed;
   }
 

@@ -808,9 +808,9 @@ export class Hub implements HubServed, HubParts {
       saved = Date.now();
       // Back meanwhile (saving takes a second or two on a phone): its devices kept.
       if (!this.away) return;
-      await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+      await Promise.all(this.nodesToTell().map(async ([id, node]) => {
         try {
-          await h.host.peers?.node.suspend();
+          await node.suspend();
         } catch (e) {
           this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
         }
@@ -835,7 +835,16 @@ export class Hub implements HubServed, HubParts {
    */
   networkChanged(): void {
     if (this.away) return;
-    for (const h of this.hosts.values()) h.host.peers?.node.networkChanged();
+    for (const [, node] of this.nodesToTell()) node.networkChanged();
+  }
+
+  /**
+   * Every node told as the app goes and comes back: each workspace's, and your settings' store's, which is on the
+   * device's one swarm with them (1037) and kept its links, and the swarm awake, where only the workspaces were told.
+   */
+  private nodesToTell(): [string, PeerNode][] {
+    const all: [string, PeerNode | undefined][] = [...[...this.hosts.entries()].map(([id, h]) => [id, h.host.peers?.node] as [string, PeerNode | undefined]), ['your settings', this.you?.host?.host.peers?.node]];
+    return all.filter((x): x is [string, PeerNode] => !!x[1]);
   }
 
   /** Whether the app is away (suspend, and not since back: resume). */
@@ -851,9 +860,9 @@ export class Hub implements HubServed, HubParts {
     await this.suspending.catch(() => undefined);
     // Away again meanwhile: left to that suspend.
     if (this.away) return;
-    await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+    await Promise.all(this.nodesToTell().map(async ([id, node]) => {
       try {
-        await h.host.peers?.node.resume();
+        await node.resume();
       } catch (e) {
         this.log(`[${id}] could not reach its devices again: ${(e as Error).message}`);
       }

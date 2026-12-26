@@ -34,6 +34,8 @@ export interface PersonInfo {
      * (`confirmKey`), or do anything else with your identity here.
      */
     keyToConfirm?: boolean;
+    /** The same where a server keeps your identity: it names the key as this device signs in again (your passkey). */
+    keyToSignIn?: boolean;
     /**
      * When a move of your identity from this device's key, which this device never made, was seen (0702, M6): its key
      * is kept here and the move not followed, until you stop it (`stopMove`) or recover your identity.

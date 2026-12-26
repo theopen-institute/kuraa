@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-345 not decided and 510 left for later, in 403 records.
+347 not decided and 513 left for later, in 403 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 133
-- [Identity, keys and permissions](#identity-keys-and-permissions): 122
+- [Sync, history and backups](#sync-history-and-backups): 136
+- [Identity, keys and permissions](#identity-keys-and-permissions): 124
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -1858,6 +1858,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1037-joining-leaving-and-coming-back-on-one-set-of-rules.md#later)):
 
+- Two folders of one workspace on a device (a folder duplicated and opened as a device of its own), or a workspace and its fork, are under the device's one key and give the same tag: the first is answered for, the…
+- A device removed while it had no link for a workspace, its connection held by another workspace, stays carried that workspace's sealed pack logs (ciphertext of later packs only) until the connection closes.
+- Killed after a join finished and before it is listed, the folder is removed and joined again, which needs a member on though the device is in: with the journal.
 - Step 1's rest, now that the folders of before are under the device's one key (3b).
 - One connection for TCP and the local network too, and the `also` tunnels deleted.
 - The limits before a device is let in (what it may send, how many wait) counted for a connection, not for each workspace on it.
@@ -2327,6 +2330,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has opened since: as today, until someone in it is online; whether that needs saying in the app.
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says otherwise.
 - Whether `kuraa-person-key` is signed only in the acts that need it (first naming, removing a device, a recovery, a move).
+- A removal signed by a server whose answer is lost: the server has forgotten the device and named the new key, and the device asking holds neither.
+- A recovery names the key more than once (at once, then as the keys it dropped are revoked): each naming begins a new epoch in every sealed space.
 
 *Later* ([Later](1039-a-persons-key-and-three-acts.md#later)):
 

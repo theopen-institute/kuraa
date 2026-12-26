@@ -256,11 +256,16 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         return;
       }
       const why = reason.replace(/^not paired with this device, and /, '').replace(/^not paired with this device$/, 'the link was not accepted');
+      // For good only on the word of the device that made the link: while joining anyone is answered, and this
+      // device's key is the same in every workspace (1037), so someone taken out of this one who shares another with
+      // it could say so too, and the join was given up for good on their word. Another device's refusal ends this try,
+      // and the join is gone on with.
+      const lasting = link.key === l.issuer.key && refusalLasts(reason);
       refusal = setTimeout(() => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        reject(new LinkRefused(`Could not join: ${why}`, { lasting: refusalLasts(reason), removed: why.includes(REMOVED) }));
+        reject(new LinkRefused(`Could not join: ${why}`, { lasting, removed: why.includes(REMOVED) }));
       }, 8000);
     };
     // Out even with its join (0099): said at once, as why.

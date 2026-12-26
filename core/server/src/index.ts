@@ -560,6 +560,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           accountGone: async (person, passkeys) => serverDevicesHere?.accountGone(person, passkeys),
           // An identity moved here whose person has a server device here: its passkeys the account's (0713).
           accountMade: async (person) => void (await serverDevicesHere?.joinPasskeys(person)),
+          // Its own device for a person: what their own key is never sealed to (1039, decision 3).
+          serverDeviceKey: async (person) => serverDevicesHere?.deviceKey(person),
           file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log,
         });
         const kept = accounts;

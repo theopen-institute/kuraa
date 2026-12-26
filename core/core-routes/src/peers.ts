@@ -37,7 +37,7 @@ export type PeersInfo =
       /** This device waits for your own key (1039), which another device of yours, or your recovery key, gives it. */
       ownKeyAwaited?: boolean;
       /** Your own key is still to be named by your identity (1039), kept `here` or `elsewhere`; null or absent where it is named. */
-      ownKeyOwed?: 'here' | 'elsewhere' | null;
+      ownKeyOwed?: 'here' | 'elsewhere' | 'server' | null;
       /**
        * Work held back for part of the workspace's policy this device lacks (0899, R2): whose, on what (a branch, or
        * `space`), and since when it has waited while some device was connected to ask; null, none asked yet.
@@ -58,7 +58,7 @@ export type PeersInfo =
        * follow a beginning it holds, and joins again by a link; `differs`: the owner's device began the log again
        * from a state this device works out otherwise, and this device does not follow.
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; notBegun?: boolean; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'none'; writerName?: string; begun?: { at: number; mine: number }; missed?: true; differs?: true; ownersOther?: boolean; canMove?: boolean; stoodDown?: boolean; canTake?: boolean } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; notBegun?: boolean; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'server' | 'none'; writerName?: string; begun?: { at: number; mine: number }; missed?: true; differs?: true; ownersOther?: boolean; canMove?: boolean; stoodDown?: boolean; canTake?: boolean } | null;
       /**
        * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
        * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).

@@ -838,6 +838,12 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <div class="menu-actions"><button type="button" class="primary" data-testid="xwing-unnamed-again" @click="againAtServer">{{ S.account.againServer }}</button></div>
         </section>
 
+        <!-- Your own key not yet named where a server keeps your identity (1039): it names it as this device signs in again. -->
+        <section v-else-if="me.identity?.keyToSignIn && account" class="settings-part account-warning" data-testid="key-to-sign-in">
+          <p role="alert">{{ S.account.keyToSignIn }}</p>
+          <div class="menu-actions"><button type="button" class="primary" data-testid="key-to-sign-in-again" @click="againAtServer">{{ S.account.againServer }}</button></div>
+        </section>
+
         <!-- Your devices, by name: this one first, renamed in its row; each other removed by one asked act. -->
         <section v-if="me.identity" class="settings-part" data-testid="your-devices">
           <h4 class="account-head">{{ S.account.devices }}</h4>

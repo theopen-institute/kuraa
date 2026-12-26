@@ -72,6 +72,7 @@ export const identityStrings = {
     nameSaid: 'Your new name shows as your workspaces sync.',
     // 1039: your own key still to be named by your identity, kept in the key store: after an update, or a device removed.
     keyToConfirm: 'Confirm it is you to finish updating your devices.',
+    keyToSignIn: 'Sign in again to finish updating your devices.',
     keyConfirmed: 'Done. Your other devices follow as they sync.',
     // 0806, step 4: an identity from before its backup key had an X-Wing half, asked for its recovery key once.
     backupXwing: 'Use your recovery key once more, so a new device can open your encrypted spaces if all yours are lost.',

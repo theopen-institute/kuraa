@@ -21,6 +21,8 @@ export interface HellosContext {
   readonly identity: Identity;
   ws(): WorkspaceIdentity;
   myKey(): string;
+  /** The key this folder had before the device's one, as said to a device (keyBefore.ts); none where it had none. */
+  was(to: string): { key: string; signature: string } | undefined;
   /** What this device is called to its peers. */
   name(): string;
   git(): Repository;
@@ -99,6 +101,8 @@ export class Hellos {
       ...(named ? { forkedFrom: this.ctx.ws().forkedFrom } : {}),
       ...(told ? { name: this.ctx.name() } : {}),
       ...(this.ctx.ws().secret && !this.ctx.joining() ? { belongs: belongsFor(this.ctx.ws().secret, this.ctx.myKey(), link.key) } : {}),
+      // The key it had before the device's one (1037), until the other end has let it in under this one.
+      ...(!link.accepted && !this.ctx.joining() ? (() => { const was = this.ctx.was(link.key); return was ? { was } : {}; })() : {}),
       // Which records it holds (who is in, and who people are), as a hash: a device that holds
       // others asks for what it lacks (want). Nothing for a device not known yet (it may never be let in).
       digest: paired ? same?.digest ?? digestOf(await this.ctx.identity.records()) : '',

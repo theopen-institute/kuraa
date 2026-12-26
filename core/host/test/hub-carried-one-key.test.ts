@@ -160,4 +160,44 @@ describe('the folders of before, brought under the device’s one key (1037)', (
     expect([keyOf(a, 'field'), keyOf(b, field.id)]).toEqual(now);
     expect(keyOf(a, 'second')).toBe(now[0]);
   }, 400_000);
+  it('lets a device in that was carried while it was behind a secret made anew, by its key of before', async () => {
+    const people = temp('kuraa-carry-people-');
+    const ada = device(await createPerson('Ada', join(people, 'ada', 'person.json')));
+    const bo = device(await createPerson('Bo', join(people, 'bo', 'person.json')));
+    const cy = device(await createPerson('Cy', join(people, 'cy', 'person.json')));
+    let a = await hub(ada, false);
+    let b = await hub(bo, false);
+    const c = await hub(cy, false);
+    await made(a, 'Field');
+    const theirs: Listed[] = [];
+    for (const h of [b, c]) {
+      const r = await join_(h, await link(a, 'field'));
+      expect(r.status, await r.clone().text()).toBe(201);
+      theirs.push(((await r.json()) as { workspace: Listed }).workspace);
+    }
+    const { path: bos, id: boField } = theirs[0]!;
+    await write(a, 'field', 'one.md');
+    await until(() => existsSync(join(bos, 'one.md')), 30_000, 'the first file on Bo’s device');
+    await until(async () => (await peers(a, 'field').status()).devices.some((d) => d.person === 'Cy'), 30_000, 'Cy in, for Ada');
+
+    // Bo's device off as Cy is taken out: it misses the secret made anew.
+    await stop(b);
+    const secret = () => execFileSync('git', ['-C', dirOf(a, 'field'), 'config', 'kuraa.secret'], { encoding: 'utf8' }).trim();
+    const was = secret();
+    await peers(a, 'field').removePerson(cy.person.id);
+    await until(() => secret() !== was, 30_000, 'the workspace’s secret made anew');
+    await write(a, 'field', 'after.md');
+    await stop(a);
+
+    // Both carried as they start again: Bo's device, unknown under its new key and without the secret, is heard as the
+    // device it was, let in, and handed the secret.
+    a = await hub(ada, true);
+    b = await hub(bo, true);
+    await open(a, 'field');
+    await open(b, boField);
+    await until(() => existsSync(join(bos, 'after.md')), 60_000, 'what was written while Bo’s device was off');
+    await write(b, boField, 'his.md');
+    await until(() => existsSync(join(dirOf(a, 'field'), 'his.md')), 60_000, 'Bo’s file on Ada’s device');
+    expect((await peers(b, boField).status()).removed).toBe(false);
+  }, 400_000);
 });

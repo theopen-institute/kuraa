@@ -34,6 +34,7 @@ import type { MemberRecord } from './records.js';
 import { Hellos } from './hellos.js';
 import type { Via } from './connections.js';
 import { takeDeviceKey } from '../storedKeys.js';
+import { wasFor } from './keyBefore.js';
 import { BEFORE_LET_IN, JOINING_BEFORE_LET_IN, LinkBudget, PeerLink, linkTag, type ControlMessage } from './link.js';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
@@ -82,6 +83,8 @@ export class PeerNode {
   events: NodeEvents;
   ws!: WorkspaceIdentity;
   key!: SecretPair;
+  /** The key this folder had before it took the device's one (1037, keyBefore.ts); null where none. */
+  private keyBefore: SecretPair | null = null;
   name = '';
   readonly links = new Map<string, PeerLink>();
   /** How this device reaches the others, and they it: the DHT, TCP and the local network, relays, tunnels, dialling, hints (nodeTransport.ts). */
@@ -238,6 +241,8 @@ export class PeerNode {
       options: () => this.o,
       myKey: () => this.myKey,
       key: () => this.key,
+      keyBefore: () => this.keyBefore,
+      movedTo: (was, now) => void this.movedTo(was, now).catch((e: Error) => this.logUnlessClosing(e)),
       ws: () => this.ws,
       closing: () => this.closing,
       leaving: () => this.left,
@@ -299,6 +304,7 @@ export class PeerNode {
       identity: this.identity,
       ws: () => this.ws,
       myKey: () => this.myKey,
+      was: (to) => (this.keyBefore ? wasFor(this.keyBefore, this.myKey, to) : undefined),
       name: () => this.name,
       git: () => this.o.git,
       joining: () => !!this.o.joining,
@@ -539,6 +545,17 @@ export class PeerNode {
     return this.membership.checkpointing;
   }
 
+  /**
+   * A device of the workspace, reached under the key its folder had before, says the key it is under now (1037,
+   * deviceSwarm.ts): looked for there, where its hello shows it is the device it was (keyBefore.ts). Only for a key in
+   * the workspace and not out of it; whoever holds that key is the device.
+   */
+  private async movedTo(was: string, now: string): Promise<void> {
+    if (this.closing || now === this.myKey || this.isOut(was) || this.isOut(now) || this.links.has(now)) return;
+    if (!(await this.identity.members()).some((m) => m.key === was)) return;
+    this.dial(now);
+  }
+
   get myKey(): string {
     return this.key.publicKey.toString('hex');
   }
@@ -564,6 +581,8 @@ export class PeerNode {
     // Joining by a link without the secret: the workspace is known by its id until the welcome brings the secret.
     this.ws = ws ?? (joinAs ? { id: joinAs.id, secret: '', forkedFrom: joinAs.forkedFrom } : await this.identity.found());
     this.key = await this.identity.deviceKey();
+    this.keyBefore = await this.identity.deviceKeyBefore();
+    if (this.keyBefore?.publicKey.equals(this.key.publicKey)) this.keyBefore = null;
     await this.membership.readHeld();
     // Named for every workspace at once (0332): this one takes it, if it had another (renamed while it was closed).
     if (this.o.deviceName && this.o.deviceName !== (await this.identity.deviceName())) await this.identity.setDeviceName(this.o.deviceName);

@@ -323,6 +323,11 @@ export class Identity {
     return this.settings.deviceKey();
   }
 
+  /** The key this folder had before it took the device's one (1037, carries/device-one-key.ts); null where none. */
+  deviceKeyBefore(): Promise<SecretPair | null> {
+    return this.settings.deviceKeyBefore();
+  }
+
   /** The devices in the workspace, this one aside (0072): as the records say, each by its remote's name (remotes.ts). */
   members(): Promise<Member[]> {
     return this.remoteSet.members();

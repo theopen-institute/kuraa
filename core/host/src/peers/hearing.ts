@@ -14,6 +14,7 @@ import type { Saying } from './saying.js';
 import type { NodeEvents } from './nodeTypes.js';
 import { MAX_PROOF } from './identity.js';
 import { belongs } from './topics.js';
+import { wasShown } from './keyBefore.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
 import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, type ControlMessage, type PeerLink } from './link.js';
 import type { Awaited } from './linkState.js';
@@ -197,7 +198,9 @@ export class Hearing {
 
   async hello(link: PeerLink, h: Hello): Promise<void> {
     const ws = this.ctx.ws();
-    const proven = belongs(ws.secret, link.key, this.ctx.myKey(), h.belongs);
+    // Shown to know the secret; or (1037) to hold the key its folder had before it took its device's one, a device in
+    // the workspace: heard as that device, which may have missed a secret made anew (keyBefore.ts).
+    const proven = belongs(ws.secret, link.key, this.ctx.myKey(), h.belongs) || (await this.wasIn(link, h));
     // Its workspace unsaid (0674), to a device it does not know: this one's, where it shows it knows the secret, or is
     // a member as this device's records say (its secret may be newer: this device let in by one out since, 0670); and,
     // joining (no secret to check it by), the one this device joins, which the welcome's records show or do not.
@@ -208,6 +211,12 @@ export class Hearing {
     if (h.workspace === ws.id && proven) link.belongs = true;
     await this.heard(link, h);
     await this.ctx.prove(link, h);
+  }
+
+  /** Whether a hello shows its device holds the key of a device in the workspace, not out of it: its key before (keyBefore.ts). */
+  private async wasIn(link: PeerLink, h: Hello): Promise<boolean> {
+    const was = wasShown(h.was, link.key, this.ctx.myKey());
+    return !!was && !this.ctx.isOut(was) && !!(await this.memberOf(was));
   }
 
   /**

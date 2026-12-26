@@ -453,6 +453,11 @@ export type ControlMessage =
        * device to the one it says it to (topics.ts, belongsFor). Not from a device joining, which has none yet.
        */
       belongs?: string;
+      /**
+       * The key this device's folder had before it took the device's one key (1037), with that key's word for it to
+       * the device it says it to (keyBefore.ts): heard as the device it was, though it missed a secret made anew.
+       */
+      was?: { key: string; signature: string };
       /** An invite link, from a device that joined (or is joining) by one. */
       link?: string;
       /** How it merges (merging.ts, mergeSignature). */

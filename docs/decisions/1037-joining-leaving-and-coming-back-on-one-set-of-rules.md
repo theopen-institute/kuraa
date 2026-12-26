@@ -92,6 +92,15 @@ Every device goes by the rules a server goes by, and what only ordinary devices 
      anew. The key of before stays in the records as a device that never comes: the others list the two as one
      (deviceCopies.ts), and this device leaves it out of its own list. The links it made stay good (signed by the
      key of before, in the workspace still, and answered by any device that may let their holder in). Not
+     A device carried while it was behind (off as someone was removed and the secret made anew) would be
+     known to no one under its new key and able to show no secret, and where every device is carried at once
+     (this protocol) none would know another's key: so two things go with the carry. A carried device answers
+     under its key of before on the DHT, only to say the key it is under now (`kuraa/now/1`, deviceSwarm.ts),
+     and whoever reaches it there as a device of the workspace looks for it under that one. And its hello, until
+     it is let in, carries the key of before with that key's signature over the new key and the device it is
+     said to (`was`, keyBefore.ts): who holds the key of a device in the workspace, not out of it, is heard as
+     that device is, shown to be in by its records, and handed the secret. Both are the carry's, and go when it
+     does. Not
      carried: a workspace the device's key was removed from, one this device is out of, a folder whose key's
      secret is not on this computer, a second folder of one workspace. Its cost: what the device kept of its own
      on components' shelves (`refs/kuraa/data/<shelf>/<key>`) stays under the key of before, as another device's,

@@ -51,6 +51,7 @@ const hello = z.looseObject({
   version: z.string().optional(),
   updatesItself: z.boolean().optional(),
   belongs: z.string().optional(),
+  was: z.object({ key: z.string(), signature: z.string() }).optional(),
   link: z.string().optional(),
   merges: z.string(),
   rooms: z.number().int().optional(),

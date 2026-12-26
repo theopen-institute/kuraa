@@ -442,6 +442,10 @@ export async function takeDeviceKey(stateDir: string, from: string, personFile: 
 /** Where a workspace's device key of before the device's one is set aside (carries/device-one-key.ts, 1037). */
 export const deviceKeyBeforeFile = (stateDir: string): string => join(stateDir, 'device-before.json');
 
+/** The key a workspace's folder had before it took the device's one, where it was set aside and its secret is here still; else null. */
+export const deviceKeyBeforePair = (stateDir: string, personFile: string | null): Promise<SecretPair | null> =>
+  readPair(deviceKeyBeforeFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE).catch(() => null);
+
 /** The public half a key's file names, without making one or reading its secret; null where there is none or it names none. */
 export async function publicKeyAt(file: string): Promise<string | null> {
   const v = await keyFileAt(file).catch(() => null);

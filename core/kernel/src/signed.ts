@@ -144,6 +144,13 @@ export const xwingKeyText = (key: string, xwing: string) => signedText('kuraa-xw
 export const keptKeyText = (kept: string, signing: string, box: string) => signedText('kuraa-kept-key', kept, signing, box);
 
 /**
+ * What the key a workspace's folder had before it took the device's one key signs (1037, carries/device-one-key.ts): the
+ * device's key now, and the device it says so to, so the other end hears it as the device it was, though it missed a
+ * secret made anew meanwhile.
+ */
+export const deviceWasText = (was: string, now: string, to: string) => signedText('kuraa-device-was', was, now, to);
+
+/**
  * What a person's identity signs to name a device's X-Wing key (0755), as its statement names its box key (0708): the
  * device's signing key, the person, the X-Wing key, a number (`n`, as a statement's, 0713: the latest counts), and the
  * device's own word for it (xwingKeyText, its signature), which the identity's signer checks before it signs, so that it

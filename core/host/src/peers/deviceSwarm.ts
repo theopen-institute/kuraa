@@ -5,11 +5,24 @@
 // before. What is counted here is what Hyperswarm keeps once for the swarm: whom it dials (joinPeer), whether it is let
 // go of with the app, when a connection no workspace holds is closed, and when the swarm itself is.
 import Hyperswarm, { type Discovery, type PeerInfo, type SwarmConnection } from 'hyperswarm';
+import Protomux from 'protomux';
+import c from 'compact-encoding';
 import type HyperDHT from 'hyperdht';
 import type { SecretPair } from '../base/keys.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { QUIET_MS } from './connections.js';
 import { Asking, type Asker } from './asking.js';
+import { isHexKey } from './shapes.js';
+
+/**
+ * What a device says to whoever reaches it under a key a folder of its had before it took the device's one (1037,
+ * carries/device-one-key.ts): the key it is under now, and nothing more. The connection is that key's own, so it is the
+ * device of before that says it. So a device that knows only the key of before (it was off as the other was carried,
+ * and has not the workspace's secret of now to find it by) finds it again.
+ */
+const NOW = 'kuraa/now/1';
+/** How long a connection under a key of before stays open once it has said so. */
+const NOW_SAID_MS = 5_000;
 
 /** What a seat's holder (a workspace's node: nodeTransport.ts) answers and is told: what a connection asks it (asking.ts), and what the swarm does. */
 export interface SeatHolder extends Asker {
@@ -19,7 +32,11 @@ export interface SeatHolder extends Asker {
   maxPeers?: number;
   /** A try to reach a device through the DHT, for a join's report (pair-diagnosis.ts). */
   tried?(publicKey: Buffer, opts: unknown, socket: unknown): void;
+  /** A device reached under the key `was` says it is under `now` (NOW). */
+  movedTo?(was: string, now: string): void;
 }
+
+interface Answering { server: { listen(keyPair: SecretPair): Promise<void>; close(): Promise<void> }; seats: Set<SwarmSeat> }
 
 interface Held { conn: SwarmConnection; asking: Asking }
 
@@ -32,6 +49,8 @@ class DeviceSwarm {
   private readonly dials = new Map<string, number>();
   /** The connections open, by the device's key. */
   readonly conns = new Map<string, Held>();
+  /** The keys of before this device answers under, to say its key now (NOW): by key, with the seats that asked for it. */
+  private readonly befores = new Map<string, Answering>();
   /** The seats that have let go with the app (suspend). */
   private readonly away = new Set<SwarmSeat>();
   readonly swarm: Hyperswarm;
@@ -93,6 +112,17 @@ class DeviceSwarm {
       told?.off?.('topic', onTopic);
       if (this.conns.get(key) === held) this.conns.delete(key);
     });
+    // Reached under a key of before, it says the key it is under now: told to the workspaces, which look for it there.
+    const now = Protomux.from(conn).createChannel({ protocol: NOW });
+    now?.addMessage({
+      encoding: c.json,
+      onmessage: (m: unknown) => {
+        const to = (m as { now?: unknown } | null)?.now;
+        if (typeof to !== 'string' || !isHexKey(to) || to === key || to === this.mine) return;
+        for (const s of this.seats) s.holder.movedTo?.(key, to);
+      },
+    });
+    now?.open();
     const found = new Set((info?.topics ?? []).map((t) => t.toString('hex')));
     asking.start([...this.seats].filter((s) => s.dials(key) || s.on(found)).map((s) => s.holder));
   }
@@ -100,6 +130,35 @@ class DeviceSwarm {
   /** A seat asks for the device on the connection there is, if there is one. */
   ask(seat: SwarmSeat, key: string): void {
     if (this.seats.has(seat)) this.conns.get(key)?.asking.ask(seat.holder);
+  }
+
+  /** Answer under a key of before, for a seat: whoever reaches it is told this device's key, and let go. */
+  answerAs(seat: SwarmSeat, before: SecretPair): void {
+    const key = before.publicKey.toString('hex');
+    if (key === this.mine || !this.seats.has(seat)) return;
+    const has = this.befores.get(key);
+    if (has) return void has.seats.add(seat);
+    const dht = this.swarm.dht as unknown as { createServer(onconnection: (conn: SwarmConnection) => void): Answering['server'] };
+    const server = dht.createServer((conn) => {
+      conn.on('error', () => undefined);
+      const channel = Protomux.from(conn).createChannel({ protocol: NOW });
+      const say = channel?.addMessage({ encoding: c.json, onmessage: () => undefined });
+      channel?.open();
+      say?.send({ now: this.mine });
+      setTimeout(() => conn.destroy(), NOW_SAID_MS).unref();
+    });
+    this.befores.set(key, { server, seats: new Set([seat]) });
+    void server.listen(before).catch(() => undefined);
+  }
+
+  /** A seat gone: the keys of before only it answered under are answered under no longer. */
+  private unanswer(seat: SwarmSeat | null): void {
+    for (const [key, a] of this.befores) {
+      if (seat) a.seats.delete(seat);
+      if (seat && a.seats.size) continue;
+      this.befores.delete(key);
+      void a.server.close().catch(() => undefined);
+    }
   }
 
   dial(key: string): void {
@@ -166,6 +225,7 @@ class DeviceSwarm {
     this.seats.delete(seat);
     this.away.delete(seat);
     for (const held of this.conns.values()) held.asking.gone(seat.holder);
+    this.unanswer(this.seats.size ? seat : null);
     // The seats left may all be away (the one that went was not), or the reverse.
     if (this.seats.size) return void this.settle().catch(() => undefined);
     if (swarms.get(this.id) === this.made) swarms.delete(this.id);
@@ -250,6 +310,11 @@ export class SwarmSeat {
       this.shared.dial(key);
     }
     this.shared.ask(this, key);
+  }
+
+  /** Answer under a key this workspace's folder had before the device's one, to say the key it is under now (NOW). */
+  answerAs(before: SecretPair): void {
+    if (!this.closed) this.shared.answerAs(this, before);
   }
 
   /** Ask on the connection the swarm has to a device, if it has one and this workspace dials the device (a link it had another way is gone). */

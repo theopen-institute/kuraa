@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import type { Repository } from '../repository.js';
 import { makeFolderIn, readIfThere, reservedName, writeAtomic } from '../base/files.js';
 import type { SecretPair } from '../base/keys.js';
-import { deviceKeyPair } from '../storedKeys.js';
+import { deviceKeyBeforePair, deviceKeyPair } from '../storedKeys.js';
 import { personFile } from './person.js';
 import { isHexKey } from './shapes.js';
 
@@ -219,6 +219,11 @@ export class WorkspaceConfig {
    */
   deviceKey(): Promise<SecretPair> {
     return deviceKeyPair(this.stateDir, this.person ?? onePerson());
+  }
+
+  /** The key this folder had before it took the device's one (1037), where it was set aside and is here still. */
+  deviceKeyBefore(): Promise<SecretPair | null> {
+    return deviceKeyBeforePair(this.stateDir, this.person ?? onePerson());
   }
 
   /** The kuraa:// remotes: the devices git fetches from. */

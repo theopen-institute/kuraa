@@ -36,6 +36,10 @@ export interface TransportContext {
   myKey(): string;
   /** This device's key pair in the workspace. */
   key(): SecretPair;
+  /** The key this folder had before it took the device's one (1037); null where none. */
+  keyBefore(): SecretPair | null;
+  /** A device reached under the key `was` says it is under `now` (deviceSwarm.ts, NOW). */
+  movedTo(was: string, now: string): void;
   ws(): WorkspaceIdentity;
   closing(): boolean;
   /** Leaving the workspace by its person's own word (node.ts, leaving): its swarm not made again meanwhile (rekey). */
@@ -278,6 +282,7 @@ export class NodeTransport {
         // Joining: each try to reach a device kept with why it failed, which Hyperswarm keeps to itself (pair-diagnosis.ts).
         ...(this.o.joining ? { tried: (publicKey: Buffer, opts: unknown, socket: unknown) => watchTry(this.tries, this.o.report, publicKey, opts, socket) } : {}),
         closing: () => this.ctx.closing(),
+        movedTo: (was, now) => this.ctx.movedTo(was, now),
       },
     });
     // A fixed port asked for and taken by something else: the DHT node is on another, which members told of the one
@@ -298,6 +303,9 @@ export class NodeTransport {
       return false;
     }
     this.swarm = seat;
+    // Under the key this folder had before (1037), only to say the key it is under now.
+    const before = this.ctx.keyBefore();
+    if (before) seat.answerAs(before);
     if (this.o.offerRelay !== false) {
       // Offered once it is up, never waited for: on a network that blocks the DHT (a school's, say) it takes
       // minutes to give up, and the workspace (and the app's window) would wait as long to open.

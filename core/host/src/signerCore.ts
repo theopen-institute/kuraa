@@ -35,10 +35,11 @@ const SERVER_ADD: Record<Role, string> = rules.serverAdd;
 
 /**
  * What the signer opens and gives the host (`open`), by what it was sealed for (0802): your settings key, a server
- * device's vault key, a server account's (0709), a meeting's, the workspace's secret a removal carries (0916). An epoch's
- * key is never among them: its lockbox is opened into the signer alone (lockboxOpen).
+ * device's vault key, a server account's (0709), a meeting's, the workspace's secret a removal carries (0916), the
+ * person's own sealing key (1041: a device of theirs seals it to the next). An epoch's key is never among them: its
+ * lockbox is opened into the signer alone (lockboxOpen).
  */
-export type OpenedFor = 'kuraa-settings-key' | 'kuraa-server-device-vault' | 'kuraa-account-vault' | 'kuraa-meeting' | 'kuraa-workspace-secret';
+export type OpenedFor = 'kuraa-settings-key' | 'kuraa-server-device-vault' | 'kuraa-account-vault' | 'kuraa-meeting' | 'kuraa-workspace-secret' | 'kuraa-person-key';
 const OPENS: ReadonlySet<string> = new Set(rules.opens);
 
 /** Why the signer opens nothing sealed for `purpose` for the host, or null where it does (signerRoles.json, `opens`). */

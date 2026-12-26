@@ -43,13 +43,16 @@ const SPENT_LINK_MS = 7 * 24 * 3_600_000;
 export const NOT_MINE_TO_LET_IN = 'only a device of someone who may invite people lets people in by a link';
 
 /** Why no device lets anyone in while the policy it is pinned to is not here (1012: Policy.awaits). */
-const POLICY_AWAITED = 'it is still waiting for the workspace’s policy: try again in a moment';
+export const POLICY_AWAITED = 'it is still waiting for the workspace’s policy: try again in a moment';
 
 /**
  * What a server says to one joining by a link for anyone (0112): it lets people in only by a link for one person. Not a
  * refusal of the link either: a device of a person in the workspace may let it in by it, so the joining device waits.
  */
 export const SERVER_ONE_PERSON = 'a server lets people in only by a link for one person';
+
+/** What a device removed is turned away with: a join turned away so joins as a new device (hub-joins.ts, 1040). */
+export const REMOVED = 'this device was removed from the workspace';
 
 /**
  * What a device says to one joining by a link when it could not say in the policy that it let it in (1000 A7: a policy
@@ -319,6 +322,26 @@ export class Inviting {
     if (!records.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer && counted.has(r.subject))) return false;
     // Not where a join by it has counted since: that used the word up (judging.ts, join), and the next needs one anew.
     return !records.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && counted.has(r.subject));
+  }
+
+  /**
+   * Whether a link for one person, used, was used by the holder of `signer`, who may be let in by it again (1040): a
+   * join stopped midway (the app closed, the phone put away) left its folder half made and the link used, for good.
+   * A device said in the policy that it let that key in by it (admit, in a record that counts); no one revoked the
+   * link on purpose; the key was not cut or dropped; and where its join has counted, its person is in still. It lets
+   * no one else in: who holds the link and that key is shown as at the first time (admission.ts, checkByLink).
+   */
+  async usedBy(link: string, signer: string): Promise<boolean> {
+    const records = await this.ctx.records();
+    const policy = await this.ctx.policy();
+    const policies = records.filter((r) => r.kind === 'policy');
+    if (!policies.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer && policy.counted.has(r.subject))) return false;
+    if (records.some((r) => r.kind === 'revoke-link' && r.subject === link && r.name !== 'used')) return false;
+    if (policy.out.keys.has(signer) || (await this.ctx.cutKeys()).has(signer)) return false;
+    const joined = policies.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && policy.counted.has(r.subject));
+    if (!joined) return true;
+    const person = (await this.ctx.who(records)).personOf.get(signer);
+    return !!person && !!policy.role(person.key);
   }
 
   /** A link for one person has let them in: on record, so no device lets anyone else in by it. */

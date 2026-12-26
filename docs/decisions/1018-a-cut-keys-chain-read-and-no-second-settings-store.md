@@ -5,6 +5,10 @@ changes: [0205]
 ---
 # 1018 · A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md).
+<!-- /made -->
+
 **Status: two faults the audit of 23 December found, mended. Neither tried on devices.**
 
 ## 1. A reader takes the chain of a key cut since

@@ -174,12 +174,13 @@ const { error, notice, fail, notify } = useNotices();
 /** This window opened for one thing (1016), where what it was told is something a tab can show. */
 const ownWindow = ((o) => (o && L.isTarget(o.shows) ? { ...o, shows: L.targetOf(o.shows) } : null))(props.shell.opens);
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, scope, load: loadHub, whileUnderWay } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, joining: joiningAgain, known: hubKnown, chosen, ready, api, scope, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.opens?.workspace ?? props.shell.workspace,
   remember: !ownWindow,
   onError: (message) => (error.value = message),
+  say: (text) => notify(text),
 });
 // How the page's start went, told to the workspace's host once (0981), once all its first screen asked is answered (0986).
 const startQueries = useQueryClient();
@@ -1001,6 +1002,7 @@ const { several: severalSignedIn } = usePeopleSignedIn();
 const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   arranged,
   canAdd,
+  joining: joiningAgain,
   workspaceTitle: () => workspaceTitle.value,
   keyOf: (w) => workspaceKeys.state.keyOf(w),
   shown: workspaceKeys.state.shown,

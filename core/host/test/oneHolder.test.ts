@@ -11,7 +11,7 @@ import { keyFromSecret } from '../src/base/keys.js';
 import { createPerson, vouchFor, identityKeyOf, identityUnderApp, personInfo, readPerson, recoveryFile, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
 import { nameXwing, xwingNamedHere } from '../src/peers/xwingNamed.js';
 import { xwingKeyMessage } from '../src/peers/records.js';
-import { adoptLog, deviceRequest, keepVouched, keepXwingAnswered, readDeviceRequest, requestKey, moveHere, moveNotMadeHere, moveOffer, movedAway, movedWithout, moveRequest, readMoveRequest, stopMove, takeMove } from '../src/peers/holder.js';
+import { adoptLog, deviceRequest, deviceToVouch, keptSaid, keyAnswered, keepVouched, keepXwingAnswered, readDeviceRequest, requestKey, moveHere, moveNotMadeHere, moveOffer, movedAway, movedWithout, moveRequest, readMoveRequest, stopMove, takeMove } from '../src/peers/holder.js';
 import { readVouched } from '../src/peers/approvals.js';
 import { vouchedDevice } from './vouchedDevice.js';
 
@@ -140,5 +140,47 @@ describe('one place holds your identity (0454)', () => {
     const other = crypto.keyPair();
     const otherWord = crypto.sign(xwingKeyMessage(other.publicKey.toString('hex'), asked.xwing!.xwing), other.secretKey).toString('hex');
     expect(await keepXwingAnswered(nameXwing(holder, other.publicKey.toString('hex'), asked.xwing!.xwing, otherWord), asked, b)).toBe(false);
+  });
+
+  it('keeps the key a device has when the same identity is asked again; a key removed, or another identity’s, gives way to a new one (1040)', async () => {
+    const holder = await createPerson('Ada', a);
+    const first = await requestKey(b);
+    expect(first.kept).toBeUndefined();
+    await keepVouched(JSON.parse(JSON.stringify(vouchFor(holder, first.key.publicKey.toString('hex'), 'Ada', { box: first.box }))) as unknown, first, b);
+    const had = (await signingKey(signingFile(b))).publicKey.toString('hex');
+
+    // Asked again (Reconnect…): a key made for the request, and the one it has beside it.
+    const again = await requestKey(b);
+    expect(again.pending).toBe(true);
+    expect(keptSaid(again)).toMatchObject({ signing: had, id: holder.id });
+    const line = deviceRequest(again.key.publicKey.toString('hex'), 'Ada’s iPhone', again.box, again.xwing, keptSaid(again));
+    const r = deviceToVouch(readDeviceRequest(line), holder.id, new Set());
+    expect(r.signing).toBe(had);
+    expect(r.xwing?.proof).toBe(again.kept!.xwing!.proof);
+    const vouch = JSON.parse(JSON.stringify(vouchFor(holder, r.signing, 'Ada', { box: r.box }))) as unknown;
+    const answered = keyAnswered(vouch, again);
+    expect(answered.pending).toBe(false);
+    await keepVouched(vouch, again, b);
+    expect((await signingKey(signingFile(b))).publicKey.toString('hex')).toBe(had);
+    expect(await keepXwingAnswered(JSON.parse(JSON.stringify(nameXwing(holder, r.signing, r.xwing!.xwing, r.xwing!.proof))) as unknown, answered, b)).toBe(true);
+
+    // Removed meanwhile, or asked of another identity: the key made for the request, as before.
+    const asked = readDeviceRequest(line);
+    expect(deviceToVouch(asked, holder.id, new Set([had])).signing).toBe(again.key.publicKey.toString('hex'));
+    expect(deviceToVouch(asked, 'someone-else', new Set()).signing).toBe(again.key.publicKey.toString('hex'));
+    // A key named without its word for this request, or with its word for another (another box key, another key asked
+    // with): whoever asks does not hold it, or asks for what is sealed to it to be sealed to them. The key made is vouched for.
+    const made = again.key.publicKey.toString('hex');
+    const { proof: _word, ...unsigned } = asked.kept!;
+    expect(deviceToVouch({ ...asked, kept: unsigned as typeof asked.kept }, holder.id, new Set()).signing).toBe(made);
+    expect(deviceToVouch({ ...asked, box: 'ab'.repeat(32) }, holder.id, new Set()).signing).toBe(made);
+    const theirs = crypto.keyPair().publicKey.toString('hex');
+    expect(deviceToVouch({ ...asked, signing: theirs }, holder.id, new Set()).signing).toBe(theirs);
+    expect(deviceToVouch({ ...asked, kept: { ...asked.kept!, proof: '00'.repeat(64) } }, holder.id, new Set()).signing).toBe(made);
+    // A holder from before reads no kept key and vouches for the one made: taken as this device's from then on.
+    const old = JSON.parse(JSON.stringify(vouchFor(holder, again.key.publicKey.toString('hex'), 'Ada', { box: again.box }))) as unknown;
+    expect(keyAnswered(old, again).pending).toBe(true);
+    await keepVouched(old, again, b);
+    expect((await signingKey(signingFile(b))).publicKey.toString('hex')).toBe(again.key.publicKey.toString('hex'));
   });
 });

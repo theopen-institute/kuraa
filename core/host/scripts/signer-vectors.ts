@@ -133,6 +133,12 @@ const messages = {
   policy: nul('kuraa-policy', 'x'),
   // An X-Wing key named (0755): with the device's own word for it, in any act; with another key's word, in none.
   xwingSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(phone, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
+  // The person's own sealing key named (1041): in any act; not with a number that is none, or a key that is none.
+  personKey: nul('kuraa-person-key', 'a'.repeat(64), hex(xwingPublic), '1766700000000'),
+  personKeyNoNumber: nul('kuraa-person-key', 'a'.repeat(64), hex(xwingPublic), '0'),
+  personKeyNoKey: nul('kuraa-person-key', 'a'.repeat(64), 'b'.repeat(64), '1'),
+  personKeyWithout: nul('kuraa-person-key', 'a'.repeat(64), hex(xwingPublic), '2', `${'c'.repeat(64)},${'d'.repeat(64)}`),
+  personKeyWithoutNoKey: nul('kuraa-person-key', 'a'.repeat(64), hex(xwingPublic), '2', `${'c'.repeat(64)},x`),
   xwingNotSaid: nul('kuraa-xwing', hex(phone.publicKey), 'id', hex(xwingPublic), '1', signed(device, nul('kuraa-xwing-key', hex(phone.publicKey), hex(xwingPublic)))),
 };
 const own = (k: string) => k === devicePub;

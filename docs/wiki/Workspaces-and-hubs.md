@@ -107,10 +107,11 @@ then *Opening…*. Chosen, it opens once ready. The notice at the foot of the wi
 [0562](../decisions/0562-a-workspace-not-ready-greyed-with-a-sync-icon.md)). A large workspace takes as long as it takes: its
 copy stops only once nothing has come for five minutes.
 
-**When your settings lose a device.** Your settings can stop syncing with a device while your workspaces go on, so
-workspaces made since are not listed. Settings › You then says when they last synced, with **Reconnect…**: type the
-words it shows on the device that has your identity key, under **Add a device…**
-([1025](../decisions/1025-settings-met-again-and-where-each-workspace-is.md)).
+A join by an invite link that was cut short (Kuraa closed, or no device that could let you in was online) is gone on
+with by itself, again at each start and now and then while Kuraa runs. Meanwhile the menu shows it greyed too, as
+*Workspace from Ada’s Mac* (the device that made the link), its icon saying *Joining again…* and what it waits for.
+If the link will never let you in (expired, revoked, used by someone else), Kuraa says so once, with why: ask for a
+new link ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md)).
 
 As Kuraa starts, it opens the workspace you had on screen first, then the others together once its first screen is
 shown, a few seconds at most; what changed in their folders while Kuraa was not running is looked for after that too,

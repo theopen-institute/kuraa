@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, signHex, statementMessage, verifyHex } from '@kuraa-writer/host';
 import { createPerson, readPerson, signingFile, signingKey } from '../../host/src/peers/person.js';
-import { keepVouched, keepXwingAnswered, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
+import { keepVouched, keepXwingAnswered, keptSaid, keyAnswered, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
 import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
@@ -22,6 +22,7 @@ import { Accounts, AccountRefused, PASSKEY_WAIT_MS, accountKeysSealed, emailOf, 
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/serverDevices.js';
 import { Web } from '../src/web.js';
+import { keepPersonKeyAnswered, offerPersonKey, personKeyHere, personKeyNamedHere, personKeysHere } from '../../host/src/peers/personKey.js';
 
 const SERVER = 'ee'.repeat(32);
 const dirs: string[] = [];
@@ -241,6 +242,76 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const wrong = { xwing: other.asked.xwing!.xwing, proof: d.asked.xwing!.proof };
     const r2 = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...other.said('Phone'), xwing: wrong } });
     expect(r2.xwing).toBeUndefined();
+  });
+
+  it('names the person’s own sealing key as a device offers it signing in, and keeps none of it (1041)', async () => {
+    const x = accounts();
+    const { account } = await madeAccount(x);
+    const laptop = await device();
+    const offered = await offerPersonKey(null, laptop.file);
+    expect(offered.named).toBeUndefined();
+    const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...laptop.said('Laptop'), personKey: offered } });
+    // Named by the identity, the key the device offered; the device keeps it as the person's once it is named.
+    expect(r.personKey).toMatchObject({ person: account.person, xwing: offered.offer });
+    const person = await keepVouched(r.vouched, laptop.asked, laptop.file);
+    expect(await personKeyHere(laptop.file)).toBeNull();
+    expect(await keepPersonKeyAnswered(r.personKey, person.events, laptop.file)).toBe(true);
+    expect((await personKeyHere(laptop.file))!.publicKey.toString('hex')).toBe(offered.offer);
+    expect(await personKeyNamedHere(account.person, laptop.file)).toEqual(r.personKey);
+    // The server has the statement and no key: nothing it keeps holds the secret half.
+    const kept = readFileSync(x.file, 'utf8');
+    expect(kept).toContain(offered.offer!);
+    expect(kept).not.toContain((await personKeyHere(laptop.file))!.secretKey.toString('hex'));
+    // A second device signing in offers one too: the one named stands, and this device waits for the laptop to seal it.
+    const phone = await device();
+    const second = await offerPersonKey(null, phone.file);
+    const r2 = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...phone.said('Phone'), personKey: second } });
+    expect(r2.personKey).toEqual(r.personKey);
+    const there = await keepVouched(r2.vouched, phone.asked, phone.file);
+    expect(await keepPersonKeyAnswered(r2.personKey, there.events, phone.file)).toBe(true);
+    expect(await personKeyHere(phone.file)).toBeNull();
+    // A statement of another identity's, sent as its own, names nothing here.
+    const other = await madeAccount(x, 'bo@example.org', 'Bo');
+    const tablet = await device();
+    const r3 = await x.a.signIn({ grant: await granted(x, other.account, 'sign-in'), device: { ...tablet.said('Tablet'), personKey: { named: r.personKey } } });
+    expect(r3.personKey).toBeUndefined();
+    // The phone removed (decision 6): the server names anew the key the laptop offers with the act, numbered past the
+    // first, and the laptop keeps it as the person's, the one before beside it.
+    const removal = { kind: 'revoke' as const, key: phone.said('Phone').signing, name: 'Phone', lost: true };
+    const anew = await offerPersonKey(null, laptop.file);
+    const gone = await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal, personKey: { offer: anew.offer } });
+    // The server's own device for the person, stated as what it is (decision 3), and one kept from before that said
+    // none stated anew: sealed to by its own keys, never the person's own.
+    const own = { key: 'cd'.repeat(32), box: 'ce'.repeat(32) };
+    const unlockedNow = (await (x.a as unknown as { granted(g: unknown, want: string): Promise<{ unlocked: Parameters<Accounts['vouchServerDevice']>[1] }> }).granted(await granted(x, account, 'sign-in'), 'sign-in')).unlocked;
+    const stated = await x.a.vouchServerDevice(account, unlockedNow, async () => own);
+    expect(stated.vouched.keyName).toBe('Field server');
+    expect(verifyHex(stated.vouched.personKey, statementMessage(own.key, account.person, 'Ada', own.box, 'Field server', undefined, stated.vouched.n!), stated.vouched.proof)).toBe(true);
+    const { keyName: _none, ...before } = stated.vouched;
+    expect((await x.a.vouchServerDevice(account, unlockedNow, async () => own, before)).vouched.n).toBeGreaterThan(stated.vouched.n!);
+    expect((await x.a.vouchServerDevice(account, unlockedNow, async () => own, stated.vouched)).vouched.n).toBe(stated.vouched.n);
+    // Made without the key removed: sealed to it by no one, whatever a workspace's records say of it yet.
+    expect(gone.personKey).toMatchObject({ person: account.person, xwing: anew.offer, without: [removal.key] });
+    expect(gone.personKey!.n).toBeGreaterThan(r.personKey!.n);
+    expect(await keepPersonKeyAnswered(gone.personKey, person.events, laptop.file)).toBe(true);
+    expect((await personKeysHere(laptop.file)).map((k) => k.publicKey.toString('hex'))).toEqual([anew.offer, offered.offer]);
+    // An answer lost on the way (the fifth review): the device offers another key as it asks again, the server answers
+    // with the one it named, and the device still has that one, kept until an answer settled it.
+    const tablet2 = await device();
+    const lost = await offerPersonKey(null, tablet2.file);
+    const y = accounts();
+    const made = await madeAccount(y, 'cy@example.org', 'Cy');
+    const first = await y.a.signIn({ grant: await granted(y, made.account, 'sign-in'), device: { ...tablet2.said('Tablet'), personKey: lost } });
+    const again = await offerPersonKey(null, tablet2.file);
+    expect(again.offer).not.toBe(lost.offer);
+    const answered = await y.a.signIn({ grant: await granted(y, made.account, 'sign-in'), device: { ...tablet2.said('Tablet'), personKey: again } });
+    expect(answered.personKey).toEqual(first.personKey);
+    const cy = await keepVouched(answered.vouched, tablet2.asked, tablet2.file);
+    expect(await keepPersonKeyAnswered(answered.personKey, cy.events, tablet2.file)).toBe(true);
+    expect((await personKeyHere(tablet2.file))!.publicKey.toString('hex')).toBe(lost.offer);
+    // With nothing offered the key stays as it is.
+    const removal2 = { ...removal, key: 'cd'.repeat(32) };
+    expect((await x.a.act({ grant: await granted(x, account, 'act', account.person, removal2), act: removal2 })).personKey).toBeUndefined();
   });
 
   it('adds a passkey from a device of its person’s, or by mail always (0952); lists them for a device, and removes one by an act (0702, M2)', async () => {
@@ -570,6 +641,31 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // Without a box key, from before statements (0702): no device of theirs since 0712, so not vouched for.
     const old = { kind: 'vouch' as const, key: 'ef'.repeat(32), name: 'Old phone' };
     await expect(x.a.act({ grant: await granted(x, account, 'act', account.person, old), act: old })).rejects.toEqual(refusal(400));
+  });
+
+  it('vouches for the key a device of the account’s has when it signs in again; one removed gets the key it asks with (1040)', async () => {
+    const x = accounts();
+    const laptop = await made(x);
+    const { account } = laptop;
+    const had = laptop.asked.key.publicKey.toString('hex');
+    process.env.KURAA_PERSON = laptop.file;
+    const again = await requestKey(laptop.file);
+    const said = { signing: again.key.publicKey.toString('hex'), name: 'Laptop', box: again.box, ...(again.xwing ? { xwing: again.xwing } : {}), kept: keptSaid(again) };
+    expect(said.kept).toMatchObject({ signing: had, id: account.person });
+    const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: said });
+    expect(keyAnswered(r.vouched, again).key.publicKey.toString('hex')).toBe(had);
+    expect(account.devices.map((d) => d.key)).toEqual([had]);
+    // The key named without its word for this request (whoever asks does not show it holds it): the key asked with.
+    const stranger = crypto.keyPair().publicKey.toString('hex');
+    const unproved = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { ...said, signing: stranger } });
+    expect(unproved.vouched).toBeTruthy();
+    expect(account.devices.map((d) => d.key)).toEqual([had, stranger]);
+    // Removed, it is vouched for by the key made for the request.
+    const removal = { kind: 'revoke' as const, key: had, name: 'Laptop', lost: false };
+    await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal });
+    const after = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: said });
+    expect(keyAnswered(after.vouched, again).pending).toBe(true);
+    expect(account.devices.map((d) => d.key)).toEqual([stranger, said.signing]);
   });
 
   it('takes an identity from the device holding it (Move…), approved by its new address and passkey; the recovery key stays the person’s', async () => {

@@ -131,6 +131,22 @@ interface Taking {
   copied?: boolean;
 }
 
+/** Where what a device is handed with its vouch is kept, beside its settings' folder `dir` (1040: YouKeeper.handed). */
+const handedFileOf = (dir: string): string => `${dir}.handed.json`;
+
+/**
+ * Where your settings are, as this device is handed it with `person`'s vouch, kept beside their folder before the
+ * device answers (1040), by a hub whose keeper is not open yet too (an answer left from before it stopped).
+ */
+export async function keepHandedYou(dir: string, src: YouSource, person: string): Promise<void> {
+  await writePrivate(handedFileOf(dir), JSON.stringify({ person, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } } }));
+}
+
+/** That note taken back (keepHandedYou): the answer it came with was not kept. */
+export async function dropHandedYou(dir: string): Promise<void> {
+  await rm(handedFileOf(dir), { force: true });
+}
+
 export class YouKeeper {
   private running: KeptHost | null = null;
   /** A store is still to be taken from another device of yours (Taking), as far as this process has seen. */
@@ -241,6 +257,52 @@ export class YouKeeper {
     return `${this.o.dir}.taking.json`;
   }
 
+  /**
+   * What this device was handed as it was vouched for (1040): where your settings are, kept on the disk before it
+   * answers (`you.handed.json`), so that a device stopped between the answer and the taking takes them at its next
+   * start, and founds none of its own meanwhile. Gone once the taking has its own note (Taking), or needs none.
+   */
+  private get handedFile(): string {
+    return handedFileOf(this.o.dir);
+  }
+
+  /** Keep what this device is handed (handedFile) for `person`, the identity that vouched for it. */
+  async handed(src: YouSource, person: string): Promise<void> {
+    if (!this.o.readOnly) await keepHandedYou(this.o.dir, src, person);
+  }
+
+  /** That note taken back: the answer it came with was not kept. */
+  async unhanded(): Promise<void> {
+    if (!this.o.readOnly) await dropHandedYou(this.o.dir);
+  }
+
+  /**
+   * What was handed and not yet taken (handedFile), taken now: into the store here where there is one (opened first,
+   * joinNow), else awaited with none founded. Whether a store is awaited. One for another identity is dropped.
+   */
+  private async takeHanded(): Promise<boolean> {
+    const text = await readIfThere(this.handedFile);
+    if (text === null || this.o.serverDevice || this.o.readOnly || this.closed) return false;
+    let h: { person?: unknown; source?: YouSource } | null = null;
+    try {
+      h = JSON.parse(text) as { person?: unknown; source?: YouSource } | null;
+    } catch {
+      // Not read: as none.
+    }
+    const person = await this.person();
+    if (!person) return false;
+    const src = h?.source;
+    if (!h || !src || h.person !== person.id || typeof src.workspace?.id !== 'string' || typeof src.from?.key !== 'string') {
+      await rm(this.handedFile, { force: true });
+      return false;
+    }
+    const awaited = !this.made;
+    if (awaited) this.awaited = true;
+    this.o.log('your settings: handed to this device before it last stopped, taken now');
+    void this.joinNext(src).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
+    return awaited;
+  }
+
   /** The store still to be taken here (Taking), or null: none, or a file that says none. */
   private async taking(): Promise<Taking | null> {
     const text = await readIfThere(this.takingFile);
@@ -266,7 +328,7 @@ export class YouKeeper {
     if (this.joining) return true;
     const t = await this.taking();
     this.awaited = !!t;
-    if (!t) return false;
+    if (!t) return this.takeHanded();
     const person = await this.person();
     if (!person) return false;
     // Kept by another process here: it takes it.
@@ -845,6 +907,7 @@ export class YouKeeper {
     await rm(this.o.dir, { recursive: true, force: true });
     if (t.aside && isThereFollowing(t.aside)) await rename(t.aside, this.o.dir);
     await rm(this.takingFile, { force: true });
+    await rm(this.handedFile, { force: true });
     this.awaited = false;
     this.failed = 0;
     this.notBefore = 0;
@@ -860,14 +923,10 @@ export class YouKeeper {
   private async joinNow(src: YouSource): Promise<void> {
     await this.opening;
     if (this.closed) return;
-    // Already this store: what the other device knows of it taken, its secret with it (1025: this one removed and signed
-    // in again, the secret made anew meanwhile). Where the two would not find each other even so, copied anew below,
-    // and what was here filled in.
+    // Already this store: nothing taken from what was handed (1040, 3d). Its records and a secret made anew come as
+    // any device's do, over the one connection the two devices keep (1040) and sealed to your own key (1041).
     const here = this.running?.host.peers?.node;
-    if (here && (await here.identity.workspace())?.id === src.workspace.id) {
-      if (await here.handedOn(src.workspace)) return;
-      this.o.log(`your settings: the copy here cannot meet the one on ${src.from.name}: taken from there anew`);
-    }
+    if (here && (await here.identity.workspace())?.id === src.workspace.id) return rm(this.handedFile, { force: true });
     if (this.o.readOnly) {
       this.o.log('your settings: only read here (pnpm dev), so not taken from your other computer: the Kuraa app takes them');
       return;
@@ -881,7 +940,10 @@ export class YouKeeper {
     if (!person) return;
     // Kept on the disk before anything moves (1018): where it comes from, and where what is here goes.
     const had = await this.taking();
-    if (had?.copied && had.person === person.id && had.source.workspace.id === src.workspace.id && this.made) return this.taken(had.aside);
+    if (had?.copied && had.person === person.id && had.source.workspace.id === src.workspace.id && this.made) {
+      await rm(this.handedFile, { force: true });
+      return this.taken(had.aside);
+    }
     let aside = had?.aside ?? null;
     if (had) {
       // Tried before: what is here is what was to be put aside, where it was not yet, else a copy cut short. But a
@@ -899,6 +961,7 @@ export class YouKeeper {
     }
     const taking: Taking = { person: person.id, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } }, aside };
     await writePrivate(this.takingFile, JSON.stringify(taking));
+    await rm(this.handedFile, { force: true });
     this.awaited = true;
     if (!had && aside) await rename(this.o.dir, aside);
     const given = this.o.peers();
@@ -911,7 +974,9 @@ export class YouKeeper {
     try {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, also, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
-        ...deviceFor(given, this.o.keys), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
+        // Under the device's one key (1040), as every workspace copied here is: with a key of its own it had a second
+        // swarm, and the carry of before 1040 moved it at each new sign-in.
+        ...deviceFor(given, this.o.keys), ...(given.deviceKeyFrom ? { deviceKeyFrom: given.deviceKeyFrom } : {}), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
         ...(this.o.copyMs ? { timeoutMs: this.o.copyMs } : {}),
       });
     } catch (e) {

@@ -8,6 +8,7 @@ import type { Policy } from './policy.js';
 import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { withCutoff, type Cut } from './cuts.js';
 import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
+import { personKeyLeavesOut, personKeyOf, type PersonKeyStatement } from './personKey.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
 export function recordsKey(list: MemberRecord[]): string {
@@ -37,6 +38,8 @@ export interface Who {
    * key: no device signing with it says its name), and the server device it signs in through (its key; null: none said).
    */
   keyNames: Map<string, { name: string; server: string | null }>;
+  /** The key each device says it is under now, where it said so under its key of before (1040: a `moved` record, its latest). */
+  movedTo: Map<string, string>;
   /** The box key a person's identity named for each of their keys (0702: its statement as a device), the latest; where it named one (0708). */
   boxes: Map<string, string>;
   /**
@@ -44,6 +47,17 @@ export interface Who {
    * for it (as a vouch's); where it named one. Never one the device says alone (0708).
    */
   xwings: Map<string, string>;
+  /**
+   * Each person's own sealing key (1041), as their identity named it: the statement that counts (personKey.ts,
+   * personKeyOf), by the identity's ID; where it named one.
+   */
+  personKeys: Map<string, PersonKeyStatement>;
+  /**
+   * For each person, the keys of theirs their identity revoked that their statement leaves in (all of them, where they
+   * have none): its key is named no key here (not in `personKeys`: the device removed may have it), and their
+   * identity's holder names one anew, without them (self.ts).
+   */
+  personKeyOwes: Map<string, string[]>;
 }
 
 /**
@@ -153,6 +167,16 @@ export function standing(list: MemberRecord[], claims: readonly string[]): Membe
 }
 
 /**
+ * Whether a signing key is sealed to by its own X-Wing key and never its person's (1041, decision 3): a key that runs
+ * on a server, as its person's identity says. Either its statement names it among their devices (keyNames: a server's
+ * device, or one its person named in Settings, 0550), or their own key's statement that counts here is made without it
+ * while it is theirs still (a server keeping the identity lists its own device for them so: a signed fact, there
+ * before the key is sealed to anyone). The one place this is read: what is sealed, to whom, and whose sealing counts.
+ */
+export const sealedByOwn = (w: Pick<Who, 'keyNames' | 'personOf' | 'personKeys'>, key: string): boolean =>
+  w.keyNames.has(key) || !!w.personKeys.get(w.personOf.get(key)?.key ?? '')?.without?.includes(key);
+
+/**
  * Who is who, from the records (0035, 0066): the signing key each device signs
  * with, and the person whose each signing key is: the one identity that
  * vouched for it (with a key that counts for it, by its log), with the key's
@@ -169,6 +193,8 @@ export function standing(list: MemberRecord[], claims: readonly string[]): Membe
 export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, devices = true): Who {
   const signsWith = new Map<string, string>();
   const names = new Map<string, string>();
+  const movedTo = new Map<string, string>();
+  for (const [by, latest] of latestEach('moved', list)) movedTo.set(by, latest.subject);
   // Each device's latest, in one pass (anyone may send a device's: not every record looked at again for each).
   for (const [by, latest] of latestEach('signs', list)) {
     signsWith.set(by, latest.subject);
@@ -212,6 +238,10 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     return (all ? latestOf(all) : v).name ?? '';
   };
   const personOf = new Map<string, { key: string; name: string }>();
+  // The keys a person's identity revoked, whichever of them this workspace has a statement for (not a browser's own
+  // word for itself): what their own key must be made without.
+  const revokedOf = new Map<string, string[]>();
+  for (const r of revocations) if (r.personKey !== r.subject && r.person && !revokedOf.get(r.person)?.includes(r.subject)) add(revokedOf, r.person, r.subject);
   const keyNames = new Map<string, { name: string; server: string | null }>();
   const boxes = new Map<string, string>();
   const xwings = new Map<string, string>();
@@ -248,7 +278,18 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     }
     c.ops = heads;
   }
-  return { signsWith, names, personOf, cut, keyNames, boxes, xwings };
+  // Each person's own sealing key (1041), as their identity's key now, or one it moved from since its last recovery, named it.
+  const personKeySaid = new Map<string, PersonKeyStatement[]>();
+  for (const r of list) if (r.kind === 'person-key') add(personKeySaid, r.subject, { person: r.subject, personKey: r.personKey!, xwing: r.xwing!, n: r.n!, ...(r.without ? { without: r.without } : {}), proof: r.proof! });
+  const personKeys = new Map<string, PersonKeyStatement>();
+  const personKeyOwes = new Map<string, string[]>();
+  for (const [person, said] of personKeySaid) {
+    const s = personKeyOf(ids.get(person), said);
+    if (s && personKeyLeavesOut(s, revokedOf.get(person) ?? [])) personKeys.set(person, s);
+    else if (s) personKeyOwes.set(person, revokedOf.get(person)!.filter((k) => !s.without?.includes(k)));
+  }
+  for (const [person, keys] of revokedOf) if (!personKeySaid.has(person) || !personKeyOf(ids.get(person), personKeySaid.get(person)!)) personKeyOwes.set(person, keys);
+  return { signsWith, names, personOf, cut, keyNames, boxes, xwings, movedTo, personKeys, personKeyOwes };
 }
 
 /**
@@ -310,6 +351,13 @@ export interface DevicesInOut {
   back: Set<string>;
   /** Of those out, the devices of people who left the workspace by themselves (0702, M15): where it went on, they say. */
   left?: Set<string>;
+  /**
+   * Of those in, the keys a device was under before (1040: its folder's, before it took its device's one key), each with
+   * the key it is under now: in still, as what it signed and the links it made count as they did, and no device to meet,
+   * dial or list. Only where it said so itself, and the key it names is in too and signs with the same key: the same
+   * computer of the same person, so nothing of who may do what turns on it.
+   */
+  moved?: Map<string, string>;
 }
 
 /** Which devices are in, and which out, by who is who (`w`) and the policy (Identity.devices). */
@@ -344,7 +392,9 @@ export function devicesFrom(w: Who, policy: Policy): DevicesInOut {
       if (gone.why !== 'takenOut') left.add(device);
     }
   }
-  return { in: inside, out, back, left };
+  const moved = new Map<string, string>();
+  for (const [was, now] of w.movedTo) if (was !== now && inside.has(was) && inside.has(now) && w.signsWith.get(was) === w.signsWith.get(now)) moved.set(was, now);
+  return { in: inside, out, back, left, moved };
 }
 
 /**

@@ -29,11 +29,6 @@ export interface AnnouncingContext {
   membersChanged(): Promise<void>;
   /** Say where this device is on the local network, asking the others to (lan.ts). */
   sayOnLan(): void;
-  /**
-   * Be on the DHT under the key this device should be under now (nodeTransport.ts, rekey: a member's of the week, 0677), its
-   * swarm made again where it is another: its topics then joined anew.
-   */
-  rekey(): Promise<void>;
 }
 
 export class Announcing {
@@ -63,7 +58,6 @@ export class Announcing {
   }
 
   private async retopicNow(): Promise<void> {
-    await this.ctx.rekey();
     const swarm = this.ctx.swarm();
     if (!swarm || this.ctx.closing()) return;
     const want = new Map<string, { server: boolean; client: boolean }>();

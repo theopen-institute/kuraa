@@ -8,7 +8,7 @@ import { WORDS_SHOWN_HERE } from './pairing-routes.js';
 import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
-import { askMeetingAt, askMeetingPoint, type BackupKeys, backupsOfLine, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
+import { askMeetingAt, askMeetingPoint, type BackupKeys, backupsOfLine, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keepBackupHalf, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
 import type { FoundYours } from './hub-yours.js';
 import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
 import type { Host } from './host.js';
@@ -17,7 +17,7 @@ import type { KeptHost } from './host-start.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
 import { Pairings } from './pairings.js';
 import type { SettingsKeys } from './settingsKeys.js';
-import { metIn, unmet, type ComputersKnown, type Unmet } from './yourWorkspaces.js';
+import { metIn, type ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
@@ -180,7 +180,7 @@ export class HubPerson {
     },
     comeBack: () => this.comeBack(),
     // In every workspace here (0806, step 0): your settings' store seals with your settings key, not by spaces.
-    spacesReopened: async (backups) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.spaceKeys.recover(backups).catch((e: Error) => {
+    spacesReopened: async (backups) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.reopenWith(backups).catch((e: Error) => {
       this.p.log(`your sealed spaces: ${e.message}`);
       return 0;
     })) ?? 0))).reduce((a, b) => a + b, 0),
@@ -200,6 +200,8 @@ export class HubPerson {
     youSource: async () => (await this.p.you()?.source()) ?? null,
     succeeds: () => this.succeeds(),
     youJoin: async (src) => this.p.you()?.join(src),
+    youHanded: async (src, person) => this.p.you()?.handed(src, person),
+    youUnhanded: async () => this.p.you()?.unhanded(),
     deviceName: async () => (await this.p.deviceName()).name,
     accountServer: () => this.p.accountServer(),
     keepServerDevice: async (line) => void (await this.p.servers()?.keepDevice(line)),
@@ -281,12 +283,6 @@ export class HubPerson {
     const nothing: KeysKnown = { keys: [], cut: [] };
     const workspaces = await Promise.all([...this.p.hosts].map(async ([id, h]) => [id, (await h.host.peers?.keysOf(p.id).catch(() => nothing)) ?? nothing] as const));
     return { settings: await you.keysOf(p.id).catch(() => nothing), workspaces: new Map(workspaces), self: (await you.node.signingKeyNow()).publicKey.toString('hex') };
-  }
-
-  /** Your computers your workspaces here meet and your settings do not (yourWorkspaces.ts, unmet: 1025). */
-  async unmet(): Promise<Unmet[]> {
-    const k = await this.keysApart();
-    return k ? unmet(k.settings, keysTogether([...k.workspaces.values()]), k.self) : [];
   }
 
   /** Your other computers each workspace open here has met lately, by its id on the list (yourWorkspaces.ts, metIn: 1025). */
@@ -374,6 +370,26 @@ export class HubPerson {
       this.p.log(`your identity named ${named.length} device${named.length === 1 ? '’s' : 's’'} X-Wing key${named.length === 1 ? '' : 's'} (0755)`);
     })();
     return named.length;
+  }
+
+  private sayingDevices: Promise<void> | null = null;
+  private carryAgain = false;
+
+  /**
+   * What each workspace open here has of your devices, said in the others that lack it (1041, step 4: keyRecords.ts,
+   * carry): a device of yours is in every workspace a device of yours holds, by your identity's statement, and one
+   * removed is out of each. As any of them hears of a device (PeerOptions.whoseChanged); one at a time.
+   */
+  carryDevices(): void {
+    if (this.sayingDevices) return void (this.carryAgain = true);
+    this.sayingDevices = (async () => {
+      do {
+        this.carryAgain = false;
+        const nodes = this.allHosts().flatMap((h) => (h.peers ? [h.peers.node] : []));
+        const said = await Promise.all(nodes.map((n) => n.yoursSaid().catch(() => [])));
+        await Promise.all(nodes.map((n, i) => n.carry(said.flatMap((s, j) => (j === i ? [] : s))).catch((e: Error) => this.p.log(`your devices, said in a workspace: ${e.message}`))));
+      } while (this.carryAgain);
+    })().finally(() => (this.sayingDevices = null));
   }
 
   /**
@@ -580,18 +596,21 @@ export class HubPerson {
 
   /**
    * Your backup key's halves held after a recovery here (0806, step 3), for HELD_MS: your sealed spaces opened with them
-   * again every REOPEN_MS, as your workspaces arrive (SpaceKeyring.recover seals nothing twice); and, where your store
+   * again every REOPEN_MS, as your workspaces arrive (PeerNode.reopenWith keeps a key once); and, where your store
    * was found, its settings key taken with the X-Wing half (SettingsKeys.recoveredWith). Then let go of.
    */
   private holdBackups(pairs: BackupKeys[], store: boolean): void {
     this.letGoOfBackups();
+    // Its X-Wing half kept with your keys (personKey.ts, keepBackupHalf): what a workspace has sealed to it opens as
+    // its records come, however late, and after a restart. What is held here opens what is here now, at once.
+    for (const pair of pairs) void keepBackupHalf(pair, this.p.personFile).catch((e: Error) => this.p.log(`your backup key: not kept to open what comes later: ${e.message}`));
     const until = Date.now() + HELD_MS;
     if (store) this.p.settingsKeys()?.recoveredWith(pairs[1]!, HELD_MS);
     const reopen = async () => {
       if (!this.held) return;
       if (Date.now() > this.held.until) return this.letGoOfBackups();
       const n = await this.personScope.spacesReopened(this.held.pairs).catch(() => 0);
-      if (n) this.p.log(`your sealed spaces: ${n} open here with your backup key`);
+      if (n) this.p.log(`what is sealed for you: opened with your backup key in ${n} workspace(s) here`);
     };
     const timer = setInterval(() => void reopen(), REOPEN_MS);
     timer.unref?.();

@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { seal, readSealKey } from '../src/sealing.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces, withLater, holderSetting, workspaceSetting } from '../src/you.js';
-import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, HOLDER_STALE_MS, metIn, noting, offered, openingAgain, type ComputersKnown, type HeldHere, unmet } from '../src/yourWorkspaces.js';
+import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, HOLDER_STALE_MS, metIn, noting, offered, openingAgain, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import type { YouKeeper } from '../src/youStore.js';
@@ -579,9 +579,28 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(existsSync(back)).toBe(true);
   });
 
+  // The review of 26 December: the hub told only the workspaces as the app went, so your settings' node kept its links
+  // and the device's one swarm awake in the background, and nothing took them up again on return.
+  it('lets go of your settings with the app and takes them up again, the device’s swarm asleep meanwhile (1040)', async () => {
+    const laptop = await own('Laptop');
+    expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
+    await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
+    type Told = { away: { suspended: boolean }; transport: { swarm: { asleep: boolean } | null } };
+    const settings = () => laptop.you()!.host!.host.peers!.node as unknown as Told;
+    await until(() => !!settings().transport.swarm, 20_000, 'your settings on the swarm');
+    await laptop.h.hub.suspend();
+    expect(settings().away.suspended).toBe(true);
+    expect(settings().transport.swarm?.asleep).toBe(true);
+    await laptop.h.hub.resume();
+    expect(settings().away.suspended).toBe(false);
+    expect(settings().transport.swarm?.asleep).toBe(false);
+  });
+
   // The iPhone of 21 December, by the routes the app uses: removed, signed in again, and left by the Kuraa of then with
-  // the secret of before. Reconnect… (YourKeys.vue) shows the device's words, though it is signed in.
-  it('offers what was made since on a device whose settings had lost the others, once it is reconnected by its words (1025)', async () => {
+  // the secret of before: it looked for your settings by that secret, found no one for four days, and needed
+  // a way back of its own (1025, gone with 1040's 3d). Under its own key (1040) it reaches them, shows its new key and
+  // opens the secret sealed to it.
+  it('offers what was made since on a device removed and signed in again, though it took nothing of your settings then (1025, 1040)', async () => {
     const offeredOn = async (c: Own) => (await c.call<{ workspaces?: { name: string }[] }>('/hub/api/yours')).body.workspaces?.map((w) => w.name) ?? [];
 
     const laptop = await own('Laptop');
@@ -597,27 +616,21 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     // Removed on the laptop, not as lost, while it is off: the settings' secret made anew all the same.
     expect((await laptop.call('/api/person/revoke', { key: first })).status).toBe(200);
     await until(async () => (await secretOf(laptop)) !== before, 20_000, 'the secret to be made anew');
-    // Signed in again on the Kuraa of then, which took nothing of the settings it was handed, as it had that store already.
+    // Signed in again, taking nothing of the settings it is handed, nor keeping where they are: as the Kuraa of then.
     phone = await own('iPhone', home);
     await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings');
     phone.you()!.join = () => Promise.resolve();
+    phone.you()!.handed = () => Promise.resolve();
     await byWords(laptop, phone);
-    await phone.close();
-    phone = await own('iPhone', home);
-    await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings again');
     expect((await laptop.call('/hub/api/workspaces', { kind: 'new', name: 'Aging Project' })).status).toBe(201);
-    await new Promise((r) => setTimeout(r, 4000 * SLOW));
-    expect(await secretOf(phone)).toBe(before);
-    expect(await offeredOn(phone)).toEqual([]);
-
-    await byWords(laptop, phone);
     await until(async () => (await offeredOn(phone)).includes('Aging Project'), 60_000, 'the phone to be offered the laptop’s workspace');
     expect(await secretOf(phone)).toBe(await secretOf(laptop));
   });
 
   // The iPhone of 25 December: its page let go of the words as its syncing stopped to start again under its new key,
-  // which cut the laptop off ("The other device did not finish"), again at each try.
-  it('is reconnected by its words though its page lets go of them as it takes the answer (1035)', async () => {
+  // which cut the laptop off ("The other device did not finish"), again at each try. Since 1040 a device reconnected
+  // keeps its key, and its syncing does not start again at all.
+  it('is reconnected by its words with the key it had, its syncing not started again (1035, 1040)', async () => {
     const laptop = await own('Laptop');
     expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
     await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
@@ -625,26 +638,27 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     await byWords(laptop, phone);
     await until(async () => !!(await secretOf(phone)) && (await secretOf(phone)) === (await secretOf(laptop)), 30_000, 'the phone to take Ada’s settings');
     const settings = phone.you()!.host!.host;
+    const had = (await phone.call<{ person: { signing: string } }>('/api/person')).body.person.signing;
     const shown = await phone.call<{ id: string; code: string }>('/api/pair', { kind: 'device' });
     const asks = await laptop.call<{ asking: string }>('/api/person/devices/add', { line: shown.body.code });
-    // The page lets go of them just as its syncing starts again.
     const again = settings.comeBack.bind(settings);
-    let letGo = false;
+    let restarted = false;
     settings.comeBack = async () => {
-      await fetch(`${phone.h.url}/api/pair/${shown.body.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${phone.h.token}` } });
-      letGo = true;
+      restarted = true;
       await again();
     };
     const got = await laptop.call<{ key?: string; error?: string }>('/api/person/asking', { asking: asks.body.asking, yes: true });
-    expect([got.status, got.body.error]).toEqual([200, undefined]);
-    // It goes on as the device vouched for, syncing again.
-    await until(() => letGo && !!phone.you()?.host?.host.peers, 60_000, 'the phone’s settings to sync again');
-    expect((await phone.call<{ person: { signing: string } }>('/api/person')).body.person.signing).toBe(got.body.key);
+    expect([got.status, got.body.error, got.body.key]).toEqual([200, undefined, had]);
+    // It goes on as the device it was: the same key, the same syncing.
+    await fetch(`${phone.h.url}/api/pair/${shown.body.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${phone.h.token}` } });
+    expect((await phone.call<{ person: { signing: string } }>('/api/person')).body.person.signing).toBe(had);
+    expect(restarted).toBe(false);
+    expect(phone.you()?.host?.host).toBe(settings);
   });
 
   // Removed on the laptop, its other workspaces get a new secret (0916): signed in again, the phone looked for them by the
   // one of before, and each was joined again by a link.
-  it.each([['off', false], ['on', false], ['off', true]] as const)('goes on syncing a workspace whose secret was made anew by a device’s removal, once that device (%s meanwhile; another removed before it: %s) signs in again: the new one from your list (1029)', async (meanwhile, earlier) => {
+  it.each([['off', false], ['on', false], ['off', true]] as const)('goes on syncing a workspace whose secret was made anew by a device’s removal, once that device (%s meanwhile; another removed before it: %s) signs in again: the new one sealed to it (1029, 1041)', async (meanwhile, earlier) => {
     const laptop = await own('Laptop');
     expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
     await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
@@ -912,35 +926,10 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
   });
 });
 
-// The iPhone of 21 December: its workspaces synced with the laptop every day, its settings with nothing, unsaid.
-describe('a computer your settings have lost, and where each workspace is (1025)', () => {
+describe('where each workspace is (1025)', () => {
   const now = Date.UTC(2026, 11, 25, 12);
   const days = (n: number) => now - n * 24 * 60 * 60 * 1000;
   const k = (key: string, name: string, seen: number | null, within: string | null = null) => ({ key, names: [name], held: false, seen, within });
-
-  it('is one your workspaces met a day or more after your settings last did', () => {
-    const settings = { keys: [k('lap', 'Laptop', days(4)), k('tab', 'Tablet', days(0.5)), k('old', 'Old Mac', days(30))], cut: [] };
-    const workspaces = { keys: [k('lap', 'Laptop', now), k('tab', 'Tablet', now), k('old', 'Old Mac', days(30)), k('me', 'iPhone', now)], cut: [] };
-    expect(unmet(settings, workspaces, 'me', now)).toEqual([{ name: 'Laptop', since: days(4) }]);
-  });
-
-  it('is not one removed, one your settings never met, nor a browser on a server', () => {
-    const settings = { keys: [k('gone', 'Lost', days(9)), k('web', 'Browser', days(9), 'srv')], cut: [] };
-    const workspaces = { keys: [k('gone', 'Lost', now), k('web', 'Browser', now, 'srv'), k('new', 'Tablet', now)], cut: ['gone'] };
-    expect(unmet(settings, workspaces, 'me', now)).toEqual([]);
-  });
-
-  it('is not one back under a new key, signed in again, though its old key’s times stay apart; nor one your workspaces no longer meet', () => {
-    const apart = k('old', 'iPhone', days(4));
-    const last = k('old', 'iPhone', days(0.1));
-    expect(unmet({ keys: [apart], cut: [] }, { keys: [last], cut: [] }, 'me', now)).toHaveLength(1);
-    // Your settings met it since, by its new key: at once no longer said.
-    expect(unmet({ keys: [apart, k('new', 'iPhone', now)], cut: [] }, { keys: [last, k('new', 'iPhone', now)], cut: [] }, 'me', now)).toEqual([]);
-    // Another of yours met since says nothing of it.
-    expect(unmet({ keys: [apart, k('mac', 'Mac', now)], cut: [] }, { keys: [last], cut: [] }, 'me', now)).toHaveLength(1);
-    // And in time, whatever its new name.
-    expect(unmet({ keys: [apart], cut: [] }, { keys: [k('old', 'iPhone', days(2))], cut: [] }, 'me', now)).toEqual([]);
-  });
 
   it('a workspace says which of your other computers it met in the last fortnight, by name', () => {
     expect(metIn({ keys: [k('lap', 'Laptop', days(1)), k('old', 'Old Mac', days(30)), k('gone', 'Lost', now), k('me', 'iPhone', now)], cut: ['gone'] }, 'me', now)).toEqual(['Laptop']);

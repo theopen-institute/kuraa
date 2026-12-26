@@ -6,7 +6,7 @@ changes: [0433, 0880, 0916]
 # 1025 · Your settings met again by a device signed in again, and where each workspace is
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1029](1029-a-workspaces-new-secret-from-your-list.md) and [1035](1035-reconnect-answered-before-syncing-starts-again.md).
+> Changed by [1029](1029-a-workspaces-new-secret-from-your-list.md), [1035](1035-reconnect-answered-before-syncing-starts-again.md) and [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md).
 <!-- /made -->
 
 > Changes [0433](0433-your-devices-and-a-device-removed-comes-back.md) (what a device signed in again takes),
@@ -56,4 +56,5 @@ A device removed does stop syncing your workspaces, as before: nothing to change
 ## Later
 
 - Reconnecting makes the device a new signing key, as every sign-in does; the one before stays yours, with no device
-  signing by it, until it is removed.
+  signing by it, until it is removed. *Done in
+  [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md).*

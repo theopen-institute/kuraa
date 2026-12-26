@@ -51,6 +51,11 @@ export interface HubCommonOptions {
   /** Syncing with other devices, for the workspaces that are shared: joined from an invite link, or that invited someone. */
   peers?: PeerOptions;
   log?: (m: string) => void;
+  /**
+   * How long a join by a link looks for a device to let it in (join.ts: two minutes), and how long after one cut short
+   * failed it is first tried again (hub-joins.ts, goOnWith: half a minute, longer each time). Shortened by tests.
+   */
+  joinPace?: { lookMs?: number; againMs?: number };
 }
 
 /**
@@ -161,6 +166,13 @@ export interface AppHubOptions extends HubCommonOptions {
    * person this computer keeps (the command line, `pnpm dev`).
    */
   personFile?: string;
+  /**
+   * Where this device's one key is kept (1040): every workspace made, joined or copied here is this device under it
+   * (storedKeys.ts, takeDeviceKey), so two devices have one connection for all they share. Beside what is the device's
+   * and this hub's alone (two hubs on one computer never share it). None: each workspace a key of its own, as a
+   * server's and a server device's are (deviceKeyFor).
+   */
+  deviceKeyFile?: string;
   /**
    * Whose documents the system's search holds (0402; 0479: each person's own, their documents given as theirs).
    * Default: the hub's person's (`people`).
@@ -493,6 +505,13 @@ export interface HubList {
   newer?: true;
   /** The device has a Trash where a workspace's folder, or its history, goes as it is put away (0545); else (a phone) Kuraa keeps it 30 days, then deletes it. */
   trash: boolean;
+  /**
+   * Joins by a link that were cut short and are being gone on with (1040): whose device made each link, where it says,
+   * and what the join waits for. Not workspaces yet: said where a join under way shows, until each is joined or given up.
+   */
+  joining?: { from?: string; waits: string }[];
+  /** Joins gone on with that were given up, for a reason that will not change: said once, with why. */
+  gaveUp?: { id: string; from?: string; why: string }[];
 }
 
 /** What GET /hub/api/folders answers: the folders in one, to choose one from. */

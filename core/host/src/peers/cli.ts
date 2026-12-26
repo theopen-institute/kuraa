@@ -11,7 +11,6 @@
 //                                                     out of the list of processes other users of the computer can read
 //   kuraa devices  [--dir .]                     this device and the others in the workspace, and whose they are
 //   kuraa name <name> [--dir .]                  what this device is called
-//   kuraa remove-device <name> [--dir .]         out of the workspace for good (it keeps its copy)
 //   kuraa person [create <name> | use [--dir .] | revoke <key>]
 //                                                     your identity, and this computer's signing key (person.ts)
 //   kuraa fork     [--dir .]                     make this copy a workspace of its own
@@ -28,7 +27,7 @@ import { hostTopics } from '../cli-topics.js';
 import { join, resolve } from 'node:path';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
-import { ANOTHER_COPY_HERE, Identity } from './identity.js';
+import { Identity } from './identity.js';
 import { decodeLink, type LinkHints } from './invite.js';
 import { cutoffHere } from './spaceCutoffs.js';
 import { readFile } from 'node:fs/promises';
@@ -50,7 +49,7 @@ import { readSecretFile, seenOnCommandLine } from '../base/secretGiven.js';
 /** Commands, and other names they go by. */
 const ALIASES: Record<string, string> = { link: 'invite', links: 'invites', 'revoke-link': 'revoke-invite', backup: 'online' };
 
-export const PEER_COMMANDS = ['invite', 'invites', 'revoke-invite', 'join', 'devices', 'name', 'remove-device', 'people', 'role', 'owner', 'remove-person', 'rules', 'rule', 'group', 'online', 'fork', 'signing-key', 'person', 'relay', ...Object.keys(ALIASES)];
+export const PEER_COMMANDS = ['invite', 'invites', 'revoke-invite', 'join', 'devices', 'name', 'people', 'role', 'owner', 'remove-person', 'rules', 'rule', 'group', 'online', 'fork', 'signing-key', 'person', 'relay', ...Object.keys(ALIASES)];
 
 /** The ways into a workspace besides the DHT this device knows (node.ts keeps them in hints.json), for an invite link. */
 async function storedHints(dir: string, id: Identity, relays: string[]): Promise<LinkHints> {
@@ -291,25 +290,6 @@ export async function peerCommand(argv: string[]): Promise<void> {
       // the spaces they read that this copy holds nothing of, their readers say what still counts (0959).
       await id.adminOp({ t: 'revoke', group: WORKSPACE, who, ...(await cutoffHere(git, await id.policy(), who)) }, key);
       return say(`Took ${arg} out of this workspace, with their devices. Other devices learn of it when they next meet this one.`);
-    }
-    case 'remove-device': {
-      if (!arg) throw new Error('Usage: kuraa remove-device <name or key> (kuraa devices lists them)');
-      const { git, id } = await identityAt(values.dir!);
-      const m = (await id.members()).find((x) => x.name === arg || x.key === arg);
-      if (!m) throw new Error(`No paired device called ${arg}`);
-      // What the app refuses (peers.ts, removeDevice), refused here too.
-      const me = (await id.deviceKey()).publicKey.toString('hex');
-      if (await id.isServerDevice(m.key)) throw new Error('This is a server’s device: remove the server from its view under People in the app instead');
-      // An admin, or whoever it is: one's own lost or retired computer (0068).
-      if (!(await id.mayRemove(me, m.key))) throw new Error('Only an admin of this workspace, or whoever it is, can remove a computer');
-      // Its signing key dropped here (0072), with the commits this device has: what it signed among them still counts.
-      const { key } = await asPerson(git, id, false);
-      const target = await id.signingKeyOf(m.key);
-      if (!target) throw new Error(`${m.name} has said no key it signs with`);
-      if (target === key.publicKey.toString('hex')) throw new Error(ANOTHER_COPY_HERE);
-      // It knew the workspace's secret: the drop carries a new one (0050, 0916), so it can no longer find the others.
-      await id.dropKey(target, await cutoffHere(git, await id.policy(), await id.personOfKey(target)), key);
-      return say(`Removed ${m.name}, for good: it keeps its copy, but no longer syncs with this workspace, and can no longer find its devices. Other devices learn of it when they next meet this one.`);
     }
     case 'person': {
       const file = personFile();

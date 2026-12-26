@@ -641,7 +641,11 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
   await swipe(page, [6, height / 2], [width * 0.7, height / 2 + 10]);
   await expect(open).toHaveCount(1);
   await expect(page.getByTestId('nav-scrim')).toBeVisible();
-  await expect.poll(() => drawer.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThan(-1);
+  // The page aside from over it by its width, the drawer itself where it always is (1037).
+  const left = (l: Locator) => l.evaluate((el) => Math.round(el.getBoundingClientRect().left));
+  const main = page.locator('.pane-centre');
+  await expect.poll(async () => (await left(main)) - Math.round((await drawer.boundingBox())!.width)).toBe(0);
+  expect(await left(drawer)).toBe(0);
 
   // Back to the left over it: closed.
   const box = (await drawer.boundingBox())!;
@@ -651,7 +655,7 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
 
   // A swipe given up leaves the drawer as it was, nothing of it left drawn: a second finger put down partway, or the
   // touch taken by the system (its own swipe from the edge) however far it was drawn; open, the same.
-  const drawn = () => drawer.evaluate((el) => el.style.transform + el.style.visibility);
+  const drawn = async () => (await main.evaluate((el) => el.style.transform + el.style.transition)) + (await drawer.evaluate((el) => el.style.visibility));
   await swipe(page, [6, height / 2], [width * 0.7, height / 2], 8, { second: true });
   await expect(open).toHaveCount(0);
   expect(await drawn()).toBe('');
@@ -663,8 +667,39 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
   await swipe(page, [box.x + box.width - 30, height / 2], [10, height / 2], 8, { cancel: true });
   await expect(open).toHaveCount(1);
   expect(await drawn()).toBe('');
-  await page.getByTestId('nav-scrim').tap({ position: { x: width - 10, y: height / 2 } });
+  await page.getByTestId('nav-scrim').tap({ position: { x: 20, y: height / 2 } });
   await expect(open).toHaveCount(0);
+
+  // The page is under the finger as it is drawn, not only once it is let go of; its text not laid out again.
+  const followed = await page.evaluate(async (y) => {
+    const on = document.elementFromPoint(6, y)!;
+    const main = document.querySelector('.pane-centre')!;
+    const send = (type: string, x: number) => {
+      const t = { identifier: 5, clientX: x, clientY: y, target: on };
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : [t] });
+      Object.defineProperty(e, 'changedTouches', { value: [t] });
+      on.dispatchEvent(e);
+    };
+    const at: number[] = [];
+    send('touchstart', 6);
+    for (const x of [56, 106, 156]) {
+      await new Promise((r) => setTimeout(r, 60));
+      send('touchmove', x);
+      await new Promise((r) => requestAnimationFrame(r));
+      at.push(Math.round(main.getBoundingClientRect().left));
+    }
+    // Held still, then let go of short of half way: back over the drawer.
+    await new Promise((r) => setTimeout(r, 60));
+    send('touchmove', 107);
+    await new Promise((r) => setTimeout(r, 60));
+    send('touchmove', 106);
+    send('touchend', 106);
+    return at;
+  }, height / 2);
+  expect(followed).toEqual([50, 100, 150]);
+  await expect(open).toHaveCount(0);
+  await expect.poll(() => left(main)).toBe(0);
 
   // The grip at the left edge (0994), half way down, saying the drawer is there: pressed, it opens it; gone while it is
   // open, back as it closes. The button that opens it is at the page's top left, level with ⋯ at its top right.
@@ -675,7 +710,7 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
   await grip.tap();
   await expect(open).toHaveCount(1);
   await expect(grip).toBeHidden();
-  await page.getByTestId('nav-scrim').tap({ position: { x: width - 10, y: height / 2 } });
+  await page.getByTestId('nav-scrim').tap({ position: { x: 20, y: height / 2 } });
   await expect(open).toHaveCount(0);
   await expect(grip).toBeVisible();
   const show = (await page.getByTestId('show-navigation').boundingBox())!;
@@ -704,7 +739,7 @@ test('the drawer swiped out from anywhere on the page (1024): not up or down it,
     return [Math.min(b.x + b.width / 2, width / 3), b.y + b.height / 2] as [number, number];
   };
   const shut = async () => {
-    await page.getByTestId('nav-scrim').tap({ position: { x: width - 10, y: height / 2 } });
+    await page.getByTestId('nav-scrim').tap({ position: { x: 20, y: height / 2 } });
     await expect(open).toHaveCount(0);
   };
 

@@ -411,7 +411,7 @@ test('the sidebar\'s edge (0186): dragged wider or narrower, within bounds, by t
   expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-width'))).toBeNull();
 });
 
-test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at first; opened by the button at the page\'s top left (0994), closed by a file opened from it, the page dimmed behind it, Escape, its own button; a dialog (Export) over it, left as it was; the choice on a computer left as it was; History a sheet, not hidden', async ({ page }) => {
+test('at a phone\'s width (0294): the sidebar a drawer beneath the page (1037), closed at first; opened by the button at the page\'s top left (0994), closed by a file opened from it, the page aside and dimmed, Escape, its own button; a dialog (Export) over it, left as it was; the choice on a computer left as it was; History a sheet, not hidden', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `drawer-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Pocket ${id}\n---\n\nSmall screens too.\n` }) })).status).toBe(201);
@@ -435,7 +435,7 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   expect(button.x).toBeLessThan(40);
   expect(button.y).toBeLessThan(80);
 
-  // Opened: over the page (which keeps its width), the page dimmed; a file opened from it closes it.
+  // Opened: the page aside from over it (keeping its width), dimmed; a file opened from it closes it.
   await show.click();
   await expect(tree).toBeVisible();
   await expect(scrim).toBeVisible();
@@ -444,15 +444,20 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   const box = (await nav.boundingBox())!;
   expect(box.x).toBe(0);
   expect(box.width).toBeLessThan(390);
+  // The page stands beside it, whole, with the button at its top left, neither covering the other (1037).
+  const pageLeft = () => page.locator('.pane-centre').evaluate((el) => Math.round(el.getBoundingClientRect().left));
+  await expect.poll(pageLeft).toBe(Math.round(box.width));
+  await expect.poll(async () => Math.round((await show.boundingBox())!.x - box.width)).toBe(Math.round(button.x));
   await tree.click();
   await expect(page.getByTestId('editor')).toContainText('Small screens too.');
   await expect(tree).toBeHidden();
-  await expect(scrim).toHaveCount(0);
+  await expect(scrim).toBeHidden();
+  await expect.poll(pageLeft).toBe(0);
 
   // The dimmed page pressed, beside the drawer: closed.
   await show.click();
   await expect(tree).toBeVisible();
-  await scrim.click({ position: { x: 370, y: 400 } });
+  await scrim.click({ position: { x: 30, y: 400 } });
   await expect(tree).toBeHidden();
 
   // A menu opened in it, Escape: the menu goes, the drawer stays; Escape again, the drawer goes.
@@ -482,7 +487,7 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   await expect(tree).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(tree).toBeHidden();
-  await expect(scrim).toHaveCount(0);
+  await expect(scrim).toBeHidden();
 
   // History: a sheet over the page's lower part, the ⋯ above it still in view.
   await page.getByTestId('document-menu-button').click();

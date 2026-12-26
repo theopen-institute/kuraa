@@ -571,11 +571,12 @@ dialog.modal-backdrop:focus { outline: none; }
 
 /* A phone's width (0294, as PHONE_QUERY in widths.ts has it): navigation is a drawer over the page, from the
    left, and the page has the window's whole width. The drawer closed, the button at the page's top left opens it (0994),
-   and a grip at the left edge says it is swiped out from there; open, the page behind it is dimmed, and pressed, it
-   closes. */
+   and a grip at the left edge says it is swiped out from there; open, the page is dimmed, and pressed, it closes. The
+   drawer lies beneath the page (1037) and does not move: the page, with what lies over it, goes aside from over it, by
+   transforms alone, so nothing in it is laid out again. */
 @media (max-width: 700px) {
-  /* Its own stacking context, so the drawer is above the page but below the menus opened from it (drawn outside). */
-  .panes.nav-drawer { grid-template-columns: minmax(0, 1fr) !important; isolation: isolate; }
+  /* Its own stacking context, so the drawer is beneath the page but above what is behind them both. */
+  .panes.nav-drawer { --drawer: min(320px, 86vw); grid-template-columns: minmax(0, 1fr) !important; isolation: isolate; }
   .panes.nav-drawer .pane-right { left: 0; }
   /* The drawer, its scrim and a peek (a sheet the window's width here) reach up under the clock and battery, their own
      colour there (the drawer's and the peek's padding, not the page's strip above them), the strip dimmed with the page.
@@ -583,12 +584,18 @@ dialog.modal-backdrop:focus { outline: none; }
   .app { --reach-up: env(safe-area-inset-top); }
   .app:has(> .banner) { --reach-up: 0px; }
   .panes.nav-drawer > .layout-area > * {
-    position: absolute; top: calc(-1 * var(--reach-up)); bottom: 0; left: 0; z-index: 40; width: min(320px, 86vw);
-    box-shadow: 6px 0 24px rgb(0 0 0 / 0.16); padding-top: var(--reach-up); padding-bottom: env(safe-area-inset-bottom);
-    transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
+    position: absolute; top: calc(-1 * var(--reach-up)); bottom: 0; left: 0; z-index: -1; width: var(--drawer);
+    padding-top: var(--reach-up); padding-bottom: env(safe-area-inset-bottom);
   }
-  .panes.nav-drawer.nav-hidden > .layout-area > * { transform: translateX(-100%); box-shadow: none; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 200ms; }
-  .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.32); animation: nav-show-in 200ms ease-out; }
+  /* Unseen once the page is back over it. */
+  .panes.nav-drawer.nav-hidden > .layout-area > * { transition: visibility 0s linear 200ms; }
+  /* What goes aside: the page, a sheet over it, the button at its top left, and what dims them (drawerSwipe.ts's too). */
+  .panes.nav-drawer > :is(.pane-centre, .pane-right, .nav-show, .nav-scrim) { transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms ease-out; }
+  .panes.nav-drawer:not(.nav-hidden) > :is(.pane-centre, .pane-right, .nav-show, .nav-scrim) { transform: translateX(var(--drawer)); }
+  /* Its edge over the drawer, and its own colour up under the clock where nothing in it is drawn there. */
+  .panes.nav-drawer:not(.nav-hidden) > .pane-centre { box-shadow: 0 calc(-1 * var(--reach-up)) 0 var(--surface), -4px 0 20px rgb(0 0 0 / 0.16); }
+  .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.2); }
+  .panes.nav-drawer.nav-hidden > .nav-scrim { opacity: 0; visibility: hidden; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms ease-out, visibility 0s linear 200ms; }
   .nav-scrim, .peek-scrim { top: calc(-1 * var(--reach-up)); }
   /* …which the page's area, clipping what is wider than it, would cut off at its top. */
   .pane-centre { overflow: clip visible; }
@@ -607,6 +614,8 @@ dialog.modal-backdrop:focus { outline: none; }
     z-index: 26; top: 8px; bottom: auto; left: 8px; width: 44px; height: 44px; opacity: 1; color: var(--text);
   }
   .panes.nav-drawer .nav-show svg { width: 20px; height: 20px; }
+  /* Pressed by a finger, it stays pointed at (:hover) after: not drawn so on the page put aside. */
+  .panes.nav-drawer:not(.nav-hidden) > .nav-show { background: none; }
   /* The active pane's top band clear of it (`--nav-corner`: 8px in, its 44px): Back and Forward beside it, the way back
      from a document after them (`--clear-of-history`, 0318's 108px, moved over), its tabs after it; where no Back and
      Forward are drawn, a folder's view, a file shown as it is or an empty page below it, in a row of its own as with them. */
@@ -642,10 +651,9 @@ dialog.modal-backdrop.surface-narrow-drawer[open] { place-items: stretch start; 
 dialog.modal-backdrop.surface-narrow-drawer > .modal.surface-frame { width: min(320px, 86vw); max-width: none; height: 100%; max-height: none; border-radius: 0 var(--r-10) var(--r-10) 0; }
 dialog.modal-backdrop.surface-narrow-sheet[open] { place-items: end stretch; }
 dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%; max-width: none; max-height: 70%; border-radius: var(--r-10) var(--r-10) 0 0; padding-bottom: env(safe-area-inset-bottom); }
-@media (max-width: 700px) { .panes.nav-drawer.nav-full > .layout-area > * { width: 100vw; } }
+@media (max-width: 700px) { .panes.nav-drawer.nav-full { --drawer: 100vw; } }
 @media (max-width: 700px) and (prefers-reduced-motion: reduce) {
-  .panes.nav-drawer > .layout-area > *, .panes.nav-drawer.nav-hidden > .layout-area > * { transition: none; }
-  .nav-scrim { animation: none; }
+  .panes.nav-drawer.nav-hidden > .layout-area > *, .panes.nav-drawer > :is(.pane-centre, .pane-right, .nav-show, .nav-scrim), .panes.nav-drawer.nav-hidden > .nav-scrim { transition: none; }
 }
 @media (max-width: 900px) and (prefers-reduced-motion: reduce) { .pane-right { animation: none; } }
 
@@ -1653,6 +1661,9 @@ html:has(.app.page-alone) body { background: var(--surface); }
 /* The page alone is the active pane's, all of the main area (0178). */
 .app.page-alone .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
 .app.page-alone .panes { grid-template-columns: minmax(0, 1fr) !important; }
+/* Turned on with a phone's drawer open (by its keys): the page back over it (1037). */
+.app.page-alone .nav-scrim { display: none; }
+.app.page-alone .panes > .pane-centre { transform: none !important; }
 /* A peek's document alone (0490): all of the area, without the peek's bar or the page dimmed under it. */
 .app.page-alone .peek { inset: 0; width: auto; transform: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }
 .app.page-alone .peek-bar, .app.page-alone .peek-scrim { display: none; }

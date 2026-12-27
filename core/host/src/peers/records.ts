@@ -285,6 +285,14 @@ export const serverInfoMessage = (origin: string, key: string, at: string) => Bu
 /** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698). */
 export const accountGivenMessage = (server: string, email: string, at: number) => Buffer.from(accountGivenText(server, email, at));
 /**
+ * A checkpoint's ID: the hash of what it says (the one it follows, what it places, what it says the log makes, and
+ * the writer it appoints). Checked as its record is read (readRecord), and as the chain is (checkpoints.ts).
+ */
+export function checkpointId(previous: string | null, placed: readonly string[], state: string | undefined, appoints?: { n: number; key: string }): string {
+  return hashing('sha256').update(`checkpoint\0${previous ?? ''}\0${placed.join('\0')}${state ? `\0state\0${state}` : ''}${appoints ? `\0writer\0${appoints.n}\0${appoints.key}` : ''}`).digest('hex');
+}
+
+/**
  * What a signing key signs to say a checkpoint (0940): the checkpoint, by its ID, which covers what it places and the
  * one before it, in its workspace. Whose the checkpoint is: the key's person's, whatever its device says it signs with later.
  */
@@ -470,6 +478,10 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, signedEntry(rec))) return null;
   if (kind === 'checkpoint' && rec.signer !== undefined && !proven(checkpointMessage(rec.workspace, rec.subject), rec.signer)) return null;
+  // And its ID what it says: its signature is over the ID alone, so a copy that places, follows or says the log makes
+  // something else, its ID and signature as they were, read as signed, and was kept in the true one's place (the true
+  // one, coming after, was one held already), its chain ending there on this device.
+  if (kind === 'checkpoint' && rec.signer !== undefined && rec.subject !== checkpointId(rec.previous ?? null, rec.placed ?? [], rec.state, rec.n !== undefined ? { n: rec.n, key: rec.signer } : undefined)) return null;
   return rec;
 }
 

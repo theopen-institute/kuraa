@@ -33,9 +33,8 @@
 // here until it comes, or until another device of the owner's is made the writer beside it. The state a checkpoint
 // says is a check and no more: one this device works out otherwise is followed all the same, and said (`disagrees`).
 // Every device reads, and every device holding the same records reads the same order.
-import { hashing } from '../base/crypto.js';
 import type { Policy } from './policy.js';
-import { claimOf, policyEntry, type MemberRecord } from './records.js';
+import { checkpointId, claimOf, policyEntry, type MemberRecord } from './records.js';
 import { logKey } from './log.js';
 
 export interface Checkpoint {
@@ -56,9 +55,7 @@ export interface Checkpoint {
   appoints?: number;
 }
 
-export function checkpointId(previous: string | null, placed: readonly string[], state: string | undefined, appoints?: { n: number; key: string }): string {
-  return hashing('sha256').update(`checkpoint\0${previous ?? ''}\0${placed.join('\0')}${state ? `\0state\0${state}` : ''}${appoints ? `\0writer\0${appoints.n}\0${appoints.key}` : ''}`).digest('hex');
-}
+export { checkpointId };
 
 /**
  * The checkpoints among `records` of this workspace, those saying the same (the same ID) as one, each with the signing

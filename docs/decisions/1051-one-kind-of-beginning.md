@@ -5,6 +5,10 @@ changes: [1020, 1050]
 ---
 # 1051 · One kind of beginning
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-27: "pass it to part 3"); its one step is built with part 3.** Part 2 of the proposal *Authority one way*, as it stands after
 [1050](1050-a-change-of-owner-is-a-new-beginning.md) and the owner's rule that fraud is answered by a fork.
 

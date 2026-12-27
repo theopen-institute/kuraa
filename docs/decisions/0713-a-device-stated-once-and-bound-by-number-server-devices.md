@@ -6,7 +6,7 @@ changes: [0170, 0550, 0611, 0643, 0702, 0709]
 # 0713 · A device stated once and bound by number; server devices, one store each
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0918](0918-an-operation-names-its-person.md).
+> Changed by [0918](0918-an-operation-names-its-person.md) and [1052](1052-a-persons-devices-are-the-persons-to-say.md).
 <!-- /made -->
 
 > Changes [0702](0702-one-holder-and-devices.md) and [0550](0550-a-browser-named-in-its-vouch.md), whose statement and

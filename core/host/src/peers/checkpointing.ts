@@ -14,6 +14,7 @@
 // something has waited, what is read otherwise, where the writer is) is read here too, on every device.
 import { handedAt, type Identity } from './identity.js';
 import { checkpointId, nextCheckpoint, type CheckpointSaid } from './checkpoints.js';
+import { OWN_DEVICES } from './log.js';
 import { checkpointMessage, sign } from './records.js';
 import type { SigningKey } from '../signer.js';
 import type { SettledRecords } from './policyOrder.js';
@@ -282,7 +283,9 @@ export class Checkpointing {
     const writer = read.writer === key && !read.open;
     const takes = !writer && (!!read.writer || !read.waitingFor) && (await this.vacant(read)) && (await this.ownersDevice(read, key)) && (asked || (!read.chain.length && (await this.ctx.identity.begunBy()) === key) || !(await this.another(read, key)));
     if (!takes && (!writer || read.waitingFor)) return null;
-    if (!read.tail.length && !(takes && asked)) return null;
+    // The trial (1052): a sign-out is no entry, so the device that takes over from a writer signed out has nothing
+    // to place, and writes all the same.
+    if (!read.tail.length && !(takes && (asked || (OWN_DEVICES && !!read.writer)))) return null;
     const next = nextCheckpoint(read, takes ? key : undefined);
     if (!next) return null;
     const id = checkpointId(next.previous, next.placed, next.state, next.appoints);

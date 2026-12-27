@@ -434,7 +434,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   if (OWN_DEVICES) {
     const w = whoOf(mine as MemberRecord[], identitiesOf(mine as MemberRecord[]), true);
     const out = (k: string | undefined) => !!k && !w.personOf.has(k) && w.cut.has(k);
-    said = tail.map((k) => (k.startsWith('p:') && out(held.get(k)?.signer) ? `x:${k.slice(2)}` : k));
+    // And a join by a link that such a key granted: it rests on that key's word.
+    const passes = (r: MemberRecord | undefined) => out(r?.signer) || (r?.op?.t === 'join' && out(r.op.granter));
+    said = tail.map((k) => (k.startsWith('p:') && passes(held.get(k)) ? `x:${k.slice(2)}` : k));
   }
   if (!lacks) for (const key of tail) put(key);
   return { order: carry(order, tail.filter((k) => k.startsWith('p:')).map((k) => k.slice(2))), tail: said, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };

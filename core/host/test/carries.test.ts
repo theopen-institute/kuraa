@@ -293,13 +293,13 @@ describe('each carry in the list', () => {
     expect(await carryWorkspace(ctx, CARRIES)).toMatchObject([{ id: 'log-begun-again', carried: true }]);
     expect((await id.records()).filter((r) => r.kind === 'checkpoint')).toEqual([]);
     expect(lines.some((l) => l.includes('begins again'))).toBe(true);
-    // The owner's device places the whole log, who is who with it, in a checkpoint that says its state.
+    // The owner's device places the whole log, its operations alone (1052), in a checkpoint that says its state.
     expect(await checkpointing.writeNow()).not.toBeNull();
     const read = await id.settled();
     expect(read.chain).toHaveLength(1);
     expect(read.tail).toEqual([]);
     expect(read.disagrees).toEqual([]);
-    expect(read.chain[0]!.placed.filter((k) => k.startsWith('e:') || k.startsWith('c:')).length).toBeGreaterThan(0);
+    expect(read.chain[0]!.placed.every((k) => k.startsWith('p:'))).toBe(true);
     expect((await id.policy()).owner).toBe(ada.id);
     // Again: not needed, nothing let go of.
     const records = (await id.records()).length;

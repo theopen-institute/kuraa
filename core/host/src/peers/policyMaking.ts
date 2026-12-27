@@ -6,12 +6,13 @@
 import { randomBytes } from '../base/crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Refusal, type Role } from './policy.js';
-import { firstState, spaceIdFor, makeOp, type GenesisState, type MakerStatement, type PolicyOp, type SealedSecret } from './policyOps.js';
+import { firstState, handoverMessage, spaceIdFor, makeOp, type GenesisState, type HandedWord, type MakerStatement, type PolicyOp, type SealedSecret } from './policyOps.js';
 import { NotAllowed } from '../base/errors.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import { statementsOn, type Who } from './who.js';
-import type { IdentityState } from './kel.js';
+import { keyNow, type IdentityState } from './kel.js';
+import { verifyHex } from './keyKinds.js';
 
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
 export const BLOCKED_HERE = 'This computer is blocked in this workspace, so nothing it does counts here';
@@ -131,7 +132,7 @@ export class PolicyMaking {
   /**
    * The statement an operation signed with `key` names as its maker's (0918): the person whose the key is, as the
    * records say, and the highest-numbered statement of theirs for it as a device (0713); undefined where the key is no
-   * one's here yet, or stated with no number (from before 0713): the operation then names none.
+   * one's here yet: the operation then names none, and counts as no one's (1052).
    */
   async statementFor(key: string): Promise<MakerStatement | undefined> {
     const list = await this.ctx.records();
@@ -139,8 +140,9 @@ export class PolicyMaking {
     if (!person) return undefined;
     // Of those by a key ever the person's identity's, as judging reads them (who.ts, statementsOn): one by any other key
     // (0939, a second claim) is a statement judging never reads, so an operation naming it would count for nothing.
-    const n = statementsOn(list, this.ctx.identities(list)).numbers.get(`${person}\0${key}`) ?? 0;
-    return n > 0 ? { person, n } : undefined;
+    // The number is read by no one since 1052 (an operation is its maker's by the person it names): 1 where their
+    // statement has none (from before 0713), so that what such a device makes says whose it is too.
+    return { person, n: statementsOn(list, this.ctx.identities(list)).numbers.get(`${person}\0${key}`) ?? 1 };
   }
 
   /**
@@ -178,30 +180,37 @@ export class PolicyMaking {
   }
 
   /**
-   * The owner's role handed to `who` (0070), by the owner's identity's own act (0979): `give` asks their identity to sign
-   * it (with them there, as a key's revocation is asked), for this workspace, its genesis, the handover's number and the
-   * signing key it is made with; then it is made with that key, after what this device held as it asked. `link`: by an
-   * invite link for one person (0862), to whoever its join let in, `who`, with the word `given` when it was made.
-   * Refused here first if this person may not, and checked after.
+   * The word that hands the owner's role to `who` (0070), the owner's identity's own (0979): `give` asks their identity
+   * to sign it (with them there, as a key's revocation is asked), for this workspace, its genesis, the handover's
+   * number and the signing key its beginning is made with. `link`: by an invite link for one person (0862), to whoever
+   * its join let in, `who`, with the word given when it was made. Refused here if this person may not, or the word
+   * does not hold: no device would follow its beginning. No operation is made (1052): the word goes in the beginning
+   * that hands the workspace on (identity.ts, handOver).
    */
-  async handOver(who: string, key: KeyPair, give: HandoverGiver | { link: string; word: HandoverWord & { n: number; signer: string } }): Promise<void> {
+  async handedWord(who: string, key: KeyPair, give: HandoverGiver | { link: string; word: HandoverWord & { n: number; signer: string } }): Promise<HandedWord> {
     const ws = await this.ctx.workspace();
     const genesis = await this.ctx.pin();
     const policy = await this.ctx.policy();
     const signer = key.publicKey.toString('hex');
-    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(signer)?.key ?? null;
+    const list = await this.ctx.records();
+    const me = (await this.ctx.who(list)).personOf.get(signer)?.key ?? null;
     if (!ws || !genesis || !policy.founded) throw new Error(NO_POLICY);
-    if (!policy.isOwner(me)) throw new NotAllowed('Only the owner gives the owner’s role');
+    if (!me || !policy.isOwner(me)) throw new NotAllowed('Only the owner gives the owner’s role');
     if (who === me) throw new Error('You are the owner already');
     if (!policy.role(who)) throw new Error('Whoever takes it must be in the workspace: invite them first');
-    const parents = policy.heads;
+    const n = policy.handovers + 1;
     // By a link's word (0862), with the key it was given for: this device's signing key changed since, it is given anew.
     if (typeof give !== 'function' && give.word.signer !== signer) throw new Error('This device’s key changed since the link was made: make a new one');
-    const op: PolicyOp = typeof give === 'function'
-      ? { t: 'owner', who, n: policy.handovers + 1, ...(await give({ workspace: ws.id, genesis, who, n: policy.handovers + 1, signer })) }
-      : { t: 'owner', who, n: give.word.n, link: give.link, personKey: give.word.personKey, given: give.word.given };
-    const id = await this.makePolicy(op, key, { mustCount: true, parents });
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
+    const word: HandedWord = typeof give === 'function'
+      ? { who, n, ...(await give({ workspace: ws.id, genesis, who, n, signer })), signer }
+      : { who, n: give.word.n, link: give.link, personKey: give.word.personKey, given: give.word.given, signer };
+    // As each device that follows it asks (identity.ts, handedBy and differs): the next handover, by a key the
+    // owner's identity has, for this workspace and genesis; by a link, only to whom it let in.
+    const mine = this.ctx.identities(list).get(me);
+    const holds = word.n === n && !!mine && keyNow(mine, word.personKey) && (!word.link || policy.usedBy.get(word.link) === who)
+      && verifyHex(word.personKey, handoverMessage(ws.id, genesis, { who, link: word.link }, word.n, signer), word.given);
+    if (!holds) throw new Error('That change is not allowed');
+    return word;
   }
 
   /**

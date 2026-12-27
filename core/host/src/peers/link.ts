@@ -155,7 +155,9 @@ export const CONTROL = 'kuraa/control/1';
  * would read another policy from the same records: MIN_PROTOCOL); all that rides on 34 is gathered in 1013, *Protocol
  * 34: what it breaks*; 36: 1050 (a change of owner begins the log again, the beginning carrying the owner's identity's
  * word, `handed`: an older device reads such a genesis as signed wrongly and stays under a chain no one writes, and
- * would itself be made the writer after a handover, which a newer one follows no more: MIN_PROTOCOL).
+ * would itself be made the writer after a handover, which a newer one follows no more: MIN_PROTOCOL), and with it,
+ * 36 not yet released, 1052 (the log holds operations alone, a signed-out key noted by the primary device, a handover
+ * made as its beginning: another state said, and another policy read from the same records).
  */
 export const PROTOCOL = 36;
 /**

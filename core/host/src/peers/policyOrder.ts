@@ -5,11 +5,11 @@ import { claimants, identitiesOf, personOfKey, whoOf, type Who } from './who.js'
 import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
 import type { GenesisState } from './policyOps.js';
-import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
+import { policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import { checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
-import { isEntry, logKey, logOrder, logState, policyByLog } from './log.js';
+import { isNote, isEntry, isSignOutPlaced, logOrder, logState, placesDevices, policyByLog, saysNothing } from './log.js';
 
-/** The records the policy is read from: the log's (log.ts, isEntry), and the key each device signs with. */
+/** The records the policy is read from: the log's operations (log.ts, isEntry), each person's own of their devices, and the key each device signs with. */
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
 
 /**
@@ -32,13 +32,11 @@ export interface SettledRecords {
   chain: Checkpoint[];
   /** What the chain places, by key (log.ts, logKey), in its order: settled. */
   keys: string[];
-  /** The records it places (a claim's statements not among them), in its order. */
+  /** The operations it places, in its order. */
   placed: MemberRecord[];
-  /** Every claim on a signing key in the log (records.ts, claimKey), in its order: of several identities' on one key, the first stands (who.ts, standing). */
-  claims: string[];
   /** The handovers the chain places that counted, in its order. */
   final: string[];
-  /** What is held and not placed, in the order the next checkpoint would place it: one record for each entry (a claim's: a statement that makes it). */
+  /** The operations held and not placed, in the order the next checkpoint would place them. */
   tail: MemberRecord[];
   /** How many of the tail a checkpoint may place now: those before the first that names a record not held here. */
   settles: number;
@@ -62,7 +60,9 @@ export interface SettledRecords {
   disagrees: string[];
   /** The state the log makes with these placed after the chain (log.ts, logState): what the next checkpoint says (nextCheckpoint). */
   stateAfter(placed: readonly string[]): string;
-  /** What the pinned genesis says was settled of who is who before it (1020, begunWith): placed before the chain's. */
+  /** The keys the next checkpoint notes as signing nothing from there on (1052; log.ts, `o:`), after all the tail. */
+  notes: readonly string[];
+  /** The notes of keys the pinned genesis carries on from the log before it (1020, begunWith): placed before the chain's. */
   begun: string[];
 }
 
@@ -71,31 +71,21 @@ export interface SettledRecords {
  * its order, then what is not placed yet. No checkpoint counts without a `pin`.
  * `judge`: what reads the chain, for a test that counts what it asks (else the records', judgeFor).
  * `agreed`: the checkpoints whose state the reader has worked out and found as said, kept between readings while it runs.
- * `followed`: a handover this device followed in the chain of before the log began again (log.ts, logOrder).
  */
-export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>, judge?: ChainJudge, followed?: string | null): SettledRecords {
+export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>, judge?: ChainJudge): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
-  // What a checkpoint may place and is held: each record by its key, and each claim by a statement that makes it.
-  const held = new Map(mine.filter(isEntry).map((r) => [logKey(r), r]));
+  // What a checkpoint may place and is held: each operation by its key. With the sign-outs a log of before 1052
+  // places (log.ts, isSignOutPlaced).
+  const held = new Map(mine.filter((r) => isEntry(r) || r.kind === 'revoke-key').map((r) => [recordKey(r), r]));
   const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, writer: null, appointed: 0, open: false, ended: false, dispute: false, keys: [], final: [], waitingFor: null, disagrees: [] };
   const lastId = read.chain.length ? read.chain[read.chain.length - 1]!.id : null;
   const lastAt = lastId ? records.filter((r) => r.kind === 'checkpoint' && r.subject === lastId).map((r) => r.at) : [];
   const before = begunWith(mine, workspace, pin);
-  const log = logOrder(mine, workspace, [...before, ...read.keys], true, followed, pin);
-  const one = new Map<string, MemberRecord>();
-  const claims: string[] = [];
-  for (const r of log.order) {
-    if (!isEntry(r)) continue;
-    const key = logKey(r);
-    if (!one.has(key)) {
-      one.set(key, r);
-      if (r.kind === 'vouch') claims.push(key);
-    }
-  }
+  const log = logOrder(mine, workspace, [...before, ...read.keys], true, pin);
   return {
-    order: log.order, chain: read.chain, owner: read.owner, writer: read.writer, appointed: read.appointed, open: read.open, ended: read.ended, dispute: read.dispute, chainAt: lastAt.length ? Math.min(...lastAt) : null, keys: read.keys, placed: read.keys.map((k) => held.get(k)).filter((x): x is MemberRecord => !!x && x.kind !== 'vouch'), claims, final: read.final,
-    tail: log.tail.map((k) => one.get(k)).filter((r): r is MemberRecord => !!r), settles: log.settles, tailWaitsFor: log.waitsFor,
+    order: log.order, chain: read.chain, owner: read.owner, writer: read.writer, appointed: read.appointed, open: read.open, ended: read.ended, dispute: read.dispute, chainAt: lastAt.length ? Math.min(...lastAt) : null, keys: read.keys, placed: read.keys.map((k) => held.get(k)).filter((x): x is MemberRecord => !!x && isEntry(x)), final: read.final,
+    tail: log.tail.map((k) => held.get(k)).filter((r): r is MemberRecord => !!r), notes: log.tail.filter(isNote), settles: log.settles, tailWaitsFor: log.waitsFor,
     waitingFor: read.waitingFor ?? log.lacks,
     disagrees: read.disagrees,
     stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed]),
@@ -103,13 +93,21 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   };
 }
 
-/** The state the log makes over what a chain places (`keys`, in its order) and nothing after (log.ts, logState). */
-const stateAt = (records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[]): string =>
-  logState(logOrder(records, workspace, [...begunWith(records, workspace, pin), ...keys], false).order, workspace, pin);
+/**
+ * The state the log makes over what a chain places (`keys`, in its order) and nothing after (log.ts, logState). `whole`:
+ * null where something it places is not read here yet (a record, or its maker's statement for its key, not held).
+ */
+function stateAt(records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[]): string;
+function stateAt(records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[], whole: true): string | null;
+function stateAt(records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[], whole?: true): string | null {
+  const log = logOrder(records, workspace, [...begunWith(records, workspace, pin), ...keys], false);
+  return whole && log.lacks ? null : logState(log.order, workspace, pin);
+}
 
 /**
- * What the pinned genesis says the log of before had settled of who is who, in its order (1020: a genesis that goes on
- * from another): read as placed, before all the chain places. None for a genesis that begins a workspace.
+ * The notes of keys the pinned genesis carries on from the log before it (1020: a genesis that goes on from another;
+ * one made before 1052, what that log had placed of devices: log.ts): read as placed, before all the chain places.
+ * None for a genesis that begins a workspace.
  */
 export function begunWith(records: readonly MemberRecord[], workspace: string, pin: string | null): string[] {
   const genesis = pin ? records.find((r) => r.kind === 'policy' && r.workspace === workspace && r.subject === pin) : undefined;
@@ -172,7 +170,7 @@ export function followsFrom(records: readonly MemberRecord[], workspace: string,
 /**
  * The state a genesis would carry for the log to begin again (1020) from what the first `kept` checkpoints of the
  * chain read place (all of them: from the chain's end), going on from `pin`: the policy's (Policy.state), with the
- * entries of who is who in the order settled up to there. Null with no policy there.
+ * keys noted up to there as signing nothing more (1052). Null with no policy there.
  */
 export function stateBegun(records: readonly MemberRecord[], workspace: string, pin: string, read: Pick<SettledRecords, 'chain' | 'begun'>, kept = read.chain.length): GenesisState | null {
   // With none kept, as this log began: the pinned genesis's own state (the first checkpoint places the genesis).
@@ -185,7 +183,9 @@ export function stateBegun(records: readonly MemberRecord[], workspace: string, 
   const keys = [...read.begun, ...read.chain.slice(0, kept).flatMap((c) => c.placed)];
   const state = policyByLog(logOrder(mine, workspace, keys, false).order, workspace, pin).state?.(pin);
   if (!state) return null;
-  const who = [...new Set(keys.filter((k) => !k.startsWith('p:')))];
+  // TRANSITION(1052, until 0.41): a sign-out a log of before placed, carried on as the note of its key; its claims and identities' changes, not.
+  const signedOut = new Map(mine.filter((r) => r.kind === 'revoke-key').map((r) => [recordKey(r), `o:${r.subject}`]));
+  const who = [...new Set(keys.filter((k) => !k.startsWith('p:') && !saysNothing(k)).map((k) => (isSignOutPlaced(k) ? signedOut.get(k) : k)).filter((k): k is string => !!k))];
   return { ...state, ...(who.length ? { who } : {}) };
 }
 
@@ -212,33 +212,27 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
     return w;
   };
   const holds = (key: string, person: string) => personOfKey(view(key, person), key) === person;
-  // Who is who at the end of the last places asked about: a chain is walked one checkpoint at a time.
-  let last: { keys: string; who: Who } | undefined;
   let owners: string[] | undefined;
-  const whoAt = (keys: readonly string[]): Who => {
-    const k = keys.join('\0');
-    if (last?.keys !== k) {
-      const order = placedOnly(keys);
-      last = { keys: k, who: whoOf(order, identitiesOf(order)) };
-    }
-    return last.who;
-  };
   return {
     mayWrite: (key) => (owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => holds(key, p)),
     // No longer a possible owner's by their identity's word, over all held: theirs once (mayWrite), and not now.
     cut: (key) => !(owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => view(key, p).personOf.get(key)?.key === p),
     policy: (keys) => policyByLog(placedOnly(keys), workspace, pin),
-    is: (keys, key, person) => whoAt(keys).personOf.get(key)?.key === person,
+    // A key the person's identity ever stated (1052): no place in the chain is asked.
+    is: (key, person) => holds(key, person),
     // Worked out once for each checkpoint (`agreed`, kept by whoever reads again and again: Identity): its ID says
     // all before it and its state, and what it places is placed by key, so one agreed with stays so.
     agrees: (c, keys) => {
       if (agreed?.has(c.id)) return true;
+      // TRANSITION(1052, until 0.41): a log of before 1052 says its states as it was read then; nothing to compare.
+      if (placesDevices(before) || placesDevices(keys)) return true;
       // One that says no state says nothing to disagree with.
-      const same = c.state === undefined || c.state === stateAt(mine, workspace, pin, keys);
-      if (same) agreed?.add(c.id);
-      return same;
+      if (c.state === undefined) return true;
+      // Not all it places read here yet (its maker's statement for a key on its way): nothing to compare until it is.
+      const state = stateAt(mine, workspace, pin, keys, true);
+      if (state === c.state) agreed?.add(c.id);
+      return state === null || state === c.state;
     },
-    matters: (claim) => (claimed ??= claimants(mine)).has(claimOf(claim)?.key ?? ''),
   };
 }
 

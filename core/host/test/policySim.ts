@@ -112,7 +112,12 @@ export async function another(d: Dev, label: string) {
   return n;
 }
 export { hex, recordKey };
-/** The workspace handed on by `d`'s person, their identity's own act (0979). */
+/**
+ * The workspace handed on by `d`'s person, their identity's own act (0979), as People does it (members.ts,
+ * makeOwner): on the device that confirms the changes, all it holds confirmed first (1052).
+ */
 export async function handOver(d: Dev, to: P) {
+  if (!(await d.cp.placesHere())) throw new Error('not the device that confirms the changes');
+  await d.cp.placeAll();
   await d.id.handOver(to.id, d.key as never, async (ask) => ({ personKey: hex(d.p.key), given: crypto.sign(handoverMessage(ask.workspace, ask.genesis, { who: ask.who }, ask.n, ask.signer), d.p.key.secretKey).toString('hex') }));
 }

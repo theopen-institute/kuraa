@@ -231,9 +231,11 @@ export class Checkpointing {
       await this.ctx.told();
       return null;
     }
-    // A handover placed (1050): the log is begun again from it, the new owner's. By the writer that placed it, in the
-    // step it is placed in (below); here where that was cut short, and on a device of whoever took the workspace,
-    // asked or their one device, where the giver's never began it. No one is made the writer after a handover.
+    // TRANSITION(1052, until 0.41): a handover made as an operation and placed (1050; since 1052 a handover is its
+    // beginning, made at once: identity.ts, handOver). The log is begun again from it, the new owner's. By the writer
+    // that placed it, in the step it is placed in (below); here where that was cut short, and on a device of whoever
+    // took the workspace, asked or their one device, where the giver's never began it. No one is made the writer
+    // after a handover.
     if (handedAt(read)) {
       if (read.waitingFor || read.dispute) return null;
       if (read.writer !== key && !((await this.ownersDevice(read, key)) && !(await this.ctx.identity.handedByLink(read)) && (asked || !(await this.another(read, key))))) return null;
@@ -282,7 +284,9 @@ export class Checkpointing {
     const writer = read.writer === key && !read.open;
     const takes = !writer && (!!read.writer || !read.waitingFor) && (await this.vacant(read)) && (await this.ownersDevice(read, key)) && (asked || (!read.chain.length && (await this.ctx.identity.begunBy()) === key) || !(await this.another(read, key)));
     if (!takes && (!writer || read.waitingFor)) return null;
-    if (!read.tail.length && !(takes && asked)) return null;
+    // A sign-out is no entry (1052), so the device that takes over from a writer signed out may have nothing to
+    // place, and writes all the same.
+    if (!read.tail.length && !read.notes.length && !(takes && (asked || !!read.writer))) return null;
     const next = nextCheckpoint(read, takes ? key : undefined);
     if (!next) return null;
     const id = checkpointId(next.previous, next.placed, next.state, next.appoints);
@@ -293,8 +297,8 @@ export class Checkpointing {
       return null;
     }
     await this.write(next);
-    // A handover placed by it (1050): the log begun again from it at once, the new owner's, so that no device is left
-    // under a chain no one writes (its writer closed, or the workspace let go of there, before the next write).
+    // TRANSITION(1052, until 0.41): a handover made as an operation, placed by it (1050): the log begun again from it
+    // at once, the new owner's, so that no device is left under a chain no one writes.
     if (handedAt(await this.ctx.identity.settled())) {
       await this.ctx.identity.beginInPlace(await this.ctx.signing(), true);
       await this.ctx.told();
@@ -306,16 +310,15 @@ export class Checkpointing {
   }
 
   /**
-   * Everything held placed by this device now, where it is the writer: one who hands the workspace on writes the
-   * checkpoint their handover is in. Whether no handover waits any more: one does where a record placed before it is
-   * not here yet, or this device may write none now (another of its person's is the writer).
+   * Everything held that may be placed, placed by this device now, where it is the writer: before it hands the
+   * workspace on, as the handover's beginning carries the state on (members.ts). Whether nothing waits any more:
+   * something does where a record placed before it is not here yet, or this device may write none now (another of its
+   * person's is the writer).
    */
   async placeAll(): Promise<boolean> {
     for (;;) {
-      const read = await this.ctx.identity.settled();
-      if (!read.tail.length) return true;
-      if (await this.writeNow()) continue;
-      return (await this.ctx.identity.settled()).tail.every((r) => r.op?.t !== 'owner');
+      if (!(await this.ctx.identity.settled()).settles) return true;
+      if (!(await this.writeNow())) return !(await this.ctx.identity.settled()).settles;
     }
   }
 

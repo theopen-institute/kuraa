@@ -4,7 +4,7 @@
 // where an admin of the workspace made it, for its own group where an admin of that group did.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { checkpointMessage, claimKey, judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { checkpointMessage, judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
@@ -41,15 +41,20 @@ function person(): Person {
   return { id: identityId(icp), key, events: [icp], recovery };
 }
 const device = (): Device => ({ device: crypto.keyPair(), signing: crypto.keyPair() });
+/** Whose each signing key is, as its device knows: the first identity that stated it. What it makes names them (0918). */
+const whose = new Map<string, string>();
+/** The statement what a device makes names: its person's for its key (the number is read by no one, 1052). */
+const by = (d: Device) => (whose.has(hex(d.signing)) ? { person: whose.get(hex(d.signing))!, n: 1 } : undefined);
 const events = (p: Person, d: Device) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e, at: at() }, d.device));
 /** A person's statement for a device's signing key (0702). */
 function statement(d: Device, p: Person) {
+  if (!whose.has(hex(d.signing))) whose.set(hex(d.signing), p.id);
   const m = vouchMessage(hex(d.signing), p.id, 'X', false, 'cd'.repeat(32));
   return signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name: 'X', proof: sign(m, p.key, 'identity'), keyProof: sign(m, d.signing, 'device'), box: 'cd'.repeat(32), at: at() }, d.device);
 }
 const signs = (d: Device) => signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing, 'device'), at: at() }, d.device);
 const who = (p: Person, d: Device) => [...events(p, d), statement(d, p), signs(d)];
-const record = (e: PolicyEntry, d: Device) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, at: at() }, d.device);
+const record = (e: PolicyEntry, d: Device) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(e.person !== undefined ? { person: e.person, n: e.n } : {}), at: at() }, d.device);
 const member = (p: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: p.id, role: 'member' });
 
 /** A workspace of Ada's as its records, read as every device reads them (recordOrder, its own judge of the chain). */
@@ -57,13 +62,13 @@ function workspace() {
   const ada = person();
   const laptop = device();
   const records: MemberRecord[] = [...who(ada, laptop)];
-  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing, by(laptop));
   records.push(record(genesis, laptop));
   world = { records, pin: genesis.id };
   let tip = genesis.id;
   /** `parents`: made beside the others, after these alone; else after the last. */
   const op = (o: PolicyOp, d: Device, parents?: string[]) => {
-    const e = makeOp(WS, o, parents ?? [tip], d.signing);
+    const e = makeOp(WS, o, parents ?? [tip], d.signing, by(d));
     if (!parents) tip = e.id;
     records.push(record(e, d));
     return e;
@@ -175,40 +180,6 @@ describe('a handover is final (0942)', () => {
     expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(bo.id);
     expect(w.policy().owner).toBe(bo.id);
     expect(w.read().chain.length).toBe(3);
-  });
-
-  it('a handover a stolen device of the owner’s made, placed with the revocation that had not seen it, is not final', () => {
-    const w = workspace();
-    const phone = device();
-    const mal = person();
-    w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
-    w.settle(w.laptop);
-    w.op(member(mal), w.laptop);
-    w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
-    w.records.push(revocation(w, w.laptop.signing, phone, [w.genesis.id]));
-    w.settle(phone);
-    expect(w.read().chain.length).toBe(2);
-    expect(w.read().final).toEqual([]);
-    expect(w.policy().owner).toBe(w.ada.id);
-  });
-
-  // 0945, 1013: a handover comes after every revocation of the key that made it, not placed, that had not seen it
-  // (the test above), as no later entry undoes one. A revocation that names a change not held here waits for nothing:
-  // it goes by what is here, and the handover after it counts for nothing.
-  it('a handover counts for nothing beside its key’s revocation, though that names a change not held yet', () => {
-    const w = workspace();
-    const phone = device();
-    const mal = person();
-    w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
-    w.settle(w.laptop);
-    w.op(member(mal), w.laptop);
-    w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
-    const unseen = makeOp(WS, member(person()), [w.genesis.id], w.laptop.signing);
-    w.records.push(revocation(w, w.laptop.signing, phone, [unseen.id]));
-    while (w.settle(phone));
-    expect(w.read().tail).toEqual([]);
-    expect(w.read().final).toEqual([]);
-    expect(w.policy().owner).toBe(w.ada.id);
   });
 
   // The review of 23 December: a revocation that had seen the handover rests on it, so the handover does not wait for
@@ -377,7 +348,7 @@ describe('a handover is final, whoever reads (0974)', () => {
     const honest = w.settle(w.laptop)!;
     w.op(member(person()), w.laptop);
     w.settle(w.laptop);
-    const taken = makeOp(WS, handedBy(w.genesis.id, w.ada, mal, phone), [base.id], phone.signing);
+    const taken = makeOp(WS, handedBy(w.genesis.id, w.ada, mal, phone), [base.id], phone.signing, by(phone));
     w.records.push(record(taken, phone));
     w.records.push(checkpoint({ previous: w.read().chain[0]!.id, placed: [`p:${taken.id}`] }, phone));
     const read = newcomer(w);
@@ -394,7 +365,7 @@ describe('a handover is final, whoever reads (0974)', () => {
     w2.settle(w2.laptop);
     w2.records.push(revocation(w2, phone2.signing, w2.laptop, [w2.tip()]));
     w2.settle(w2.laptop);
-    const taken2 = makeOp(WS, { t: 'owner', who: mal2.id }, [base2.id], phone2.signing);
+    const taken2 = makeOp(WS, { t: 'owner', who: mal2.id }, [base2.id], phone2.signing, by(phone2));
     w2.records.push(record(taken2, phone2), checkpoint({ previous: w2.read().chain[0]!.id, placed: [`p:${taken2.id}`] }, phone2));
     expect(newcomer(w2)().owner).toBe(w2.ada.id);
     expect(recordOrder(w2.records, WS, w2.genesis.id).chain).toHaveLength(2);
@@ -452,27 +423,6 @@ describe('a handover is final, whoever reads (0974)', () => {
     expect(newcomer(w)().owner).toBe(w.ada.id);
     expect(newcomer(w)([...w.records].reverse()).owner).toBe(w.ada.id);
   });
-
-  // What the rule cannot tell (0974, Not decided): the giver handing the workspace to someone else on a branch of their
-  // own makes the two branches alike, each written by her and making a handover of hers final that the other does not.
-  // The rule says nothing then, and every device reads the longer (till 0.37 a device kept the handover it had
-  // followed and read no chain without it, so devices could part for good: no device keeps one now).
-  it('the giver handing it to an accomplice on her own branch: the rule says nothing, and the longer is read', () => {
-    const { w, bo, grant, first, handover } = handed();
-    const eve = person();
-    const eves = device();
-    const eveIs = who(eve, eves);
-    w.records.push(...eveIs);
-    const made = w.op(member(eve), w.laptop, [grant.id]);
-    const given = w.op(handedBy(w.genesis.id, w.ada, eve, w.laptop), w.laptop, [made.id]);
-    const more = [1, 2, 3].map((i) => w.op({ t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, eves, [given.id]));
-    // Her own device places who she is (1013: its key hers as the log stands with the checkpoint's own places), then goes on.
-    const hers = checkpoint({ previous: chainOf(w, first.subject, [made, given], w.laptop), placed: eveIs.filter((r) => r.kind !== 'signs').map(logKey) }, eves);
-    w.records.push(hers);
-    chainOf(w, hers.subject, more, eves);
-    expect(newcomer(w)().owner).toBe(eve.id);
-    void [bo, handover];
-  });
 });
 
 // A handover the giver's identity's own act (0979), as a key's revocation is: a device's key alone hands nothing on that
@@ -511,7 +461,7 @@ describe('a handover by the identity’s own act (0979)', () => {
     const otherGenesis = w.op(handedBy('ee'.repeat(32), w.ada, bo, w.laptop), w.laptop);
     const otherKey = w.op(handedBy(w.genesis.id, w.ada, bo, bos), w.laptop);
     // Someone else's identity's word for a handover of Ada's workspace to them, made by their own device: not the owner's.
-    const theirs = makeOp(WS, handedBy(w.genesis.id, mal, mal, bos), [w.tip()], bos.signing);
+    const theirs = makeOp(WS, handedBy(w.genesis.id, mal, mal, bos), [w.tip()], bos.signing, by(bos));
     w.records.push(record(theirs, bos));
     w.settle(w.laptop);
     const p = w.policy();
@@ -665,7 +615,9 @@ describe('junk and the limits (0941)', () => {
   });
 });
 
-describe('a key’s first claim stands (0939)', () => {
+// Till 1052 the first claim on a key the chain placed stood. Now an operation says whose it is, and counts where that
+// identity ever stated its key: a second identity's statement for the key changes nothing of it, placed or not.
+describe('a second identity stating a key changes nothing its key made (0939, 1052)', () => {
   it('someone taken out, stating their old key under a second identity, takes out no one they let in', () => {
     const w = workspace();
     const bo = person();
@@ -675,17 +627,17 @@ describe('a key’s first claim stands (0939)', () => {
     const cy = person();
     w.op(member(cy), bos);
     w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop);
-    // The owner's device places whose each key is, with the rest.
-    expect(w.settle(w.laptop)!.placed).toContain(claimKey(w.records.find((r) => r.kind === 'vouch' && r.person === bo.id)!));
+    w.settle(w.laptop);
     expect(w.read().tail).toEqual([]);
     expect(w.policy().role(cy.id)).toBe('member');
     const second = person();
     const claim = statement(bos, second);
     w.records.push(...events(second, bos), claim);
     expect(w.policy().role(cy.id)).toBe('member');
-    // Its statement is not in the order, and the claim does not wait to be placed: the second identity's beginning alone (1013).
-    expect(w.read().order).not.toContain(claim);
-    expect(w.read().tail.map((r) => r.kind)).toEqual(['key-event']);
+    // Nothing of it is an entry (1052): what the key made says whose it is.
+    expect(w.read().tail).toEqual([]);
+    expect(w.read().notes).toEqual([]);
+    void claim;
   });
 
   it('a second identity’s claim on the owner’s key ends no checkpoint it wrote, and nothing it signed', () => {
@@ -706,7 +658,7 @@ describe('a key’s first claim stands (0939)', () => {
     expect(w.read().chain).toHaveLength(3);
   });
 
-  it('a claim placed stands though its statement is replaced by a later one of the same identity', () => {
+  it('what a key made stands though its statement is replaced by a later one of the same identity', () => {
     const w = workspace();
     const bo = person();
     const bos = device();
@@ -721,11 +673,11 @@ describe('a key’s first claim stands (0939)', () => {
     const second = person();
     w.records.push(...events(second, bos), statement(bos, second));
     expect(w.read().chain).toHaveLength(1);
-    expect(w.read().tail.map((r) => r.kind)).toEqual(['key-event']);
+    expect(w.read().tail).toEqual([]);
     expect(w.policy().role(cy.id)).toBe('member');
   });
 
-  it('where the chain places neither claim, the first by key is the one, before the owner’s device places it and after (1013)', () => {
+  it('where nothing is placed yet either: whichever statement came first, before the owner’s device places it and after', () => {
     const w = workspace();
     w.settle(w.laptop);
     const bo = person();
@@ -737,26 +689,28 @@ describe('a key’s first claim stands (0939)', () => {
     const second = person();
     w.records.push(...events(second, bos), statement(bos, second));
     // Every device reads the same, whichever statement came to it first; settling changes nothing of it.
-    const role = bo.id < second.id ? 'member' : null;
+    const role = 'member';
     expect(w.policy().role(cy.id)).toBe(role);
     expect(policyRead(recordOrder([...w.records].reverse(), WS, w.genesis.id), WS, w.genesis.id).role(cy.id)).toBe(role);
     w.settle(w.laptop);
     expect(w.policy().role(cy.id)).toBe(role);
   });
 
-  it('a checkpoint placing a claim waits, on a device that holds no statement for it yet, for one (1013)', () => {
+  it('a checkpoint placing an operation waits, on a device that holds no statement of its maker’s for its key yet, for one (1013)', () => {
     const w = workspace();
     const bo = person();
     const bos = device();
     w.records.push(...who(bo, bos));
-    w.op(member(bo), w.laptop);
+    w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
+    const byBo = w.op(member(person()), bos);
     w.settle(w.laptop);
     const without = w.records.filter((r) => !(r.kind === 'vouch' && r.person === bo.id));
     const read = recordOrder(without, WS, w.genesis.id);
-    expect(read.chain).toEqual([]);
-    expect(read.waitingFor).toBe(claimKey(w.records.find((r) => r.kind === 'vouch' && r.person === bo.id)!));
+    expect(read.waitingFor).toBe(`p:${byBo.id}`);
+    expect(policyRead(read, WS, w.genesis.id).counted.has(byBo.id)).toBe(false);
     expect(read.disagrees).toEqual([]);
-    expect(w.read().chain).toHaveLength(1);
+    expect(w.read().waitingFor).toBeNull();
+    expect(w.policy().counted.has(byBo.id)).toBe(true);
   });
 });
 
@@ -803,7 +757,7 @@ describe('a checkpoint is its signing key’s (0940)', () => {
     const stranger = crypto.keyPair();
     let previous = w.read().chain[0]!.id;
     for (const i of [1, 2]) {
-      const e = makeOp(WS, { t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, [base.id], phone.signing);
+      const e = makeOp(WS, { t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, [base.id], phone.signing, by(phone));
       w.records.push(record(e, phone));
       const said = { previous, placed: [`p:${e.id}`] };
       const c = checkpoint(said, phone);
@@ -819,7 +773,7 @@ describe('a checkpoint is its signing key’s (0940)', () => {
 });
 
 describe('who may write the next checkpoint (0931)', () => {
-  it('a revocation of the owner’s signing key by someone else’s identity, placed, stops nothing', () => {
+  it('a revocation of the owner’s signing key by someone else’s identity stops nothing, and is noted by no one', () => {
     const w = workspace();
     const bo = person();
     const bos = device();
@@ -833,8 +787,9 @@ describe('who may write the next checkpoint (0931)', () => {
     w.records.push(bogus);
     const cy = person();
     w.op(member(cy), w.laptop);
-    // Ada's device places it with the rest, and goes on settling after it.
-    expect(w.settle(w.laptop)!.placed).toContain(recordKey(bogus));
+    // Ada's device notes nothing for it, and goes on settling.
+    expect(w.read().notes).toEqual([]);
+    expect(w.settle(w.laptop)!.placed!.some((k) => k.startsWith('o:'))).toBe(false);
     w.op(member(person()), w.laptop);
     expect(w.settle(w.laptop)).not.toBeNull();
     const read = w.read();
@@ -993,29 +948,31 @@ describe('three branches at once: the same chain however the records came (1013)
     const fork = w.settle(w.laptop)!;
     const shared = [...w.records];
     const from = w.records.length;
-    const branch = (d: Device, n: number, first: MemberRecord[] = []) => {
+    /** `first`: records it holds first, and `notes` what it places first of them (the note of a key signed out). */
+    const branch = (d: Device, n: number, first: MemberRecord[] = [], notes: string[] = []) => {
       const start = w.records.length;
       let previous = fork.subject;
       w.records.push(...first);
-      const ops = Array.from({ length: n - first.length }, (_, i) => w.op({ t: 'unlink', link: `${start}${i}`.padStart(16, '0'), group: WORKSPACE }, d, [base.id]));
-      for (const key of [...first.map(logKey), ...ops.map((e) => `p:${e.id}`)]) {
+      const ops = Array.from({ length: n - notes.length }, (_, i) => w.op({ t: 'unlink', link: `${start}${i}`.padStart(16, '0'), group: WORKSPACE }, d, [base.id]));
+      for (const key of [...notes, ...ops.map((e) => `p:${e.id}`)]) {
         const c = checkpoint({ previous, placed: [key] }, d);
         w.records.push(c);
         previous = c.subject;
       }
       return { records: w.records.slice(start), end: previous };
     };
-    const phones = branch(phone, 1, [revocation(w, w.laptop.signing, phone, [base.id])]);
+    const phones = branch(phone, 1, [revocation(w, w.laptop.signing, phone, [base.id])], [`o:${hex(w.laptop.signing)}`]);
     const laptops = branch(w.laptop, 3);
     const tablets = branch(tablet, 2);
     expect(w.records.length).toBeGreaterThan(from);
     const all = [phones, laptops, tablets];
     const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
     const ends = orders.map((o) => recordOrder([...shared, ...o.flatMap((i) => all[i]!.records)], WS, w.genesis.id).chain.at(-1)!.id);
-    // The phone's is the one read: it placed the laptop's key's cut, so its appointment counts. The laptop's, the
-    // longest, has a writer fewer; the tablet's appointed itself while the laptop's term stood.
-    expect(new Set(ends)).toEqual(new Set([phones.end]));
-    expect(recordOrder([...w.records].reverse(), WS, w.genesis.id).chain.at(-1)!.id).toBe(phones.end);
+    // The laptop's key is signed out, as the records held say (1052): its branch, the longest, is read last. The
+    // phone's and the tablet's each appoint the second writer, the laptop's term over; of the two the longer is read,
+    // and what the other placed is placed again.
+    expect(new Set(ends)).toEqual(new Set([tablets.end]));
+    expect(recordOrder([...w.records].reverse(), WS, w.genesis.id).chain.at(-1)!.id).toBe(tablets.end);
   });
 });
 
@@ -1035,7 +992,7 @@ describe('a branch by the identity’s key of before, after its owner recovered 
     const laptop = device();
     const phone = device();
     const records: MemberRecord[] = [...who(ada, laptop), statement(phone, ada), signs(phone)];
-    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing, by(laptop));
     records.push(record(genesis, laptop));
     world = { records, pin: genesis.id };
     const read = (list: MemberRecord[] = records) => recordOrder(list, WS, genesis.id);
@@ -1056,7 +1013,7 @@ describe('a branch by the identity’s key of before, after its owner recovered 
     while (settle(phone));
     let tip = genesis.id;
     for (let i = 0; i < 3; i++) {
-      const e = makeOp(WS, { t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, [tip], phone.signing);
+      const e = makeOp(WS, { t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, [tip], phone.signing, by(phone));
       tip = e.id;
       records.push(record(e, phone));
       while (settle(phone));
@@ -1071,9 +1028,9 @@ describe('a branch by the identity’s key of before, after its owner recovered 
     expect(honest.tail).toEqual([]);
     // Whoever holds the laptop: from the first checkpoint, with its signing key and the identity's key of before.
     const cut = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(w.phone.signing), person: w.ada.id, personKey: hex(w.before.key), proof: sign(revokeKeyMessage(hex(w.phone.signing)), w.before.key, 'identity'), policyHeads: [w.genesis.id], at: at() }, w.laptop.device);
-    const letIn = makeOp(WS, member(w.mal), [w.genesis.id], w.laptop.signing);
-    const given = makeOp(WS, handedBy(w.genesis.id, w.before, w.mal, w.laptop), [letIn.id], w.laptop.signing);
-    const junk = length === 'longer' ? Array.from({ length: honest.chain.length + 1 }, (_, i) => makeOp(WS, { t: 'unlink', link: `9${i}`.padStart(16, '0'), group: WORKSPACE }, [w.genesis.id], w.laptop.signing)) : [];
+    const letIn = makeOp(WS, member(w.mal), [w.genesis.id], w.laptop.signing, by(w.laptop));
+    const given = makeOp(WS, handedBy(w.genesis.id, w.before, w.mal, w.laptop), [letIn.id], w.laptop.signing, by(w.laptop));
+    const junk = length === 'longer' ? Array.from({ length: honest.chain.length + 1 }, (_, i) => makeOp(WS, { t: 'unlink', link: `9${i}`.padStart(16, '0'), group: WORKSPACE }, [w.genesis.id], w.laptop.signing, by(w.laptop))) : [];
     w.records.push(cut, ...[letIn, given, ...junk].map((e) => record(e, w.laptop)));
     let previous = w.first.subject;
     for (const placed of [[recordKey(cut)], ...junk.map((e) => [`p:${e.id}`]), [`p:${letIn.id}`], [`p:${given.id}`]]) {
@@ -1150,8 +1107,8 @@ describe('what the last review of 23 December found (1013)', () => {
     const bo = person();
     const [d1, d2] = [device(), device()];
     w.records.push(...who(bo, d1), statement(d2, bo), signs(d2));
-    const o1 = makeOp(WS, handedBy(w.genesis.id, bo, bo, d1), [w.tip()], d1.signing);
-    const o2 = makeOp(WS, handedBy(w.genesis.id, bo, bo, d2), [w.tip()], d2.signing);
+    const o1 = makeOp(WS, handedBy(w.genesis.id, bo, bo, d1), [w.tip()], d1.signing, by(d1));
+    const o2 = makeOp(WS, handedBy(w.genesis.id, bo, bo, d2), [w.tip()], d2.signing, by(d2));
     const revoke = (key: Key, by: Device, heads: string[]) =>
       signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: bo.id, personKey: hex(bo.key), proof: sign(revokeKeyMessage(hex(key)), bo.key, 'identity'), policyHeads: heads, at: at() }, by.device);
     w.records.push(record(o1, d1), record(o2, d2), revoke(d2.signing, d1, [o1.id]), revoke(d1.signing, d2, [o2.id]));
@@ -1166,7 +1123,7 @@ describe('what the last review of 23 December found (1013)', () => {
     expect(w.policy().counted.has(after.id)).toBe(true);
   });
 
-  it('a vouch of before 0702, naming no box key, is no entry: a statement of the same claim after changes nothing placed', () => {
+  it('a vouch of before 0702, naming no box key, states no device: what its key made counts for no one', () => {
     const w = workspace();
     const old = device();
     const m = vouchMessage(hex(old.signing), w.ada.id, 'X', false);
@@ -1175,14 +1132,7 @@ describe('what the last review of 23 December found (1013)', () => {
     w.records.push(...who(bo, device()));
     const let_ = w.op(member(bo), old);
     while (w.settle(w.laptop));
-    const chain = w.read().chain.map((c) => c.id);
-    expect(w.read().keys.some((k) => k.startsWith(`c:${w.ada.id}${hex(old.signing)}`))).toBe(false);
-    expect(w.policy().role(bo.id)).toBeNull();
-    // The device comes back and states its key, under the same identity key: the same claim's key.
-    w.records.push(statement(old, w.ada));
-    expect(w.read().chain.map((c) => c.id)).toEqual(chain);
-    expect(w.read().disagrees).toEqual([]);
-    expect(w.read().tail.map(logKey)).toEqual([`c:${w.ada.id}${hex(old.signing)}${hex(w.ada.key)}`]);
+    expect(w.read().tail).toEqual([]);
     expect(w.policy().role(bo.id)).toBeNull();
     expect(w.policy().counted.has(let_.id)).toBe(false);
   });

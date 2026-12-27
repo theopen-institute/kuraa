@@ -126,20 +126,28 @@ from no ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-
 owner makes ([checkpoints.ts](../../core/host/src/peers/checkpoints.ts),
 [checkpointing.ts](../../core/host/src/peers/checkpointing.ts)): it names the checkpoint before it (none: the
 first) and what it places after it, in order: the workspace's log ([1013](../decisions/1013-one-log-read-from-the-top.md)). Placed are the policy's
-operations, each person's changes of their identity (`key-event`), and the revocations of
-keys (`revoke-key`), whose place says what they cut: what a key signed after its revocation in the log counts for
-nothing, and what it signed before stands. Which secret counts is which removal counts: the last
-removal in the order that counts carries it ([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a
-secret made before someone was taken out never counts over one made after, and no clock decides. A removal is one
-from the workspace (not from a group, which anyone may leave), a dropped key, or a key's revocation that counts, of
-a key its person's devices signed with, passed on by another device of theirs or an admin's
-([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Placed too is
-each identity's claim on a signing key ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of several
-identities' claims on one key, which only whoever holds the key can make, the first placed stands, so stating a
-key under a second identity takes back nothing the key did. Invite links, acknowledgements and which key each
-device signs with (`signs`) are not placed: nothing of who is in depends on them. A checkpoint also says the
+operations, and nothing else: the log holds people, and whose device a key is, is that person's own to say
+([1052](../decisions/1052-a-persons-devices-are-the-persons-to-say.md)). Each operation names the person who makes
+it, and is theirs where their identity ever signed for the key that signed it (a statement naming it as a device:
+`vouch`), which has no "when" in it, so every device answers alike. A person's statements for their devices, their
+sign-outs (`revoke-key`) and the changes of their identity (`key-event`) travel with the workspace's records and
+are no entry of its log. One thing of a device is placed: the primary device, hearing a key is signed out (or left
+behind by a recovery or a move), **notes** it in its next checkpoint (`o:` and the key), after all it holds. What
+that key made and was placed before the note stands; what comes after is passed over, on every device, holding the
+sign-out or not. The primary device is believed on which came first. Which secret counts is which removal counts:
+the last removal in the order that counts carries it
+([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a secret made before someone was taken out never
+counts over one made after, and no clock decides. A removal is one from the workspace (not from a group, which
+anyone may leave), a dropped key, or a key's sign-out that counts, of a key its person's devices signed with,
+passed on by another device of theirs or an admin's
+([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)); a sign-out stands
+where its key was noted, and after everything until it is. A key that two identities have signed for (only whoever
+holds it can make that so) is no one's device now; what it made stands as each change names its maker. Invite
+links, acknowledgements and which key each device signs with (`signs`) are not placed either. A log of before
+0.39, which placed claims on keys, identities' changes and sign-outs, is read as it is and begun again once by
+its primary device. A checkpoint also says the
 **state** the log makes up to its last place (a hash of who owns the workspace, who is in and as what, what each
-may do, which keys and people are out, and whose each signing key is: `logState`). It is optional in a checkpoint's form, so a later
+may do, which people are out, and which keys are noted as signed out: `logState`). It is optional in a checkpoint's form, so a later
 version may say another kind of state, or none. A device follows the chain
 whatever state its checkpoints say; where its last says another than the device works out from the same entries,
 Health says at once that this device and the owner's read the workspace differently (two versions of Kuraa, or a
@@ -161,7 +169,7 @@ names the signing key it is said with and carries that key's signature
   the policy stood at the end of the checkpoint before it (the first: over its own places) and theirs as the log
   stands with the checkpoint's own places, and its number is one more than the chain has had (the writer's own key, going on after it ended its term, keeps its number: it is no new writer). So the first
   checkpoint appoints the device that writes it; an owner who recovers their identity appoints the device they
-  recovered on, in the checkpoint that places the recovery; and a handover placed ends the log, which is begun again under
+  recovered on; and a handover ends the log, which is begun again under
   the new owner, whose device writes the first checkpoint there (1050, below). The writer ends its term itself by a
   checkpoint that places nothing and appoints no one. A checkpoint by anyone else, or one placing a record placed
   already, counts for nothing. A device takes one only from a device of
@@ -210,11 +218,12 @@ names the signing key it is said with and carries that key's signature
 - **A handover** is the giver's identity's own act
   ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)): its key signs it, asked with them there as a
   revocation is (or by the server keeping it, on its page), for one handover, of one workspace, made by one key.
-  Placed, it ends the log: the writer that placed it begins the log again from there in the same step, the new
-  beginning naming the new owner and carrying the giver's identity's word, and a device of the new owner's makes
-  that beginning where the giver's never did (not for a handover by a link). The owner is so fixed for the life of
-  a log, and no beginning names another without such a word, made by the device the word names or one of the
-  taker's ([1050](../decisions/1050-a-change-of-owner-is-a-new-beginning.md), changing
+  It is made on the primary device, which first confirms all it holds, and it is one record: the log begun again
+  from there, the new beginning naming the new owner and carrying the giver's identity's word. No operation is made
+  for it, and nothing waits to be confirmed (1052; `kuraa owner` does the same). Each device that follows works
+  the new state out from the one it held and the word. The owner is so fixed for the life of
+  a log, and no beginning names another without such a word
+  ([1050](../decisions/1050-a-change-of-owner-is-a-new-beginning.md), changing
   [0942](../decisions/0942-a-handover-is-final.md)). A device that missed the handover follows the beginning. One
   of the giver's that went on by itself, settling changes on the old log, stays there with all it settled: the
   workspace then continues as two copies, and Health says so on each side, naming the other's owner. Written work does
@@ -222,32 +231,24 @@ names the signing key it is said with and carries that key's signature
   out of the other. A handover by a device's key alone, as made before, counts for nothing since
   0.37.
 - **What is not placed yet: nothing taken away from what was made beside it, but what whoever is taken out made
-  themselves** (1013, 1039). Each entry comes after what
-  it rests on: a change after its parents and after the claim on the key that made it, a claim after the
-  identity's change that brought in the key stating it, a revocation after the changes its maker says it had
-  seen; a change that names its maker waits for their claim on its key to be here. Of those free to go, the
-  identities that begin, the claims and the changes go first; then what takes away (someone taken out, a device
-  dropped, a link closed); then what cuts a
-  key (a revocation; a recovery or move of an identity, which leaves keys behind); last a handover. So someone
+  themselves** (1013, 1039). Each change comes after its parents; one whose maker's statement for its key is not here yet waits for it. Of
+  those free to go, the changes go first; then what takes away (someone taken out, a device dropped, a link
+  closed); last the notes of keys signed out. So someone
   let in by a link by an admin who was being taken out at that moment, before the writer had placed it, stays in.
   One thing is taken away ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2): a change by
   someone a removal takes out (or makes a member only), or signed by a device dropped, that the removal's maker had
   not seen, comes after the removal, and counts or not as it would made after it: a rule made by an admin being taken
   out does not stand. What anyone else made beside it keeps its place, and so does what a key made beside its
-  revocation (a device signed out by its person: what the revocation had seen is not under their signature), undone
-  by a new change if it should not. And a handover made beside a cut of its
-  key, the one thing no later change undoes, counts for nothing and is made again if it was meant
-  ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). Once the writer has placed a cut,
-  nothing its key makes after counts.
+  sign-out and the primary device held before it noted the key, undone by a new change if it should not. Once the
+  primary device has noted a key, nothing that key makes after counts.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.
-- **A record not held waits.** A checkpoint placing a record this device does not hold (for a claim: no statement
-  that makes it) ends the chain there until
+- **A record not held waits.** A checkpoint placing a record this device does not hold (or a change whose maker's statement for
+  its key is not here) ends the chain there until
   the record comes (asked of every device connected, 0899's R2); the tail is still judged meanwhile, and nothing is
   written on top of a chain that waits. Nor is a record placed that names one not held: a change whose parent has not come: a
   checkpoint places what is before it, and it waits ([0929](../decisions/0929-the-policy-read-checked.md), 1013).
-  A revocation naming as seen a change not held waits for nothing.
 - **One judge.** Who the writer is, and who may be appointed the next, is read by the same judging as the policy
   itself: the chain over what it places, the device writing asking the chain (0929).
 - **A workspace from before 0.37** (1013): its checkpoints say no state and are read by no device; each device

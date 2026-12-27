@@ -52,51 +52,48 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
 ## Working it out
 
 1. **Which count at all.** An operation counts only if its signature is good, its signing key is a
-   person's (by the statement for it as a device that the operation names, signed into it: the person's identity
-   and the statement's number, that one or a later of the same person's for the key, before it in the order,
-   [0918](../decisions/0918-an-operation-names-its-person.md), 0702, 0713, [1013](../decisions/1013-one-log-read-from-the-top.md); an operation
-   from before names none, and is its key's person's as the order before it says; or it
+   person's (the operation names the person who makes it, signed into it, and is theirs where their identity ever
+   signed for its key as a device's:
+   [0918](../decisions/0918-an-operation-names-its-person.md), 0702, [1052](../decisions/1052-a-persons-devices-are-the-persons-to-say.md); an operation
+   from before 0918 names none, and is read as naming the one identity that ever signed for its key, until its
+   log is begun again; or it
    is a server's join, by the key itself), and it descends from the genesis the workspace is pinned to (every
    invite link carries the pin). A
-   key its person revoked (or left behind recovering their identity) cuts off what it signs after the
-   revocation in the order, and nothing before it; a revocation from before, which says no
-   `policyHeads`, falls last and cuts nothing. One whose parents are not all before it waits until right
+   key its person signed out (or left behind recovering their identity) signs nothing that counts after the
+   primary device's note of it in the order, and what it signed before stands. One whose parents are not all before it waits until right
    after the last of them, the same on every device; one whose parents never come is left out. Nothing
-   after an operation in the order is asked about it: who was who, and which keys counted, are read from what is
-   before it ([1013](../decisions/1013-one-log-read-from-the-top.md)).
-2. **One order: the log.** The operations, each person's changes of their identity, their claims on their
-   devices' signing keys and their revocations of those keys, in what the chain of checkpoints places, and after
-   it what has come that is not placed yet ([1013](../decisions/1013-one-log-read-from-the-top.md)).
-   Of several identities' claims on one key (only whoever holds it can make a second), the first in the log
-   stands ([0939](../decisions/0939-a-keys-first-claim-stands.md)), and the key is that identity's, or was,
-   whatever is stated for it later; where none is placed yet, the first by the claim's key.
+   after an operation in the order is asked about it
+   ([1013](../decisions/1013-one-log-read-from-the-top.md)).
+2. **One order: the log.** The operations, and the primary device's notes of keys signed out, in what the chain
+   of checkpoints places, and after it what has come that is not placed yet
+   ([1013](../decisions/1013-one-log-read-from-the-top.md), 1052). Whose device a key is, is no entry of it: a
+   person's statements for their devices, their sign-outs and their identity's changes are theirs to say, and
+   need no order. A key two identities have signed for is no one's device now; what it made stands as each
+   operation names its maker.
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`logOrder`), each
-   entry after what it rests on: an operation after its parents and after the claim on its key; a join after the
+   entry after what it rests on: an operation after its parents; a join after the
    `admit` of its link and key, where held and while anything else is free to go (of joins and admits that wait for
-   each other in a ring, the join with the least ID goes first); a claim or a
-   revocation after the change of the identity that brought in the key that signed it; a revocation after the
-   operations its maker had seen (`policyHeads`). An operation that names its maker waits for a claim of theirs on its key to be
-   held. Of those free to go: the identities that begin, then claims, then operations by the lowest
-   ID, then what takes away (`revoke`, `drop`, `unlink`), then what cuts a key (a revocation; an identity's recovery
-   or move), and last a handover. Nothing is taken away from what anyone else made beside a removal, nor from what a key signed
-   beside its revocation or its person's recovery ([1013](../decisions/1013-one-log-read-from-the-top.md)). An operation by someone a
+   each other in a ring, the join with the least ID goes first). An operation whose maker's statement for its key
+   is not held waits for it. Of those free to go: operations by the lowest
+   ID, then what takes away (`revoke`, `drop`, `unlink`), and last the notes of keys signed out or left behind,
+   after all that is held. Nothing is taken away from what anyone else made beside a removal, nor from what a key signed
+   beside its sign-out or its person's recovery and the primary device held before its note ([1013](../decisions/1013-one-log-read-from-the-top.md)). An operation by someone a
    `revoke` takes out or a `grant` makes a member only (not their `admit`, nor what they made beside their own
    leaving), or signed by a key a `drop` cuts, goes after that removal where its maker had not seen
    it. Two removals of each other's makers are a ring: the one that would be refused as the log stands there is not
    waited for; of two that would count, the lesser key's goes first
-   ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2). A handover
-   falls after a cut of its key made beside it, and counts for nothing. The workspace's secret rides in
-   the removal that counts last in this order ([0916](../decisions/0916-the-removal-carries-the-secret.md)).
+   ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2). The workspace's secret rides in
+   the removal that counts last in this order ([0916](../decisions/0916-the-removal-carries-the-secret.md)); a
+   sign-out's stands where its key was noted, and after everything until it is.
 3. **Each judged by all before it.** Going through that order, each operation is judged against the
    policy everything before it makes. It counts if its maker was allowed to make it there (the table
    above), and its key was not dropped before it. Nothing is "at the same time" in one order: two made
    apart are simply one after the other, and what comes later never changes how one before it was
    judged. An admin's place is the owner's to give and take (0070); who was an admin once
    and is one no more is changed as anyone else is (1013: the rule that only the owner changes them went with
-   the order no one chooses). A handover that counts where a checkpoint places it
-   ends that checkpoint's writer's term where the writer's key is the new owner's no more
-   ([0942](../decisions/0942-a-handover-is-final.md), 1013): the new owner's device appoints itself the writer in
-   the next. A device made the writer while behind (it signed the lost writer out before it had heard all
+   the order no one chooses). A handover is no operation: it is the beginning of the log
+   as the new owner's, made by the primary device and carrying the giver's identity's word
+   ([1050](../decisions/1050-a-change-of-owner-is-a-new-beginning.md), 1052). A device made the writer while behind (it signed the lost writer out before it had heard all
    that one settled) goes on from the end of that writer's chain once it holds it, appointed again there, so what
    was settled stays.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,

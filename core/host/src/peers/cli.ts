@@ -28,6 +28,7 @@ import { join, resolve } from 'node:path';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { Identity } from './identity.js';
+import { Checkpointing } from './checkpointing.js';
 import { decodeLink, type LinkHints } from './invite.js';
 import { cutoffHere } from './spaceCutoffs.js';
 import { readFile } from 'node:fs/promises';
@@ -278,7 +279,17 @@ export async function peerCommand(argv: string[]): Promise<void> {
       const { key } = await asPerson(git, id, false);
       // By your identity's own act (0979), as a key's revocation is: your presence asked where the key store keeps it.
       const who = await personNamed(id, arg);
-      await id.handOver(who, key, (ask) => identityAct(`make ${arg} the owner of this workspace`, () => handoverWord(ask), { t: 'owner', name: arg, to: ask.who }));
+      // On the device that confirms the changes, with all it holds confirmed (1052): the handover is the beginning
+      // of the workspace's log as the new owner's, made at once.
+      const self = (await id.deviceKey()).publicKey.toString('hex');
+      const confirming = new Checkpointing({ identity: id, self: () => self, signing: async () => key, mayWrite: () => true, told: async () => undefined, log: () => undefined });
+      try {
+        if (!(await confirming.placesHere())) throw new Error('Another of your devices confirms changes to who is in this workspace: hand it on from that device');
+        await confirming.placeAll();
+        await id.handOver(who, key, (ask) => identityAct(`make ${arg} the owner of this workspace`, () => handoverWord(ask), { t: 'owner', name: arg, to: ask.who }));
+      } finally {
+        confirming.close();
+      }
       return say(`${arg} is the workspace's owner now; you stay an admin. Other devices learn of it when they next meet this one.`);
     }
     case 'remove-person': {

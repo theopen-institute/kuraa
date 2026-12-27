@@ -5,6 +5,10 @@ changes: [0073, 0778, 0916, 0938, 1029, 1030, 1040]
 ---
 # 1041 · A person's key, and three acts: a device joins a person, a person or a server joins a workspace
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-26), as relayed from the review of 1040; written for the owner to read before
 any of it is built. Amended the same day after a review by reading (who makes the key where a server keeps the
 identity, recovery, the time before every person has a key): decision 1's second half, 2a, 4 and 8 below, and the

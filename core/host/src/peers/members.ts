@@ -519,12 +519,15 @@ export class Members {
     if (!(await this.node.identity.hasDeviceIn(person))) throw new NotAllowed(`${name} has no device in this workspace. Hand it on once they have opened it on one.`);
     if (!(await this.node.checkpointing.placesHere())) throw new NotAllowed(NOT_SETTLED_HERE);
     await this.handOver(person, handoverGiver(this.opts.keys, name, headers, this.opts.person));
-    if (!(await this.node.checkpointing.placeAll())) throw new Error('The workspace is handed on, but that is not settled here yet');
   }
 
-  /** The owner's role handed to `person` by a giver's word, or a link's given as it was made (0979). */
+  /**
+   * The owner's role handed to `person` by a giver's word, or a link's given as it was made (0979): all this device
+   * holds confirmed first, then the beginning that hands the workspace on (1052).
+   */
   private async handOver(person: string, give: Parameters<PeerNode['identity']['handOver']>[2]): Promise<void> {
     try {
+      await this.node.checkpointing.placeAll();
       await this.node.identity.handOver(person, await this.node.signingKeyNow(), give);
     } catch (e) {
       // The person's presence declined, or the identity on another device or a server's page: said as it is.
@@ -668,7 +671,6 @@ export class Members {
         await this.handOver(who, { link: link!.id, word });
       };
       const r = await handBack(this.continuityWork(), owner, here!, next);
-      await this.node.checkpointing.placeAll();
       await this.node.membersChanged();
       return r;
     } catch (e) {

@@ -41,7 +41,7 @@ import { overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsKey, revocationsCounting, whoOf } from '../src/peers/who.js';
-import { policyByLog as policyInOrder } from '../src/peers/log.js';
+import { notedAt, policyByLog as policyInOrder } from '../src/peers/log.js';
 import { recordOrder } from '../src/peers/policyOrder.js';
 import { stateSaid } from './policyOrderOf.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
@@ -437,16 +437,18 @@ async function play(steps: Step[]) {
 }
 
 /**
- * What is promised of the phone, revoked, on one device's records worked out one way (`v`): nothing it signed after its
- * revocation in the log counts (1013: what came before stands, and is undone by a new entry), and of its commits only
+ * What is promised of the phone, revoked, on one device's records worked out one way (`v`): nothing it signed after the
+ * note of its key in the log counts (1013: what came before stands, and is undone by a new entry), and of its commits only
  * those the revoker's device had seen.
  */
 function phoneCut(records: MemberRecord[], v: View) {
   const counting = revocationsCounting(records, v.ids).filter((r) => r.subject === PHONE && r.person === ada.id);
   if (!counting.length || !v.w.cut.has(PHONE)) return;
-  const firstCut = v.order.findIndex((r) => counting.includes(r));
+  // Where the primary device noted its key (1052): a sign-out is no entry of the log, and what the phone made that
+  // was placed before the note stands.
+  const firstCut = notedAt(v.order, PHONE);
   v.order.forEach((r, i) => {
-    if (i > firstCut && r.kind === 'policy' && r.signer === PHONE) expect(v.policy.counted.has(r.subject), `the phone's ${r.subject.slice(0, 8)} counts after its revocation`).toBe(false);
+    if (firstCut !== undefined && i >= firstCut && r.kind === 'policy' && r.signer === PHONE) expect(v.policy.counted.has(r.subject), `the phone's ${r.subject.slice(0, 8)} counts after its revocation`).toBe(false);
   });
   // Ada's own: by her laptop (her one device but the phone; the thief's, where it is hers, never passes hers on).
   const own = counting.filter((r) => r.by === hex(laptop.device));
@@ -506,11 +508,11 @@ describe('the identity and the policy, on several devices at once (0792, A2)', (
             expect(personOfKey(v.w, THIEF) === ada.id && v.w.personOf.has(THIEF)).toBe(false);
             // Nothing else is hers but what she kept, whatever the thief vouched for with her old keys.
             expect([...v.w.personOf].filter(([, p]) => p.key === ada.id).map(([k]) => nameOf(k))).toEqual(['LAPTOP']);
-            // And nothing the thief's device signed after her recovery in the order counts (in movingOrder, who is who
-            // comes first: none at all).
-            const rotatedAt = v.order.findIndex((r) => r.kind === 'key-event' && r.event?.t === 'rot' && r.event.key === hex(recovered));
+            // And nothing the thief's device signed counts after the primary device's note of its key, left behind
+            // by her recovery (1052: what was placed before the note stands, and is undone by a new change).
+            const leftAt = notedAt(v.order, THIEF);
             v.order.forEach((r, n) => {
-              if (n > rotatedAt && r.kind === 'policy' && r.signer === THIEF) expect(v.policy.counted.has(r.subject), 'the thief’s device counts after the recovery').toBe(false);
+              if (leftAt !== undefined && n >= leftAt && r.kind === 'policy' && r.signer === THIEF) expect(v.policy.counted.has(r.subject), 'the thief’s device counts after the note of its key').toBe(false);
             });
             // Liveness: her log followed to the key she recovered with, not in dispute.
             const state = v.ids.get(ada.id)!;

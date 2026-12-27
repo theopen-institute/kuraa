@@ -75,7 +75,7 @@ describe('the writer lost', () => {
   it('its key revoked by the owner’s other device: that device becomes the writer by itself', async () => {
     const { ada, phone, laptopKey, pw } = await adas();
     await revokeBy(phone, ada, laptopKey, { lost: true });
-    expect((await phone.id.settled()).tail).toHaveLength(1);
+    expect((await phone.id.settled()).notes).toEqual([`o:${hex(laptopKey)}`]);
     const wrote = await pw.writeNow();
     expect(wrote, 'the phone writes, as the writer’s key is revoked').not.toBeNull();
   });
@@ -85,7 +85,7 @@ describe('the writer lost', () => {
     ada.events.push(rotate(ada.events, ada.recovery, next, [hex(phoneKey)]));
     ada.key = ada.recovery;
     await phone.id.publishIdentity(ada.events);
-    expect((await phone.id.settled()).tail).toHaveLength(1);
+    expect((await phone.id.settled()).notes).toHaveLength(1);
     expect(await pw.writeNow(), 'the phone writes, as the writer’s key was left behind').not.toBeNull();
   });
   it('its last checkpoint naming a record that never comes: signed out, the owner’s other device goes on past it', async () => {
@@ -121,7 +121,7 @@ describe('a device that joins later', () => {
     await revokeBy(bos, bo, tabletKey);
     await meet(laptop, bos);
     await lw.writeNow();
-    expect((await laptop.id.settled()).placed.some((r) => r.kind === 'revoke-key')).toBe(true);
+    expect((await laptop.id.settled()).keys).toContain(`o:${hex(tabletKey)}`);
     await laptop.id.adminOp({ t: 'revoke', group: 'workspace', who: bo.person.id, cutoff: [] } as never, laptopKey as never);
     await lw.writeNow();
     const chain = (await laptop.id.settled()).chain.length;
@@ -145,7 +145,7 @@ describe('who writes', () => {
     expect(await pw.settling()).toMatchObject({ writer: 'elsewhere', ownersOther: true });
     expect((await phone.id.settled()).tail).toHaveLength(1);
   });
-  it('the writer whose own revocation is placed is no longer the writer', async () => {
+  it('the writer that notes its own key as signed out is no longer the writer', async () => {
     const { ada, laptop, laptopKey, phone, lw, pw } = await adas();
     await revokeBy(phone, ada, laptopKey, { lost: true });
     await give(phone, laptop);

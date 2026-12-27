@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-353 not decided and 541 left for later, in 412 records.
+354 not decided and 546 left for later, in 413 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 152
+- [Identity, keys and permissions](#identity-keys-and-permissions): 158
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2424,6 +2424,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A handover by a link whose writer never begins again: is not picked up by the new owner's device (8).
 - The writer handed on by the owner's identity's word, placed in the chain, never over a writer merely away.
 - Tidying, handing on and claiming as one act, and devices kept in a person's own record (parts 2 and 3 of the proposal), each a record of its own.
+
+### [1052](1052-a-persons-devices-are-the-persons-to-say.md) A person's devices are the person's to say
+
+*Not decided* ([Not decided](1052-a-persons-devices-are-the-persons-to-say.md#not-decided)):
+
+- Whether a person's identity events need any order against the log at all: 3 and 6 say not.
+
+*Later* ([Later](1052-a-persons-devices-are-the-persons-to-say.md#later)):
+
+- The person's own record as one signed list, in place of a statement for each key, so that a new device is told all its person's devices at once.
+- The writer handed on by the owner's identity's word
+- A key left behind and signed for again: out for good in the reading of who is in too, as rule 1 says.
+- The number a change names its maker's statement by (`n`, 0713): written still and read by no one; to leave the form with the next change of it.
+- With the transitions (0.41): the `owner` operation's reading, its rank in the log, a checkpoint's handovers made final, and the beginning made from one placed.
 
 ## Hosts, hubs and servers
 

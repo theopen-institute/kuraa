@@ -204,6 +204,17 @@ export interface SpaceEntry {
 }
 
 /** A workspace's first state (0712, step 5; 0915): its owner its one admin, nothing else said yet. */
+/**
+ * A state as a handover leaves it (1050, 1052): the workspace `who`'s, who is an admin of it, one more handover
+ * counted. Its giver stays what they were. What the handover's beginning carries, and what each device that follows it
+ * works out from the state it held.
+ */
+export function handedOn(state: GenesisState, who: string): GenesisState {
+  const groups = state.groups.map(([g, people]): [string, [string, Role][]] =>
+    g === WORKSPACE ? [g, [...people.filter(([p]) => p !== who), [who, 'admin'] as [string, Role]].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))] : [g, people]);
+  return { ...state, owner: who, groups, handed: (state.handed ?? 0) + 1 };
+}
+
 export const firstState = (owner: string): GenesisState => ({
   owner, groups: [[WORKSPACE, [[owner, 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [],
 });
@@ -448,7 +459,7 @@ const genesisState = z.object({
   spaceCuts: z.array(z.tuple([hexKey, z.array(z.tuple([spaceId, heads])).refine(firstsAscending)])).refine(firstsAscending).optional(),
   handed: z.int().positive().optional(),
   wasServer: sortedUnique(hexKey).optional(),
-  who: z.array(z.string().regex(/^[ces]:[0-9a-f:]{64,400}$/)).max(100_000).refine((list) => new Set(list).size === list.length).optional(),
+  who: z.array(z.string().regex(/^[ceso]:[0-9a-f:]{64,400}$/)).max(100_000).refine((list) => new Set(list).size === list.length).optional(),
   at: hexKey.optional(),
 })
   .refine((s) => !s.ownerReads || s.sealed === true)

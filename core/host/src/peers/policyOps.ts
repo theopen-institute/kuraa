@@ -204,6 +204,17 @@ export interface SpaceEntry {
 }
 
 /** A workspace's first state (0712, step 5; 0915): its owner its one admin, nothing else said yet. */
+/**
+ * A state as a handover leaves it (1050, 1052): the workspace `who`'s, who is an admin of it, one more handover
+ * counted. Its giver stays what they were. What the handover's beginning carries, and what each device that follows it
+ * works out from the state it held.
+ */
+export function handedOn(state: GenesisState, who: string): GenesisState {
+  const groups = state.groups.map(([g, people]): [string, [string, Role][]] =>
+    g === WORKSPACE ? [g, [...people.filter(([p]) => p !== who), [who, 'admin'] as [string, Role]].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))] : [g, people]);
+  return { ...state, owner: who, groups, handed: (state.handed ?? 0) + 1 };
+}
+
 export const firstState = (owner: string): GenesisState => ({
   owner, groups: [[WORKSPACE, [[owner, 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [],
 });

@@ -111,4 +111,34 @@ describe('a person’s devices read from their own records (1052)', () => {
     expect(await role(bos, bo)).toBe('admin');
     void laptop;
   });
+
+  // TRANSITION(1052, until 0.41): a log of before places claims on keys, identities' changes and sign-outs.
+  it('a log of before, which places something of a device, is read as it is and begun again once by its primary device, holding operations alone', async () => {
+    const { bo, cy, laptop, phone, bos, bo2, cys } = await base();
+    const everyone = [laptop, phone, bos, bo2, cys];
+    expect(await laptop.id.fromBefore()).toBe(false);
+    // As 0.38 left it: a checkpoint that places a claim on a key.
+    const last = (await laptop.id.settled()).chain.at(-1)!;
+    await (laptop.cp as unknown as { sign(said: { previous: string; placed: string[]; state: string }): Promise<string> }).sign({ previous: last.id, placed: [`c:${bo.id}:${'ab'.repeat(32)}`], state: last.state! });
+    const read = await laptop.id.settled();
+    expect(read.chain.at(-1)!.previous).toBe(last.id);
+    expect(read.disagrees).toEqual([]);
+    expect(await laptop.id.fromBefore()).toBe(true);
+    expect(await role(laptop, bo)).toBe('admin');
+    // Begun again once every device in has been met since, by the primary device alone.
+    const first = await laptop.id.pin();
+    await all(everyone, 1);
+    expect(await laptop.id.pin()).toBe(first);
+    for (const d of everyone) await laptop.id.metNow(d.self);
+    await all(everyone, 3);
+    const begun = await laptop.id.pin();
+    expect(begun).not.toBe(first);
+    for (const d of everyone) {
+      expect(await d.id.pin(), d.label).toBe(begun);
+      expect(await d.id.fromBefore(), d.label).toBe(false);
+      expect(await role(d, bo), d.label).toBe('admin');
+      expect(await role(d, cy), d.label).toBe('member');
+    }
+    expect(new Set(await Promise.all(everyone.map(said))).size).toBe(1);
+  });
 });

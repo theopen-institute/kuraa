@@ -182,40 +182,6 @@ describe('a handover is final (0942)', () => {
     expect(w.read().chain.length).toBe(3);
   });
 
-  it('a handover a stolen device of the owner’s made, placed with the revocation that had not seen it, is not final', () => {
-    const w = workspace();
-    const phone = device();
-    const mal = person();
-    w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
-    w.settle(w.laptop);
-    w.op(member(mal), w.laptop);
-    w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
-    w.records.push(revocation(w, w.laptop.signing, phone, [w.genesis.id]));
-    w.settle(phone);
-    expect(w.read().chain.length).toBe(2);
-    expect(w.read().final).toEqual([]);
-    expect(w.policy().owner).toBe(w.ada.id);
-  });
-
-  // 0945, 1013: a handover comes after every revocation of the key that made it, not placed, that had not seen it
-  // (the test above), as no later entry undoes one. A revocation that names a change not held here waits for nothing:
-  // it goes by what is here, and the handover after it counts for nothing.
-  it('a handover counts for nothing beside its key’s revocation, though that names a change not held yet', () => {
-    const w = workspace();
-    const phone = device();
-    const mal = person();
-    w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
-    w.settle(w.laptop);
-    w.op(member(mal), w.laptop);
-    w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
-    const unseen = makeOp(WS, member(person()), [w.genesis.id], w.laptop.signing, by(w.laptop));
-    w.records.push(revocation(w, w.laptop.signing, phone, [unseen.id]));
-    while (w.settle(phone));
-    expect(w.read().tail).toEqual([]);
-    expect(w.read().final).toEqual([]);
-    expect(w.policy().owner).toBe(w.ada.id);
-  });
-
   // The review of 23 December: a revocation that had seen the handover rests on it, so the handover does not wait for
   // it (each waited for the other, and the log never settled).
   it('a handover its key’s revocation had seen stands, and both settle', () => {
@@ -456,27 +422,6 @@ describe('a handover is final, whoever reads (0974)', () => {
     chainOf(w, first.subject, [out], phone);
     expect(newcomer(w)().owner).toBe(w.ada.id);
     expect(newcomer(w)([...w.records].reverse()).owner).toBe(w.ada.id);
-  });
-
-  // What the rule cannot tell (0974, Not decided): the giver handing the workspace to someone else on a branch of their
-  // own makes the two branches alike, each written by her and making a handover of hers final that the other does not.
-  // The rule says nothing then, and every device reads the longer (till 0.37 a device kept the handover it had
-  // followed and read no chain without it, so devices could part for good: no device keeps one now).
-  it('the giver handing it to an accomplice on her own branch: the rule says nothing, and the longer is read', () => {
-    const { w, bo, grant, first, handover } = handed();
-    const eve = person();
-    const eves = device();
-    const eveIs = who(eve, eves);
-    w.records.push(...eveIs);
-    const made = w.op(member(eve), w.laptop, [grant.id]);
-    const given = w.op(handedBy(w.genesis.id, w.ada, eve, w.laptop), w.laptop, [made.id]);
-    const more = [1, 2, 3].map((i) => w.op({ t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, eves, [given.id]));
-    // Her own device places who she is (1013: its key hers as the log stands with the checkpoint's own places), then goes on.
-    const hers = checkpoint({ previous: chainOf(w, first.subject, [made, given], w.laptop), placed: eveIs.filter((r) => r.kind !== 'signs').map(logKey) }, eves);
-    w.records.push(hers);
-    chainOf(w, hers.subject, more, eves);
-    expect(newcomer(w)().owner).toBe(eve.id);
-    void [bo, handover];
   });
 });
 

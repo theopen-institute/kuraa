@@ -121,18 +121,16 @@ describe('a workspace handed on from a device that does not confirm its changes'
   it('is settled by a device that had written no checkpoint, made the writer first', async () => {
     const ada = someone('Ada');
     const bo = someone('Bo');
-    const lost = await found(ada);
-    await letIn(lost, bo);
-    await handOver(lost, bo);
-    expect(await lost.cp.placeAll()).toBe(false);
     const laptop = await found(ada);
     await letIn(laptop, bo);
     // Until a first checkpoint is read, what waits is said to wait for the owner's Kuraa, not since a date.
     expect((await laptop.cp.settling()).notBegun).toBe(true);
     expect(await laptop.cp.placesHere()).toBe(true);
     expect((await laptop.cp.settling()).notBegun).toBeUndefined();
+    const first = await laptop.id.pin();
+    // The handover is its beginning, made at once (1052): nothing waits to be confirmed.
     await handOver(laptop, bo);
-    expect(await laptop.cp.placeAll()).toBe(true);
+    expect(await laptop.id.pin()).not.toBe(first);
     expect((await laptop.id.policy()).owner).toBe(bo.id);
   });
 });

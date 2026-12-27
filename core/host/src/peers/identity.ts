@@ -30,7 +30,7 @@ import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
 import { aboutOf, genesisHeld, policyEntry, readRecord, sealedSlot, signRecord, statementNumber, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
-import { boundGrantMessage, byIdentity, genesisStateHolds, handoverMessage, linkProofMessage, stateText, type GenesisState, type HandedWord, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
+import { boundGrantMessage, byIdentity, genesisStateHolds, handedOn, handoverMessage, linkProofMessage, stateText, type GenesisState, type HandedWord, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import { verifyHex } from './keyKinds.js';
 import type { Person, Vouched } from './person.js';
@@ -1119,15 +1119,16 @@ export class Identity {
    * (no way back to an earlier state: what is to be undone is undone by a change). Every device that reads the chain
    * goes on under it by itself (goOnIfBegun). The new genesis.
    */
-  async beginInPlace(key: KeyPair, handed = false): Promise<string> {
+  async beginInPlace(key: KeyPair, handing: boolean | HandedWord = false): Promise<string> {
     const ws = await this.workspace();
     const pin = await this.pin();
     if (!ws || !pin) throw new Error('This repository is not a workspace shared between devices');
     const read = await this.settled();
     const signer = key.publicKey.toString('hex');
-    // A handover placed (1050): the log is begun again from it, by the writer that placed it, or by a device of
-    // whoever took the workspace where that writer never did (it was closed, or let go of the workspace, between).
-    // Nothing is placed after a handover, so what is not placed is let go of, and said to its maker as at any beginning.
+    // TRANSITION(1052, until 0.41): a handover made as an operation and placed (1050; before 1052 a handover was one):
+    // the log is begun again from it, by the writer that placed it, or by a device of whoever took the workspace where
+    // that writer never did. Nothing is placed after it, so what is not placed is let go of, and said to its maker.
+    const handed = handing === true;
     if (handed ? !handedAt(read) || (read.writer !== signer && !(!!read.owner && (await this.personOf(signer))?.key === read.owner)) : read.writer !== signer || read.open) throw new Error(NOT_THE_WRITER);
     if (read.waitingFor) throw new Error('The order of changes waits for a record this device does not hold yet');
     // Only with all placed that may be: what is not would count for nothing after (a reader's word on a space among
@@ -1136,12 +1137,14 @@ export class Identity {
     const stood = stateBegun(await this.records(), ws.id, pin, read);
     if (!stood) throw new Error('This workspace has no policy to begin again from');
     const { at: _at, ...plain } = stood;
-    const state: GenesisState = { ...plain, at: read.chain.at(-1)?.id ?? pin };
+    // Handed on (1052): the state as the handover leaves it, with its word.
+    const said: GenesisState = { ...plain, at: read.chain.at(-1)?.id ?? pin };
+    const state = typeof handing === 'object' ? handedOn(said, handing.who) : said;
     const secret = await this.secret.sealedNow();
     // Not one the others' doors would not read (a state past what a record's shape holds): none would follow.
     if (!genesisStateHolds(state)) throw new Error('This workspace’s log cannot be tidied: what it would carry on is more than a record holds');
     // The handover's beginning carries the owner's identity's word for it: the last the chain made final.
-    let word: HandedWord | undefined;
+    let word: HandedWord | undefined = typeof handing === 'object' ? handing : undefined;
     if (handed) {
       const made = (await this.records()).find((r) => r.kind === 'policy' && r.workspace === ws.id && r.subject === read.final.at(-1));
       const op = made?.op;
@@ -1558,7 +1561,7 @@ export class Identity {
         const taken = !!word && !beside(r) && !!read.chain.length && word.signer === read.writer;
         if (!(owners(r.signer!) || taken || (!beside(r) && !!read.chain.length && r.signer === read.writer))) continue;
         // Not one whose state this device works out otherwise from the log it holds (differs): said, begunSaid.
-        if (await this.differs(r, read)) {
+        if (await this.differs(r, read, word)) {
           differs.push(r.subject);
           continue;
         }
@@ -1579,7 +1582,7 @@ export class Identity {
    * to differ where it does not (a device behind), or holds that checkpoint and not yet all it places: it has only
    * the writer's word, as a device that joins has its link's.
    */
-  private async differs(r: MemberRecord, read: SettledRecords): Promise<boolean> {
+  private async differs(r: MemberRecord, read: SettledRecords, word: HandedWord | null = null): Promise<boolean> {
     const ws = await this.workspace();
     const pin = await this.pin();
     const op = policyEntry(r).op;
@@ -1597,8 +1600,12 @@ export class Identity {
     // Where the chain it holds ends, the state is worked out. Elsewhere in it: a state that stood earlier, not one
     // to begin again from. Not in it: this device is behind, and cannot check.
     if (at !== last) return at === pin || read.chain.some((c) => c.id === at);
-    const mine = stateBegun(await this.records(), ws.id, pin, read);
-    if (!mine) return false;
+    const stood = stateBegun(await this.records(), ws.id, pin, read);
+    if (!stood) return false;
+    // It hands the workspace on by its word (handedBy; 1052): the next handover of the state held, by a link only
+    // to whom that link let in, and the state as that leaves it.
+    if (word && (word.n !== (stood.handed ?? 0) + 1 || (!!word.link && policyRead(read, ws.id, pin).usedBy.get(word.link) !== word.who))) return true;
+    const mine = word ? handedOn(stood, word.who) : stood;
     const plain = ({ at: _at, ...state }: GenesisState) => stateText(state);
     return plain(mine) !== plain(op.state);
   }
@@ -1957,9 +1964,16 @@ export class Identity {
     return this.making.adminOp(op, key);
   }
 
-  /** The owner's role handed on, by the owner's identity's own act (0979: policyMaking.ts, handOver). */
-  handOver(who: string, key: KeyPair, give: HandoverGiver | { link: string; word: HandoverWord & { n: number; signer: string } }): Promise<void> {
-    return this.making.handOver(who, key, give);
+  /**
+   * The owner's role handed on, by the owner's identity's own act (0979: policyMaking.ts, handedWord), as the
+   * beginning that carries its word (1050, 1052): on the device that confirms the changes, with all it holds
+   * confirmed, in one record. No operation is made for it, and nothing waits to be placed.
+   */
+  async handOver(who: string, key: KeyPair, give: HandoverGiver | { link: string; word: HandoverWord & { n: number; signer: string } }): Promise<void> {
+    const read = await this.settled();
+    if (read.writer !== key.publicKey.toString('hex') || read.open) throw new Error(NOT_THE_WRITER);
+    if (read.waitingFor || read.settles) throw new Error(NOT_ALL_PLACED);
+    await this.beginInPlace(key, await this.making.handedWord(who, key, give));
   }
 
   /** Make again, on purpose, an operation that lost a clash (0078: policyMaking.ts). */

@@ -88,33 +88,6 @@ describe('a change of owner begins the log again', () => {
     expect((await bos.cp.settling()).copies).toEqual([{ owner: ada.id, before: true }]);
   });
 
-  it('is made by a device of whoever takes the workspace where the giver’s never made it', async () => {
-    const { bo, laptop, phone, bos, cys, first } = await base();
-    // The laptop places the handover and is closed before it begins the log again.
-    const begin = laptop.id.beginInPlace.bind(laptop.id);
-    laptop.id.beginInPlace = () => Promise.reject(new Error('closed'));
-    await handOver(laptop, bo);
-    await laptop.cp.writeNow().catch(() => null);
-    laptop.id.beginInPlace = begin;
-    expect(await laptop.id.pin()).toBe(first);
-    await give(laptop, bos);
-    await give(laptop, phone);
-    // Bo's one device begins it by itself; the others, the giver's phone too, follow.
-    await all([phone, bos, cys]);
-    const begun = await bos.id.pin();
-    expect(begun).not.toBe(first);
-    const op = await genesisOf(bos);
-    expect(op.handed?.who).toBe(bo.id);
-    for (const d of [phone, bos, cys]) {
-      expect(await d.id.pin(), d.label).toBe(begun);
-      expect(await owner(d), d.label).toBe(bo.id);
-    }
-    expect((await bos.cp.settling()).writer).toBe('here');
-    // The laptop, back: the same, though it never made one.
-    await all([laptop, phone, bos, cys]);
-    expect(await laptop.id.pin()).toBe(begun);
-  });
-
   it('follows no beginning that names a new owner without the owner’s word, nor one with the word made by anyone else', async () => {
     const { bo, cy, laptop, phone, bos, cys, first } = await base();
     const making = (d: Dev) => (d.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making;

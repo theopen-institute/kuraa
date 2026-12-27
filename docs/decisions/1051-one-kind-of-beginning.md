@@ -1,11 +1,11 @@
 ---
-status: proposed
+status: decided
 area: people
 changes: [1020, 1050]
 ---
 # 1051 · One kind of beginning
 
-**Status: proposed (2026-12-27).** Part 2 of the proposal *Authority one way*, as it stands after
+**Status: decided by the owner (2026-12-27: "pass it to part 3"); its one step is built with part 3.** Part 2 of the proposal *Authority one way*, as it stands after
 [1050](1050-a-change-of-owner-is-a-new-beginning.md) and the owner's rule that fraud is answered by a fork.
 
 The proposal found the log beginning again in three ways, each believed by a rule of its own: tidying, on the
@@ -23,7 +23,7 @@ carry that owner's word?*
 | handing on | the same, naming a new owner and carrying the giver's identity's word (1050) | every device that has not gone on by itself |
 | claiming | a genesis that goes on from none | no device by itself: its person joins it |
 
-## Proposed
+## Decided
 
 1. **A handover is made as its beginning, in one record.** Today it is still two: an `owner` operation, which the
    writer places, and then the beginning (1050). Between them stand a rule for a handover placed and not yet begun
@@ -33,7 +33,9 @@ carry that owner's word?*
    is held to the primary device too. The `owner` operation's own rules (its rank in the order, a handover final
    against what is placed after it, [0942](0942-a-handover-is-final.md)) are read until no log holds one: the
    writer tidies once where its log does, and they go two versions later
-   ([0754](0754-transitions-marked-to-go.md)). *Not built.*
+   ([0754](0754-transitions-marked-to-go.md)). *Not built: built with part 3 (a person's devices in their own
+   record), which reworks whose devices are the owner's and leaves entries of its own to retire, so that one
+   tidying and one transition serve both. Nothing devices read changes by it, so no release waits for it.*
 
 ## Weighed and not taken
 

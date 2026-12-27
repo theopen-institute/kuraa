@@ -35,7 +35,7 @@ export type PolicyOp =
    * it (`kuraa.genesis`), and every invite link names it: nothing else counts.
    */
   /** `secret` (1020): where it goes on from another (`state.after`), the workspace's secret as it is, sealed to every device in. */
-  | { t: 'genesis'; state: GenesisState; secret?: SealedSecret }
+  | { t: 'genesis'; state: GenesisState; secret?: SealedSecret; handed?: HandedWord }
   | { t: 'grant'; group: string; who: string; role: Role }
   /**
    * `secret` (0916): the workspace's secret made anew, where the revoke takes someone out of the workspace. `open`
@@ -292,7 +292,7 @@ const inSpacesText = (tips: string[] | undefined): string[] => (tips ? [`c:${sig
 function encodeOp(op: SignedOp): string {
   switch (op.t) {
     // TRANSITION(0915, until 0.39): a genesis of the old form, by its admins.
-    case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state), ...sealedSecretText(op.secret)) : signedText('genesis', signedList(op.admins), '');
+    case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state), ...sealedSecretText(op.secret), ...handedText(op.handed)) : signedText('genesis', signedList(op.admins), '');
     case 'grant': return signedText('grant', op.group, op.who, op.role);
     case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
@@ -338,6 +338,15 @@ export const boundGrantMessage = (workspace: string, genesis: string | null, lin
 /** A handover by its giver's identity's own act (0979), as against one by a device's key alone, made before. */
 export type HandoverByIdentity = Extract<PolicyOp, { t: 'owner' }> & { n: number; personKey: string; given: string };
 export const byIdentity = (op: PolicyOp | SignedOp): op is HandoverByIdentity => op.t === 'owner' && op.given !== undefined && op.personKey !== undefined && op.n !== undefined;
+
+/**
+ * The owner's identity's word for a handover, carried by the beginning that hands the workspace on (1050): to whom,
+ * which handover, the identity's key and its signature (handoverMessage, over the genesis the beginning goes on from),
+ * and the signing key the handover was made with. So a device that holds that genesis checks whose the workspace
+ * became with no chain, and whoever reads the beginnings later sees who gave it to whom.
+ */
+export interface HandedWord { who: string; n: number; personKey: string; given: string; signer: string }
+const handedText = (h: HandedWord | undefined): string[] => (h ? [`h:${h.who}`, `n:${h.n}`, `k:${h.personKey}`, `g:${h.given}`, `w:${h.signer}`] : []);
 
 /** What the giver's identity signs to hand the workspace on (0979: handoverText): to `who`, or by a link for one person. */
 export const handoverMessage = (workspace: string, genesis: string, to: { who: string; link?: string }, n: number, signer: string) =>
@@ -449,7 +458,7 @@ const genesisState = z.object({
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState), secret: z.lazy(() => sealedSecret).optional() }).refine((op) => !op.state.after || !!op.state.at).refine((op) => !op.secret || !!op.state.after),
+  z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState), secret: z.lazy(() => sealedSecret).optional(), handed: z.object({ who: hexKey, n: z.int().positive(), personKey: identityKey, given: signature, signer: hexKey }).optional() }).refine((op) => !op.state.after || !!op.state.at).refine((op) => !op.secret || !!op.state.after).refine((op) => !op.handed || (!!op.state.after && op.state.owner === op.handed.who)),
   z.object({ t: z.literal('grant'), group, who, role }),
   z.object({ t: z.literal('revoke'), group, who, cutoff, inSpaces, secret: sealedSecret.optional(), open }).refine(spacesBesideCutoff),
   z.object({

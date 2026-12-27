@@ -12,7 +12,7 @@
 // any other device; nothing while this device joins or copies. Each says the state the log makes up to its last
 // place (log.ts, logState). What Settings and Health say of settling (how far the chain has come, since when
 // something has waited, what is read otherwise, where the writer is) is read here too, on every device.
-import type { Identity } from './identity.js';
+import { handedAt, type Identity } from './identity.js';
 import { checkpointId, nextCheckpoint, type CheckpointSaid } from './checkpoints.js';
 import { checkpointMessage, sign } from './records.js';
 import type { SigningKey } from '../signer.js';
@@ -83,6 +83,8 @@ export interface Settling {
   begun?: { at: number; mine: number };
   /** People this device knew out of the workspace, in again since the log began again (1047: Identity.begunSaid). */
   back?: string[];
+  /** The other lines of the workspace this device knows of (1050: Identity.linesBeside): whose it is there, whether handed on there, or the log gone on from here still written. */
+  copies?: { owner: string | null; handed?: true; before?: true }[];
   missed?: true;
   /** The owner's device began the log again from a state this device works out otherwise, and this device does not follow (1020). */
   differs?: true;
@@ -124,7 +126,7 @@ export class Checkpointing {
     // The writer's key is the owner's still, and no device signs with it (1044): each that did says another key since,
     // signed in again without the one before signed out. Said only to the owner's own device, which may sign it out.
     const writerGone = ownersOther && elsewhere && !canTake && !(await this.ctx.identity.devicesSigningWith(read.writer!)).length ? read.writer! : null;
-    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(canTake ? { canTake: true } : {}), ...(writerGone ? { writerGone } : {}), ...(await this.ctx.identity.begunSaid()), ...(here ? await this.besideBegun() : {}) };
+    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(canTake ? { canTake: true } : {}), ...(writerGone ? { writerGone } : {}), ...(await this.ctx.identity.begunSaid()), ...(here ? await this.besideBegun() : {}), ...(await this.copies()) };
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */
@@ -196,6 +198,11 @@ export class Checkpointing {
     return next;
   }
 
+  private async copies(): Promise<{ copies?: { owner: string | null; handed?: true; before?: true }[] }> {
+    const lines = (await this.ctx.identity.linesBeside()).map(({ genesis: _genesis, ...line }) => line);
+    return lines.length ? { copies: lines } : {};
+  }
+
   private async besideBegun(): Promise<{ besideBegun?: number }> {
     const beside = await this.ctx.identity.begunBeside();
     return beside?.settled ? { besideBegun: beside.settled } : {};
@@ -221,6 +228,16 @@ export class Checkpointing {
     // device in has been met since (Identity.metAll): what one still on the version before made is placed first.
     if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.settles && ((await this.ctx.identity.grown(this.ctx.tidiedAt)) || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll())))) {
       await this.ctx.identity.beginInPlace(await this.ctx.signing());
+      await this.ctx.told();
+      return null;
+    }
+    // A handover placed (1050): the log is begun again from it, the new owner's. By the writer that placed it, in the
+    // step it is placed in (below); here where that was cut short, and on a device of whoever took the workspace,
+    // asked or their one device, where the giver's never began it. No one is made the writer after a handover.
+    if (handedAt(read)) {
+      if (read.waitingFor || read.dispute) return null;
+      if (read.writer !== key && !((await this.ownersDevice(read, key)) && (asked || !(await this.another(read, key))))) return null;
+      await this.ctx.identity.beginInPlace(await this.ctx.signing(), true);
       await this.ctx.told();
       return null;
     }
@@ -276,6 +293,13 @@ export class Checkpointing {
       return null;
     }
     await this.write(next);
+    // A handover placed by it (1050): the log begun again from it at once, the new owner's, so that no device is left
+    // under a chain no one writes (its writer closed, or the workspace let go of there, before the next write).
+    if (handedAt(await this.ctx.identity.settled())) {
+      await this.ctx.identity.beginInPlace(await this.ctx.signing(), true);
+      await this.ctx.told();
+      return next;
+    }
     // What came while it was written: the next after another wait. Or the log to tidy, with all of it placed now.
     if ((await this.ctx.identity.settled()).settles || (await this.ctx.identity.grown(this.ctx.tidiedAt)) || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll()))) this.changed();
     return next;

@@ -120,6 +120,16 @@ async function history(seed: number) {
   let passed = false;
   for (const d of on) if ((await d.id.settled()).keys.some((k) => k.startsWith('x:'))) passed = true;
   const roles = of(owner)[0] ? await of(owner)[0]!.id.policy().then((p) => [ada, bo, cy, dee].map((x) => `${x.name}:${p.role(x.id) ?? '-'}`).join(' ')) : '';
+  if (process.env.KURAA_TRIAL_SHOW && of(owner)[0]) {
+    // The log as the told owner's device reads it: each change in its order, who made it, whether it counts.
+    const d = of(owner)[0]!;
+    const read = await d.id.settled();
+    const policy = (await d.id.policy()) as unknown as { counted: Set<string> };
+    const label = new Map(devices.map((x) => [Buffer.from(x.key.publicKey).toString('hex'), x.label]));
+    const byKey = new Map((await d.id.records()).filter((x) => x.kind === 'policy').map((x) => [`p:${x.subject}`, x]));
+    const line = (k: string) => { const x = byKey.get(k); return x ? `${x.op?.t}${x.op && 'role' in x.op ? `:${String(x.op.role)}` : ''} by ${label.get(x.signer ?? '') ?? '?'}${policy.counted.has(x.subject) ? '' : ' (not counted)'}` : k.startsWith('o:') ? `NOTE out ${label.get(k.slice(2)) ?? '?'}` : k.slice(0, 2) + (label.get(k.slice(-64)) ?? ''); };
+    out(`  log on ${d.label}: ${read.keys.map(line).join(' | ')} || tail: ${read.tail.map((x) => line(`p:${x.subject}`)).join(' | ')}`);
+  }
   const undone = handovers > 0 && [...owners].some((o) => o !== owner.id);
   return { seed, logs: pins.size, owners: owners.size, undone, said, handovers, log, differ: [...reads.values()].some((x) => x.size > 1), passed, roles };
 }

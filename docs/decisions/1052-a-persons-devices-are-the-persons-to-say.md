@@ -5,7 +5,7 @@ changes: [0708, 0713, 1013, 1041, 1051]
 ---
 # 1052 · A person's devices are the person's to say
 
-**Status: proposed (2026-12-27); to be tried on random histories before anything is built.** Part 3 of the proposal
+**Status: proposed (2026-12-27); tried on set and random histories (below), nothing built.** Part 3 of the proposal
 *Authority one way*, in the form the owner asked for: devices out of the workspace's record altogether, each person
 keeping the record of their own. (The proposal's own part 3 put a person's devices in one chain of their identity's,
 and still had each workspace's log place its events.)
@@ -43,12 +43,15 @@ records, which have no order and need none.**
 3. **What the primary device has confirmed stands**, whenever its maker's key was the person's, signed out since
    or not. A device that reads a confirmed change asks one thing: did this person's identity ever sign for this key?
    That has no "when" in it, so every device answers alike, whatever it has heard.
-4. **What is not confirmed yet counts while its maker's key is not signed out**, by what the reading device holds.
-   Two devices can differ on it for a while, as they can today on anything not yet confirmed; it ends as the
-   sign-out reaches them, or as the primary device confirms the change.
-5. **The primary device confirms nothing made by a key it holds signed out.** This is the whole of what a sign-out
-   does to the log: the order between a device's last changes and its signing out is the primary device's act, not
-   an entry.
+4. **The primary device, hearing a key is signed out, notes it in what it confirms next**: *this key signs nothing
+   from here on*, after everything it holds. That note is the whole of what a sign-out does to the log, and the one
+   thing of a device the log holds. It is the primary device's word on what came first, not an entry with an order
+   of its own: it stands where the primary device put it. The same for each key a recovery or a move leaves behind.
+5. **What a signed-out device made counts up to that note, and not after it.** So nothing is taken away from what
+   was made without knowing of the sign-out (the owner, 23 December,
+   [1013](1013-one-log-read-from-the-top.md)): a change the device made beside its signing out, which reaches the
+   primary device before the note, counts as it does today; one that comes after is passed over, for every device,
+   holding the sign-out or not. What is not confirmed yet counts on each device until the note reaches it.
 6. **The primary device is a key of the owner's**: one the owner's identity ever signed for
    ([1050](1050-a-change-of-owner-is-a-new-beginning.md) fixes the owner for a log, so this too has no "when"). One
    signed out is followed no further by a device that holds the sign-out; and what it confirmed stands as far as
@@ -74,20 +77,43 @@ What stays: the identity's own chain of keys and its disputes (`kel.ts`); one ho
 
 - **A stolen device's last changes** count where the primary device confirmed them before it heard of the sign-out.
   So it is today. Under the owner's rule, what a thief did with it is undone by hand, or answered by a fork.
-- **The primary device is believed** on which of a signed-out device's changes came in time. A device can no longer
-  check that for itself. The primary device is the owner's; an owner who lies about it is answered by a fork.
+- **The primary device is believed** on which of a signed-out device's changes came in time, and that the key it
+  notes is signed out at all. A device can no longer check the first for itself, and need not hold the sign-out to
+  read the log as the others do. The primary device is the owner's; an owner who lies about it is answered by a fork.
 - **Protocol.** The state a beginning carries, and its hash, change. Protocol 36 is not released: it goes out with
   this in it, or this is 37.
 
-## To be tried first
+## What was tried
 
-On the policy's simulator, behind a switch, as 1050 was: the rules above against today's, on the set histories of
-the audits and on random ones (sign-outs, recoveries, a signed-out primary device, changes made beside each),
-counting
+The rules above behind a switch (`KURAA_OWN_DEVICES=1`; `log.ts`, `policyOrder.ts`, `checkpoints.ts`,
+`checkpointing.ts`), against today's with it off, on the policy's simulator.
 
-- **whether every device reads the same policy** once all have met (the measure that matters: 3 and 4 claim it);
-- a settled change undone, and whether it is said;
-- the workspace going on as two.
+- **Set histories** (`own-devices.trial.test.ts`, six): a change confirmed before the primary device heard of the
+  sign-out stands; one made beside the sign-out and reaching the primary device before its note counts; one reaching
+  it after the note is passed over, also on a device that never held the sign-out; the primary device signed out,
+  the owner's one device left takes over with nothing to place; a signed-out primary device's last confirmations
+  stand once the next holds them (as today, 1013); an owner who recovers on another device, leaving the primary
+  device behind. Each ends with every device reading one policy.
+- **Random histories** (`own-devices.random.trial.test.ts`), 300 of 30 steps in the mix of 1050's trial and 300
+  weighted to sign-outs, recoveries and changes by devices signed out, the same seeds each way:
+
+  | | devices under one log reading another policy | two logs (unsaid) | a handover undone (unsaid) |
+  |---|---|---|---|
+  | today, first mix | 0 | 21 (5) | 23 (4) |
+  | own devices, first mix | 0 | 21 (4) | 23 (4) |
+  | today, sign-outs | 0 | 13 (0) | 13 (0) |
+  | own devices, sign-outs | 0 | 13 (0) | 13 (0) |
+
+  Seed by seed the same histories split and the same handovers are undone. Who ends up in differs in 2 of the 300
+  weighted to sign-outs: someone made a member again on one device beside their removal on another. Today the
+  making falls after the removal because its maker's new claim on their key (after a recovery) happens to; with no
+  claims in the log the removal goes after what was made beside it, as the log's own rule says (1039).
+- **Today's tests**: with the switch off, all 286 of the policy's pass. With it on, 58 differ. Those looked at build
+  chains by hand that place claims and sign-outs by key, read logs made by earlier versions, or assert the order of
+  device entries: the old mechanics, to be rewritten or retired with them. Not each of the 58 was read.
+
+What the trial changed in the proposal: 4 and 5. As first written, nothing a signed-out key had made and the
+primary device had not confirmed counted, which took away what was made without knowing of the sign-out.
 
 ## Not decided
 
@@ -95,7 +121,8 @@ counting
   (`workspaceSecret.ts`); with sign-outs out of the log something else must: each naming the one before, or the
   secret staying as it is and only what is sealed made anew (the proposal's part 6).
 - **Whether a person's identity events need any order against the log at all.** 3 and 6 say not. A recovery that
-  leaves the owner's primary device behind is the case to try.
+  leaves the owner's primary device behind is the case to try. *Tried: none needed; the keys it leaves behind are
+  noted as any signed out.*
 - **Logs that hold device entries today**: read as they are until the primary device has tidied once, the reading
   dropped two versions later ([0754](0754-transitions-marked-to-go.md)), with 1051's.
 

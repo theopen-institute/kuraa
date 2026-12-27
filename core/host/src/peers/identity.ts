@@ -1322,6 +1322,37 @@ export class Identity {
     return { ...(back.length ? { back } : {}), ...(mine ? { begun: { at: Math.max(...lately.map((b) => b.left!)), mine } } : {}), ...(differs ? { differs: true as const } : missed ? { missed: true as const } : {}) };
   }
 
+  /**
+   * A beginning of the log held here that goes on from this device's own and is not followed, made by a key that was
+   * the owner's and is theirs no more (signed out, or left behind by a recovery), the workspace not handed on by it
+   * (1048): the devices under it stay there for good unless the writer here begins the log again, to which they cross
+   * (goOnIfBegun, the one by a key the owner's now). `settled`: how many changes the checkpoints held here place under
+   * it, which that would undo; none where no device has passed any on.
+   */
+  async begunBeside(): Promise<{ genesis: string; settled: number } | null> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) return null;
+    const all = await this.records();
+    const records = all.filter((r) => r.workspace === ws.id);
+    const beside = records.filter((r) => r.kind === 'policy' && !!r.signer && goesOnFrom(r) === pin);
+    if (!beside.length) return null;
+    const read = await this.settled();
+    const owner = read.chain.length ? read.owner : (await this.policy()).owner;
+    const w = await this.who(all);
+    let found: { genesis: string; settled: number } | null = null;
+    for (const r of beside) {
+      const op = policyEntry(r).op;
+      if (op.t !== 'genesis' || !owner || op.state.owner !== owner) continue;
+      if (personOfKey(w, r.signer!) !== owner || w.personOf.get(r.signer!)?.key === owner) continue;
+      const under = followsFrom(records, ws.id, r.subject).checkpoints;
+      const placed = new Set(records.filter((c) => c.kind === 'checkpoint' && under.has(c.subject)).flatMap((c) => c.placed ?? []));
+      placed.delete(`p:${r.subject}`);
+      if (!found || placed.size > found.settled) found = { genesis: r.subject, settled: placed.size };
+    }
+    return found;
+  }
+
   /** The signing key the pinned genesis was made with: its device goes on as the writer under it (checkpointing.ts). */
   async begunBy(): Promise<string | null> {
     const pin = await this.pin();

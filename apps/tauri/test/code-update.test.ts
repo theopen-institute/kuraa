@@ -8,11 +8,11 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { brotliDecompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a script, not typed
-import { shellFingerprint } from '../scripts/shell-fingerprint.mjs';
+import { COMPILED_IN, NOT_THE_SHELL, shellFingerprint } from '../scripts/shell-fingerprint.mjs';
 // @ts-expect-error: a script, not typed
 import { codeFiles, codeManifest, packBrotli } from '../scripts/code-package.mjs';
 // @ts-expect-error: a script, not typed
@@ -43,6 +43,8 @@ function checkout(): string {
     'apps/tauri/src-tauri/staged/host/native/darwin-arm64/sodium-native.node': 'sodium',
     'apps/tauri/src-tauri/staged/host/kuraa-desktop.mjs': '// the code\n',
     'apps/tauri/src-tauri/staged/host/web/index.html': '<!doctype html>\n',
+    'core/signer/src/roles.rs': '// what each key signs\n',
+    'core/host/src/signerRoles.json': '{ "roles": {} }\n',
     'core/client/src/shell.ts': 'export interface ShellBridge {}\n',
     'core/client/src/App.vue': '<template />\n',
     'apps/web/src/shell.ts': '// the web shell\n',
@@ -83,6 +85,9 @@ describe("the shell's fingerprint", () => {
       { 'apps/tauri/src-tauri/staged/tools/tool': 'a tool' },
       // A file new to the shell, not yet committed.
       { 'apps/tauri/src-tauri/src/code.rs': '// new\n' },
+      // What is compiled into the program from outside its folder (1049): the signer, and the rules it is built with.
+      { 'core/signer/src/roles.rs': '// what each key signs, with one more\n' },
+      { 'core/host/src/signerRoles.json': '{ "roles": { "device": ["kuraa-signs-device"] } }\n' },
     ];
     let last = first;
     for (const change of changes) {
@@ -101,8 +106,39 @@ describe("the shell's fingerprint", () => {
       'apps/tauri/src-tauri/tests/speech.rs': '#[test] fn speaks() {}\n',
       'apps/tauri/src-tauri/test-keys/update.key.pub': 'a key for the tests\n',
       'apps/tauri/linux/Containerfile': 'FROM rust\n',
+      'core/signer/tests/vectors.rs': '#[test] fn signs() {}\n',
     });
     expect(fp()).toBe(first);
+  });
+
+  // 0.38.0 changed what the signer signs and nothing in src-tauri: its code went out alone to 0.37.2's app, whose
+  // signer refused the new message, and no workspace opened (1049). So the list is held to the crates themselves.
+  it('takes in everything compiled into the program from outside its folder (1049)', () => {
+    const repo = resolve(import.meta.dirname, '../../..');
+    const covered = (path: string) => [...COMPILED_IN, 'apps/tauri/src-tauri', 'apps/tauri/build'].some((s) => path === s || path.startsWith(`${s}/`));
+    // Read in only by tests, or by the phone's app alone (0399).
+    const apart = (path: string) => path.startsWith('dev/tests/fixtures/') || path.startsWith('apps/ios/') || NOT_THE_SHELL.some((s: string) => path === s || path.startsWith(`${s}/`));
+    const missing: string[] = [];
+    const crates = ['apps/tauri/src-tauri'];
+    for (const crate of crates) {
+      const toml = readFileSync(join(repo, crate, 'Cargo.toml'), 'utf8');
+      for (const [, to] of toml.matchAll(/\{[^}\n]*\bpath\s*=\s*"([^"]+)"/g)) {
+        const dep = relative(repo, resolve(repo, crate, to)).split(sep).join('/');
+        if (apart(dep)) continue;
+        if (!covered(dep)) missing.push(`${crate}/Cargo.toml: ${dep}`);
+        if (!crates.includes(dep)) crates.push(dep);
+      }
+      const sources = execFileSync('git', ['ls-files', '-z', '--', `${crate}/src`, `${crate}/build.rs`], { cwd: repo, encoding: 'utf8' }).split('\0').filter(Boolean);
+      for (const file of sources) {
+        if (apart(file)) continue;
+        for (const [, to] of readFileSync(join(repo, file), 'utf8').matchAll(/include(?:_str|_bytes)?!\(\s*"([^"]+)"/g)) {
+          const read = relative(repo, resolve(repo, dirname(file), to)).split(sep).join('/');
+          if (!apart(read) && !covered(read)) missing.push(`${file}: ${read}`);
+        }
+      }
+    }
+    expect(crates).toContain('core/signer');
+    expect(missing).toEqual([]);
   });
 
   it('takes in how a Mac’s app is made only for a Mac', () => {

@@ -6,7 +6,13 @@
 //   its sources               every file git has in src-tauri/ (the Rust program, its configuration,
 //                             capabilities, icons, entitlements) but its tests and their fixtures, and
 //                             the scripts that make the app from them (build.mjs; package-mac.mjs, a
-//                             Mac's alone) and this one
+//                             Mac's alone) and this one; and what of the repository outside that folder is
+//                             compiled into the program (1049): the signer (core/signer, a crate the
+//                             shell's depends on by its path) and the rules of what each key signs
+//                             that it is built with (core/host/src/signerRoles.json). New code asks
+//                             the shell's signer for what its release's signer answers, so code taken
+//                             on its own must not meet an older one: 0.38.0's did, and no workspace
+//                             opened
 //   what it carries, built    build/: the app's own pages and the bridges put in its windows
 //   what it carries, fetched  the Node program (by pinned hashes), and everything staged that is not
 //                             the code: git, and whatever else is put there (not the native addons,
@@ -38,11 +44,19 @@ import { TARGETS, hereTarget } from './target.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 
+/**
+ * What of the repository outside src-tauri is compiled into the shell's program (1049): each crate it depends on by a
+ * path, and each file one of them reads in as it is built (`include_str!`). A test holds this list to the crates
+ * (code-update.test.ts): a path or a file added there and not here fails it.
+ */
+export const COMPILED_IN = ['core/signer', 'core/host/src/signerRoles.json'];
+
 /** The shell's sources, as git has them (read as they are on disk). */
 export const SOURCES = [
   'apps/tauri/src-tauri',
   'apps/tauri/scripts/build.mjs',
   'apps/tauri/scripts/shell-fingerprint.mjs',
+  ...COMPILED_IN,
 ];
 
 /** A Mac's alone: what makes its app (signing, the disk image). */
@@ -58,6 +72,7 @@ const MAC_SOURCES = ['apps/tauri/scripts/package-mac.mjs'];
 export const NOT_THE_SHELL = [
   'apps/tauri/src-tauri/tests',
   'apps/tauri/src-tauri/test-keys',
+  'core/signer/tests',
   'apps/tauri/src-tauri/src/mobile.rs',
   'apps/tauri/src-tauri/tauri.ios.conf.json',
   'apps/tauri/src-tauri/capabilities/ios.json',

@@ -5,6 +5,10 @@ changes: [0073, 1020]
 ---
 # 1042 · Readers a beginning of the log named are given nothing of a sealed space until agreed to here
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-26: "This is a big problem. How can we fix it?"; "If your findings check out,
 make the mend"), built.** Found in the review of [1039](1039-the-policy-of-protocol-34-reviewed.md), finding 1: a
 beginning of the log ([1020](1020-the-log-begun-again-in-place.md)) carries the policy's whole state, and with it what

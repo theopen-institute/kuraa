@@ -166,4 +166,26 @@ describe('a join by a link cut short (1040)', () => {
     expect(kept.gaveUp).toEqual(now.gaveUp);
     expect(kept.joining).toBeUndefined();
   }, 120_000);
+  it('by a link with no end date is given up once a week has gone by with no device to let it in', async () => {
+    const people = temp('kuraa-resumed-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const a = await hub(ada);
+    expect((await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field' }) })).status).toBe(201);
+    const link = ((await (await call(a, '/w/field/api/peers/links', { method: 'POST', body: JSON.stringify({ hours: null, once: true }) })).json()) as { link: string }).link;
+    // Ada's device is off, and stays off: Bo's starts with a join by the link cut short eight days ago.
+    await a.close();
+    running.splice(running.indexOf(a), 1);
+    const root = temp('kuraa-resumed-root-');
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, '.joining-shared-workspace'), JSON.stringify({ at: new Date(Date.now() - 8 * 24 * 3600_000).toISOString(), invitation: link }), { mode: 0o600 });
+    const b = await hub(bo, root, crypto.keyPair(), { lookMs: 4000 * SLOW, againMs: 1000 });
+    type Said = { workspaces: Listed[]; joining?: unknown[]; gaveUp?: { id: string; from?: string; why: string }[] };
+    const said = async () => (await (await call(b, '/hub/api/workspaces')).json()) as Said;
+    await until(async () => !!(await said()).gaveUp?.length, 30_000, 'the join given up');
+    const now = await said();
+    expect(now.gaveUp![0]!.why).toMatch(/for a week/);
+    expect(now.joining).toBeUndefined();
+    expect(readdirSync(root).filter((n) => n.startsWith('.joining-'))).toEqual([]);
+  }, 120_000);
 });

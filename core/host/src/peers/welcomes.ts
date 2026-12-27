@@ -221,11 +221,20 @@ export class Welcomes {
       // Whose key this is, on record before the join, which names it: a second welcome came past the first's word of it.
       if (person) await this.ctx.syncPerson();
       const l = decodeLink(this.ctx.ticket()!);
+      let failed: string | null = null;
       await this.ctx.identity.joinPolicy(l, await this.ctx.signingKeyNow()).catch((e: Error) => {
         // Not said yet whose this device is (its identity's key not here, no vouch kept): made once it is (joinAgain).
         if (e.message === NOT_SAID_YET) this.waiting = l;
+        else failed = e.message;
         this.ctx.log(`peers: could not join the workspace's policy: ${e.message}`);
       });
+      // Not made for any other reason (it could not be written, the link lacks its key): not in. The join ended as
+      // done, and its person held a copy that was in no one's People, with nothing saying so.
+      if (failed !== null) {
+        this.ctx.out(`this device could not say in the workspace that it joined (${failed})`);
+        await this.ctx.close();
+        return;
+      }
     }
     // Out, its own join counted or not (0099): a key removed for good, or a link that did not let it back in.
     if ((await this.ctx.identity.removed()).includes(this.ctx.myKey())) {

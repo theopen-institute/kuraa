@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 156 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 185 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 186 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 71 records
@@ -698,7 +698,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md) | A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails | done; changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) |
 | [1032](1032-a-device-turned-away-waits-and-says-so.md) | A device turned away is met less and less often, and the one that turned it away says so | done |
 | [1035](1035-reconnect-answered-before-syncing-starts-again.md) | A device reconnected by its words says so before its syncing starts again | done; changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) |
-| [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md) |
+| [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md) |
 | [1043](1043-a-sealed-commit-here-without-its-trees.md) | A sealed commit here without its trees stops no fetch, and none is left so | done |
 
 ## Identity, keys and permissions
@@ -901,8 +901,9 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1030](1030-a-claim-of-yours-stays-in-your-list.md) | A workspace you claimed stays in your list as you claimed it | done; changed by [1041](1041-a-persons-key-and-three-acts.md) |
 | [1039](1039-the-policy-of-protocol-34-reviewed.md) | The policy of protocol 34 reviewed: three faults shown, and what the gate loses | in progress |
 | [1041](1041-a-persons-key-and-three-acts.md) | A person's key, and three acts: a device joins a person, a person or a server joins a workspace | decided |
-| [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md) | Readers a beginning of the log named are given nothing of a sealed space until agreed to here | done |
+| [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md) | Readers a beginning of the log named are given nothing of a sealed space until agreed to here | done; changed by [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md) |
 | [1044](1044-a-primary-device-left-behind-by-a-sign-in.md) | A primary device left behind by its own device signing in again is said, and ended in one step | done |
+| [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md) | Mends to joining and leaving, each from a test that failed first | done |
 
 ## Hosts, hubs and servers
 
@@ -1283,5 +1284,5 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md) |
 | [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress; changed by [1026](1026-the-reports-of-25-december.md), [1044](1044-a-primary-device-left-behind-by-a-sign-in.md) |
 | [1039](1039-the-policy-of-protocol-34-reviewed.md) | The policy of protocol 34 reviewed: three faults shown, and what the gate loses | in progress |
-| [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md) |
+| [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md) |
 | [1041](1041-a-persons-key-and-three-acts.md) | A person's key, and three acts: a device joins a person, a person or a server joins a workspace | decided |

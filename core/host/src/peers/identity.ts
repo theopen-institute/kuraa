@@ -1150,6 +1150,46 @@ export class Identity {
     },
   });
 
+  /**
+   * Who read each sealed space by the policy this device held as it went on under a beginning (goOnUnder), noted before
+   * the beginning is pinned and until those it names besides are withheld from (withholdNamed): stopped between the
+   * pin and that note, the device went on under the beginning withholding from no one, the policy of before gone.
+   */
+  private readonly readBefore = new JsonStore<{ genesis: string; read: Record<string, string[]> } | null>(() => join(this.stateDir, 'readers-before.json'), {
+    private: true,
+    makeFolder: false,
+    read: (text) => {
+      const v = text ? (JSON.parse(text) as { genesis?: unknown; read?: unknown } | null) : null;
+      if (v === null) return null;
+      if (typeof v !== 'object' || typeof v.genesis !== 'string' || !v.read || typeof v.read !== 'object' || !Object.values(v.read).every((l) => Array.isArray(l) && l.every((p) => typeof p === 'string'))) throw new Error('not readers by space');
+      return v as { genesis: string; read: Record<string, string[]> };
+    },
+  });
+
+  /**
+   * Whom the beginning this device went on under names as reading a sealed space, that the policy it held until then
+   * did not (readBefore): withheld from here, whatever the state says its readers agreed to (1039). None where the
+   * state is what this device worked out. Never this device's own person: what it gives itself is nothing to withhold.
+   * Run as the device goes on under the beginning, and again as it starts, where it stopped before this was done.
+   */
+  private async withholdNamed(): Promise<void> {
+    const before = await this.readBefore.get().catch(() => null);
+    if (!before) return;
+    if ((await this.pin()) === before.genesis) {
+      const me = await this.whoIs((await this.deviceKey()).publicKey.toString('hex'));
+      const named = new Map<string, string[]>();
+      for (const [space, now] of this.sealedReaders(await this.policy())) {
+        const added = [...now].filter((p) => p !== me && !before.read[space]?.includes(p)).sort();
+        if (added.length) named.set(space, added);
+      }
+      if (named.size) {
+        await this.withheld.change((now) => ({ ...now, ...Object.fromEntries([...named].map(([space, added]) => [space, [...new Set([...(now[space] ?? []), ...added])].sort()])) }));
+        this.log?.(`peers: the beginning names ${[...named.values()].reduce((n, l) => n + l.length, 0)} reader(s) of ${named.size} sealed space(s) that this device did not know to read them: it gives them nothing of those until a reader it knew has, or its person agrees`);
+      }
+    }
+    await this.readBefore.change(() => null);
+  }
+
   /** Whom this device gives nothing of a sealed space, though the policy says they read it (withheld): by space. */
   async withheldReaders(): Promise<Map<string, Set<string>>> {
     return new Map(Object.entries(await this.withheld.get().catch(() => ({} as Record<string, string[]>))).map(([space, people]) => [space, new Set(people)]));
@@ -1303,7 +1343,14 @@ export class Identity {
    */
   async goOnIfBegun(): Promise<boolean> {
     let went = false;
-    await this.serial(() => this.leaveBefore());
+    await this.serial(async () => {
+      await this.leaveBefore();
+      // Stopped as it went on under a beginning, before those it names were withheld from (goOnUnder): finished now.
+      if (!(await this.readBefore.get().catch(() => null))) return;
+      this.unapplied = true;
+      await this.reconcileNow().catch(() => undefined);
+      await this.withholdNamed();
+    });
     for (;;) {
       const ws = await this.workspace();
       const pin = await this.pin();
@@ -1406,6 +1453,8 @@ export class Identity {
       }
       // What this device kept beside the records of the log of before; then the pin, and the records themselves. Cut
       // short anywhere, it is done again or finished as the device starts (goOnIfBegun): each step may run twice.
+      // Who read each sealed space until now, noted before the pin (readBefore): what withholdNamed goes by.
+      await this.readBefore.change(() => ({ genesis, read: Object.fromEntries([...read].map(([space, people]) => [space, [...people].sort()])) }));
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.forgetChain();
       await rm(this.inviting.linksFile, { force: true });
@@ -1415,19 +1464,7 @@ export class Identity {
       await this.leaveBefore();
       this.unapplied = true;
       await this.reconcileNow().catch(() => undefined);
-      // Whom the beginning names as reading a sealed space, that the policy held until now did not: withheld from here,
-      // whatever the state says its readers agreed to (1039). None where the state is what this device worked out.
-      // Never this device's own person: what it gives itself is nothing to withhold.
-      const me = await this.whoIs((await this.deviceKey()).publicKey.toString('hex'));
-      const named = new Map<string, string[]>();
-      for (const [space, now] of this.sealedReaders(await this.policy())) {
-        const added = [...now].filter((p) => p !== me && !read.get(space)?.has(p)).sort();
-        if (added.length) named.set(space, added);
-      }
-      if (named.size) {
-        await this.withheld.change((now) => ({ ...now, ...Object.fromEntries([...named].map(([space, added]) => [space, [...new Set([...(now[space] ?? []), ...added])].sort()])) }));
-        this.log?.(`peers: the beginning names ${[...named.values()].reduce((n, l) => n + l.length, 0)} reader(s) of ${named.size} sealed space(s) that this device did not know to read them: it gives them nothing of those until a reader it knew has, or its person agrees`);
-      }
+      await this.withholdNamed();
       return true;
     });
   }

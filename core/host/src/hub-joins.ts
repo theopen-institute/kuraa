@@ -49,8 +49,24 @@ const AGAIN = /^again\.[0-9a-f]{16}$/;
 /** Where joins given up are kept, beside the folders, until they are too old to say (keepGivenUp). */
 const GAVE_UP = '.joins-given-up.json';
 const GAVE_UP_KEPT_MS = 7 * 24 * 3600_000;
+/**
+ * How long a join by a link with no end date is gone on with (goOnWith) from when it was begun: such a link's topic is
+ * announced for as long, and a join by one whose maker's device never came back was tried for ever, every start.
+ */
+const AGAIN_FOR_MS = 7 * 24 * 3600_000;
 /** What a join gone on with is said to wait for before its first try has answered. */
 const LOOKING = 'Looking for a device that can let you in.';
+/** What a join's mark or note says (markJoining, againNote): its link, and when the join was begun; null where it is not read. */
+async function noteIn(file: string): Promise<{ invitation: string; at?: string } | null> {
+  try {
+    const v = JSON.parse((await readIfThere(file)) ?? 'null') as { invitation?: unknown; at?: unknown } | null;
+    if (typeof v?.invitation !== 'string') return null;
+    return { invitation: v.invitation, ...(typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) ? { at: v.at } : {}) };
+  } catch {
+    // Not read: taken away, not tried again.
+    return null;
+  }
+}
 const againNote = (root: string, invitation: string): string => join(root, `${JOINING_MARK}again.${hashing('sha256').update(invitation).digest('hex').slice(0, 16)}`);
 
 /**
@@ -198,15 +214,7 @@ export class HubJoins {
     await this.readGivenUp();
     // eslint-disable-next-line kuraa/read-not-absent -- no folder yet: no join was begun in it
     const marks = (await readdir(root).catch(() => [] as string[])).filter((n) => n.startsWith(JOINING_MARK));
-    const linkIn = async (file: string): Promise<string | null> => {
-      try {
-        const v = (JSON.parse((await readIfThere(file)) ?? 'null') as { invitation?: unknown } | null)?.invitation;
-        return typeof v === 'string' ? v : null;
-      } catch {
-        // Not read: taken away, not tried again.
-        return null;
-      }
-    };
+    const linkIn = async (file: string): Promise<string | null> => (await noteIn(file))?.invitation ?? null;
     for (const name of marks) {
       const id = name.slice(JOINING_MARK.length);
       const mark = join(root, name);
@@ -229,7 +237,8 @@ export class HubJoins {
       if (!listed && invitation) {
         this.p.log(`[${id}] a join cut short as Kuraa last stopped: what it left taken away, and joined again`);
         // Noted as one being gone on with before its own mark goes: stopped between the two, it is found by either.
-        await writeAtomic(againNote(root, invitation), `${JSON.stringify({ at: new Date().toISOString(), invitation })}\n`, { mode: 0o600 });
+        // Dated as the join was begun, not as it is gone on with: how long it has waited is counted from then.
+        await writeAtomic(againNote(root, invitation), `${JSON.stringify({ at: (await noteIn(mark))?.at ?? new Date().toISOString(), invitation })}\n`, { mode: 0o600 });
         void this.goOnWith(invitation, 0);
       }
       await rm(mark, { force: true }).catch(() => undefined);
@@ -294,6 +303,12 @@ export class HubJoins {
     try {
       // Joined meanwhile another way (by hand, by another link): nothing left to go on with.
       if (await this.p.nodes.heldWorkspace(decodeLink(invitation).workspace.id)) return await done();
+      // By a link with no end date, begun long ago (AGAIN_FOR_MS): given up, and said. One with a date ends at it (the join says so).
+      const begun = (await noteIn(note))?.at;
+      if (decodeLink(invitation).expires === 0 && begun && Date.now() - Date.parse(begun) > AGAIN_FOR_MS) {
+        await this.keepGivenUp({ id: basename(note).slice(JOINING_MARK.length), ...about, why: 'No device that can let you in was online for a week. Ask for a new link.' });
+        return await done();
+      }
       await this.join(invitation);
       return await done();
     } catch (e) {
@@ -453,11 +468,13 @@ export class HubJoins {
           const oneKey = deviceKey ? undefined : await this.p.deviceKeyFrom(workspace);
           const joinAs = (deviceKeyFrom: string | undefined) => joinWorkspace({ ...(deviceKeyFrom ? { deviceKeyFrom } : {}), signal: this.p.signal, dir, invitation, ...(this.p.o.joinPace?.lookMs ? { timeoutMs: this.p.o.joinPace.lookMs } : {}), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, ...(given.dialThisComputer ? { dialThisComputer: true } : {}), keep: true, progress: tell, log: (m) => this.p.log(`[${id}] ${m}`), ...deviceFor(given, this.p.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.p.o.peers?.maxFetchBytes ? { maxFetchBytes: this.p.o.peers.maxFetchBytes } : {}), apart: this.p.apartFor(), pastVersions: this.p.pastVersions() });
           // Turned away as removed under the device's one key (1040): joined as a new device, under a key of the
-          // workspace's own, as a removed copy joined again ever was (0730); noted, so its other ways in do the same.
+          // workspace's own, as a removed copy joined again ever was (0730). Noted, so its other ways in do the same,
+          // only on the word of the device that made the link: while joining any device is answered, and the note was
+          // kept for good on the word of whichever said so, one taken out itself, or a stranger on the link's topic.
           joined = await joinAs(oneKey).catch(async (err: Error) => {
             if (!oneKey || !(err instanceof LinkRefused && err.removed)) throw err;
-            this.p.log(`[${id}] this device's key was removed from the workspace: joining as a new device`);
-            await this.p.deviceKeyOut(workspace);
+            this.p.log(`[${id}] this device's key was said to be removed from the workspace${err.byMaker ? '' : ', by a device that did not make the link'}: joining as a new device`);
+            if (err.byMaker) await this.p.deviceKeyOut(workspace);
             await removeHalfJoined(dir);
             return joinAs(undefined);
           });

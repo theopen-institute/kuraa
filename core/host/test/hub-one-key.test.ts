@@ -10,6 +10,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
+import { decodeLink } from '../src/peers/invite.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 };
@@ -35,9 +36,9 @@ afterEach(async () => {
 });
 
 /** A hub that keeps its device's one key, as the app's does. */
-async function hub(person: Person): Promise<RunningHub & { keyFile: string }> {
+async function hub(person: Person, joinPace?: { lookMs: number; againMs: number }): Promise<RunningHub & { keyFile: string }> {
   const keyFile = join(temp('kuraa-onekey-device-'), 'device-key.json');
-  const h = await startHub({ root: temp('kuraa-onekey-'), deviceKeyFile: keyFile, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[${person.name}] ${m}`) } : {}), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing: crypto.keyPair() } });
+  const h = await startHub({ root: temp('kuraa-onekey-'), deviceKeyFile: keyFile, ...(joinPace ? { joinPace } : {}), ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[${person.name}] ${m}`) } : {}), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing: crypto.keyPair() } });
   running.push(h);
   return Object.assign(h, { keyFile });
 }
@@ -64,6 +65,11 @@ const node = (h: RunningHub, id: string) => h.hub.hostOf(id)!.host.peers!.node;
 const keyOf = (h: RunningHub, id: string) => node(h, id).myKey;
 const shares = (h: RunningHub, id: string) => (node(h, id) as unknown as { transport: { swarm: { shares: number } | null } }).transport.swarm?.shares;
 const write = (h: RunningHub, id: string, path: string) => call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path, content: `# ${path}\n` }) });
+/** The workspaces the device's one key is noted as out of (hub.ts, deviceKeyOut). */
+const keyOut = (h: { keyFile: string }): string[] => {
+  const file = h.keyFile.replace(/\.json$/, '') + '-out.json';
+  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as string[]) : [];
+};
 const deviceKey = (file: string) => (JSON.parse(readFileSync(file, 'utf8')) as { publicKey?: string; secretKey?: string });
 
 describe('a device under one key, and one connection between two devices (1040)', () => {
@@ -114,8 +120,36 @@ describe('a device under one key, and one connection between two devices (1040)'
     expect(again.status, await again.clone().text()).toBe(201);
     const back = ((await again.json()) as { workspace: Listed }).workspace;
     expect(keyOf(b, back.id)).not.toBe(keyOf(b, second.id));
+    // Noted beside the device's key, on the word of the device that made the link: its other ways in go by it.
+    expect(keyOut(b)).toEqual([(await node(a, 'field').identity.workspace())!.id]);
     await until(async () => (await b.hub.hostOf(back.id)!.host.peers?.status())?.removed === false, 20_000, 'Bo’s new copy in');
     await until(() => existsSync(join(back.path, 'not-his.md')), 30_000, 'what was written meanwhile on Bo’s new copy');
+  }, 240_000);
+
+  it('does not take another device’s word that it was removed as its key being out of the workspace for good', async () => {
+    const people = temp('kuraa-onekey-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const cy = await createPerson('Cy', join(people, 'cy', 'person.json'));
+    const a = await hub(ada);
+    const b = await hub(bo, { lookMs: 14_000 * SLOW, againMs: 600_000 });
+    const c = await hub(cy);
+    await made(a, 'Field');
+    const r = await join_(c, await link(a, 'field'));
+    expect(r.status, await r.clone().text()).toBe(201);
+    const cys = ((await r.json()) as { workspace: Listed }).workspace;
+    // A link for Bo, which Cy's device holds the record of, and so answers by; then Ada's device goes off.
+    const forBo = await link(a, 'field');
+    const id = decodeLink(forBo).id;
+    await until(async () => (await node(c, cys.id).identity.records()).some((x) => x.kind === 'link' && x.subject === id), 30_000, 'the link’s record on Cy’s device');
+    await a.close();
+    running.splice(running.indexOf(a), 1);
+    // Cy's device, its app changed, tells Bo's that it was removed: it never was.
+    const membership = (node(c, cys.id) as unknown as { membership: { isOut(device: string): boolean } }).membership;
+    membership.isOut = () => true;
+    const turned = await join_(b, forBo);
+    expect(turned.status).toBe(400);
+    expect(keyOut(b)).toEqual([]);
   }, 240_000);
 
   it('carries the pack logs of two sealed workspaces on the one connection two devices have', async () => {

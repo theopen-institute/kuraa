@@ -620,6 +620,31 @@ describe('the gate, step 4', () => {
     }
   });
 
+  // The fault 1043's fifth part names (a restriction says no line), shown: not mended here, as its mend is a change of
+  // form (the restriction saying what its maker held). `fails`: it turns as the fault is mended, and is to be made a
+  // plain test then.
+  it.fails('keeps on every device a change taken before its maker was restricted, a device that was off then too', async () => {
+    const r = repo();
+    const before: GateContext = policy();
+    const after: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
+    // Bo changes the notes while he may. Ada's device takes the change; then Ada keeps the notes to herself.
+    const bos = await commit(r, 'notes.md', '# Notes\n\nBo’s tide.\n', bo.key);
+    expect((await gate(r.git, r.base, bos, before)).refused).toEqual([]);
+    run(r.dir, 'checkout', '-q', '-b', 'off', r.base);
+    const h = await startHost({ dir: r.dir });
+    try {
+      // A device that was off all the while hears of both at once: Bo's change is refused there, and kept out.
+      h.host.gate = (x, y) => gate(h.host.git, x, y, after);
+      const onTheOne = await h.host.merge(r.base, bos);
+      expect(run(r.dir, 'show', `${onTheOne.commit}:notes.md`)).toBe('# Notes\n\nThe tide was out.');
+      // Ada's device, which holds Bo's change, brings that merge in: the change it had taken stays.
+      const onAdas = await h.host.merge(bos, onTheOne.commit);
+      expect(run(r.dir, 'show', `${onAdas.commit}:notes.md`)).toBe('# Notes\n\nBo’s tide.');
+    } finally {
+      await h.close();
+    }
+  });
+
   it('keeps a refused change out though it comes merged with an allowed change to the same file, whichever parent is first (0136)', async () => {
     const r = repo();
     const ctx: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };

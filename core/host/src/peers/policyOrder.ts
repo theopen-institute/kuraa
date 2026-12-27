@@ -7,7 +7,7 @@ import type { Policy } from './policy.js';
 import type { GenesisState } from './policyOps.js';
 import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
 import { checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
-import { isEntry, logKey, logOrder, logState, policyByLog } from './log.js';
+import { OWN_DEVICES, heldKey, isEntry, logKey, logOrder, logState, policyByLog } from './log.js';
 
 /** The records the policy is read from: the log's (log.ts, isEntry), and the key each device signs with. */
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
@@ -62,6 +62,8 @@ export interface SettledRecords {
   disagrees: string[];
   /** The state the log makes with these placed after the chain (log.ts, logState): what the next checkpoint says (nextCheckpoint). */
   stateAfter(placed: readonly string[]): string;
+  /** The trial (1052): the operations of the tail the next checkpoint places as passed over (log.ts, `x:`). */
+  passes?: ReadonlySet<string>;
   /** What the pinned genesis says was settled of who is who before it (1020, begunWith): placed before the chain's. */
   begun: string[];
 }
@@ -94,8 +96,8 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     }
   }
   return {
-    order: log.order, chain: read.chain, owner: read.owner, writer: read.writer, appointed: read.appointed, open: read.open, ended: read.ended, dispute: read.dispute, chainAt: lastAt.length ? Math.min(...lastAt) : null, keys: read.keys, placed: read.keys.map((k) => held.get(k)).filter((x): x is MemberRecord => !!x && x.kind !== 'vouch'), claims, final: read.final,
-    tail: log.tail.map((k) => one.get(k)).filter((r): r is MemberRecord => !!r), settles: log.settles, tailWaitsFor: log.waitsFor,
+    order: log.order, chain: read.chain, owner: read.owner, writer: read.writer, appointed: read.appointed, open: read.open, ended: read.ended, dispute: read.dispute, chainAt: lastAt.length ? Math.min(...lastAt) : null, keys: read.keys, placed: read.keys.map((k) => held.get(heldKey(k))).filter((x): x is MemberRecord => !!x && x.kind !== 'vouch'), claims, final: read.final,
+    tail: log.tail.map((k) => one.get(heldKey(k))).filter((r): r is MemberRecord => !!r), passes: new Set(log.tail.filter((k) => k.startsWith('x:')).map((k) => k.slice(2))), settles: log.settles, tailWaitsFor: log.waitsFor,
     waitingFor: read.waitingFor ?? log.lacks,
     disagrees: read.disagrees,
     stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed]),
@@ -185,7 +187,7 @@ export function stateBegun(records: readonly MemberRecord[], workspace: string, 
   const keys = [...read.begun, ...read.chain.slice(0, kept).flatMap((c) => c.placed)];
   const state = policyByLog(logOrder(mine, workspace, keys, false).order, workspace, pin).state?.(pin);
   if (!state) return null;
-  const who = [...new Set(keys.filter((k) => !k.startsWith('p:')))];
+  const who = [...new Set(keys.filter((k) => !k.startsWith('p:') && !k.startsWith('x:')))];
   return { ...state, ...(who.length ? { who } : {}) };
 }
 
@@ -228,7 +230,8 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
     // No longer a possible owner's by their identity's word, over all held: theirs once (mayWrite), and not now.
     cut: (key) => !(owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => view(key, p).personOf.get(key)?.key === p),
     policy: (keys) => policyByLog(placedOnly(keys), workspace, pin),
-    is: (keys, key, person) => whoAt(keys).personOf.get(key)?.key === person,
+    // The trial (1052): a key the person's identity ever stated, with no place asked.
+    is: (keys, key, person) => (OWN_DEVICES ? holds(key, person) : whoAt(keys).personOf.get(key)?.key === person),
     // Worked out once for each checkpoint (`agreed`, kept by whoever reads again and again: Identity): its ID says
     // all before it and its state, and what it places is placed by key, so one agreed with stays so.
     agrees: (c, keys) => {

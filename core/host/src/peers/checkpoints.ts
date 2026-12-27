@@ -35,7 +35,7 @@
 // Every device reads, and every device holding the same records reads the same order.
 import type { Policy } from './policy.js';
 import { checkpointId, claimOf, policyEntry, type MemberRecord } from './records.js';
-import { logKey } from './log.js';
+import { OWN_DEVICES, heldKey, logKey } from './log.js';
 
 export interface Checkpoint {
   /** Its ID: the hash of what it says (checkpointId); the record's `subject`, what the next names as `previous`. */
@@ -213,13 +213,13 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     if (top.i >= top.children.length) {
       if (!top.went) ends.push({ step: top.step, waitingFor: null });
       frames.pop();
-      for (const k of top.step.c?.placed ?? []) onPath.delete(k);
+      for (const k of top.step.c?.placed ?? []) onPath.delete(heldKey(k));
       continue;
     }
     const c = top.children[top.i++]!;
     const step = top.step;
     // A record placed already on this path: no checkpoint.
-    if (c.placed.some((k) => onPath.has(k))) continue;
+    if (c.placed.some((k) => onPath.has(heldKey(k)))) continue;
     // By the writer's key; or it appoints the next, another key than a writer's whose term stands. The writer's own
     // key going on after its term ended is no new writer and keeps its number (the audit of 24 December: a key alone
     // ended its term and appointed itself again, as often as it took to outnumber the branch that had cut it).
@@ -227,8 +227,8 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     // A claim placed waits for a statement that makes it, whichever (1013; 0939 let it count with none held): every
     // device reads the same entries, or the states they work out would differ by what each happens to hold.
     const keys = c.placed.filter((k) => !k.startsWith('c:'));
-    const records = keys.map((k) => held.get(k));
-    const missing = c.placed.find((k) => !held.has(k));
+    const records = keys.map((k) => held.get(heldKey(k)));
+    const missing = c.placed.find((k) => !held.has(heldKey(k)));
     if (missing !== undefined) {
       // Waited for only where it could count once the record comes: the writer's; or one that appoints a key that is
       // the owner's as the chain stands before it, or that it places a claim on itself (a new device of the owner's),
@@ -256,7 +256,8 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       // of the writer's key this places: any key of the owner's can make one, and a key signed out, from before its
       // own cut was placed, dropped the writer's and appointed itself (the second full audit). A drop ends a writer's
       // term where the writer places it.
-      if (step.writer && !step.open && judge.is(keysOf(next), step.writer, policy.owner)) continue;
+      // The trial (1052): the writer's term stands until its key is signed out, as the records held say.
+      if (step.writer && !step.open && (OWN_DEVICES ? !judge.cut?.(step.writer) : judge.is(keysOf(next), step.writer, policy.owner))) continue;
       next.writer = key;
       next.n = c.appoints;
     }
@@ -271,12 +272,12 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     // Its writer's term ends where its key is no longer a device's of the owner's.
     if (next.writer && (handovers.length || placed.some((r) => cutsKey(r, next.writer!, judged(next).owner)))) {
       const policy = judged(next);
-      next.open = !policy.owner || policy.out.keys.has(next.writer) || !judge.is(keysOf(next), next.writer, policy.owner);
+      next.open = !policy.owner || policy.out.keys.has(next.writer) || !judge.is(keysOf(next), next.writer, policy.owner) || (OWN_DEVICES && !!judge.cut?.(next.writer));
     }
     // The writer's own word: nothing placed, no one appointed.
     if (!c.placed.length && c.appoints === undefined) next.open = next.ended = true;
     top.went = true;
-    for (const k of c.placed) onPath.add(k);
+    for (const k of c.placed) onPath.add(heldKey(k));
     frames.push({ step: next, children: byPrevious.get(c.id) ?? [], i: 0, went: false });
   }
   const stepsOf = (s: Step) => {
@@ -336,11 +337,11 @@ export interface CheckpointSaid {
  * `stateAfter`: the state the log makes with these placed too (recordOrder gives it); none: a test's reading, whose
  * judge asks for none.
  */
-export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; settles?: number; waitingFor: string | null; appointed?: number; writer?: string | null; stateAfter?: (placed: readonly string[]) => string }, appoints?: string): CheckpointSaid | null {
+export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; passes?: ReadonlySet<string>; settles?: number; waitingFor: string | null; appointed?: number; writer?: string | null; stateAfter?: (placed: readonly string[]) => string }, appoints?: string): CheckpointSaid | null {
   const settles = read.settles ?? read.tail.length;
   if (!appoints && (read.waitingFor || !settles)) return null;
   const last = read.chain.length ? read.chain[read.chain.length - 1]! : null;
-  const placed = read.tail.slice(0, settles).map(logKey);
+  const placed = read.tail.slice(0, settles).map((r) => (read.passes?.has(r.subject) ? `x:${r.subject}` : logKey(r)));
   return { previous: last?.id ?? null, placed, state: read.stateAfter?.(placed) ?? NO_STATE, ...(appoints ? { appoints: { n: (read.appointed ?? 0) + (read.appointed && read.writer === appoints ? 0 : 1), key: appoints } } : {}) };
 }
 

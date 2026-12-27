@@ -23,7 +23,20 @@ export const LOG_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['policy',
  * key): a vouch of before makes no key anyone's, and as an entry it shared its claim with a later statement of the same
  * three, which then changed what was placed already, and every state said after it (the review of 23 December, last).
  */
-export const isEntry = (r: MemberRecord): boolean => LOG_KINDS.has(r.kind) && (r.kind !== 'vouch' || r.box !== undefined);
+export const isEntry = (r: MemberRecord): boolean => (OWN_DEVICES ? r.kind === 'policy' : LOG_KINDS.has(r.kind) && (r.kind !== 'vouch' || r.box !== undefined));
+
+/**
+ * A trial (1052): the log holds people's operations alone. Whose device a key is is read from its person's own
+ * records, with no place in the log: an operation placed counts where its key was ever its maker's, one not placed
+ * where it is theirs still. The writer places one made by a key it holds signed out as passed over (`x:` for `p:`),
+ * its word on which came first.
+ */
+export const OWN_DEVICES = process.env.KURAA_OWN_DEVICES === '1';
+/** A placed key as the record it places is held under (an operation passed over is held as any). */
+export const heldKey = (k: string): string => (k.startsWith('x:') ? `p:${k.slice(2)}` : k);
+/** What a trial's order carries beside its records (logOrder → policyByLog): the operations passed over, and those not placed. */
+interface Carried { passed?: Set<string>; unplaced?: Set<string> }
+
 
 /** What a log entry is placed by: a statement by its claim (the identity, the signing key and the identity's key that states it: a later statement of the same is the same claim), another by its record's key. */
 export const logKey = (r: MemberRecord): string => (r.kind === 'vouch' ? claimKey(r) : recordKey(r));
@@ -104,10 +117,16 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       if (standing.has(key)) order.push(...claims.get(key)!);
       return true;
     }
-    const r = held.get(key);
+    const r = held.get(heldKey(key));
+    // Its maker's statement for its key is not here yet (1052): read up to it, as with any entry not held.
+    if (OWN_DEVICES && r?.person !== undefined && !vouched.has(`${r.person}\0${r.signer}`)) return false;
     if (r) order.push(r);
+    if (r && key.startsWith('x:')) passed.add(r.subject);
     return !!r;
   };
+  const vouched = new Set(OWN_DEVICES ? mine.filter((r) => r.kind === 'vouch' && r.box !== undefined).map((r) => `${r.person}\0${r.subject}`) : []);
+  const passed = new Set<string>();
+  const carry = (o: MemberRecord[], unplaced: Iterable<string> = []) => Object.assign(o, { passed, unplaced: new Set(unplaced) } as Carried);
   const done = new Set<string>();
   let lacks: string | null = null;
   for (const key of placed) {
@@ -116,12 +135,12 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       lacks = key;
       break;
     }
-    done.add(key);
+    done.add(heldKey(key));
   }
   // Only what is placed asked for (a checkpoint's state worked out): no tail made.
-  if (!withTail) return { order, tail: [], settles: 0, waitsFor: null, lacks };
+  if (!withTail) return { order: carry(order), tail: [], settles: 0, waitsFor: null, lacks };
   // The tail: what is held and not placed, each after what it rests on.
-  const settled = new Set(placed);
+  const settled = new Set(placed.map(heldKey));
   const tail: string[] = [];
   const waits = new Map<string, string>();
   /** `rank`: which goes first of those free to go. */
@@ -176,7 +195,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   for (const id of linear) {
     const r = ops.get(id)!;
     if (done.has(`p:${id}`)) continue;
-    const stated = r.person === undefined || [...claims.keys()].some((k) => k.startsWith(`c:${r.person}${r.signer}`) && !waits.has(k));
+    const stated = r.person === undefined || (OWN_DEVICES ? vouched.has(`${r.person}\0${r.signer}`) : [...claims.keys()].some((k) => k.startsWith(`c:${r.person}${r.signer}`) && !waits.has(k)));
     if (stated && policyEntry(r).parents.every((p) => whole.has(p))) continue;
     whole.delete(id);
     if (!stated) waits.set(`p:${id}`, `s:${r.signer}`);
@@ -410,8 +429,15 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   if (tail.length < nodes.size) tail.push(...[...nodes.keys()].filter((k) => !gone.has(k)).sort());
   tail.push(...early, ...left.map((id) => `p:${id}`));
   const first = tail.findIndex((k) => waits.has(k));
+  // What a key signed out made, as the records held say (1052): placed as passed over.
+  let said = tail;
+  if (OWN_DEVICES) {
+    const w = whoOf(mine as MemberRecord[], identitiesOf(mine as MemberRecord[]), true);
+    const out = (k: string | undefined) => !!k && !w.personOf.has(k) && w.cut.has(k);
+    said = tail.map((k) => (k.startsWith('p:') && out(held.get(k)?.signer) ? `x:${k.slice(2)}` : k));
+  }
   if (!lacks) for (const key of tail) put(key);
-  return { order, tail, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };
+  return { order: carry(order, tail.filter((k) => k.startsWith('p:')).map((k) => k.slice(2))), tail: said, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };
 }
 
 /** The kinds who is who is worked out from. */
@@ -459,6 +485,34 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
   // Policy.refuses), at its end.
   const end = thenAt(before.length);
   const then = (e: { id: string }) => (at.get(e.id) ?? end)();
+  if (OWN_DEVICES) {
+    const { passed, unplaced } = order as Carried;
+    const all = end();
+    const byId = new Map(order.filter((r) => r.kind === 'policy').map((r) => [r.subject, r]));
+    // A key was ever a person's: their identity, by a key any of its changes held names, stated it as a device's.
+    const keysOf = (person: string) => new Set([...(all.ids.get(person)?.events ?? []), ...(all.ids.get(person)?.contested ?? [])].map((e) => e.key));
+    const ever = new Set(order.filter((r) => r.kind === 'vouch' && r.box !== undefined && keysOf(r.person!).has(r.personKey!)).map((r) => `${r.person}\0${r.subject}`));
+    const everBy = new Map<string, Set<string>>();
+    for (const k of ever) {
+      const [person, key] = k.split('\0') as [string, string];
+      everBy.set(key, (everBy.get(key) ?? new Set()).add(person));
+    }
+    const placed = (e: { id: string }) => byId.has(e.id) && !unplaced?.has(e.id);
+    return evaluateInOrder(entries, {
+      workspace,
+      pin,
+      personOf: (key, e) => {
+        const r = byId.get(e.id);
+        if (!placed(e)) return personOfKey(all.w, key);
+        // Its maker's, as it says; another key it names (who granted a link) by the one identity that ever stated it.
+        if (r?.signer === key && r.person !== undefined) return ever.has(`${r.person}\0${key}`) ? r.person : null;
+        const by = everBy.get(key);
+        return by?.size === 1 ? [...by][0]! : personOfKey(all.w, key);
+      },
+      ended: (key, e) => !!passed?.has(e.id) || (!placed(e) && !all.w.personOf.has(key) && all.w.cut.has(key)),
+      identityKey: (person, key, e) => (placed(e) ? keysOf(person).has(key) : !!all.ids.get(person) && keyNow(all.ids.get(person)!, key)),
+    });
+  }
   const ctx: PolicyContext = {
     workspace,
     pin,
@@ -490,7 +544,7 @@ export function logState(order: readonly MemberRecord[], workspace: string, pin:
   // What the entries say of who is who, each once, in the log's order: with the judging's state, all the next entry
   // is judged by.
   const facts = new Map<string, WhoFact>();
-  for (const f of order.filter((r) => r.workspace === workspace).map(whoFact)) if (f) facts.set(JSON.stringify(canonical(f)), canonical(f) as WhoFact);
+  for (const f of order.filter((r) => r.workspace === workspace && (!OWN_DEVICES || r.kind === 'policy')).map(whoFact)) if (f) facts.set(JSON.stringify(canonical(f)), canonical(f) as WhoFact);
   const who = [...facts.values()];
   // One text: the judging's own (said one way already; null where the log holds no policy yet), then the facts.
   const said = `{"judging":${p.said() || 'null'},"who":${JSON.stringify(who)}}`;

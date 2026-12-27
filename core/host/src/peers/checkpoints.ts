@@ -1,19 +1,18 @@
 // The log's order settled by checkpoints (0903, 1013): records of kind `checkpoint`, each naming the one before it
-// (none: the first) and what it places after it, in order (log.ts: the policy's operations, key revocations and the
-// changes of identities by their record's key; each identity's claim on a signing key by the claim,
-// claimKey, the first placed on a key standing, 0939). The chain of checkpoints is the settled part of the log; after
-// it, what is held and not placed (log.ts, logOrder).
+// (none: the first) and what it places after it, in order (log.ts: the policy's operations by their record's key,
+// and its notes of keys that sign nothing from there on, 1052). The chain of checkpoints is the settled part of the
+// log; after it, what is held and not placed (log.ts, logOrder).
 //
 // One device writes them at a time: the writer, a signing key (1013, the owner, 23 December: two chains are a fork,
 // and among people who trust each other a fork is theirs to settle). A checkpoint that says so (`appoints`: "the
 // chain's n-th writer is the key I am signed with") makes its key the writer, where there is no writer to go on (none
-// yet; its term ended; its key cut by its identity's own word in what this checkpoint places, not by a drop), n is one more than the chain has
-// had and the key is a device's of the owner's, as the policy stands at the end of the checkpoint before it (the
-// first: over its own places) and as the log stands with the checkpoint's own places (so an owner who has recovered
-// their identity appoints the device they recovered on, in the checkpoint that places the recovery). Any other
+// yet; its term ended; its key signed out or left behind by its identity's own word, as the records held say, 1052; not by a drop), n is one more than the chain has
+// had and the key is a device's of the owner's: the owner as the policy stands at the end of the checkpoint before it
+// (the first: over its own places), the key one their identity ever stated (so an owner who has recovered their
+// identity appoints the device they recovered on). Any other
 // checkpoint counts only by the writer's key. A handover placed that counts ends its writer's term: only a
-// checkpoint that appoints goes on after it (the new owner's device's). So does the writer's own key placed as cut
-// (revoked, left behind by a recovery, dropped): nothing its key writes after counts. And the writer ends its term
+// checkpoint that appoints goes on after it (the new owner's device's). So does a drop of the writer's own key
+// placed: nothing its key writes after counts. And the writer ends its term
 // itself by a checkpoint that places nothing and appoints no one (`ended`: the owner moves the writing to another
 // device of theirs, or takes the workspace off this one): any device of the owner's is appointed next, this one
 // too; but its own key going on is no new writer, and its number stays as it was. One placing what is placed already
@@ -34,8 +33,8 @@
 // says is a check and no more: one this device works out otherwise is followed all the same, and said (`disagrees`).
 // Every device reads, and every device holding the same records reads the same order.
 import type { Policy } from './policy.js';
-import { checkpointId, claimOf, policyEntry, type MemberRecord } from './records.js';
-import { OWN_DEVICES, heldKey, isNote, logKey } from './log.js';
+import { checkpointId, policyEntry, type MemberRecord } from './records.js';
+import { isEntry, isNote, logKey, saysNothing } from './log.js';
 
 export interface Checkpoint {
   /** Its ID: the hash of what it says (checkpointId); the record's `subject`, what the next names as `previous`. */
@@ -87,20 +86,17 @@ export interface ChainJudge {
    */
   policy(keys: readonly string[]): Policy;
   /**
-   * Whether a signing key is this person's at the end of what a chain places (`keys`): stated by their identity as it
-   * stands there, and not revoked nor left behind by then. Who a checkpoint may appoint the writer: a device of the
-   * owner's as the log stands with the checkpoint's own places, so an owner who recovers their identity appoints the
-   * device they recovered on.
+   * Whether a signing key is, or ever was, this person's: stated by their identity as a device's (1052; no place in
+   * the chain is asked, so every device answers alike). Who a checkpoint may appoint the writer: a device of the
+   * owner's, where its key is not signed out as the records held say (`cut`).
    */
-  is(keys: readonly string[], key: string, person: string): boolean;
+  is(key: string, person: string): boolean;
   /**
    * Whether this device works out the state a checkpoint says, over what the chain places up to its last place
    * (`keys`; log.ts, logState). Asked of the last checkpoint of the chain read alone; one it reads otherwise is
    * followed and said (Chain.disagrees). None: nothing is asked (a test's judge).
    */
   agrees?(c: Checkpoint, keys: readonly string[]): boolean;
-  /** Whether a claim placed (its key, claimKey) could change anything: some statement held is for the signing key it names. None: every claim could. */
-  matters?(claim: string): boolean;
   /**
    * Whether a signing key could be any owner's at all (P-3 of the audit of 20 December): the genesis's owner's, or that
    * of someone a handover on record names, made by a key of one who could be (possibleOwners). A checkpoint said by no
@@ -154,8 +150,8 @@ export interface Chain {
  */
 const changesWriter = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r).op.t === 'genesis' || r.op?.t === 'owner' || r.op?.t === 'drop');
 
-/** Whether a record placed could make the writer's key no longer the owner's: a key revoked or dropped, an identity changed. */
-const cutsKey = (r: MemberRecord, writer: string, owner: string | null) => (r.kind === 'revoke-key' && r.subject === writer) || (r.kind === 'key-event' && r.subject === owner) || (r.kind === 'policy' && r.op?.t === 'drop' && r.op.key === writer);
+/** Whether an operation placed drops the writer's key. */
+const cutsKey = (r: MemberRecord, writer: string) => r.kind === 'policy' && r.op?.t === 'drop' && r.op.key === writer;
 
 /**
  * The chain as the checkpoints held say it, over the records held (`held`, by recordKey): of the valid chains from the
@@ -196,7 +192,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     if (s.after) return s.after;
     const keys = keysOf(s);
     if (s.before?.c) return (s.after = judge.policy(keys));
-    const key = keys.filter((k) => !k.startsWith('c:') || (judge.matters?.(k) ?? true)).join('\0');
+    const key = keys.join('\0');
     let p = firsts.get(key);
     if (!p) firsts.set(key, (p = judge.policy(keys)));
     return (s.after = p);
@@ -213,51 +209,46 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     if (top.i >= top.children.length) {
       if (!top.went) ends.push({ step: top.step, waitingFor: null });
       frames.pop();
-      for (const k of top.step.c?.placed ?? []) onPath.delete(heldKey(k));
+      for (const k of top.step.c?.placed ?? []) onPath.delete(k);
       continue;
     }
     const c = top.children[top.i++]!;
     const step = top.step;
     // A record placed already on this path: no checkpoint.
-    if (c.placed.some((k) => onPath.has(heldKey(k)))) continue;
+    if (c.placed.some((k) => onPath.has(k))) continue;
     // By the writer's key; or it appoints the next, another key than a writer's whose term stands. The writer's own
     // key going on after its term ended is no new writer and keeps its number (the audit of 24 December: a key alone
     // ended its term and appointed itself again, as often as it took to outnumber the branch that had cut it).
     if (c.appoints === undefined ? step.open || !step.writer || !c.signers.includes(step.writer) : c.appoints !== (c.signers[0] === step.writer ? step.n : step.n + 1) || (c.signers[0] === step.writer && !step.open)) continue;
-    // A claim placed waits for a statement that makes it, whichever (1013; 0939 let it count with none held): every
-    // device reads the same entries, or the states they work out would differ by what each happens to hold.
-    const keys = c.placed.filter((k) => !k.startsWith('c:'));
-    const records = keys.filter((k) => !isNote(k)).map((k) => held.get(heldKey(k)));
-    const missing = c.placed.find((k) => !isNote(k) && !held.has(heldKey(k)));
+    // The operations it places (a note is no record's; nor what a log of before 1052 placed of devices: log.ts).
+    const records = c.placed.filter((k) => !isNote(k) && !saysNothing(k)).map((k) => held.get(k));
+    const missing = c.placed.find((k) => !isNote(k) && !saysNothing(k) && !held.has(k));
     if (missing !== undefined) {
       // Waited for only where it could count once the record comes: the writer's; or one that appoints a key that is
-      // the owner's as the chain stands before it, or that it places a claim on itself (a new device of the owner's),
-      // and the first always. Else it is passed over: a key of the owner's since revoked, or of an owner of before,
+      // the owner's as the chain stands before it, and the first always. Else it is passed over: a key of the owner's since revoked, or of an owner of before,
       // naming a record no one holds after the chain's last, stopped the writer for good.
       const before = step.c ? judged(step) : null;
-      const could = c.appoints === undefined || !before || c.signers.some((k) => (!!before.owner && judge.is(keysOf(step), k, before.owner) && !before.out.keys.has(k)) || c.placed.some((x) => claimOf(x)?.key === k));
+      const could = c.appoints === undefined || !before || c.signers.some((k) => !!before.owner && judge.is(k, before.owner) && !before.out.keys.has(k));
       if (could) {
         ends.push({ step, waitingFor: missing });
         top.went = true;
       }
       continue;
     }
-    const placed = records as MemberRecord[];
+    const placed = (records as MemberRecord[]).filter(isEntry);
     const next: Step = { c, records: placed, writer: step.writer, n: step.n, open: false, ended: false, final: [], before: step, after: null };
     if (c.appoints !== undefined) {
       // Whom it may appoint: a device of the owner's, by the policy at the end of the one before it (the first: over
-      // its own places), its key theirs as the log stands with its own places, and dropped by nothing before it.
+      // its own places), its key one their identity ever stated, and dropped by nothing before it.
       const policy = step.c ? judged(step) : judged(next);
       const key = c.signers[0]!;
-      if (!policy.owner || !judge.is(keysOf(next), key, policy.owner) || policy.out.keys.has(key)) continue;
-      // And only where there is no writer to go on: its term ended before this, or by what this places of its
-      // identity's own word (its key revoked, the identity changed without it). Else a second writer, appointed while
+      if (!policy.owner || !judge.is(key, policy.owner) || policy.out.keys.has(key)) continue;
+      // And only where there is no writer to go on: its term ended before this, or its key is signed out or left
+      // behind by its identity's own word, as the records held say (1052). Else a second writer, appointed while
       // the first was away, put out what the first had settled meanwhile (the review of 24 December). Not by a drop
-      // of the writer's key this places: any key of the owner's can make one, and a key signed out, from before its
-      // own cut was placed, dropped the writer's and appointed itself (the second full audit). A drop ends a writer's
-      // term where the writer places it.
-      // The trial (1052): the writer's term stands until its key is signed out, as the records held say.
-      if (step.writer && !step.open && (OWN_DEVICES ? !judge.cut?.(step.writer) : judge.is(keysOf(next), step.writer, policy.owner))) continue;
+      // of the writer's key this places: any key of the owner's can make one, and a key signed out dropped the
+      // writer's and appointed itself (the second full audit). A drop ends a writer's term where the writer places it.
+      if (step.writer && !step.open && !judge.cut?.(step.writer)) continue;
       next.writer = key;
       next.n = c.appoints;
     }
@@ -269,15 +260,15 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       const counted = judged(next).counted;
       next.final = handovers.map((r) => r.subject).filter((id) => counted.has(id));
     }
-    // Its writer's term ends where its key is no longer a device's of the owner's.
-    if (next.writer && (handovers.length || placed.some((r) => cutsKey(r, next.writer!, judged(next).owner)))) {
+    // Its writer's term ends where its key is no longer a device's of the owner's: the workspace handed on, its key dropped.
+    if (next.writer && (handovers.length || placed.some((r) => cutsKey(r, next.writer!)))) {
       const policy = judged(next);
-      next.open = !policy.owner || policy.out.keys.has(next.writer) || !judge.is(keysOf(next), next.writer, policy.owner) || (OWN_DEVICES && !!judge.cut?.(next.writer));
+      next.open = !policy.owner || policy.out.keys.has(next.writer) || !judge.is(next.writer, policy.owner);
     }
     // The writer's own word: nothing placed, no one appointed.
     if (!c.placed.length && c.appoints === undefined) next.open = next.ended = true;
     top.went = true;
-    for (const k of c.placed) onPath.add(heldKey(k));
+    for (const k of c.placed) onPath.add(k);
     frames.push({ step: next, children: byPrevious.get(c.id) ?? [], i: 0, went: false });
   }
   const stepsOf = (s: Step) => {

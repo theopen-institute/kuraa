@@ -3,7 +3,7 @@
 // one device. Pure: the same records give every device the same answer. Identity keeps what it worked out for the
 // records it last asked about (its memos).
 import { hashing } from '../base/crypto.js';
-import { claimOf, policyEntry, type MemberRecord } from './records.js';
+import { policyEntry, type MemberRecord } from './records.js';
 import type { Policy } from './policy.js';
 import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { withCutoff, type Cut } from './cuts.js';
@@ -145,28 +145,6 @@ export function claimants(list: readonly MemberRecord[]): Map<string, Set<string
 }
 
 /**
- * The records with, for each signing key more than one identity claims (a vouch each), only the claim that stands
- * (0939): the first of them the chain of checkpoints places (`claims`, in its order: policyOrder.ts), the others'
- * vouches for the key left out, so the key is that identity's, or was, whatever anyone states for it later. Only
- * whoever holds a key can state it under a second identity, and by doing so made it no one's, from the start: all it
- * ever signed counted for nothing, the founding and everyone it let in among it. Where the chain places none of them,
- * all stay, and the key is no one's as before (whoOf), until the owner's device places them as they came to it.
- * The same list where nothing is left out.
- */
-export function standing(list: MemberRecord[], claims: readonly string[]): MemberRecord[] {
-  if (!claims.length) return list;
-  const claimed = claimants(list);
-  const stands = new Map<string, string>();
-  for (const c of claims) {
-    const claim = claimOf(c);
-    if (!claim || stands.has(claim.key)) continue;
-    const by = claimed.get(claim.key);
-    if (by && by.size > 1 && by.has(claim.person)) stands.set(claim.key, claim.person);
-  }
-  return stands.size ? list.filter((r) => r.kind !== 'vouch' || (stands.get(r.subject) ?? r.person) === r.person) : list;
-}
-
-/**
  * Whether a signing key is sealed to by its own X-Wing key and never its person's (1041, decision 3): a key that runs
  * on a server, as its person's identity says. Either its statement names it among their devices (keyNames: a server's
  * device, or one its person named in Settings, 0550), or their own key's statement that counts here is made without it
@@ -181,8 +159,8 @@ export const sealedByOwn = (w: Pick<Who, 'keyNames' | 'personOf' | 'personKeys'>
  * with, and the person whose each signing key is: the one identity that
  * vouched for it (with a key that counts for it, by its log), with the key's
  * own signature too. A key more than one identity vouched for (only whoever
- * holds it could make that so) is no one's (among the records the readers give it, where the chain places one of
- * those claims, only that one is: standing, 0939), as is one its person revoked; a
+ * holds it could make that so) is no one's now (what it made that the chain places counts as its maker's all the
+ * same: log.ts, 1052), as is one its person revoked; a
  * key that signed a server's join, no person's at all (0112).
  *
  * A key is a person's only by their statement for it as a device (0702: a vouch naming its box key). A key vouched for

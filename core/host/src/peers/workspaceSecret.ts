@@ -14,6 +14,7 @@ import type { SealedSecret } from './policyOps.js';
 import { pinIn, type SettledRecords } from './policyOrder.js';
 import { readRecord, type MemberRecord } from './records.js';
 import { lockboxFor } from './spaceKeys.js';
+import { notedAt } from './log.js';
 import { identitiesOf, personOfKey, revocationsCounting, sealedByOwn, type DevicesInOut, type Who } from './who.js';
 
 /** What the secret is sealed for (0802, OpenedFor): the signer opens it for the host. */
@@ -50,22 +51,31 @@ export interface CurrentSecret {
  * The secret that counts (0916), of the records in the one `order` (recordOrder: the chain's places, then the tail,
  * which every device reads alike): the last record carrying a secret that takes someone out and counts: a removal from
  * the workspace (`revoke` of its group, not of another: anyone may leave a group) or a `drop` the policy counted
- * (`counted`), or a key's revocation made by a device in (`devicesIn`) that may carry one (`carries`: revocationCarries,
- * 0974). Null where none is on record: the secret stays what the config holds (founded, or handed with the welcome).
- * Nothing depends on a clock.
+ * (`counted`), or a key's sign-out made by a device in (`devicesIn`) that may carry one (`carries`: revocationCarries,
+ * 0974). A sign-out is no entry of the log (1052): it stands where the primary device noted its key, among the
+ * operations, and after all of them until it is noted; of two in one place (both not noted yet, or two of one key),
+ * the one with the greater signature, on every device. Null where none is on record: the secret stays what the config
+ * holds (founded, or handed with the welcome). Nothing depends on a clock, nor on the order records came in.
  */
 export function currentSecret(order: readonly MemberRecord[], workspace: string, policy: Policy, devicesIn: ReadonlySet<string>, carries: (r: MemberRecord) => boolean): CurrentSecret | null {
-  for (let i = order.length - 1; i >= 0; i--) {
-    const r = order[i]!;
-    if (r.workspace !== workspace) continue;
+  let best: { at: number; record: MemberRecord; sealed: SealedSecret } | null = null;
+  const take = (at: number, record: MemberRecord, sealed: SealedSecret) => {
+    if (!best || at > best.at || (at === best.at && record.sig > best.record.sig)) best = { at, record, sealed };
+  };
+  order.forEach((r, i) => {
+    if (r.workspace !== workspace) return;
     if (r.kind === 'policy') {
       const op = r.op;
-      if (op && ((op.t === 'revoke' && op.group === WORKSPACE) || op.t === 'drop') && op.secret && policy.counted.has(r.subject)) return { record: r, sealed: op.secret };
+      if (op && ((op.t === 'revoke' && op.group === WORKSPACE) || op.t === 'drop') && op.secret && policy.counted.has(r.subject)) take(i, r, op.secret);
       // The genesis the log began again with (1020) says the secret as it was then: what came before it says none.
-      if (op?.t === 'genesis' && 'secret' in op && op.secret && policy.geneses.includes(r.subject)) return { record: r, sealed: op.secret };
-    } else if (r.kind === 'revoke-key' && r.secret && devicesIn.has(r.by) && carries(r)) return { record: r, sealed: r.secret };
-  }
-  return null;
+      else if (op?.t === 'genesis' && 'secret' in op && op.secret && policy.geneses.includes(r.subject)) take(i, r, op.secret);
+    } else if (r.kind === 'revoke-key' && r.secret && devicesIn.has(r.by) && carries(r)) {
+      const at = notedAt(order, r.subject);
+      take(at === undefined ? Infinity : at - 0.5, r, r.secret);
+    }
+  });
+  const found = best as { record: MemberRecord; sealed: SealedSecret } | null;
+  return found ? { record: found.record, sealed: found.sealed } : null;
 }
 
 /**

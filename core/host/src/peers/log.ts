@@ -35,8 +35,14 @@ export const isSignOutPlaced = (k: string): boolean => k.startsWith('s:');
 /** Whether what a log places is of before 1052 (it places something of a device). */
 export const placesDevices = (keys: readonly string[]): boolean => keys.some((k) => saysNothing(k) || isSignOutPlaced(k));
 
-/** What an order carries beside its records (logOrder → policyByLog): the operations passed over, each with the keys whose note came before it; those not placed; the keys noted. */
-interface Carried { passed?: ReadonlyMap<string, readonly string[]>; unplaced?: ReadonlySet<string>; noted?: readonly string[] }
+/**
+ * What an order carries beside its records (logOrder → policyByLog): the operations passed over, each with the keys
+ * whose note came before it; those not placed; the keys noted, and where each note stands (`notedAt`: how many of the
+ * order's records come before it).
+ */
+export interface Carried { passed?: ReadonlyMap<string, readonly string[]>; unplaced?: ReadonlySet<string>; noted?: readonly string[]; notedAt?: ReadonlyMap<string, number> }
+/** Where the primary device's note of a key stands in an order (logOrder's): how many of its records come before it; undefined where it has none. */
+export const notedAt = (order: readonly MemberRecord[], key: string): number | undefined => (order as Carried).notedAt?.get(key);
 
 /** What an operation is placed by: its record's key. */
 export const logKey = (r: MemberRecord): string => recordKey(r);
@@ -117,18 +123,18 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     const keys = [r.signer, r.op?.t === 'join' ? r.op.granter : undefined].filter((k): k is string => !!k && noted.has(k));
     if (keys.length) passed.set(r.subject, keys);
   };
-  const noted = new Set<string>();
-  const carry = (o: MemberRecord[], unplaced: Iterable<string> = []) => Object.assign(o, { passed, unplaced: new Set(unplaced), noted: [...noted].sort() } satisfies Carried);
+  const noted = new Map<string, number>();
+  const carry = (o: MemberRecord[], unplaced: Iterable<string> = []) => Object.assign(o, { passed, unplaced: new Set(unplaced), noted: [...noted.keys()].sort(), notedAt: noted } satisfies Carried);
   /** One placed read: false where what it places is not held here. */
   const put = (key: string): boolean => {
     if (isNote(key)) {
-      noted.add(key.slice(2));
+      if (!noted.has(key.slice(2))) noted.set(key.slice(2), order.length);
       return true;
     }
     if (saysNothing(key)) return true;
     if (isSignOutPlaced(key)) {
       const out = signedOut.get(key);
-      if (out) noted.add(out);
+      if (out && !noted.has(out)) noted.set(out, order.length);
       return !!out;
     }
     const r = held.get(key);

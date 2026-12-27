@@ -21,8 +21,8 @@ const revoke = (id: string, key: typeof ada, at: number, secret?: SealedSecret):
   signRecord({ kind: 'policy', workspace: WS, subject: id.repeat(32), at, op: { t: 'revoke', group: 'workspace', who: PERSON, ...(secret ? { secret } : {}) } }, key);
 const drop = (id: string, key: typeof ada, at: number, secret: SealedSecret): MemberRecord =>
   signRecord({ kind: 'policy', workspace: WS, subject: id.repeat(32), at, op: { t: 'drop', key: 'ee'.repeat(32), ...{ secret } } }, key);
-const revokeKey = (key: typeof ada, at: number, secret?: SealedSecret): MemberRecord =>
-  signRecord({ kind: 'revoke-key', workspace: WS, subject: 'ff'.repeat(32), at, ...(secret ? { secret } : {}) }, key);
+const revokeKey = (key: typeof ada, at: number, secret?: SealedSecret, subject = 'ff'.repeat(32)): MemberRecord =>
+  signRecord({ kind: 'revoke-key', workspace: WS, subject, at, ...(secret ? { secret } : {}) }, key);
 const policy = (counted: MemberRecord[]) => ({ counted: new Set(counted.map((r) => r.subject)) }) as unknown as Policy;
 const all = new Set([hex(ada), hex(cy)]);
 /** Every key's revocation may carry a secret (what revocationCarries says is tried below). */
@@ -53,6 +53,25 @@ describe('the secret that counts (0916)', () => {
     expect(currentSecret([later, dropped], WS, policy([later, dropped]), all, any)?.record.subject).toBe(dropped.subject);
     // Another workspace's: not this one's.
     expect(currentSecret([signRecord({ kind: 'policy', workspace: 'other', subject: 'a6'.repeat(32), at: now, op: { t: 'revoke', group: 'workspace', who: PERSON, secret: sealed('a6') } }, ada)], WS, policy([]), all, any)).toBeNull();
+  });
+
+  // 1052: a sign-out is no entry of the log, and stands where the primary device noted its key.
+  it('takes a sign-out’s where its key was noted, after everything until it is, and of two in one place the same on every device', () => {
+    const [k1, k2] = ['e1'.repeat(32), 'e2'.repeat(32)];
+    const one = revokeKey(cy, now, sealed('d1'), k1);
+    const two = revokeKey(ada, now, sealed('d2'), k2);
+    const greater = one.sig > two.sig ? 'd1' : 'd2';
+    // Neither noted yet: the same one, in whichever order they came.
+    expect(currentSecret([one, two, later], WS, policy([later]), all, any)?.sealed.hash).toBe(greater.repeat(32));
+    expect(currentSecret([two, one, later], WS, policy([later]), all, any)?.sealed.hash).toBe(greater.repeat(32));
+    // One noted before the removal: the removal's counts, placed after it; the other, not noted yet, after both.
+    const noted = (order: MemberRecord[], at: [string, number][]) => Object.assign(order, { notedAt: new Map(at) });
+    expect(currentSecret(noted([one, later], [[k1, 1]]), WS, policy([later]), all, any)?.sealed.hash).toBe('a2'.repeat(32));
+    expect(currentSecret(noted([one, two, later], [[k1, 2]]), WS, policy([later]), all, any)?.sealed.hash).toBe('d2'.repeat(32));
+    // Both noted, the first after the removal and the second after that: the second's, however the records came.
+    expect(currentSecret(noted([two, one, later], [[k1, 3], [k2, 3]]), WS, policy([later]), all, any)?.sealed.hash).toBe(greater.repeat(32));
+    expect(currentSecret(noted([two, one, later, ahead], [[k1, 3], [k2, 4]]), WS, policy([later, ahead]), all, any)?.sealed.hash).toBe('d2'.repeat(32));
+    expect(currentSecret(noted([two, one, later, ahead], [[k1, 4], [k2, 3]]), WS, policy([later, ahead]), all, any)?.sealed.hash).toBe('d1'.repeat(32));
   });
 });
 

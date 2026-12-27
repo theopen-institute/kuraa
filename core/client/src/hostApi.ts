@@ -393,7 +393,7 @@ export class HostApi {
   /** Make someone of the workspace an admin or a member (an admin's to do, 0066). */
   setRole(id: string, role: 'admin' | 'member') { return this.call(PEERS.setRole, { params: { id }, body: { role } }); }
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
-  orderHere(here: boolean) { return this.call(PEERS.order, { body: { here } }); }
+  orderHere(here: boolean, to?: string) { return this.call(PEERS.order, { body: { here, ...(to ? { to } : {}) } }); }
   /** Where the workspace can be taken back to (1020), and taking it back there. */
   beginAgain() { return this.call(PEERS.beginAgain); }
   makeOwner(id: string) { return this.call(PEERS.owner, { params: { id } }); }

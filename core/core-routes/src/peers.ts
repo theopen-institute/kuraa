@@ -58,7 +58,7 @@ export type PeersInfo =
        * follow a beginning it holds, and joins again by a link; `differs`: the owner's device began the log again
        * from a state this device works out otherwise, and this device does not follow.
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; notBegun?: boolean; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'server' | 'none'; writerName?: string; besideBegun?: number; copies?: { owner: string | null; handed?: true; before?: true }[]; begun?: { at: number; mine: number }; back?: string[]; missed?: true; differs?: true; ownersOther?: boolean; canMove?: boolean; stoodDown?: boolean; canTake?: boolean; writerGone?: string } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; notBegun?: boolean; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'server' | 'none'; writerName?: string; besideBegun?: number; copies?: { owner: string | null; handed?: true; before?: true }[]; begun?: { at: number; mine: number }; back?: string[]; missed?: true; differs?: true; ownersOther?: boolean; canMove?: boolean; moveTo?: { key: string; name: string }[]; stoodDown?: boolean; canTake?: boolean; writerGone?: string } | null;
       /**
        * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
        * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).
@@ -201,7 +201,7 @@ export const PEERS = {
   /** What claiming ownership here would do (0753), for its dialog. */
   claim: coreRoute({ method: 'GET', path: '/api/peers/claim', reply: wire<ClaimPlan>() }),
   /** Which of the owner's devices puts the changes to who is in in order (1013): this one no longer (`here` false: another of theirs goes on), or this one again, after it stopped. */
-  order: coreRoute({ method: 'POST', path: '/api/peers/order', body: wire<{ here: boolean }>(), reply: wire<{ ok: boolean }>() }),
+  order: coreRoute({ method: 'POST', path: '/api/peers/order', body: wire<{ here: boolean; to?: string }>(), reply: wire<{ ok: boolean }>() }),
   /** Where the workspace can be taken back to (1020), for the owner's dialog; and taken back there: every change made since counts for nothing. */
   beginAgain: coreRoute({ method: 'POST', path: '/api/peers/begin-again', reply: wire<{ ok: true }>() }),
   /** Ownership claimed (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */

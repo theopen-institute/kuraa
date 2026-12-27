@@ -204,6 +204,18 @@ export class Checkpointing {
   }
 
   /**
+   * The writing moved off this device, the writer: passed on to the device its owner chose (`to`), or to the one
+   * other device of theirs here; with several and none chosen (the workspace taken off this device), its term ended,
+   * and the owner chooses one of them there (takeTerm). Whether it was said.
+   */
+  async moveOff(to?: string): Promise<boolean> {
+    if (to) return this.passTo(to);
+    const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
+    const others = key ? await this.others(await this.ctx.identity.settled(), key) : [];
+    return others.length === 1 ? this.passTo(others[0]!.key) : this.endTerm();
+  }
+
+  /**
    * The log begun again by hand (1020), as the workspace's owner asks on this device, the writer: all it holds placed
    * first, then begun again from the state as it stands (Identity.beginInPlace), which refuses where something is
    * still not placed. The new genesis.

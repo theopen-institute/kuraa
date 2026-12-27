@@ -131,4 +131,24 @@ describe('the writing passed on by the writer', () => {
       expect(await role(d, bo), d.label).toBe('admin');
     }
   });
+
+  it('goes to the owner’s one other device when the workspace is taken off the primary device, and with several the term is ended for the owner to choose', async () => {
+    const ada = someone('Ada');
+    const laptop = await found(ada);
+    await laptop.cp.writeNow();
+    const phone = await another(laptop, 'Ada-2');
+    await all([laptop, phone], 2);
+    expect(await laptop.cp.moveOff()).toBe(true);
+    await all([laptop, phone], 1);
+    expect(await writer(phone)).toBe('here');
+    expect((await phone.id.settled()).open).toBeFalsy();
+    // With two others, none is chosen for the owner.
+    const tablet = await another(phone, 'Ada-3');
+    await all([laptop, phone, tablet], 2);
+    expect(await phone.cp.moveOff()).toBe(true);
+    await all([laptop, phone, tablet], 1);
+    expect(await writer(tablet)).not.toBe('here');
+    expect((await tablet.cp.settling()).canTake).toBe(true);
+    expect(await phone.cp.moveOff(hex(tablet.key))).toBe(false);
+  });
 });

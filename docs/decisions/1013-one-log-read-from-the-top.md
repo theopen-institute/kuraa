@@ -6,7 +6,7 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 # 1013 · One log, read from the top
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md) and [1052](1052-a-persons-devices-are-the-persons-to-say.md).
+> Changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md) and [1053](1053-the-primary-device-passed-on-by-itself.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-22) and built; nine reviews between 22 and 24 December found faults, each

@@ -144,7 +144,10 @@ export interface MemberRecord {
   topic?: string;
   /** link: when it stops letting people in (ms since 1970); 0: never. */
   expires?: number;
-  /** signs: the device's log in the workspace's base, which 0504 kept and 0903 ended, hex: read as it was signed, said no more. */
+  /**
+   * signs: the device's log in the workspace's base, which 0504 kept and 0903 ended, hex: read as it was signed, said no more.
+   * checkpoint: the signing key it makes the chain's next writer, said by the writer (checkpoints.ts: the writing passed on).
+   */
   writer?: string;
   /** signs: the device it binds, where another of its person's said it for it (1041: carried into a workspace the device has no copy of); none, its maker. */
   device?: string;
@@ -288,8 +291,8 @@ export const accountGivenMessage = (server: string, email: string, at: number) =
  * A checkpoint's ID: the hash of what it says (the one it follows, what it places, what it says the log makes, and
  * the writer it appoints). Checked as its record is read (readRecord), and as the chain is (checkpoints.ts).
  */
-export function checkpointId(previous: string | null, placed: readonly string[], state: string | undefined, appoints?: { n: number; key: string }): string {
-  return hashing('sha256').update(`checkpoint\0${previous ?? ''}\0${placed.join('\0')}${state ? `\0state\0${state}` : ''}${appoints ? `\0writer\0${appoints.n}\0${appoints.key}` : ''}`).digest('hex');
+export function checkpointId(previous: string | null, placed: readonly string[], state: string | undefined, appoints?: { n: number; key: string }, passes?: string): string {
+  return hashing('sha256').update(`checkpoint\0${previous ?? ''}\0${placed.join('\0')}${state ? `\0state\0${state}` : ''}${appoints ? `\0writer\0${appoints.n}\0${appoints.key}` : ''}${passes ? `\0passes\0${passes}` : ''}`).digest('hex');
 }
 
 /**
@@ -397,7 +400,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   // The signing key it is said with, and that key's signature of it (0940: checkpointMessage); one from before names none.
   // `state`: what it says the log makes up to its last place (1013; log.ts, logState); a check, and optional: one that says none is read all the same (checkpoints.ts).
   // `n`: it makes its signing key the writer, the chain's n-th (1013; checkpoints.ts).
-  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey), signer: hexKey.optional(), state: hexKey.optional(), n: z.int().positive().optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
+  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey), signer: hexKey.optional(), state: hexKey.optional(), n: z.int().positive().optional(), writer: hexKey.optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined) && (r.writer === undefined || (r.n === undefined && r.signer !== undefined && r.writer !== r.signer))),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a server device only with them.
   // Numbered (0713): a statement, naming its box key, its key name and server device in what the identity signed (no proof of their own).
@@ -469,7 +472,7 @@ export function readRecord(v: unknown): MemberRecord | null {
   // And its ID what it says: its signature is over the ID alone, so a copy that places, follows or says the log makes
   // something else, its ID and signature as they were, read as signed, and was kept in the true one's place (the true
   // one, coming after, was one held already), its chain ending there on this device.
-  if (kind === 'checkpoint' && rec.signer !== undefined && rec.subject !== checkpointId(rec.previous ?? null, rec.placed ?? [], rec.state, rec.n !== undefined ? { n: rec.n, key: rec.signer } : undefined)) return null;
+  if (kind === 'checkpoint' && rec.signer !== undefined && rec.subject !== checkpointId(rec.previous ?? null, rec.placed ?? [], rec.state, rec.n !== undefined ? { n: rec.n, key: rec.signer } : undefined, rec.writer)) return null;
   return rec;
 }
 

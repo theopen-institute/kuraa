@@ -41,10 +41,23 @@ describe.skipIf(!ON)('a person’s devices read from their own records (1052, tr
     expect(await role(laptop, bo)).toBe('admin');
   });
 
-  it('what it made that reaches the primary device after the sign-out is passed over, for everyone, and what others built on it counts', async () => {
+  it('what it made beside its signing out, reaching the primary device before that device has noted the sign-out, counts: nothing is taken from what was made without knowing', async () => {
+    const { cy, laptop, phone, bos, bo2, cys } = await base();
+    await revokeBy(bos, bo2.key);
+    await meet(bos, laptop);
+    await removeP(bo2, cy);
+    await meet(bo2, phone);
+    await all([laptop, phone, bos, cys]);
+    for (const d of [laptop, phone, bos]) expect(await role(d, cy), d.label).toBeNull();
+    expect(new Set(await Promise.all([laptop, phone, bos].map(said))).size).toBe(1);
+    expect((await laptop.id.settled()).keys.some((k) => k.startsWith('o:'))).toBe(true);
+  });
+
+  it('what it makes that reaches the primary device after the note is passed over, for everyone, on devices that hold the sign-out and on one that does not', async () => {
     const { ada, cy, laptop, phone, bos, bo2, cys } = await base();
     await revokeBy(bos, bo2.key);
     await meet(bos, laptop);
+    expect(await laptop.cp.writeNow()).toMatchObject({ placed: [expect.stringMatching(/^o:/)] });
     // Bo's second device, not knowing, takes Cy out; Ada's phone hears it, and counts it for now.
     await removeP(bo2, cy);
     await meet(bo2, phone);
@@ -52,9 +65,7 @@ describe.skipIf(!ON)('a person’s devices read from their own records (1052, tr
     await all([laptop, phone, bos, cys]);
     for (const d of [laptop, phone, bos, cys]) expect(await role(d, cy), d.label).toBe('member');
     expect(new Set(await Promise.all([laptop, phone, bos, cys].map(said))).size).toBe(1);
-    const s = await laptop.id.settled();
-    expect(s.tail).toHaveLength(0);
-    expect(s.keys.some((k) => k.startsWith('x:'))).toBe(true);
+    expect((await laptop.id.settled()).tail).toHaveLength(0);
     expect(await role(laptop, ada)).not.toBeNull();
   });
 

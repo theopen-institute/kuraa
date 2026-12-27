@@ -285,7 +285,7 @@ export class Checkpointing {
     if (!takes && (!writer || read.waitingFor)) return null;
     // The trial (1052): a sign-out is no entry, so the device that takes over from a writer signed out has nothing
     // to place, and writes all the same.
-    if (!read.tail.length && !(takes && (asked || (OWN_DEVICES && !!read.writer)))) return null;
+    if (!read.tail.length && !read.notes?.length && !(takes && (asked || (OWN_DEVICES && !!read.writer)))) return null;
     const next = nextCheckpoint(read, takes ? key : undefined);
     if (!next) return null;
     const id = checkpointId(next.previous, next.placed, next.state, next.appoints);

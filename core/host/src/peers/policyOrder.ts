@@ -7,7 +7,7 @@ import type { Policy } from './policy.js';
 import type { GenesisState } from './policyOps.js';
 import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
 import { checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
-import { OWN_DEVICES, heldKey, isEntry, logKey, logOrder, logState, policyByLog } from './log.js';
+import { OWN_DEVICES, heldKey, isNote, isEntry, logKey, logOrder, logState, policyByLog } from './log.js';
 
 /** The records the policy is read from: the log's (log.ts, isEntry), and the key each device signs with. */
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
@@ -62,8 +62,8 @@ export interface SettledRecords {
   disagrees: string[];
   /** The state the log makes with these placed after the chain (log.ts, logState): what the next checkpoint says (nextCheckpoint). */
   stateAfter(placed: readonly string[]): string;
-  /** The trial (1052): the operations of the tail the next checkpoint places as passed over (log.ts, `x:`). */
-  passes?: ReadonlySet<string>;
+  /** The trial (1052): the keys the next checkpoint notes as out from there on (log.ts, `o:`), after all the tail. */
+  notes?: readonly string[];
   /** What the pinned genesis says was settled of who is who before it (1020, begunWith): placed before the chain's. */
   begun: string[];
 }
@@ -97,7 +97,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   }
   return {
     order: log.order, chain: read.chain, owner: read.owner, writer: read.writer, appointed: read.appointed, open: read.open, ended: read.ended, dispute: read.dispute, chainAt: lastAt.length ? Math.min(...lastAt) : null, keys: read.keys, placed: read.keys.map((k) => held.get(heldKey(k))).filter((x): x is MemberRecord => !!x && x.kind !== 'vouch'), claims, final: read.final,
-    tail: log.tail.map((k) => one.get(heldKey(k))).filter((r): r is MemberRecord => !!r), passes: new Set(log.tail.filter((k) => k.startsWith('x:')).map((k) => k.slice(2))), settles: log.settles, tailWaitsFor: log.waitsFor,
+    tail: log.tail.map((k) => one.get(heldKey(k))).filter((r): r is MemberRecord => !!r), notes: log.tail.filter(isNote), settles: log.settles, tailWaitsFor: log.waitsFor,
     waitingFor: read.waitingFor ?? log.lacks,
     disagrees: read.disagrees,
     stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed]),
@@ -187,7 +187,7 @@ export function stateBegun(records: readonly MemberRecord[], workspace: string, 
   const keys = [...read.begun, ...read.chain.slice(0, kept).flatMap((c) => c.placed)];
   const state = policyByLog(logOrder(mine, workspace, keys, false).order, workspace, pin).state?.(pin);
   if (!state) return null;
-  const who = [...new Set(keys.filter((k) => !k.startsWith('p:') && !k.startsWith('x:')))];
+  const who = [...new Set(keys.filter((k) => !k.startsWith('p:')))];
   return { ...state, ...(who.length ? { who } : {}) };
 }
 

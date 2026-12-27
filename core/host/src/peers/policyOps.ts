@@ -448,7 +448,7 @@ const genesisState = z.object({
   spaceCuts: z.array(z.tuple([hexKey, z.array(z.tuple([spaceId, heads])).refine(firstsAscending)])).refine(firstsAscending).optional(),
   handed: z.int().positive().optional(),
   wasServer: sortedUnique(hexKey).optional(),
-  who: z.array(z.string().regex(/^[ces]:[0-9a-f:]{64,400}$/)).max(100_000).refine((list) => new Set(list).size === list.length).optional(),
+  who: z.array(z.string().regex(/^[ceso]:[0-9a-f:]{64,400}$/)).max(100_000).refine((list) => new Set(list).size === list.length).optional(),
   at: hexKey.optional(),
 })
   .refine((s) => !s.ownerReads || s.sealed === true)

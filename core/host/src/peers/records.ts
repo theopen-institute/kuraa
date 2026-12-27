@@ -385,7 +385,7 @@ const policyHeads = z.array(hexKey).max(1000);
  * What a checkpoint places, by its key: an operation by its hash, another record by its signature (recordKey); an
  * identity's claim on a signing key by the two (claimKey, 0939).
  */
-const placedKey = z.string().regex(/^(?:[psex]:[0-9a-f]{64,128}|c:[0-9a-f]{128}(?:(?:0[23])?[0-9a-f]{64})?)$/);
+const placedKey = z.string().regex(/^(?:[pseo]:[0-9a-f]{64,128}|c:[0-9a-f]{128}(?:(?:0[23])?[0-9a-f]{64})?)$/);
 /**
  * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
  * workspace (refused later unless it is this one). Never one holding the text's separator.

@@ -28,14 +28,18 @@ export const isEntry = (r: MemberRecord): boolean => (OWN_DEVICES ? r.kind === '
 /**
  * A trial (1052): the log holds people's operations alone. Whose device a key is is read from its person's own
  * records, with no place in the log: an operation placed counts where its key was ever its maker's, one not placed
- * where it is theirs still. The writer places one made by a key it holds signed out as passed over (`x:` for `p:`),
- * its word on which came first.
+ * where it is theirs still or was when its maker made it, as far as anyone can tell. The writer, holding a key signed
+ * out (or left behind by its identity), notes it in the next checkpoint (`o:` and the key): what it placed of that
+ * key's before the note counts, what comes after is passed over. Its word on which came first: nothing is taken from
+ * what was made without knowing of the sign-out (1013), and no device need hold the sign-out to read the chain alike.
  */
 export const OWN_DEVICES = process.env.KURAA_OWN_DEVICES === '1';
 /** A placed key as the record it places is held under (an operation passed over is held as any). */
-export const heldKey = (k: string): string => (k.startsWith('x:') ? `p:${k.slice(2)}` : k);
+export const heldKey = (k: string): string => k;
+/** The writer's note that a key is out from here on (the trial): placed, and no record's. */
+export const isNote = (k: string): boolean => k.startsWith('o:');
 /** What a trial's order carries beside its records (logOrder → policyByLog): the operations passed over, and those not placed. */
-interface Carried { passed?: Set<string>; unplaced?: Set<string> }
+interface Carried { passed?: Set<string>; unplaced?: Set<string>; noted?: string[] }
 
 
 /** What a log entry is placed by: a statement by its claim (the identity, the signing key and the identity's key that states it: a later statement of the same is the same claim), another by its record's key. */
@@ -117,16 +121,22 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       if (standing.has(key)) order.push(...claims.get(key)!);
       return true;
     }
+    // The writer's note (1052): the key signs nothing that counts from here on.
+    if (isNote(key)) {
+      noted.add(key.slice(2));
+      return true;
+    }
     const r = held.get(heldKey(key));
     // Its maker's statement for its key is not here yet (1052): read up to it, as with any entry not held.
     if (OWN_DEVICES && r?.person !== undefined && !vouched.has(`${r.person}\0${r.signer}`)) return false;
     if (r) order.push(r);
-    if (r && key.startsWith('x:')) passed.add(r.subject);
+    if (r?.kind === 'policy' && ((!!r.signer && noted.has(r.signer)) || (r.op?.t === 'join' && noted.has(r.op.granter)))) passed.add(r.subject);
     return !!r;
   };
   const vouched = new Set(OWN_DEVICES ? mine.filter((r) => r.kind === 'vouch' && r.box !== undefined).map((r) => `${r.person}\0${r.subject}`) : []);
   const passed = new Set<string>();
-  const carry = (o: MemberRecord[], unplaced: Iterable<string> = []) => Object.assign(o, { passed, unplaced: new Set(unplaced) } as Carried);
+  const noted = new Set<string>();
+  const carry = (o: MemberRecord[], unplaced: Iterable<string> = []) => Object.assign(o, { passed, unplaced: new Set(unplaced), noted: [...noted].sort() } as Carried);
   const done = new Set<string>();
   let lacks: string | null = null;
   for (const key of placed) {
@@ -429,17 +439,15 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   if (tail.length < nodes.size) tail.push(...[...nodes.keys()].filter((k) => !gone.has(k)).sort());
   tail.push(...early, ...left.map((id) => `p:${id}`));
   const first = tail.findIndex((k) => waits.has(k));
-  // What a key signed out made, as the records held say (1052): placed as passed over.
-  let said = tail;
-  if (OWN_DEVICES) {
+  // The keys signed out or left behind, as the records held say, that the chain has no note of yet (1052): noted
+  // after all that is held, so what was made beside the sign-out counts.
+  let tailSaid = tail;
+  if (OWN_DEVICES && first < 0) {
     const w = whoOf(mine as MemberRecord[], identitiesOf(mine as MemberRecord[]), true);
-    const out = (k: string | undefined) => !!k && !w.personOf.has(k) && w.cut.has(k);
-    // And a join by a link that such a key granted: it rests on that key's word.
-    const passes = (r: MemberRecord | undefined) => out(r?.signer) || (r?.op?.t === 'join' && out(r.op.granter));
-    said = tail.map((k) => (k.startsWith('p:') && passes(held.get(k)) ? `x:${k.slice(2)}` : k));
+    tailSaid = [...tail, ...[...w.cut.keys()].filter((k) => !w.personOf.has(k) && !noted.has(k)).sort().map((k) => `o:${k}`)];
   }
   if (!lacks) for (const key of tail) put(key);
-  return { order: carry(order, tail.filter((k) => k.startsWith('p:')).map((k) => k.slice(2))), tail: said, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };
+  return { order: carry(order, tail.filter((k) => k.startsWith('p:')).map((k) => k.slice(2))), tail: tailSaid, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };
 }
 
 /** The kinds who is who is worked out from. */
@@ -488,7 +496,7 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
   const end = thenAt(before.length);
   const then = (e: { id: string }) => (at.get(e.id) ?? end)();
   if (OWN_DEVICES) {
-    const { passed, unplaced } = order as Carried;
+    const { passed, unplaced, noted } = order as Carried;
     const all = end();
     const byId = new Map(order.filter((r) => r.kind === 'policy').map((r) => [r.subject, r]));
     // A key was ever a person's: their identity, by a key any of its changes held names, stated it as a device's.
@@ -505,13 +513,15 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
       pin,
       personOf: (key, e) => {
         const r = byId.get(e.id);
+        // Not placed: its maker's still, or theirs once (what it made beside its signing out counts until noted).
         if (!placed(e)) return personOfKey(all.w, key);
         // Its maker's, as it says; another key it names (who granted a link) by the one identity that ever stated it.
         if (r?.signer === key && r.person !== undefined) return ever.has(`${r.person}\0${key}`) ? r.person : null;
         const by = everBy.get(key);
         return by?.size === 1 ? [...by][0]! : personOfKey(all.w, key);
       },
-      ended: (key, e) => !!passed?.has(e.id) || (!placed(e) && !all.w.personOf.has(key) && all.w.cut.has(key)),
+      // Passed over by the writer's note before it; one not placed, where the chain notes its key already.
+      ended: (key, e) => !!passed?.has(e.id) || (!placed(e) && !!noted?.includes(key)),
       identityKey: (person, key, e) => (placed(e) ? keysOf(person).has(key) : !!all.ids.get(person) && keyNow(all.ids.get(person)!, key)),
     });
   }
@@ -549,7 +559,7 @@ export function logState(order: readonly MemberRecord[], workspace: string, pin:
   for (const f of order.filter((r) => r.workspace === workspace && (!OWN_DEVICES || r.kind === 'policy')).map(whoFact)) if (f) facts.set(JSON.stringify(canonical(f)), canonical(f) as WhoFact);
   const who = [...facts.values()];
   // One text: the judging's own (said one way already; null where the log holds no policy yet), then the facts.
-  const said = `{"judging":${p.said() || 'null'},"who":${JSON.stringify(who)}}`;
+  const said = `{"judging":${p.said() || 'null'},"who":${JSON.stringify(who)}${OWN_DEVICES ? `,"out":${JSON.stringify((order as Carried).noted ?? [])}` : ''}}`;
   // The hash is of that text, with the workspace and the genesis it is read from: nothing beside it.
   return hashing('sha256').update(JSON.stringify(['kuraa-log-state-3', workspace, pin, said])).digest('hex');
 }

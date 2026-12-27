@@ -19,6 +19,11 @@ const rng = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
+/** KURAA_TRIAL_MIX=signout: more sign-outs, recoveries and changes by devices signed out; fewer handovers and tidyings. */
+const HEAVY = process.env.KURAA_TRIAL_MIX === 'signout';
+// Where each kind of step ends, of 1: meet, write, a change, a change by a device signed out, a handover, a sign-out, a recovery, a term taken; the rest tidy.
+const AT = HEAVY ? [0.38, 0.5, 0.62, 0.74, 0.77, 0.89, 0.95, 0.99] : [0.45, 0.6, 0.69, 0.74, 0.8, 0.88, 0.93, 0.97];
+
 async function history(seed: number) {
   const r = rng(seed);
   const pick = <T>(l: T[]): T => l[Math.floor(r() * l.length)]!;
@@ -43,18 +48,18 @@ async function history(seed: number) {
   for (let step = 0; step < STEPS; step++) {
     const x = r();
     try {
-      if (x < 0.45) { const a = pick(devices), b = pick(devices); await meet(a, b); log.push(`meet ${a.label} ${b.label}`); }
-      else if (x < 0.6) { const d = pick(devices); await d.cp.writeNow(); log.push(`write ${d.label}`); }
-      else if (x < 0.69) {
+      if (x < AT[0]!) { const a = pick(devices), b = pick(devices); await meet(a, b); log.push(`meet ${a.label} ${b.label}`); }
+      else if (x < AT[1]!) { const d = pick(devices); await d.cp.writeNow(); log.push(`write ${d.label}`); }
+      else if (x < AT[2]!) {
         const d = pick(live());
         const what = pick(['admin', 'member', 'remove', 'join'] as const);
         if (what === 'join') { if (!joined) { const n = await letIn(d, dee); if (n) { devices.push(n); joined = true; } } } else if (what === 'remove') await removeP(d, cy); else await grant(d, cy, what);
         log.push(`${what} by ${d.label}`);
-      } else if (x < 0.74) {
+      } else if (x < AT[3]!) {
         // A device signed out goes on making changes, as one lost or stolen may, and passes them on where it is heard.
         const gone = [...out_];
         if (gone.length) { const d = pick(gone); const what = pick(['admin', 'member', 'remove'] as const); if (what === 'remove') await removeP(d, cy); else await grant(d, cy, what); log.push(`${what} by ${d.label}, signed out`); }
-      } else if (x < 0.8) {
+      } else if (x < AT[4]!) {
         // A handover, by a device of whoever owns it as told, which reads itself the owner's: to someone else in.
         const d = pick(of(owner));
         const to = pick([ada, bo, cy].filter((p) => p !== owner));
@@ -69,16 +74,16 @@ async function history(seed: number) {
           if (t) { await meet(d, t); await t.cp.writeNow().catch(() => null); await meet(d, t); }
           if (t && (await t.id.policy()).owner === to.id) { owner = to; handovers++; log.push(`HANDOVER by ${d.label} to ${to.name}, heard on ${t.label}`); } else log.push(`handover by ${d.label} to ${to.name} not heard`);
         }
-      } else if (x < 0.88) {
+      } else if (x < AT[5]!) {
         // Signed out by another device of its person's, which goes on.
         const p = pick([ada, bo]);
         const [d, gone] = [pick(of(p)), pick(of(p))];
         if (d && gone && d !== gone) { await revokeBy(d, gone.key); out_.add(gone); await d.cp.takeTerm().catch(() => false); log.push(`sign out ${gone.label} on ${d.label}`); }
-      } else if (x < 0.93) {
+      } else if (x < AT[6]!) {
         const p = pick([ada, bo]);
         const d = pick(of(p));
         if (d && of(p).length > 1) { await recover(d, [d.key]); for (const o of of(p)) if (o !== d) out_.add(o); await d.cp.takeTerm().catch(() => false); log.push(`recover on ${d.label}`); }
-      } else if (x < 0.97) { const d = pick(live()); await d.cp.takeTerm(); log.push(`take ${d.label}`); }
+      } else if (x < AT[7]!) { const d = pick(live()); await d.cp.takeTerm(); log.push(`take ${d.label}`); }
       else { const d = pick(live()); await d.cp.beginAgain(); log.push(`tidy ${d.label}`); }
     } catch { /* not allowed there: as the app would refuse */ }
   }
@@ -111,18 +116,24 @@ async function history(seed: number) {
       out(`  ${d.label.padEnd(6)} log ${((await d.id.pin()) ?? '').slice(0, 6)} owner ${names.get(policy.owner ?? '') ?? '?'} role ${policy.role(d.p.id) ?? '-'} writer ${String(s.writer)} unplaced ${Number(s.of) - Number(s.settled)} waits ${String(s.waitingFor ?? '')} ${JSON.stringify(await d.id.begunSaid().catch(() => ({})))}`);
     }
   }
+  // Whether any device holds a change the writer placed as passed over (the trial's `x:`), and who is in, as read on the told owner's device.
+  let passed = false;
+  for (const d of on) if ((await d.id.settled()).keys.some((k) => k.startsWith('x:'))) passed = true;
+  const roles = of(owner)[0] ? await of(owner)[0]!.id.policy().then((p) => [ada, bo, cy, dee].map((x) => `${x.name}:${p.role(x.id) ?? '-'}`).join(' ')) : '';
   const undone = handovers > 0 && [...owners].some((o) => o !== owner.id);
-  return { seed, logs: pins.size, owners: owners.size, undone, said, handovers, log, differ: [...reads.values()].some((x) => x.size > 1) };
+  return { seed, logs: pins.size, owners: owners.size, undone, said, handovers, log, differ: [...reads.values()].some((x) => x.size > 1), passed, roles };
 }
 
 describe(`random histories with sign-outs (${MODE})`, () => {
   it(`${RUNS} histories of ${STEPS} steps from seed ${SEED}`, async () => {
-    const c = { n: 0, differ: 0, differSilent: 0, withHandover: 0, split: 0, splitSilent: 0, owners: 0, undone: 0, undoneSilent: 0 };
+    const c = { n: 0, passed: 0, differ: 0, differSilent: 0, withHandover: 0, split: 0, splitSilent: 0, owners: 0, undone: 0, undoneSilent: 0 };
     for (let i = 0; i < RUNS; i++) {
       const h = await history(SEED + i);
       clean();
       c.n++;
       if (h.differ) { c.differ++; if (!h.said) c.differSilent++; }
+      if (h.passed) c.passed++;
+      out(`${MODE} roles ${h.seed}: ${h.roles}`);
       if (h.handovers) c.withHandover++;
       if (h.logs > 1) { c.split++; if (!h.said) c.splitSilent++; }
       if (h.owners > 1) c.owners++;

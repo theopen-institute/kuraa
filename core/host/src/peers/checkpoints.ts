@@ -35,7 +35,7 @@
 // Every device reads, and every device holding the same records reads the same order.
 import type { Policy } from './policy.js';
 import { checkpointId, claimOf, policyEntry, type MemberRecord } from './records.js';
-import { OWN_DEVICES, heldKey, logKey } from './log.js';
+import { OWN_DEVICES, heldKey, isNote, logKey } from './log.js';
 
 export interface Checkpoint {
   /** Its ID: the hash of what it says (checkpointId); the record's `subject`, what the next names as `previous`. */
@@ -227,8 +227,8 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     // A claim placed waits for a statement that makes it, whichever (1013; 0939 let it count with none held): every
     // device reads the same entries, or the states they work out would differ by what each happens to hold.
     const keys = c.placed.filter((k) => !k.startsWith('c:'));
-    const records = keys.map((k) => held.get(heldKey(k)));
-    const missing = c.placed.find((k) => !held.has(heldKey(k)));
+    const records = keys.filter((k) => !isNote(k)).map((k) => held.get(heldKey(k)));
+    const missing = c.placed.find((k) => !isNote(k) && !held.has(heldKey(k)));
     if (missing !== undefined) {
       // Waited for only where it could count once the record comes: the writer's; or one that appoints a key that is
       // the owner's as the chain stands before it, or that it places a claim on itself (a new device of the owner's),
@@ -337,11 +337,11 @@ export interface CheckpointSaid {
  * `stateAfter`: the state the log makes with these placed too (recordOrder gives it); none: a test's reading, whose
  * judge asks for none.
  */
-export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; passes?: ReadonlySet<string>; settles?: number; waitingFor: string | null; appointed?: number; writer?: string | null; stateAfter?: (placed: readonly string[]) => string }, appoints?: string): CheckpointSaid | null {
+export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; notes?: readonly string[]; settles?: number; waitingFor: string | null; appointed?: number; writer?: string | null; stateAfter?: (placed: readonly string[]) => string }, appoints?: string): CheckpointSaid | null {
   const settles = read.settles ?? read.tail.length;
-  if (!appoints && (read.waitingFor || !settles)) return null;
+  if (!appoints && (read.waitingFor || (!settles && !read.notes?.length))) return null;
   const last = read.chain.length ? read.chain[read.chain.length - 1]! : null;
-  const placed = read.tail.slice(0, settles).map((r) => (read.passes?.has(r.subject) ? `x:${r.subject}` : logKey(r)));
+  const placed = [...read.tail.slice(0, settles).map(logKey), ...(settles === read.tail.length ? read.notes ?? [] : [])];
   return { previous: last?.id ?? null, placed, state: read.stateAfter?.(placed) ?? NO_STATE, ...(appoints ? { appoints: { n: (read.appointed ?? 0) + (read.appointed && read.writer === appoints ? 0 : 1), key: appoints } } : {}) };
 }
 

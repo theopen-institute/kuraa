@@ -1,11 +1,11 @@
 ---
-status: proposed
+status: done
 area: people
 changes: [0708, 0713, 1013, 1041, 1051]
 ---
 # 1052 · A person's devices are the person's to say
 
-**Status: proposed (2026-12-27); tried on set and random histories (below), nothing built.** Part 3 of the proposal
+**Status: built (2026-12-27), in four steps (below), after a trial on set and random histories.** Part 3 of the proposal
 *Authority one way*, in the form the owner asked for: devices out of the workspace's record altogether, each person
 keeping the record of their own. (The proposal's own part 3 put a person's devices in one chain of their identity's,
 and still had each workspace's log place its events.)
@@ -28,7 +28,7 @@ written work go by (`identity.ts`). Most faults of the audits of 24–26 Decembe
 Nothing about a device is a workspace's to decide. A person's identity signs for each device, and signs it out; no
 admin and no owner has a say. The log places those facts only to give them an order.
 
-## Proposed
+## Decided
 
 **The workspace's log holds people and nothing else. Whose device a key is, is read from that person's own
 records, which have no order and need none.**
@@ -73,7 +73,44 @@ What stays: the identity's own chain of keys and its disputes (`kel.ts`); one ho
 ([0702](0702-one-holder-and-devices.md)); the person's own sealing key and how it is made anew at a sign-out
 ([1041](1041-a-persons-key-and-three-acts.md)), which this neither needs nor mends.
 
+## Steps
+
+1. **The new reading the only one.** *Built.* The log holds operations alone (`log.ts`): one placed is its maker's
+   where it names them and their identity ever signed for its key; the primary device notes a key signed out or
+   left behind in its next checkpoint (`o:` and the key), after all it holds; what that key made placed after the
+   note is passed over. No claims, identities' changes or sign-outs as entries, no ranks or waits for them, no
+   "first claim stands", no devices in the state said (its hash is another). An operation made here always names
+   its maker. A primary device that notes its own key ends its term, and one signed out as the records held say is
+   waited for no more.
+2. **Logs of before carried across.** *Built.* A log that places a claim, an identity's change or a sign-out is
+   read at its edge (the first two say nothing, the third is the note of its key), its state not compared, and is
+   begun again once by its primary device, to hold operations alone. An operation of before 0918, which names no
+   maker, is read as naming the one identity that ever signed for its key. Both until 0.41
+   ([0754](0754-transitions-marked-to-go.md)).
+3. **The handover as one record** ([1051](1051-one-kind-of-beginning.md)'s step). *Built.* The owner's identity's
+   word is made with no operation, and carried by the beginning that hands the workspace on, made at once on the
+   primary device with all it holds confirmed (People, a link for the owner's new identity, and `kuraa owner`,
+   which confirms for itself). Each device that follows works the new state out from the one it held and the
+   word. The `owner` operation is made no more; one placed by a version before is read still, and begun from,
+   until 0.41.
+4. **The secret a sign-out brings.** *Built.* It stands where the primary device noted its key, and after
+   everything until it is noted; of two in one place, the one with the greater signature (`workspaceSecret.ts`).
+   The same on every device, whatever order the records came in.
+
 ## What it costs
+
+- **A key two identities have signed for is no one's device now.** Only whoever holds a key can make that so.
+  What it made stands, as each change names its maker; the device itself is in again once signed in anew.
+- **A key a recovery left behind and signed for again under the same key** is in as a device by its person's
+  records, while the changes it makes are passed over once the primary device has noted it. Rule 1 says such a
+  key is out for good; the reading of who is in does not say so yet (*Later*).
+- **An old change whose key is first signed for after it was placed** (a key that acted before 0702 named devices)
+  reads otherwise once that statement comes, where it names no maker: the one case the old form's reading is not
+  the same whatever is heard. It ends as the log is begun again.
+- **A handover only on the primary device**, with all it holds confirmed: from another of the owner's devices it
+  is refused with words saying where to make it, as People already did.
+- **Tests let go of**: those of sign-outs and statements by their place in the log, of a handover placed beside a
+  sign-out, and of a handover begun by its taker's device, each a state the log can no longer be in.
 
 - **A stolen device's last changes** count where the primary device confirmed them before it heard of the sign-out.
   So it is today. Under the owner's rule, what a thief did with it is undone by hand, or answered by a fork.
@@ -117,17 +154,21 @@ primary device had not confirmed counted, which took away what was made without 
 
 ## Not decided
 
-- **Which new secret counts** where two sign-outs each carry one. Today the log's order picks
-  (`workspaceSecret.ts`); with sign-outs out of the log something else must: each naming the one before, or the
-  secret staying as it is and only what is sealed made anew (the proposal's part 6).
+- **Which new secret counts** where two sign-outs each carry one. *Settled by step 4: by the place of each key's
+  note.*
 - **Whether a person's identity events need any order against the log at all.** 3 and 6 say not. A recovery that
   leaves the owner's primary device behind is the case to try. *Tried: none needed; the keys it leaves behind are
   noted as any signed out.*
 - **Logs that hold device entries today**: read as they are until the primary device has tidied once, the reading
-  dropped two versions later ([0754](0754-transitions-marked-to-go.md)), with 1051's.
+  dropped two versions later ([0754](0754-transitions-marked-to-go.md)), with 1051's. *Done in step 2.*
 
 ## Later
 
 - **The person's own record as one signed list**, in place of a statement for each key, so that a new device is
   told all its person's devices at once.
 - **The writer handed on by the owner's identity's word.**
+- **A key left behind and signed for again**: out for good in the reading of who is in too, as rule 1 says.
+- **The number a change names its maker's statement by** (`n`, 0713): written still and read by no one; to leave
+  the form with the next change of it.
+- **With the transitions (0.41)**: the `owner` operation's reading, its rank in the log, a checkpoint's handovers
+  made final, and the beginning made from one placed.

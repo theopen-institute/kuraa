@@ -1,5 +1,5 @@
 ---
-status: decided
+status: done
 area: people
 changes: [1020, 1050]
 ---
@@ -9,7 +9,7 @@ changes: [1020, 1050]
 > Changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md).
 <!-- /made -->
 
-**Status: decided by the owner (2026-12-27: "pass it to part 3"); its one step is built with part 3.** Part 2 of the proposal *Authority one way*, as it stands after
+**Status: decided by the owner (2026-12-27: "pass it to part 3"); its one step was built with part 3 (1052, step 3).** Part 2 of the proposal *Authority one way*, as it stands after
 [1050](1050-a-change-of-owner-is-a-new-beginning.md) and the owner's rule that fraud is answered by a fork.
 
 The proposal found the log beginning again in three ways, each believed by a rule of its own: tidying, on the
@@ -37,9 +37,8 @@ carry that owner's word?*
    is held to the primary device too. The `owner` operation's own rules (its rank in the order, a handover final
    against what is placed after it, [0942](0942-a-handover-is-final.md)) are read until no log holds one: the
    writer tidies once where its log does, and they go two versions later
-   ([0754](0754-transitions-marked-to-go.md)). *Not built: built with part 3 (a person's devices in their own
-   record), which reworks whose devices are the owner's and leaves entries of its own to retire, so that one
-   tidying and one transition serve both. Nothing devices read changes by it, so no release waits for it.*
+   ([0754](0754-transitions-marked-to-go.md)). *Built with part 3 ([1052](1052-a-persons-devices-are-the-persons-to-say.md), step 3): one tidying and one
+   transition serve both.*
 
 ## Weighed and not taken
 

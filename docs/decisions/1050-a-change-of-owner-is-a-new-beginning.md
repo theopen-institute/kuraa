@@ -5,6 +5,10 @@ changes: [0942, 0979, 1020, 1021]
 ---
 # 1050 · A change of owner is a new beginning of the log
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1051](1051-one-kind-of-beginning.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-27: "Do Part 1 as decided, with the discoverability features you
 recommend"), built.** Part 1 of the proposal *Authority one way*, in the form two reviews and a trial left it.
 

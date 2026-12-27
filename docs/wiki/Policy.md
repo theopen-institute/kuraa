@@ -217,7 +217,9 @@ names the signing key it is said with and carries that key's signature
   taker's ([1050](../decisions/1050-a-change-of-owner-is-a-new-beginning.md), changing
   [0942](../decisions/0942-a-handover-is-final.md)). A device that missed the handover follows the beginning. One
   of the giver's that went on by itself, settling changes on the old log, stays there with all it settled: the
-  workspace then continues as two copies, and Health says so on each side, naming the other's owner. A handover by a device's key alone, as made before, counts for nothing since
+  workspace then continues as two copies, and Health says so on each side, naming the other's owner. Written work does
+  not cross between the two: a device brings in work only from its own log, so nothing one copy refuses is taken
+  out of the other. A handover by a device's key alone, as made before, counts for nothing since
   0.37.
 - **What is not placed yet: nothing taken away from what was made beside it, but what whoever is taken out made
   themselves** (1013, 1039). Each entry comes after what

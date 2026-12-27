@@ -1,13 +1,8 @@
-// A workspace that goes on as two copies (1050): handed on while a device of the giver's went on by itself. A trial, on
-// real hosts, of what the rule rests on: that each copy keeps all that was written, and that what is written in one
-// still reaches the other. Skipped, as it does not hold (2026-12-27; KURAA_TWO_COPIES_SAY=1 prints what each has):
-// - each copy is told of the other, and stays as it is: holds;
-// - Bo's file reaches the phone, the laptop's does not (the phone's copy has the laptop signed out);
-// - the phone's file waits on Bo's device for a change of the phone's log, which never counts there (an hour, then
-//   it is judged without it: policyWaiting.ts);
-// - and once it is brought in, the phone's merge, made without the laptop's file, takes that file from Bo's copy too
-//   (seen with the wait cut short): where the copies differ on who may write, what one refuses is undone in the other.
-// What crosses between two copies is the owner's to decide (1050, Not decided).
+// A workspace that goes on as two copies (1050): handed on while a device of the giver's went on by itself. On real
+// hosts: each copy is told of the other and stays as it is, and written work does not cross between them: each copy
+// judges work by its own record of who is in, and a merge one makes without what it refuses would take that out of
+// the other's folder. (Tried without the rule: the phone's merge, made without the file of the laptop it signed out,
+// took that file out of Bo's folder.) KURAA_TWO_COPIES_SAY=1 prints what each has.
 import { describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,7 +11,7 @@ import crypto from 'hypercore-crypto';
 import { createPerson } from '../src/peers/person.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
 import { type RunningHost } from './kuraa-host.js';
-import { SLOW, api, dirs, git, hosts, inviteFrom, joinWorkspace, repo, signingKeyFor, start, testnet, until } from './peers-setup.js';
+import { SLOW, api, dirs, hosts, inviteFrom, joinWorkspace, repo, signingKeyFor, start, testnet, until } from './peers-setup.js';
 
 const SAY = !!process.env.KURAA_TWO_COPIES_SAY;
 const post = (h: RunningHost, path: string, content: string) => api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
@@ -28,7 +23,7 @@ const pinOf = (h: RunningHost) => h.host.peers!.node.identity.pin();
 const ownerOf = async (h: RunningHost) => (await h.host.peers!.people()).owner ?? null;
 
 describe('a workspace that goes on as two copies (1050)', () => {
-  it.skip('keeps all that was written in each, and what is written in one reaches the other', async () => {
+  it('keeps each copy whole: what is written in one is not brought into the other, and nothing is taken out of either', async () => {
     const home = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(home);
     const ada = await createPerson('Ada', join(home, 'ada', 'person.json'));
@@ -85,27 +80,31 @@ describe('a workspace that goes on as two copies (1050)', () => {
       phone: { pin: (await pinOf(phone)) === first ? 'first' : (await pinOf(phone)) === begun ? 'begun' : 'other', owner: (await ownerOf(phone)) === ada.id ? 'Ada' : 'Bo', copies: await told(phone), has: ['laptop.md', 'bo.md', 'phone.md'].filter((f) => existsSync(join(dirP, f))) },
       bos: { pin: (await pinOf(bos)) === first ? 'first' : (await pinOf(bos)) === begun ? 'begun' : 'other', owner: (await ownerOf(bos)) === ada.id ? 'Ada' : 'Bo', copies: await told(bos), has: ['laptop.md', 'bo.md', 'phone.md'].filter((f) => existsSync(join(dirB, f))) },
     });
+    const waits = async (h: RunningHost) => (await h.host.peers!.status()).policyWaits?.length ?? 0;
     try {
       await until(async () => (await told(phone)).length > 0 && (await told(bos)).length > 0, 30_000, 'each copy told of the other');
-      await until(() => existsSync(join(dirB, 'phone.md')) && existsSync(join(dirP, 'bo.md')) && existsSync(join(dirP, 'laptop.md')), 30_000, 'what was written in each copy in the other');
+      // Each holds the other's work back, as the other copy's.
+      await until(async () => (await waits(bos)) > 0, 30_000, 'the phone’s work held back on Bo’s');
+      // And time enough for either to have brought the other's in, as they did within seconds before.
+      await new Promise((r) => setTimeout(r, 6000 * SLOW));
     } finally {
-      if (SAY) console.log('TWO COPIES', JSON.stringify(await said()), '\nBO LOG\n' + git(dirB, 'log', '--format=%h %an | %s', '--name-status', '-8'), '\nPHONE LOG\n' + git(dirP, 'log', '--format=%h %an | %s', '--name-status', '-8'));
+      if (SAY) console.log('TWO COPIES', JSON.stringify(await said()));
     }
+    const has = (dir: string) => ['laptop.md', 'bo.md', 'phone.md', 'later.md'].filter((f) => existsSync(join(dir, f)));
+    expect(has(dirP)).toEqual(['phone.md']);
+    expect(has(dirB)).toEqual(['laptop.md', 'bo.md']);
     // Two copies still, each its own: nothing of either undone.
     expect(await pinOf(phone)).toBe(first);
     expect(await ownerOf(phone)).toBe(ada.id);
     expect(await pinOf(bos)).toBe(begun);
     expect(await ownerOf(bos)).toBe(bo.id);
-    expect(await told(phone)).toEqual([{ genesis: begun, owner: bo.id, handed: true }]);
+    expect(await told(phone)).toEqual([{ owner: bo.id, handed: true }]);
     expect((await told(bos)).map((c) => c.owner)).toEqual([ada.id]);
 
-    // The laptop, signed out in the phone's copy and in Bo's still Ada's: what it writes now reaches Bo's.
+    // Ada's sign-out of the laptop is her identity's word, and holds in both copies: Bo's device turns it away too.
     laptop = await start(dirA, { person: ada });
-    expect((await post(laptop, 'later.md', '# From the laptop, later\n')).status).toBe(201);
-    await until(() => existsSync(join(dirB, 'later.md')), 30_000, 'the laptop’s later file on Bo’s');
-    if (SAY) {
-      await new Promise((r) => setTimeout(r, 8000 * SLOW));
-      console.log('TWO COPIES later.md on the phone:', existsSync(join(dirP, 'later.md')), JSON.stringify(await said()));
-    }
+    await until(async () => (await laptop.host.peers!.status()).removed, 30_000, 'the laptop told it was signed out');
+    expect(has(dirP)).toEqual(['phone.md']);
+    expect(has(dirB)).toEqual(['laptop.md', 'bo.md']);
   });
 });

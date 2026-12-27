@@ -50,7 +50,18 @@ stay as they are ([1013](1013-one-log-read-from-the-top.md), [1021](1021-the-wri
    continues as two copies: this one, and one owned by …* (`settling().copies`; `workspaceHealth.ts`). *Built.*
 8. **A handover by a link** carries its word too (with the link). Whose it became is the old log's to judge, so its
    beginning is made only by the writer that placed it (4 does not hold for it). *Built.*
-9. **Protocol 36**, and the least spoken: a device from before reads a beginning with a word as signed wrongly, and
+9. **Written work does not cross between two copies** (the owner, 2026-12-27: a split is very unlikely, and
+   reconciling one by hand is better than machinery). A device brings in work only from its own log: work that
+   names a beginning of the other copy, or a change made under one, waits and is never given up on
+   (`bringing.ts`, `gateContext`, `waitFor`; `identity.ts`, `beginningsBeside`). Each copy judges work by its own
+   record of who is in, and merges are the same on every device, so a merge one copy makes without what it refuses
+   takes that out of the other's folder: tried on real hosts without the rule, the phone's merge, made without the
+   file of a laptop it had signed out, took that file from the new owner's folder (its history kept it). With the
+   rule each copy keeps its own files and nothing leaves either (`peers-two-copies.test.ts`). What a person's
+   identity says of their own devices (a device signed out) holds in both copies, as it is no log's: the file in that
+   trial went by the sign-out's cut-off, as it would in one log. What differs between two copies is roles, removals
+   and permissions, which would do the same by the same merge; that case is reasoned, not tried. *Built.*
+10. **Protocol 36**, and the least spoken: a device from before reads a beginning with a word as signed wrongly, and
    would appoint a writer after a handover. *Built.*
 
 ## What was tried
@@ -71,15 +82,6 @@ said, and nothing lost; the interface below is what joins them again.
 
 ## Not decided
 
-- **What crosses between two copies.** Tried on real hosts (`peers-two-copies.test.ts`, skipped): each copy is told
-  of the other and stays as it is. Written work crosses unevenly: a file from a device both copies read as in arrives;
-  one from a device the receiving copy has signed out does not; work made after a change to who is in waits an hour
-  on the other copy for that change, which never counts there, and is then judged without it. And where the copies
-  differ on who may write, the merge one copy makes without a file it refuses takes that file out of the other copy's
-  folder too (its history keeps it). So "each copy holds all that was written" does not hold while the two merge
-  each other's work. Proposed: a device brings in written work only from devices on its own log, each copy whole in
-  itself, the other's work taken in by choice once the interface below exists. The same holds today for any two logs
-  of one workspace, by the hour's wait. The owner's to decide, before this goes out in a release.
 - **What a copy's notice may show.** It names the other copy's owner from the beginning held, whose record lists that
   copy's members. Whether a device relays such beginnings to others, and what of them it shows, is the fork
   interface's.
@@ -87,7 +89,9 @@ said, and nothing lost; the interface below is what joins them again.
 ## Later
 
 - **The interface for handovers, restarts and forks**: asking the people in a workspace before it is handed on or
-  begun again, and letting someone on one copy see the other and join it. The owner's direction; not built here.
+  begun again, and letting someone on one copy see the other and join it. And bringing the other copy's work in by
+  choice: until then two copies are reconciled by hand. Typing together across two copies is not tried. The owner's
+  direction; not built here.
 - **The meeting secret after a removal** made on one copy: the copies may stop finding each other, and so stop
   hearing of each other.
 - **Faults of every beginning, not of this one**: a join not yet placed is dropped by a beginning; a change to what is

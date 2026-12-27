@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-354 not decided and 541 left for later, in 412 records.
+353 not decided and 541 left for later, in 412 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 153
+- [Identity, keys and permissions](#identity-keys-and-permissions): 152
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2414,7 +2414,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1050-a-change-of-owner-is-a-new-beginning.md#not-decided)):
 
-- What crosses between two copies: Tried on real hosts (`peers-two-copies.test.ts`, skipped): each copy is told of the other and stays as it is.
 - What a copy's notice may show: It names the other copy's owner from the beginning held, whose record lists that copy's members.
 
 *Later* ([Later](1050-a-change-of-owner-is-a-new-beginning.md#later)):

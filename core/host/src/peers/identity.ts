@@ -1467,6 +1467,25 @@ export class Identity {
     return out;
   }
 
+  /**
+   * The beginnings this device holds that are not of its own line (linesBeside), each by its ID: the workspace's other
+   * copy's. Written work that names one, or anything under one, is that copy's and is not brought in here (1050:
+   * bringing.ts, gateContext), as the two may differ on who may write, and what one refuses would be undone in the other.
+   */
+  async beginningsBeside(): Promise<Set<string>> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) return new Set();
+    const gen = new Map((await this.records()).filter((r) => r.kind === 'policy' && r.workspace === ws.id && r.op?.t === 'genesis').map((r) => [r.subject, policyEntry(r).op]));
+    const line = new Set<string>();
+    for (let g: string | undefined = pin; g && !line.has(g);) {
+      line.add(g);
+      const op = gen.get(g);
+      g = op?.t === 'genesis' ? op.state.after : undefined;
+    }
+    return new Set([...gen.keys()].filter((id) => !line.has(id)));
+  }
+
   /** The signing key the pinned genesis was made with: its device goes on as the writer under it (checkpointing.ts). */
   async begunBy(): Promise<string | null> {
     const pin = await this.pin();

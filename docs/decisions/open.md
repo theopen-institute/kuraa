@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-352 not decided and 533 left for later, in 410 records.
+352 not decided and 535 left for later, in 411 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 145
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 61
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 63
 - [How Kuraa is made](#how-kuraa-is-made): 36
 
 ## Writing in the editor
@@ -3030,6 +3030,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1037-the-sidebar-beneath-the-page-on-a-phone.md#later)):
 
 - Tried on an iPhone, the older one too.
+
+### [1049](1049-the-signer-is-the-shells.md) The signer is the shell's: what is compiled into the app from outside its folder is in its fingerprint
+
+*Later* ([Later](1049-the-signer-is-the-shells.md#later)):
+
+- The apps already so: the next release differs in its shell, so they take it whole, and their signer with it.
+- Whether code should say which signer it needs and the shell refuse code it cannot answer, apart from the fingerprint.
 
 ## How Kuraa is made
 

@@ -234,7 +234,7 @@ built does not update itself.
 all in the host and web client is taken as those alone, about 2 MB instead of the whole app (40 MB on a
 Mac). Each release publishes, for each platform, its code (`update-<version>-<platform>.code.tar.br`), a
 manifest of it (`.code.json`) signed with the same key (the signature in `latest.json`), and the fingerprint of the
-shell it runs on: the Rust program,
+shell it runs on: the Rust program with the signer built into it (so a release that changes what a key signs is a whole-app update: [1049](../decisions/1049-the-signer-is-the-shells.md)),
 its pages, Node, git and the native addons (`scripts/shell-fingerprint.mjs`, built into the app). A copy
 whose shell has that fingerprint downloads the code into `<data>/code/<version>` and runs it from the next
 start, checking it again each time (its manifest's signature, and its files' sizes and times against those it kept as

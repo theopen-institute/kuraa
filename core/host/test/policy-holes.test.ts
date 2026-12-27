@@ -1178,7 +1178,7 @@ describe('what the last review of 23 December found (1013)', () => {
     expect(w.policy().counted.has(after.id)).toBe(true);
   });
 
-  it('a vouch of before 0702, naming no box key, states no device: what its key made names no one, and a statement after changes nothing placed', () => {
+  it('a vouch of before 0702, naming no box key, states no device: what its key made counts for no one', () => {
     const w = workspace();
     const old = device();
     const m = vouchMessage(hex(old.signing), w.ada.id, 'X', false);
@@ -1187,12 +1187,6 @@ describe('what the last review of 23 December found (1013)', () => {
     w.records.push(...who(bo, device()));
     const let_ = w.op(member(bo), old);
     while (w.settle(w.laptop));
-    const chain = w.read().chain.map((c) => c.id);
-    expect(w.policy().role(bo.id)).toBeNull();
-    // The device comes back and states its key, under the same identity key.
-    w.records.push(statement(old, w.ada));
-    expect(w.read().chain.map((c) => c.id)).toEqual(chain);
-    expect(w.read().disagrees).toEqual([]);
     expect(w.read().tail).toEqual([]);
     expect(w.policy().role(bo.id)).toBeNull();
     expect(w.policy().counted.has(let_.id)).toBe(false);

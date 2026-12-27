@@ -400,16 +400,19 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
     pin,
     personOf: (key, e) => {
       const r = byId.get(e.id);
-      // Its maker: the person it names (0918), and no one where it names none. Placed, where their identity ever
-      // stated its key; not placed (or asked of the policy as it stands: Policy.refuses), where the key is theirs
-      // still, or was.
+      // Its maker: the person it names (0918). Placed, where their identity ever stated its key; not placed (or asked
+      // of the policy as it stands: Policy.refuses), where the key is theirs still, or was.
+      const by = stated.get(key);
       if (r?.signer === key) {
-        if (r.person === undefined) return null;
-        return (placed(e) ? stated.get(key)?.has(r.person) : personOfKey(view(key, r.person), key) === r.person) ? r.person : null;
+        // TRANSITION(1052, until 0.41): one made before 0918 names no one, and is read as naming the one identity
+        // that ever stated its key, so that a workspace not opened since keeps who its log let in until that log is
+        // begun again. From then: no one's.
+        const named = r.person ?? (by?.size === 1 ? [...by][0]! : undefined);
+        if (named === undefined) return null;
+        return (placed(e) ? by?.has(named) : personOfKey(view(key, named), key) === named) ? named : null;
       }
       // Another key it names (who granted a link), or one asked of the policy as it stands: by the one identity that
       // ever stated it.
-      const by = stated.get(key);
       return by?.size === 1 ? [...by][0]! : personOfKey(w, key);
     },
     ended: (key, e) => !!passed?.get(e.id)?.includes(key) || (!placed(e) && !!noted?.includes(key)),

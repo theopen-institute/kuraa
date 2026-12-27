@@ -131,7 +131,7 @@ export class PolicyMaking {
   /**
    * The statement an operation signed with `key` names as its maker's (0918): the person whose the key is, as the
    * records say, and the highest-numbered statement of theirs for it as a device (0713); undefined where the key is no
-   * one's here yet, or stated with no number (from before 0713): the operation then names none.
+   * one's here yet: the operation then names none, and counts as no one's (1052).
    */
   async statementFor(key: string): Promise<MakerStatement | undefined> {
     const list = await this.ctx.records();
@@ -139,8 +139,9 @@ export class PolicyMaking {
     if (!person) return undefined;
     // Of those by a key ever the person's identity's, as judging reads them (who.ts, statementsOn): one by any other key
     // (0939, a second claim) is a statement judging never reads, so an operation naming it would count for nothing.
-    const n = statementsOn(list, this.ctx.identities(list)).numbers.get(`${person}\0${key}`) ?? 0;
-    return n > 0 ? { person, n } : undefined;
+    // The number is read by no one since 1052 (an operation is its maker's by the person it names): 1 where their
+    // statement has none (from before 0713), so that what such a device makes says whose it is too.
+    return { person, n: statementsOn(list, this.ctx.identities(list)).numbers.get(`${person}\0${key}`) ?? 1 };
   }
 
   /**

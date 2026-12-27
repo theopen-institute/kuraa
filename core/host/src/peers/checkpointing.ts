@@ -76,6 +76,8 @@ export interface Settling {
    * follow a beginning it holds, and joins again by a link.
    */
   begun?: { at: number; mine: number };
+  /** People this device knew out of the workspace, in again since the log began again (1047: Identity.begunSaid). */
+  back?: string[];
   missed?: true;
   /** The owner's device began the log again from a state this device works out otherwise, and this device does not follow (1020). */
   differs?: true;

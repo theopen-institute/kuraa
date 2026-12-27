@@ -345,6 +345,9 @@ export const settingsStrings = {
     tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. The owner can take out whoever sent them, then tidy the record of changes in People.',
     /** 1020: changes made on this device were not kept as the record was tidied; this device cannot follow. */
     notKept: message('{n, plural, one {# change} other {# changes}} you made to who is in this workspace on this device may not have been kept. Check People, and make {n, plural, one {it} other {them}} again if {n, plural, one {it is} other {they are}} missing.', 'n'),
+    /** 1047: people this device knew taken out, in again as the record was restated from a device that had not heard. */
+    backIn: message('{names} {n, plural, one {was} other {were}} taken out of this workspace, and {n, plural, one {is} other {are}} in it again: its record of who is in it was restated from a device that had not heard. Take them out again in People if they should not be in.', 'names', 'n'),
+    someone: 'Someone',
     beginningDiffers: 'The owner’s device has restated who is in this workspace, and it does not match what this device has on record. This device has not accepted it. Update Kuraa on both; if it stays, check with the owner.',
     missed: 'This device was away while this workspace changed and can no longer follow who is in it. Ask someone in it for a new invitation link.',
     proposed: 'Something in People is waiting for your decision.',

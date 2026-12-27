@@ -80,6 +80,8 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     if (s?.differs) out.push({ level: 'failing', text: S.health.beginningDiffers, where: 'people' });
     if (s?.missed) out.push({ level: 'failing', text: S.health.missed, where: 'people' });
     if (s?.begun?.mine) out.push({ level: 'delayed', text: S.health.notKept(s.begun.mine), where: 'people' });
+    // People this device knew out, in again since the record began again (1047): by name, for whoever may take them out.
+    if (s?.back?.length) out.push({ level: 'failing', text: S.health.backIn(s.back.map((id) => p.people?.people.find((x) => x.id === id)?.name ?? S.health.someone).join(', '), s.back.length), where: 'people' });
     const proposed = p.people?.proposed;
     if (proposed && proposed.spaces + proposed.places > 0) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });
     // Kept by your own devices alone (0862): no one else in it, no server, no personal backup. A recovery finds copies of

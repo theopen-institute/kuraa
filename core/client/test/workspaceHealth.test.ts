@@ -66,6 +66,11 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 3, unmovedSince: null, waitingFor: null, dispute: true } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.dispute, where: 'people' }]);
   });
 
+  it('says who is in again that this device knew taken out, as the record began again (1047)', () => {
+    const lines = healthLines(facts({ peers: peers({ settling: { settled: 3, of: 3, unmovedSince: null, waitingFor: null, back: ['c'.repeat(64)] } }) }), NOW);
+    expect(lines).toEqual([{ level: 'failing', text: S.health.backIn(S.health.someone, 1), where: 'people' }]);
+  });
+
   it('says what the sync light says, the failing first', () => {
     const lines = healthLines(facts({
       peers: peers({ devices: [device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })], settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: null } }),

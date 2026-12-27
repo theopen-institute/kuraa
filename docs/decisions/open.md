@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-354 not decided and 546 left for later, in 413 records.
+354 not decided and 548 left for later, in 414 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 158
+- [Identity, keys and permissions](#identity-keys-and-permissions): 160
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2438,6 +2438,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A key left behind and signed for again: out for good in the reading of who is in too, as rule 1 says.
 - The number a change names its maker's statement by (`n`, 0713): written still and read by no one; to leave the form with the next change of it.
 - With the transitions (0.41): the `owner` operation's reading, its rank in the log, a checkpoint's handovers made final, and the beginning made from one placed.
+
+### [1053](1053-the-primary-device-passed-on-by-itself.md) The primary device passed on by itself
+
+*Later* ([Later](1053-the-primary-device-passed-on-by-itself.md#later)):
+
+- Asked from the device taking over, with the primary device answering while both are connected, so the owner need not go to the primary device.
+- The term ended with no one named (5, with several devices) made to name one too, once removing a workspace can ask which.
 
 ## Hosts, hubs and servers
 

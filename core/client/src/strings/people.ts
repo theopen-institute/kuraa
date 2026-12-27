@@ -146,10 +146,12 @@ export const peopleStrings = {
     unsettledGone: 'This workspace’s primary device was one of your devices before it signed in again, so it settles nothing now. Choose Make this the primary device: that earlier sign-in is signed out.',
     /** The owner's device, where none of theirs is the primary one: the owner says which is. */
     unsettledChoose: 'This workspace needs a primary device. Choose Make this the primary device here, or on another of your devices.',
-    /** 1013: on the primary device, where the owner has another: moved off it; and taken up again on one that stopped. */
+    /** 1013: on the primary device, where the owner has another: passed on to it; and taken up on one where none is. */
     orderElsewhere: 'Change the primary device…',
-    orderElsewhereAsk: 'This is the workspace’s primary device. Once it stops, changes to who is in the workspace wait until you choose Make this the primary device on another of your devices.',
-    orderElsewhereButton: 'Stop on this device',
+    /** Passed on to another of the owner's devices, chosen there by its name: it settles the changes from then on. */
+    orderToAsk: (name: string) => `Make ${name} this workspace’s primary device?`,
+    orderToButton: 'Change',
+    orderToChoose: 'New primary device',
     orderHere: 'Make this the primary device',
     /** 1020: the owner tidies the record of changes by hand, on the primary device. */
     tidy: 'Tidy the record of changes…',

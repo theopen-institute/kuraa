@@ -7,7 +7,7 @@
 // And what its owner does to the record of who is in it, on the primary device (the owner, 25
 // December: here, not among People's buttons): another device of theirs made the primary one (1013), and the record
 // tidied (1020), each asked first.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { HostApi } from './api.js';
 import { askConfirm } from './ask.js';
 import { useAction } from './actions.js';
@@ -21,9 +21,23 @@ const props = defineProps<{ api: HostApi; facts: HealthFacts | null }>();
 const emit = defineEmits<{ changed: [] }>();
 const { busy, error, act } = useAction(async () => emit('changed'));
 
-/** This device the primary one no longer (1013): asked first, as changes wait until another of yours is made so. */
+const named = (o: { key: string; name: string }) => o.name || o.key.slice(0, 8);
+/** With several to choose from: the one chosen, while choosing. */
+const choosing = ref<string | null>(null);
+/** Another of your devices made the primary one (1013): passed on by this one, asked first. With several, chosen first. */
 async function orderElsewhere() {
-  if (await askConfirm(S.devices.orderElsewhereAsk, S.devices.orderElsewhereButton)) await act(() => props.api.orderHere(false));
+  const [only, more] = others.value;
+  if (!only) return;
+  if (more) {
+    choosing.value = only.key;
+    return;
+  }
+  await orderTo(only);
+}
+async function orderTo(to: { key: string; name: string } | undefined) {
+  if (!to || !(await askConfirm(S.devices.orderToAsk(named(to)), S.devices.orderToButton))) return;
+  choosing.value = null;
+  await act(() => props.api.orderHere(false, to.key));
 }
 /** The record of changes tidied by hand (1020): asked first, as invitation links not used yet stop working. */
 async function beginAgain() {
@@ -33,6 +47,8 @@ async function beginAgain() {
 const at = (ms: number) => time(new Date(ms).toISOString());
 const counted = computed(() => props.facts?.counted ?? null);
 const peers = computed(() => (props.facts?.peers?.enabled ? props.facts.peers : null));
+/** The owner's other devices the primary one can be: each by its signing key, as it names itself. */
+const others = computed<{ key: string; name: string }[]>(() => peers.value?.settling?.moveTo ?? []);
 
 const files = computed(() => {
   const f = counted.value?.files;
@@ -174,7 +190,14 @@ const split = (path: string) => {
       </dl>
       <ErrorBanner v-if="error" :error="error" inline />
       <div v-if="peers?.settling?.writer === 'here'" class="menu-actions">
-        <button v-if="peers.settling.canMove" type="button" :disabled="busy" data-testid="order-elsewhere" @click="orderElsewhere">{{ S.devices.orderElsewhere }}</button>
+        <template v-if="peers.settling.canMove && choosing !== null">
+          <select v-model="choosing" :aria-label="S.devices.orderToChoose" :disabled="busy" data-testid="order-to">
+            <option v-for="o in others" :key="o.key" :value="o.key">{{ named(o) }}</option>
+          </select>
+          <button type="button" :disabled="busy" data-testid="order-to-ok" @click="orderTo(others.find((o) => o.key === choosing))">{{ S.devices.orderToButton }}</button>
+          <button type="button" :disabled="busy" @click="choosing = null">{{ S.common.cancel }}</button>
+        </template>
+        <button v-else-if="peers.settling.canMove" type="button" :disabled="busy" data-testid="order-elsewhere" @click="orderElsewhere">{{ S.devices.orderElsewhere }}</button>
         <button type="button" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.tidy }}</button>
       </div>
       <!-- The longer lists, under one Details (0900): each a name on the left, its count on the right. -->

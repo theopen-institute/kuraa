@@ -1584,9 +1584,10 @@ export class Hub implements HubServed, HubParts {
         const s = await node.checkpointing.settling().catch(() => null);
         if (s?.canMove || s?.stoodDown) throw new HttpError(409, NOT_WHILE_ALONE);
       }
-      // Where this device is the writer of the policy's order (1013), it says its term is over: another device of its
-      // owner's goes on, which would else wait for one that no longer has the workspace.
-      await node?.checkpointing.endTerm().catch((err: Error) => this.log(`removing ${id}: the writer's term not ended: ${err.message}`));
+      // Where this device is the writer of the policy's order (1013), it passes the writing on to its owner's one
+      // other device, or with several says its term is over, and the owner chooses one: they would else wait for a
+      // device that no longer has the workspace.
+      await node?.checkpointing.moveOff().catch((err: Error) => this.log(`removing ${id}: the writer's term not ended: ${err.message}`));
       await this.table.closeHost(id);
       if (was) void this.yours?.removed(was.workspace, was.key);
       // Everything known of it forgotten, and the list saved.

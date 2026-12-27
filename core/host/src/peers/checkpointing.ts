@@ -54,8 +54,10 @@ export interface Settling {
   /** Where it is another device: its name, as that device says it (How it is kept says which device confirms the changes). */
   writerName?: string;
   ownersOther: boolean;
-  /** The writer is this device, and its owner has another device here that could be: the writing can be moved (endTerm). */
+  /** The writer is this device, and its owner has another device here that could be: the writing can be moved (passTo). */
   canMove?: boolean;
+  /** Where it can be moved: the owner's other devices here that could be the writer, each by its signing key, as it names itself. */
+  moveTo?: { key: string; name: string }[];
   /** This device ended its own term, and none has gone on since (hub.ts: not removed while no device can hear so). */
   stoodDown?: boolean;
   /**
@@ -119,14 +121,15 @@ export class Checkpointing {
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     const here = !!key && read.writer === key && !read.open;
     const ownersOther = !here && !!key && (await this.ownersDevice(read, key));
-    const canMove = here && (await this.another(read, key!));
+    const moveTo = here ? await this.others(read, key!) : [];
+    const canMove = moveTo.length > 0;
     const elsewhere = !here && !!read.writer && !read.open;
     const writerName = elsewhere ? (await this.ctx.identity.namesSigningWith(read.writer!))[0] : undefined;
     const canTake = ownersOther && (!!read.writer || !read.waitingFor) && (await this.vacant(read));
     // The writer's key is the owner's still, and no device signs with it (1044): each that did says another key since,
     // signed in again without the one before signed out. Said only to the owner's own device, which may sign it out.
     const writerGone = ownersOther && elsewhere && !canTake && !(await this.ctx.identity.devicesSigningWith(read.writer!)).length ? read.writer! : null;
-    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(canTake ? { canTake: true } : {}), ...(writerGone ? { writerGone } : {}), ...(await this.ctx.identity.begunSaid()), ...(here ? await this.besideBegun() : {}), ...(await this.copies()) };
+    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove, moveTo } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(canTake ? { canTake: true } : {}), ...(writerGone ? { writerGone } : {}), ...(await this.ctx.identity.begunSaid()), ...(here ? await this.besideBegun() : {}), ...(await this.copies()) };
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */
@@ -175,6 +178,41 @@ export class Checkpointing {
     });
     this.writing = next.catch(() => null);
     return next;
+  }
+
+  /**
+   * The writer passes the writing on to another device of its owner's, `to` (its signing key): everything that waits
+   * placed, then a checkpoint that names it the next writer (checkpoints.ts). That device goes on from exactly there
+   * once it holds the checkpoint; no term is open between, and no other device can take it up meanwhile. Whether it
+   * was said: not where this device is not the writer, something it must place first is not here, or `to` is not a
+   * device of the owner's in the workspace.
+   */
+  passTo(to: string): Promise<boolean> {
+    const next = this.writing.then(async () => {
+      if (this.closed || !this.ctx.mayWrite()) return false;
+      await this.writeNext(false);
+      const read = await this.ctx.identity.settled();
+      const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
+      const last = read.chain[read.chain.length - 1];
+      if (!key || !last || read.writer !== key || read.open || read.waitingFor || read.settles) return false;
+      if (!(await this.others(read, key)).some((o) => o.key === to)) return false;
+      await this.write({ previous: last.id, placed: [], state: read.stateAfter([]), passes: to });
+      return (await this.ctx.identity.settled()).writer === to;
+    });
+    this.writing = next.catch(() => null);
+    return next;
+  }
+
+  /**
+   * The writing moved off this device, the writer: passed on to the device its owner chose (`to`), or to the one
+   * other device of theirs here; with several and none chosen (the workspace taken off this device), its term ended,
+   * and the owner chooses one of them there (takeTerm). Whether it was said.
+   */
+  async moveOff(to?: string): Promise<boolean> {
+    if (to) return this.passTo(to);
+    const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
+    const others = key ? await this.others(await this.ctx.identity.settled(), key) : [];
+    return others.length === 1 ? this.passTo(others[0]!.key) : this.endTerm();
   }
 
   /**
@@ -346,10 +384,10 @@ export class Checkpointing {
 
   /** A checkpoint said by this device: named and signed by the key it signs with (0940), and by the device as any record. */
   private async sign(said: CheckpointSaid): Promise<string> {
-    const id = checkpointId(said.previous, said.placed, said.state, said.appoints);
+    const id = checkpointId(said.previous, said.placed, said.state, said.appoints, said.passes);
     const key = await this.ctx.signing();
     const ws = await this.ctx.identity.workspace();
-    await this.ctx.identity.decide('checkpoint', id, { placed: said.placed, state: said.state, ...(said.previous ? { previous: said.previous } : {}), ...(said.appoints ? { n: said.appoints.n } : {}), signer: key.publicKey.toString('hex'), proof: sign(checkpointMessage(ws!.id, id), key, 'device') });
+    await this.ctx.identity.decide('checkpoint', id, { placed: said.placed, state: said.state, ...(said.previous ? { previous: said.previous } : {}), ...(said.appoints ? { n: said.appoints.n } : {}), ...(said.passes ? { writer: said.passes } : {}), signer: key.publicKey.toString('hex'), proof: sign(checkpointMessage(ws!.id, id), key, 'device') });
     return id;
   }
 
@@ -357,7 +395,8 @@ export class Checkpointing {
     const id = await this.sign(said);
     this.written = id;
     this.notCountedSaid = false;
-    if (!said.placed.length && !said.appoints) this.ctx.log('peers: this device has ended its term as the writer of the policy’s order: another of its owner’s goes on');
+    if (said.passes) this.ctx.log(`peers: this device has passed the writing of the policy’s order on to ${said.passes.slice(0, 8)}`);
+    else if (!said.placed.length && !said.appoints) this.ctx.log('peers: this device has ended its term as the writer of the policy’s order: another of its owner’s goes on');
     else this.ctx.log(`peers: the policy's order settled here: ${said.placed.length} placed${said.previous ? '' : ' in its first checkpoint'}${said.appoints ? `, this device its writer now (the ${said.appoints.n}${said.appoints.n === 1 ? 'st' : said.appoints.n === 2 ? 'nd' : said.appoints.n === 3 ? 'rd' : 'th'})` : ''}`);
     await this.ctx.told();
   }
@@ -376,16 +415,22 @@ export class Checkpointing {
 
   /** Whether the owner has another device in the workspace than this one, by its signing key: one that could be the writer. */
   private async another(read: SettledRecords, key: string): Promise<boolean> {
+    return (await this.others(read, key)).length > 0;
+  }
+
+  /** The owner's other devices in the workspace than this one, each by its signing key and as it names itself: those that could be the writer. */
+  private async others(read: SettledRecords, key: string): Promise<{ key: string; name: string }[]> {
     const id = this.ctx.identity;
     const owner = read.chain.length ? read.owner : (await id.policy()).owner;
-    if (!owner) return false;
+    if (!owner) return [];
     // By a key that is the owner's now, as `vacant` asks of the writer's: one revoked, left behind or dropped, placed or not yet, is no device to choose.
     const [{ keys }, { in: inside, out }, cut] = [await id.keysOf(owner), await id.devices(), (await id.policy()).out.keys];
+    const found: { key: string; name: string }[] = [];
     for (const k of keys) {
       if (k.key === key || !k.stated || cut.has(k.key) || !k.devices.some((d) => inside.has(d.key) && !out.has(d.key))) continue;
-      if ((await id.personOf(k.key))?.key === owner) return true;
+      if ((await id.personOf(k.key))?.key === owner) found.push({ key: k.key, name: (await id.namesSigningWith(k.key))[0] ?? '' });
     }
-    return false;
+    return found.sort((a, b) => (a.key < b.key ? -1 : 1));
   }
 
   /**

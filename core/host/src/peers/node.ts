@@ -535,9 +535,9 @@ export class PeerNode {
     return this.membership.checkpointing.settling();
   }
 
-  /** The writing of the checkpoints (1013) moved off this device (`here` false: its term ended), or taken up here again after that; whether done. */
-  orderHere(here: boolean): Promise<boolean> {
-    return here ? this.membership.checkpointing.takeTerm() : this.membership.checkpointing.endTerm();
+  /** The writing of the checkpoints (1013) moved off this device (`here` false: passed on to `to`, another of its owner's), or taken up here where there is no writer to wait for; whether done. */
+  orderHere(here: boolean, to?: string): Promise<boolean> {
+    return here ? this.membership.checkpointing.takeTerm() : this.membership.checkpointing.moveOff(to);
   }
 
   /** The log begun again by hand (1020): the owner's, on the device that confirms the changes. */

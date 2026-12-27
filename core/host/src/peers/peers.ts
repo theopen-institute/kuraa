@@ -803,8 +803,8 @@ export class Peers {
   }
 
   /** Which of the owner's devices confirms the changes to who is in (1013): no longer this one, or this one again (node.ts, orderHere). */
-  orderHere(here: boolean): Promise<boolean> {
-    return this.node.orderHere(here);
+  orderHere(here: boolean, to?: string): Promise<boolean> {
+    return this.node.orderHere(here, to);
   }
 
   /** The log begun again by hand (1020; node.ts). */

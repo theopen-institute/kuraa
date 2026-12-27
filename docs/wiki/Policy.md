@@ -170,8 +170,9 @@ names the signing key it is said with and carries that key's signature
   stands with the checkpoint's own places, and its number is one more than the chain has had (the writer's own key, going on after it ended its term, keeps its number: it is no new writer). So the first
   checkpoint appoints the device that writes it; an owner who recovers their identity appoints the device they
   recovered on; and a handover ends the log, which is begun again under
-  the new owner, whose device writes the first checkpoint there (1050, below). The writer ends its term itself by a
-  checkpoint that places nothing and appoints no one. A checkpoint by anyone else, or one placing a record placed
+  the new owner, whose device writes the first checkpoint there (1050, below). The writer passes the writing on by a
+  checkpoint naming another device of the owner's (1053), and ends its term itself by a
+  checkpoint that places nothing and names no one. A checkpoint by anyone else, or one placing a record placed
   already, counts for nothing. A device takes one only from a device of
   someone who could own the workspace (its genesis's owner, or someone a handover made by one of them names), and
   passes over one said by no key of theirs before judging anything for it
@@ -192,8 +193,11 @@ names the signing key it is said with and carries that key's signature
   is said to the owner's devices at once, and **Make this the primary device** there signs that key out by their
   identity and takes the term ([1044](../decisions/1044-a-primary-device-left-behind-by-a-sign-in.md)).
   **The owner moves the writing** off a device seldom open, on that device (How it is kept, **Change the primary
-  device…**): it ends its term, and the owner chooses **Make this the primary device** on another of theirs, or on
-  the first again. A workspace taken off the writer's computer says the same.
+  device…**, then the device it goes to, of the owner's others in the workspace): its next checkpoint names that
+  device's key, which is the writer from there, with no time between in which nothing settles and nothing to do on
+  the other device, which need not be on ([1053](../decisions/1053-the-primary-device-passed-on-by-itself.md)). A
+  workspace taken off the writer's computer passes the writing the same way where the owner has one other device in
+  it; with several it ends its term, and the owner chooses **Make this the primary device** on one of them.
 - **Which branch is read, of several.** One whose writer's key its owner has signed out since goes after every
   other; then the one with the most writers appointed, then the longest, then the one
   whose first differing checkpoint has the least ID: one rule, of all the branches held at once, the same

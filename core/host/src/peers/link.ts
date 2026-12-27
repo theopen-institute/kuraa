@@ -157,7 +157,8 @@ export const CONTROL = 'kuraa/control/1';
  * word, `handed`: an older device reads such a genesis as signed wrongly and stays under a chain no one writes, and
  * would itself be made the writer after a handover, which a newer one follows no more: MIN_PROTOCOL), and with it,
  * 36 not yet released, 1052 (the log holds operations alone, a signed-out key noted by the primary device, a handover
- * made as its beginning: another state said, and another policy read from the same records).
+ * made as its beginning: another state said, and another policy read from the same records), and 1053 (a checkpoint
+ * of the writer's naming the next: an older device refuses the record, and its chain stops there).
  */
 export const PROTOCOL = 36;
 /**

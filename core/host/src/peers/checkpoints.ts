@@ -18,6 +18,11 @@
 // too; but its own key going on is no new writer, and its number stays as it was. One placing what is placed already
 // counts for nothing.
 //
+// The writer passes the writing on itself (`passes`): a checkpoint of its that names another signing key makes that
+// key the chain's next writer from there, where the key is a device's of the owner's as the policy stands at its end.
+// It may place what the writer holds too. Nothing is appointed after it and no term is open between: one device
+// writes before it and one after, so two of the owner's devices never each take the writing up apart.
+//
 // At a fork (readChain, its end): a branch whose writer's key its owner has signed out since (by their identity's
 // word, anywhere on record) after every other; then the branch with the most writers appointed, then the longest,
 // then the least ID. A recovery, a handover, a term the writer ended are each followed by the next
@@ -52,6 +57,8 @@ export interface Checkpoint {
   signers: string[];
   /** It makes its signing key the chain's n-th writer (its ID says so, and the key). */
   appoints?: number;
+  /** Said by the writer: the signing key it makes the next writer (its ID says so). */
+  passes?: string;
 }
 
 export { checkpointId };
@@ -67,9 +74,11 @@ export function checkpointsOf(records: readonly MemberRecord[], workspace: strin
     if (r.kind !== 'checkpoint' || r.workspace !== workspace || !r.placed || !r.signer) continue;
     const previous = r.previous ?? null;
     // One whose ID is not what it says: no checkpoint (made by hand).
-    if (r.subject !== checkpointId(previous, r.placed, r.state, r.n !== undefined ? { n: r.n, key: r.signer } : undefined)) continue;
+    if (r.subject !== checkpointId(previous, r.placed, r.state, r.n !== undefined ? { n: r.n, key: r.signer } : undefined, r.writer)) continue;
+    // One that both appoints its own key and passes the writing on says neither.
+    if (r.n !== undefined && r.writer !== undefined) continue;
     let c = byId.get(r.subject);
-    if (!c) byId.set(r.subject, (c = { id: r.subject, previous, placed: r.placed, ...(r.state ? { state: r.state } : {}), signers: [], ...(r.n !== undefined ? { appoints: r.n } : {}) }));
+    if (!c) byId.set(r.subject, (c = { id: r.subject, previous, placed: r.placed, ...(r.state ? { state: r.state } : {}), signers: [], ...(r.n !== undefined ? { appoints: r.n } : {}), ...(r.writer !== undefined ? { passes: r.writer } : {}) }));
     if (!c.signers.includes(r.signer)) c.signers.push(r.signer);
   }
   return [...byId.values()];
@@ -269,7 +278,17 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     // Its own key noted by it (1052: the device told it is signed out says so itself): nothing more of its counts.
     if (next.writer && c.placed.includes(`o:${next.writer}`)) next.open = true;
     // The writer's own word: nothing placed, no one appointed.
-    if (!c.placed.length && c.appoints === undefined) next.open = next.ended = true;
+    if (!c.placed.length && c.appoints === undefined && c.passes === undefined) next.open = next.ended = true;
+    // The writing passed on by the writer, its term standing: the key it names is the writer from here, where it is
+    // a device's of the owner's as the policy stands at this checkpoint's end, and dropped by nothing. Else it is no
+    // checkpoint. Whether that key is signed out since is not asked here (each device would answer by what it has
+    // heard): its term is one a device of the owner's may be appointed over, as any signed-out writer's.
+    if (c.passes !== undefined) {
+      const policy = judged(next);
+      if (next.open || !next.writer || c.passes === next.writer || !policy.owner || !judge.is(c.passes, policy.owner) || policy.out.keys.has(c.passes)) continue;
+      next.writer = c.passes;
+      next.n = step.n + 1;
+    }
     top.went = true;
     for (const k of c.placed) onPath.add(k);
     frames.push({ step: next, children: byPrevious.get(c.id) ?? [], i: 0, went: false });
@@ -317,6 +336,8 @@ function compareIds(a: string[], b: string[]): number {
 
 /** What a checkpoint says (what the writer writes next, checkpointing.ts): after which, what it places, the state the log makes up to there, and whom it appoints the writer, if it does. */
 export interface CheckpointSaid {
+  /** The signing key the writer makes the next writer, where it passes the writing on. */
+  passes?: string;
   previous: string | null;
   placed: string[];
   state: string;

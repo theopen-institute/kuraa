@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-350 not decided and 527 left for later, in 407 records.
+350 not decided and 529 left for later, in 408 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 137
+- [Identity, keys and permissions](#identity-keys-and-permissions): 139
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -2380,6 +2380,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1044-a-primary-device-left-behind-by-a-sign-in.md#later)):
 
 - The other keys such sign-ins left (the workspace knows three more of the phone's) stay listed in Settings › You until removed there one by one.
+
+### [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md) Mends to joining and leaving, each from a test that failed first
+
+*Later* ([Later](1045-mends-to-joining-and-leaving-from-failing-tests.md#later)):
+
+- The fault shown and not mended (6): with whatever is decided of how a restriction says its line.
+- The ten-minute list (7) taken away, once a join carries its own letting-in.
 
 ## Hosts, hubs and servers
 

@@ -20,11 +20,14 @@ export class HttpError extends Error {
 export class LinkRefused extends HttpError {
   readonly lasting: boolean;
   readonly removed: boolean;
-  constructor(message: string, o: { lasting?: boolean; removed?: boolean } = {}) {
+  /** Where `removed`: said by the device that made the link, not by another that answered. */
+  readonly byMaker: boolean;
+  constructor(message: string, o: { lasting?: boolean; removed?: boolean; byMaker?: boolean } = {}) {
     super(400, message);
     this.name = 'LinkRefused';
     this.lasting = o.lasting === true;
     this.removed = o.removed === true;
+    this.byMaker = o.byMaker === true;
   }
 }
 

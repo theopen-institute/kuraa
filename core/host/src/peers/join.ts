@@ -265,7 +265,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        reject(new LinkRefused(`Could not join: ${why}`, { lasting, removed: why.includes(REMOVED) }));
+        reject(new LinkRefused(`Could not join: ${why}`, { lasting, removed: why.includes(REMOVED), byMaker: link.key === l.issuer.key }));
       }, 8000);
     };
     // Out even with its join (0099): said at once, as why.

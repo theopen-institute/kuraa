@@ -6,7 +6,6 @@
 import { CHANGERS } from './changers.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
-import { logKey } from './log.js';
 import type { MemberRecord } from './records.js';
 
 /** A clash as the app shows it. */
@@ -28,7 +27,7 @@ export interface ClashInfo {
 
 /**
  * What was refused in the whole log (Identity.refusals; 1013): the changes refused where they fell, and those passed
- * over, with the order they were judged in, which counted, each entry's place in the log by its key (log.ts, logKey:
+ * over, with the order they were judged in, which counted, each entry’s place in the log by its key (log.ts, logKey:
  * what the chain of checkpoints places, from 1; none for what is not placed yet), and the log itself.
  */
 export interface Refusals extends Pick<Policy, 'clashes' | 'judged' | 'passedOver' | 'counted'> {
@@ -122,11 +121,11 @@ async function whereOf(r: Refusals, id: string, lost: PolicyEntry, refused: Refu
   const fell = place === undefined ? 'Not settled in the workspace’s log yet.' : `Entry ${place} in the workspace’s log.`;
   const entry = (n: number | undefined) => (n === undefined ? 'an entry not settled yet' : `entry ${n}`);
   if (signedOut) {
-    // The key's revocation before it in the log, as its person said it.
+    // The key's sign-out, as its person said it, and where the primary device noted it (1052).
     const i = r.order.findIndex((x) => x.kind === 'policy' && x.subject === id);
     const revoked = r.order.slice(0, i < 0 ? 0 : i).findLast((x) => x.kind === 'revoke-key' && x.subject === lost.signer);
     if (!revoked) return { ...(place === undefined ? {} : { place }), where: fell };
-    const at = r.places.get(logKey(revoked));
+    const at = r.places.get(`o:${lost.signer}`);
     return { ...(place === undefined ? {} : { place }), cause: { id: revoked.subject, ...(at === undefined ? {} : { place: at }) }, where: `${fell} Before it, ${entry(at)}: ${name(lostBy)} signed that device out${revoked.at ? ` on ${day(revoked.at)}` : ''}.` };
   }
   const judged = new Map(r.judged.map((x, i) => [x, i]));

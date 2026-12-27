@@ -61,35 +61,6 @@ describe('histories made and settled by 0.36.4, read from the top as the update 
   }
 });
 
-describe('a handover long settled, its giver’s identity recovered since, read from the top as the update reads it', () => {
-  // A handover goes after everything that cuts a key, so with no checkpoint left it fell after the recovery: the
-  // workspace was its giver's again, and what the new owner had done counted for nothing. A device that followed it
-  // in the chain of before kept which (0942), and reads it as it was settled.
-  it('counts still, with what the new owner did, on a device that had followed it', async () => {
-    const ada = someone('Ada'), bo = someone('Bo'), cy = someone('Cy');
-    const adas = await found(ada);
-    const bos = (await letIn(adas, bo))!;
-    await meet(adas, bos);
-    await handOver(adas, bo);
-    await adas.cp.writeNow();
-    await meet(adas, bos);
-    await grant(bos, cy, 'admin');
-    await bos.cp.writeNow();
-    await meet(adas, bos);
-    await recover(adas, [adas.key]);
-    await meet(adas, bos);
-    expect((await bos.id.policy()).owner).toBe(bo.id);
-    const ws = (await bos.id.workspace())!.id, pin = (await bos.id.pin())!;
-    const records = (await bos.id.records()).filter((r) => r.kind !== 'checkpoint');
-    const handover = records.find((r) => r.op?.t === 'owner')!.subject;
-    const p = policyRead(recordOrder(records, ws, pin, undefined, undefined, handover), ws, pin);
-    expect(p.owner).toBe(bo.id);
-    expect(p.role(cy.id)).toBe('admin');
-    // One that had not (it joined since): the giver's, until the first checkpoint reaches it.
-    expect(policyRead(recordOrder(records, ws, pin), ws, pin).owner).toBe(ada.id);
-  });
-});
-
 describe('a claim that reaches the writer before the change of its identity that brings in its key', () => {
   // Placed before it, the claim counted for nothing for good, and so did what its device had made.
   it('waits for it, with what its device made, and counts then', async () => {

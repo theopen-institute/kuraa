@@ -339,20 +339,6 @@ export function recordKey(r: MemberRecord): string {
   return `s:${r.sig}`;
 }
 
-/**
- * An identity's claim on a signing key (0939), as a checkpoint places it: the identity, the signing key and the
- * identity's key that states it. Not the statement itself, as a later statement of the same three replaces the one
- * before in the store (saidLater) and changes only a name or a box key. A statement under another of the identity's
- * keys is another claim, with a place of its own (1013, the review of 22 December): it can make the signing key the
- * identity's again after a change that left it behind, so it counts from where it is placed, not from the first.
- */
-export const claimKey = (r: Pick<MemberRecord, 'person' | 'subject' | 'personKey'>): string => `c:${r.person}${r.subject}${r.personKey ?? ''}`;
-
-/** The identity and the signing key a claim's key names (claimKey); null: no claim's key. */
-export function claimOf(key: string): { person: string; key: string } | null {
-  return /^c:[0-9a-f]{128}(?:(?:0[23])?[0-9a-f]{64})?$/.test(key) ? { person: key.slice(2, 66), key: key.slice(66, 130) } : null;
-}
-
 /** A record's key, short (node.ts, want): 64 bits of its hash. */
 export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(r)).digest('hex').slice(0, 16);
 
@@ -382,9 +368,11 @@ const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
 /**
- * What a checkpoint places, by its key: an operation by its hash, another record by its signature (recordKey); an
- * identity's claim on a signing key by the two (claimKey, 0939).
+ * What a checkpoint places, by its key: an operation by its hash (`p:`), and its note of a key that signs nothing
+ * from there on (`o:` and the key, 1052).
  */
+// TRANSITION(1052, until 0.41): and what a log of before placed of devices, read at its edge (log.ts): a sign-out by
+// its signature (`s:`), an identity's change by its hash (`e:`), an identity's claim on a signing key (`c:`, 0939).
 const placedKey = z.string().regex(/^(?:[pseo]:[0-9a-f]{64,128}|c:[0-9a-f]{128}(?:(?:0[23])?[0-9a-f]{64})?)$/);
 /**
  * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
@@ -629,7 +617,8 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // A key's revocation a checkpoint places is taken whoever passes it on, its maker out since or its passer-on signed
   // out: a device that joins later held the chain's checkpoint and not what it placed, and its chain ended there for
   // good (the audit of 24 December). Not placed, one from a device out waits (a later checkpoint may place it).
-  if (r.kind === 'revoke-key' && s.placed?.has(recordKey(r))) return 'take';
+  // So too one whose key the chain notes (1052): a device that joins later reads the note, and holds the sign-out it is for.
+  if (r.kind === 'revoke-key' && (s.placed?.has(recordKey(r)) || s.placed?.has(`o:${r.subject}`))) return 'take';
   if (r.kind === 'revoke-key' && s.placed && s.removed.has(r.by) && !s.back?.has(r.by)) return 'wait';
   if (s.removed.has(r.by) && !OWN_WORD.has(r.kind) && !(s.back?.has(r.by) && (COMING_BACK.has(r.kind) || r.kind === 'revoke-key')) && !((r.kind === 'founded' || r.kind === 'joined') && s.left?.has(r.by))) return 'refuse';
   if (dateDecides(r) && r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';

@@ -17,7 +17,7 @@ import { policyEntry, recordKey, type MemberRecord } from './records.js';
 import TinyQueue from 'tinyqueue';
 import { canonical, evaluateInOrder, linearOrder, type PolicyContext } from './judging.js';
 import { keyNow } from './kel.js';
-import { identitiesOf, parentsFirst, personOfKey, whoFact, whoOf, type WhoFact } from './who.js';
+import { identitiesOf, parentsFirst, personOfKey, whoFact, whoOf, type Who, type WhoFact } from './who.js';
 import type { Policy } from './policy.js';
 
 /** Whether a record is an entry of the log: an operation of the policy. */
@@ -35,8 +35,8 @@ export const isSignOutPlaced = (k: string): boolean => k.startsWith('s:');
 /** Whether what a log places is of before 1052 (it places something of a device). */
 export const placesDevices = (keys: readonly string[]): boolean => keys.some((k) => saysNothing(k) || isSignOutPlaced(k));
 
-/** What an order carries beside its records (logOrder → policyByLog): the operations passed over, those not placed, the keys noted. */
-interface Carried { passed?: ReadonlySet<string>; unplaced?: ReadonlySet<string>; noted?: readonly string[] }
+/** What an order carries beside its records (logOrder → policyByLog): the operations passed over, each with the keys whose note came before it; those not placed; the keys noted. */
+interface Carried { passed?: ReadonlyMap<string, readonly string[]>; unplaced?: ReadonlySet<string>; noted?: readonly string[] }
 
 /** What an operation is placed by: its record's key. */
 export const logKey = (r: MemberRecord): string => recordKey(r);
@@ -111,7 +111,12 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const stated = statedEver(mine);
   const states = (r: MemberRecord) => r.person === undefined || !!stated.get(r.signer ?? '')?.has(r.person);
   const signedOut = new Map(mine.filter((r) => r.kind === 'revoke-key').map((r) => [recordKey(r), r.subject]));
-  const passed = new Set<string>();
+  const passed = new Map<string, string[]>();
+  // After the note of its key, or of the key that granted the link it joins by: passed over.
+  const pass = (r: MemberRecord) => {
+    const keys = [r.signer, r.op?.t === 'join' ? r.op.granter : undefined].filter((k): k is string => !!k && noted.has(k));
+    if (keys.length) passed.set(r.subject, keys);
+  };
   const noted = new Set<string>();
   const carry = (o: MemberRecord[], unplaced: Iterable<string> = []) => Object.assign(o, { passed, unplaced: new Set(unplaced), noted: [...noted].sort() } satisfies Carried);
   /** One placed read: false where what it places is not held here. */
@@ -130,8 +135,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     // Nor where its maker's statement for its key is not here yet: read up to it, as with any entry not held.
     if (!r || !states(r)) return false;
     order.push(r);
-    // After the note of its key, or of the key that granted the link it joins by: passed over.
-    if ((!!r.signer && noted.has(r.signer)) || (r.op?.t === 'join' && noted.has(r.op.granter))) passed.add(r.subject);
+    pass(r);
     return true;
   };
   const done = new Set<string>();
@@ -345,7 +349,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     for (const key of tail) {
       const r = held.get(key)!;
       order.push(r);
-      if ((!!r.signer && noted.has(r.signer)) || (r.op?.t === 'join' && noted.has(r.op.granter))) passed.add(r.subject);
+      pass(r);
     }
   }
   // The keys signed out or left behind, as the records held say, that the chain has no note of yet: noted after all
@@ -382,20 +386,33 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
   const stated = statedEver(mine);
   const keysOf = (person: string) => [...(ids.get(person)?.events ?? []), ...(ids.get(person)?.contested ?? [])];
   const placed = (e: { id: string }) => byId.has(e.id) && !unplaced?.has(e.id);
+  // Who is who by one identity's word on a key alone, where several state it (only whoever holds it can make that so).
+  const views = new Map<string, Who>();
+  const view = (key: string, person: string): Who => {
+    if ((stated.get(key)?.size ?? 0) < 2) return w;
+    const k = `${person}\0${key}`;
+    let v = views.get(k);
+    if (!v) views.set(k, (v = whoOf(mine.filter((r) => ((r.kind === 'vouch' || r.kind === 'revoke-key') && r.subject === key ? r.person === person : true)), ids, true)));
+    return v;
+  };
   const ctx: PolicyContext = {
     workspace,
     pin,
     personOf: (key, e) => {
-      // Not placed (or asked of the policy as it stands: Policy.refuses): its maker's still, or theirs once.
-      if (!placed(e)) return personOfKey(w, key);
-      // Its maker's, as it says; another key it names (who granted a link), or one that names no maker, by the one
-      // identity that ever stated it.
       const r = byId.get(e.id);
+      // Its maker: the person it names (0918), and no one where it names none. Placed, where their identity ever
+      // stated its key; not placed (or asked of the policy as it stands: Policy.refuses), where the key is theirs
+      // still, or was.
+      if (r?.signer === key) {
+        if (r.person === undefined) return null;
+        return (placed(e) ? stated.get(key)?.has(r.person) : personOfKey(view(key, r.person), key) === r.person) ? r.person : null;
+      }
+      // Another key it names (who granted a link), or one asked of the policy as it stands: by the one identity that
+      // ever stated it.
       const by = stated.get(key);
-      if (r?.signer === key && r.person !== undefined) return by?.has(r.person) ? r.person : null;
       return by?.size === 1 ? [...by][0]! : personOfKey(w, key);
     },
-    ended: (key, e) => !!passed?.has(e.id) || (!placed(e) && !!noted?.includes(key)),
+    ended: (key, e) => !!passed?.get(e.id)?.includes(key) || (!placed(e) && !!noted?.includes(key)),
     identityKey: (person, key, e) => (placed(e) ? keysOf(person).some((k) => k.key === key) : !!ids.get(person) && keyNow(ids.get(person)!, key)),
   };
   return evaluateInOrder(entries, ctx);

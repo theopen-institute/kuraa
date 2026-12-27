@@ -12,7 +12,7 @@
 // identity appoints the device they recovered on). Any other
 // checkpoint counts only by the writer's key. A handover placed that counts ends its writer's term: only a
 // checkpoint that appoints goes on after it (the new owner's device's). So does a drop of the writer's own key
-// placed: nothing its key writes after counts. And the writer ends its term
+// placed, and its own key noted by it: nothing its key writes after counts. And the writer ends its term
 // itself by a checkpoint that places nothing and appoints no one (`ended`: the owner moves the writing to another
 // device of theirs, or takes the workspace off this one): any device of the owner's is appointed next, this one
 // too; but its own key going on is no new writer, and its number stays as it was. One placing what is placed already
@@ -192,7 +192,8 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     if (s.after) return s.after;
     const keys = keysOf(s);
     if (s.before?.c) return (s.after = judge.policy(keys));
-    const key = keys.join('\0');
+    // What a log of before 1052 placed of devices says nothing (log.ts): the same policy with it or without.
+    const key = keys.filter((k) => !saysNothing(k)).join('\0');
     let p = firsts.get(key);
     if (!p) firsts.set(key, (p = judge.policy(keys)));
     return (s.after = p);
@@ -225,10 +226,10 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     const missing = c.placed.find((k) => !isNote(k) && !saysNothing(k) && !held.has(k));
     if (missing !== undefined) {
       // Waited for only where it could count once the record comes: the writer's; or one that appoints a key that is
-      // the owner's as the chain stands before it, and the first always. Else it is passed over: a key of the owner's since revoked, or of an owner of before,
+      // the owner's as the chain stands before it and not signed out as the records held say, and the first always. Else it is passed over: a key of the owner's since revoked, or of an owner of before,
       // naming a record no one holds after the chain's last, stopped the writer for good.
       const before = step.c ? judged(step) : null;
-      const could = c.appoints === undefined || !before || c.signers.some((k) => !!before.owner && judge.is(k, before.owner) && !before.out.keys.has(k));
+      const could = c.appoints === undefined || !before || c.signers.some((k) => !!before.owner && judge.is(k, before.owner) && !before.out.keys.has(k) && !judge.cut?.(k));
       if (could) {
         ends.push({ step, waitingFor: missing });
         top.went = true;
@@ -265,6 +266,8 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       const policy = judged(next);
       next.open = !policy.owner || policy.out.keys.has(next.writer) || !judge.is(next.writer, policy.owner);
     }
+    // Its own key noted by it (1052: the device told it is signed out says so itself): nothing more of its counts.
+    if (next.writer && c.placed.includes(`o:${next.writer}`)) next.open = true;
     // The writer's own word: nothing placed, no one appointed.
     if (!c.placed.length && c.appoints === undefined) next.open = next.ended = true;
     top.went = true;

@@ -22,7 +22,7 @@ describe('histories made by 0.36.4 where the inviter had changed their identity 
   for (const f of readdirSync(dir).sort()) {
     it(`${f}: no one is out at the update`, () => {
       const h = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { ws: { id: string }; pin: string; followed: string | null; names: Record<string, string>; roles: Record<string, string>; records: MemberRecord[] };
-      const p = policyRead(recordOrder(h.records.filter((r) => r.kind !== 'checkpoint'), h.ws.id, h.pin, undefined, undefined, h.followed), h.ws.id, h.pin);
+      const p = policyRead(recordOrder(h.records.filter((r) => r.kind !== 'checkpoint'), h.ws.id, h.pin), h.ws.id, h.pin);
       const roles = Object.fromEntries(Object.entries(h.names).filter(([, name]) => name in h.roles).map(([id, name]) => [name, p.role(id)]));
       expect(roles).toEqual(h.roles);
     });

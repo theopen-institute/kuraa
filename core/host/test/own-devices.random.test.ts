@@ -1,15 +1,16 @@
-// TRIAL, not a test of the app (1052): random histories with sign-outs, recoveries and changes made beside them,
-// under today's rules (KURAA_OWN_DEVICES unset) and with a person's devices read from their own records (=1). The
-// same seeds for each. Counts, to a file (KURAA_TRIAL_OUT): how many end with devices under one log reading another
-// policy, in more than one log, with a handover undone, and with none of it said on any device.
-// KURAA_TRIAL_RUNS histories of KURAA_TRIAL_STEPS steps, from KURAA_TRIAL_SEED.
+// Random histories with sign-outs, recoveries and changes made beside them (1052): at the end of each, no two
+// devices under one log read another policy. A person's devices are read from their own records, in no order, and the
+// log holds operations and the primary device's notes alone, so every device holding the same chain answers alike.
+// Counted too, to a file where asked (KURAA_TRIAL_OUT): how many end in more than one log, with a handover undone,
+// and with none of it said on any device. KURAA_TRIAL_RUNS histories of KURAA_TRIAL_STEPS steps, from
+// KURAA_TRIAL_SEED; KURAA_TRIAL_MIX=signout for more sign-outs; KURAA_TRIAL_SHOW for each log.
 import { appendFileSync } from 'node:fs';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { another, clean, found, grant, handOver, letIn, meet, recover, removeP, revokeBy, someone, type Dev, type P } from './policySim.js';
 
 afterEach(clean);
-const MODE = process.env.KURAA_OWN_DEVICES === '1' ? 'own devices' : 'today';
-const RUNS = Number(process.env.KURAA_TRIAL_RUNS ?? 20), STEPS = Number(process.env.KURAA_TRIAL_STEPS ?? 25), SEED = Number(process.env.KURAA_TRIAL_SEED ?? 1);
+const MODE = 'own devices';
+const RUNS = Number(process.env.KURAA_TRIAL_RUNS ?? 12), STEPS = Number(process.env.KURAA_TRIAL_STEPS ?? 25), SEED = Number(process.env.KURAA_TRIAL_SEED ?? 1);
 const out = (line: string) => appendFileSync(process.env.KURAA_TRIAL_OUT ?? '/dev/null', `${line}\n`);
 
 const rng = (seed: number) => () => {
@@ -134,7 +135,7 @@ async function history(seed: number) {
   return { seed, logs: pins.size, owners: owners.size, undone, said, handovers, log, differ: [...reads.values()].some((x) => x.size > 1), passed, roles };
 }
 
-describe(`random histories with sign-outs (${MODE})`, () => {
+describe('random histories with sign-outs (1052)', () => {
   it(`${RUNS} histories of ${STEPS} steps from seed ${SEED}`, async () => {
     const c = { n: 0, passed: 0, differ: 0, differSilent: 0, withHandover: 0, split: 0, splitSilent: 0, owners: 0, undone: 0, undoneSilent: 0 };
     for (let i = 0; i < RUNS; i++) {
@@ -151,5 +152,6 @@ describe(`random histories with sign-outs (${MODE})`, () => {
       if (h.logs > 1 || h.undone || h.differ) out(`${MODE} seed ${h.seed}: differ ${h.differ}, logs ${h.logs}, owners ${h.owners}, undone ${h.undone}, said ${h.said} :: ${h.log.filter((l) => !l.startsWith('meet') && !l.startsWith('write')).join('; ')}`);
     }
     out(`${MODE} TOTAL from seed ${SEED}: ${JSON.stringify(c)}`);
+    expect(c.differ).toBe(0);
   }, 3_600_000);
 });

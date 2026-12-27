@@ -14,7 +14,6 @@ import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { appointsAfter, joinOp } from './policyOf.js';
 import { causeOf, clashWords, type Refusals } from '../src/peers/clashes.js';
 import { policyEntry } from '../src/peers/records.js';
-import { logKey } from '../src/peers/log.js';
 
 /**
  * A handover by its giver's identity's own act (0979): to `who` (or, with `link`, whoever joins by it), the `n`th of the
@@ -42,15 +41,20 @@ function person(): Person {
   return { id: identityId(icp), key, events: [icp], recovery };
 }
 const device = (): Device => ({ device: crypto.keyPair(), signing: crypto.keyPair() });
+/** Whose each signing key is, as its device knows: the first identity that stated it. What it makes names them (0918). */
+const whose = new Map<string, string>();
+/** The statement what a device makes names: its person's for its key (the number is read by no one, 1052). */
+const by = (d: Device) => (whose.has(hex(d.signing)) ? { person: whose.get(hex(d.signing))!, n: 1 } : undefined);
 const events = (p: Person, d: Device) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e, at: at() }, d.device));
 /** A person's statement for a device's signing key (0702). */
 function statement(d: Device, p: Person) {
+  if (!whose.has(hex(d.signing))) whose.set(hex(d.signing), p.id);
   const m = vouchMessage(hex(d.signing), p.id, 'X', false, 'cd'.repeat(32));
   return signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name: 'X', proof: sign(m, p.key, 'identity'), keyProof: sign(m, d.signing, 'device'), box: 'cd'.repeat(32), at: at() }, d.device);
 }
 const signs = (d: Device) => signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing, 'device'), at: at() }, d.device);
 const who = (p: Person, d: Device) => [...events(p, d), statement(d, p), signs(d)];
-const record = (e: PolicyEntry, d: Device) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, at: at() }, d.device);
+const record = (e: PolicyEntry, d: Device) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(e.person !== undefined ? { person: e.person, n: e.n } : {}), at: at() }, d.device);
 const member = (p: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: p.id, role: 'member' });
 
 /** A workspace of Ada's as its records, read as every device reads them (recordOrder, its own judge of the chain). */
@@ -58,13 +62,13 @@ function workspace() {
   const ada = person();
   const laptop = device();
   const records: MemberRecord[] = [...who(ada, laptop)];
-  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing, by(laptop));
   records.push(record(genesis, laptop));
   world = { records, pin: genesis.id };
   let tip = genesis.id;
   /** `parents`: made beside the others, after these alone; else after the last. */
   const op = (o: PolicyOp, d: Device, parents?: string[]) => {
-    const e = makeOp(WS, o, parents ?? [tip], d.signing);
+    const e = makeOp(WS, o, parents ?? [tip], d.signing, by(d));
     if (!parents) tip = e.id;
     records.push(record(e, d));
     return e;
@@ -338,14 +342,14 @@ describe('a checkpoint says the state its places make (1013)', () => {
     expect(line).toMatchObject({ place: place(refused.id), cause: { id: out.id, place: place(out.id) } });
     expect(line.where).toBe(`Entry ${place(refused.id)} in the workspace’s log. Before it, entry ${place(out.id)}: Ada took Bo out.`);
     expect(place(out.id)).toBeLessThan(place(refused.id));
-    // The phone's, not placed yet: with no place, and its key's revocation before it.
+    // The phone's, not placed yet: with no place, and the note of its key before it.
     expect(read.keys).not.toContain(`p:${cut.id}`);
     const signedOut = lines.find((l) => l.lost === cut.id)!;
     expect(signedOut.words).toBe('Ada made Dee a member, but it had no effect: the device it was made on was no longer theirs by then.');
     expect(signedOut.place).toBeUndefined();
-    expect(signedOut.cause).toEqual({ id: revoked.subject, place: read.keys.indexOf(logKey(revoked)) + 1 });
+    expect(signedOut.cause).toEqual({ id: revoked.subject, place: read.keys.indexOf(`o:${hex(phone.signing)}`) + 1 });
     // With the day its maker's clock said (the test's: a second into 1970, or the evening before where the clock is behind).
-    expect(signedOut.where).toMatch(new RegExp(`^Not settled in the workspace’s log yet\\. Before it, entry ${read.keys.indexOf(logKey(revoked)) + 1}: Ada signed that device out on \\d+ \\w+ 19\\d\\d\\.$`));
+    expect(signedOut.where).toMatch(new RegExp(`^Not settled in the workspace’s log yet\\. Before it, entry ${read.keys.indexOf(`o:${hex(phone.signing)}`) + 1}: Ada signed that device out on \\d+ \\w+ 19\\d\\d\\.$`));
     // A refusal that turns on a rule alone names no entry.
     expect(causeOf(policyEntry(w.records.find((r) => r.subject === cut.id)!), 'ownersOnly', w.ada.id, [])).toBeNull();
   });

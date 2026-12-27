@@ -93,9 +93,16 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   };
 }
 
-/** The state the log makes over what a chain places (`keys`, in its order) and nothing after (log.ts, logState). */
-const stateAt = (records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[]): string =>
-  logState(logOrder(records, workspace, [...begunWith(records, workspace, pin), ...keys], false).order, workspace, pin);
+/**
+ * The state the log makes over what a chain places (`keys`, in its order) and nothing after (log.ts, logState). `whole`:
+ * null where something it places is not read here yet (a record, or its maker's statement for its key, not held).
+ */
+function stateAt(records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[]): string;
+function stateAt(records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[], whole: true): string | null;
+function stateAt(records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[], whole?: true): string | null {
+  const log = logOrder(records, workspace, [...begunWith(records, workspace, pin), ...keys], false);
+  return whole && log.lacks ? null : logState(log.order, workspace, pin);
+}
 
 /**
  * The notes of keys the pinned genesis carries on from the log before it (1020: a genesis that goes on from another;
@@ -220,9 +227,11 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
       // TRANSITION(1052, until 0.41): a log of before 1052 says its states as it was read then; nothing to compare.
       if (placesDevices(before) || placesDevices(keys)) return true;
       // One that says no state says nothing to disagree with.
-      const same = c.state === undefined || c.state === stateAt(mine, workspace, pin, keys);
-      if (same) agreed?.add(c.id);
-      return same;
+      if (c.state === undefined) return true;
+      // Not all it places read here yet (its maker's statement for a key on its way): nothing to compare until it is.
+      const state = stateAt(mine, workspace, pin, keys, true);
+      if (state === c.state) agreed?.add(c.id);
+      return state === null || state === c.state;
     },
   };
 }

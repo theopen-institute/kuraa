@@ -1,10 +1,9 @@
-// TRIAL (1052), run with KURAA_OWN_DEVICES=1: what the rules say of a device signed out and what it made, on set
-// histories. Skipped otherwise.
+// A person's devices are theirs to say (1052): what the rules say of a device signed out and what it made, on set
+// histories of devices that meet, each with a host's own reading of its records (policySim.ts).
 import { afterEach, describe, expect, it } from 'vitest';
 import { another, clean, found, grant, letIn, meet, recover, removeP, revokeBy, role, someone, type Dev } from './policySim.js';
 
 afterEach(clean);
-const ON = process.env.KURAA_OWN_DEVICES === '1';
 
 const all = async (devices: Dev[], rounds = 5) => {
   for (let i = 0; i < rounds; i++) {
@@ -27,7 +26,7 @@ async function base() {
 }
 const said = (d: Dev) => d.id.policy().then((p) => (p as unknown as { said(): string }).said());
 
-describe.skipIf(!ON)('a person’s devices read from their own records (1052, trial)', () => {
+describe('a person’s devices read from their own records (1052)', () => {
   it('what a device made before the primary device heard it was signed out is confirmed, and stands for everyone after', async () => {
     const { bo, cy, laptop, phone, bos, bo2 } = await base();
     // Bo's second device takes Cy out; the primary device confirms it; then Bo signs that device out.

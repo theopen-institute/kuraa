@@ -2414,7 +2414,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1050-a-change-of-owner-is-a-new-beginning.md#not-decided)):
 
-- Whether written work crosses between two copies: The rule rests on each copy holding all that was written.
+- What crosses between two copies: Tried on real hosts (`peers-two-copies.test.ts`, skipped): each copy is told of the other and stays as it is.
 - What a copy's notice may show: It names the other copy's owner from the beginning held, whose record lists that copy's members.
 
 *Later* ([Later](1050-a-change-of-owner-is-a-new-beginning.md#later)):

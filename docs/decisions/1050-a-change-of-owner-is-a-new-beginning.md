@@ -71,9 +71,15 @@ said, and nothing lost; the interface below is what joins them again.
 
 ## Not decided
 
-- **Whether written work crosses between two copies.** The rule rests on each copy holding all that was written.
-  Devices on two logs read each other as they do today across a beginning one of them missed; no test yet shows on
-  real hosts what they still exchange, and what each keeps. To be tried before this goes out in a release.
+- **What crosses between two copies.** Tried on real hosts (`peers-two-copies.test.ts`, skipped): each copy is told
+  of the other and stays as it is. Written work crosses unevenly: a file from a device both copies read as in arrives;
+  one from a device the receiving copy has signed out does not; work made after a change to who is in waits an hour
+  on the other copy for that change, which never counts there, and is then judged without it. And where the copies
+  differ on who may write, the merge one copy makes without a file it refuses takes that file out of the other copy's
+  folder too (its history keeps it). So "each copy holds all that was written" does not hold while the two merge
+  each other's work. Proposed: a device brings in written work only from devices on its own log, each copy whole in
+  itself, the other's work taken in by choice once the interface below exists. The same holds today for any two logs
+  of one workspace, by the hour's wait. The owner's to decide, before this goes out in a release.
 - **What a copy's notice may show.** It names the other copy's owner from the beginning held, whose record lists that
   copy's members. Whether a device relays such beginnings to others, and what of them it shows, is the fork
   interface's.

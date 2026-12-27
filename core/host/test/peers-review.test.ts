@@ -234,8 +234,7 @@ describe('what a device not known to be in sends', () => {
     const deeId = dee.records.find((r) => r.kind === 'vouch')!.person!;
     const l = decodeLink(await id.createLink(1, false, { relays: [], tcp: [] }, { key: adaKey }));
     const g = l.grant!;
-    await id.admit(l.id, hex(dee.signing), adaKey);
-    const join = makeOp(ws.id, { t: 'join', group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key, linkKey: g.linkKey!, linkProof: linkProofFor(l, hex(dee.signing))! }, (await id.policy()).heads, dee.signing);
+    const join = makeOp(ws.id, { t: 'join', group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key, linkKey: g.linkKey!, linkProof: linkProofFor(l, hex(dee.signing))!, letIn: (await id.letInWord(l.id, hex(dee.signing), adaKey))! }, (await id.policy()).heads, dee.signing);
     // With her proof: an operation of hers that counts for nothing, and someone else's records.
     const junk = makeOp(ws.id, { t: 'perm', path: '', write: [deeId] }, [join.id], dee.signing);
     const other = deviceOf(ws.id, identity(), 'Other');

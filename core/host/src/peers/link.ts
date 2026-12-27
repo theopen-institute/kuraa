@@ -157,8 +157,10 @@ export const CONTROL = 'kuraa/control/1';
  * word, `handed`: an older device reads such a genesis as signed wrongly and stays under a chain no one writes, and
  * would itself be made the writer after a handover, which a newer one follows no more: MIN_PROTOCOL), and with it,
  * 36 not yet released, 1052 (the log holds operations alone, a signed-out key noted by the primary device, a handover
- * made as its beginning: another state said, and another policy read from the same records), and 1053 (a checkpoint
- * of the writer's naming the next: an older device refuses the record, and its chain stops there).
+ * made as its beginning: another state said, and another policy read from the same records), 1053 (a checkpoint
+ * of the writer's naming the next: an older device refuses the record, and its chain stops there), and 1054 (a join
+ * carries the word of the device that let its maker in: an older device refuses the operation, and lets no one in
+ * whose join a newer one would count).
  */
 export const PROTOCOL = 36;
 /**
@@ -428,6 +430,17 @@ export interface ServerHealth {
   web?: string | null;
 }
 
+/**
+ * What a turning away is, for the device turned away to act by (1054: said beside the words, which are for a log and
+ * not read): `others`, not this device's to let in by the link, another's may (0711); `server-one`, a server, which
+ * lets in by a link for one person only (0112); `again`, not just now; `awaited`, this device cannot say yet (its
+ * policy not here); `older`, the two run Kuraas that do not sync, which an update mends; `removed`, the device is out
+ * of the workspace. None: the link itself refused, or anything else.
+ */
+export const REFUSAL_CODES = ['others', 'server-one', 'again', 'awaited', 'older', 'removed'] as const;
+export type RefusalCode = (typeof REFUSAL_CODES)[number];
+export const isRefusalCode = (v: unknown): v is RefusalCode => (REFUSAL_CODES as readonly unknown[]).includes(v);
+
 /** Messages on the control channel. */
 export type ControlMessage =
   | {
@@ -551,6 +564,8 @@ export type ControlMessage =
       records: unknown[];
       /** The workspace's secret: the link does not carry it (0050). */
       secret?: string;
+      /** The word of the device welcoming that it let this one in by its link (1054), for its join to carry. */
+      letIn?: { by: string; at: number; sig: string };
       /**
        * Its records go on in this many records messages after it (0615): one message holds only so much (MAX_FRAME).
        * None: all are here. A device of a release before takes those after as any records.
@@ -590,7 +605,11 @@ export type ControlMessage =
   | { type: 'yours'; id: string; ask: unknown }
   /** The answer (0467): what was asked, or why not. */
   | { type: 'yours-answer'; id: string; ok: boolean; why?: string; answer?: unknown }
-  | { type: 'bye'; reason: string }
+  /**
+   * Told to go: why, in words for a log, and (1054) as a code where the device told is to do something by it
+   * (RefusalCode), which no device reads from the words.
+   */
+  | { type: 'bye'; reason: string; code?: string }
   /** Rooms: what this device has open, and changes to them (see rooms.ts). */
   | { type: 'room'; [k: string]: unknown }
   /** A component's device data as it happens (deviceData.ts): only on its own channel. */

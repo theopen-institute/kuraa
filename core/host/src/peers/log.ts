@@ -87,9 +87,10 @@ export interface Log {
 // Nothing is taken away from what was made without knowing of it (1013, the owner, 23 December: these rules keep
 // order among people who trust each other; fraud is answered by a fork and undoing by hand). So of those free to go,
 // the operations go first, then those that take away, and last a handover, the one thing no later entry undoes.
-const OPERATION = 0, REMOVAL = 1, HANDOVER = 2;
+const ADMIT_BEFORE = -1, OPERATION = 0, REMOVAL = 1, HANDOVER = 2;
 /** An operation that takes away: someone out, a computer dropped, a link closed. After what was made beside it. */
-const rankOf = (r: MemberRecord) => (r.op?.t === 'owner' ? HANDOVER : r.op?.t === 'revoke' || r.op?.t === 'drop' || r.op?.t === 'unlink' ? REMOVAL : OPERATION);
+// TRANSITION(1054, until 0.41): an `admit` of before first, so that a join made before, not placed yet, falls after it.
+const rankOf = (r: MemberRecord) => (r.op?.t === 'admit' ? ADMIT_BEFORE : r.op?.t === 'owner' ? HANDOVER : r.op?.t === 'revoke' || r.op?.t === 'drop' || r.op?.t === 'unlink' ? REMOVAL : OPERATION);
 const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
@@ -104,8 +105,8 @@ const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * One thing is taken away from what was made beside a removal (1039, finding 2): what whoever it takes out made
  * themselves. An operation by someone a `revoke` takes out or a `grant` makes a member only, or signed by a key a
  * `drop` cuts, goes after that removal where the removal's maker had not seen it. Everything anyone
- * else made beside it keeps its place, and so does what a person made beside their own leaving, and their word that
- * let someone in by a link (not a cut key's). Two removals of each
+ * else made beside it keeps its place, and so does what a person made beside their own leaving, and the join of
+ * someone they let in by a link (1054: their word is in it). Two removals of each
  * other's makers are a ring: the one that would be refused as the log stands there (`pin`: read so far) is not waited
  * for; of two that would both count (two keys of one person), the lesser key's goes first.
  */
@@ -118,9 +119,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const states = (r: MemberRecord) => r.person === undefined || !!stated.get(r.signer ?? '')?.has(r.person);
   const signedOut = new Map(mine.filter((r) => r.kind === 'revoke-key').map((r) => [recordKey(r), r.subject]));
   const passed = new Map<string, string[]>();
-  // After the note of its key, or of the key that granted the link it joins by: passed over.
+  // After the note of its key, or of the key that granted the link it joins by or let it in by it (1054): passed over.
   const pass = (r: MemberRecord) => {
-    const keys = [r.signer, r.op?.t === 'join' ? r.op.granter : undefined].filter((k): k is string => !!k && noted.has(k));
+    const keys = [r.signer, r.op?.t === 'join' ? r.op.granter : undefined, r.op?.t === 'join' ? r.op.letIn?.by : undefined].filter((k): k is string => !!k && noted.has(k));
     if (keys.length) passed.set(r.subject, keys);
   };
   const noted = new Map<string, number>();
@@ -160,7 +161,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const tail: string[] = [];
   const waits = new Map<string, string>();
   /** `rank`: which goes first of those free to go. */
-  interface Node { key: string; r: MemberRecord; rank: number; needs: number; admits?: Set<string> }
+  interface Node { key: string; r: MemberRecord; rank: number; needs: number; removals?: Set<string> }
   const nodes = new Map<string, Node>();
   // The operations whose every parent is held, back to the first; the rest wait for one.
   const ops = new Map([...held.values()].map((r) => [r.subject, r]));
@@ -189,17 +190,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   };
   for (const id of left) if (!waits.has(`p:${id}`)) waits.set(`p:${id}`, lacking(id));
   for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`)) nodes.set(`p:${id}`, { key: `p:${id}`, r: ops.get(id)!, rank: rankOf(ops.get(id)!), needs: 0 });
-  // Who let each key in by each link (admit), of the tail.
-  const admits = new Map<string, string[]>();
-  for (const [id, r] of ops) {
-    if (r.op?.t !== 'admit') continue;
-    const of = `${r.op.link}\0${r.op.key}`;
-    admits.set(of, [...(admits.get(of) ?? []), `p:${id}`]);
-  }
   /**
-   * The operations that rest on one, through the parents held and not placed: walked once for each join asked about
-   * (the third full audit: asked of each admit of a join's link and key apart, a stranger's 2,000 admits and 200
-   * joins took every device 14 seconds to order).
+   * The operations that rest on one, through the parents held and not placed: walked once for each removal asked
+   * about.
    */
   let kids: Map<string, string[]> | undefined;
   const restingOn = (on: string): Set<string> => {
@@ -224,28 +217,12 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     }
     return seen;
   };
-  // What each rests on, of the tail; and the joins that wait for each admit.
+  // What each rests on, of the tail.
   const next = new Map<string, Node[]>();
   const letting = new Map<string, Node[]>();
   for (const n of nodes.values()) {
     const r = n.r;
     const on = (r.parents ?? []).map((p) => `p:${p}`);
-    // A join after the word that let it in, where held: made beside it by a device whose clock was behind, the
-    // admit (dated ahead, and held back as it came) was not among what the join had seen, and the join, falling
-    // before it, was no one's letting in (the audit of 24 December: 0.36.4 had such people in).
-    // Not an admit that itself rests on the join (someone left and tried the same link again): the two were a ring.
-    // Waited for apart (below): two such joins, each with an admit that rests on the other, are a ring too.
-    if (r.op?.t === 'join') {
-      const said = admits.get(`${r.op.link}\0${r.signer}`);
-      const after = said ? restingOn(r.subject) : undefined;
-      const rests = new Set(on);
-      for (const a of new Set(said ?? [])) {
-        if (!nodes.has(a) || rests.has(a) || after!.has(a.slice(2))) continue;
-        (n.admits ??= new Set()).add(a);
-        n.needs++;
-        letting.set(a, [...(letting.get(a) ?? []), n]);
-      }
-    }
     for (const k of new Set(on)) {
       if (k === n.key || !nodes.has(k)) continue;
       n.needs++;
@@ -253,7 +230,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     }
   }
   // What whoever a removal takes out made beside it: after the removal (1039, finding 2). Waited for apart, as a join
-  // for its admit: two removals of each other's makers are a ring.
+  // from its parents: two removals of each other's makers are a ring.
   const removals = new Set<string>();
   // Its maker, as it says; one that names none (0918), by the one identity that ever stated its key.
   const only = (key: string | undefined) => {
@@ -282,15 +259,15 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     let after: Set<string> | undefined;
     for (const o of nodes.values()) {
       if (o === n || !(key ? o.r.signer === key : makerOf(o.r) === person)) continue;
-      // Not their word that let someone in by a link (the owner, 23 December: those they let in, not knowing, stay in,
-      // to be taken out by a new entry). A key cut lets no one in beside its cut.
+      // TRANSITION(1054, until 0.41): not their word that let someone in by a link, as an operation of before (the
+      // owner, 23 December: those they let in, not knowing, stay in). Since 1054 it is in the join, someone else's.
       if (person && o.r.op?.t === 'admit') continue;
       past ??= pastOf(r.parents ?? []);
       if (past.has(o.r.subject)) continue;
       // Made knowing of it: after it already.
       if ((after ??= restingOn(r.subject)).has(o.r.subject)) continue;
-      if (o.admits?.has(n.key)) continue;
-      (o.admits ??= new Set()).add(n.key);
+      if (o.removals?.has(n.key)) continue;
+      (o.removals ??= new Set()).add(n.key);
       o.needs++;
       letting.set(n.key, [...(letting.get(n.key) ?? []), o]);
       removals.add(n.key);
@@ -311,30 +288,27 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   };
   const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || least(a.key, b.key));
   for (const n of nodes.values()) if (!n.needs) ready.push(n);
-  // No ring is meant: an operation rests on operations. A join waits for its admit too, unless that rests on it, and
-  // only while something else is free to go.
+  // No ring is meant: an operation rests on operations.
   const gone = new Set<string>();
   for (;;) {
     for (let n = ready.pop(); n; n = ready.pop()) {
       tail.push(n.key);
       gone.add(n.key);
       for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
-      for (const c of letting.get(n.key) ?? []) if (c.admits?.delete(n.key) && --c.needs === 0) ready.push(c);
+      for (const c of letting.get(n.key) ?? []) if (c.removals?.delete(n.key) && --c.needs === 0) ready.push(c);
     }
-    // Nothing free, and joins that wait only for their admits (a ring through them: the second full audit): the
-    // least of them goes without, and what rests on it after. It then falls before its admit, as it would have
-    // with no such wait, and counts or not as the log has it there.
-    const all = [...nodes.values()].filter((n) => !gone.has(n.key) && !!n.admits?.size && n.needs === n.admits.size).sort((a, b) => least(a.key, b.key));
+    // Nothing free, and entries that wait only for removals (a ring through them): below.
+    const all = [...nodes.values()].filter((n) => !gone.has(n.key) && !!n.removals?.size && n.needs === n.removals.size).sort((a, b) => least(a.key, b.key));
     const stuck = all[0];
     if (!stuck) break;
     // A ring through removals: those that would be refused here are waited for no longer; then, if none was, the least.
-    const waited = all.flatMap((n) => [...n.admits!].filter((a) => removals.has(a) && !gone.has(a)).map((a) => [n, a] as const));
+    const waited = all.flatMap((n) => [...n.removals!].filter((a) => removals.has(a) && !gone.has(a)).map((a) => [n, a] as const));
     if (waited.length) {
       const refused = refusedNow(tail);
       let freed = false;
       for (const [n, a] of waited) {
         if (!refused(a)) continue;
-        n.admits!.delete(a);
+        n.removals!.delete(a);
         if (--n.needs === 0) {
           ready.push(n);
           freed = true;
@@ -342,7 +316,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       }
       if (freed) continue;
     }
-    stuck.admits!.clear();
+    stuck.removals!.clear();
     stuck.needs = 0;
     ready.push(stuck);
   }

@@ -7,7 +7,7 @@ import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { together, withCutoff, type Cut } from './cuts.js';
-import { boundGrantMessage, byIdentity, handoverMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
+import { boundGrantMessage, byIdentity, handoverMessage, letInMessage, linkProofMessage, spaceIdFor, type GenesisState, type LetIn, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
 import { verifyHex } from './keyKinds.js';
 
 export interface PolicyContext {
@@ -278,8 +278,10 @@ interface State {
   dropped: Map<string, Cut>;
   /** Invite links unlinked: as `<link> <group>` by an admin of that group, as `<link>` alone by an admin of the workspace, for every group (0931). */
   unlinked: Set<string>;
-  /** Whom a device in the workspace let in by a link, as `<link> <signing key>`, and who did: their identities (or a server's key), judged at the join (0711). */
+  // TRANSITION(1054, until 0.41): whom an `admit` of before let in by a link, as `<link> <signing key>`, and who did.
   admitters: Map<string, Set<string>>;
+  /** The words that let someone in by a link (1054) that a join has used up, by their signatures. */
+  wordsUsed: Set<string>;
   /** Servers' signing keys (0099); and every key that has been one. */
   servers: Set<string>;
   /** How many handovers have counted (0979): the number the next one's identity signs. */
@@ -330,7 +332,7 @@ function firstStateOf(id: string, st: GenesisState): State {
     groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}), ...(x.sealed && st.sealed !== true ? { sealed: true as const } : {}) }])), owner: st.owner, sealed: st.sealed === true, unsealed: st.sealed === false, ownerReads: st.sealed === true && st.ownerReads === true,
     sealedRefs: st.sealed === true && st.sealedRefs === true, privateSealed: st.sealed !== true && st.privateSealed === true,
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits, inSpaces.get(key))])), unlinked: new Set(),
-    admitters: new Map(), servers: new Set(st.servers), wasServer: new Set([...st.servers, ...(st.wasServer ?? [])]),
+    admitters: new Map(), wordsUsed: new Set(), servers: new Set(st.servers), wasServer: new Set([...st.servers, ...(st.wasServer ?? [])]),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
     opens: new Map((st.opens ?? []).map(([of, spaces]) => [of, [...spaces]])), spaceCuts: new Map((st.spaceCuts ?? []).map(([of, said]) => [of, new Map(said.map(([space, heads]) => [space, [...heads]]))])), handed: st.handed ?? 0,
     heads: new Set([id]), cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]),
@@ -386,6 +388,19 @@ interface Env {
 }
 
 /** Whether a join's grant is signed (asked once for each join, as it is judged): as a link of its own key (0121); one of no key of its own lets no one in (0712). */
+/**
+ * Who let a join's maker in, by the word it carries (1054): the person whose key signed it, or the key itself where
+ * it is no one's (a server's, 0099); no one where the word is not that key's for this join's signing key, a join
+ * before it used it up, or the key was dropped or signed out by then.
+ */
+function letInOf(e: PolicyEntry, word: LetIn, s: State, env: Pick<Env, 'ctx'>): string[] {
+  const op = e.op;
+  if (op.t !== 'join') return [];
+  if (s.wordsUsed.has(word.sig) || s.dropped.has(word.by) || env.ctx.ended?.(word.by, e)) return [];
+  if (!verifyHex(word.by, letInMessage(env.ctx.workspace, env.ctx.pin, op.link, e.signer, word.at), word.sig)) return [];
+  return [env.ctx.personOf(word.by, e) ?? word.by];
+}
+
 function grantOf(e: PolicyEntry, env: Pick<Env, 'ctx'>): boolean {
   const op = e.op;
   if (op.t !== 'join') return false;
@@ -451,13 +466,16 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // Someone taken out comes back by a link for them alone, or an admin's adding them, not by any link for anyone
       // (0702, M13): their removal's cutoff stays until someone who may decides they are back.
       if (op.role !== 'server' && !op.once && s.takenOut.has(by)) return 'takenOut';
-      // Only for whom a device in the workspace let in by the link, before it.
-      if (!s.admitters.has(`${op.link} ${e.signer}`)) return 'notLetIn';
+      // Only for whom a device let in by the link: its word in the join (1054), signed for this join's key, by a key
+      // not dropped or signed out by then.
+      // TRANSITION(1054, until 0.41): or, in a join made before, an `admit` before it.
+      const letInBy = op.letIn ? letInOf(e, op.letIn, s, env) : [...(s.admitters.get(`${op.link} ${e.signer}`) ?? [])];
+      if (!letInBy.length) return 'notLetIn';
       // By the rules of 0711: let in by someone who could have made the link, as they are here, or by a server for a
       // link for one person alone (0112: its admit would otherwise let anyone in by any link for anyone's grant, which
       // every join by it carries, expired or not). A link's expiry is the clock of whoever let them in, which no rule reads: only those who
       // could make a new link anyway are taken at their word.
-      if (![...(s.admitters.get(`${op.link} ${e.signer}`) ?? [])].some((a) =>
+      if (!letInBy.some((a) =>
         s.servers.has(a) ? op.once : op.role === 'server' ? now.isOwner(a) : op.group === WORKSPACE && op.role === 'admin' ? now.mayAssignAdmins(a) : now.isAdmin(a, op.group))) return 'notLetIn';
       const granter = env.ctx.personOf(op.granter, e);
       const used = op.once && s.usedLinks.has(op.link);
@@ -529,8 +547,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
     case 'unlink':
       return now.isAdmin(by, op.group) ? null : notAdmin();
     case 'admit':
-      // Anyone in the workspace lets someone in by a link, as a device of theirs checks it; or a server (0099), always
-      // there to: the link's grant, an admin's, is what lets them in, the admit only that the link held when it did.
+      // TRANSITION(1054, until 0.41): read for the joins made before, which count by one before them.
       return now.role(by) || s.servers.has(by) ? null : 'notIn';
     case 'perm':
       return now.isAdmin(by) ? null : notAdmin();
@@ -605,9 +622,11 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       }
       return true;
     case 'join': {
-      // The word that let this key in by the link (admit) is used up by the join it lets count: taken out of the
-      // group after, the same join made again counts for nothing until a device that may lets them in again (the
-      // second full audit; a link for anyone was a way back for whoever had once joined by it).
+      // The word that let this key in by the link is used up by the join it lets count: taken out of the group after,
+      // the same join made again counts for nothing until a device that may lets them in again (the second full
+      // audit; a link for anyone was a way back for whoever had once joined by it).
+      if (op.letIn) s.wordsUsed.add(op.letIn.sig);
+      // TRANSITION(1054, until 0.41): so too an `admit` of before.
       s.admitters.delete(`${op.link} ${e.signer}`);
       // A link for one person puts one in: the first in the order (one after it is refused, linkUsed).
       if (op.once) s.usedLinks.set(op.link, by);

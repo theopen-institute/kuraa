@@ -278,7 +278,7 @@ describe('invite links', () => {
       const link = new StandIn(key, said);
       return { link, said, message: (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m) };
     };
-    const admit = vi.spyOn(node.identity, 'admit').mockRejectedValueOnce(new Error('held back'));
+    const admit = vi.spyOn(node.identity, 'letInWord').mockRejectedValueOnce(new Error('held back'));
     onTestFinished(() => admit.mockRestore());
     const first = connection();
     await first.message(hello);
@@ -287,18 +287,16 @@ describe('invite links', () => {
     expect(first.link.accepted).toBe(false);
     expect((await a.host.peers!.links()).map((x) => x.state)).not.toContain('used');
     expect((node as unknown as { membership: { admission: { letIn: Map<string, unknown> } } }).membership.admission.letIn.has(key)).toBe(false);
-    // Its next try: let in, said in the policy, and the link used up.
+    // Its next try: let in, with this device's word for its join to carry (1054).
     const second = connection();
     await second.message(hello);
-    expect(second.said.map((m) => m.type)).toContain('welcome');
+    expect(second.said.find((m) => m.type === 'welcome')).toMatchObject({ letIn: { by: expect.any(String), sig: expect.any(String) } });
     expect(second.link.accepted).toBe(true);
-    expect(await node.identity.letInBy(l.id, signer)).toBe(true);
-    expect((await a.host.peers!.links()).map((x) => x.state)).toEqual(['used']);
   });
 
   it('for one person: a join whose first try could not be said let in goes on, and is let in as it connects again', async () => {
     const a = await start(repo());
-    const admit = vi.spyOn(a.host.peers!.node.identity, 'admit').mockRejectedValueOnce(new Error('held back'));
+    const admit = vi.spyOn(a.host.peers!.node.identity, 'letInWord').mockRejectedValueOnce(new Error('held back'));
     onTestFinished(() => admit.mockRestore());
     const link = await inviteFrom(a);
     const dir = await joinBy(link, 'bee', 40_000 * SLOW);

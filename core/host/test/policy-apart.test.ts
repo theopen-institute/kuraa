@@ -75,10 +75,10 @@ describe('a join that reaches the writer before its maker’s statement for thei
     await laptop.cp.writeNow();
     const l = decodeLink(await laptop.id.createLink(null, true, undefined, { key: laptop.key as never }));
     const d = await device(dee, 'Dee', await laptop.id.workspace(), await laptop.id.pin());
-    await laptop.id.admit(l.id, d.key.publicKey.toString('hex'), laptop.key as never);
+    const word = (await laptop.id.letInWord(l.id, d.key.publicKey.toString('hex'), laptop.key as never))!;
     await d.id.takeRecords(JSON.parse(JSON.stringify(await laptop.id.records())));
     await says(d);
-    await d.id.joinPolicy(l, d.key as never);
+    await d.id.joinPolicy(l, d.key as never, word);
     const all = JSON.parse(JSON.stringify(await d.id.records())) as { kind: string }[];
     // The operations first; a checkpoint written; then the rest.
     await laptop.id.takeRecords(all.filter((r) => r.kind === 'policy'));

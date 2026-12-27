@@ -141,8 +141,7 @@ describe('invites and pairing, under a policy', () => {
     const early = makeOp(ws.id, joinOp, (await id.policy()).heads, dee.signing);
     await id.takeRecords([...dee.records, record(early)]);
     expect((await id.policy()).role(deeId.id)).toBeNull();
-    await id.admit(l.id, hex(dee.signing), adaKey);
-    const join = makeOp(ws.id, joinOp, (await id.policy()).heads, dee.signing);
+    const join = makeOp(ws.id, { ...joinOp, letIn: (await id.letInWord(l.id, hex(dee.signing), adaKey))! }, (await id.policy()).heads, dee.signing);
     await id.takeRecords([record(join)]);
     expect((await id.members()).map((m) => m.key)).toContain(hex(dee.device));
     expect((await id.policy()).role(deeId.id)).toBe('member');

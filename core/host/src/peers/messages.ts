@@ -82,6 +82,7 @@ const welcome = z.looseObject({
   branch: z.string(),
   records: z.array(z.unknown()),
   secret: z.string().regex(/^[0-9a-f]{32,128}$/).optional(),
+  letIn: z.looseObject({ by: hexKey, at: z.number().int().nonnegative(), sig: z.string().regex(/^[0-9a-f]{128}$/) }).optional(),
   parts: z.number().int().positive().optional(),
 });
 
@@ -125,7 +126,7 @@ const kinds = {
   'work-unwanted': z.looseObject({ type: z.literal('work-unwanted'), id }),
   yours: z.looseObject({ type: z.literal('yours'), id: z.string().max(40), ask: z.unknown() }),
   'yours-answer': z.looseObject({ type: z.literal('yours-answer'), id: z.string().max(40), ok: z.boolean(), why: z.string().optional(), answer: z.unknown().optional() }),
-  bye: z.looseObject({ type: z.literal('bye'), reason: z.string() }),
+  bye: z.looseObject({ type: z.literal('bye'), reason: z.string(), code: z.string().max(32).optional() }),
   room: z.looseObject({ type: z.literal('room'), op: z.string() }),
   data: z.looseObject({ type: z.literal('data'), shelf: z.string(), frame: z.object({ meta: z.record(z.string(), z.unknown()), data: z.array(bytes) }) }),
   // TRANSITION(0868, until 0.35): the pack logs' message, with sealedPacks.ts.

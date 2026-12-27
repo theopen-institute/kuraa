@@ -1115,17 +1115,16 @@ describe('a device and its records', () => {
     expect((await id.linkTopics(Date.now() + 8 * 24 * 3_600_000)).topics).toEqual([]);
   });
 
-  it('makes invite links for one person or anyone, and knows those used up', async () => {
+  it('makes invite links for one person or anyone, and knows those revoked', async () => {
     const { id } = repo();
     await id.found();
     const once = decodeLink(await id.createLink(24, true));
     const anyone = decodeLink(await id.createLink(null, false));
     expect([once.once, anyone.once, anyone.expires]).toEqual([true, false, 0]);
     expect((await id.links()).map((l) => l.once)).toEqual([true, false]);
-    await id.useLink(once.id);
     await id.revokeLink(anyone.id);
-    expect((await id.revokedLinks()).sort()).toEqual([once.id, anyone.id].sort());
-    expect(await id.usedLinks()).toEqual([once.id]);
+    expect(await id.revokedLinks()).toEqual([anyone.id]);
+    expect(await id.usedLinks()).toEqual([]);
   });
 });
 

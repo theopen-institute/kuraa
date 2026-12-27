@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { another, clean, device, found, give, grant, handOver, hex, letIn, letInBeside, meet, removeP, revokeBy, role, says, someone } from './policySim.js';
+import { another, clean, device, found, give, grant, handOver, hex, letIn, meet, removeP, revokeBy, role, says, someone } from './policySim.js';
 import { NOT_SAID_YET } from '../src/peers/policyMaking.js';
 import { foundedState } from '../src/peers/founding.js';
 import { decodeLink, encodeLink, linkMessage, linkSigned } from '../src/peers/invite.js';
@@ -135,23 +135,6 @@ describe('a workspace handed on from a device that does not confirm its changes'
   });
 });
 
-// The fourth audit of 24 December.
-describe('someone let in whose join had not seen the word that let it in', () => {
-  it('is in all the same: a join is read after its admit, where held', async () => {
-    // Without the rule the two went by their IDs: in or out by chance, so several are tried.
-    for (let i = 0; i < 8; i++) {
-      const ada = someone('Ada');
-      const bo = someone('Bo');
-      const laptop = await found(ada);
-      const bos = await letInBeside(laptop, bo);
-      expect(await role(laptop, bo)).toBe('member');
-      await laptop.cp.writeNow();
-      await give(laptop, bos);
-      expect(await role(bos, bo)).toBe('member');
-    }
-  });
-});
-
 describe('a writer made so while behind', () => {
   it('goes on from the end of the chain of before once it holds it, so what that writer settled stays', async () => {
     const ada = someone('Ada');
@@ -198,14 +181,14 @@ describe('a join asked for before its device has said whose it is', () => {
     await laptop.cp.writeNow();
     const l = decodeLink(await laptop.id.createLink(null, true, undefined, { key: laptop.key as never }));
     const eves = await device(eve, 'Eve’s', (await laptop.id.workspace())!, await laptop.id.pin());
-    await laptop.id.admit(l.id, hex(eves.key), laptop.key as never);
+    const word = (await laptop.id.letInWord(l.id, hex(eves.key), laptop.key as never))!;
     await give(laptop, eves);
-    await expect(eves.id.joinPolicy(l, eves.key as never)).rejects.toThrow(NOT_SAID_YET);
+    await expect(eves.id.joinPolicy(l, eves.key as never, word)).rejects.toThrow(NOT_SAID_YET);
     // Said, it is made, names her, and counts though the owner's device settled in between.
     await give(eves, laptop);
     await laptop.cp.writeNow();
     await says(eves);
-    await eves.id.joinPolicy(l, eves.key as never);
+    await eves.id.joinPolicy(l, eves.key as never, word);
     expect((await eves.id.records()).find((r) => r.op?.t === 'join')?.person).toBe(eve.id);
     await give(eves, laptop);
     await laptop.cp.writeNow();

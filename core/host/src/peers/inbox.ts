@@ -13,7 +13,7 @@ import type { ServerWord } from './serverWord.js';
 import type { Saying } from './saying.js';
 import type { NodeEvents } from './nodeTypes.js';
 import { MAX_HAVE, MAX_RECORDS } from './gossip.js';
-import type { ControlMessage, PeerLink } from './link.js';
+import { isRefusalCode, type ControlMessage, type PeerLink } from './link.js';
 import { saidByPeer } from './said.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import type { SealedPacks } from './sealedPacks.js';
@@ -80,7 +80,7 @@ export class Inbox {
     const reason = byeHeardHere(saidByPeer(m.reason));
     if (link.accepted || this.ctx.joining()) this.ctx.log(`peers: ${saidByPeer(link.remote ?? link.hello?.name ?? link.key.slice(0, 8))} turned this device away: ${reason}`);
     link.refused = true;
-    this.ctx.events().refused?.(link, reason);
+    this.ctx.events().refused?.(link, reason, isRefusalCode(m.code) ? m.code : undefined);
     link.close();
   }
 

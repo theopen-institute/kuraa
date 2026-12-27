@@ -7,6 +7,7 @@ import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkLink, decodeLink, holderProven, linkProven, type InviteLink } from './invite.js';
 import { LET_IN_AGAIN, REMOVED, SERVER_ONE_PERSON } from './inviting.js';
+import type { LetIn } from './policyOps.js';
 import type { SigningKey } from '../signer.js';
 
 /** Why a device removed is not let in by a link. */
@@ -30,7 +31,7 @@ export interface AdmissionContext {
   workspace(): string;
   /** What a device does by its kind (access.ts, can). */
   can(device: string, cap: Capability): boolean;
-  /** This device's signing key now: what it says in the policy who it let in with (admit). */
+  /** This device's signing key now: what it signs its word with that it let someone in (1054, letInWord). */
   signingKeyNow(): Promise<SigningKey>;
   log(m: string): void;
   logUnlessClosing(e: Error): void;
@@ -105,91 +106,67 @@ export class Admission {
   /**
    * Let in, here, a device that is not in and shows an invite link in its hello (0071, 0121, 0654): the link checked
    * (made by a device in, signed, not expired, revoked or used, its grant an admin's in the policy), its holder shown
-   * to be the device on this connection; who was let in said in the policy, a link for one person used up, then the
-   * device let in (1000 A7: not let in where the policy could not say so, told to ask again). One at a time here (0071): two at once by a link for one person would both pass the check
-   * before either used it up. Why not, or the link and the name the device is let in as.
+   * to be the device on this connection; then the device let in, with this device's word that it was, for its join to
+   * carry (1054: nothing said in the policy here, and nothing used up; a link for one person is used as a join by it
+   * counts). One at a time here (0071). Why not, or the link, the name the device is let in as, and the word.
    */
-  byLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; name: string }> {
+  byLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; name: string; letIn: LetIn | null }> {
     return this.oneAtATime(async () => {
       const checked = await this.checkByLink(link, h);
       if ('why' in checked) return checked;
       if ((await this.ctx.identity.removed()).includes(link.key)) return { why: REMOVED };
-      // Let in by it before (1040: its join stopped midway): nothing said or used up again.
-      if (!checked.again && !(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
+      const letIn = await this.word(checked.l, h);
+      if (letIn === undefined) return { why: LET_IN_AGAIN };
       const name = await this.admit(link.key, h.name ?? 'device');
       if (!name) return { why: REMOVED };
-      return { l: checked.l, name };
+      return { l: checked.l, name, letIn };
     });
   }
 
   /**
    * Let in by a link, here, a device in the workspace already (0883): a device of someone in it joining by a link into
    * a group (0729: every link for someone who may change puts them in one), or a server's join tried again (0099). The
-   * device is in, so nothing of its own is let in; but its join by the link counts only for whom a device that may let
-   * someone in by it said so in the policy (admit, 0711), which a device in was welcomed without, so its join never
-   * counted (notLetIn). The link checked and its holder said let in, as a stranger's is; where a device said so before,
-   * nothing again (`before`). Why not, or the link.
+   * device is in, so nothing of its own is let in; its join by the link counts by the word of a device that may let
+   * someone in by it (0711), given here, the link checked and its holder shown as a stranger's is. Why not, or the
+   * link and the word.
    */
-  again(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; before: boolean }> {
+  again(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; letIn: LetIn | null }> {
     return this.oneAtATime(async () => {
-      let l: InviteLink;
-      try {
-        l = decodeLink(h.link!);
-      } catch (e) {
-        return { why: (e as Error).message };
-      }
-      if (h.signer !== undefined && (await this.ctx.identity.letInBy(l.id, h.signer))) return { l, before: true };
       const checked = await this.checkByLink(link, h);
       if ('why' in checked) return checked;
-      // Used by this very key before (1040): as one let in by it before.
-      if (checked.again) return { l: checked.l, before: true };
-      if (!(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
-      return { l: checked.l, before: false };
+      const letIn = await this.word(checked.l, h);
+      return letIn === undefined ? { why: LET_IN_AGAIN } : { l: checked.l, letIn };
     });
   }
 
   /**
-   * Who was let in by a link said in the policy (admit), and then a link for one person used up: the link checked here,
-   * by this device's clock. In that order (1000 A7): a link used up for someone whose admission was never kept let no
-   * one in, for good. Whether it was said; where it could not be, nothing is used up, and the device may ask again.
+   * This device's word that it let the holder of the hello's signing key in by the link (Identity.letInWord); null
+   * where there is none to give (no policy, no signing key said); undefined where it could not be given just now.
    */
-  private async letInBy(l: InviteLink, h: Hello): Promise<boolean> {
-    // Let in by it, in the policy (admit): its holder's join counts.
-    if (h.signer !== undefined) {
-      try {
-        await this.ctx.identity.admit(l.id, h.signer, await this.ctx.signingKeyNow());
-      } catch (e) {
-        this.ctx.log(`peers: could not say in the policy who was let in, so not let in: ${(e as Error).message}`);
-        return false;
-      }
+  private async word(l: InviteLink, h: Hello): Promise<LetIn | null | undefined> {
+    if (h.signer === undefined) return null;
+    try {
+      return await this.ctx.identity.letInWord(l.id, h.signer, await this.ctx.signingKeyNow());
+    } catch (e) {
+      this.ctx.log(`peers: could not give this device's word that it let a device in, so not let in: ${(e as Error).message}`);
+      return undefined;
     }
-    // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it. Not
-    // kept, the admission stands all the same: the policy counts one join by a link for one person.
-    if (l.once) await this.ctx.identity.useLink(l.id).catch((e: Error) => this.ctx.log(`peers: could not keep invite link ${l.id} as used: ${e.message}`));
-    return true;
   }
 
   /** The link a device shows checked (byLink), and that the device holds it: why not, or the link. */
-  private async checkByLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; again?: true }> {
+  private async checkByLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink }> {
     let why = await this.refuseLink(h.link!);
     // A link for one person, used by this very key (1040, Identity.usedBy): its holder is let in by it again, shown
     // below to hold the link and the key as at the first time.
-    let again = false;
-    if (why && h.signer !== undefined) {
-      const used = await this.usedAgain(h.link!, h.signer);
-      if (used) {
-        why = await this.refuseLink(h.link!, true);
-        again = !why;
-      }
-    }
+    if (why && h.signer !== undefined && (await this.usedAgain(h.link!, h.signer))) why = await this.refuseLink(h.link!, true);
     if (why) return { why: `not paired with this device, and ${why}` };
     const l = decodeLink(h.link!);
     const exposed = this.ctx.can(this.ctx.myKey(), 'exposed');
-    // A server lets people in by a link for one person only (0112): its admit counts for no other (policy.ts), and
+    // A server lets people in by a link for one person only (0112): its word counts for no other (judging.ts), and
     // by a link for anyone, a stranger with fresh keys could be let in, and fetch everything, over and over.
     if (exposed && !l.once) return { why: SERVER_ONE_PERSON };
     // Only someone who could have made the link lets its holder in (0711, rules 22): a device of anyone else leaves it
-    // to one of theirs, as its admit would count for nothing. Its expiry is this device's clock, taken at their word.
+    // to one of theirs, as its word would count for nothing. Its expiry is this device's clock, taken at their word.
     const notMine = exposed ? null : await this.ctx.identity.refuseLetIn(l, (await this.ctx.signingKeyNow()).publicKey.toString('hex'));
     if (notMine) return { why: `not paired with this device, and ${notMine}` };
     // A link granting a role with no key of its own, from before 0121: no device lets anyone in by one (0754: a server
@@ -204,7 +181,7 @@ export class Admission {
     // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
     // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).
     if (link.closed) return { why: 'its connection closed' };
-    return { l, ...(again ? { again: true as const } : {}) };
+    return { l };
   }
 
   /**
@@ -246,6 +223,10 @@ export class Admission {
     const members = [this.ctx.myKey(), ...(await this.ctx.identity.membersOfRecord()).map((m) => m.key)];
     // `usedCounts`: for the one it was used by (usedAgain), its use is no reason to refuse; a revocation on purpose is (usedBy).
     const revoked = (await this.ctx.identity.revokedLinks()).filter((id) => !(usedCounts && id === l.id));
-    return checkLink(l, { workspace: this.ctx.workspace(), members, revoked }) ?? this.ctx.identity.refuseGrant(l);
+    const why = checkLink(l, { workspace: this.ctx.workspace(), members, revoked });
+    if (why) return why;
+    // For one person, and a join by it counts (1054): used.
+    if (l.once && !usedCounts && (await this.ctx.identity.usedLinks()).includes(l.id)) return 'the link was used, or revoked';
+    return this.ctx.identity.refuseGrant(l);
   }
 }

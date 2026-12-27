@@ -17,9 +17,8 @@ describe('the second full audit of 24 December: the rules', () => {
     await laptop.id.adminOp({ t: 'grant', group: 'team', who: ada.id, role: 'admin' } as never, laptop.key as never);
     // A link for anyone into the group: Cy's device let in by it, its join made.
     const l = decodeLink(await laptop.id.createLink(null, false, undefined, { key: laptop.key as never, group: 'team' }));
-    await laptop.id.admit(l.id, hex(cys.key), laptop.key as never);
     await all([laptop, cys]);
-    await cys.id.joinPolicy(l, cys.key as never);
+    await cys.id.joinPolicy(l, cys.key as never, (await laptop.id.letInWord(l.id, hex(cys.key), laptop.key as never))!);
     await all([laptop, cys]);
     await laptop.cp.writeNow();
     await all([laptop, cys]);
@@ -36,11 +35,9 @@ describe('the second full audit of 24 December: the rules', () => {
     await laptop.cp.writeNow();
     await all([laptop, cys]);
     for (const d of [laptop, cys]) expect(await inGroup(d, 'team', cy.id), d.label).toBe(false);
-    // Let in by it again (a device that may says so anew), the join counts.
-    expect(await laptop.id.letInBy(l.id, hex(cys.key))).toBe(false);
-    await laptop.id.admit(l.id, hex(cys.key), laptop.key as never);
-    await all([laptop, cys]);
-    await cys.id.makePolicy(join as never, cys.key as never);
+    // Let in by it again (a device that may gives its word anew), the join counts.
+    await new Promise((r) => setTimeout(r, 2));
+    await cys.id.joinPolicy(l, cys.key as never, (await laptop.id.letInWord(l.id, hex(cys.key), laptop.key as never))!);
     await all([laptop, cys]);
     await laptop.cp.writeNow();
     await all([laptop, cys]);

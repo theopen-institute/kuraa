@@ -56,6 +56,14 @@ export type PolicyOp =
       linkKey?: string; linkProof?: string;
       /** What a server joined by it reads (0121): everything, as 0110 has it (the only reading there is yet). */
       reads?: 'all';
+      /**
+       * The word of the device that let its maker in (1054): its signing key, when by its clock, and that key's
+       * signature that it let the holder of the join's signing key in by the link then (letInMessage), having checked
+       * the link. The join counts where whoever signs with `by` could have made the link, as the join falls (0711),
+       * and uses the word up: made again, it needs one anew. Without it, as made before 1054, by an `admit` operation
+       * before it.
+       */
+      letIn?: LetIn;
     }
   /** `nonce` (0121): the space's ID is its maker's (spaceIdFor), so no one else makes it again. */
   | { t: 'space'; id: string; audience: string[]; nonce?: string }
@@ -76,6 +84,7 @@ export type PolicyOp =
    */
   | { t: 'cutoff'; of: string; space: string; heads: string[] }
   | { t: 'unlink'; link: string; group: string }
+  // TRANSITION(1054, until 0.41): the word that let someone in as an operation of its own, read for the joins made before; never made.
   | { t: 'admit'; link: string; key: string }
   /**
    * A page published (0268): `path` in the clear for the workspace's own files, by its hash (hashedPath) for a file in
@@ -306,7 +315,7 @@ function encodeOp(op: SignedOp): string {
     case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state), ...sealedSecretText(op.secret), ...handedText(op.handed)) : signedText('genesis', signedList(op.admins), '');
     case 'grant': return signedText('grant', op.group, op.who, op.role);
     case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
-    case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
+    case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []), ...(op.letIn ? [`a:${op.letIn.by}`, `t:${op.letIn.at}`, `s:${op.letIn.sig}`] : []));
     case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
     case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
     case 'owner': return signedText('owner', op.who, ...(op.given !== undefined ? [`n:${op.n}`, ...(op.link ? [`l:${op.link}`] : []), `k:${op.personKey}`, `g:${op.given}`] : []));
@@ -362,6 +371,16 @@ const handedText = (h: HandedWord | undefined): string[] => (h ? [`h:${h.who}`, 
 /** What the giver's identity signs to hand the workspace on (0979: handoverText): to `who`, or by a link for one person. */
 export const handoverMessage = (workspace: string, genesis: string, to: { who: string; link?: string }, n: number, signer: string) =>
   Buffer.from(handoverText(workspace, genesis, to.link ? `l:${to.link}` : to.who, n, signer));
+
+/** The word of a device that let someone in by a link (1054), as their join carries it. */
+export interface LetIn { by: string; at: number; sig: string }
+
+/**
+ * What a device's signing key signs to let the holder of `signer` in by a link (1054): for this workspace and its
+ * beginning, as the link's grant is, and when (`at`, its clock: each time it lets them in is a word of its own).
+ * Carried in their join, which counts by it.
+ */
+export const letInMessage = (workspace: string, genesis: string | null, link: string, signer: string, at: number) => Buffer.from(signedText('kuraa-let-in', workspace, genesis ?? '', link, signer, String(at)));
 
 /** What a link's own key signs (0121): that the holder of this signing key joins by the link. */
 export const linkProofMessage = (workspace: string, link: string, signer: string) => Buffer.from(signedText('kuraa-link-proof', workspace, link, signer));
@@ -475,6 +494,7 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({
     t: z.literal('join'), group, role: z.enum(['admin', 'member', 'server']), link: linkId, once: z.boolean(), granter: hexKey, grant: signature,
     expires: z.int().nonnegative(), issuer: hexKey, linkKey: hexKey.optional(), linkProof: signature.optional(), reads: z.literal('all').optional(),
+    letIn: z.object({ by: hexKey, at: z.int().nonnegative(), sig: signature }).optional(),
   })
     // A link's key and its proof (0121): both, or neither. A server's join (0099): for the workspace alone; what it reads, only a server's.
     .refine((o) => (o.linkKey === undefined) === (o.linkProof === undefined))

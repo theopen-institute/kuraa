@@ -30,7 +30,7 @@ import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
 import { aboutOf, genesisHeld, policyEntry, readRecord, sealedSlot, signRecord, statementNumber, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
-import { boundGrantMessage, byIdentity, genesisStateHolds, handedOn, handoverMessage, linkProofMessage, stateText, type GenesisState, type HandedWord, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
+import { boundGrantMessage, byIdentity, genesisStateHolds, handedOn, handoverMessage, linkProofMessage, stateText, type GenesisState, type HandedWord, type JoinRole, type LetIn, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import { verifyHex } from './keyKinds.js';
 import type { Person, Vouched } from './person.js';
@@ -1065,6 +1065,10 @@ export class Identity {
     const read = await this.settled();
     if (placesDevices([...read.begun, ...read.keys])) return true;
     const records = (await this.records()).filter((r) => r.kind === 'policy' && r.workspace === ws.id);
+    // TRANSITION(1054, until 0.41): so too a log that places an `admit`, the word that let someone in as an operation
+    // of its own: begun again, it holds joins that count by the state alone, and the reading of `admit` can go.
+    const admits = new Set(records.filter((r) => r.op?.t === 'admit').map((r) => `p:${r.subject}`));
+    if (admits.size && [...read.begun, ...read.keys].some((k) => admits.has(k))) return true;
     const genesis = records.find((r) => r.subject === pin);
     if (!genesis || goesOnFrom(genesis)) return false;
     if (await isThereAsync(join(this.stateDir, LOG_FROM_BEFORE))) return true;
@@ -1635,7 +1639,10 @@ export class Identity {
         // Left for another that goes on from the same (goOnIfBegun, the lesser of two): all it made under this one,
         // placed or not, as none of it follows from the other.
         const beside = goesOnFrom(next) !== pin;
-        const mine = (beside ? ours.filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis') : (await this.settled()).tail).filter((r) => r.kind === 'policy' && r.by === self && r.subject !== genesis).length;
+        // Its own, and the join of someone it let in by a link (1054: its word is in their join, and it is the one to let them in again).
+        const signer = await this.signingKeyOf(self);
+        const mine = (beside ? ours.filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis') : (await this.settled()).tail)
+          .filter((r) => r.kind === 'policy' && r.subject !== genesis && (r.by === self || (!!signer && r.op?.t === 'join' && r.op.letIn?.by === signer))).length;
         await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, under: genesis, began: was.at, left: Date.now(), ...(mine ? { mine } : {}), ...(differed.length ? { differed } : {}) }]));
       }
       // What this device kept beside the records of the log of before; then the pin, and the records themselves. Cut
@@ -2271,8 +2278,8 @@ export class Identity {
   }
 
   /** Joined by a link that puts its holder in a group: say so in the policy (inviting.ts, joinPolicy). */
-  joinPolicy(l: InviteLink, key: KeyPair): Promise<void> {
-    return this.inviting.joinPolicy(l, key);
+  joinPolicy(l: InviteLink, key: KeyPair, letIn?: LetIn): Promise<void> {
+    return this.inviting.joinPolicy(l, key, letIn);
   }
 
   /** Revoke a link, on record, and unlink it in the policy with this person's key (inviting.ts, revokeLink). */
@@ -2285,24 +2292,14 @@ export class Identity {
     return this.inviting.unlinkStale(key);
   }
 
-  /** Say in the policy that this device let someone in by a link (inviting.ts, admit). */
-  admit(link: string, signer: string, key: KeyPair): Promise<void> {
-    return this.inviting.admit(link, signer, key);
-  }
-
-  /** Whether a device has said in the policy that it let the holder of `signer` in by the link (inviting.ts, letInBy). */
-  letInBy(link: string, signer: string): Promise<boolean> {
-    return this.inviting.letInBy(link, signer);
+  /** This device's word that it let the holder of `signer` in by a link, for their join to carry (inviting.ts, letInWord). */
+  letInWord(link: string, signer: string, key: KeyPair): Promise<LetIn | null> {
+    return this.inviting.letInWord(link, signer, key);
   }
 
   /** Whether a link for one person, used, was used by the holder of `signer`, who may be let in by it again (inviting.ts, usedBy). */
   usedBy(link: string, signer: string): Promise<boolean> {
     return this.inviting.usedBy(link, signer);
-  }
-
-  /** A link for one person has let them in: on record, so no device lets anyone else in by it. */
-  useLink(id: string): Promise<void> {
-    return this.inviting.useLink(id);
   }
 
   /** Links that no longer let anyone in: revoked, or used (for one person). */

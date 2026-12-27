@@ -12,6 +12,8 @@ import { NOT_SAID_YET } from './policyMaking.js';
 import { saidByPeer } from './said.js';
 import { readRecord } from './records.js';
 import type { SigningKey } from '../signer.js';
+import type { LetIn } from './policyOps.js';
+import { isHexKey, isSignature } from './shapes.js';
 
 /**
  * The most parts of records a welcome is said to come in (0615: welcome, parts), each MAX_RECORDS at the most: more
@@ -60,8 +62,8 @@ export class Welcomes {
   /** A welcome in parts (0615), with its records so far, and how many parts are still to come. */
   private readonly welcoming = new WeakMap<PeerLink, { m: Extract<ControlMessage, { type: 'welcome' }>; records: unknown[]; left: number }>();
 
-  /** The link whose join could not be made yet, as this device had not said whose it is (policyMaking.ts, NOT_SAID_YET). */
-  private waiting: InviteLink | null = null;
+  /** The link whose join could not be made yet, as this device had not said whose it is (policyMaking.ts, NOT_SAID_YET), and the word that let it in. */
+  private waiting: { l: InviteLink; letIn?: LetIn } | null = null;
 
   constructor(private readonly ctx: WelcomesContext) {}
 
@@ -70,10 +72,10 @@ export class Welcomes {
    * it was never made again, and its person held the workspace in no one's People. Whether it was made.
    */
   async joinAgain(): Promise<boolean> {
-    const l = this.waiting;
-    if (!l) return false;
+    const w = this.waiting;
+    if (!w) return false;
     try {
-      await this.ctx.identity.joinPolicy(l, await this.ctx.signingKeyNow());
+      await this.ctx.identity.joinPolicy(w.l, await this.ctx.signingKeyNow(), w.letIn);
     } catch (e) {
       if ((e as Error).message !== NOT_SAID_YET) this.waiting = null;
       return false;
@@ -111,13 +113,13 @@ export class Welcomes {
 
   /**
    * Welcome a device let in by a link (heard): what it needs to set itself up, with the workspace's secret, which the
-   * link no longer carries (0050). Its records in parts (0615), the welcome holding as many as fit in one message
+   * link no longer carries (0050), and this device's word that it let it in, for its join to carry (1054). Its records in parts (0615), the welcome holding as many as fit in one message
    * (a device of a release before takes those whole), the rest in records messages after it, which a device of this
    * release takes with the welcome, and one before takes as records from a device it has let in.
    */
-  async welcome(link: PeerLink): Promise<void> {
+  async welcome(link: PeerLink, letIn?: LetIn | null): Promise<void> {
     const members = (await this.ctx.identity.members()).filter((x) => x.key !== link.key);
-    const welcome = { type: 'welcome' as const, name: this.ctx.name(), members: members.map((x) => ({ key: x.key, name: x.name })), branch: await this.ctx.branch(), secret: this.ctx.ws().secret };
+    const welcome = { type: 'welcome' as const, name: this.ctx.name(), members: members.map((x) => ({ key: x.key, name: x.name })), branch: await this.ctx.branch(), secret: this.ctx.ws().secret, ...(letIn ? { letIn } : {}) };
     const room = Math.max(0, this.ctx.parts().welcome - Buffer.byteLength(JSON.stringify(welcome)));
     const [first = [], ...rest] = inParts(await this.ctx.identity.records(), { ...this.ctx.parts(), first: room, firstMost: Infinity });
     link.send({ ...welcome, records: first, ...(rest.length ? { parts: rest.length } : {}) });
@@ -222,9 +224,11 @@ export class Welcomes {
       if (person) await this.ctx.syncPerson();
       const l = decodeLink(this.ctx.ticket()!);
       let failed: string | null = null;
-      await this.ctx.identity.joinPolicy(l, await this.ctx.signingKeyNow()).catch((e: Error) => {
+      // The word of the device that let this one in (1054), where it is one: its join carries it.
+      const letIn = isHexKey(m.letIn?.by) && isSignature(m.letIn?.sig) && Number.isSafeInteger(m.letIn?.at) && m.letIn.at >= 0 ? { by: m.letIn.by, at: m.letIn.at, sig: m.letIn.sig } : undefined;
+      await this.ctx.identity.joinPolicy(l, await this.ctx.signingKeyNow(), letIn).catch((e: Error) => {
         // Not said yet whose this device is (its identity's key not here, no vouch kept): made once it is (joinAgain).
-        if (e.message === NOT_SAID_YET) this.waiting = l;
+        if (e.message === NOT_SAID_YET) this.waiting = { l, letIn };
         else failed = e.message;
         this.ctx.log(`peers: could not join the workspace's policy: ${e.message}`);
       });

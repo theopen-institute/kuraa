@@ -77,8 +77,12 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     if (s?.disagrees) out.push({ level: 'failing', text: S.health.disagrees, where: 'people' });
     if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
     // The log's last beginning (1020): changes of this device's not kept; one this device cannot follow.
-    if (s?.differs) out.push({ level: 'failing', text: S.health.beginningDiffers, where: 'people' });
-    if (s?.missed) out.push({ level: 'failing', text: S.health.missed, where: 'people' });
+    // On the primary device: one of the owner's since signed out restated the record beside this one, and changes were
+    // confirmed under it (1048). The owner's to say, as tidying here undoes those: said in place of what follows, which
+    // would send them elsewhere.
+    if (s?.besideBegun) out.push({ level: 'failing', text: S.health.besideBegun(s.besideBegun), where: 'people' });
+    else if (s?.differs) out.push({ level: 'failing', text: S.health.beginningDiffers, where: 'people' });
+    else if (s?.missed) out.push({ level: 'failing', text: S.health.missed, where: 'people' });
     if (s?.begun?.mine) out.push({ level: 'delayed', text: S.health.notKept(s.begun.mine), where: 'people' });
     // People this device knew out, in again since the record began again (1047): by name, for whoever may take them out.
     if (s?.back?.length) out.push({ level: 'failing', text: S.health.backIn(s.back.map((id) => p.people?.people.find((x) => x.id === id)?.name ?? S.health.someone).join(', '), s.back.length), where: 'people' });

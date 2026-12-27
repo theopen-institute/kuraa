@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-351 not decided and 531 left for later, in 409 records.
+352 not decided and 533 left for later, in 410 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 142
+- [Identity, keys and permissions](#identity-keys-and-permissions): 145
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -2398,6 +2398,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Someone let in under the beginning left, who is out under the new one: their device says it cannot follow (`missed`); the others say nothing of them.
 - A role changed, or a device signed out, under the beginning left.
+
+### [1048](1048-a-beginning-beside-by-a-writer-put-out.md) Devices left under a beginning by a writer since signed out are brought back
+
+*Not decided* ([Not decided](1048-a-beginning-beside-by-a-writer-put-out.md#not-decided)):
+
+- A split this does not mend (a review's replay of the random histories): the primary device ends its term, a device already signed out takes it up and begins the log again, and the first follows, letting go of the…
+
+*Later* ([Later](1048-a-beginning-beside-by-a-writer-put-out.md#later)):
+
+- A writer put out that began the log again twice: the devices two beginnings down do not cross (`goOnIfBegun` looks one beginning back).
+- The random histories weighted so that these orders of events come by the dozen, as the acceptance of this mend.
 
 ## Hosts, hubs and servers
 

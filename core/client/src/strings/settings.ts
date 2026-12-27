@@ -348,6 +348,8 @@ export const settingsStrings = {
     /** 1047: people this device knew taken out, in again as the record was restated from a device that had not heard. */
     backIn: message('{names} {n, plural, one {was} other {were}} taken out of this workspace, and {n, plural, one {is} other {are}} in it again: its record of who is in it was restated from a device that had not heard. Take them out again in People if they should not be in.', 'names', 'n'),
     someone: 'Someone',
+    /** 1048: on the primary device; a device of the owner's, since signed out, restated the record, and changes were confirmed under that. */
+    besideBegun: message('Some devices in this workspace still follow a device of yours that has been signed out, and {n, plural, one {# change} other {# changes}} to who is in it {n, plural, one {was} other {were}} confirmed there. To bring them back, choose Tidy the record of changes in People; {n, plural, one {that change is} other {those changes are}} then undone, to be made again if wanted.', 'n'),
     beginningDiffers: 'The owner’s device has restated who is in this workspace, and it does not match what this device has on record. This device has not accepted it. Update Kuraa on both; if it stays, check with the owner.',
     missed: 'This device was away while this workspace changed and can no longer follow who is in it. Ask someone in it for a new invitation link.',
     proposed: 'Something in People is waiting for your decision.',

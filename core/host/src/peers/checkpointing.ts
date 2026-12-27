@@ -75,6 +75,11 @@ export interface Settling {
    * this device were not kept. `missed`: this device cannot
    * follow a beginning it holds, and joins again by a link.
    */
+  /**
+   * On the writer: a device of the owner's since put out began the log again beside this one, and so many changes were
+   * settled under it (1048: Identity.begunBeside); the owner tidies the record here to bring its devices over, undoing those.
+   */
+  besideBegun?: number;
   begun?: { at: number; mine: number };
   /** People this device knew out of the workspace, in again since the log began again (1047: Identity.begunSaid). */
   back?: string[];
@@ -119,7 +124,7 @@ export class Checkpointing {
     // The writer's key is the owner's still, and no device signs with it (1044): each that did says another key since,
     // signed in again without the one before signed out. Said only to the owner's own device, which may sign it out.
     const writerGone = ownersOther && elsewhere && !canTake && !(await this.ctx.identity.devicesSigningWith(read.writer!)).length ? read.writer! : null;
-    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(canTake ? { canTake: true } : {}), ...(writerGone ? { writerGone } : {}), ...(await this.ctx.identity.begunSaid()) };
+    return { ...settling, writer: here ? 'here' : elsewhere ? 'elsewhere' : 'none', ...(writerName ? { writerName } : {}), ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(canTake ? { canTake: true } : {}), ...(writerGone ? { writerGone } : {}), ...(await this.ctx.identity.begunSaid()), ...(here ? await this.besideBegun() : {}) };
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */
@@ -191,6 +196,11 @@ export class Checkpointing {
     return next;
   }
 
+  private async besideBegun(): Promise<{ besideBegun?: number }> {
+    const beside = await this.ctx.identity.begunBeside();
+    return beside?.settled ? { besideBegun: beside.settled } : {};
+  }
+
   /** This device made the writer, as its person says (Confirm changes on this device), where there is none to wait for. Whether it is the writer now. */
   async takeTerm(): Promise<boolean> {
     await this.writeNow(true);
@@ -213,6 +223,19 @@ export class Checkpointing {
       await this.ctx.identity.beginInPlace(await this.ctx.signing());
       await this.ctx.told();
       return null;
+    }
+    // A beginning beside this one, made by a key of the owner's since put out and not followed here (1048): the
+    // devices that went on under it stay there, two workspaces for good. With nothing settled under it that this
+    // device holds, the writer begins the log again by itself, and they cross to that; else it is the owner's to
+    // say (settling, `besideBegun`: Tidy the record of changes), as what was settled there is undone by it.
+    if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.settles) {
+      const beside = await this.ctx.identity.begunBeside();
+      if (beside && !beside.settled) {
+        this.ctx.log(`peers: a device of the owner's since signed out began the log again (${beside.genesis.slice(0, 8)}…), with nothing settled under it held here: begun again here, for the devices under that one to cross to`);
+        await this.ctx.identity.beginInPlace(await this.ctx.signing());
+        await this.ctx.told();
+        return null;
+      }
     }
     // Made the writer while behind (it signed the lost writer out before it had heard all that one settled): where
     // the chain of before is held longer now, this device goes on from its end, appointed there, and what it placed

@@ -80,7 +80,11 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     // On the primary device: one of the owner's since signed out restated the record beside this one, and changes were
     // confirmed under it (1048). The owner's to say, as tidying here undoes those: said in place of what follows, which
     // would send them elsewhere.
+    // Or the workspace goes on as two (1050): handed on while a device went on by itself, or restated two ways. Each
+    // side keeps all that was written; its people are told whose the other is, in place of "missed", which it is.
+    const copies = s?.besideBegun ? [] : (s?.copies ?? []);
     if (s?.besideBegun) out.push({ level: 'failing', text: S.health.besideBegun(s.besideBegun), where: 'people' });
+    else if (copies.length) out.push({ level: 'failing', text: S.health.otherCopy([...new Set(copies.map((c) => p.people?.people.find((x) => x.id === c.owner)?.name ?? S.health.someone))].join(', '), copies.some((c) => c.handed) ? 'handed' : 'other'), where: 'people' });
     else if (s?.differs) out.push({ level: 'failing', text: S.health.beginningDiffers, where: 'people' });
     else if (s?.missed) out.push({ level: 'failing', text: S.health.missed, where: 'people' });
     if (s?.begun?.mine) out.push({ level: 'delayed', text: S.health.notKept(s.begun.mine), where: 'people' });

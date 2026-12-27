@@ -566,10 +566,12 @@ export interface Begun { pin: string; from?: string; ops: Set<string>; checkpoin
  * is or was a possible owner's (`owned`): of two beginnings the one by a key the owner's now is followed, then the
  * lesser (Identity.goOnIfBegun), so the greater is held too (the third full audit: a writer that began the log again
  * and was then signed out left the devices under its beginning there for good, where the next writer's had the
- * greater ID). Anyone else's beside it is not held: a member's, made by the thousand, stayed on every device.
+ * greater ID). So too one that leaves this device's line further back, or carries a handover's word (1050): another
+ * line of the workspace, said to its people (Identity.linesBeside), one record each. Anyone else's beside it is not
+ * held: a member's, made by the thousand, stayed on every device.
  */
 export const genesisHeld = (subject: string, after: string | undefined, b: Pick<Begun, 'pin' | 'from' | 'before'>, owned: boolean): boolean =>
-  subject === b.pin || b.before.has(subject) || after === b.pin || (!!b.from && after === b.from && owned);
+  subject === b.pin || b.before.has(subject) || after === b.pin || (!!after && (after === b.from || b.before.has(after)) && owned);
 
 /**
  * Whether a record is of the log as it stands where the log has begun again (1020), this device's own too: a genesis
@@ -581,7 +583,7 @@ export const genesisHeld = (subject: string, after: string | undefined, b: Pick<
 function underBegun(r: MemberRecord, b: Begun, ownerKeys?: ReadonlySet<string>): boolean {
   if (r.kind === 'policy') {
     const e = policyEntry(r);
-    return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b, !ownerKeys || ownerKeys.has(r.signer ?? '')) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
+    return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b, !ownerKeys || ownerKeys.has(r.signer ?? '') || !!e.op.handed) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
   }
   if (r.kind === 'checkpoint') return r.previous ? b.checkpoints.has(r.previous) : !!r.placed?.includes(`p:${b.pin}`);
   if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under === b.pin;

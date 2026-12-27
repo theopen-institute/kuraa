@@ -6,7 +6,7 @@ changes: [0942, 0974, 0070, 0862]
 # 0979 · A handover the identity's own act
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1012](1012-the-policy-reviewed-settled-work-judged-once.md).
+> Changed by [1012](1012-the-policy-reviewed-settled-work-judged-once.md) and [1050](1050-a-change-of-owner-is-a-new-beginning.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-20), the first item left under *Not decided* in

@@ -334,7 +334,8 @@ export class Bringing {
    */
   private waitFor(key: string, what: string, from: { key: string; name: string }, ops: string[]): void {
     const asked = this.askFor(ops);
-    const { first, gaveUp } = this.policyWaiting.waiting(key, what, from.key, ops, asked);
+    // Where the workspace goes on as two copies (1050), what waits is the other copy's work: never given up on.
+    const { first, gaveUp } = this.policyWaiting.waiting(key, what, from.key, ops, asked && !this.twoCopies);
     const work = what === 'space' ? 'work in a space' : `work on ${what}`;
     const short = (list: string[]) => list.map((o) => o.slice(0, 8)).join(', ');
     if (gaveUp.length) {
@@ -343,11 +344,15 @@ export class Bringing {
     } else if (first) this.host.log(`peers: ${from.name}'s ${work} is waiting for the workspace's policy (${short(ops)})`);
   }
 
+  /** Whether this device knows the workspace to go on as two copies (gateContext), as it last read. */
+  private twoCopies = false;
+
   /** The policy, people and cutoffs work is judged by, worked out once for each set of records (0071); null: no policy. */
   private async gateContext() {
     const id = this.node.identity;
     const records = await id.records();
-    const digest = digestOf(records);
+    // With the beginning it is under: the same records are read otherwise once it goes on under another (1050).
+    const digest = `${digestOf(records)}:${(await id.pin()) ?? ''}`;
     if (this.gateCache?.digest !== digest) {
       const ctx = (async () => {
         const policy = await id.policy(records);
@@ -358,6 +363,12 @@ export class Bringing {
         // Held whole (0121): an operation whose past is not all here is not known, so work naming it waits for the rest, and
         // is not judged by a policy short of someone's join.
         const known = wholeOps(records);
+        // Not the beginnings of the workspace's other copy (1050), held to say it is there: work that names one, or what
+        // was changed under one (never held here), is that copy's, and waits, not given up on (waitFor). The two may
+        // differ on who may write, and a merge one makes without what it refuses would undo it in the other.
+        const beside = await id.beginningsBeside();
+        for (const g of beside) known.delete(g);
+        this.twoCopies = beside.size > 0 || (await id.linesBeside()).length > 0;
         // Servers, now or before (0099): the keys whose joins as a server counted.
         const servers = await id.everServers(records);
         return { policy, known, servers, personOf: (k: string) => byKey.get(k) ?? null, nameOf: (p: string) => names.get(p) ?? (servers.has(p) ? 'a server' : null), cutKeys: await id.cutKeys() };

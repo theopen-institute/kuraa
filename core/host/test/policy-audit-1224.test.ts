@@ -263,8 +263,8 @@ describe('a computer removed by the owner or an admin', () => {
 
 describe('a workspace whose handover can be confirmed by no one', () => {
   // Two of the owner's devices began the log apart; one handed on to Bo; the other's longer chain came, and its device
-  // went away; the old owner left. Bo reads as the owner and may write no checkpoint that counts.
-  it('is claimed again by its owner, who confirms changes from then on', async () => {
+  // went away; the old owner left.
+  it('is Bo’s to write since the handover begins the log again (1050), and claimed again all the same', async () => {
     const ada = someone('Ada');
     const bo = someone('Bo');
     const cy = someone('Cy');
@@ -291,10 +291,12 @@ describe('a workspace whose handover can be confirmed by no one', () => {
     await removeP(laptop, ada).catch(() => undefined);
     await meet(laptop, bos);
     for (let i = 0; i < 3; i++) await bos.cp.writeNow();
-    const stuck = await bos.cp.settling();
+    // Since 1050 the handover began the log again under Bo, whose device writes it: the other chain, the longer, is
+    // of the log before and takes nothing from it. (Before, Bo read as the owner and no checkpoint of theirs counted.)
+    const now = await bos.cp.settling();
     expect((await bos.id.policy()).owner).toBe(bo.id);
-    expect(stuck.writer).not.toBe('here');
-    expect(stuck.settled).toBeLessThan(stuck.of);
+    expect(now.writer).toBe('here');
+    expect(now.settled).toBe(now.of);
     // Claimed again it is Bo's, with a log of its own that Bo's device confirms.
     await bos.id.forkUnder(bo.id, bos.key as never, foundedState(await bos.id.policy(), bo.id, null));
     expect((await bos.id.policy()).isOwner(bo.id)).toBe(true);

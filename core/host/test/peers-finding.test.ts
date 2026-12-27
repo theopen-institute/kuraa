@@ -373,9 +373,9 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect((await b.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
   });
 
-  // 0899, R3 (B2) found the base's chain read by who owns the workspace now; the checkpoints' is read by who owned it
-  // at each, so a handover passes the pen without a step back.
-  it('after the owner hands the workspace over, the new owner’s device writes on from where the chain stands', async () => {
+  // 0899, R3 (B2) had a handover pass the pen along one chain. Since 1050 a handover ends the log: the giver's device
+  // places it and begins the log again from it, under the new owner, whose device writes there.
+  it('after the owner hands the workspace over, the log begins again under the new owner, whose device writes it (1050)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
@@ -392,30 +392,24 @@ describe('the policy settled by checkpoints (0903)', () => {
     const idB = b.host.peers!.node.identity;
     const bKey = b.host.peers!.node.myKey;
     await until(() => sameChain(idA, idB), 20_000, 'both devices settled on one chain');
-    const byAda = (await settledOn(idA)).chain;
-    // Ada gives Bo the owner's role: her device places the handover, its last; Bo's places what comes after.
+    const before = await idA.pin();
+    // Ada gives Bo the owner's role: her device places the handover, the last it writes, and begins the log again.
     await a.host.peers!.makeOwner(bo.id);
     const owner = async (h: RunningHost) => (await h.host.peers!.people()).owner ?? null;
     await until(async () => (await owner(a)) === bo.id && (await owner(b)) === bo.id, 15_000, 'Bo the owner on both devices');
-    // The handover placed (by Ada's device, the last it writes) before Bo's change, so his device's is the next.
-    await until(async () => (await sameChain(idA, idB)) && (await idB.settled()).placed.some((x) => x.kind === 'policy' && x.op?.t === 'owner'), 20_000, 'the handover placed on both');
+    await until(async () => (await idA.pin()) !== before && (await idA.pin()) === (await idB.pin()), 20_000, 'the log begun again on both');
+    const pin = await idB.pin();
+    const begun = (await idB.records()).find((r) => r.kind === 'policy' && r.subject === pin)!;
+    // Made by Ada's device, with the signing key her identity's word names.
+    expect(begun.by).toBe(aKey);
+    expect(begun.op).toMatchObject({ t: 'genesis', handed: { who: bo.id, signer: begun.signer } });
     await b.host.peers!.setRole(ada.id, 'member');
     await until(async () => (await role(a, ada.id)) === 'member', 15_000, 'Ada a member on her device');
-    await until(async () => {
-      if (!(await sameChain(idA, idB))) return false;
-      const r = await idB.settled();
-      return r.placed.some((x) => x.kind === 'policy' && x.op?.t === 'owner') && r.placed.some((x) => x.kind === 'policy' && x.op?.t === 'grant' && x.op.who === ada.id);
-    }, 20_000, 'the handover and Bo’s change placed, the same chain on both');
+    await until(async () => (await sameChain(idA, idB)) && (await idB.settled()).placed.some((x) => x.kind === 'policy' && x.op?.t === 'grant' && x.op.who === ada.id), 20_000, 'Bo’s change placed, the same chain on both');
+    // The new log's checkpoints are all Bo's device's.
     const chain = (await settledOn(idA)).chain;
-    expect(chain.slice(0, byAda.length)).toEqual(byAda);
-    const last = (await idA.records()).filter((r) => r.kind === 'checkpoint' && r.subject === chain[chain.length - 1]);
-    expect(last.map((r) => r.by)).toEqual([bKey]);
-    // The handover itself: placed by Ada's device, the last it wrote.
-    const records = await idA.records();
-    const handover = records.find((r) => r.kind === 'policy' && r.op?.t === 'owner')!;
-    const placedIt = records.filter((r) => r.kind === 'checkpoint' && chain.includes(r.subject) && r.placed!.includes(`p:${handover.subject}`));
-    expect(placedIt.map((r) => r.by)).toEqual([aKey]);
-    expect(records.filter((r) => r.kind === 'checkpoint' && r.by === aKey && chain.includes(r.subject)).every((r) => chain.indexOf(r.subject) <= chain.indexOf(placedIt[0]!.subject))).toBe(true);
+    expect(chain.length).toBeGreaterThan(0);
+    expect((await idA.records()).filter((r) => r.kind === 'checkpoint' && chain.includes(r.subject)).every((r) => r.by === bKey)).toBe(true);
     expect((await a.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
     expect((await b.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
     const invitation = await inviteFrom(b);

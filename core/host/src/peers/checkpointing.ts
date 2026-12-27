@@ -236,7 +236,7 @@ export class Checkpointing {
     // asked or their one device, where the giver's never began it. No one is made the writer after a handover.
     if (handedAt(read)) {
       if (read.waitingFor || read.dispute) return null;
-      if (read.writer !== key && !((await this.ownersDevice(read, key)) && (asked || !(await this.another(read, key))))) return null;
+      if (read.writer !== key && !((await this.ownersDevice(read, key)) && !(await this.ctx.identity.handedByLink(read)) && (asked || !(await this.another(read, key))))) return null;
       await this.ctx.identity.beginInPlace(await this.ctx.signing(), true);
       await this.ctx.told();
       return null;

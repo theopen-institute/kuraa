@@ -117,7 +117,9 @@ describe('the third full audit of 24 December', () => {
     }
   });
 
-  it('D: a device away across a handover and a beginning does not follow, and is told to join again', async () => {
+  // Since 1050 the handover is itself a beginning that carries the owner's identity's word, so the device away can
+  // check it with nothing of the old log's end, and the new owner's tidying after it as any other.
+  it('D: a device away across a handover and a beginning follows both, by the word the handover’s beginning carries', async () => {
     const [ada, bo, cy] = [someone('Ada'), someone('Bo'), someone('Cy')];
     const laptop = await found(ada);
     await laptop.cp.writeNow();
@@ -136,7 +138,9 @@ describe('the third full audit of 24 December', () => {
     await all([laptop, bos]);
     expect(await laptop.id.pin()).toBe(x);
     await all([laptop, bos, cys]);
-    expect(await cys.id.pin()).toBe(pin);
-    expect(await cys.id.begunSaid()).toEqual({ missed: true });
+    expect(x).not.toBe(pin);
+    expect(await cys.id.pin()).toBe(x);
+    expect((await cys.id.policy()).owner).toBe(bo.id);
+    expect((await cys.cp.settling()).copies).toBeUndefined();
   });
 });

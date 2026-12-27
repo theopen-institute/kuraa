@@ -153,9 +153,11 @@ export const CONTROL = 'kuraa/control/1';
  * `inSpaces`: an older device reads one as signed wrongly, and would keep whoever was taken out in: MIN_PROTOCOL), and
  * 1013 (the workspace's one log, read from the top: checkpoints place the identities' changes too, and an older device
  * would read another policy from the same records: MIN_PROTOCOL); all that rides on 34 is gathered in 1013, *Protocol
- * 34: what it breaks*.
+ * 34: what it breaks*; 36: 1050 (a change of owner begins the log again, the beginning carrying the owner's identity's
+ * word, `handed`: an older device reads such a genesis as signed wrongly and stays under a chain no one writes, and
+ * would itself be made the writer after a handover, which a newer one follows no more: MIN_PROTOCOL).
  */
-export const PROTOCOL = 35;
+export const PROTOCOL = 36;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -183,13 +185,14 @@ export const PROTOCOL = 35;
  * it says the spaces' commits apart.
  * 35 since 1040: a device from before is under a key from the workspace's secret, not its own, and names its channels
  * without the workspace's tag (linkTag); it is answered on the old name only to hear why the two do not sync.
+ * 36 since 1050: a device from before cannot read a beginning that hands the workspace on, and appoints after a handover.
  *
  * As it stands (1000, Not decided 2: the owner, 2026-12-21), it is PROTOCOL itself, and kept so for now: nothing older
  * syncs, a release that raises the protocol cuts off every device not yet updated, and what raises it is gathered into
  * one release. Syncing with the one before, as above, is the rule for when it is lowered again; until then the floors
  * below (each workspace's, minProtocolFor, and Hearing.turnAwayOlder) are reached by nothing.
  */
-export const MIN_PROTOCOL = 35;
+export const MIN_PROTOCOL = 36;
 
 /**
  * The oldest protocol synced in within a sealed workspace (0073, *Decided* 15): one that knows the marker, and judges by

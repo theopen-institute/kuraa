@@ -1112,6 +1112,12 @@ export class Identity {
     this.agreed.clear();
   }
 
+  /** Whether the handover the chain ends on was made by a link: its beginning is the placing writer's alone (handedBy). */
+  async handedByLink(read: Pick<SettledRecords, 'final'>): Promise<boolean> {
+    const op = (await this.records()).find((r) => r.kind === 'policy' && r.subject === read.final.at(-1))?.op;
+    return op?.t === 'owner' && !!op.link;
+  }
+
   /**
    * The workspace's log begun again in place (1020), by this device, the writer of its order: a new genesis that goes on
    * from the pinned one and carries the policy's state in full, signed by the key the chain has as its writer's, with
@@ -1145,8 +1151,10 @@ export class Identity {
     if (handed) {
       const made = (await this.records()).find((r) => r.kind === 'policy' && r.workspace === ws.id && r.subject === read.final.at(-1));
       const op = made?.op;
-      if (made?.signer && op?.t === 'owner' && byIdentity(op) && !op.link) word = { who: op.who, n: op.n, personKey: op.personKey, given: op.given, signer: made.signer };
+      if (made?.signer && op?.t === 'owner' && byIdentity(op)) word = { who: op.who, n: op.n, ...(op.link ? { link: op.link } : {}), personKey: op.personKey, given: op.given, signer: made.signer };
     }
+    // Without the word no device would follow it; and one by a link only from the writer that judged it (handedBy).
+    if (handed && (!word || (word.link && read.writer !== signer))) throw new Error(NOT_THE_WRITER);
     const genesis = await this.making.makePolicy({ t: 'genesis', state, ...(secret ? { secret } : {}), ...(word ? { handed: word } : {}) }, key);
     await this.goOnUnder(genesis, pin);
     this.log?.(`peers: the workspace's log begun again: ${genesis.slice(0, 8)} goes on from ${pin.slice(0, 8)}`);
@@ -1388,10 +1396,12 @@ export class Identity {
     const from = op.state.after;
     if (!from || !owner || h.who === owner || op.state.owner !== h.who) return h.who === owner && op.state.owner === owner ? null : false;
     const w = await this.who(await this.records());
-    if (r.signer !== h.signer && personOfKey(w, r.signer!) !== h.who) return false;
+    // A word by a link names no one itself: whose it became is the chain's to judge, so only the device that judged
+    // it there makes its beginning.
+    if (r.signer !== h.signer && (!!h.link || personOfKey(w, r.signer!) !== h.who)) return false;
     const state = await this.identityState(owner);
     if (!(state?.events ?? []).some((e) => e.key === h.personKey)) return false;
-    return verifyHex(h.personKey, handoverMessage(ws.id, from, { who: h.who }, h.n, h.signer), h.given) ? h : false;
+    return verifyHex(h.personKey, handoverMessage(ws.id, from, { who: h.who, link: h.link }, h.n, h.signer), h.given) ? h : false;
   }
 
   /** The log this device went on from still written since (linesBeside): when it was last seen so, kept here alone. */

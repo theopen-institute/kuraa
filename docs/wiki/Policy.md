@@ -161,9 +161,8 @@ names the signing key it is said with and carries that key's signature
   the policy stood at the end of the checkpoint before it (the first: over its own places) and theirs as the log
   stands with the checkpoint's own places, and its number is one more than the chain has had (the writer's own key, going on after it ended its term, keeps its number: it is no new writer). So the first
   checkpoint appoints the device that writes it; an owner who recovers their identity appoints the device they
-  recovered on, in the checkpoint that places the recovery; and a handover placed ends its writer's term where
-  the writer's key is no longer the owner's, the new owner's device appointing itself in the next (a new owner's
-  own device, placing the handover to them in its first checkpoint, goes on). The writer ends its term itself by a
+  recovered on, in the checkpoint that places the recovery; and a handover placed ends the log, which is begun again under
+  the new owner, whose device writes the first checkpoint there (1050, below). The writer ends its term itself by a
   checkpoint that places nothing and appoints no one. A checkpoint by anyone else, or one placing a record placed
   already, counts for nothing. A device takes one only from a device of
   someone who could own the workspace (its genesis's owner, or someone a handover made by one of them names), and
@@ -172,7 +171,7 @@ names the signing key it is said with and carries that key's signature
   admins order nothing: a server is a relay with storage, which makes and judges no change (0066).
 - **Written as changes come.** The writer (in the app, the workspace's *primary device*), holding records the chain does not place, writes the next checkpoint
   after a wait of a second or two, placing all that waits in one. Another device of the owner's writes only to become
-  the writer, and only where there is none to go on: no checkpoint yet, the workspace handed on, the writer's key
+  the writer, and only where there is none to go on: no checkpoint yet, the writer's key
   revoked or left behind by a recovery (the checkpoint that appoints the next places that cut, the owner's
   identity's own word; after it nothing the old writer's key writes counts; a drop of the writer's key ends its term
   only where the writer itself places it, as any key of the owner's can make one), or the writer's own word that its term is over. No device is made the writer over one whose term stands: done on a device that
@@ -211,9 +210,14 @@ names the signing key it is said with and carries that key's signature
 - **A handover** is the giver's identity's own act
   ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)): its key signs it, asked with them there as a
   revocation is (or by the server keeping it, on its page), for one handover, of one workspace, made by one key.
-  Placed, it ends the term of a writer that is the giver's device, and the workspace is the new owner's
-  ([0942](../decisions/0942-a-handover-is-final.md): final still against everything placed after it, no longer
-  against a branch built beside it). A handover by a device's key alone, as made before, counts for nothing since
+  Placed, it ends the log: the writer that placed it begins the log again from there in the same step, the new
+  beginning naming the new owner and carrying the giver's identity's word, and a device of the new owner's makes
+  that beginning where the giver's never did (not for a handover by a link). The owner is so fixed for the life of
+  a log, and no beginning names another without such a word, made by the device the word names or one of the
+  taker's ([1050](../decisions/1050-a-change-of-owner-is-a-new-beginning.md), changing
+  [0942](../decisions/0942-a-handover-is-final.md)). A device that missed the handover follows the beginning. One
+  of the giver's that went on by itself, settling changes on the old log, stays there with all it settled: the
+  workspace then continues as two copies, and Health says so on each side, naming the other's owner. A handover by a device's key alone, as made before, counts for nothing since
   0.37.
 - **What is not placed yet: nothing taken away from what was made beside it, but what whoever is taken out made
   themselves** (1013, 1039). Each entry comes after what

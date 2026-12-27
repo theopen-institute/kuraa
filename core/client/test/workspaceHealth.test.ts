@@ -76,6 +76,13 @@ describe('a workspace’s health', () => {
     expect(lines).toEqual([{ level: 'failing', text: S.health.besideBegun(2), where: 'people' }]);
   });
 
+  it('says the workspace goes on as two copies, and whose the other is, in place of one it missed (1050)', () => {
+    const other = 'c'.repeat(64);
+    const settling = { settled: 3, of: 3, unmovedSince: null, waitingFor: null, missed: true as const };
+    expect(healthLines(facts({ peers: peers({ settling: { ...settling, copies: [{ owner: other, handed: true as const }] } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.otherCopy(S.health.someone, 'handed'), where: 'people' }]);
+    expect(healthLines(facts({ peers: peers({ settling: { ...settling, copies: [{ owner: other, before: true as const }] } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.otherCopy(S.health.someone, 'other'), where: 'people' }]);
+  });
+
   it('says what the sync light says, the failing first', () => {
     const lines = healthLines(facts({
       peers: peers({ devices: [device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })], settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: null } }),

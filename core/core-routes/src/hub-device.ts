@@ -3,6 +3,7 @@
 // you and for it with no workspace open, its own features and slots, and its components' options (1000 M1). The host's hub-routes.ts answers them (changed by the owner alone), the page's hubDevice.ts
 // asks them.
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
+import type { HubWorkspace } from './hub-workspaces.js';
 import { BYTES, coreRoute, wire } from './route.js';
 
 /** What a folder takes on the disk (0742): bytes, and how many files. */
@@ -101,6 +102,12 @@ export const HUB_DEVICE = {
   disk: coreRoute({ method: 'GET', path: '/hub/api/disk', reply: wire<DiskUse>() }),
   /** A history whose folder is gone put away (1066): to the Trash, else kept thirty days; those left. 409 where something has it. */
   removeHistory: coreRoute({ method: 'POST', path: '/hub/api/disk/remove-history', body: wire<{ id: string }>(), reply: wire<{ left: LeftHistory[] }>() }),
+  /**
+   * A history whose folder is gone put back as a folder (1068) in `into` (default: where new workspaces go), and opened:
+   * `own`, a copy of your own that syncs with no one, as you or this device are in the workspace no longer, or it is on the
+   * list already. 409 where something has it, or it is not whole.
+   */
+  putBackHistory: coreRoute({ method: 'POST', path: '/hub/api/disk/put-back-history', body: wire<{ id: string; into?: string }>(), reply: wire<{ workspace: HubWorkspace; own: boolean }>() }),
   /** Past versions of large files here (0756). */
   pastVersions: coreRoute({ method: 'GET', path: '/hub/api/past-versions', reply: wire<PastVersions>() }),
   /** Fetched when opened, or kept on this device (0756): kept at once. */

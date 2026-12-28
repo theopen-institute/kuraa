@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 205 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 157 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 158 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 205 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
@@ -700,7 +700,8 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1035](1035-reconnect-answered-before-syncing-starts-again.md) | A device reconnected by its words says so before its syncing starts again | done; changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) |
 | [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md), [1056](1056-a-workspaces-secret-that-stays.md) |
 | [1043](1043-a-sealed-commit-here-without-its-trees.md) | A sealed commit here without its trees stops no fetch, and none is left so | done |
-| [1066](1066-the-state-folder-sorted.md) | What Kuraa keeps of a workspace on a device, sorted by what may be done with it | done |
+| [1066](1066-the-state-folder-sorted.md) | What Kuraa keeps of a workspace on a device, sorted by what may be done with it | done; changed by [1068](1068-a-history-put-back-as-a-folder.md) |
+| [1068](1068-a-history-put-back-as-a-folder.md) | A history whose folder is gone put back as a folder | done |
 
 ## Identity, keys and permissions
 

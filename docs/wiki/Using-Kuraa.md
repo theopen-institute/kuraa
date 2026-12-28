@@ -52,7 +52,9 @@ records for it (with how many records), the whole, and how much is free on the d
 phone) what it keeps of workspaces deleted or taken off, for thirty days; added up from the disk each time
 Settings opens ([0742](../decisions/0742-disk-use-in-settings-host.md),
 [0895](../decisions/0895-a-testers-fifth-round-later-reports.md)). Histories whose folder is gone from this computer, deleted or moved
-outside Kuraa, are listed there too, each with where its folder was, its versions and its size: nothing removes one
+outside Kuraa, are listed there too, each with where its folder was, its versions and its size. **Put back…** makes the folder again where you
+choose, with your files as they were in the last saved version, and the workspace is in your list again: syncing where you
+are still in it, else as a private copy ([1068](../decisions/1068-a-history-put-back-as-a-folder.md)). Nothing removes one
 until you press its **Remove…**, which moves it to the Trash (on a device with none, it is kept for thirty days), as it may be the last
 copy of what was in the folder ([1066](../decisions/1066-the-state-folder-sorted.md)). Above it, **Past versions of large files**: *kept on this
 device* (the full history: every device's default, phones too), or *fetched when opened* (the current content),

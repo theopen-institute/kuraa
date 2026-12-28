@@ -12,7 +12,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { HttpError } from './base/errors.js';
 import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
-import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
+import { copiedFolder, makeCopyOurs, putBackAs, type CopiedAs, type ThisComputer } from './copiedFolder.js';
 import { dropPointer, followMove, moveRepositoryOut, pointBack, pointerFromElsewhere, recordsFolder, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
 import { notWhole } from './history-check.js';
 import { repositoryAt } from './repositoryAt.js';
@@ -23,6 +23,7 @@ import type { HubNodes } from './hub-nodes.js';
 import { DUPLICATE, NOWHERE, TakenElsewhere, type WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
+import type { PutBack } from './leftHistories.js';
 import type { YourWorkspaces } from './yourWorkspaces.js';
 import { workspaceIdAt } from './base/workspaceFile.js';
 
@@ -448,19 +449,44 @@ export class HubFolders {
     return null;
   }
 
+  /** Who this computer is, for whose a folder is; `unread`: what an identity that cannot be read now is taken for, or thrown. */
+  private async thisComputer(unread: (e: Error) => null): Promise<ThisComputer> {
+    const given = this.p.peerOptions();
+    const person = given.person === null ? null : (given.person ?? (await this.p.keys.readPerson().catch(unread)) ?? (await this.p.keys.vouchedHere().catch(unread)));
+    return { person: person?.id ?? null, signing: (given.signing ?? (await this.p.keys.signingKey())).publicKey.toString('hex') };
+  }
+
+  /** The workspace on this hub's list in another folder than `dir`, by the workspace's id. */
+  private listedElsewhere(dir: string): (workspace: string) => Promise<{ id: string; name: string } | null> {
+    return async (workspace) => {
+      const e = await this.p.nodes.heldWorkspace(workspace);
+      return e && !sameFolder(e.dir, dir) ? { id: e.id, name: e.name } : null;
+    };
+  }
+
+  /**
+   * A folder made again from a history kept here (1068, leftHistories.ts), whole and pointing to it, opened: the history
+   * told it is here, and the workspace gone on with as this device where it is in it still, else as one of your own
+   * (putBackAs). An identity that cannot be read now is thrown, never taken for one that is in nothing.
+   */
+  async openPutBack(dir: string): Promise<PutBack> {
+    this.p.mayOwn();
+    this.p.mayAdd();
+    const as = await putBackAs(dir, await this.thisComputer((e) => {
+      throw e;
+    }), this.listedElsewhere(dir));
+    await followMove(dir);
+    if (as) await makeCopyOurs(dir, as);
+    return { workspace: await this.addFolder(dir), own: as === 'own' };
+  }
+
   /**
    * A folder that is a copy of another device's workspace (0696), before it is added: refused (409) with what it is,
    * for the app to ask how to open it; made this computer's as `as` says. One already on the list is opened as it is.
    */
   async copyMadeOurs(dir: string, as: CopiedAs | undefined): Promise<void> {
     if (this.p.table.entries().some((e) => sameFolder(e.dir, dir))) return;
-    const given = this.p.peerOptions();
-    const person = given.person === null ? null : (given.person ?? (await this.p.keys.readPerson().catch(() => null)) ?? (await this.p.keys.vouchedHere().catch(() => null)));
-    const signing = (given.signing ?? (await this.p.keys.signingKey())).publicKey.toString('hex');
-    const copied = await copiedFolder(dir, { person: person?.id ?? null, signing }, async (workspace) => {
-      const e = await this.p.nodes.heldWorkspace(workspace);
-      return e && !sameFolder(e.dir, dir) ? { id: e.id, name: e.name } : null;
-    });
+    const copied = await copiedFolder(dir, await this.thisComputer(() => null), this.listedElsewhere(dir));
     if (!copied) return;
     if (!as) throw Object.assign(new HttpError(409, `${dir} is a copy of another device’s workspace`), { copied: { ...copied, path: dir } });
     if (as === 'device' && copied.kind !== 'yours') throw new HttpError(409, 'Only a copy of a workspace you are in, and not on your list already, opens as a device of yours');
@@ -641,7 +667,7 @@ export class HubFolders {
 }
 
 /** A folder in `parent` called `name`, or `name 2`, `name 3`… if there is one already. */
-function freeFolder(parent: string, name: string): string {
+export function freeFolder(parent: string, name: string): string {
   let to = join(parent, name);
   for (let i = 2; isThereFollowing(to); i++) to = join(parent, `${name} ${i}`);
   return to;

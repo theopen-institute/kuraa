@@ -564,7 +564,10 @@ export class SealedRefs {
     const out = new Map<string, number>();
     for (const [name, r] of Object.entries(await this.loadRead())) {
       const m = CHAIN.exec(name);
-      if (!m || m[1] !== space || m[2] === this.ctx.myKey() || r.seq === undefined || !r.left) continue;
+      if (!m || m[1] !== space || m[2] === this.ctx.myKey() || !r.left) continue;
+      // Read before its number was kept with it: the number its commit says.
+      const seq = r.seq ?? seqOf(await (await this.sealed()).rawCommit(r.commit));
+      if (seq === null) continue;
       // The shelves of one who reads the space no more count for nothing: no device keeps them (deviceData.ts, adoptNow).
       const shelves = new Set(r.data && (await this.ctx.keeps(m[2]!, space)) === false ? Object.values(r.data) : []);
       let all = true;
@@ -574,7 +577,7 @@ export class SealedRefs {
         for (const w of want) reached ||= await git.isAncestor(c, w).catch(() => false);
         if (!(all = reached)) break;
       }
-      if (all) out.set(m[2]!, r.seq);
+      if (all) out.set(m[2]!, seq);
     }
     return out;
   }
@@ -1465,6 +1468,8 @@ export class SealedRefs {
 
   /** The chains said here (offered), `<space>/<device>`, each with the number its device signed its last commit with. */
   async numbers(): Promise<Record<string, number>> {
+    // Whose chains are read here (readBySigner) known with them, from the start.
+    await this.loadRead();
     const sealed = await this.sealed();
     const out: Record<string, number> = {};
     for (const [name, oid] of Object.entries(await this.offered())) {

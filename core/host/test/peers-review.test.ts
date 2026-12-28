@@ -977,7 +977,7 @@ describe('a computer blocked in its own workspace (0138)', () => {
     await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: identity().id, role: 'member' }, adaKey)).rejects.toThrow(BLOCKED_HERE);
   });
 
-  it('is claimed alone: a fork, a workspace of its own (1068), its owner this person, permissions and spaces kept', async () => {
+  it('is claimed alone: a fork, a workspace of its own (1069), its owner this person, permissions and spaces kept', async () => {
     const { id, ws, ada, adaKey, space, self } = await blocked();
     expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(true);
     // Not as anyone else, nor with another key.

@@ -1699,7 +1699,7 @@ export class Hub implements HubServed, HubParts {
   }
 
   /**
-   * A copy here gone on in the fork `to` of the workspace `from` (1068): your backups of the one kept for the other too,
+   * A copy here gone on in the fork `to` of the workspace `from` (1069): your backups of the one kept for the other too,
    * or the fork would be in none, with nothing said; and this device (`device`) taken off the one on your list, where
    * your other computers would look for it. The backups of `from` stay as they are: a computer of yours may hold it still.
    */

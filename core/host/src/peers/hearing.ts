@@ -347,7 +347,7 @@ export class Hearing {
       this.ctx.outTold(link.key);
       return this.turnAway(link, h, REMOVED);
     }
-    // A fork too (1068): it and the workspace it came from exchange nothing.
+    // A fork too (1069): it and the workspace it came from exchange nothing.
     if (!same) return this.turnAway(link, h, 'another workspace');
     let member = await this.memberOf(link.key);
     if (!member && this.ctx.joining()) {

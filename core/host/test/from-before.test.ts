@@ -122,7 +122,7 @@ describe('a workspace from before 0915, carried', () => {
     expect(p.perms.has('chapters/')).toBe(true);
   });
 
-  it('is claimed by anyone with a copy (0753): a fork of its own ID, whose genesis carries what the policy said and where it came from (1068)', async () => {
+  it('is claimed by anyone with a copy (0753): a fork of its own ID, whose genesis carries what the policy said and where it came from (1069)', async () => {
     const { id, ws, ada, bo, boKey, genesis } = await fromBefore('bo');
     const { id: forked, f } = await forkHere(id, bo.id, boKey, { reclaims: true });
     const { state } = f;

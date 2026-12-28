@@ -972,7 +972,7 @@ export class Identity {
   }
 
   /**
-   * A fork begun here (0753: what claiming ownership is; 1068), in the empty repository it is begun in beside the copy
+   * A fork begun here (0753: what claiming ownership is; 1069), in the empty repository it is begun in beside the copy
    * (going-on.ts), this person its owner: `f.state` its genesis's, the permissions and spaces as they were, and which
    * workspaces it came from (founding.ts). Anyone with a copy may: it reaches no one who does not join it. Its notice
    * said in it too, for the places. Its genesis.
@@ -991,7 +991,7 @@ export class Identity {
     await this.decide('founded', f.workspace, { person: f.owner, signer: key.publicKey.toString('hex'), places: f.roles, n, ...(f.reclaims ? {} : { contests: true as const }), proof: sign(foundedMessage(ws.id, f.workspace, f.owner, f.roles, !f.reclaims, n), key, 'device') });
   }
 
-  /** That `person` goes on in the fork `fork` (its ID; its genesis, of one made before 1068), signed with `key` (0753). */
+  /** That `person` goes on in the fork `fork` (its ID; its genesis, of one made before 1069), signed with `key` (0753). */
   async sayJoined(fork: string, person: string, key: KeyPair): Promise<void> {
     const ws = await this.workspace();
     if (!ws) return;
@@ -1005,7 +1005,7 @@ export class Identity {
   }
 
   /**
-   * This copy goes on in another workspace (1068): `ws`, a fork it was let in by or began, under `genesis`, with the
+   * This copy goes on in another workspace (1069): `ws`, a fork it was let in by or began, under `genesis`, with the
    * records it has of it. Those of the workspace before go, who people are with them: each names that workspace, and is
    * passed on in it alone. Its files, history and sealed work stay. Its own ID last: until then it is the workspace
    * before to whatever asks, and this is done again.
@@ -1022,7 +1022,7 @@ export class Identity {
   /**
    * This copy goes on in this same workspace under `genesis`, which it cannot follow to: its old policy, links and
    * secrets let go of, its secret too (the new one comes as the link lets it in), and the new genesis pinned. Its files,
-   * history and who signs with which key stay. (A claim of before 1068 is this too: the same workspace by its ID.)
+   * history and who signs with which key stay. (A claim of before 1069 is this too: the same workspace by its ID.)
    */
   async leaveFor(genesis: string): Promise<void> {
     await this.letGoOfPolicy();
@@ -1346,7 +1346,7 @@ export class Identity {
   /**
    * Whether what is said of this workspace elsewhere (your list: 1029) is of the log kept here: by the same genesis, or
    * one goes on from the other or both from one before (1020), as the genesis records held here and said there tell.
-   * Not where one of the two was claimed before 1068 (0753): the same id, and another workspace since.
+   * Not where one of the two was claimed before 1069 (0753): the same id, and another workspace since.
    */
   async sameLog(said: { genesis: string | null; records: unknown[] }): Promise<boolean> {
     const pin = await this.pin();
@@ -1378,7 +1378,7 @@ export class Identity {
     return from.has(genesis) && (await this.sameLog({ genesis, records: [] })) ? 'begun' : 'other';
   }
 
-  // TRANSITION(1068, until 0.41): a claim made before forks had an ID of their own is under this workspace's in your list.
+  // TRANSITION(1069, until 0.41): a claim made before forks had an ID of their own is under this workspace's in your list.
   /**
    * Whether what your list says of this workspace is `person`'s claim of it (0753, 1030), this copy still the workspace
    * as it was, someone else's: claiming is leaving that, whether or not this copy has heard so. Told by the claim's

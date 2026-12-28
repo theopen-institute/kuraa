@@ -333,7 +333,7 @@ export class HubJoins {
   }
 
   /**
-   * Which of `entries` a link for a workspace not held here is a fork of (1068), by what its copy says of itself: one
+   * Which of `entries` a link for a workspace not held here is a fork of (1069), by what its copy says of itself: one
    * whose people said the fork there, before one that only came of the same first workspace. Null where none, or the
    * link's is no fork.
    */
@@ -401,7 +401,7 @@ export class HubJoins {
         // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
         if (!this.p.profile.isServer) {
           await this.p.opened();
-          // That very workspace; else one it is a fork of (1068), whose copy may go on in it.
+          // That very workspace; else one it is a fork of (1069), whose copy may go on in it.
           const held = await this.p.nodes.heldWorkspace(workspace);
           const here = held ?? (await this.forkOf(link.workspace, this.p.table.entries()));
           const peers = here ? this.p.table.hostOf(here.id)?.host.peers : undefined;

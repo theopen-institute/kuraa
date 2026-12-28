@@ -1102,7 +1102,7 @@ describe('the gate, step 4', () => {
     expect((await gate(r.git, r.base, await bos([`Kuraa-Workspace: ${elsewhere}`]), { ...ctx, workspace: undefined })).refused).toEqual([]);
   });
 
-  it('counts a commit made in the workspace this one was forked from as its signer’s, and waits for no policy of there (1068)', async () => {
+  it('counts a commit made in the workspace this one was forked from as its signer’s, and waits for no policy of there (1069)', async () => {
     const r = repo();
     const origin = 'cd'.repeat(16);
     // A fork of `origin`, by Ada: notes.md is Bo's alone to change in it, as it was there.

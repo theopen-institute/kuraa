@@ -1144,7 +1144,7 @@ export class Peers {
     return this.members.claimPlan();
   }
 
-  /** What begins a fork beside this copy (1068: Members.forking). */
+  /** What begins a fork beside this copy (1069: Members.forking). */
   forking(): ReturnType<Members['forking']> {
     return this.members.forking();
   }

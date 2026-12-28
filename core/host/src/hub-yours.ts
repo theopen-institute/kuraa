@@ -164,7 +164,7 @@ export class HubYours {
     for (const h of this.p.hosts.values()) {
       const node = h.host.peers?.node;
       if ((await node?.identity.workspace())?.id !== w.id) continue;
-      // TRANSITION(1068, until 0.41): claimed here since, or there (0753), before a fork had an ID of its own: another workspace by the same one, nothing of which is taken.
+      // TRANSITION(1069, until 0.41): claimed here since, or there (0753), before a fork had an ID of its own: another workspace by the same one, nothing of which is taken.
       if (!(await node!.identity.sameLog(w))) {
         const me = await node!.me();
         if (me && (await node!.identity.claimedElsewhere(w, me.id))) taken = 'claimed';

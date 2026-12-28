@@ -718,8 +718,8 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(one).toBe(other);
   });
 
-  // A workspace of its own (1068): the one before stays on your list as it was, held by no computer of yours any more.
-  it('lists a workspace claimed here as the workspace of its own it is, no computer of yours holding the one before; its backups kept for it too (1068)', async () => {
+  // A workspace of its own (1069): the one before stays on your list as it was, held by no computer of yours any more.
+  it('lists a workspace claimed here as the workspace of its own it is, no computer of yours holding the one before; its backups kept for it too (1069)', async () => {
     const [adas, laptop] = [await own('Studio'), await own('Laptop')];
     for (const [c, name] of [[adas, 'Ada'], [laptop, 'Bo']] as const) {
       expect((await c.call('/api/person', { name })).status).toBe(201);
@@ -758,7 +758,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
   });
 
   // Bo's other computer is off as he claims it, and no one of the workspace before is on to tell it that he left.
-  it('offers the fork you made to another computer of yours that has the workspace still as it was, which stays listed: the two side by side (1068)', async () => {
+  it('offers the fork you made to another computer of yours that has the workspace still as it was, which stays listed: the two side by side (1069)', async () => {
     const [adas, laptop] = [await own('Studio'), await own('Laptop')];
     for (const [c, name] of [[adas, 'Ada'], [laptop, 'Bo']] as const) {
       expect((await c.call('/api/person', { name })).status).toBe(201);

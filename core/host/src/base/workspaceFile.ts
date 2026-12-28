@@ -18,7 +18,7 @@ export interface WorkspaceFile {
   secret?: string;
   /** The genesis its log is pinned to. */
   genesis?: string;
-  /** A fork's origin (1068): the ID of the first workspace of its line. */
+  /** A fork's origin (1069): the ID of the first workspace of its line. */
   forkedFrom?: string;
   /** What this device is called, where its person named it. */
   deviceName?: string;

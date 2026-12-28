@@ -166,7 +166,7 @@ export interface MemberRecord {
    * their identity; `person`, the identity that takes their place; `signer`, a signing key of whoever recognised it,
    * whose `proof` signs continuesMessage. Said only: what the policy gives each is its operations'.
    *
-   * founded (0689): the workspace forked (0688, 1068) as `subject`, the fork's ID (of one made before 1068, its genesis), by whoever's signing key is
+   * founded (0689): the workspace forked (0688, 1069) as `subject`, the fork's ID (of one made before 1069, its genesis), by whoever's signing key is
    * `signer`, in the place of `person`, the owner who lost their identity; `places`, each other one's groups and roles
    * as they were, to give back as they come. `proof` signs foundedMessage. Made before its maker leaves, so those who
    * stay know where it went on; kept as the copies go on in it, so anyone there who may gives the places back.
@@ -389,7 +389,7 @@ const anyRecord = z.object({
   personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent, under: absent, of: absent, sealed: absent,
 });
 
-/** A fork (1068): by its ID; one made before forks had an ID of their own, by its genesis. */
+/** A fork (1069): by its ID; one made before forks had an ID of their own, by its genesis. */
 const forkNamed = hexKey.or(z.string().regex(WORKSPACE_ID));
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
@@ -420,7 +420,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
   anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
-  // The workspace forked (0689, 1068): the fork, by its ID, the owner whose place was taken, the places to give back.
+  // The workspace forked (0689, 1069): the fork, by its ID, the owner whose place was taken, the places to give back.
   anyRecord.extend({ kind: z.literal('founded'), subject: forkNamed, person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional(), n: z.int().positive().optional() }),
   // Someone gone on in a claim of ownership (0753): the fork, by its ID, the person, their signing key.
   anyRecord.extend({ kind: z.literal('joined'), subject: forkNamed, person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),

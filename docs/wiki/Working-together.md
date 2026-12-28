@@ -229,7 +229,7 @@ in the workspace already, the same section gives it the place there and then (*A
 **Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). Two identities of one person (one made on each of two devices, say) are not merged: they keep one, and in each workspace where the other has a place, an admin gives that place to the one kept the same way, the other then signed out of its devices ([1002](../decisions/1002-a-testers-reports-of-21-december.md)). The owner gives an admin's place; the owner's own is never given
 ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): ownership passes only by someone **claiming**
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts another from it, a workspace of its own that says which
-one it came from ([1068](../decisions/1068-a-fork-is-a-workspace-of-its-own.md)), with the
+one it came from ([1069](../decisions/1069-a-fork-is-a-workspace-of-its-own.md)), with the
 claimant its owner and its files, history, permissions and spaces as their copy has them; their copy leaves the workspace for good,
 and everyone else stays where they are unless they choose to join. A computer or a server may hold both. **Claim ownership…**, in Workspace settings, is for
 anyone with a copy but the owner, still in it (who gives the owner's role to someone else first), and takes them through it in steps: what a claim is (with who owns the workspace and when their

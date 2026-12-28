@@ -42,7 +42,7 @@ export interface ClaimShown {
   claimant: { id: string; name: string | null };
   owner: { id: string; name: string | null };
   reclaims: boolean;
-  /** The fork's ID (1068); of one made before forks had their own, its genesis. */
+  /** The fork's ID (1069); of one made before forks had their own, its genesis. */
   fork: string;
   at: number;
   joined: { id: string; name: string | null }[];
@@ -694,11 +694,11 @@ export class Members {
     return { spaces, places };
   }
 
-  /** Whether this person founded the workspace again (0688): forked it, as its beginning says (1068). */
+  /** Whether this person founded the workspace again (0688): forked it, as its beginning says (1069). */
   private async foundedByMe(): Promise<boolean> {
     const forked = (await this.node.identity.policy()).forks.at(-1);
     if (forked) return forked.by === (await this.node.me())?.id;
-    // TRANSITION(1068, until 0.41): a claim made before forks had an ID of their own, by who signed its genesis.
+    // TRANSITION(1069, until 0.41): a claim made before forks had an ID of their own, by who signed its genesis.
     const pin = await this.node.identity.pin();
     const signer = pin ? (await this.node.identity.policyEntries()).get(pin)?.signer : undefined;
     const me = (await this.node.me())?.id;
@@ -847,7 +847,7 @@ export class Members {
   }
 
   /**
-   * The claim's notice (0689, 0753), said in the workspace before this device leaves it: the fork, by its ID (1068), in
+   * The claim's notice (0689, 0753), said in the workspace before this device leaves it: the fork, by its ID (1069), in
    * whose place, reclaiming or contesting it, and the places offered, signed by this person's signing key. Said in the
    * fork too, as it is begun (going-on.ts), for the places. Nothing where there is no owner to name.
    */
@@ -875,7 +875,7 @@ export class Members {
     return ((await this.people()).claims ?? []).find((c) => c.fork === link.workspace || c.fork === link.genesis) ?? null;
   }
 
-  /** What begins the fork `f` beside this copy (1068; going-on.ts, beginForkAside): whose it is, and what they sign with. */
+  /** What begins the fork `f` beside this copy (1069; going-on.ts, beginForkAside): whose it is, and what they sign with. */
   async forking(): Promise<{ person: string; key: SigningKey; oneKey: boolean }> {
     const person = await this.node.me();
     if (!person) throw new NotAllowed('This computer has no identity');
@@ -895,7 +895,7 @@ export class Members {
 
   /**
    * Whether this copy may join the claim of ownership a link is for (0688, 0753): a fork of this workspace, or of one it
-   * was itself forked from (1068), whose data is the same up to there; never one this copy came from, which is joined
+   * was itself forked from (1069), whose data is the same up to there; never one this copy came from, which is joined
    * beside it. Its owner too: they choose, as anyone, whether to join a claim. Why not, or null.
    */
   async mayGoOnIn(link: { workspace: string; forkedFrom: string | null; genesis: string | null }): Promise<string | null> {
@@ -905,7 +905,7 @@ export class Members {
       const from = (await this.node.identity.policy()).forks.some((f) => f.workspace === link.workspace);
       return link.forkedFrom === originHere(ws) && !from ? null : ANOTHER_WORKSPACE;
     }
-    // TRANSITION(1068, until 0.41): a claim made before forks had an ID of their own is the same workspace, under another genesis.
+    // TRANSITION(1069, until 0.41): a claim made before forks had an ID of their own is the same workspace, under another genesis.
     if (link.genesis === (await this.node.identity.pin())) return 'You are already in this workspace.';
     // From before its record was begun again (tidied, or handed on): the same workspace's, ended with it, not a claim's (1065).
     if ((await this.linkGenesis(link.genesis)) === 'ended') return LINK_ENDED_HERE;

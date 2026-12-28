@@ -464,8 +464,6 @@ export const settingsStrings = {
     rulesLine: message('{groups, plural, one {# group} other {# groups}}, {rules, plural, one {# rule} other {# rules}} for who changes what, {private, plural, one {# file or folder} other {# files or folders}} read by only some', 'groups', 'rules', 'private'),
     clashes: message('{count, plural, one {# change} other {# changes}} did not count, as another came first', 'count'),
     sync: 'Sync',
-    /** Its sealed work on refs of its own (0868), chosen as it was made: said experimental, as 0803's choice is. */
-    sealedRefs: 'Uses the new encrypted sync (experimental).',
     noSync: 'Only on this device.',
     connectedNow: message('{online} of {count, plural, one {# other device} other {# other devices}} connected now', 'online', 'count'),
     viaLan: message('{count} on this network', 'count'),

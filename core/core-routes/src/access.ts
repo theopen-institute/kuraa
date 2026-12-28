@@ -140,8 +140,6 @@ export const ACCESS = {
   seal: coreRoute({ method: 'POST', path: '/api/workspace/seal', reply: wire<{ sealed: true }>() }),
   /** Whether private files are sealed, in a workspace not sealed (0938): the owner's. Off, those sealed stay so. */
   privateSealed: coreRoute({ method: 'POST', path: '/api/workspace/private-sealed', body: wire<{ on: boolean }>(), reply: wire<{ privateSealed: boolean }>() }),
-  /** The workspace switched to sealed refs (0868), by its owner: once, for good. */
-  sealedRefs: coreRoute({ method: 'POST', path: '/api/workspace/sealed-refs', reply: wire<{ sealedRefs: true }>() }),
   /** A file's pages published (0268). */
   publications: coreRoute({ method: 'GET', path: '/api/publications', query: wire<{ path: string }>(), reply: wire<Publications>() }),
   /** A file published as it is now; `update`, a page of it shown as the file is now instead, at the same link. */

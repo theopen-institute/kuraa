@@ -367,7 +367,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
   it('founds a workspace unsealed unless made sealed (0914), and a duplicate too: the start says it, no carry seals it, its owner may', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
-    type Peers = { node: { policy(): Promise<{ policy: { founded: boolean; sealed: boolean; unsealed: boolean; sealedRefs: boolean } }>; ws: { id: string } }; maySeal(): Promise<boolean>; sealOnRefs(): Promise<void> };
+    type Peers = { node: { policy(): Promise<{ policy: { founded: boolean; sealed: boolean; unsealed: boolean; sealedRefs: boolean } }>; ws: { id: string } }; maySeal(): Promise<boolean>; seal(): Promise<void> };
     const peersOf = (id: string) => laptop.host(id)?.peers as unknown as Peers | undefined;
     const policyOf = async (id: string) => {
       const peers = peersOf(id);
@@ -406,9 +406,9 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     // The original is as it was.
     expect(await policyOf(sealed.body.workspace.id)).toMatchObject({ sealed: true });
 
-    // Seal…: its owner's word, for good, and on sealed refs from the first.
-    await peersOf(chosen.body.workspace.id)!.sealOnRefs();
-    expect(await policyOf(chosen.body.workspace.id)).toMatchObject({ sealed: true, unsealed: false, sealedRefs: true });
+    // Seal…: its owner's word, for good.
+    await peersOf(chosen.body.workspace.id)!.seal();
+    expect(await policyOf(chosen.body.workspace.id)).toMatchObject({ sealed: true, unsealed: false });
   });
 
   it('carries each computer’s sealed refs to the other in a workspace made with them (0868, step 3)', async () => {

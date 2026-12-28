@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 158 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 206 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 207 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 72 records
@@ -822,7 +822,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0749](0749-a-base-begun-again-chosen-by-its-key.md) | A base begun again chosen by its key, not a clock | done |
 | [0750](0750-your-settings-started-late-in-place.md) | Your settings, waiting since the break, started in place | done |
 | [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md), [1010](1010-an-identity-retired-without-a-new-rule.md) |
-| [0753](0753-recovery-made-simple.md) | Recovery made simple: one recovery, and ownership claimed by a fork | done; changed by [0759](0759-recovery-options-asked-in-a-dialog.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0915](0915-the-genesis-carries-its-state.md), [1020](1020-the-log-begun-again-in-place.md), [1030](1030-a-claim-of-yours-stays-in-your-list.md), [1065](1065-let-in-before-leaving.md), [1069](1069-a-fork-is-a-workspace-of-its-own.md) |
+| [0753](0753-recovery-made-simple.md) | Recovery made simple: one recovery, and ownership claimed by a fork | done; changed by [0759](0759-recovery-options-asked-in-a-dialog.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0915](0915-the-genesis-carries-its-state.md), [1020](1020-the-log-begun-again-in-place.md), [1030](1030-a-claim-of-yours-stays-in-your-list.md), [1065](1065-let-in-before-leaving.md), [1069](1069-a-fork-is-a-workspace-of-its-own.md), [1070](1070-forks-made-beside-and-known-of.md) |
 | [0755](0755-sealed-to-devices-against-a-quantum-computer.md) | Sealed to devices against a quantum computer, so carriers can keep lockboxes | done; changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0817](0817-an-x-wing-key-made-taken-whole.md), [0871](0871-nothing-sealed-to-a-box-key.md) |
 | [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | done; changed by [0846](0846-a-copy-holds-the-workspaces-history.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
 | [0759](0759-recovery-options-asked-in-a-dialog.md) | Recovery options, asked in a dialog | done |
@@ -925,7 +925,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1064](1064-one-answer-each.md) | One answer each: a key of yours that is out, a link's state, a join under way | done; changed by [1065](1065-let-in-before-leaving.md) |
 | [1065](1065-let-in-before-leaving.md) | Let in before leaving, and nothing lost on the way | done; changed by [1069](1069-a-fork-is-a-workspace-of-its-own.md) |
 | [1067](1067-a-change-names-its-person-alone.md) | A change names its person alone | done |
-| [1069](1069-a-fork-is-a-workspace-of-its-own.md) | A fork is a workspace of its own, which says where it came from | done |
+| [1069](1069-a-fork-is-a-workspace-of-its-own.md) | A fork is a workspace of its own, which says where it came from | done; changed by [1070](1070-forks-made-beside-and-known-of.md) |
+| [1070](1070-forks-made-beside-and-known-of.md) | A fork made beside the workspace, and forks known of each other | done |
 
 ## Hosts, hubs and servers
 

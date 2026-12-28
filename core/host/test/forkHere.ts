@@ -13,7 +13,7 @@ export const placeOf = (id: Identity): GoingOnAt => {
 /** `id`'s copy forked by `person`, signing with `key`: the claim made, and the copy's identity in the fork. */
 export async function forkHere(id: Identity, person: string, key: unknown, o: { reclaims?: boolean } = {}): Promise<{ id: Identity; f: Founding }> {
   const at = placeOf(id);
-  const f = founding(await id.policy(), person, o);
+  const f = { ...founding(await id.policy(), person, o), known: await id.forksKnown() };
   await beginForkAside(at, f, { person, key: key as SigningKey, oneKey: id.oneKey });
   await finishGoingOn(at, () => undefined);
   return { id: new Identity(at.git, at.stateDir, at.personFile), f };

@@ -213,12 +213,13 @@ export interface GenesisState {
   at?: string;
 }
 
-/** A workspace that one was forked from (1069): its ID, its beginning as the fork was made (none where it had no policy), who made the fork, and when, by their device's clock. */
+/** A workspace that one was forked from (1069): its ID, its beginning as the fork was made (none where it had no policy), who made the fork, and when, by their device's clock; `beside`, made beside it, no one gone from it (1070). */
 export interface ForkedFrom {
   workspace: string;
   genesis?: string;
   by: string;
   at: number;
+  beside?: true;
 }
 
 /** A workspace's ID: 16 random bytes, as hex. */
@@ -264,7 +265,7 @@ export function stateText(s: GenesisState): string {
     ...(s.ownerReads ? { ownerReads: true } : {}),
     ...(s.sealedRefs ? { sealedRefs: true } : {}),
     ...(s.privateSealed ? { privateSealed: true } : {}),
-    ...(s.forks?.length ? { forks: s.forks.map((f) => ({ workspace: f.workspace, ...(f.genesis ? { genesis: f.genesis } : {}), by: f.by, at: f.at })) } : {}),
+    ...(s.forks?.length ? { forks: s.forks.map((f) => ({ workspace: f.workspace, ...(f.genesis ? { genesis: f.genesis } : {}), by: f.by, at: f.at, ...(f.beside ? { beside: true } : {}) })) } : {}),
     // A log begun again (1020): said only where there is any, so a genesis of before is signed as it was.
     ...(s.after ? { after: s.after } : {}),
     ...(s.droppedIn?.length ? { droppedIn: s.droppedIn } : {}),
@@ -502,7 +503,7 @@ const genesisState = z.object({
   ownerReads: z.literal(true).optional(),
   sealedRefs: z.literal(true).optional(),
   privateSealed: z.literal(true).optional(),
-  forks: z.array(z.object({ workspace: z.string().regex(WORKSPACE_ID), genesis: hexKey.optional(), by: hexKey, at: z.int().nonnegative() })).min(1)
+  forks: z.array(z.object({ workspace: z.string().regex(WORKSPACE_ID), genesis: hexKey.optional(), by: hexKey, at: z.int().nonnegative(), beside: z.literal(true).optional() })).min(1)
     .refine((list) => new Set(list.map((f) => f.workspace)).size === list.length).optional(),
   after: hexKey.optional(),
   droppedIn: z.array(z.tuple([hexKey, heads])).refine(firstsAscending).optional(),

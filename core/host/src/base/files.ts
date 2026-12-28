@@ -3,8 +3,8 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
-import { access, chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { access, chmod, cp, link, lstat, mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { HttpError } from './errors.js';
 
 /** Names Windows keeps for devices, with or without an extension (nul.txt is the device too). */
@@ -150,6 +150,45 @@ export function utf8Text(bytes: Buffer, path: string): string {
 
 /** A temporary name of writeAtomic's (`.<name>.kuraa-tmp-<8 hex>`), a path's last part or the whole path. */
 export const TEMPORARY_NAME = /(^|\/)\.[^/]+\.kuraa-tmp-[0-9a-f]{8}$/;
+
+/** What git, libgit2, or this device's own quarantine is writing in a git folder: a file's lock, an object or pack not named yet, work not taken in yet (quarantine.ts). */
+const GIT_TEMPORARY = /(\.lock|(^|\/)tmp_[^/]+|_git2_[^/]+|(^|\/)objects\/incoming-[^/]+)$/;
+
+/** How often a copy of a folder in use is begun again, as a file in it went while it was copied. */
+const COPY_TRIES = 5;
+
+/**
+ * A folder copied to `to`, a new one, while its host has it open: syncing goes on writing in its git folder (`git`)
+ * meanwhile (1070). What is only being written is left out: a temporary name of Kuraa's, or in the git folder, one of
+ * git's; elsewhere such a name is the person's own file, and is copied. Its objects last (0832): they are only added
+ * to, so every ref copied names what is copied after it; and its packs last of those, as an object loose no longer is in
+ * one by then. Any other file that goes meanwhile may be one repacked into another, so it is never passed over: the copy
+ * is begun again.
+ */
+export async function copyInUse(from: string, to: string, git: string, o: { mode?: number } = {}): Promise<void> {
+  const parts = [from, join(git, 'objects'), join(git, 'objects', 'pack')];
+  const settled = (src: string): boolean => {
+    const slashed = src.replaceAll('\\', '/');
+    const inGit = relative(git, src);
+    return !TEMPORARY_NAME.test(slashed) && (inGit.startsWith('..') || isAbsolute(inGit) || !GIT_TEMPORARY.test(slashed));
+  };
+  const how = { recursive: true, preserveTimestamps: true, verbatimSymlinks: true } as const;
+  await mkdir(dirname(to), { recursive: true });
+  for (let tries = 1; ; tries++) {
+    // Never into one that is there: what is taken away below is only what was made here.
+    await mkdir(to, { mode: o.mode ?? (await stat(from)).mode & 0o777 });
+    try {
+      for (const [i, part] of parts.entries()) {
+        if (i > 0 && !(await stat(part).then(() => true, (e) => absent(e, false)))) continue;
+        await cp(part, join(to, relative(from, part)), { ...how, filter: (src) => (src === part || !parts.includes(src)) && settled(src) });
+      }
+      return;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT' || tries >= COPY_TRIES) throw e;
+      await rm(to, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
+}
 
 /**
  * A file's text, or null where there is no such file. Any other failure to read it (a disk's error, too many files open,

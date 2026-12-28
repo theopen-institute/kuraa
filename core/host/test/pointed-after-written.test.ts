@@ -134,7 +134,7 @@ describe('edits kept for a file whose room is not open (0832)', () => {
     // As a host that stopped with edits it could not write keeps them (saveUnsaved).
     const key = 'main:notes.md';
     const pending = '# Day one\n\nThe tide was out. Light rain by noon.\n';
-    const rooms = join(dir, '.git', 'kuraa', 'rooms');
+    const rooms = join(dir, '.git', 'kuraa', 'work', 'rooms');
     mkdirSync(rooms, { recursive: true });
     writeFileSync(join(rooms, `${createHash('sha1').update(key).digest('hex')}.json`), JSON.stringify({ key, path: 'notes.md', branch: 'main', typeId: type.id, typeVersion: type.version, lastHash: git(dir, 'rev-parse', 'HEAD:notes.md'), text: notes, pending, baseCommit: git(dir, 'rev-parse', 'HEAD') }));
     h = await startHost({ dir });

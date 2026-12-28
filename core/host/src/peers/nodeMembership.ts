@@ -21,6 +21,7 @@ import { digestOf } from './gossip.js';
 import type { MemberRecord } from './records.js';
 import { tipsApart } from './tips.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
+import { inState } from '../base/stateFolder.js';
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
@@ -274,7 +275,7 @@ export class NodeMembership {
       if (key) signers.push({ name: (await this.ctx.identity.personOf(key))?.name || d.name, key });
     }
     const o = this.ctx.options();
-    await writeAllowedSigners(o.git, join(o.stateDir, 'allowed_signers'), signers).catch((e: Error) => this.ctx.log(`peers: allowed signers: ${e.message}`));
+    await writeAllowedSigners(o.git, inState(o.stateDir, 'allowed_signers'), signers).catch((e: Error) => this.ctx.log(`peers: allowed signers: ${e.message}`));
   }
 
   /**

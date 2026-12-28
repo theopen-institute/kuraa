@@ -10,6 +10,7 @@ import { HttpError } from './base/errors.js';
 import { writeAtomic } from './base/files.js';
 import { send } from './http-core.js';
 import { hasGitProgram } from './repositoryLibgit.js';
+import { inState, stateDirIn } from './base/stateFolder.js';
 
 /** What serving git needs of the host: its repository and devices, and its open rooms committed before a push and brought up to date after. */
 type GitServed = Pick<HostPorts, 'dir' | 'git' | 'peers' | 'serial' | 'log' | 'commitAll' | 'checkAll' | 'filesChanged' | 'refsChanged'>;
@@ -38,7 +39,7 @@ exit 0
  * at the same moment never runs half of it.
  */
 async function pushHooks(host: GitServed): Promise<string> {
-  const dir = join(await host.git.gitDir(), 'kuraa', 'hooks');
+  const dir = inState(stateDirIn(await host.git.gitDir()), 'hooks');
   await mkdir(dir, { recursive: true });
   await writeAtomic(join(dir, 'pre-receive'), PRE_RECEIVE, { mode: 0o755 });
   return dir;

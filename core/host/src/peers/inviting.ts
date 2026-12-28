@@ -4,11 +4,10 @@
 // topics of the links that still let people in. What a link carries, and its checks, are invite.ts's. Part of
 // Identity (identity.ts), which it reaches through InvitingContext.
 import { randomBytes } from '../base/crypto.js';
-import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { NotAllowed } from '../base/errors.js';
-import { makeFolderIn } from '../base/files.js';
+import { inState, makeStateFolders } from '../base/stateFolder.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
 import { JsonStore } from '../json-store.js';
 import type { WorkspaceIdentity } from './config.js';
@@ -99,13 +98,13 @@ export class Inviting {
   constructor(private readonly ctx: InvitingContext) {}
 
   get linksFile(): string {
-    return join(this.ctx.stateDir, 'links.json');
+    return inState(this.ctx.stateDir, 'links.json');
   }
 
   /** The links this device made: kept in turn (JsonStore, 0338), so two made at once are both listed. */
   private readonly issued = new JsonStore<IssuedLink[]>(() => this.linksFile, {
     private: true,
-    // Its folder the workspace's own, made only where the workspace is there (makeFolderIn, below).
+    // Its folder the workspace's own, made only where the workspace is there (makeStateFolders, below).
     makeFolder: false,
     // What is not a list is set aside before the next link is kept (JsonStore), never written over.
     read: (text) => {
@@ -184,7 +183,7 @@ export class Inviting {
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
     const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom));
-    await makeFolderIn(this.ctx.stateDir);
+    await makeStateFolders(this.ctx.stateDir);
     await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}), ...(handover ? { handover } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     // How it is read, said before anyone joins (0073, step 5).

@@ -72,7 +72,7 @@ export class RepositoryNotDeleted extends Error {}
 
 export interface BackupsOptions {
   git: SyncGit;
-  /** The workspace's own id (`kuraa.workspace`), the same on each of the person's computers; null where it does not sync. */
+  /** The workspace's own id, the same on each of the person's computers; null where it does not sync. */
   workspaceId(): Promise<string | null>;
   /** Turn syncing on (as a first invitation does), so that the workspace has an id to keep backups by. */
   startSyncing?(): Promise<void>;

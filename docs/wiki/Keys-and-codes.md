@@ -34,7 +34,11 @@ this page is the inventory.
 - **A workspace's own state** is in its git folder, `.git/kuraa/`, which since
   [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md) is beside the folder, in
   `~/.kuraa/repositories/<name>.git/`, not in it: a copied, zipped or shared workspace folder carries no key. A coder's
-  repository opened as a workspace keeps its `.git` where it is.
+  repository opened as a workspace keeps its `.git` where it is. It is sorted by what each file is for
+  ([1066](../decisions/1066-the-state-folder-sorted.md)): `shared/`, who is in the workspace, as its devices tell one
+  another; `device/`, this device's own, its key and the workspace's secret among it, which no copy of the folder keeps;
+  `history/`, what is kept of the history beside git's own; `work/`, what nothing makes again (edits not yet written,
+  what was deleted, results of runs); and `cache/`, safe to delete while the workspace is closed.
 
 ## Your identity
 
@@ -63,12 +67,12 @@ Beside them, records rather than keys: the keys you revoked (`revoked.json`), a 
 
 ## Each workspace
 
-In `.git/kuraa/` (see above).
+In `.git/kuraa/device/` (see above).
 
 | Key | Where it is kept | What it does |
 |---|---|---|
 | **Device key** (Ed25519; one for the device, taken by each workspace made, joined or copied here since [1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), kept in `device-key.json` beside your identity's file; a workspace from before takes it as Kuraa starts, its key of before set aside in `device-before.json`; a server's keeps one of its own) | `device.json`, the secret in the key store ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)) | This device in this workspace: what the others know it by and let in. A `device.json` whose item this computer's store has not is another computer's: Open a folder… takes it as a copy, and a workspace on the list whose key is not here does not open |
-| **Workspace secret** | git config, `kuraa.secret` | Finding the workspace's devices on the network. Handed to someone joining with their welcome, never in a link ([0050](../decisions/0050-networking-review.md)); it stays as it is, whoever is removed ([1056](../decisions/1056-a-workspaces-secret-that-stays.md)): it seals nothing, and someone removed is let in by it nowhere. One a removal of before made anew ([0916](../decisions/0916-the-removal-carries-the-secret.md)) is read still |
+| **Workspace secret** | `workspace.json`, with the workspace's ID, readable only by the account that runs Kuraa | Finding the workspace's devices on the network. Handed to someone joining with their welcome, never in a link ([0050](../decisions/0050-networking-review.md)); it stays as it is, whoever is removed ([1056](../decisions/1056-a-workspaces-secret-that-stays.md)): it seals nothing, and someone removed is let in by it nowhere. One a removal of before made anew ([0916](../decisions/0916-the-removal-carries-the-secret.md)) is read still |
 | **Invite links** (`kuraa-invite:`, written compactly since [0761](../decisions/0761-a-recovery-key-of-fixed-length.md); an older Kuraa can't read one) | Given to people; the device that made them keeps only their ids (`links.json`) | Letting someone in: a link carries a key of its own and a grant signed by the device that made it, and whoever joins by it proves they hold its key. A link may be for one person, or bound to one device's key. In a sealed workspace it also carries the key to the workspace's history (*Sealed spaces*) |
 
 ## Codes between devices and people

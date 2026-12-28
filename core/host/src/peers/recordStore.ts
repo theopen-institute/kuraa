@@ -1,12 +1,11 @@
-// The records this device has made or accepted (records.ts), kept in .git/kuraa/records.json, readable only by this
+// The records this device has made or accepted (records.ts), kept in .git/kuraa/shared/records.json, readable only by this
 // computer's user: read again only when another process changed the file, kept many at once and written down once
 // (batch), and what they hold looked up (recordIndex.ts) as each is kept. Which records Identity takes is its own
 // (records.ts, judge); this keeps them, and keeps only the latest of what says the same. It counts their changes
 // (generation, 0831 R3): what is worked out of them (Identity's policy, who is who) is kept to that count, not to a
 // hash of every record.
 import { readFile, rename } from 'node:fs/promises';
-import { join } from 'node:path';
-import { makeFolderIn } from '../base/files.js';
+import { inState, makeStateFolders } from '../base/stateFolder.js';
 import { writePrivate } from '../base/keys.js';
 import { aboutItself, aboutOf, byPerson, readRecord, type MemberRecord } from './records.js';
 import { eventHash } from './kel.js';
@@ -18,7 +17,7 @@ export class RecordStore {
   constructor(private readonly stateDir: string) {}
 
   private get recordsFile(): string {
-    return join(this.stateDir, 'records.json');
+    return inState(this.stateDir, 'records.json');
   }
 
   private recordsCache: { stamp: string; value: MemberRecord[] } | null = null;
@@ -100,7 +99,7 @@ export class RecordStore {
   }
 
   async writeRecords(list: MemberRecord[]): Promise<void> {
-    await makeFolderIn(this.stateDir);
+    await makeStateFolders(this.stateDir);
     // Readable only by this computer's user: they hold the workspace's secret (records.ts, secret).
     await writePrivate(this.recordsFile, JSON.stringify(list, null, 1));
     // As written: not read again (each record's signatures checked) until another process changes the file. A list

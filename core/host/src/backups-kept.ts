@@ -6,6 +6,7 @@ import { BACKUP_TOKENS, siteSignIn, tokensAt } from './credentialed.js';
 import { NON_INTERACTIVE } from './git.js';
 import type { HostPorts } from './host-ports.js';
 import { syncGitOf } from './syncGit.js';
+import { workspaceIdAt } from './base/workspaceFile.js';
 
 /** What the host gives of its own beside its ports. */
 export interface BackupsKeptPort {
@@ -43,7 +44,7 @@ export class BackupsKept {
         // The person's token for a backup's site, where the host keeps its person's credentials (0285), or a server device keeps
         // its person's tokens (0382).
         git: syncGitOf(this.host.git, this.host.options.managePerson || this.host.options.deviceBackups ? (url) => siteSignIn(this.host, url) : undefined, !!this.host.options.deviceBackups, () => tokensAt(this.host)),
-        workspaceId: () => this.host.git.setting('kuraa.workspace').catch(() => null),
+        workspaceId: () => workspaceIdAt(this.host.git),
         startSyncing: async () => void (await this.port.startSyncing()),
         store: () => this.port.store(),
         // Of the features on here, for you too (1000 R7: as the page reads your choices, with this workspace's exceptions;

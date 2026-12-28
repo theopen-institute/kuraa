@@ -22,7 +22,6 @@
 //   epoch changed while it was away takes its new key from any carrier. X25519 lockboxes still go among readers alone.
 // - **Keys opened, never written:** an epoch's key is the signer's (0743); this keyring keeps only the names of those
 //   opened here, in memory.
-import { join } from 'node:path';
 import { readIfThere, setAsideUnreadable } from '../base/files.js';
 import { writePrivate } from '../base/keys.js';
 import { serialQueue } from '../base/serial.js';
@@ -34,6 +33,7 @@ import type { Sealing } from './identity.js';
 import type { EpochKey } from '../signer.js';
 import type { SigningKey } from '../signer.js';
 import { XWING_PUBLIC } from '../signerCore.js';
+import { inState } from '../base/stateFolder.js';
 
 /** The most records taken from one message: a space's for some hundreds of epochs and devices. */
 export const MOST_SPACE_KEY_RECORDS = 20_000;
@@ -116,7 +116,7 @@ export class SpaceKeyring {
   }
 
   private get file(): string {
-    return join(this.ctx.stateDir(), 'space-keys.json');
+    return inState(this.ctx.stateDir(), 'space-keys.json');
   }
 
   private async load(): Promise<Map<string, SpaceKeyRecord>> {

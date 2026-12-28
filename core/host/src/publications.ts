@@ -14,6 +14,7 @@ import { WORKSPACE_BIBLIOGRAPHY, formRead, isFormerLibraryChoice } from '@kuraa-
 import type { HostPorts } from './host-ports.js';
 import { hashedPath, type Publication } from './peers/index.js';
 import { readOutput } from './renders.js';
+import { inState, stateDirIn } from './base/stateFolder.js';
 
 /** What a publication is made from (0792 R1: its port). */
 type PublishedHost = Pick<HostPorts, 'git' | 'log' | 'runner' | 'spaceOf' | 'typeFor'> & { readonly features?: Pick<HostPorts['features'], 'toFormat'> };
@@ -53,7 +54,7 @@ export async function publishedPage(host: PublishedHost, workspace: string, pub:
   if (!renderer?.formats.includes('html') || (await renderer.unavailable('html'))) return null;
   const text = await host.git.fileAt(pub.version, path);
   if (!text) return null;
-  const dir = join(await host.git.gitDir(), 'kuraa', 'publications', pub.id);
+  const dir = inState(stateDirIn(await host.git.gitDir()), 'publications', pub.id);
   const kept = join(dir, `${pub.version}.html`);
   // eslint-disable-next-line kuraa/read-not-absent -- rendered again
   const had = await readFile(kept).catch(() => null);

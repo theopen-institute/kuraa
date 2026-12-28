@@ -61,7 +61,7 @@ const RENDER_BODY = 16 * 1024 * 1024;
 /** What a rendered page may do if opened on its own: show itself, nothing more (no scripts, no requests). */
 const RENDER_CSP = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline' data:; font-src data:; media-src data:";
 
-// Rendering documents to HTML, Word, PDF and EPUB, where code runs; outputs are kept in .git/kuraa/renders.
+// Rendering documents to HTML, Word, PDF and EPUB, where code runs; outputs are kept in .git/kuraa/cache/renders.
 export const renderRoutes: Route[] = [
   served(RENDERS.info, async (c) => c.host.renders.info(await pathOf(c, c.q.get('path')))),
 

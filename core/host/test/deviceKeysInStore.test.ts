@@ -285,7 +285,7 @@ describe('this device’s own keys in the key store (0576)', () => {
   it('moves a device key kept in its file from before into the store as it is first read, the same key', async () => {
     const { kept } = underApp();
     const state = stateDirOf('older');
-    mkdirSync(state);
+    mkdirSync(join(state, 'device'), { recursive: true });
     const before = crypto.keyPair();
     writeFileSync(deviceKeyFile(state), keyJson(before));
     const key = await deviceKeyPair(state, file);
@@ -297,7 +297,7 @@ describe('this device’s own keys in the key store (0576)', () => {
   it('never makes a device key anew where its file names one another computer’s store has: a copy, refused and told apart', async () => {
     underApp();
     const state = stateDirOf('copied');
-    mkdirSync(state);
+    mkdirSync(join(state, 'device'), { recursive: true });
     const theirs = crypto.keyPair();
     const body = JSON.stringify({ publicKey: hex(theirs.publicKey), keyStore: `device/${hex(theirs.publicKey)}`, format: 1 });
     writeFileSync(deviceKeyFile(state), body);

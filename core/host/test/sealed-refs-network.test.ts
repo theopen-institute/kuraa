@@ -19,13 +19,13 @@ const refOr = (dir: string, ref: string) => {
 
 /** The logs a device wrote of its own (pack-logs.json's `mine`): none where its workspace chose sealed refs. */
 const ownLogs = (dir: string): Record<string, unknown> => {
-  const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+  const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json');
   return existsSync(file) ? ((JSON.parse(readFileSync(file, 'utf8')) as { mine?: Record<string, unknown> }).mine ?? {}) : {};
 };
 
 /** The chains a device holds in its sealed repository (`<space>/<device>`). */
 const chainsOf = (dir: string): string[] => {
-  const sealed = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git');
+  const sealed = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git');
   if (!existsSync(sealed)) return [];
   const out = git(sealed, 'for-each-ref', '--format=%(refname)', 'refs/sealed/');
   return out ? out.split('\n').map((r) => r.slice('refs/sealed/'.length)) : [];

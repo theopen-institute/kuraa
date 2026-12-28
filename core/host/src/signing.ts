@@ -160,7 +160,7 @@ export async function commitSigner(git: Repository, commit: string): Promise<str
 export async function writeAllowedSigners(git: Repository, file: string, devices: { name: string; key: string }[]): Promise<void> {
   const lines = devices.map((d) => `${d.name.replace(/\s/g, '-')} namespaces="git" ${sshPublicKey(Buffer.from(d.key, 'hex'))}`);
   // Its own folder alone, in the repository's: a workspace whose folder was taken away meanwhile is not made again by it
-  // (a server's, once, its folder there again holding .git/kuraa/allowed_signers alone: "Not a git repository").
+  // (a server's, once, its folder there again holding .git/kuraa/history/allowed_signers alone: "Not a git repository").
   await mkdir(dirname(file)).catch((e: NodeJS.ErrnoException) => {
     if (e.code !== 'EEXIST') throw e;
   });

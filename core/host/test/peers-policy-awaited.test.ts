@@ -10,7 +10,7 @@ it('a device whose records were damaged takes nothing by "no policy", and catche
   const { a, b, dirB } = await pair();
   await until(async () => (await b.host.peers!.node.identity.policy()).founded, undefined, 'the policy at b');
   await b.close();
-  const records = join(git(dirB, 'rev-parse', '--absolute-git-dir'), 'kuraa/records.json');
+  const records = join(git(dirB, 'rev-parse', '--absolute-git-dir'), 'kuraa/shared/records.json');
   expect(existsSync(records)).toBe(true);
   writeFileSync(records, '{ not whole');
   // No one to reach at first: what it says of itself while it has none.

@@ -6,7 +6,7 @@
 // rendered as it is now: its open room is written to the file first.
 //
 // Outputs never go into the working tree. Each document's latest render in
-// each format is kept in .git/kuraa/renders/, with what was said about it, and
+// each format is kept in .git/kuraa/cache/renders/, with what was said about it, and
 // served to the app (GET /api/renders/file) for the preview and for saving.
 // One render runs at a time per document; asking again for one waiting to
 // run joins it, and for one that has begun, renders again once it is done
@@ -42,6 +42,7 @@ import { writeAtomic } from './base/files.js';
 import { checkMadeFrom } from './madefrom.js';
 import PQueue from 'p-queue';
 import type { RenderInfo, RenderState } from '@kuraa-writer/core-routes';
+import { inState } from './base/stateFolder.js';
 
 export type { RenderFormat, RenderFormatInfo };
 /** The most times a render runs again after adding parts its tools lacked. */
@@ -319,7 +320,7 @@ export class Renders {
   }
 
   private dir(path: string): string {
-    return join(this.o.stateDir, 'renders', hashing('sha1').update(path).digest('hex').slice(0, 20));
+    return inState(this.o.stateDir, 'renders', hashing('sha1').update(path).digest('hex').slice(0, 20));
   }
 
   private outputFile(path: string, format: RenderFormat): string {
@@ -580,7 +581,7 @@ export class Renders {
     });
     // Emptied, not made again: Podman on a Mac can take a folder removed and made again for one missing.
     // Another folder if what a render left there cannot be removed (0136): it never stops the next one.
-    const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'render', hashing('sha1').update(path).digest('hex').slice(0, 12)));
+    const scratch = await emptiedDir(inState(this.o.stateDir, 'run', 'render', hashing('sha1').update(path).digest('hex').slice(0, 12)));
     const progress = (m: string) => (state.progress = m);
     // Blocks drawn by block renderers (0196, step 12): their drawings kept here, put in scratch beside the document.
     const drawings = await this.blockDrawings(path, joined).catch((e: Error) => {

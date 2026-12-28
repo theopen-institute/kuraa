@@ -11,8 +11,8 @@ import { FAST, deviceKeysFor, git, hosts, personFor, repo, signingKeyFor, testne
 /** A checkpoint as a version before 1013 left it in a repository's records: saying no state, read by no device. Its file. */
 function checkpointLeft(dir: string): string {
   const state = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa');
-  mkdirSync(state, { recursive: true });
-  const file = join(state, 'records.json');
+  mkdirSync(join(state, 'shared'), { recursive: true });
+  const file = join(state, 'shared', 'records.json');
   const held = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as unknown[]) : [];
   writeFileSync(file, JSON.stringify([...held, signRecord({ kind: 'checkpoint', workspace: 'ab'.repeat(16), subject: 'a1'.repeat(32), placed: [`p:${'cd'.repeat(32)}`] }, crypto.keyPair())]));
   return file;

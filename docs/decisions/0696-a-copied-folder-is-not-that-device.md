@@ -5,7 +5,7 @@ area: sync
 # 0696 · A copied folder is not that device
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0738](0738-a-lost-identity-succeeded.md).
+> Changed by [0738](0738-a-lost-identity-succeeded.md) and [1066](1066-the-state-folder-sorted.md).
 <!-- /made -->
 
 > Acts on what [0038](0038-equal-peers.md) left as a known limit (*Copies of a folder share a device key*), and

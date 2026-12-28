@@ -12,6 +12,7 @@ import { Identity } from '../src/peers/identity.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { topicsFor } from '../src/peers/topics.js';
 import { NOTES, SLOW, api, dirs, file, git, head, hosts, inviteFrom, joinWorkspace, pair, personFor, repo, signingKeys, start, swarmOf, testnet, until } from './peers-setup.js';
+import { workspaceSaid } from './workspaceSaid.js';
 
 describe('finding each other, and what it costs (0050)', () => {
   /** DHT bootstrap servers that answer nothing: no internet, as far as the DHT goes. */
@@ -67,7 +68,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const a = await start(dirA);
     const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
     const l = decodeLink(link);
-    const secret = git(dirA, 'config', 'kuraa.secret');
+    const secret = workspaceSaid(dirA, 'secret')!;
     expect(l.workspace).not.toHaveProperty('secret');
     expect(Buffer.from(link.slice('kuraa-invite:'.length), 'base64url').toString()).not.toContain(secret);
     const on = () => [...(a.host.peers!.node as unknown as { transport: { discoveries: Map<string, unknown> } }).transport.discoveries.keys()];
@@ -76,7 +77,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
     dirs.push(parent);
     await joinWorkspace({ dir: join(parent, 'notes'), invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
-    expect(git(join(parent, 'notes'), 'config', 'kuraa.secret')).toBe(secret);
+    expect(workspaceSaid(join(parent, 'notes'), 'secret')).toBe(secret);
     // Revoked: still announced until it expires, so that whoever tries it is told it was revoked (0677).
     await a.host.peers!.revokeLink(l.id);
     await new Promise((r) => setTimeout(r, 500));
@@ -95,13 +96,13 @@ describe('finding each other, and what it costs (0050)', () => {
     await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     const c = await start(dirC);
     await until(async () => (await c.host.peers!.status()).devices.filter((d) => d.online).length === 2, 15_000, 'cee online with both');
-    const old = git(dirA, 'config', 'kuraa.secret');
+    const old = workspaceSaid(dirA, 'secret')!;
     const before = (h: RunningHost) => [...(h.host.peers!.node as unknown as { transport: { discoveries: Map<string, unknown> } }).transport.discoveries.keys()].sort().join();
     const topicsBefore = before(a);
     await a.host.peers!.removePerson((await c.host.peers!.node.me())!.id);
     // Cee learned it was removed; the secret is as it was on every device, and the removal says none.
     await until(() => !existsSync(join(dirC, '.git', 'kuraa', 'peer.json')), 15_000, 'cee told it was removed');
-    for (const dir of [dirA, dirB]) expect(git(dir, 'config', 'kuraa.secret')).toBe(old);
+    for (const dir of [dirA, dirB]) expect(workspaceSaid(dir, 'secret')).toBe(old);
     const removal = (await a.host.peers!.node.identity.records()).find((r) => r.kind === 'policy' && r.op?.t === 'revoke');
     expect(removal?.op?.t === 'revoke' && removal.op.secret).toBeUndefined();
     expect(before(a)).toBe(topicsBefore);
@@ -115,7 +116,7 @@ describe('finding each other, and what it costs (0050)', () => {
   it('are on the DHT under their own keys, and go on syncing after someone is taken out (1040, 1056)', async () => {
     const { a, b, dirA, dirB } = await pair({ net: { lan: false } }, { net: { lan: false } });
     const under = (h: RunningHost) => (swarmOf(h) as { keyPair: { publicKey: Buffer } }).keyPair.publicKey.toString('hex');
-    const secret = git(dirA, 'config', 'kuraa.secret');
+    const secret = workspaceSaid(dirA, 'secret')!;
     expect(under(a)).toBe(a.host.peers!.node.myKey);
     expect(under(b)).toBe(b.host.peers!.node.myKey);
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === b.host.peers!.node.myKey && d.online), 20_000, 'Bo’s device online on Ada’s, by its device key');
@@ -124,8 +125,8 @@ describe('finding each other, and what it costs (0050)', () => {
     const dirC = join(mkdtempSync(join(tmpdir(), 'kuraa-peer-c-')), 'notes');
     await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: cy });
     await a.host.peers!.removePerson(cy.id);
-    expect(git(dirA, 'config', 'kuraa.secret')).toBe(secret);
-    expect(git(dirB, 'config', 'kuraa.secret')).toBe(secret);
+    expect(workspaceSaid(dirA, 'secret')).toBe(secret);
+    expect(workspaceSaid(dirB, 'secret')).toBe(secret);
     // Under the same keys still.
     expect(under(a)).toBe(a.host.peers!.node.myKey);
     expect(under(b)).toBe(b.host.peers!.node.myKey);
@@ -219,7 +220,7 @@ describe('reaching each other however the networks are (0053)', () => {
     git(dir, 'config', 'user.email', `${name}@example.org`);
     return dir;
   }
-  const deviceKey = (dir: string) => (JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'device.json'), 'utf8')) as { publicKey: string }).publicKey;
+  const deviceKey = (dir: string) => (JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'device', 'device.json'), 'utf8')) as { publicKey: string }).publicKey;
   const close = async (h: RunningHost) => {
     await h.close();
     hosts.splice(hosts.indexOf(h), 1);
@@ -457,6 +458,6 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(await secretOf(idA)).toBe(before);
     expect(await secretOf(idB)).toBe(before);
     expect(JSON.stringify(await idA.records())).not.toContain(before);
-    expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(before);
+    expect(readFileSync(join(dirC, '.git', 'kuraa', 'shared', 'records.json'), 'utf8')).not.toContain(before);
   }, 120_000);
 });

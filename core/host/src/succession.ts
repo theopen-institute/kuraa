@@ -20,6 +20,7 @@ import { Identity, personHere } from './peers/index.js';
 import { repositoryAt } from './repositoryAt.js';
 import { readThemeFont, readThemes, saveTheme } from './your-themes.js';
 import type { HostPorts } from './host-ports.js';
+import { stateDirOf } from './stateDir.js';
 
 /** Where themes are kept (0792 R1: its port). */
 type CarriedHost = Pick<HostPorts, 'dir' | 'replaceFolder'>;
@@ -90,7 +91,7 @@ export async function earlierPlaces(s: Succeeds, me: string | null): Promise<Ear
     let admins: string[] | undefined;
     try {
       const git = repositoryAt(w.dir);
-      const id = new Identity(git, join(await git.gitDir(), 'kuraa'));
+      const id = new Identity(git, await stateDirOf(git));
       const policy = (await id.workspace()) ? await id.policy() : null;
       if (policy?.founded) place = me && policy.role(me) ? 'yours' : policy.isOwner(s.person) ? 'owner' : policy.role(s.person) ? 'in' : 'out';
       if (policy && place === 'in') {

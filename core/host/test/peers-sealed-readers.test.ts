@@ -31,6 +31,9 @@ describe('a reader a beginning named, on a real host (1042)', () => {
     await until(async () => (await lockboxes(b)).length > 0, 30_000, 'the space’s key made on Bo’s device');
     await until(async () => { const s = await a.host.peers!.node.settling(); return s.settled === s.of; }, 30_000, 'all placed on Ada’s device');
     await until(async () => (await b.host.peers!.node.identity.pin()) === (await a.host.peers!.node.identity.pin()), 30_000, 'both under one genesis');
+    // And heard by Bo's device: a change of its own it does not know placed, it makes again under the beginning (1059),
+    // his space read by him alone with it, and Ada reads it no more.
+    await until(async () => { const s = await b.host.peers!.node.settling(); return s.settled === s.of; }, 30_000, 'all placed, as Bo’s device has it');
 
     // Bo's device away while Ada's confirms more.
     await b.close();

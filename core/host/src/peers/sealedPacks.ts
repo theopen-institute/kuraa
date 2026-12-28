@@ -1441,10 +1441,11 @@ export class SealedPacks {
   }
 
   /**
-   * A sealed ref's pack (0868, step 4), taken in as a log's is: its branches set on the refs of the key that signed it.
+   * A sealed ref's pack (0868, step 4), taken in as a log's is: its branches set on the refs of the key that signed it;
+   * `objectsOnly`, none set (a base another's chain begins on).
    */
-  takeIn(by: string, space: string, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, pack: PackSource): Promise<void> {
-    return this.takePack({ by, space }, envelope, pack, true);
+  takeIn(by: string, space: string, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, pack: PackSource, o: { objectsOnly?: boolean } = {}): Promise<void> {
+    return this.takePack({ by, space }, envelope, pack, true, o.objectsOnly);
   }
 
   /**
@@ -1452,7 +1453,7 @@ export class SealedPacks {
    * refs. Not those of a log whose device's chain of the space is read here (0868, step 4: a log it wrote before its
    * workspace switched, older than its chain): its pack kept, its refs left as the chain set them.
    */
-  private async takePack(binding: Pick<PackLogBinding, 'by' | 'space'>, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, data: Buffer | PackSource, chain = false): Promise<void> {
+  private async takePack(binding: Pick<PackLogBinding, 'by' | 'space'>, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, data: Buffer | PackSource, chain = false, objectsOnly = false): Promise<void> {
     const git = this.ctx.git();
     const tips = [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])];
     // A sealed ref's pack a part at a time, as its parts are opened (1000 S3); a pack log's whole, as it is read.
@@ -1471,7 +1472,7 @@ export class SealedPacks {
       const problem = tips.length ? await checkReached(git, tips, envelope.builds, { blobs: await this.filesMissing(binding.space) }) : null;
       if (problem) throw new Error(`a sealed pack refused: ${problem}`);
     }
-    if (!chain && this.ctx.refs?.()?.chainRead(binding.by, binding.space)) return;
+    if (objectsOnly || (!chain && this.ctx.refs?.()?.chainRead(binding.by, binding.space))) return;
     // Its branches under `heads/`, and its shelves (the everyone-space's: 0757) under `data/`, as the pack has them now.
     const updates: { name: string; oid: string | null }[] = [];
     for (const [kind, said] of [['heads', envelope.refs], ['data', envelope.data ?? {}]] as const) {

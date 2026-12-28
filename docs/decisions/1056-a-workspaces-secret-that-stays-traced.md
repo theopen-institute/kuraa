@@ -29,7 +29,7 @@ of it was followed). It is used for:
 It is kept in a workspace's folder on every device and server, in your settings' list of workspaces, in a fork (the
 one it came from), and, sealed, in every removal, sign-out and beginning since
 [0916](0916-the-removal-carries-the-secret.md), and in `secret-for` records
-([1041](1041-your-own-key-and-what-is-sealed-to-it.md)).
+([1041](1041-a-persons-key-and-three-acts.md)).
 
 ## What making it anew costs today
 

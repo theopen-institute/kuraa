@@ -79,6 +79,8 @@ export interface WorkspaceHealth {
   fromServers?: FromServer[];
   /** Whole sealed packs refused as not holding the whole history (0868, step 6); none where it has no sealed refs. */
   sealedRefused?: SealedRefused[];
+  /** Damaged sealed copies not mended (0868): whose, and since when. */
+  sealedDamaged?: SealedDamaged[];
   /** Pack logs kept still a week after this device first looked to let them go (0868, step 7): whose, and why. */
   logsKept?: LogKept[];
   /** The same records last read differently here (reading.ts), by an update: who is in, what counts; the people by name. */
@@ -104,6 +106,13 @@ export async function rereadNamed(id: { reread(): Promise<Reread | null>; people
 
 /** A whole sealed pack refused (0868, step 6): whose (this device's own: not written), why, when. */
 export interface SealedRefused { name: string; here: boolean; why: string; at: number }
+
+/** Damaged sealed copies no device has mended for a while, nor a newer full copy stands in for (0868): whose, by the member's name. */
+export interface SealedDamaged {
+  name: string;
+  /** Since when it has been known to be damaged. */
+  at: number;
+}
 
 /** An older sealed copy (a pack log) not known to be on a chain (0868, step 7): whose, and why it is kept. */
 export interface LogKept { name: string; why: string }
@@ -253,7 +262,7 @@ export async function workspaceHealth(o: {
   dir: string;
   repo: Repository;
   /** Its records and their order, where it syncs. */
-  peers: { workspace: string; records: () => Promise<MemberRecord[]>; settled: () => Promise<SettledRecords | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]>; logsKept?: () => Promise<LogKept[]>; reread?: () => Promise<RereadHealth | null>; apart?: () => Promise<ApartDevice[]> } | null;
+  peers: { workspace: string; records: () => Promise<MemberRecord[]>; settled: () => Promise<SettledRecords | null>; wholeCopies?: () => Promise<WholeCopiesHealth>; fromServers?: (since: number) => Promise<FromServer[]>; sealedRefused?: () => Promise<SealedRefused[]>; sealedDamaged?: () => Promise<SealedDamaged[]>; logsKept?: () => Promise<LogKept[]>; reread?: () => Promise<RereadHealth | null>; apart?: () => Promise<ApartDevice[]> } | null;
   /** The device's facts of past versions (device.ts, 0831 R7): how whole copies last answered, what could not come back. */
   facts: PastVersionsFacts;
   /** Whether past versions are fetched when opened here: the device's setting, as the workspace's host follows it. */
@@ -262,7 +271,7 @@ export async function workspaceHealth(o: {
 }): Promise<WorkspaceHealth> {
   const now = o.now ?? Date.now();
   const p = o.peers;
-  const [records, history, files, pastVersions, wholeCopies, fromServers, sealedRefused, logsKept, reread, apart] = await Promise.all([
+  const [records, history, files, pastVersions, wholeCopies, fromServers, sealedRefused, sealedDamaged, logsKept, reread, apart] = await Promise.all([
     p ? Promise.all([p.records(), p.settled()]).then(([all, settled]) => recordsHealth(all, settled, p.workspace, now)) : null,
     historyHealth(o.repo, now),
     filesHealth(o.dir),
@@ -270,9 +279,10 @@ export async function workspaceHealth(o: {
     p?.wholeCopies ? p.wholeCopies().catch(() => null) : null,
     p?.fromServers ? p.fromServers(now - FROM_SERVERS_DAYS * DAY_MS).catch(() => []) : [],
     p?.sealedRefused ? p.sealedRefused().catch(() => []) : [],
+    p?.sealedDamaged ? p.sealedDamaged().catch(() => []) : [],
     p?.logsKept ? p.logsKept().catch(() => []) : [],
     p?.reread ? p.reread().catch(() => null) : null,
     p?.apart ? p.apart().catch(() => []) : [],
   ]);
-  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers, sealedRefused, logsKept, reread, apart };
+  return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers, sealedRefused, sealedDamaged, logsKept, reread, apart };
 }

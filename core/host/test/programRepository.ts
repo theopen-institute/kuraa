@@ -18,7 +18,7 @@ import {
   type PackLeaving, type Quarantine, type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from '../src/repository.js';
 import { quarantineOf } from '../src/quarantine.js';
-import { dropObjects, keepOnly as keepOnlyObjects, type KeptOnly } from '../src/housekeeping.js';
+import { allIds, dropObjects, keepOnly as keepOnlyObjects, type KeptOnly } from '../src/housekeeping.js';
 import { commitFiles } from '../src/commit-files.js';
 import { existsExactly, nestedRepos } from '../src/worktree-paths.js';
 import { GitProgram } from '../src/gitProgram.js';
@@ -847,6 +847,10 @@ export class ProgramRepository implements Repository {
         ? `pack-${execFileSync('git', ['pack-objects', '-q', join(objects, 'pack', 'pack')], { cwd: dir, input: `${some.join('\n')}\n`, encoding: 'utf8' }).trim()}`
         : null,
     });
+  }
+
+  async objectIds(): Promise<string[]> {
+    return allIds(join(await this.gitDir(), 'objects'));
   }
 
   async dropVersions(ids: string[]): Promise<number> {

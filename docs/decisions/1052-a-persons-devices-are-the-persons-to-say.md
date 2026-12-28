@@ -171,6 +171,8 @@ primary device had not confirmed counted, which took away what was made without 
 - **The person's own record as one signed list**, in place of a statement for each key, so that a new device is
   told all its person's devices at once.
 - **The writer handed on by the owner's identity's word.**
+  *Done in [1053](1053-the-primary-device-passed-on-by-itself.md)*, in another form: the primary device names the next
+  in its own checkpoint, signed by its own key.
 - **A key left behind and signed for again**: out for good in the reading of who is in too, as rule 1 says.
 - **The number a change names its maker's statement by** (`n`, 0713): written still and read by no one; to leave
   the form with the next change of it.

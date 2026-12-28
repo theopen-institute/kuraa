@@ -132,6 +132,12 @@ export function revokedByItself(key: string, proof: string): boolean {
   return isHexKey(key) && isSignature(proof) && verifyHex(key, revokeKeyMessage(key), proof);
 }
 
+/**
+ * A revocation kept: once for a key and the key of the identity's that signed it. One kept for the same key by
+ * another of the identity's keys is replaced (the audit of 27 December): where a recovery kept a key that the key it
+ * replaced had revoked, that revocation counts no more (kel.ts, revocationCounts), and with it listed the device
+ * could not be removed again.
+ */
 export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise<void> {
   const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
     let text: string | null = null;
@@ -149,8 +155,8 @@ export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise
         throw new Error(`${file} is damaged, so this revocation was not kept: move it aside and try again`);
       }
     }
-    if (list.some((r) => r.key === entry.key)) return;
-    await writePrivate(file, JSON.stringify([...list, entry], null, 1));
+    if (list.some((r) => r.key === entry.key && r.by === entry.by)) return;
+    await writePrivate(file, JSON.stringify([...list.filter((r) => r.key !== entry.key), entry], null, 1));
   });
   revoking.set(file, turn);
   await turn;

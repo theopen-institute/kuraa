@@ -12,12 +12,13 @@ import { PERSON, type CoreRoute } from '@kuraa-writer/core-routes';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
-import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
+import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysRemoved, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { isPairCode, loadPersonKey } from './peers/index.js';
 import { recoverIdentity } from './recovery.js';
 import { recoveryChoice } from './recoveryChoice.js';
 import { boxKeys } from './sealing.js';
+import { keepAnew } from './settingsRing.js';
 import { accountAct, handYouAgain, readAccount, tellDeviceGone } from './serverAccount.js';
 import { signer } from './signer.js';
 import { forServerDevice } from './you-source.js';
@@ -68,8 +69,9 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     if (!keys.holdsIdentity(p) && (await readAccount(host.keys.file))) throw new HttpError(409, 'Your identity key is on your server. Sign in on the new device with your account there.');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
-    // A device of yours asking again is vouched for by the key it has (1040), unless that key was removed.
-    const removed = new Set((await keys.revokedKeys()).map((r) => r.key));
+    // A device of yours asking again is vouched for by the key it has (1040), unless that key was removed, here or as
+    // your workspaces know (keysRemoved).
+    const removed = await keysRemoved(host, p.id);
     await askByWords(host, res, typed, 'device', {
       read: (line) => keys.deviceToVouch(keys.readDeviceRequest(line), p.id, removed),
       // Once its person says it is theirs: the identity's key read for this, asking for their presence (0578).
@@ -175,12 +177,16 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
       });
       if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
       await keysDo(async () => keys.keepRevoked(r.revoked!));
+      // Your settings' key asked anew with the revocation, as where this device signs it (person.ts, revokeKey).
+      if (elsewhere) await keepAnew([key], host.keys.file);
       await own.keepPersonKeyAnswered(r.personKey, held.events, host.keys.file);
     } else {
       // The device as your workspaces name it, for the dialog (0743, step 5), its key with it.
       const name = (held && (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0]) || 'a device of yours';
       await keys.identityAct('remove a device from yours', () => keysDo(async () => {
-        await keys.revokeKey(key, { lost: elsewhere === true });
+        // If it may be in someone else's hands (0433), your settings' key asked anew with the revocation (the audit of
+        // 27 December): made below, or as your store next syncs where this stops before.
+        await keys.revokeKey(key, { lost: elsewhere === true, settingsKey: elsewhere === true });
         // The server keeping your identity told too (0611), by the key in hand for this act.
         const p = await keys.readPerson();
         if (p) await tellDeviceGone(host.keys.file, p.id, key, await keys.identityKey(p), (m) => host.log(m));

@@ -7,7 +7,7 @@ import { HttpError } from './base/errors.js';
 import { send, servedBy, withStatus, type Route } from './http-core.js';
 import { PAIRING } from '@kuraa-writer/core-routes';
 import { body } from './input.js';
-import { hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';
+import { hostPerson, keptToSay, keysDo, personChanged, personKeys } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { takeAnswer, type AnswerKept } from './vouchAnswer.js';
 import type { Offered } from './pairings.js';
@@ -138,8 +138,9 @@ export const pairingRoutes: Route<PersonHere>[] = [
       await hostPerson(host);
       const keys = await personKeys(host);
       const offered = await keys.requestKey();
-      // With the key it has already (1040): the same identity answering vouches for that one, and it stays the device it was.
-      shown = keys.deviceRequest(offered.key.publicKey.toString('hex'), await host.person.deviceName(), offered.box, offered.xwing, keys.keptSaid(offered));
+      // With the key it has already (1040): the same identity answering vouches for that one, and it stays the device it
+      // was. Not where this device was removed (keptToSay).
+      shown = keys.deviceRequest(offered.key.publicKey.toString('hex'), await host.person.deviceName(), offered.box, offered.xwing, await keptToSay(host, offered));
       answer = async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
         // The answer saved, then kept from there (1040: the vouch, its X-Wing key as your identity named it, your

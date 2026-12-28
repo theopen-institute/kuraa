@@ -5,6 +5,10 @@ changes: [0708, 0713, 1013, 1041, 1051]
 ---
 # 1052 · A person's devices are the person's to say
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1057](1057-the-reviews-of-27-december.md).
+<!-- /made -->
+
 **Status: built (2026-12-27), in four steps (below), after a trial on set and random histories.** Part 3 of the proposal
 *Authority one way*, in the form the owner asked for: devices out of the workspace's record altogether, each person
 keeping the record of their own. (The proposal's own part 3 put a person's devices in one chain of their identity's,

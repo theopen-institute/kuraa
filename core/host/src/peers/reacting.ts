@@ -7,7 +7,7 @@
 // person's to accept (0702, H5: spaces to carry over, 0689; places to give back where they did not found it) runs as
 // they accept it (accept). Members' (members.ts), which answers for it.
 import type { KeyPair } from '../base/keys.js';
-import { carryOverSpaces, mayGivePlace, mayHandBack, type ContinuityWork } from './continuity.js';
+import { carryOverSpaces, mayGivePlace, mayHandBack, mayRecognise, type ContinuityWork } from './continuity.js';
 import { placesToGive, type Places } from './founding.js';
 import { digestOf } from './gossip.js';
 import type { IssuedLink } from './invite.js';
@@ -157,13 +157,20 @@ export class Reacting {
     for (const l of (await this.work.links()).filter((x) => x.place)) {
       const { policy, me } = await this.work.policy();
       const next = policy.usedBy.get(l.id);
-      if (mayGivePlace(policy, await this.work.entries(), me, l.place!)) {
+      const entries = await this.work.entries();
+      if (mayGivePlace(policy, entries, me, l.place!)) {
         await this.work.placeDone(l.id);
         continue;
       }
       if (!next) continue;
-      await this.work.recognise(l.place!, next).catch((e: Error) => this.work.log(`peers: could not give a place by its link: ${e.message}`));
-      await this.work.placeDone(l.id);
+      // Done once given, or where it is not theirs to take (their own place, or out again since). One that could not
+      // be given just now (not written, say) is kept, and given at the next change (the audit of 27 December): marked
+      // done all the same, whoever was invited back never got their place, and nothing said so.
+      const given = await this.work.recognise(l.place!, next).then(() => true, (e: Error) => {
+        this.work.log(`peers: could not give a place by its link: ${e.message}`);
+        return !!mayRecognise(policy, entries, me, l.place!, next);
+      });
+      if (given) await this.work.placeDone(l.id);
     }
     // A claim handed back to its owner's new identity by a link (0862): theirs as their join counts, each once.
     for (const l of (await this.work.links()).filter((x) => x.owner)) {
@@ -176,8 +183,13 @@ export class Reacting {
       const next = policy.usedBy.get(l.id);
       // Only where it is settled at once, as a handover made by hand (1013): the link waits until this device may.
       if (!next || !(await this.work.mayPlace())) continue;
-      await this.work.handBack(next, l).catch((e: Error) => this.work.log(`peers: could not hand the claim back by its link: ${e.message}`));
-      await this.work.placeDone(l.id);
+      // Likewise: done once handed back, or where whoever joined cannot take it (handBack's own rules); kept where it
+      // could not be done just now.
+      const handed = await this.work.handBack(next, l).then(() => true, (e: Error) => {
+        this.work.log(`peers: could not hand the claim back by its link: ${e.message}`);
+        return next === me || next === here!.owner || !policy.role(next);
+      });
+      if (handed) await this.work.placeDone(l.id);
     }
   }
 

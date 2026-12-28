@@ -372,7 +372,10 @@ export class Hearing {
       // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
       // A device that may come back (0433) shows the link it joined by, long used: its proof is waited for all the same.
       // One that may come back is waited for though it does not know the secret (1040): made anew as it was removed.
-      if (same && (link.belongs || this.ctx.mayComeBack(link.key)) && !h.proof && (h.link === undefined || this.ctx.mayComeBack(link.key))) return this.awaits(link, h, 'proving');
+      // And one that joined, showing the link it joined by (the audit of 27 December): its link was tried at once,
+      // which may be over since, or not this device's to let anyone in by (0711), and it was turned away before its
+      // proof came, by every member that had not heard of it. Its link is tried once its proof shows nothing (below).
+      if (same && (link.belongs || this.ctx.mayComeBack(link.key)) && !h.proof) return this.awaits(link, h, 'proving');
       if (!same || h.link === undefined) return this.turnAway(link, h, 'not in this workspace');
       member = await this.byLink(link, h);
       if (!member) return;

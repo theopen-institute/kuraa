@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 156 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 195 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 196 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 72 records
@@ -905,14 +905,15 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1044](1044-a-primary-device-left-behind-by-a-sign-in.md) | A primary device left behind by its own device signing in again is said, and ended in one step | done |
 | [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md) | Mends to joining and leaving, each from a test that failed first | done; changed by [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md) |
 | [1047](1047-a-removal-undone-by-a-beginning-said.md) | Someone taken out who is in again as the log begins again is said | done |
-| [1048](1048-a-beginning-beside-by-a-writer-put-out.md) | Devices left under a beginning by a writer since signed out are brought back | done |
-| [1050](1050-a-change-of-owner-is-a-new-beginning.md) | A change of owner is a new beginning of the log | done; changed by [1051](1051-one-kind-of-beginning.md) |
+| [1048](1048-a-beginning-beside-by-a-writer-put-out.md) | Devices left under a beginning by a writer since signed out are brought back | done; changed by [1057](1057-the-reviews-of-27-december.md) |
+| [1050](1050-a-change-of-owner-is-a-new-beginning.md) | A change of owner is a new beginning of the log | done; changed by [1051](1051-one-kind-of-beginning.md), [1057](1057-the-reviews-of-27-december.md) |
 | [1051](1051-one-kind-of-beginning.md) | One kind of beginning | done; changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md) |
-| [1052](1052-a-persons-devices-are-the-persons-to-say.md) | A person's devices are the person's to say | done |
-| [1053](1053-the-primary-device-passed-on-by-itself.md) | The primary device passed on by itself | done |
-| [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) | The word that lets someone in, carried in their join | done |
+| [1052](1052-a-persons-devices-are-the-persons-to-say.md) | A person's devices are the person's to say | done; changed by [1057](1057-the-reviews-of-27-december.md) |
+| [1053](1053-the-primary-device-passed-on-by-itself.md) | The primary device passed on by itself | done; changed by [1057](1057-the-reviews-of-27-december.md) |
+| [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) | The word that lets someone in, carried in their join | done; changed by [1057](1057-the-reviews-of-27-december.md) |
 | [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md) | What an admin had taken stands when they restrict | done |
 | [1056](1056-a-workspaces-secret-that-stays.md) | A workspace's secret that stays | done |
+| [1057](1057-the-reviews-of-27-december.md) | The reviews of 27 December | done |
 
 ## Hosts, hubs and servers
 

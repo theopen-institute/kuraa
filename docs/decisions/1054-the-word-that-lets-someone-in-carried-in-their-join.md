@@ -5,6 +5,10 @@ changes: [0075, 0711, 1013, 1040]
 ---
 # 1054 · The word that lets someone in, carried in their join
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1057](1057-the-reviews-of-27-december.md).
+<!-- /made -->
+
 **Status: done (2026-12-27).** Rides on protocol 36, which is not released.
 
 The part of "Authority one way" on ways in, built as its two reviews and the owner chose

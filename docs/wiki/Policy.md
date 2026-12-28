@@ -234,7 +234,9 @@ names the signing key it is said with and carries that key's signature
   of the giver's that went on by itself, settling changes on the old log, stays there with all it settled: the
   workspace then continues as two copies, and Health says so on each side, naming the other's owner. Written work does
   not cross between the two: a device brings in work only from its own log, so nothing one copy refuses is taken
-  out of the other. A handover by a device's key alone, as made before, counts for nothing since
+  out of the other. So too a workspace handed on twice, from two of its owner's devices that had not met: each
+  beginning is a copy with a primary device of its own, and neither places the other
+  ([1057](../decisions/1057-the-reviews-of-27-december.md)). A handover by a device's key alone, as made before, counts for nothing since
   0.37.
 - **What is not placed yet: nothing taken away from what was made beside it, but what whoever is taken out made
   themselves** (1013, 1039). Each change comes after its parents; one whose maker's statement for its key is not here yet waits for it. Of
@@ -246,7 +248,9 @@ names the signing key it is said with and carries that key's signature
   not seen, comes after the removal, and counts or not as it would made after it: a rule made by an admin being taken
   out does not stand. What anyone else made beside it keeps its place, and so does what a key made beside its
   sign-out and the primary device held before it noted the key, undone by a new change if it should not. Once the
-  primary device has noted a key, nothing that key makes after counts.
+  primary device has noted a key, nothing that key makes after counts. A key is noted though a change waits for
+  something that has not come (1057): only where a checkpoint the chain rests on names a record not held is nothing
+  noted.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.

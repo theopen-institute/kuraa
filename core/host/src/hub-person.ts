@@ -8,7 +8,7 @@ import { WORDS_SHOWN_HERE } from './pairing-routes.js';
 import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
-import { askMeetingAt, askMeetingPoint, type BackupKeys, backupsOfLine, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keepBackupHalf, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
+import { askMeetingAt, askMeetingPoint, type BackupKeys, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keepBackupHalf, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
 import type { FoundYours } from './hub-yours.js';
 import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
 import type { Host } from './host.js';
@@ -574,7 +574,8 @@ export class HubPerson {
     const here = await recoveringHere(this.personHere());
     let recovered: Awaited<ReturnType<typeof recoverIdentity>>;
     try {
-      recovered = await recoverIdentity({ ...here, from: { ...here.from, scope: heardWith(here.from.scope, found.events) } }, {
+      // Your backup key's halves held from the recovery on (Recovering.backupsHeld), your store's key taken with them where it was found.
+      recovered = await recoverIdentity({ ...here, from: { ...here.from, scope: heardWith(here.from.scope, found.events) }, backupsHeld: (pairs) => this.holdBackups(pairs, found.you.length > 0) }, {
         line, ...(o.keep ? { keep: o.keep } : {}), undo: o.undo ?? [], as: before ? { id: before.id, name: before.name } : null,
       });
     } catch (e) {
@@ -584,7 +585,6 @@ export class HubPerson {
     this.found = null;
     // Your workspaces offered to copy from your servers; your settings' store taken where it was found.
     this.p.foundYours(found.workspaces);
-    this.holdBackups(backupsOfLine(line), found.you.length > 0);
     // What the keys it let go of signed in your settings, while yours, taken over here meanwhile (0830).
     this.leftBehind = { keys: new Set(recovered.dropped), until: Date.now() + HELD_MS };
     const you = found.you[0];
@@ -688,6 +688,9 @@ export class HubPerson {
           await people.arrived?.();
           await this.personChanged();
         },
+        // Their settings' store is kept here, and its key was deleted with their keys: taken with their backup key
+        // before one is made anew (Recovering.backupsHeld; the audit of 27 December).
+        backupsHeld: (pairs) => this.holdBackups(pairs, true),
       }, { line, ...(o.keep ? { keep: o.keep } : {}), undo: o.undo ?? [], as: { id: away.id, name: away.name }, besides: away.revoked.map((r) => r.key) });
     } catch (e) {
       if (e instanceof HttpError) throw e;

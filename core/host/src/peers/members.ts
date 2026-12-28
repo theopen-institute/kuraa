@@ -1,8 +1,8 @@
 // The workspace's people and devices, as this person manages them (0066, 0070, 0072, 0099, 0138, 0292, 0433, 0454,
 // 0508): invite links, removing a device, a server or a person, roles and groups, who can change the workspace as a
-// whole, the People view, a clash's change made again, the keys a person signs with, the secret made anew, and a copy
-// out of its workspace starting afresh. Peers' (peers.ts), which answers for it; an admin's operation (adminOp) is
-// made here for the path rules too (pathRules.ts).
+// whole, the People view, a clash's change made again, the keys a person signs with, and a copy out of its workspace
+// starting afresh (the workspace's secret stays, made anew by no removal: 1056). Peers' (peers.ts), which answers for
+// it; an admin's operation (adminOp) is made here for the path rules too (pathRules.ts).
 import type { PeerNode } from './node.js';
 import { NamesSeen } from './namesSeen.js';
 import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
@@ -314,10 +314,11 @@ export class Members {
    * workspace of theirs (1041, decision 5: no device is removed from one workspace only; someone else's is out as its
    * person is taken out). It keeps its copy. Its signing key is revoked by their identity, where this device keeps it,
    * with the commits this device has; what it signs from now on counts for nothing, and their other devices say so
-   * in their other workspaces (keyRecords.ts, carry). The workspace's secret is made anew, so the device, which knew the
-   * old one, can no longer find the others (0050): not where `secret` is false (0433), and it may then come back by
-   * signing in again on it. The link for anyone it joined by closed; with `closeLinks`, every link still open (0676).
-   * The key it signed with.
+   * in their other workspaces (keyRecords.ts, carry). The workspace's secret stays (1056): no removal makes one anew.
+   * `secret` says only whether the device may be in someone else's hands: unless it is false (0433: it may then come
+   * back by signing in again on it), your settings' key is asked anew with the revocation (person.ts, revokeKey), and
+   * made by whoever asked for the removal (http.ts). The link for anyone it joined by closed; with `closeLinks`, every
+   * link still open (0676). The key it signed with.
    */
   async removeDevice(key: string, o: { secret?: boolean; closeLinks?: boolean } = {}): Promise<{ revoked: boolean; key: string | null }> {
     if (key === this.node.myKey) throw new Error('This is this device: another device removes it');
@@ -331,7 +332,7 @@ export class Members {
     // block this computer itself, for good.
     if (target && target === (await this.node.signingKeyNow()).publicKey.toString('hex')) throw new HttpError(409, ANOTHER_COPY_HERE);
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
-    const revoked = await this.revokeOwn(key);
+    const revoked = await this.revokeOwn(key, o.secret !== false);
     if (!revoked) throw new HttpError(409, 'Your identity key is on another device of yours. Remove this device there.');
     // The links for anyone it joined by, which it holds whole (0659): revoked, so whoever has it cannot join again by one.
     // Every link still open too, where asked (0676): lost or stolen, it may hold any of them.
@@ -347,9 +348,9 @@ export class Members {
    * Revoke the signing key of one of this person's own other computers (a lost
    * or retired one), where this computer keeps their identity (person.ts), and
    * say so in this workspace at once (with its cutoff); the person's other
-   * workspaces say so as they next sync. Whether it was revoked.
+   * workspaces say so as they next sync. `settingsKey`: your settings' key asked anew with it. Whether it was revoked.
    */
-  private async revokeOwn(device: string): Promise<boolean> {
+  private async revokeOwn(device: string, settingsKey: boolean): Promise<boolean> {
     const id = this.node.identity;
     const me = (await this.node.person())?.id;
     const key = await id.signingKeyOf(device);
@@ -368,7 +369,7 @@ export class Members {
     if (!p || p.id !== me) return false;
     try {
       // Removed by its person, here: their presence asked where the key store keeps the identity (0578).
-      await identityAct('remove a device from yours', () => keys.revokeKey(key), { t: 'remove', name: device, key });
+      await identityAct('remove a device from yours', () => keys.revokeKey(key, { settingsKey }), { t: 'remove', name: device, key });
     } catch (e) {
       // The identity's key is not here: said so by the caller. Anything else is said as it is (declined, the key
       // store, a file): never as "your identity key is on another device".
@@ -386,8 +387,8 @@ export class Members {
    * Take a server out of the workspace (0099), the owner's to do: as a person is
    * taken out (a revoke, with the commits this device has), to be invited back
    * by a new link if the owner chooses; or, `forGood` (its key lost or stolen), a
-   * drop of its key, after which no link lets that key in again. Either way the removal carries the workspace's secret
-   * anew (0916), so its devices can no longer find the others.
+   * drop of its key, after which no link lets that key in again. Either way the workspace's secret stays (1056): the
+   * removal carries none anew.
    */
   async removeServer(key: string, o: { forGood?: boolean } = {}): Promise<void> {
     const { policy, me } = await this.node.policy();

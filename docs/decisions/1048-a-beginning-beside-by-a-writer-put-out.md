@@ -5,6 +5,10 @@ changes: [1020]
 ---
 # 1048 · Devices left under a beginning by a writer since signed out are brought back
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1057](1057-the-reviews-of-27-december.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-26: "Mend the split: automatic where nothing was settled, otherwise ask"),
 built.** Found by histories of the writer's rules played at random (three in 2,400), and shown by a test: the primary
 device begins the log again ([1020](1020-the-log-begun-again-in-place.md)) and some devices follow; another of the

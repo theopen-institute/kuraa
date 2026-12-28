@@ -210,4 +210,49 @@ describe('the reviews of 27 December', () => {
     }
     expect((await laptop.id.settled()).writer).toBeTruthy();
   });
+
+  it('keeps a workspace handed on twice, from two of its owner’s devices, as two copies: each with a primary device of its own, and each said to the other’s people', async () => {
+    const [ada, bo, cy, dee] = [someone('Ada'), someone('Bo'), someone('Cy'), someone('Dee')];
+    const laptop = await found(ada);
+    await laptop.cp.writeNow();
+    const phone = await another(laptop, 'Ada-2');
+    const bos = (await letIn(laptop, bo))!;
+    await grant(laptop, bo, 'admin');
+    const cys = (await letIn(laptop, cy))!;
+    const dees = (await letIn(laptop, dee))!;
+    await laptop.cp.writeNow();
+    await all([laptop, phone, bos, cys, dees], 2);
+    const bo2 = await another(bos, 'Bo-2');
+    await all([laptop, phone, bos, cys, bo2, dees], 2);
+    // The laptop hands the workspace to Bo, whose first device alone hears; the phone signs the laptop out and hands
+    // it to Bo too, heard by everyone else.
+    await handOver(laptop, bo);
+    await meet(laptop, bos);
+    await revokeBy(phone, laptop.key);
+    await phone.cp.takeTerm();
+    await meet(phone, cys);
+    await handOver(phone, bo);
+    await meet(phone, cys);
+    await meet(phone, bo2);
+    const on = [phone, bos, bo2, cys, dees];
+    await all(on);
+    await bo2.cp.takeTerm();
+    await bos.cp.takeTerm();
+    await all(on);
+    await grant(bo2, cy, 'admin');
+    await all(on);
+    const theirs = [phone, bo2, cys, dees];
+    const pin = await bo2.id.pin();
+    expect(await bos.id.pin()).not.toBe(pin);
+    for (const d of theirs) {
+      expect(await d.id.pin(), d.label).toBe(pin);
+      // What Bo's second device changed is placed: its copy's primary device is itself, not the other copy's.
+      expect((await d.id.settled()).tail, d.label).toHaveLength(0);
+      expect(await role(d, cy), d.label).toBe('admin');
+      expect((await d.id.linesBeside()).map((l) => l.genesis), d.label).toEqual([await bos.id.pin()]);
+    }
+    expect((await bo2.cp.settling()).writer).toBe('here');
+    expect((await bos.cp.settling()).writer).toBe('here');
+    expect((await bos.id.linesBeside()).map((l) => l.genesis)).toEqual([pin]);
+  });
 });

@@ -52,6 +52,15 @@ neither publishes nor unpublishes, and a page unpublished is gone from every ser
   answers to devices that come, so a device joining gets through the server where it cannot connect to them directly
   ([0850](../decisions/0850-joining-through-the-workspaces-server.md)). Lost, a new one is made; links made before name
   the old one, and devices joining by them connect without it, as before.
+- **Its accounts**, where it keeps people's identities: `accounts.json`, and the accounts' key, which is kept apart from
+  the folder (`~/.config/kuraa-server/accounts-….key`, or where `--accounts-key-file` says). `accounts.json` holds each
+  identity key sealed by that key, so neither is any use without the other: back both up, apart from each other. The
+  same for the accounts' recovery key, where you gave one (`--accounts-recovery-key-file`). Lost, each person takes
+  their identity back with their own recovery key ([Keys and codes](Keys-and-codes.md)).
+- **Its people and what it is set to do**: `people.json` (its owner and admins), `settings.json`, `for-people.json` and
+  `given.json` (what it gives the people whose identities it keeps), and `server-devices/` (each person's server
+  device, with the passkeys that sign in to it). Lost, the owner pairs with it again (`server pair`), sets it up again,
+  and people sign in again.
 - **Not the workspaces.** Every member has a copy, and the owner's computers have all of it. A server
   whose disk is lost copies each workspace again when it is invited back.
 

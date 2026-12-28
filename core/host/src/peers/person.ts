@@ -1145,8 +1145,12 @@ export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: it
 // with, and any identity kept aside here. Their settings' store and their workspaces' copies may stay: signing in again
 // (from another device, or with the recovery key) finds them and uses them again, with a new signing key.
 
-/** The files of a person's keys, in their folder; each with any copy of it kept aside (`.replaced-<time>`). */
-const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'revoked-seen.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'person-key.json', 'person-key-named.json', 'person-key-offered.json'];
+/**
+ * The files of a person's keys, in their folder; each with any copy of it kept aside (`.replaced-<time>`). The answer
+ * to this device's request too (vouchAnswer.ts: it holds the key made for the request and your settings' key), left
+ * where the device stopped as it kept it (the audit of 27 December).
+ */
+const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'revoked-seen.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'vouch-answer.json', 'person-key.json', 'person-key-named.json', 'person-key-offered.json'];
 
 /**
  * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each
@@ -1165,13 +1169,18 @@ export async function ownRevocation(file = personFile()): Promise<Revoked | null
  * device already has stays theirs. Their identity's signature, kept here; each
  * workspace says so as it next syncs.
  */
-export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
+export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean; settingsKey?: boolean } = {}): Promise<void> {
   if (!isHexKey(key)) throw new Error('Not a key');
   const p = await readPerson(file);
   if (!p) throw new Error('Only your identity key can revoke your keys, and it is not on this computer');
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in closes the links it may hold.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
+  // Your settings' key asked anew with the revocation (`settingsKey`: the device may be in someone else's hands), kept
+  // here until your store has it (settingsRing.ts, 0660). Asked only once all that follows a removal was done (the
+  // audit of 27 December), one that stopped before left the key as it was, and the device, listed no more, could not
+  // be removed again.
+  if (o.settingsKey) await (await import('../settingsRing.js')).keepAnew([key], file);
   // Your own key made anew (1041, decision 6), as the device removed had it: sealed to the devices left, in each
   // workspace, and what is sealed for you sealed to it from then on.
   await personKeyAnew(p, file);

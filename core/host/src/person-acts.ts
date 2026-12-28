@@ -6,7 +6,8 @@ import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
 import type { Recovering } from './recovery.js';
 import { callAccount, forgetAccount, readAccount } from './serverAccount.js';
-import { loadHolder, loadPerson } from './peers/index.js';
+import { keepAnew } from './settingsRing.js';
+import { loadHolder, loadPerson, type AskedKey, type KeptSaid } from './peers/index.js';
 
 // You on this computer (peers/person.ts, 0035), where the one running the host uses it
 // (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
@@ -54,6 +55,22 @@ export const keysKept = async (host: PersonHere, id: string, more: string[] = []
   const own = (await keys.signingKey()).publicKey.toString('hex');
   return [...new Set([...(await knownKeys(host, id)), own, ...more])].filter((k) => !gone.has(k));
 };
+/**
+ * Your signing keys that are yours no longer, as this device can tell: those it revoked itself, and those its
+ * workspaces know as cut or revoked. A device asking again with one of them is vouched for by a new key (1040). The
+ * workspaces' too, since the audit of 27 December: a recovery revokes the keys it leaves behind in each workspace
+ * (self.ts), not in this device's own list, and a key revoked by the identity's key now stays out whatever vouches
+ * for it after, so a device left behind and added back with its words stayed out, told it was added.
+ */
+export const keysRemoved = async (host: Pick<PersonHere, 'keys' | 'person'>, id: string): Promise<Set<string>> =>
+  new Set([...(await host.keys.revokedKeys()).map((r) => r.key), ...(await host.person.keysSeen(id)).cut]);
+/**
+ * What this device says of the key it has as it asks to be yours (1040: keptSaid): nothing where a workspace here says
+ * it was removed (the audit of 27 December), so the key made for the request is vouched for, whatever the device
+ * answering knows of the one it had.
+ */
+export const keptToSay = async (host: Pick<PersonHere, 'person'>, offered: AskedKey): Promise<KeptSaid | undefined> =>
+  (await host.person.removedHere()) ? undefined : (await loadHolder()).keptSaid(offered);
 /** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
 export const youSource = async (host: PersonHere) => (await host.person.youSource().catch(() => null)) ?? undefined;
 /**
@@ -86,6 +103,7 @@ export const recoveringHere = async (host: PersonHere): Promise<Recovering> => {
       await personChanged(host);
     },
     settingsKeyAnew: (except) => settingsKeyAnew(host, except),
+    settingsKeyAsked: (except) => keepAnew(except, host.keys.file),
     serversTold: () => host.person.recovered(),
     accountLeft: () => serverLeft(host),
     spacesReopened: (backups) => host.person.spacesReopened(backups),

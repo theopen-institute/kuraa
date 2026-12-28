@@ -190,7 +190,13 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     return id;
   };
   for (const id of left) if (!waits.has(`p:${id}`)) waits.set(`p:${id}`, lacking(id));
-  for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`)) nodes.set(`p:${id}`, { key: `p:${id}`, r: ops.get(id)!, rank: rankOf(ops.get(id)!), needs: 0 });
+  // Not a beginning beside the one read from (`pin`): the workspace's other copy's (1050), held to be said, and no
+  // part of this log. Placed, it made this log's first checkpoint the other copy's too, and one copy's primary device
+  // the other's (the reviews of 27 December: a workspace handed on twice had no primary device in one copy).
+  const after = (id: string) => { const r = ops.get(id); const op = r ? policyEntry(r).op : undefined; return op?.t === 'genesis' && 'state' in op ? op.state.after : undefined; };
+  const reaches = (from: string | undefined, to: string) => { for (const seen = new Set<string>(); from && !seen.has(from); from = after(from)) { if (from === to) return true; seen.add(from); } return false; };
+  const beside = (id: string) => !!pin && ops.get(id)!.op?.t === 'genesis' && !reaches(pin, id) && !reaches(id, pin);
+  for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`) && !beside(id)) nodes.set(`p:${id}`, { key: `p:${id}`, r: ops.get(id)!, rank: rankOf(ops.get(id)!), needs: 0 });
   /**
    * The operations that rest on one, through the parents held and not placed: walked once for each removal asked
    * about.

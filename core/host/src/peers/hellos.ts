@@ -143,7 +143,8 @@ export class Hellos {
       // To a device that may not know this one is in (0072): what shows it is. Only once it has shown it knows the
       // workspace's secret, and said it does not know this one (0136: prove).
       ...(proving ? { proof: await this.ctx.identity.proof() } : {}),
-      // Joining: the key its join will be signed with, for the device letting it in to say so in the policy (admit).
+      // Joining: the key its join will be signed with, for the device letting it in to give its word for (1054: the
+      // join carries that word; nothing is said in the policy by the device letting in).
       // Joined, to a member that may not have heard (0136): the same, as it holds the link still, so that member lets
       // it in as the one it joined through did.
       ...(this.ctx.joining() && this.ctx.ticket() ? await this.joiningProof(this.ctx.ticket()!) : shown && paired && !link.accepted ? await this.joinedProof(shown, link.key) : {}),

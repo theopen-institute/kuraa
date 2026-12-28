@@ -112,6 +112,29 @@ describe('the reactions in one place (0919)', () => {
     expect(f.did.recognised).toHaveLength(1);
   });
 
+  it('keeps a link’s place to give where giving it failed, and gives it at the next change (the audit of 27 December)', async () => {
+    const f = fake({ policy: policyOf([[WORKSPACE, ada, 'admin'], [WORKSPACE, bo, 'member'], [WORKSPACE, cy, 'member']]) });
+    const r = new Reacting(f.work);
+    f.links.push({ id: 'l1', expires: 0, once: true, created: 1, place: bo } as IssuedLink);
+    f.policy.usedBy.set('l1', cy);
+    const recognise = f.work.recognise;
+    f.work.recognise = async () => Promise.reject(new Error('could not be written'));
+    await r.changed();
+    expect(f.did.done).toEqual([]);
+    f.work.recognise = recognise;
+    f.records.push(lostRecord(key('1'), cy, 's1'));
+    await r.changed();
+    expect(f.did.recognised).toEqual([[bo, cy]]);
+    expect(f.did.done).toEqual(['l1']);
+    // One refused as not theirs to take (their own place) is let go of, not tried at every change.
+    f.links.push({ id: 'l2', expires: 0, once: true, created: 1, place: bo } as IssuedLink);
+    f.policy.usedBy.set('l2', bo);
+    f.work.recognise = async () => Promise.reject(new Error('Choose someone else: they cannot take their own place'));
+    f.records.push(lostRecord(key('2'), cy, 's2'));
+    await r.changed();
+    expect(f.did.done).toEqual(['l1', 'l2']);
+  });
+
   it('gives back the places of those come to the workspace founded again: by itself on the founder’s devices, else as this person accepts (0688, 0702 H5)', async () => {
     const here: Places = { owner: ada, reclaims: false, roles: [['editors', bo, 'member']] };
     const f = fake({ here, foundedByMe: false });

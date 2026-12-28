@@ -1900,7 +1900,19 @@ export class Identity {
     const ownerKeys = new Set([...[...w.personOf].filter(([, p]) => owners.has(p.key)).map(([key]) => key), ...[...w.cut].filter(([, c]) => !!c.person && owners.has(c.person)).map(([key]) => key)]);
     // The keys their identities have or had: what a handover's word is signed with (records.ts, handedHolds).
     const ids = this.identities(records);
-    const ownerIdKeys = new Set([...owners].flatMap((o) => [...(ids.get(o)?.events ?? []), ...(ids.get(o)?.contested ?? [])].map((e) => e.key)));
+    // Of whoever owned it under each beginning of this device's line too: a beginning handed on from one of those is
+    // signed by its owner then, not by who owns the workspace here now (two handed on from one are two copies, each
+    // to hold and say the other).
+    const gen = new Map(records.filter((r) => r.kind === 'policy' && r.workspace === ws?.id && r.op?.t === 'genesis').map((r) => [r.subject, policyEntry(r).op]));
+    const gave = new Set(owners);
+    for (let g = (await this.pin()) ?? undefined, seen = new Set<string>(); g && !seen.has(g);) {
+      seen.add(g);
+      const op = gen.get(g);
+      if (op?.t !== 'genesis' || !('state' in op)) break;
+      if (op.state.owner) gave.add(op.state.owner);
+      g = op.state.after;
+    }
+    const ownerIdKeys = new Set([...gave].flatMap((o) => [...(ids.get(o)?.events ?? []), ...(ids.get(o)?.contested ?? [])].map((e) => e.key)));
     return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted, ownerKeys, ownerIdKeys, ...this.sealable(records, w) };
   }
 

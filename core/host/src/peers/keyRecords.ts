@@ -43,7 +43,6 @@ export interface KeyRecordsContext {
   policy(): Promise<Policy>;
   decide(kind: RecordKind, subject: string, extra?: Said): Promise<MemberRecord>;
   who(list: MemberRecord[]): Promise<Who>;
-  /** The workspace's secret anew, sealed to every device in but `outgoing` (0916: workspaceSecret.ts); null where none goes out. */
   /** A person's backup key's X-Wing half, as the backup key their log names now named it (0806); null where none. */
   backupXwingOf(person: string): Promise<string | null>;
 }

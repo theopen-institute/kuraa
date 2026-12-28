@@ -681,8 +681,8 @@ const peerRoutes: Route[] = [
   }),
 
   // Removing a device: permanent, passed on to every device; it keeps its copy.
-  // `secret` (0433), for one's own device whose key is revoked: false, no secret made anew, so it may come back by signing
-  // in again on it; true (as before), made anew here and in every other workspace it is in. Another's: always made anew.
+  // `secret` (0433), for one's own device whose key is revoked: false, it may come back by signing in again on it; else
+  // (it may be in someone else's hands) your settings' key is made anew. The workspace's secret stays either way (1056).
   // `closeLinks` (0676): every invite link still open closed too, not only the one it joined by.
   served(PEERS.removeDevice, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();

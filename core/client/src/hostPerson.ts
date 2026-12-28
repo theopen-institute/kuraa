@@ -10,6 +10,15 @@ import { S } from './strings.js';
 /** What failed, as the page says it: not confirmed (0578) in its own words, else as the host said. */
 const said = (e: unknown): string => (notConfirmed(e) ? S.errors.notConfirmed : (e as Error).message);
 
+/** Text still to come put on the clipboard, the write begun now; where the browser takes no promise, once it is here. */
+async function writeText(text: Promise<string>): Promise<void> {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return navigator.clipboard.writeText(await text);
+  const blob = text.then((t) => new Blob([t], { type: 'text/plain' }));
+  // A write refused at once never looks at it: its failing is the caller's to say.
+  blob.catch(() => undefined);
+  await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+}
+
 export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
   try {
     if (!(await api.person())) return null;
@@ -18,12 +27,21 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
   }
-  const copied = async (line: () => Promise<string>) => {
+  /** Your recovery key as the host gave it, where the browser did not let it be copied: for the next press, a minute. */
+  let uncopied: { line: string; until: number } | null = null;
+  const copyRecovery = async (): Promise<string | null> => {
+    const line = uncopied && Date.now() < uncopied.until ? Promise.resolve(uncopied.line) : api.recoveryLine();
+    uncopied = null;
+    // Begun within the press, the key given as it comes: the system asks that it is you first (0578), and a browser
+    // refuses a write begun some seconds after the press.
+    const written = writeText(line).then(() => true, () => false);
     try {
-      await navigator.clipboard.writeText(await line());
-      return true;
-    } catch {
-      return false;
+      const given = await line;
+      if (await written) return null;
+      uncopied = { line: given, until: Date.now() + 60_000 };
+      return S.person.copyAgain;
+    } catch (e) {
+      return said(e);
     }
   };
   const attempt = async (fn: () => Promise<unknown>) => {
@@ -89,9 +107,12 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     },
     pairing: { ahead: () => api.pairAhead(), start: () => api.offerPairing('device'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     moving: { start: () => api.offerPairing('move'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
-    copyRecovery: () => copied(() => api.recoveryLine()),
+    copyRecovery,
     recoveryLine: () => api.recoveryLine().catch(() => null),
-    recoverySaved: () => attempt(() => api.recoverySaved()),
+    recoverySaved: () => {
+      uncopied = null;
+      return attempt(() => api.recoverySaved());
+    },
     nameBackupXwing: (line) => attempt(() => api.nameBackupXwing(line)),
     previewRecovery: async (line) => {
       try {
@@ -100,7 +121,10 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         return said(e);
       }
     },
-    recover: (line, keep, undo) => attempt(() => api.recover(line, keep, undo)),
+    recover: (line, keep, undo) => {
+      uncopied = null;
+      return attempt(() => api.recover(line, keep, undo));
+    },
     credentials: () => api.personCredentials().catch(() => []),
     makeServerDevice: async (address) => {
       try {

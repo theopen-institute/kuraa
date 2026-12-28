@@ -1,10 +1,11 @@
 // What a device wrote before it was signed in again, put back (1005): its own work alone, of what its old key signed.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
+import { STATE_FOLDERS } from '../src/base/stateFolder.js';
 import { ReturnedWork } from '../src/peers/returned.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { commitSigner, signCommitObject } from '../src/signing.js';
@@ -18,6 +19,7 @@ async function device(o: { person?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-returned-'));
   dirs.push(dir);
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+  for (const f of STATE_FOLDERS) mkdirSync(join(dir, '.git', f));
   execFileSync('git', ['config', 'user.name', 't'], { cwd: dir });
   execFileSync('git', ['config', 'user.email', 't@x'], { cwd: dir });
   const git = repositoryAt(dir);

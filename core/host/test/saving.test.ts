@@ -114,8 +114,8 @@ describe.skipIf(!permissions)('a file that cannot be looked at, on the saving pa
   it('is an error, never a copy taken for one that waits for its history no more', async () => {
     const base = mkdtempSync(join(tmpdir(), 'kuraa-eacces-'));
     dirs.push(base);
-    mkdirSync(join(base, 'kuraa'));
-    writeFileSync(join(base, 'kuraa', HISTORY_AWAITED), '');
+    mkdirSync(join(base, 'kuraa', 'history'), { recursive: true });
+    writeFileSync(join(base, 'kuraa', 'history', HISTORY_AWAITED), '');
     expect(await awaitingHistory(base, 'main')).toBe(true);
     chmodSync(join(base, 'kuraa'), 0o000);
     locked.push(join(base, 'kuraa'));

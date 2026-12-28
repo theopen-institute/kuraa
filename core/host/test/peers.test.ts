@@ -25,6 +25,7 @@ import { runs } from '../src/run-work.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { manifestOf } from './manifest-of.js';
 import { ADA, BO, NOTES, SLOW, api, connect, counts, dirs, file, git, head, hosts, insertAt, inviteFrom, pair, personFor, deviceKeysFor, repo, signingKeyFor, signingKeys, start, testnet, together, until } from './peers-setup.js';
+import { workspaceSaid } from './workspaceSaid.js';
 
 describe('devices of one workspace', () => {
   it('say which release each runs, shown beside it, and this one’s own (0155)', async () => {
@@ -105,7 +106,7 @@ describe('devices of one workspace', () => {
     expect((await bOnA())?.lastSynced).toBe(away);
     expect((await bOnA())?.holdsMine).toBeUndefined();
     // Kept between runs, beside when it was last seen.
-    await until(() => { try { return JSON.parse(readFileSync(join(dirA, '.git', 'kuraa', 'hints.json'), 'utf8')).synced?.[bKey] === away; } catch { return false; } }, 5_000, 'when bee last synced, kept');
+    await until(() => { try { return JSON.parse(readFileSync(join(dirA, '.git', 'kuraa', 'shared', 'hints.json'), 'utf8')).synced?.[bKey] === away; } catch { return false; } }, 5_000, 'when bee last synced, kept');
     // Back: it takes Ada’s work in, and has synced since it was written.
     await b.host.peers!.node.resume();
     await until(() => existsSync(join(dirB, 'while-away.md')), 20_000, 'Ada’s work on bee');
@@ -117,7 +118,7 @@ describe('devices of one workspace', () => {
     // The joined copy has the workspace, and each knows the other as a remote.
     expect(file(dirB)).toBe(NOTES);
     expect(git(dirB, 'remote', 'get-url', git(dirB, 'remote'))).toMatch(/^kuraa:\/\/[0-9a-f]{64}$/);
-    expect(git(dirA, 'config', 'kuraa.workspace')).toBe(git(dirB, 'config', 'kuraa.workspace'));
+    expect(workspaceSaid(dirA, 'workspace')).toBe(workspaceSaid(dirB, 'workspace'));
     const status = await (await api(a, '/api/peers')).json();
     expect(status).toMatchObject({ enabled: true, devices: [{ name: 'bee', online: true }] });
 

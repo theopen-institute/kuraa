@@ -92,11 +92,11 @@ describe('search in PDFs (0213)', () => {
     await search('kelp');
     await search('lugworm', true);
     expect(texts.reads).toBe(2);
-    expect(readdirSync(join(dir, '.git', 'kuraa', 'text')).filter((n) => n.endsWith('.json'))).toHaveLength(2);
+    expect(readdirSync(join(dir, '.git', 'kuraa', 'cache', 'text')).filter((n) => n.endsWith('.json'))).toHaveLength(2);
     expect(git(dir, 'status', '--porcelain')).toBe('');
     // Kept between starts, and found again by its content wherever it is.
     await running.close();
-    rmSync(join(dir, '.git', 'kuraa', 'features', 'search'), { recursive: true, force: true });
+    rmSync(join(dir, '.git', 'kuraa', 'work', 'features', 'search'), { recursive: true, force: true });
     git(dir, 'mv', 'survey.pdf', 'renamed.pdf');
     running = await start();
     expect(paths(await search('lugworm'))).toEqual(['notes.md', 'renamed.pdf']);

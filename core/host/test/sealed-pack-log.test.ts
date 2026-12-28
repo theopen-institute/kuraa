@@ -17,6 +17,7 @@ import sodium from 'sodium-universal';
 import fc from 'fast-check';
 import Corestore from 'corestore';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
+import { STATE_FOLDERS } from '../src/base/stateFolder.js';
 import { makeOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { Identity } from '../src/peers/identity.js';
@@ -216,7 +217,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
   dirs.push(dir);
   git(dir, 'init', '-q', '-b', 'main');
   const state = join(dir, '.git', 'kuraa');
-  mkdirSync(state, { recursive: true });
+  for (const f of STATE_FOLDERS) mkdirSync(join(state, f), { recursive: true });
   const signing = crypto.keyPair();
   const d = { name, of, key: hex(signing), signing, box: box(), xwing: xwingMake(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0 } as unknown as Device;
   const identity = { policy: async () => d.view ?? world.policy, sealing: async () => sealing(), withheldReaders: async () => new Map() } as unknown as Identity;
@@ -303,7 +304,7 @@ function commit(d: Device, file: string, content: string | Buffer): string {
 const sealedRef = (of: Device) => `${SEALED_SPACES}${hex(of.signing)}/${SPACE}/heads/main`;
 
 /** The log a device keeps of the space, as its own state says. */
-const ownLog = (d: Device): string => (JSON.parse(readFileSync(join(d.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[SPACE]!.binding.core;
+const ownLog = (d: Device): string => (JSON.parse(readFileSync(join(d.dir, '.git', 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[SPACE]!.binding.core;
 
 /** The epoch a block of a log is sealed under, as its padding says (read raw: as a carrier holds it). */
 async function epochOf(d: Device, log: string, index: number): Promise<string> {
@@ -332,7 +333,7 @@ describe('a sealed pack log (0073, step 3; 0792, A3)', () => {
     await until(() => refOr(b.dir, sealedRef(a)) === second, 20_000, 'Ada’s second pack');
     // Nothing of the space in the logs' stores as written: no commit, no branch's name, no content.
     for (const d of [a, b]) {
-      const store = join(d.dir, '.git', 'kuraa', 'pack-logs');
+      const store = join(d.dir, '.git', 'kuraa', 'history', 'pack-logs');
       expect(holds(store, Buffer.from(first))).toBe(false);
       expect(holds(store, Buffer.from('"refs"'))).toBe(false);
       expect(holds(store, Buffer.from('surprise party'))).toBe(false);
@@ -433,7 +434,7 @@ describe('a sealed pack log (0073, step 3; 0792, A3)', () => {
     await b.packs.take(toBo, { type: 'pack-logs', logs: [binding] });
     await until(async () => ((await b.packs.held(binding.core))?.length ?? 0) === 2, 20_000, 'the cut log on Bo’s device');
     await new Promise((r) => setTimeout(r, 300));
-    const state = () => (JSON.parse(readFileSync(join(b.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { theirs: Record<string, { taken: number }> }).theirs[binding.core]!;
+    const state = () => (JSON.parse(readFileSync(join(b.dir, '.git', 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { theirs: Record<string, { taken: number }> }).theirs[binding.core]!;
     expect(state().taken).toBe(0);
     // The rest comes, and it is no pack of what the envelope says (bytes of nothing): refused, nothing moved.
     await core.append([blob.subarray(BLOCK)]);
@@ -453,7 +454,7 @@ describe('a sealed pack log (0073, step 3; 0792, A3)', () => {
     const length = (await a.packs.held(log))!.length;
     await until(async () => ((await s.packs.carriedHeld(log))?.held.length ?? 0) === length, 20_000, 'the log carried whole');
     expect(git(s.dir, 'for-each-ref', SEALED_SPACES)).toBe('');
-    expect(holds(join(s.dir, '.git', 'kuraa', 'pack-logs'), Buffer.from('carried, never read'))).toBe(false);
+    expect(holds(join(s.dir, '.git', 'kuraa', 'history', 'pack-logs'), Buffer.from('carried, never read'))).toBe(false);
     expect(await s.ring.open(SPACE, await epochOf(a, log, 0))).toBeNull();
   }, 60_000);
 });
@@ -480,7 +481,7 @@ describe('a log bound to a signing key cut since (0859)', () => {
     await moved(a);
     const after = ownLog(a);
     expect(after).not.toBe(before);
-    const mine = (JSON.parse(readFileSync(join(a.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { by: string }; former?: { core: string }[] }> }).mine[SPACE]!;
+    const mine = (JSON.parse(readFileSync(join(a.dir, '.git', 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { by: string }; former?: { core: string }[] }> }).mine[SPACE]!;
     expect(mine.binding.by).toBe(hex(a.signing));
     expect(mine.former?.map((f) => f.core)).toEqual([before]);
     // The new log carried whole by the server, the old one kept there too (what she wrote while the key was hers).
@@ -509,7 +510,7 @@ describe('a log bound to a signing key cut since (0859)', () => {
     await moved(a);
     const before = ownLog(a);
     type Mine = { large?: Record<string, { at: number; entry: [number, number] }> };
-    const large = (JSON.parse(readFileSync(join(a.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, Mine> }).mine[SPACE]!.large?.[oid];
+    const large = (JSON.parse(readFileSync(join(a.dir, '.git', 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, Mine> }).mine[SPACE]!.large?.[oid];
     expect(large).toBeDefined();
     const place = { log: before, ...large! };
     const [first, last] = blocksOf(place);

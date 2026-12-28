@@ -21,6 +21,7 @@ import { copyFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Identity } from '../peers/index.js';
 import { repositoryAt } from '../repositoryAt.js';
+import { stateDirOf } from '../stateDir.js';
 import { deviceKeyBeforeFile, deviceKeyFile, keptDeviceKey, publicKeyAt, takeDeviceKey } from '../storedKeys.js';
 import { carry, type DeviceContext } from './carry.js';
 
@@ -38,7 +39,7 @@ async function toCarry(ctx: DeviceContext): Promise<{ dir: string; stateDir: str
   for (const dir of one.folders) {
     try {
       const git = repositoryAt(dir);
-      const stateDir = join(await git.gitDir(), 'kuraa');
+      const stateDir = await stateDirOf(git, ctx.log);
       const kept = await keptDeviceKey(stateDir);
       if (!kept) continue;
       const id = new Identity(git, stateDir);

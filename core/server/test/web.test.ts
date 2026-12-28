@@ -33,6 +33,7 @@ const dirs: string[] = [];
 const running: { close(): Promise<void> }[] = [];
 const log = process.env.PEER_LOG ? (m: string) => console.log(m) : undefined;
 
+const before = process.env.KURAA_PERSON;
 beforeAll(async () => {
   testnet = await createTestnet(3);
 });
@@ -42,7 +43,8 @@ afterAll(async () => {
 afterEach(async () => {
   for (const r of running.splice(0).reverse()) await r.close().catch(() => undefined);
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-  delete process.env.KURAA_PERSON;
+  // The tests' own again, never none: a server started after would write in this computer's real ~/.kuraa.
+  process.env.KURAA_PERSON = before;
 });
 
 const tmp = (name: string) => {

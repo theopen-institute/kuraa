@@ -51,9 +51,12 @@ function sourceOf(ref: string): { src: string; drop: () => void } {
   return { src: join(dir, 'core/host/src'), drop: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-/** The workspaces: their git dirs, each with its records (kuraa/records.json). */
+/** A workspace's records, in its git dir: sorted (1066), or as before it. */
+const recordsIn = (dir: string) => ['kuraa/shared/records.json', 'kuraa/records.json'].map((f) => join(dir, f)).find((f) => existsSync(f)) ?? null;
+
+/** The workspaces: their git dirs, each with its records. */
 function workspaces(paths: string[]): string[] {
-  if (paths.length) return paths.map((p) => (basename(p) === 'records.json' ? dirname(dirname(p)) : p));
+  if (paths.length) return paths.map((p) => (basename(p) === 'records.json' ? p.replace(/[\\/]kuraa([\\/]shared)?[\\/]records\.json$/, '') : p));
   const people = join(homedir(), '.kuraa/people');
   const out: string[] = [];
   for (const person of existsSync(people) ? readdirSync(people) : []) {
@@ -61,12 +64,15 @@ function workspaces(paths: string[]): string[] {
     for (const r of existsSync(repos) ? readdirSync(repos) : []) out.push(join(repos, r));
     out.push(join(people, person, 'you/.git'));
   }
-  return out.filter((d) => existsSync(join(d, 'kuraa/records.json')) && statSync(join(d, 'kuraa/records.json')).size > 2);
+  return out.filter((d) => (recordsIn(d) ? statSync(recordsIn(d)!).size : 0) > 2);
 }
 
-const config = (dir: string, key: string) => {
+/** What the workspace is, by its file (1066), or git's config as before it. */
+const said = (dir: string, key: 'workspace' | 'genesis') => {
+  const file = join(dir, 'kuraa/device/workspace.json');
+  if (existsSync(file)) return (JSON.parse(readFileSync(file, 'utf8')) as Record<string, string | undefined>)[key] ?? null;
   try {
-    return execFileSync('git', ['--git-dir', dir, 'config', '--get', key], { encoding: 'utf8' }).trim() || null;
+    return execFileSync('git', ['--git-dir', dir, 'config', '--get', `kuraa.${key}`], { encoding: 'utf8' }).trim() || null;
   } catch {
     return null;
   }
@@ -98,9 +104,9 @@ let unsettling = 0;
 try {
   const there = other ? await readerAt(other.src) : null;
   for (const dir of workspaces(args)) {
-    const raw = JSON.parse(readFileSync(join(dir, 'kuraa/records.json'), 'utf8')) as unknown[];
-    const pin = config(dir, 'kuraa.genesis');
-    const workspace = config(dir, 'kuraa.workspace') ?? '';
+    const raw = JSON.parse(readFileSync(recordsIn(dir)!, 'utf8')) as unknown[];
+    const pin = said(dir, 'genesis');
+    const workspace = said(dir, 'workspace') ?? '';
     const names = new Map<string, string>();
     for (const v of raw as { kind?: string; person?: string; name?: string }[]) if (v.kind === 'vouch' && v.person && v.name) names.set(v.person, v.name);
     const name = (id: string) => `${names.get(id) ?? '?'} (${id.slice(0, 8)})`;

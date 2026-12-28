@@ -80,7 +80,7 @@ workspace keeps about itself: people's identities and their key changes (`key-ev
 a device holds (`ack`). The workspace's secret is in none of them: it stays as it is ([1056](../decisions/1056-a-workspaces-secret-that-stays.md); one a removal of before
 carries, and `secret-for`, are read still). `person-key` and `person-key-for` are a person's own key named and passed to their devices ([1041](../decisions/1041-a-persons-key-and-three-acts.md)). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
 `remove`, `base`) are no longer read ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
-device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
+device keeps them in its workspace's git folder (`kuraa/shared/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
 reaches every device through any other ([records.ts](../../core/host/src/peers/records.ts)).
 

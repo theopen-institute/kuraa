@@ -9,10 +9,11 @@ import { repositoryAt } from '../src/repositoryAt.js';
 import { deviceFor } from '../src/peers/personKeys.js';
 import type { RunningHost } from './kuraa-host.js';
 import { SLOW, dirs, git, hosts, inviteFrom, joinWorkspace, pair, personFor, signingKeyFor, start, testnet, until } from './peers-setup.js';
+import { workspaceSaid } from './workspaceSaid.js';
 
 const roleOn = async (h: RunningHost, person: string) => (await h.host.peers!.node.policy()).policy.role(person);
-const config = (dir: string) => ['workspace', 'secret', 'genesis'].map((k) => git(dir, 'config', `kuraa.${k}`));
-const aside = (dir: string) => join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'going-on');
+const config = (dir: string) => (['workspace', 'secret', 'genesis'] as const).map((k) => workspaceSaid(dir, k));
+const aside = (dir: string) => join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'device', 'going-on');
 
 /** Ada's workspace, Bo in it, and Cy. */
 async function three() {
@@ -47,7 +48,7 @@ describe('a copy going on in a claim (1065)', () => {
     await c.host.goOnIn(link);
     const bo = (await again.host.peers!.node.me())!.id;
     expect((await c.host.peers!.node.policy()).policy.owner).toBe(bo);
-    expect(config(dirC)[2]).toBe(git(b.host.dir, 'config', 'kuraa.genesis'));
+    expect(config(dirC)[2]).toBe(workspaceSaid(b.host.dir, 'genesis'));
     expect(existsSync(aside(dirC))).toBe(false);
     await until(async () => (await roleOn(a, cy)) === null, 15_000, 'Ada told that Cy left');
     await until(async () => (await roleOn(again, cy)) === 'member', 15_000, 'Bo has Cy in');
@@ -63,7 +64,7 @@ describe('a copy going on in a claim (1065)', () => {
     const at = { git: repositoryAt(dirC), stateDir: join(git(dirC, 'rev-parse', '--absolute-git-dir'), 'kuraa'), personFile: keys.file };
     await letInAside(at, { invitation: link, bootstrap: testnet.bootstrap as never, ...deviceFor({ signing: signingKeyFor(dirC), person: await personFor(dirC) }, keys) });
     expect(existsSync(join(aside(dirC), 'let-in'))).toBe(true);
-    expect(config(dirC)[2]).not.toBe(git(b.host.dir, 'config', 'kuraa.genesis'));
+    expect(config(dirC)[2]).not.toBe(workspaceSaid(b.host.dir, 'genesis'));
     const again = await start(dirC);
     expect(config(dirC)).toEqual(config(b.host.dir));
     expect(existsSync(aside(dirC))).toBe(false);

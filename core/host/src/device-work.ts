@@ -3,7 +3,6 @@
 // neither). Asked of a device that would do them for this one, where this one cannot; and done here for one that asks, on
 // this host's own copy of the document, once it holds what was asked about.
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { PresenceUser, RoomMessage } from '@kuraa-writer/session/server';
 import { STANDARD_FORMATS, type RunRecord } from '@kuraa-writer/run-kit';
 import { hashing } from './base/crypto.js';
@@ -20,6 +19,7 @@ import { newRunId } from './run-sessions.js';
 import { enginesOf, RUN, runKind, runs, type WorkRun } from './run-work.js';
 import type { Runner } from './runner.js';
 import { WaitingRuns } from './waiting-runs.js';
+import { inState } from './base/stateFolder.js';
 
 /** How long a run asked by another device waits for the document as that device has it to reach this one (0368). */
 const RUN_SYNC_MS = 20_000;
@@ -70,7 +70,7 @@ export class DeviceWork implements WorkGiven {
    * the host's, which has them only once they have started.
    */
   started(elsewhere: WorkElsewhere, dir: string): ReturnType<WorkGiven['started']> {
-    const waiting = new WaitingRuns(join(dir, 'waiting-runs.json'), {
+    const waiting = new WaitingRuns(inState(dir, 'waiting-runs.json'), {
       send: (run) => this.askRun(elsewhere, run),
       tell: (path, record) => this.port.broadcastPath(path, runsMessage(path, { type: 'run', run: record })),
       log: (m) => this.host.log(m),

@@ -4,7 +4,7 @@
 //
 // TRANSITION(1056, until 0.41): and what removals made before carry (0916: a secret made anew, sealed into the removal
 // that took someone out; a sign-out's; `secret-for`, to a key named after) is read still: which one counts (the last
-// removal that counts, in the records' one order), opened here and put into git config, and said again by a beginning
+// removal that counts, in the records' one order), opened here and put into workspace.json, and said again by a beginning
 // that goes on from such a log, so a device that was off then reaches the secret the others have. A device of an
 // earlier build makes them still.
 import { openSealedTo, sealToKey } from '../boxKey.js';
@@ -205,10 +205,7 @@ export class WorkspaceSecret {
   }
 
   private async keep(ws: WorkspaceIdentity, secret: string): Promise<void> {
-    await this.ctx.settings.closeConfig();
-    await this.ctx.settings.write((g) => g.setSetting('kuraa.secret', secret));
-    // The one before was kept until 1040 (0916), read by nothing now: a line left by an older version goes.
-    await this.ctx.settings.write((g) => g.unsetSetting('kuraa.secretbefore'));
+    await this.ctx.settings.setSecret(secret);
   }
 
   /** Whether the secret held here is the last counted removal's, as the records say; false where none carries one. */

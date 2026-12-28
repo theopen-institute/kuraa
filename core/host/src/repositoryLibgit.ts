@@ -39,6 +39,7 @@ import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js
 import { quarantineOf } from './quarantine.js';
 import { addressOrigin } from './sites.js';
 import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';
+import { inState, stateDirIn } from './base/stateFolder.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
@@ -377,6 +378,9 @@ export class LibgitRepository implements Repository {
   async unsetSetting(key: string, o: { all?: boolean; value?: string } = {}): Promise<void> {
     // As the program's: nothing said where there was nothing to take away, or (one alone) several were there.
     await this.changeSettings(key, (config) => {
+      // Read first: libgit2 reads a config another program changed again as it is read, and not as something is taken out
+      // of it, where what that program added was not found, and stayed.
+      config.findEntry(key);
       if (o.all || o.value !== undefined) config.removeMultivar(key, o.value ?? '.*');
       else config.remove(key);
     }).catch(() => undefined);
@@ -1801,7 +1805,7 @@ export class LibgitRepository implements Repository {
     // The refs it began from noted until the check is done (0809): a host stopped between the fetch setting them and
     // the check leaves the note, and the next fetch from this copy checks from where that one began, not from refs
     // nothing checked.
-    const note = join(gitDir, 'kuraa', `fetch-checking-${hashing('sha1').update(`${remote}\0${into.join('\0')}`).digest('hex').slice(0, 16)}.json`);
+    const note = inState(stateDirIn(gitDir), 'fetch-checking', `${hashing('sha1').update(`${remote}\0${into.join('\0')}`).digest('hex').slice(0, 16)}.json`);
     // A note that cannot be read refuses the fetch (0832): checking from the refs as they are would pass refs nothing checked.
     const text = await readIfThere(note);
     let noted: { name: string; oid: string }[] | null = null;

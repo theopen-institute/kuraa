@@ -11,6 +11,7 @@ import { ownerOf } from '@kuraa-writer/feature-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
+import { workspaceIdAt } from './base/workspaceFile.js';
 
 /** What imports need of each host (0792 R1: its port). */
 type ImportsHost = Pick<HostPorts, 'belongsTo' | 'commitOpenRoom' | 'commitPaths' | 'createFiles' | 'documentIds' | 'editFile' | 'features' | 'git' | 'listFiles' | 'liveTextOf' | 'peers' | 'personId' | 'readPlainPath' | 'refFor' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'setHeader' | 'typeFor'>;
@@ -45,7 +46,7 @@ function rootKey(host: KeyedHost): Promise<string | null> {
  * its first commit. The first names it as an import is made; either finds it again (a workspace shared since).
  */
 export async function workspaceKeys(host: KeyedHost): Promise<string[]> {
-  const own = await host.git.setting('kuraa.workspace').catch(() => null);
+  const own = await workspaceIdAt(host.git);
   const root = await rootKey(host);
   return [...(own && /^[0-9a-f]{8,64}$/.test(own) ? [own] : []), ...(root ? [root] : [])];
 }

@@ -19,13 +19,13 @@ const refOr = (dir: string, ref: string) => {
 
 /** The logs a device wrote of its own (pack-logs.json's `mine`): none now that what is sealed goes on chains. */
 const ownLogs = (dir: string): Record<string, unknown> => {
-  const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+  const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json');
   return existsSync(file) ? ((JSON.parse(readFileSync(file, 'utf8')) as { mine?: Record<string, unknown> }).mine ?? {}) : {};
 };
 
 /** The chains a device holds in its sealed repository (`<space>/<device>`). */
 const chainsOf = (dir: string): string[] => {
-  const sealed = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git');
+  const sealed = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git');
   if (!existsSync(sealed)) return [];
   const out = git(sealed, 'for-each-ref', '--format=%(refname)', 'refs/sealed/');
   return out ? out.split('\n').map((r) => r.slice('refs/sealed/'.length)) : [];
@@ -111,10 +111,10 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     await b.close();
     for (const dir of [dirA, dirB]) {
       const state = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa');
-      const file = join(state, 'space-keys.json');
+      const file = join(state, 'device', 'space-keys.json');
       const held = JSON.parse(readFileSync(file, 'utf8')) as { records: unknown[] };
       writeFileSync(file, JSON.stringify({ records: [...held.records, lost] }));
-      for (const f of ['sealed.git', 'sealed-refs.json', 'sealed-read.json']) rmSync(join(state, f), { recursive: true, force: true });
+      for (const f of ['sealed.git', 'sealed-refs.json', 'sealed-read.json']) rmSync(join(state, 'history', f), { recursive: true, force: true });
       expect(chainsOf(dir)).toEqual([]);
     }
     const [a2, b2] = [await start(dirA, refs), await start(dirB, refs)];

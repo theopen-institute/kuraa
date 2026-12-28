@@ -10,6 +10,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { FIRST, startHub, type RunningHub } from './kuraa-host.js';
 import { createPerson, severalPeople } from '../src/peers/person.js';
 import type { PeopleOnHub } from '../src/deviceHub.js';
+import { workspaceSaid } from './workspaceSaid.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
@@ -50,17 +51,10 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-const setting = (dir: string, key: string): string | null => {
-  try {
-    return execFileSync('git', ['config', '--get', key], { cwd: dir, encoding: 'utf8' }).trim();
-  } catch {
-    return null;
-  }
-};
 /** The folder's git folder, as git says: beside it where its history is kept there (0700). */
 const gitDirOf = (dir: string): string => execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: dir, encoding: 'utf8' }).trim();
 const deviceKey = (dir: string): string | null => {
-  const f = join(gitDirOf(dir), 'kuraa', 'device.json');
+  const f = join(gitDirOf(dir), 'kuraa', 'device', 'device.json');
   return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as { publicKey: string }).publicKey : null;
 };
 
@@ -92,7 +86,7 @@ describe('a copied folder opened (0696)', () => {
     const adaDir = made.workspace.path;
     await call(a, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n' }) });
     expect((await call(a, `/w/${id}/api/peers/links`, { method: 'POST', body: JSON.stringify({ hours: 24 }) })).status).toBeLessThan(300);
-    await until(() => deviceKey(adaDir) !== null && setting(adaDir, 'kuraa.secret') !== null, 15_000, 'Ada’s workspace syncing');
+    await until(() => deviceKey(adaDir) !== null && workspaceSaid(adaDir, 'secret') !== null, 15_000, 'Ada’s workspace syncing');
     const adaDevice = peersOf(a, id).node.myKey;
     expect(deviceKey(adaDir)).toBe(adaDevice);
     const copy = (name: string) => {
@@ -117,8 +111,8 @@ describe('a copied folder opened (0696)', () => {
     expect((await open(a, dup, 'device')).status).toBe(409);
     const own = await open(a, dup, 'own');
     expect(own.status).toBe(201);
-    expect(setting(dup, 'kuraa.workspace')).toBeNull();
-    expect(setting(dup, 'kuraa.secret')).toBeNull();
+    expect(workspaceSaid(dup, 'workspace')).toBeNull();
+    expect(workspaceSaid(dup, 'secret')).toBeNull();
     expect(deviceKey(dup)).not.toBe(adaDevice);
     expect(readFileSync(join(dup, 'plan.md'), 'utf8')).toBe('# Plan\n');
 
@@ -130,7 +124,7 @@ describe('a copied folder opened (0696)', () => {
     expect((await open(g, sent, 'device')).status).toBe(409);
     expect(deviceKey(sent)).toBe(adaDevice);
     expect((await open(g, sent, 'own')).status).toBe(201);
-    expect(setting(sent, 'kuraa.workspace')).toBeNull();
+    expect(workspaceSaid(sent, 'workspace')).toBeNull();
     expect(execFileSync('git', ['remote', '-v'], { cwd: sent, encoding: 'utf8' })).not.toMatch(/kuraa:\/\//);
     expect(deviceKey(sent)).not.toBe(adaDevice);
 
@@ -143,7 +137,7 @@ describe('a copied folder opened (0696)', () => {
     const opened = await open(g, placed, 'device');
     expect(opened.status).toBe(201);
     const gid = ((await opened.json()) as { workspace: { id: string } }).workspace.id;
-    expect(setting(placed, 'kuraa.workspace')).toBe(setting(adaDir, 'kuraa.workspace'));
+    expect(workspaceSaid(placed, 'workspace')).toBe(workspaceSaid(adaDir, 'workspace'));
     const graceDevice = peersOf(g, gid).node.myKey;
     expect(graceDevice).not.toBe(adaDevice);
     expect(deviceKey(placed)).toBe(graceDevice);

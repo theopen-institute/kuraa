@@ -84,7 +84,7 @@ async function exchange(from: Repository, to: Repository, o: { hidden?: string[]
   const got = await fetchPack(to, asking, { refspecs: o.refspecs ?? ['+refs/heads/*:refs/remotes/laptop/*', '+refs/spaces/*:refs/kuraa/peer-spaces/laptop/*'], maxBytes: o.maxBytes ?? 1e9, timeoutMs: 30_000, ...(o.thin === false ? { thin: false as const } : {}), ...(o.onBytes ? { onBytes: o.onBytes } : {}) });
   await served;
   // Sent from a file it was written to as it was made, and that file gone once sent.
-  const outgoing = join(await from.gitDir(), 'kuraa', 'outgoing');
+  const outgoing = join(await from.gitDir(), 'kuraa', 'cache', 'outgoing');
   expect(existsSync(outgoing) ? readdirSync(outgoing) : []).toEqual([]);
   return got;
 }

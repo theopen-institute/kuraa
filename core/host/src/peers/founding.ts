@@ -8,7 +8,7 @@
 import { everAdmin } from './continuity.js';
 import { WORKSPACE, type Policy, type Role } from './policy.js';
 import type { Cut } from './cuts.js';
-import { firstState, opHash, type GenesisState, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
+import { firstState, opHash, type GenesisState, type PolicyEntry, type PolicyOp, type Maker } from './policyOps.js';
 import type { MemberRecord } from './records.js';
 import { saidLater } from './recordIndex.js';
 
@@ -67,8 +67,8 @@ export function founding(policy: Policy, me: string, o: { reclaims?: boolean; of
   return { owner, reclaims, roles: [...places.values()], state };
 }
 
-/** The genesis a claim is made under, carrying `state`, signed with `signer` naming its statement `by` (0918), as Identity.forkUnder makes it. */
-export const genesisOf = (workspace: string, state: GenesisState, signer: string, by?: MakerStatement) => opHash(workspace, { t: 'genesis', state }, [], signer, by);
+/** The genesis a claim is made under, carrying `state`, signed with `signer` naming its maker `by` (0918), as Identity.forkUnder makes it. */
+export const genesisOf = (workspace: string, state: GenesisState, signer: string, by?: Maker) => opHash(workspace, { t: 'genesis', state }, [], signer, by);
 
 const byFirst = <T>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 const sortedHeads = (list: readonly string[]) => [...new Set(list)].sort();

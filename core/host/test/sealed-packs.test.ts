@@ -65,7 +65,7 @@ describe('sealed pack logs (0073, step 3a)', () => {
     expect(git(dirA, 'show', `${sealedRef(boSigner)}:plan.md`)).toContain('Bo brings cake');
 
     // Sealed where it is kept: no commit of the space, nor its branch's name, in the logs' store as written.
-    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs');
+    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs');
     expect(holds(store, Buffer.from(refOr(dirA, spaceRef)))).toBe(false);
     expect(holds(store, Buffer.from('"refs"'))).toBe(false);
   }, 120_000);
@@ -109,7 +109,7 @@ describe('spaces brought in from sealed packs (0073, step 3b)', () => {
 type Snap = { at: number; blocks: number };
 type Logs = { mine: Record<string, { binding: { core: string }; refs: Record<string, string>; snapshots?: Snap[] }>; theirs: Record<string, { binding: { space: string }; taken: number; snapshots?: Snap[] }> };
 const logsOf = (dir: string): Logs => {
-  const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+  const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json');
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Logs) : { mine: {}, theirs: {} };
 };
 
@@ -253,7 +253,7 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
     await until(() => refOr(dirB, ref) === refOr(dirA, ref), 30_000, 'Ada’s shelf on Bo’s device, from her sealed packs');
     expect(git(dirB, 'show', `${ref}:seen.txt`)).toContain('heron');
     expect(git(dirB, 'for-each-ref', 'refs/kuraa/fetched/')).toBe('');
-    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs');
+    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs');
     expect(holds(store, Buffer.from('heron came back'))).toBe(false);
   }, 150_000);
 
@@ -278,7 +278,7 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
     expect(git(dirA, 'show', `${sealedMain(boSigner)}:bo-notes.md`)).toContain('Bo’s first notes');
 
     // Sealed where it is kept: no commit of the workspace in the logs' store as written.
-    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs');
+    const store = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs');
     expect(holds(store, Buffer.from(refOr(dirB, 'refs/heads/main')))).toBe(false);
   }, 150_000);
 });

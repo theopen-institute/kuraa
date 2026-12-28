@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { DEFAULT_POLICY, type StartRequest } from '@kuraa-writer/run-kit';
 import { imageTag, OWNER, podmanEnvironment, removeOrphans, runArgs, usage } from '../src/index.js';
 
-const base = { name: 'kuraa-r-1', tag: 'localhost/kuraa-env:abc', workspace: '/Users/p/notes', scratch: '/Users/p/notes/.git/kuraa/run/scratch/x', files: '/Users/p/notes/.git/kuraa/run/engines/r', argv: ['Rscript', '/kuraa/driver.R'], cwd: '/work' };
+const base = { name: 'kuraa-r-1', tag: 'localhost/kuraa-env:abc', workspace: '/Users/p/notes', scratch: '/Users/p/notes/.git/kuraa/cache/run/scratch/x', files: '/Users/p/notes/.git/kuraa/cache/run/engines/r', argv: ['Rscript', '/kuraa/driver.R'], cwd: '/work' };
 
 describe('podman run arguments', () => {
   it('lock the container down by default', () => {
@@ -19,8 +19,8 @@ describe('podman run arguments', () => {
       '--network=none', '--read-only', '--cap-drop=all', '--security-opt=no-new-privileges', '--userns=keep-id',
       '--pids-limit=512', '--memory=4g', '--cpus=2',
       '--volume=/Users/p/notes:/work:ro',
-      '--volume=/Users/p/notes/.git/kuraa/run/scratch/x:/scratch:rw',
-      '--volume=/Users/p/notes/.git/kuraa/run/engines/r:/kuraa:ro',
+      '--volume=/Users/p/notes/.git/kuraa/cache/run/scratch/x:/scratch:rw',
+      '--volume=/Users/p/notes/.git/kuraa/cache/run/engines/r:/kuraa:ro',
       '--mount=type=tmpfs,destination=/work/.git,tmpfs-size=4k,tmpfs-mode=0,notmpcopyup',
       `--tmpfs=/tmp:rw,size=${1024 ** 3},mode=1777`,
       `--label=kuraa.owner=${process.pid}`,

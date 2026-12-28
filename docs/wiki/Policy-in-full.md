@@ -124,7 +124,7 @@ carries is where the policy begins, and what comes after is judged by the rules 
 ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md): there are no versions of them). A new
 workspace's genesis names its owner as its one admin; one founded again ([0753](../decisions/0753-recovery-made-simple.md))
 carries the permissions and spaces as they were, the lost owner's place given to the claimant where they reclaim it. A
-device pins the genesis (`kuraa.genesis`), and every invite link names it. Its ID is foreseen from its state and its
+device pins the genesis (`genesis` in `device/workspace.json`), and every invite link names it. Its ID is foreseen from its state and its
 signer, so a claim's notice can name the genesis before it is made.
 
 A genesis may go on from another ([1020](../decisions/1020-the-log-begun-again-in-place.md): `state.after`), made by

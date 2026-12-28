@@ -17,6 +17,7 @@ import { keptKey } from '../../../core/host/src/base/keys.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../../../core/host/src/peers/records.js';
 import { claimOwnership, openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
+import { workspaceSaid } from '../../../core/host/test/workspaceSaid.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
 const contexts: BrowserContext[] = [];
@@ -120,8 +121,8 @@ test('people on two devices edit one document; a member made owner renames their
     const box = 'cd'.repeat(32);
     const vouch = vouchMessage(hexOf(phoneKey), boPerson.id, 'Bo', false, box);
     await a.host.peers!.node.identity.takeRecords([
-      signRecord({ kind: 'signs', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), proof: sign(signsMessage(phone), phoneKey, 'device'), name: 'phone' }, phoneDevice),
-      signRecord({ kind: 'vouch', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), person: boPerson.id, personKey: hexOf(boPerson), name: 'Bo', proof: sign(vouch, identityKeyOf(boPerson), 'identity'), keyProof: sign(vouch, phoneKey, 'device'), box }, phoneDevice),
+      signRecord({ kind: 'signs', workspace: workspaceSaid(dirA, 'workspace')!, subject: hexOf(phoneKey), proof: sign(signsMessage(phone), phoneKey, 'device'), name: 'phone' }, phoneDevice),
+      signRecord({ kind: 'vouch', workspace: workspaceSaid(dirA, 'workspace')!, subject: hexOf(phoneKey), person: boPerson.id, personKey: hexOf(boPerson), name: 'Bo', proof: sign(vouch, identityKeyOf(boPerson), 'identity'), keyProof: sign(vouch, phoneKey, 'device'), box }, phoneDevice),
     ]);
     b.host.peers!.node.links.get(a.host.peers!.node.myKey)!.send({ type: 'present', keys: [phone] });
     // Bo's own view: his computers, each with how it is connected.

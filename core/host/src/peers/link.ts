@@ -160,8 +160,9 @@ export const CONTROL = 'kuraa/control/1';
  * made as its beginning: another state said, and another policy read from the same records), 1053 (a checkpoint
  * of the writer's naming the next: an older device refuses the record, and its chain stops there), 1054 (a join
  * carries the word of the device that let its maker in: an older device refuses the operation, and lets no one in
- * whose join a newer one would count), and 1055 (an operation that takes a right to change away says the commits its
- * maker's device held, which stand where an admin made it: an older device refuses the operation's form).
+ * whose join a newer one would count), 1055 (an operation that takes a right to change away says the commits its
+ * maker's device held, which stand where an admin made it: an older device refuses the operation's form), and 1067 (an
+ * operation names its maker with no number of a statement: an older device refuses it).
  */
 export const PROTOCOL = 36;
 /**

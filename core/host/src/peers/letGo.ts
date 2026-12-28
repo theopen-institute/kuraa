@@ -11,11 +11,12 @@
 // history that has it, and the path there), as a whole copy checks a fetch against what the asker may read.
 import { realpathSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { hashing, randomBytes } from '../base/crypto.js';
 import { writeAtomic, isThereFollowing } from '../base/files.js';
 import type { Quarantine, Repository, TreeEntry } from '../repository.js';
 import { spaceOfRef } from '../base/spaceRefs.js';
+import { inState, stateDirIn } from '../base/stateFolder.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 
@@ -167,7 +168,7 @@ export class NotOnDevice extends Error {
 }
 
 /** Where a repository's list is: beside its history, in Kuraa's own folder in it. */
-export const letGoFile = (gitDir: string) => join(gitDir, 'kuraa', 'let-go.json');
+export const letGoFile = (gitDir: string) => inState(stateDirIn(gitDir), 'let-go.json');
 
 const lists = new Map<string, LetGoList>();
 
@@ -361,7 +362,7 @@ export const KEPT_OPENED_MS = 30 * 86_400_000;
 /** A version read again is kept from then, said to the disk once a day at most. */
 const RENEWED_MS = 86_400_000;
 
-export const openedFile = (gitDir: string) => join(gitDir, 'kuraa', 'opened.json');
+export const openedFile = (gitDir: string) => inState(stateDirIn(gitDir), 'opened.json');
 
 /** A version kept as opened: when it was last opened, and its size. */
 interface Opened {

@@ -403,13 +403,13 @@ describe('a space’s files', () => {
     const cut = () => {
       git(dir, 'checkout', '-q', 'draft');
       writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Saturday.\n');
-      writeFileSync(join(dir, '.git', 'kuraa', 'spaces-laying-out.json'), JSON.stringify({ between: ['main', 'draft'] }));
+      writeFileSync(join(dir, '.git', 'kuraa', 'work', 'spaces-laying-out.json'), JSON.stringify({ between: ['main', 'draft'] }));
     };
     let next = await again(cut);
     expect(readFileSync(join(dir, 'plans/guests.md'), 'utf8')).toBe('# Guests\n\nBo, Cy.\n');
     expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nOn Saturday.\n');
     expect(next.host.spaces.readFor()).toBe('draft');
-    expect(existsSync(join(dir, '.git', 'kuraa', 'spaces-laying-out.json'))).toBe(false);
+    expect(existsSync(join(dir, '.git', 'kuraa', 'work', 'spaces-laying-out.json'))).toBe(false);
     // Draft's party never committed onto main's space as changed there.
     expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe('# Party\n\nOn Friday.');
     expect(git(dir, 'log', '--format=%s', ref)).not.toMatch(/as changed here/);
@@ -419,7 +419,7 @@ describe('a space’s files', () => {
     hosts.splice(hosts.indexOf(next), 1);
     git(dir, 'checkout', '-q', 'main');
     writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Friday.\n');
-    writeFileSync(join(dir, '.git', 'kuraa', 'spaces-laying-out.json'), JSON.stringify({ between: ['draft', 'main'] }));
+    writeFileSync(join(dir, '.git', 'kuraa', 'work', 'spaces-laying-out.json'), JSON.stringify({ between: ['draft', 'main'] }));
     // Now laid out for draft, as the exclude says, with the guest list still there.
     next = await start();
     expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nOn Friday.\n');

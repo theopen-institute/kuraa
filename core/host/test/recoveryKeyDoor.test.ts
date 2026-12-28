@@ -131,7 +131,7 @@ async function door(sealed: boolean): Promise<void> {
       // The laptop's chain of the workspace's own history (0868), held the same by the server, which opens none of it.
       const chains = (d: string) => {
         try {
-          return git(join(git(d, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git'), 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/sealed/');
+          return git(join(git(d, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git'), 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/sealed/');
         } catch {
           return '';
         }

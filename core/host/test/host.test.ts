@@ -159,7 +159,7 @@ describe('host', () => {
   it('opens no draft in a copy still waiting for its history: what were typed in it would be written in once it came (0846; the trial of 0868)', async () => {
     const draftRoom = (path: string) => api(`/api/rooms?path=${encodeURIComponent(path)}&draft=1`);
     // As a join leaves a copy that holds none of the history yet: the mark, and a branch with no commit.
-    writeFileSync(join(dir, '.git', 'kuraa', HISTORY_AWAITED), '');
+    writeFileSync(join(dir, '.git', 'kuraa', 'history', HISTORY_AWAITED), '');
     git(dir, 'symbolic-ref', 'HEAD', 'refs/heads/copied');
     const refused = await draftRoom('untitled-20261218t1236z-bgxid.md');
     expect(refused.status).toBe(409);

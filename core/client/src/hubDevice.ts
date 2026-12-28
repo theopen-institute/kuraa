@@ -2,9 +2,9 @@
 // the disk, past versions of large files, whether it looks for updates, its features and slots, its components' options. One area of HubApi (hubApi.ts), as `hub.thisDevice`
 // (0792 R8). Each route asked as its definition says (core-routes' HUB_DEVICE: 0831 L8).
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
-import { HUB_DEVICE, type ComponentOptionsView, type ComponentOptionValue, type DiskUse, type PastVersions, type ReportAsked, type UpdateLooks } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, type ComponentOptionsView, type ComponentOptionValue, type DiskUse, type LeftHistory, type PastVersions, type ReportAsked, type UpdateLooks } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
-export type { ComponentOption, ComponentOptionsView, ComponentOptionValue, DiskTaken, DiskUse, PastVersions, UpdateLooks, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
+export type { ComponentOption, ComponentOptionsView, ComponentOptionValue, DiskTaken, DiskUse, LeftHistory, PastVersions, UpdateLooks, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
 
 /** A hub's own device (`hub.thisDevice`). */
 export class HubDevice {
@@ -47,6 +47,11 @@ export class HubDevice {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
+  }
+
+  /** A history whose folder is gone put away (1066): those left. */
+  async removeHistory(id: string): Promise<LeftHistory[]> {
+    return (await this.hub.call(HUB_DEVICE.removeHistory, { body: { id } })).left;
   }
 
   /** Change what this device saves (0389): kept at once. */

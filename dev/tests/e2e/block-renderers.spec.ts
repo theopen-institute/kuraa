@@ -84,7 +84,7 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
 
     // What was drawn is kept by the host, for renders: the Mermaid diagram and the shout as it is now.
     // In its git folder, as git says (0700: beside the workspace's folder).
-    const kept = join(execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: w.path, encoding: 'utf8' }).trim(), 'kuraa', 'drawings');
+    const kept = join(execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: w.path, encoding: 'utf8' }).trim(), 'kuraa', 'cache', 'drawings');
     await expect.poll(() => {
       try {
         return readdirSync(kept).filter((f) => f.endsWith('.svg')).length;

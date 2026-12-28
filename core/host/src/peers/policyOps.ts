@@ -32,7 +32,7 @@ export type PolicyOp =
   /**
    * The first operation (0066), and what the policy is judged from (0915): the workspace's policy as its founder signs
    * it, its owner the state's, from which every device judges what follows by one set of rules (0712). A device pins
-   * it (`kuraa.genesis`), and every invite link names it: nothing else counts.
+   * it (`genesis` in workspace.json, 1066), and every invite link names it: nothing else counts.
    */
   /** `secret` (1020): where it goes on from another (`state.after`), the workspace's secret as it is, sealed to every device in. */
   | { t: 'genesis'; state: GenesisState; secret?: SealedSecret; handed?: HandedWord }
@@ -274,19 +274,21 @@ export interface PolicyEntry {
   signer: string;
   proof: string;
   /**
-   * The statement by which the signer is its person's (0918): the person's identity ID, and the number of their statement
-   * for the key as a device (0713), both signed in the operation; judged by that statement or a later of theirs for the
-   * key, as a later one replaces it in the store. One naming none (from before 0918, or by a key stated
-   * no number) is its key's person's as the log says before it (log.ts, policyByLog).
+   * Its maker (0918): the person's identity ID, signed in the operation; theirs where their identity ever stated its key
+   * (1052). One naming none (from before 0918) is read as log.ts says (policyByLog).
    */
   person?: string;
+  /**
+   * The number of their statement for the key (0713), signed in too: in one made before 1067 alone, and read by no one
+   * since 1052. Kept as its signature covers it.
+   */
   n?: number;
 }
 
-/** What names an operation's maker (0918): the person, and their statement for the signing key. */
-export interface MakerStatement {
+/** What names an operation's maker (0918): the person; and, in one made before 1067, the number of their statement for the signing key. */
+export interface Maker {
   person: string;
-  n: number;
+  n?: number;
 }
 
 /** An operation as its signer made it and a record holds it (SignedOp): what its hash and signature are checked on. */
@@ -352,11 +354,11 @@ function encodeOp(op: SignedOp): string {
  * (0361): how many there are is told by its kind, and an optional one at its end (a cutoff, a space) by its form,
  * none of them the form of the parents' hashes or the signer's key that follow.
  */
-export const policyMessage = (workspace: string, op: SignedOp, parents: string[], signer: string, by?: MakerStatement) =>
-  Buffer.from([signedText('kuraa-policy', workspace), encodeOp(op), signedText(signedList([...parents].sort()), signer, ...(by ? [`i:${by.person}`, `n:${by.n}`] : []))].join('\0'));
+export const policyMessage = (workspace: string, op: SignedOp, parents: string[], signer: string, by?: Maker) =>
+  Buffer.from([signedText('kuraa-policy', workspace), encodeOp(op), signedText(signedList([...parents].sort()), signer, ...(by ? [`i:${by.person}`, ...(by.n !== undefined ? [`n:${by.n}`] : [])] : []))].join('\0'));
 
 /** An operation's hash. */
-export const opHash = (workspace: string, op: SignedOp, parents: string[], signer: string, by?: MakerStatement) => sha256(policyMessage(workspace, op, parents, signer, by).toString('latin1'));
+export const opHash = (workspace: string, op: SignedOp, parents: string[], signer: string, by?: Maker) => sha256(policyMessage(workspace, op, parents, signer, by).toString('latin1'));
 
 /**
  * What an admin's signing key signs, since 0121, to let an invite link's holder in: with when the link stops letting
@@ -411,16 +413,16 @@ export const spaceIdFor = (workspace: string, maker: string, nonce: string) => s
 
 /**
  * Make an operation, signed with a person's signing key (a form from before too, for the tests: readEntry reads it),
- * naming its maker's statement for the key where given (0918, `by`).
+ * naming its maker where given (0918, `by`).
  */
-export function makeOp<O extends SignedOp>(workspace: string, op: O, parents: string[], key: KeyPair, by?: MakerStatement): O extends PolicyOp ? PolicyEntry : SignedEntry {
+export function makeOp<O extends SignedOp>(workspace: string, op: O, parents: string[], key: KeyPair, by?: Maker): O extends PolicyOp ? PolicyEntry : SignedEntry {
   const signer = key.publicKey.toString('hex');
   const sorted = [...new Set(parents)].sort();
-  return { id: opHash(workspace, op, sorted, signer, by), op, parents: sorted, signer, proof: signHex('device', key, policyMessage(workspace, op, sorted, signer, by)), ...(by ? { person: by.person, n: by.n } : {}) } as O extends PolicyOp ? PolicyEntry : SignedEntry;
+  return { id: opHash(workspace, op, sorted, signer, by), op, parents: sorted, signer, proof: signHex('device', key, policyMessage(workspace, op, sorted, signer, by)), ...by } as O extends PolicyOp ? PolicyEntry : SignedEntry;
 }
 
-/** The statement an entry names (0918), where it names one. */
-export const makerOf = (e: Pick<PolicyEntry, 'person' | 'n'>): MakerStatement | undefined => (e.person !== undefined && e.n !== undefined ? { person: e.person, n: e.n } : undefined);
+/** The maker an entry names (0918), where it names one. */
+export const makerOf = (e: Pick<PolicyEntry, 'person' | 'n'>): Maker | undefined => (e.person !== undefined ? { person: e.person, ...(e.n !== undefined ? { n: e.n } : {}) } : undefined);
 
 const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;
 const writerTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins|owner)$/;
@@ -558,9 +560,10 @@ export const readOp = (v: unknown): SignedOp | null => parsed(signedOp, v);
 export function entrySigned(workspace: string, e: SignedEntry): boolean {
   if (!hexKey.safeParse(e.signer).success || !signature.safeParse(e.proof).success || !e.parents.every((p) => hexKey.safeParse(p).success)) return false;
   if ([...new Set(e.parents)].sort().join() !== e.parents.join()) return false;
-  // Its maker's statement (0918): both named or neither, the person an identity's ID, the number a statement's.
-  if ((e.person === undefined) !== (e.n === undefined)) return false;
-  if (e.person !== undefined && (!hexKey.safeParse(e.person).success || !Number.isInteger(e.n) || e.n! <= 0)) return false;
+  // Its maker (0918): an identity's ID; with it, in one made before 1067, a statement's number, never one alone.
+  if (e.person !== undefined && !hexKey.safeParse(e.person).success) return false;
+  // TRANSITION(1067, until 0.41): the number read, and in Maker, policyMessage and the record: once no log holds one (the record's Later).
+  if (e.n !== undefined && (e.person === undefined || !Number.isInteger(e.n) || e.n <= 0)) return false;
   const by = makerOf(e);
   if (e.id !== opHash(workspace, e.op, e.parents, e.signer, by)) return false;
   return crypto.verify(policyMessage(workspace, e.op, e.parents, e.signer, by), Buffer.from(e.proof, 'hex'), Buffer.from(e.signer, 'hex'));

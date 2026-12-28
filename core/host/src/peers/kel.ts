@@ -315,3 +315,28 @@ export function revocationCounts(state: IdentityState, signer: string, subject: 
   if (!vouchedBy.some((k) => { const i = state.events.findIndex((e) => e.key === k); return i >= 0 && i <= at; })) return false;
   return !state.events.slice(at + 1).some((e) => e.t !== 'icp' && e.keep.includes(subject));
 }
+
+/**
+ * Every key an identity ever had, on any branch of its log that its keys signed (the audit of 27 December): one a
+ * recovery outweighed too (a move it had not heard of). It only grows as events come, so what the log relies on of
+ * whose a device was (log.ts, statedEver) is never taken back: an operation placed by a device stated under a key a
+ * later recovery passed over stopped every device's reading of the log there, for good.
+ */
+export function keysEver(events: readonly KeyEvent[], id: string): Set<string> {
+  const icp = events.find((e): e is Inception => e.t === 'icp' && identityId(e) === id);
+  const keys = new Set<string>();
+  if (!icp) return keys;
+  keys.add(icp.key);
+  const after = new Map<string, (Rotation | Move)[]>();
+  for (const e of events) if (e.t !== 'icp' && e.id === id) after.set(e.prior, [...(after.get(e.prior) ?? []), e]);
+  for (const todo: KeyEvent[] = [icp]; todo.length;) {
+    const last = todo.pop()!;
+    const seq = last.t === 'icp' ? 1 : last.seq + 1;
+    for (const r of after.get(eventHash(last)) ?? []) {
+      if (r.seq !== seq || !(r.t === 'rot' ? nextDigest(r.key) === last.next : r.from === last.key && r.next === last.next)) continue;
+      keys.add(r.key);
+      todo.push(r);
+    }
+  }
+  return keys;
+}

@@ -5,6 +5,10 @@ changes: [1013, 1021]
 ---
 # 1053 · The primary device passed on by itself
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1057](1057-the-reviews-of-27-december.md).
+<!-- /made -->
+
 **Status: built (2026-12-27), after a trial on set and random histories (below).** The last piece of the order agreed
 for *Authority one way*: how the owner moves the confirming of changes from one of their devices to another.
 

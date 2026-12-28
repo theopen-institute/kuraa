@@ -4,7 +4,7 @@
 // account and without. And the bridge between the two ways of keeping an identity, both ways: moved here from the
 // device holding it (0454's move to a key made here), and taken back to a device, which moves it from every key kept
 // here before the account is deleted. The device's half is the app's own (peers/person.ts).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -758,6 +758,28 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // What it held open let go of: the approval's grant opens nothing now. And the server device it vouched for told.
     await expect(x.a.act({ grant: waiting, act: name })).rejects.toBeInstanceOf(AccountRefused);
     expect(gone).toEqual([laptop.account.person]);
+  });
+
+  it('answers a move asked again only once the account is written: a save that failed loses no identity key (the audit of 27 December)', async () => {
+    const x = accounts();
+    const holder = join(tmp(), 'person.json');
+    process.env.KURAA_PERSON = holder;
+    const mine = await createPerson('Ada', holder);
+    const own = { publicKey: (await signingKey(signingFile(holder))).publicKey.toString('hex') };
+    const secret = 'the app’s secret';
+    const ask = x.a.ask({ for: 'move-in', device: 'Laptop', hash: createHash('sha256').update(secret).digest('hex') });
+    const key = passkey();
+    const { code } = await x.a.approveMoveIn(ask.id, (await prove(x, 'ada@example.org')).proof, ...withPrf(key));
+    const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
+    const body = { id: start.id, offer: await moveOffer(mine, start.key, [own.publicKey], holder), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } };
+    // The disk full, say, as the account is written: the device is not answered, and keeps its key.
+    const save = vi.spyOn(x.a as unknown as { save(): Promise<void> }, 'save').mockRejectedValueOnce(new Error('ENOSPC: no space left on device'));
+    await expect(x.a.moveInFinish(body)).rejects.toThrow('ENOSPC');
+    // Asked again: answered, and the account on disk by then, so a restart has the key the device now lets go.
+    const { event } = await x.a.moveInFinish(body);
+    save.mockRestore();
+    expect(JSON.parse(readFileSync(x.file, 'utf8')).accounts['ada@example.org']).toMatchObject({ person: mine.id });
+    expect(await x.make().moveInFinish(body)).toEqual({ event });
   });
 
   it('gives an identity moved here back by a move alone, the person’s recovery key being theirs', async () => {

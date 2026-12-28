@@ -20,7 +20,7 @@ export interface ContinuityWork {
   op(op: Extract<PolicyOp, { t: 'grant' | 'perm' }>): Promise<void>;
   /** A space's readers changed (its maker's or the owner's). */
   space(id: string, audience: string[]): Promise<void>;
-  /** The lost identity taken out, as Members.removePerson does (its links closed, the secret made anew). */
+  /** The lost identity taken out, as Members.removePerson does (its links closed; the workspace's secret stays, 1056). */
   remove(person: string): Promise<void>;
   signingKey(): Promise<SigningKey>;
   /** The person a signing key is, or was (personOfKey). */

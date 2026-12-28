@@ -16,7 +16,7 @@ import { hashing } from '../base/crypto.js';
 import { policyEntry, recordKey, type MemberRecord } from './records.js';
 import TinyQueue from 'tinyqueue';
 import { canonical, evaluateInOrder, linearOrder, type PolicyContext } from './judging.js';
-import { keyNow } from './kel.js';
+import { keysEver, keyNow } from './kel.js';
 import { identitiesOf, parentsFirst, personOfKey, whoFact, whoOf, type Who, type WhoFact } from './who.js';
 import type { Policy } from './policy.js';
 
@@ -55,10 +55,11 @@ export const logKey = (r: MemberRecord): string => recordKey(r);
 export function statedEver(records: readonly MemberRecord[]): Map<string, Set<string>> {
   const list = records as MemberRecord[];
   const ids = identitiesOf(list);
+  const events = list.filter((r) => r.kind === 'key-event').map((r) => r.event!);
   const keys = new Map<string, Set<string>>();
   const keysOf = (person: string) => {
     let k = keys.get(person);
-    if (!k) keys.set(person, (k = new Set([...(ids.get(person)?.events ?? []), ...(ids.get(person)?.contested ?? [])].map((e) => e.key))));
+    if (!k) keys.set(person, (k = ids.has(person) ? keysEver(events, person) : new Set()));
     return k;
   };
   const out = new Map<string, Set<string>>();
@@ -98,8 +99,8 @@ const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * order. The tail, alike on every device holding the same records, has each operation after those its maker had seen.
  * Of those free to go (the ranks above): the operations, by ID; then those that take away; last a handover. One that
  * names its maker (0918) and has no statement of theirs for its key held waits for one, placed or not: placed before
- * it, it would count for nothing for good. After all the tail, where nothing in it waits: a note for each key the
- * records held say is signed out or left behind that the chain has none for yet (above).
+ * it, it would count for nothing for good. After all of the tail that may be placed (what waits goes last): a note for
+ * each key the records held say is signed out or left behind that the chain has none for yet (above).
  * `withTail` false: what is placed alone, as the chain is read (checkpoints.ts).
  *
  * One thing is taken away from what was made beside a removal (1039, finding 2): what whoever it takes out made
@@ -189,7 +190,13 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     return id;
   };
   for (const id of left) if (!waits.has(`p:${id}`)) waits.set(`p:${id}`, lacking(id));
-  for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`)) nodes.set(`p:${id}`, { key: `p:${id}`, r: ops.get(id)!, rank: rankOf(ops.get(id)!), needs: 0 });
+  // Not a beginning beside the one read from (`pin`): the workspace's other copy's (1050), held to be said, and no
+  // part of this log. Placed, it made this log's first checkpoint the other copy's too, and one copy's primary device
+  // the other's (the reviews of 27 December: a workspace handed on twice had no primary device in one copy).
+  const after = (id: string) => { const r = ops.get(id); const op = r ? policyEntry(r).op : undefined; return op?.t === 'genesis' && 'state' in op ? op.state.after : undefined; };
+  const reaches = (from: string | undefined, to: string) => { for (const seen = new Set<string>(); from && !seen.has(from); from = after(from)) { if (from === to) return true; seen.add(from); } return false; };
+  const beside = (id: string) => !!pin && ops.get(id)!.op?.t === 'genesis' && !reaches(pin, id) && !reaches(id, pin);
+  for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`) && !beside(id)) nodes.set(`p:${id}`, { key: `p:${id}`, r: ops.get(id)!, rank: rankOf(ops.get(id)!), needs: 0 });
   /**
    * The operations that rest on one, through the parents held and not placed: walked once for each removal asked
    * about.
@@ -333,9 +340,11 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     }
   }
   // The keys signed out or left behind, as the records held say, that the chain has no note of yet: noted after all
-  // that is held, so what was made beside the sign-out counts.
+  // that may be placed, so what was made beside the sign-out counts. Though something in the tail waits (the reviews
+  // of 27 December: one change whose maker's statement never came stopped every sign-out from being noted, and a
+  // device signed out went on counting); what waits is placed after the note, if ever, and its key's is passed over.
   const notes: string[] = [];
-  if (!lacks && first < 0) {
+  if (!lacks) {
     const w = whoOf(mine, identitiesOf(mine), true);
     notes.push(...[...w.cut.keys()].filter((k) => !w.personOf.has(k) && !noted.has(k)).sort().map((k) => `o:${k}`));
   }
@@ -395,6 +404,7 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
       // ever stated it.
       return by?.size === 1 ? [...by][0]! : personOfKey(w, key);
     },
+    personsOf: (key) => ((stated.get(key)?.size ?? 0) > 1 ? [...stated.get(key)!].sort() : undefined),
     ended: (key, e) => !!passed?.get(e.id)?.includes(key) || (!placed(e) && !!noted?.includes(key)),
     identityKey: (person, key, e) => (placed(e) ? keysOf(person).some((k) => k.key === key) : !!ids.get(person) && keyNow(ids.get(person)!, key)),
   };

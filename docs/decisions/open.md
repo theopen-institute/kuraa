@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-354 not decided and 554 left for later, in 417 records.
+356 not decided and 559 left for later, in 418 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 166
+- [Identity, keys and permissions](#identity-keys-and-permissions): 173
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2466,6 +2466,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A device not known says who it is first: Before a device answers `belongs` from a key it does not know with its name and proof, that key shows a proof or a link.
 - Your settings' key sealed to your own key, once, as the proposal has it: not traced.
 - What reads a removal's secret of before, dropped at 0.41 with its marker; the fields stay in the operations' form.
+
+### [1057](1057-the-reviews-of-27-december.md) The reviews of 27 December
+
+*Not decided* ([Not decided](1057-the-reviews-of-27-december.md#not-decided)):
+
+- A recovery on a device that has not heard of a removal undoes the removal, and says nothing.
+- A join refused after the welcome (a one-person link used on two devices) leaves its device neither in nor out, and told nothing.
+
+*Later* ([Later](1057-the-reviews-of-27-december.md#later)):
+
+- A join waiting for its person's statement (`NOT_SAID_YET`) is kept in memory only, and a welcome to a device not joining is dropped with its word: a restart loses the join.
+- The server sign-in and Kuraa Notes still offer a kept key from a device that knows it was removed; the Settings door and the CLI's recovery hold no backup key before the settings key is made anew.
+- Other files a sign-out leaves (`move-in.json`, `moves-made.json`, `moved-without.json`, `settings-taken.json`, `backup-xwing.json`): read which hold secrets.
+- An appointment over a signed-out primary device is read by the records a device holds (`checkpoints.ts`): two devices holding different records can read it differently until they meet.
+- The architecture the third review asks for: facts the log rests on that only grow; one function for "was this ever this identity's key" (`keysEver` is used by the log; `handedBy`, `who.ts` and `workspaceSecret.ts`…
 
 ## Hosts, hubs and servers
 

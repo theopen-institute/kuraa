@@ -43,7 +43,7 @@ import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingDeviceText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText, xwingKeyText, xwingStatementText } from '@kuraa-writer/kernel/signed';
-import { entrySigned, readEntry, sealedSecret, sealedSecretText, signedOp, type PolicyEntry, type SealedSecret, type SignedEntry, type SignedOp } from './policyOps.js';
+import { entrySigned, handoverMessage, readEntry, sealedSecret, sealedSecretText, signedOp, type PolicyEntry, type SealedSecret, type SignedEntry, type SignedOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
@@ -538,6 +538,8 @@ export interface Standing {
   trusted?: ReadonlySet<string>;
   /** The signing keys that are, or were, of someone who could own the workspace (`owners`): whose beginning of the log beside the pinned one is held (genesisHeld). */
   ownerKeys?: ReadonlySet<string>;
+  /** The keys the identities of those who could own the workspace have or had: what a handover's word is signed with (handedHolds). */
+  ownerIdKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -565,16 +567,31 @@ export const genesisHeld = (subject: string, after: string | undefined, b: Pick<
   subject === b.pin || b.before.has(subject) || after === b.pin || (!!after && (after === b.from || b.before.has(after)) && owned);
 
 /**
+ * Whether a beginning carries a handover's word that holds as far as its own signature goes (1050): signed by a key
+ * that an identity of someone who could own the workspace has or had (`idKeys`; none given: not asked), over the
+ * genesis it goes on from. Whether it is followed is Identity's to say (handedBy); this is whether it is held and said
+ * as another line at all (the reviews of 27 December: any member's genesis with a word of the right shape was, by
+ * the thousand).
+ */
+export function handedHolds(r: MemberRecord, idKeys: ReadonlySet<string> | undefined): boolean {
+  const op = r.kind === 'policy' ? policyEntry(r).op : undefined;
+  if (op?.t !== 'genesis' || !('state' in op) || !op.handed) return false;
+  if (!idKeys) return true;
+  const h = op.handed;
+  return !!op.state.after && idKeys.has(h.personKey) && verifyHex(h.personKey, handoverMessage(r.workspace, op.state.after, { who: h.who, link: h.link }, h.n, h.signer), h.given);
+}
+
+/**
  * Whether a record is of the log as it stands where the log has begun again (1020), this device's own too: a genesis
  * only where it is one a device holds under this one (genesisHeld); an operation only once its parents are held and
  * follow from the pinned genesis (one of before names some that never do); a checkpoint only after one held, the first
  * placing the pinned genesis; an acknowledgement, a link or its revocation only where made under the pinned genesis.
  * Else it waits: what it waits for may yet come.
  */
-function underBegun(r: MemberRecord, b: Begun, ownerKeys?: ReadonlySet<string>): boolean {
+function underBegun(r: MemberRecord, b: Begun, ownerKeys?: ReadonlySet<string>, ownerIdKeys?: ReadonlySet<string>): boolean {
   if (r.kind === 'policy') {
     const e = policyEntry(r);
-    return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b, !ownerKeys || ownerKeys.has(r.signer ?? '') || !!e.op.handed) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
+    return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b, !ownerKeys || ownerKeys.has(r.signer ?? '') || handedHolds(r, ownerIdKeys)) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
   }
   if (r.kind === 'checkpoint') return r.previous ? b.checkpoints.has(r.previous) : !!r.placed?.includes(`p:${b.pin}`);
   if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under === b.pin;
@@ -609,7 +626,7 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (r.kind === 'checkpoint' && (!r.signer || (!r.state && r.n === undefined && !(r.previous && s.formNow?.has(r.previous))))) return 'refuse';
   // Where the log has begun again (1020), nothing of before, this device's own neither (a device still behind
   // gave back all this one had made under the log of before, and with it the whole of that log: the second full audit).
-  if (s.begun && !underBegun(r, s.begun, s.ownerKeys)) return 'wait';
+  if (s.begun && !underBegun(r, s.begun, s.ownerKeys, s.ownerIdKeys)) return 'wait';
   if (r.by === s.self) return 'take';
   // Where the workspace went on (0689), and who joined a claim (0753), is said by someone leaving it: taken however late
   // it comes; from someone taken out by another, not (0702, M15).

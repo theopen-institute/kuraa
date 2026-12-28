@@ -58,7 +58,7 @@ export interface Settling {
   canMove?: boolean;
   /** Where it can be moved: the owner's other devices here that could be the writer, each by its signing key, as it names itself. */
   moveTo?: { key: string; name: string }[];
-  /** This device ended its own term, and none has gone on since (hub.ts: not removed while no device can hear so). */
+  /** This device ended its own term or passed the writing on, and none has gone on since (hub.ts: not removed while no device can hear so). */
   stoodDown?: boolean;
   /**
    * This device is the owner's, not the writer, and there is no writer to wait for (none yet, its term ended, its key
@@ -212,7 +212,8 @@ export class Checkpointing {
     if (to) return this.passTo(to);
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     const others = key ? await this.others(await this.ctx.identity.settled(), key) : [];
-    return others.length === 1 ? this.passTo(others[0]!.key) : this.endTerm();
+    // Passed where it can be; else its term ended, as with several: never left the writer of a workspace it has not.
+    return (others.length === 1 && (await this.passTo(others[0]!.key))) || this.endTerm();
   }
 
   /**
@@ -436,8 +437,13 @@ export class Checkpointing {
   /**
    * Whether this device ended its own term and leaves the writing to another: only while the owner has another device
    * in. With that one signed out since, it goes on by itself; it settled nothing until asked (the audit of 24 December).
+   * So too where it passed the writing on (1053) and the device it named has written nothing since: that word too may
+   * have been heard by none (the reviews of 27 December: the workspace taken off this device then, the other waited
+   * for a writer that no longer had it).
    */
   private async stoodDown(read: SettledRecords, key: string): Promise<boolean> {
+    const last = read.chain[read.chain.length - 1];
+    if (last?.passes !== undefined && last.passes === read.writer && last.signers.includes(key)) return true;
     return read.ended && read.writer === key && (await this.another(read, key));
   }
 

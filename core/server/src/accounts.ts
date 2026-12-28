@@ -1434,7 +1434,13 @@ export class Accounts {
     // the two never both hold; judged by the account kept, which outlasts the move's id and a restart.
     const kept = Object.values(await this.load()).find((a) => a.person === state.id);
     const before = kept && typeof mv?.sig === 'string' && kept.events.find((e) => e.t === 'mov' && e.sig === mv.sig);
-    if (before) return { event: before };
+    // Written before it is answered (the audit of 27 December): the account is in memory before it is saved, and where
+    // that save failed, the move asked again was answered from memory alone; the device let its key go, and a restart
+    // left the identity with its recovery key only.
+    if (before) {
+      await this.save();
+      return { event: before };
+    }
     // One account for an identity, wherever its address.
     if (kept) throw new AccountRefused(409, 'Your identity key is kept here already');
     const m = typeof body.id === 'string' ? this.movesIn.get(body.id) : undefined;

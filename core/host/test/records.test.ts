@@ -746,7 +746,7 @@ describe('recovering an identity', () => {
     expect(await recoveryState(f)).toBe('here');
     // Moved by Move… to a key on another device of hers, seen here: the move keeps the recovery key's commitment.
     const to = crypto.keyPair();
-    const offer = await moveOffer(made, hex(to), [], f);
+    const offer = moveOffer(made, hex(to), []);
     const mv = readEvent({ ...offer.move, keySig: crypto.sign(moveText(offer.move), to.secretKey).toString('hex') })!;
     expect((await adoptLog([...made.events, mv], f))?.secretKey).toBeNull();
     expect(await recoveryState(f)).toBe('here');

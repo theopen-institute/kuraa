@@ -533,23 +533,11 @@ export interface Standing {
    * a device still behind (judge, underBegun).
    */
   begun?: Begun;
-  /** How many operations this device holds, and the keys the owner and the admins sign with: what a full device still takes (HELD_MOST). */
-  held?: number;
-  trusted?: ReadonlySet<string>;
   /** The signing keys that are, or were, of someone who could own the workspace (`owners`): whose beginning of the log beside the pinned one is held (genesisHeld). */
   ownerKeys?: ReadonlySet<string>;
   /** The keys the identities of those who could own the workspace have or had: what a handover's word is signed with (handedHolds). */
   ownerIdKeys?: ReadonlySet<string>;
 }
-
-/**
- * The most operations a device holds under one genesis before it takes only the owner's and the admins', and what a
- * checkpoint places (1020): so whoever floods it can still be taken out, and the log begun again without theirs. A
- * guard of this device, not a rule on anyone: no share of the log is counted (the shares of 0702 H6 and 0941 and the
- * stop of 0136 were for the life of the workspace, and met by use), and the writer tidies the log long before
- * (TIDIED_AT, judging.ts).
- */
-export const HELD_MOST = 20_000;
 
 export interface Begun { pin: string; from?: string; ops: Set<string>; checkpoints: Set<string>; before: Set<string> }
 
@@ -597,10 +585,6 @@ function underBegun(r: MemberRecord, b: Begun, ownerKeys?: ReadonlySet<string>, 
   if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under === b.pin;
   return true;
 }
-
-/** Whether a device holding `held` operations is full, and so passes this one over for now. */
-export const fullFor = (r: MemberRecord, s: Pick<Standing, 'held' | 'trusted' | 'placed'>): boolean =>
-  r.kind === 'policy' && (s.held ?? 0) >= HELD_MOST && !s.trusted?.has(r.signer ?? '') && !s.placed?.has(`p:${r.subject}`);
 
 /** What a device that may come back (0433) says of who it is now: the key it signs with, its vouch, its person's log. */
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
@@ -655,8 +639,6 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // held of the form since the log began again (1013). Those of before said none either, and a device that has let
   // go of them (carries/log-begun-again.ts) took them back from any that had not yet, and Health said for good
   // that the update could not finish (the audit of 24 December). Refused above.
-  // A device full (HELD_MOST) takes only the owner's and the admins' operations, and those a checkpoint places.
-  if (fullFor(r, s)) return 'wait';
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   // A person's key sealed to a device of theirs (1041): by a device of theirs alone, which alone could have it. And the

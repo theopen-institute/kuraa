@@ -1,9 +1,9 @@
 // Records from another device taken (0072, 0136, 0473 M2, 0504, 0517, 0793): each as records.ts (judge) says, until no
 // more can be, against what this device knows (its standing); kept all at once, applied, and the order read again where this
-// device writes. A device full of operations takes only the owner's and the admins' (records.ts, HELD_MOST). Records of who people are past their maker's share (peopleQuota.ts) are let
+// device writes. Records of who people are past their maker's share (peopleQuota.ts) are let
 // go of, the rest taken. Part of Identity (identity.ts), which it reaches through IntakeContext.
 import { checkpointsBefore } from './checkpoints.js';
-import { fullFor, HELD_MOST, judge, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { judge, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import type { Policy } from './policy.js';
 import { followsFrom } from './policyOrder.js';
 import type { SerialQueue } from '../base/serial.js';
@@ -27,8 +27,6 @@ export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch',
 export const PEOPLE_RECORDS_MOST = PEOPLE_MOST.outsiders;
 
 /** Records of who people are past their maker's share, let go of (0793): what the device says. */
-/** What a device full of operations says (1020). */
-export const FULL = `This device holds more than ${HELD_MOST.toLocaleString('en')} changes to who is in the workspace, and takes only the owner's and the admins' until they are tidied`;
 
 export class PeopleTooMany extends Error {
   constructor(readonly records: number) {
@@ -53,7 +51,7 @@ export interface IntakeContext {
   devices(): Promise<DevicesInOut>;
   members(): Promise<Member[]>;
   /** Who may remove a device (Identity.managers, 0068). */
-  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once' | 'owners' | 'linkMakers' | 'trusted' | 'sealedFor' | 'servers'>>;
+  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'once' | 'owners' | 'linkMakers' | 'sealedFor' | 'servers'>>;
   /** This device's clock (Identity.clock). */
   clock(): number;
   /** Apply a record taken; if it cannot be now, it will be (reconcile) before the next change. */
@@ -131,7 +129,6 @@ export class RecordIntake {
       // What the checkpoints held place: a key's revocation among them is taken whoever passes it on (judge).
       placed: new Set((await this.ctx.records()).flatMap((r) => (r.kind === 'checkpoint' ? r.placed ?? [] : []))),
       formNow: checkpointsNow(await this.ctx.records()),
-      held: (await this.ctx.records()).filter((r) => r.kind === 'policy' && r.workspace === ws?.id).length,
       ...(await this.begun(ws?.id)),
     };
   }
@@ -165,10 +162,8 @@ export class RecordIntake {
   }
 
   /**
-   * Why some of this workspace's records are not taken here, if they are not. This device is full (1020; records.ts,
-   * HELD_MOST): it holds more operations than a workspace makes between two beginnings of its log, and takes only the
-   * owner's and the admins' until the log is begun again. Or (0793) someone's records of who they are went past
-   * their share (PeopleTooMany): those are let go of, the rest taken as ever.
+   * Why some of this workspace's records are not taken here, if they are not (0793): someone's records of who they are
+   * went past their share (PeopleTooMany); those are let go of, the rest taken as ever.
    */
   tooLarge: string | null = null;
   /**
@@ -232,7 +227,6 @@ export class RecordIntake {
           if (!(await this.ctx.store.keepRecord(r))) continue;
           // Not a genesis: what descends from another is not of this log (the standing is read again after the round).
           if (r.kind === 'policy' && r.op?.t !== 'genesis') standing.begun?.ops.add(r.subject);
-          if (r.kind === 'policy') standing.held = (standing.held ?? 0) + 1;
           if (r.kind === 'checkpoint') standing.begun?.checkpoints.add(r.subject);
           // The secret, its mark (0517), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
           if (CHANGES_WHO.has(r.kind) || r.kind === 'secret-for') secret = true;
@@ -247,9 +241,6 @@ export class RecordIntake {
       if (stale) Object.assign(standing, await this.standing());
       waiting = next;
     }
-    // Full, and something passed over for it: said (Health), until the log is begun again.
-    if (waiting.some((r) => fullFor(r, standing))) this.tooLarge = FULL;
-    else if (this.tooLarge === FULL && (standing.held ?? 0) < HELD_MOST) this.tooLarge = null;
     // No more records of who people are than each maker's share (0793): those past it let go of, whenever they came,
     // so every device holding the same records keeps the same of them; the rest taken.
     // Something taken that may change who ranks where, or who is in: those let go of before are judged again when offered.

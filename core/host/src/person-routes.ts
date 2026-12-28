@@ -102,7 +102,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     await askByWords(host, res, typed, 'move', {
       read: (line) => keys.readMoveRequest(line),
-      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(await keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing]))), { t: 'move', name: r.name, key: r.key }),
+      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing]))), { t: 'move', name: r.name, key: r.key }),
       finish: async (to, last) => {
         if (last === undefined) throw new HttpError(400, wrongPlace('device', 'move'));
         await keysDo(async () => void (await keys.movedAway((JSON.parse(last) as { event?: unknown }).event, to.key)));
@@ -147,18 +147,6 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
         return { name: c.name, account: c.account, ...(a ? { label: a.label } : {}), ...(site ? { site } : {}), ...(a?.declared.revoke ? { revoke: a.declared.revoke } : {}) };
       }),
     };
-  }),
-  // A move of your identity this device never made, from the key it holds (0702, M6): stopped by a move of its own at
-  // the same place, a dispute, so the one who took the key acts as no one until you recover it with your recovery key.
-  gated(PERSON.stopMove, async ({ host }) => {
-    const before = await hostPerson(host);
-    if (!before.identity?.movedWithout) throw new HttpError(404, 'No move of your identity was made without this device');
-    const keys = await personKeys(host);
-    const keep = await keysKept(host, before.identity.id);
-    await keys.identityAct('stop a move of your identity this device never made', () => keysDo(async () => void (await keys.stopMove(keep))));
-    await personChanged(host);
-    host.log('a move of your identity this device never made, stopped by one of its own: in dispute until it is recovered (0702)');
-    return { person: await hostPerson(host) };
   }),
   gated(PERSON.revoke, async ({ host, req, body: read }) => {
     const { key, elsewhere } = await read(body({ key: given('key'), elsewhere: z.boolean().optional() }));
@@ -260,8 +248,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
   }),
   // Whose a recovery key is, and the keys to choose from to stay theirs (0702, H3; 0708: recoveryChoice.ts): every key
   // the identity's keys vouched for along its log, as the workspaces have it, each with the key that vouched and when;
-  // suggested only those that count now and were vouched for by a key known to be the identity's (as this device
-  // followed it, or as the recovery key's own log has it), as whoever had the key may have vouched for their own.
+  // suggested every one of them that counts as theirs now, wherever the recovery is made.
   // Refused first where the log gathered shows the recovery key used (H2).
   gated(PERSON.recoverPreview, async ({ host, body: read }) => {
     const { line } = await read(LineIn);
@@ -272,8 +259,8 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     return shown;
   }),
   // Recovering your identity with its recovery key (0753: recovery.ts, the same at every door). `keep`: the keys to keep
-  // as yours, among those offered (preview); none given, those suggested (0708: never every key offered, which may hold
-  // whoever had the identity's key's own). `undo`: keys the identity's replaced key revoked, kept as yours again (0454).
+  // as yours, among those offered (preview); none given, those suggested (0708: those that count now, never one offered that
+  // counts no more). `undo`: keys the identity's replaced key revoked, kept as yours again (0454).
   // On a device removed from your workspaces (0433), it is how this one signs in again with the recovery key.
   gated(PERSON.recover, async ({ host, body: read }) => {
     const before = await hostPerson(host);

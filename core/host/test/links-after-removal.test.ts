@@ -1,16 +1,13 @@
 // 0659: links after a removal. A welcome from a device that does not hold the link joined by (a device removed before
-// it was made) is not taken. 0670: a welcome from a device not the link's maker is held back until another shows it
-// in; a lost device's link is unlinked by an admin's. (The secret made anew after a race or a leaving went with 0916:
-// the removal carries the secret.)
+// it was made) is not taken. 0670: a lost device's link is unlinked by an admin's. (The secret made anew after a race
+// or a leaving went with 0916: the removal carries the secret.)
 import { LinkLife } from '../src/peers/linkState.js';
 import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { digestOf } from '../src/peers/gossip.js';
 import { Inviting, type InvitingContext } from '../src/peers/inviting.js';
-import { NodeMembership } from '../src/peers/nodeMembership.js';
 import { Welcomes, type WelcomesContext } from '../src/peers/welcomes.js';
 import { encodeLink, type InviteLink } from '../src/peers/invite.js';
 import { signRecord, type MemberRecord } from '../src/peers/records.js';
@@ -29,7 +26,6 @@ describe('a welcome, as a device joining takes it (0659)', () => {
 
   function joining(welcomer: string) {
     const adopt = vi.fn(async () => undefined);
-    const holdBack = vi.fn(async () => undefined);
     const ctx = {
       identity: { devicesIn: async () => new Set([welcomer]), addRemote: async () => 'remote', adopt, removed: async () => [], secretMatches: async () => true },
       ws: () => ({ id: WS, secret: '', forkedFrom: null }),
@@ -37,10 +33,10 @@ describe('a welcome, as a device joining takes it (0659)', () => {
       branch: async () => 'main', parts: () => ({ most: 100, bytes: 1 << 20, welcome: 1 << 20 }), takeRecords: async () => undefined,
       tellPresence: () => undefined, retopic: async () => undefined, sayAgain: () => undefined, syncPerson: async () => false, me: async () => null,
       signingKeyNow: async () => crypto.keyPair(), membersChanged: async () => undefined, close: async () => undefined, out: () => undefined,
-      welcomed: vi.fn(), holdBack, log: () => undefined,
+      welcomed: vi.fn(), log: () => undefined,
     } as unknown as WelcomesContext;
     const peer = Object.assign(new LinkLife(), { key: welcomer, hello: { type: 'hello', workspace: WS, name: 'laptop' }, close: vi.fn() }) as unknown as PeerLink & { close: ReturnType<typeof vi.fn> };
-    return { welcomes: new Welcomes(ctx), adopt, peer, holdBack };
+    return { welcomes: new Welcomes(ctx), adopt, peer };
   }
   const welcome = (records: unknown[]): ControlMessage => ({ type: 'welcome', name: 'laptop', members: [], branch: 'main', records, secret: '12'.repeat(32) });
 
@@ -66,66 +62,6 @@ describe('a welcome, as a device joining takes it (0659)', () => {
     await welcomes.take(peer, welcome([linkRecord]));
     expect(peer.close).not.toHaveBeenCalled();
     expect(adopt).toHaveBeenCalledWith({ id: WS, secret: '12'.repeat(32), forkedFrom: null });
-  });
-
-  it('holds back a device that let it in other than the link’s maker, until another shows it in (0670)', async () => {
-    const other = joining('aa'.repeat(32));
-    await other.welcomes.take(other.peer, welcome([linkRecord]));
-    expect(other.holdBack).toHaveBeenCalledWith('aa'.repeat(32));
-    const byMaker = joining(hex(maker.publicKey));
-    await byMaker.welcomes.take(byMaker.peer, welcome([linkRecord]));
-    expect(byMaker.holdBack).not.toHaveBeenCalled();
-  });
-});
-
-describe('a device that let this one in, held back (0670)', () => {
-  const WELCOMER = 'aa'.repeat(32);
-  const OTHER = 'bb'.repeat(32);
-  const records = [{ kind: 'link', subject: 'x', at: 1, sig: 'ab' } as unknown as MemberRecord];
-  function node(removed: string[]) {
-    const refsMissed = vi.fn(async () => undefined);
-    const setHeldBack = vi.fn(async () => undefined);
-    // Its rooms told of the device let go of, so they send it what they hold (0670: peers.ts, rooms.connected).
-    const heldIn = vi.fn();
-    // And said its space keys and pack logs, held from it meanwhile (0778: nodeHistory.ts, sayKeys).
-    const sayKeys = vi.fn();
-    const welcomer = { key: WELCOMER, accepted: true, closed: false };
-    const links = new Map([[WELCOMER, welcomer]]);
-    const n = {
-      held: new Set([WELCOMER]), removedKeys: new Set<string>(), links,
-      ctx: {
-        ws: () => ({ id: WS }), links: () => links,
-        identity: { records: async () => records, removed: async () => removed, setHeldBack },
-        log: () => undefined, refsMissed, events: () => ({ heldIn }), sayKeys,
-      },
-    };
-    const confirm = (by: unknown) => (NodeMembership.prototype as unknown as { confirmHeld(this: unknown, by: unknown): Promise<void> }).confirmHeld.call(n, by);
-    return { n, confirm, refsMissed, setHeldBack, heldIn, sayKeys };
-  }
-  const peer = (key: string, digest: string) => ({ key, accepted: true, closed: false, remote: 'desk', hello: { workspace: WS, digest } });
-
-  it('stays held while only it, or a device holding other records, has spoken', async () => {
-    const { n, confirm, refsMissed } = node([]);
-    await confirm(peer(WELCOMER, digestOf(records)));
-    await confirm(peer(OTHER, 'ff'.repeat(32)));
-    expect(n.held.has(WELCOMER)).toBe(true);
-    expect(refsMissed).not.toHaveBeenCalled();
-  });
-
-  it('is let go of once another device holds the same records: told what it missed if in, nothing if out', async () => {
-    const inStill = node([]);
-    await inStill.confirm(peer(OTHER, digestOf(records)));
-    expect(inStill.n.held.size).toBe(0);
-    expect(inStill.refsMissed).toHaveBeenCalledTimes(1);
-    expect(inStill.setHeldBack).toHaveBeenCalledWith([]);
-    expect(inStill.heldIn).toHaveBeenCalledWith(inStill.n.links.get(WELCOMER));
-    expect(inStill.sayKeys).toHaveBeenCalledWith(inStill.n.links.get(WELCOMER));
-    const out = node([WELCOMER]);
-    await out.confirm(peer(OTHER, digestOf(records)));
-    expect(out.n.held.size).toBe(0);
-    expect(out.refsMissed).not.toHaveBeenCalled();
-    expect(out.heldIn).not.toHaveBeenCalled();
-    expect(out.sayKeys).not.toHaveBeenCalled();
   });
 });
 

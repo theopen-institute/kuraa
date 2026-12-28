@@ -155,9 +155,10 @@ const GATE_CACHE_MAX = 50_000;
 /** A merge's record of a change it refused: `<commit> <path>`. */
 export const REFUSED_TRAILER = 'Kuraa-Refused';
 /**
- * A merge's record that a change it refused was refused by what was here (1039, the gate's 2): its maker out of the
- * workspace, and a commit their cutoff names not held, waited for no longer. `<commit> <path>`, as the refusal. Judged
- * again once that commit has come (countsNow), and the change put back where it counts (bringing.ts, restoreCounted).
+ * A merge's record that a change it refused was refused by what was here (1039, the gate's 2; 1058): its maker out of
+ * the workspace and a commit their cutoff names not held, their join not here, or policy it names not held, each
+ * waited for no longer. `<commit> <path>`, as the refusal. Judged again as work comes in (countsNow), and the change
+ * put back where it counts (bringing.ts, restoreCounted).
  */
 export const UNSURE_TRAILER = 'Kuraa-Unsure';
 /** A commit's record that it puts back a change refused so, which counts: `<commit> <path>`, as the refusal. */
@@ -345,6 +346,19 @@ function madeHere(message: string, ctx: GateContext): boolean {
 }
 
 /**
+ * Whether a commit is judged without something it rests on, waited for no longer (1058): signed by someone the records
+ * know and the policy has not in yet (their join given up on after ten minutes), or naming policy operations not held
+ * (given up on after the hour). A refusal of it is by what is here: said so in its merge (UNSURE_TRAILER), judged
+ * again as work comes in (countsNow), and put back once it counts. Before, such a refusal was for good, on every
+ * device, and only a refusal resting on a cutoff's commit could be put back.
+ */
+function gaveUpOn(message: string, stranger: string | null, ctx: GateContext): boolean {
+  if (stranger) return true;
+  const held = ctx.held ?? ctx.known;
+  return trailers(message, POLICY_TRAILER).flatMap((n) => n.split(/\s+/)).filter(isHexKey).some((h) => !held.has(h));
+}
+
+/**
  * Whose a commit is, and whether it is refused whatever the rules (`cut`): by
  * its signer's person; past their cutoff, or a server's (now or before), cut;
  * signed by no one known, the device it came from's (0099), cut where that is a
@@ -409,16 +423,17 @@ export async function restsOnAbsent(git: Repository, commit: string, ours: strin
 }
 
 /**
- * What a change refused by what was here (UNSURE_TRAILER) is now: its maker's to make (`counts`), by a commit their
- * cutoff names that has come since; `refused`, with all of them here; or `unsure` still, one not here yet.
+ * What a change refused by what was here (UNSURE_TRAILER) is now: its maker's to make (`counts`), by what has come
+ * since (a commit their cutoff names, their join, the policy it names); `refused`, with all of that here; or `unsure`
+ * still, something not here yet.
  */
 export async function countsNow(git: Repository, commit: string, path: string, given: GateContext): Promise<'counts' | 'refused' | 'unsure'> {
   const ctx: GateContext = { ...membersOnly(given), whole: false };
   const made = await git.commit(commit);
   if (!made) return 'unsure';
   const a = await attribute(git, commit, ctx, made.message);
-  if (a.unsure) return 'unsure';
-  if (a.cut || a.waits || a.stranger) return 'refused';
+  if (a.unsure || gaveUpOn(made.message, a.stranger, ctx)) return 'unsure';
+  if (a.cut || a.waits) return 'refused';
   const beside = ownerOf(path) ? await besideDocument(git, commit, made.parents[0] ?? null, path) : undefined;
   return (await countsByRule(git, ctx, commit, a.by, path, beside)) ? 'counts' : 'refused';
 }
@@ -569,7 +584,9 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     }
     const message = messages.get(c) ?? (await git.commit(c))?.message ?? '';
     const { by, cut, stranger, waits, heads, unsure } = await attribute(git, c, ctx, message);
-    let sure = !unsure;
+    // What it rests on waited for no longer (below, and the policy it names: gaveUpOn): judged by what is here.
+    const gaveUp = gaveUpOn(message, stranger, ctx);
+    let sure = !unsure && !gaveUp;
     // Signed by someone not in the workspace, at least not here yet (0121): waited for, not refused for good (merged, a
     // refusal is in the history for ever), while their join may still come; then judged as any.
     if (stranger && ctx.waitForPerson?.(stranger)) {
@@ -632,7 +649,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
           return false;
         }
         if (stands?.absent.length) sure = false;
-        set(path, { commit: c, by, ...(cut && unsure ? { unsure: true as const } : {}) });
+        set(path, { commit: c, by, ...((cut && unsure) || gaveUp ? { unsure: true as const } : {}) });
       }
     }
     return sure;

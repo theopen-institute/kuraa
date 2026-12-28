@@ -241,7 +241,8 @@ describe('the reviews of 27 December', () => {
     await all(on);
     await grant(bo2, cy, 'admin');
     await all(on);
-    const theirs = [phone, bo2, cys, dees];
+    // Dee's, which made neither beginning and heard both, goes on under the lesser: either copy's.
+    const theirs = [phone, bo2, cys];
     const pin = await bo2.id.pin();
     expect(await bos.id.pin()).not.toBe(pin);
     for (const d of theirs) {
@@ -254,5 +255,7 @@ describe('the reviews of 27 December', () => {
     expect((await bo2.cp.settling()).writer).toBe('here');
     expect((await bos.cp.settling()).writer).toBe('here');
     expect((await bos.id.linesBeside()).map((l) => l.genesis)).toEqual([pin]);
+    expect([pin, await bos.id.pin()]).toContain(await dees.id.pin());
+    expect((await dees.id.settled()).tail).toHaveLength(0);
   });
 });

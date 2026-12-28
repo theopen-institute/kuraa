@@ -1,16 +1,14 @@
 // Who holds your identity's key among your devices (docs/decisions/0454, 0611): a device asking to be vouched for by
 // its holder, and keeping its answer; the identity moved to another device of yours (Move…), each half; taken from the
 // server that kept it; a log your devices say goes on from the one kept here, taken in, and whatever this device had
-// of the key let go of; a move this device never made, stopped. The holder keeps it alone (0702). person.ts keeps the
-// identity itself (personOwn: its writing, the recovery key's next file), the vouch kept here (vouchedFile,
-// vouchedHere) and the mark of a move this device never made (movedWithout); PersonKeys (personKeys.ts) binds these to a
-// person's file. Split out of person.ts (0613).
+// of the key let go of. The holder keeps it alone (0702). person.ts keeps the identity itself (personOwn: its writing,
+// the recovery key's next file) and the vouch kept here (vouchedFile, vouchedHere); PersonKeys (personKeys.ts) binds
+// these to a person's file. Split out of person.ts (0613).
 import { copyFile, rm } from 'node:fs/promises';
 import { readIfThere } from '../base/files.js';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { eventHash, move, moveBody, moveText, nextDigest, readEvent, resolve, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
-import { edSigner } from './keyKinds.js';
+import { moveBody, moveText, nextDigest, readEvent, resolve, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
 import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
 import { writePrivate, type SecretPair } from '../base/keys.js';
 import { personStore } from '../base/personStore.js';
@@ -25,11 +23,9 @@ import { lineOf, readLine } from './lines.js';
 import { signHex, type SigningKey } from '../signer.js';
 import { keepBackupXwing, nameBackupXwing } from './backupXwing.js';
 import {
-  declareAct, holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, movedWithout, movedWithoutFile, personFile, personOwn as own, readPerson, recoveryFile,
+  holdsIdentity, identityHome, sameLog, identityInHand, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile,
   signingFile, signingKey, vouchedFile, vouchedHere, vouchFor, type Person,
 } from './person.js';
-/** A move this device never made, kept beside the identity (person.ts, as personInfo says it): for self.ts, which reaches it here. */
-export { movedWithout, movedWithoutFile };
 
 // A device vouched for by your identity's holder (0454) ---------------------------
 //
@@ -203,28 +199,10 @@ export interface MoveOffer {
   events: KeyEvent[];
 }
 
-/**
- * The holder's half of a move to `to` (0454), keeping `keep` as your signing keys: written down here before it is given
- * out (0702, M6), so that, cut short and seen later in a workspace, it is known as this device's own.
- */
-export async function moveOffer(p: Person, to: string, keep: string[], file = personFile()): Promise<MoveOffer> {
+/** The holder's half of a move to `to` (0454), keeping `keep` as your signing keys. */
+export function moveOffer(p: Person, to: string, keep: string[]): MoveOffer {
   const unsigned = moveBody(p.events, p.publicKey.toString('hex'), to, keep);
-  const offer = { move: { ...unsigned, sig: signHex('identity', identityKeyOf(p), moveText(unsigned)) }, events: p.events };
-  await writePrivate(movesMadeFile(file), JSON.stringify([...(await movesMade(file)).slice(-49), { prior: unsigned.prior, key: to, at: unsigned.at }]));
-  return offer;
-}
-
-// Moves this device never made (0702, M6) ------------------------------------------------
-//
-// A move needs only the identity's key now. Where this device holds it (alone: 0702, never copied), a move from that key
-// that it did not make (moveOffer writes down each it makes) was made with a key taken from it: it is not followed, its
-// key is kept, and the person is told, who may stop it (stopMove): a move of this device's own at the same place, so the
-// two stand as a dispute and nothing either key signs counts, until the person recovers the identity with their
-// recovery key, which outweighs any move.
-
-/** The moves this device made from its identity's key, last 50: where each went on from, and the key it went to. */
-export function movesMadeFile(person = personFile()): string {
-  return join(dirname(person), 'moves-made.json');
+  return { move: { ...unsigned, sig: signHex('identity', identityKeyOf(p), moveText(unsigned)) }, events: p.events };
 }
 
 /**
@@ -248,65 +226,6 @@ export async function moveInPending(file = personFile()): Promise<MoveInPending 
 export async function keepMoveInPending(m: MoveInPending | null, file = personFile()): Promise<void> {
   if (m) await writePrivate(moveInPendingFile(file), JSON.stringify(m));
   else await rm(moveInPendingFile(file), { force: true });
-}
-
-/** A list kept in a file; none where there is none. One that cannot be read is thrown, never taken for none (0832). */
-async function listIn(f: string): Promise<unknown[]> {
-  const text = await readIfThere(f);
-  if (text === null) return [];
-  const v: unknown = JSON.parse(text);
-  if (!Array.isArray(v)) throw new Error(`${f} is not a list`);
-  return v;
-}
-
-async function movesMade(file: string): Promise<{ prior: string; key: string; at: number }[]> {
-  return (await listIn(movesMadeFile(file))).filter((m): m is { prior: string; key: string; at: number } => {
-    const o = m as Record<string, unknown> | null;
-    return !!o && typeof o.prior === 'string' && typeof o.key === 'string' && typeof o.at === 'number';
-  });
-}
-
-/**
- * The move in `events` that takes the identity from this device's key, where this device holds it and never made that
- * move; null where there is none, or it is this device's own.
- */
-export async function moveNotMadeHere(events: KeyEvent[], file = personFile()): Promise<Move | null> {
-  const p = await readPerson(file);
-  if (!p || !holdsIdentity(p)) return null;
-  const own = p.publicKey.toString('hex');
-  const id = p.id;
-  // A move that goes on from the log kept here, by this device's key; a dispute there too (another change beside it).
-  const prior = resolve(p.events)?.events.at(-1);
-  if (!prior) return null;
-  // Recovered since, by the recovery key (a rotation outweighs any move): followed, whatever moves were made.
-  if (resolve(events, id)?.events.slice(p.events.length).some((e) => e.t === 'rot')) return null;
-  const from = eventHash(prior);
-  const after = events.filter((e): e is Move => e.t === 'mov' && e.id === id && e.from === own && e.prior === from);
-  const made = await movesMade(file);
-  return after.find((m) => !made.some((x) => x.prior === m.prior && x.key === m.key)) ?? null;
-}
-
-/**
- * A move this device never made, stopped (0702, M6): a move of its own at the same place, to a key made here, so the two
- * are a dispute everywhere and the one who took the key acts as no one. The identity, frozen so, is the person's again
- * by their recovery key. Keeping `keep` as your signing keys.
- */
-export async function stopMove(keep: string[], file = personFile()): Promise<Person> {
-  if (!(await movedWithout(file))) throw new Error('No move of your identity was made without this device');
-  const p = await readPerson(file);
-  if (!p) throw new Error('Your identity is not on this device');
-  if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in');
-  // The key it moves to, made first: the act declared with it before the identity's key is read (0743, step 5).
-  const to = crypto.keyPair();
-  declareAct({ t: 'move', name: 'a new key on this device', key: to.publicKey.toString('hex') });
-  const from = await identityKey(p);
-  const event = await move(p.events, edSigner(from), edSigner(to), keep);
-  const q: Person = { name: p.name, id: p.id, events: [...p.events, event], publicKey: to.publicKey, secretKey: to.secretKey };
-  await own.write(file, q);
-  personStore().held.delete(p.publicKey.toString('hex'));
-  // The move made without this device stands beside this one now, a dispute.
-  await rm(movedWithoutFile(file), { force: true });
-  return q;
 }
 
 /**
@@ -433,20 +352,14 @@ export function newerLog(mine: readonly KeyEvent[], theirs: readonly KeyEvent[],
 
 /**
  * A log that goes on from the one kept here, as your devices say it (0454): a move to another device, or a recovery
- * made on one. Taken in; where the identity's key is another now, whatever this device had of it let go of, as the
- * old holder does. Null where it does not go on from this one (another identity's, a dispute, nothing new).
+ * made on one. Taken in, by the holder as by every other device, whether or not the move was made here (a holder
+ * restored from an older copy follows its own later move); where the identity's key is another now, whatever this
+ * device had of it let go of, as the old holder does. Null where it does not go on from this one (another identity's, a dispute, nothing new).
  */
 export async function adoptLog(events: KeyEvent[], file = personFile()): Promise<Person | null> {
   const p = await readPerson(file);
-  // Never a move this device did not make, from the key it holds alone (0702, M6): its key kept, the move noted.
-  const taken = p && (await moveNotMadeHere(events, file));
-  if (taken) {
-    if (!(await movedWithout(file))) await writePrivate(movedWithoutFile(file), JSON.stringify({ seen: Date.now(), to: taken.key }));
-    return null;
-  }
   const state = p && newerLog(p.events, events, p.id);
   if (!p || !state) return null;
-  await rm(movedWithoutFile(file), { force: true });
   return letGo(p, state.events, file);
 }
 

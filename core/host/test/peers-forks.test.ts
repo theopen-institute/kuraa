@@ -730,7 +730,7 @@ describe('equal members, and forks', () => {
     const again = await start(dirA);
     const status = await again.host.peers!.status();
     expect(status).toMatchObject({ removed: true, mayFoundAlone: true });
-    expect(again.host.peers!.node.heldBack(bKey)).toBe(true);
+    expect(again.host.peers!.node.listeningOut()).toBe(true);
 
     // Claimed: a workspace of its own, Ada its owner, syncing again; its files and history as they were.
     const commit = head(dirA);
@@ -739,7 +739,7 @@ describe('equal members, and forks', () => {
     expect(fresh).toMatchObject({ removed: false, mayFoundAlone: false });
     expect(fresh.people.people).toEqual([expect.objectContaining({ id: (await personFor(dirA)).id, role: 'owner', you: true })]);
     expect(swarmOf(again)).toBeTruthy();
-    expect(again.host.peers!.node.heldBack(bKey)).toBe(false);
+    expect(again.host.peers!.node.listeningOut()).toBe(false);
     expect(head(dirA)).toBe(commit);
     expect(file(dirA)).toBe(NOTES);
     expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'afresh.md', content: '# Afresh\n' }) })).status).toBe(201);
@@ -906,10 +906,9 @@ describe('equal members, and forks', () => {
     await until(async () => (await back.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'Ada’s device meets both');
   }, 120_000);
 
-  // 0670: a device that let another in by a link it did not make is held back there (it may be out since the link was
-  // made, with the records of before) until another device of the workspace shows it in still: in the honest case the
-  // hold ends as the link's maker comes back, and work flows again.
-  it('hold back a device that let this one in by a link it did not make, until the link’s maker shows it in (0670)', async () => {
+  // A device let in by one that did not make the link gives it its work at once, the link's maker away: with two
+  // devices online, the work reaches the other.
+  it('give a device that let this one in by a link it did not make its work at once, the link’s maker away', async () => {
     const dirA = repo();
     const a = await start(dirA);
     const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
@@ -934,27 +933,9 @@ describe('equal members, and forks', () => {
     hosts.splice(hosts.indexOf(a), 1);
     const dirC = await joinBy('c', 'joe');
     const c = await start(dirC);
-    // Held as the join said, across the joining node's close and the host's start.
-    expect(c.host.peers!.node.heldBack(bKey)).toBe(true);
-    expect(existsSync(join(dirC, '.git', 'kuraa', 'held-back.json'))).toBe(true);
     await until(async () => (await c.host.peers!.status()).devices.some((d) => d.key === bKey && d.online), 15_000, 'Bo’s device online on Joe’s');
-    // Held back: Joe's work does not reach Bo's device, by any way: not as a file, nor as its commit among Bo's objects
-    // (plain git, or a sealed pack log: 0778).
-    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'held.md', content: '# Held\n' }) });
-    await until(() => git(dirC, 'log', '-1', '--format=%H', '--', 'held.md') !== '', 15_000, 'Joe’s file committed');
-    const heldCommit = git(dirC, 'log', '-1', '--format=%H', '--', 'held.md');
-    await new Promise((r) => setTimeout(r, 4000 * SLOW));
-    expect(existsSync(join(dirB, 'held.md'))).toBe(false);
-    expect(() => git(dirB, 'cat-file', '-e', heldCommit)).toThrow();
-    expect(c.host.peers!.node.heldBack(bKey)).toBe(true);
-    // Ada's device back: it shows Bo's in, as Joe's now holds the records it holds; the hold ends, and work flows.
-    const back = await start(dirA);
-    await until(() => !c.host.peers!.node.heldBack(bKey), 30_000, 'Bo’s device no longer held back on Joe’s');
-    // Written down a moment after (confirmHeld).
-    await until(() => !existsSync(join(dirC, '.git', 'kuraa', 'held-back.json')), 10_000, 'the hold no longer written down');
-    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
-    await until(() => existsSync(join(dirB, 'after.md')), 30_000, 'Joe’s file on Bo’s device');
-    expect(back).toBeTruthy();
+    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'given.md', content: '# Given\n' }) });
+    await until(() => existsSync(join(dirB, 'given.md')), 30_000, 'Joe’s file on Bo’s device');
   }, 120_000);
 
   // 0136: what a device sent was kept unchecked, git's own checks of what it is handed being off unless asked for.

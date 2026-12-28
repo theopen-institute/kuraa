@@ -238,15 +238,14 @@ names the signing key it is said with and carries that key's signature
   beginning is a copy with a primary device of its own, and neither places the other
   ([1057](../decisions/1057-the-reviews-of-27-december.md)). A handover by a device's key alone, as made before, counts for nothing since
   0.37.
-- **What is not placed yet: nothing taken away from what was made beside it, but what whoever is taken out made
-  themselves** (1013, 1039). Each change comes after its parents; one whose maker's statement for its key is not here yet waits for it. Of
+- **What is not placed yet: nothing taken away from what was made beside it** (1013, 1058). Each change comes after its parents; one whose maker's statement for its key is not here yet waits for it. Of
   those free to go, the changes go first; then what takes away (someone taken out, a device dropped, a link
   closed); last the notes of keys signed out. So someone
   let in by a link by an admin who was being taken out at that moment, before the writer had placed it, stays in.
-  One thing is taken away ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2): a change by
-  someone a removal takes out (or makes a member only), or signed by a device dropped, that the removal's maker had
-  not seen, comes after the removal, and counts or not as it would made after it: a rule made by an admin being taken
-  out does not stand. What anyone else made beside it keeps its place, and so does what a key made beside its
+  So does a change by whoever was being taken out, or by a device being dropped: made not knowing, it keeps its
+  place, and a rule so made stands until an admin undoes it
+  ([1058](../decisions/1058-what-only-fraud-asked-for-taken-out.md); a rule that put theirs after the removal
+  took honest work with it, and whoever does it on purpose is answered by a fork). What anyone made beside a removal keeps its place, and so does what a key made beside its
   sign-out and the primary device held before it noted the key, undone by a new change if it should not. Once the
   primary device has noted a key, nothing that key makes after counts. A key is noted though a change waits for
   something that has not come (1057): only where a checkpoint the chain rests on names a record not held is nothing
@@ -409,14 +408,12 @@ on each device, as signed, in `logs-before/` in the workspace's state there: for
 deleted when the device leaves the workspace. A
 device that holds the log to its end works the state out itself first, and follows only where it is the state said
 (Health says where it is not); none follows a beginning less sealed than the policy it holds. Where two of the owner's devices each began again apart, every device ends under the
-same one of the two. The writer does this by itself once the log holds 5,000
-operations (and once for a log from before protocol 34, when it has met every device in the workspace since the
-update), and the owner by hand (Settings › Workspace, How it is kept: *Tidy the record of changes…*) after taking out whoever flooded it;
+same one of the two. The owner does this by hand (Settings › Workspace, How it is kept: *Tidy the record of changes…*), and the
+primary device by itself once only, for a log from before protocol 34, when it has met every device in the workspace
+since the update; no log is tidied by itself for its size (1058);
 nothing changes for anyone, but that invitation links not used yet stop working. There is no going back to an
 earlier state: what is to be undone is undone by a change. Because of it no one's share of the log is counted:
-there is no limit on how many operations a person makes. A device that holds 20,000 under one genesis takes only
-the owner's and the admins' after, and what a checkpoint places, so whoever floods it can be taken out and the log
-begun again.
+there is no limit on how many operations a person makes.
 
 The version of the protocol devices speak to each other, which each says in its hello, is another thing.
 

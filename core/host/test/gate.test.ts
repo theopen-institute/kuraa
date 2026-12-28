@@ -365,6 +365,37 @@ describe('the gate, step 4', () => {
     }
   });
 
+  it('says a refusal made after a wait was given up as resting on what is not here, and judges it again once that comes (1058)', async () => {
+    const r = repo();
+    // Bo's change to a file he and Ada alone may change, signed, while this device has not his join yet: the records
+    // say whose the key is, the policy not.
+    const early = await commit(r, 'notes.md', '# Notes\n\nBo’s, before his join came here.\n', bo.key);
+    const p = policy({ t: 'perm', path: 'notes.md', write: [ada.id, bo.id].sort() });
+    // The same without his join: the genesis and the rule alone.
+    const first = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], ada.key);
+    const rule0 = makeOp(WS, { t: 'perm', path: 'notes.md', write: [ada.id, bo.id].sort() }, [first.id], ada.key);
+    const notYet = { ...p, policy: evaluate([first, rule0], { workspace: WS, pin: first.id, personOf: p.personOf }), known: new Set([first.id, rule0.id]) };
+    expect(notYet.policy.role(bo.id)).toBeNull();
+    // Waited for no longer (no waitForPerson: as after the ten minutes): refused, and said as resting on what is not here.
+    expect((await gate(r.git, r.base, early, notYet)).refused).toEqual([{ commit: early, path: 'notes.md', by: null, unsure: true }]);
+    expect(await countsNow(r.git, early, 'notes.md', notYet)).toBe('unsure');
+    // His join comes: it counts.
+    expect(await countsNow(r.git, early, 'notes.md', p)).toBe('counts');
+
+    // And a change made under a rule this device has not: an admin let Bo change notes.md, which only Ada might.
+    const before = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
+    const after = policy({ t: 'perm', path: 'notes.md', write: [ada.id] }, { t: 'perm', path: 'notes.md', write: [ada.id, bo.id].sort() });
+    const rule = [...after.known].find((id) => !before.known.has(id))!;
+    writeFileSync(join(r.dir, 'notes.md'), '# Notes\n\nBo’s line.\n\nAnd another.\n');
+    const under = await commitSigned(r.git, ['notes.md'], `Change notes.md\n\nKuraa-Workspace: ${WS}\nKuraa-Policy: ${after.policy.heads.join(' ')}\n`, bo.key);
+    expect(after.policy.heads).toEqual([rule]);
+    // Given up on after the hour (known, though not held): judged by the rules here, refused, and said so.
+    const givenUp = { ...before, known: new Set([...before.known, rule]), held: before.known, workspace: WS };
+    expect((await gate(r.git, early, under, givenUp)).refused).toEqual([{ commit: under, path: 'notes.md', by: 'Bo', unsure: true }]);
+    expect(await countsNow(r.git, under, 'notes.md', { ...before, held: before.known, workspace: WS })).toBe('unsure');
+    expect(await countsNow(r.git, under, 'notes.md', { ...after, held: after.known, workspace: WS })).toBe('counts');
+  });
+
   it('puts back what someone removed made before their cutoff, refused after the hour, once the cutoff’s commit comes (1039)', async () => {
     // Bo's work before he was taken out: one change, then another on top, which the removal names as what still counts.
     const all = repo();

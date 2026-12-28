@@ -503,8 +503,6 @@ export class HostApi {
   /** A device's request answered (0473 W4): yes, what it is called and its signing key once added (or moved to); no, `declined`. */
   answerAsking(asking: string, yes: boolean) { return this.call(PERSON.answer, { body: { asking, yes } }); }
   /** Keep your identity on this device alone (0454), moved to a key made here. */
-  /** Stop a move of your identity this device never made (0702, M6), by a move of its own at the same place. */
-  stopMove() { return this.call(PERSON.stopMove); }
   /** The server keeping your identity (0611), where one does; else null. */
   serverAccount() { return this.call(ACCOUNT.info).then((r) => r.account); }
   accountServer(server: string) { return this.call(ACCOUNT.server, { body: { server } }); }

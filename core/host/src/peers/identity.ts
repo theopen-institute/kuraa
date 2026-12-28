@@ -49,7 +49,6 @@ import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { WorkspaceSecret } from './workspaceSecret.js';
 import { xwingKeys } from '../boxKey.js';
-import { TIDIED_AT } from './judging.js';
 import { JsonStore } from '../json-store.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
@@ -1517,21 +1516,6 @@ export class Identity {
     return (pin && (await this.records()).find((r) => r.kind === 'policy' && r.subject === pin)?.signer) || null;
   }
 
-  /** Whether the log has grown to where its writer tidies it (1020, TIDIED_AT; checkpointing.ts). */
-  async grown(at = TIDIED_AT): Promise<boolean> {
-    const ws = await this.workspace();
-    const pin = await this.pin();
-    const ops = (await this.records()).filter((r) => r.kind === 'policy' && r.workspace === ws?.id);
-    if (ops.length < at) return false;
-    // Not the pinned genesis nor that of each beginning before it, kept: what the log holds since it last began. Any
-    // other genesis held counts (the third full audit: a member's, made by the thousand, filled every device and
-    // the writer never tidied): the log begun again, they are let go of.
-    const after = new Map(ops.filter((r) => r.op?.t === 'genesis').map((r) => [r.subject, goesOnFrom(r)]));
-    const kept = new Set<string>();
-    for (let g = pin ?? undefined; g && !kept.has(g); g = after.get(g)) kept.add(g);
-    return ops.filter((r) => !kept.has(r.subject)).length >= at;
-  }
-
   /**
    * Go on under a genesis held that goes on from the pinned one (1020), signed by the chain's writer as this device
    * reads the chain, or by a key that is the owner's now: the chain a device reads may be one that another of the
@@ -1867,7 +1851,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string>; trusted: Set<string>; ownerKeys: Set<string>; ownerIdKeys: Set<string> }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string>; ownerKeys: Set<string>; ownerIdKeys: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -1894,8 +1878,6 @@ export class Identity {
     // Who could own the workspace at all (0974): only a device of theirs writes a checkpoint that is taken.
     const ws = await this.workspace();
     const owners = possibleOwners(records, ws?.id ?? '', (await this.pin()) ?? pinIn(records, ws?.id ?? ''), (key, person) => personOfKey(w, key) === person);
-    // The keys the owner and the admins sign with: what a device full of operations still takes (records.ts, HELD_MOST).
-    const trusted = new Set([...w.personOf].filter(([, p]) => policy.isAdmin(p.key)).map(([key]) => key));
     // The keys that are or were theirs: whose beginning of the log beside the pinned one is held (records.ts, genesisHeld).
     const ownerKeys = new Set([...[...w.personOf].filter(([, p]) => owners.has(p.key)).map(([key]) => key), ...[...w.cut].filter(([, c]) => !!c.person && owners.has(c.person)).map(([key]) => key)]);
     // The keys their identities have or had: what a handover's word is signed with (records.ts, handedHolds).
@@ -1913,7 +1895,7 @@ export class Identity {
       g = op.state.after;
     }
     const ownerIdKeys = new Set([...gave].flatMap((o) => [...(ids.get(o)?.events ?? []), ...(ids.get(o)?.contested ?? [])].map((e) => e.key)));
-    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted, ownerKeys, ownerIdKeys, ...this.sealable(records, w) };
+    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, ownerKeys, ownerIdKeys, ...this.sealable(records, w) };
   }
 
   /** What may be sealed here, and by whom not (records.ts, Standing.sealedFor and servers). */
@@ -2364,15 +2346,6 @@ export class Identity {
 
   setJoinedLink(link: string): Promise<void> {
     return this.settings.setJoinedLink(link);
-  }
-
-  /** The devices that let this one in, held back until another shows them in (0670: config.ts, heldBack). */
-  heldBack(): Promise<string[]> {
-    return this.settings.heldBack();
-  }
-
-  setHeldBack(keys: string[]): Promise<void> {
-    return this.settings.setHeldBack(keys);
   }
 }
 

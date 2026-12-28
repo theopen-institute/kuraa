@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Recovering your identity with its recovery key (decision 0753, step 2): one panel wherever it is asked for, as one
 // operation does it on the host (recovery.ts). The key pasted (or filled in where it is still on this device); Next shows
-// whose it is and the keys to keep, ticked as the host suggests (0708: those vouched for by a key this device never knew
-// as yours are not), and the keys the replaced identity key revoked, to take back (0454); then Recover. Nothing changes
-// before Recover: a wrong key, or another's, is refused at Next.
+// whose it is and the keys to keep, ticked as the host suggests (0708: every key that counts as yours now), and the keys
+// the replaced identity key revoked, to take back (0454); then Recover. Nothing changes before Recover: a wrong key, or
+// another's, is refused at Next.
 import { ref, shallowRef, watch } from 'vue';
 import { S } from './strings.js';
 
@@ -55,7 +55,7 @@ async function check() {
     if (typeof r === 'string') return void (error.value = r);
     if (props.identity && r.id !== props.identity) return void (error.value = S.account.recoverNotYours);
     choice.value = r;
-    // Ticked at first only those the host suggests (0708): whoever had the key may have vouched for their own.
+    // Ticked at first those the host suggests (0708): every key that counts as yours now.
     keep.value = [...(r.suggested ?? r.keys)];
     undo.value = [];
   } finally {

@@ -644,12 +644,12 @@ function roomState(d: Device, short: (k: string | null) => string | null) {
     remote: room && Object.fromEntries([...rooms.remote].map(([k, m]) => [short(k), short(m.get(room.key)?.session ?? null)])),
   };
 }
-/** Each device's session, whom it names, whether it leads, whom it is linked to and holds back (0670), and its rooms' state. For a failure. */
+/** Each device's session, whom it names, whether it leads, whom it is linked to, and its rooms' state. For a failure. */
 function sessionState(devices: Device[], holder: Device, x: Device): string {
   const short = (k: string | null) => k?.slice(0, 6) ?? null;
   return 'devices: ' + JSON.stringify(devices.map((d) => ({
     me: short(d.key), role: d === holder ? 'holder' : d === x ? 'x' : 'y', session: session(d), named: short(named(d)), leading: leading(d),
-    links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { membership: { held: Set<string> } }).membership.held].map(short),
+    links: [...d.node.links.keys()].map(short),
     ...roomState(d, short),
   })));
 }
@@ -738,10 +738,8 @@ describe('the lead of a session, where not every device sees every other (0246)'
 
   it('a holder not linked to a device is missed by it: the one apart goes on in a fork after rejoinMs; mended, each edit once', async () => {
     const { net, devices, ps, holder, x, px, y, py } = await three();
-    // Each device's session, whom it names, whether it leads, whom it is linked to and holds back (0670), the views it
-    // holds and the session each link says it is in, said if X is not in the holder's session through Y. (0.28.0's and
-    // 0.28.1's candidates: Y had held X back as it joined, and never told it its session once X was shown in, so X,
-    // cut from the holder, saw no one: peers.ts, heldIn.)
+    // Each device's session, whom it names, whether it leads, whom it is linked to, the views it holds and the session
+    // each link says it is in, said if X is not in the holder's session through Y.
     const held = () => sessionState(devices, holder, x);
     // X reaches the holder only through Y.
     net.cut(x, holder);

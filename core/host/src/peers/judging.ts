@@ -396,8 +396,6 @@ export function stateOf(s: State, after: string): GenesisState {
   };
 }
 
-/** How many operations the log holds when the writer begins it again by itself (1020, tidied). */
-export const TIDIED_AT = 5_000;
 
 /** What judging operations needs, as far as the order has come. */
 interface Env {

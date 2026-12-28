@@ -232,7 +232,7 @@ function follow(icp: Inception, which: string, after: (prior: string) => (Rotati
     // the key moved from can give; and a recovery made after the person's own move then takes the identity back,
     // even where the device recovering never saw the other move.
     const recovered = !rotations.size && candidates.length > 1 ? candidates.filter((m) => rotatedBelow(m as Move, twins.get(body(m))!.hashes, which, after)) : [];
-    // Two of a kind otherwise: a dispute, until a recovery (0702: no witnesses; the holder stops a move it never made).
+    // Two of a kind otherwise: a dispute, until a recovery (0702: no witnesses).
     const r = candidates.length > 1 ? (recovered.length === 1 ? recovered[0] : undefined) : candidates[0];
     if (next.size > 1 && !r) return { id: which, events: chain, current: last.key, disputed: true, contested: candidates };
     if (!r) return { id: which, events: chain, current: last.key, disputed: false };

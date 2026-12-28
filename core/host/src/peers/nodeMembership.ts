@@ -1,8 +1,8 @@
 // Who is in the workspace, as this device knows it, and what each may do (0028, 0072, 0433, 0504, 0670): whom this
 // device is for and the key it signs with (self.ts), who may do what as the records said when the members last changed
 // (access.ts), letting a device in by a link (admission.ts), the policy's checkpoints (checkpointing.ts); and the node's own
-// reading of them: the devices out, those out only by their person's revocation, the devices that let this one in held
-// back until another shows them in still, and a copy's wait for the records of the device it came from before it may
+// reading of them: the devices out, those out only by their person's revocation, this device listening on where it reads
+// itself as out, and a copy's wait for the records of the device it came from before it may
 // make a base. The membership and policy part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it
 // reaches through MembershipContext.
 import { join } from 'node:path';
@@ -66,7 +66,7 @@ export interface MembershipContext {
   told(): Promise<void>;
   /** A server says how it stands (transfer.ts, sayHealth). */
   sayHealth(): Promise<void>;
-  /** A device let in, told where this one's branches are now: what it fetched while held back was refused (node.ts, refsMissed). */
+  /** A device let in, told where this one's branches are now: what it fetched while this one listened as out was refused (node.ts, refsMissed). */
   refsMissed(link: PeerLink): void;
   /** A device's space keys and pack logs said (node.ts, sayKeys). */
   sayKeys(link: PeerLink): void;
@@ -85,11 +85,6 @@ export class NodeMembership {
   readonly access: Access;
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   removedKeys = new Set<string>();
-  /**
-   * Devices that let this one in by a link, not its maker nor a server, and not yet shown by another device to be in
-   * still (0670: Identity.heldBack): nothing of this device's own is served or sent them meanwhile (heldBack).
-   */
-  held = new Set<string>();
   /**
    * Of those, devices out only because their own person revoked their key (0433: Identity.mayComeBack): not turned
    * away before their hello, which may show a new key their person vouched for, but out until it does.
@@ -175,11 +170,6 @@ export class NodeMembership {
     return this.self.signingKeyNow();
   }
 
-  /** The devices that let this one in held back, as this device last wrote them down (0670), read as the node starts. */
-  async readHeld(): Promise<void> {
-    this.held = new Set(await this.ctx.identity.heldBack());
-  }
-
   /**
    * Whether a device is out of the workspace (0072: removed, its key dropped or revoked, or its person taken out), as
    * the records said when the members last changed (node.ts, isOut).
@@ -188,18 +178,13 @@ export class NodeMembership {
     return this.removedKeys.has(device);
   }
 
-  /**
-   * Whether a device that let this one in is held back (0670: node.ts, heldBack); and every device, while this one
-   * reads itself as out and listens (listenOut).
-   */
-  heldBack(device: string): boolean {
-    return this.listening !== null || this.held.has(device);
-  }
-
   /** This device reads itself as out and goes on listening (listenOut): the timer that closes it. */
   private listening: NodeJS.Timeout | null = null;
 
-  /** Whether this device reads itself as out and is listening still (listenOut). */
+  /**
+   * Whether this device reads itself as out and is listening still (listenOut): nothing of its own is served, sent or
+   * said to any device meanwhile.
+   */
   get listensOut(): boolean {
     return this.listening !== null;
   }
@@ -207,8 +192,8 @@ export class NodeMembership {
   /**
    * This device reads itself as out of the workspace (1039, 3). It does not close at once: the removal may be one the
    * others refuse, and a device closed never hears so (it closed again at every start, and stayed out for good). It
-   * goes on listening for LISTEN_OUT_MS, every device held back meanwhile (heldBack: nothing of its work served,
-   * sent or fetched), so the records that put it right can come from the devices that read it as in. Out in truth,
+   * goes on listening for LISTEN_OUT_MS, every device given nothing meanwhile (listensOut: nothing of its work
+   * served, sent or fetched), so the records that put it right can come from the devices that read it as in. Out in truth,
    * the others turn it away, and it closes then as it did (`close`). In again: backIn.
    */
   listenOut(close: () => Promise<void>): void {
@@ -227,8 +212,8 @@ export class NodeMembership {
 
   /**
    * This device reads itself as in (again): where it was listening as out (listenOut), it syncs again, and the
-   * devices connected are told what they were not while it held them back, as one held back and shown in is
-   * (confirmHeld). Asked as the members are read again (refresh).
+   * devices connected are told what they were not meanwhile: where its branches are, its space keys and pack logs,
+   * the rooms open here. Asked as the members are read again (refresh).
    */
   private backIn(): void {
     if (!this.listening) return;
@@ -236,53 +221,16 @@ export class NodeMembership {
     this.listening = null;
     this.ctx.log('peers: this device is in the workspace, as the others read it: the removal it held counts for nothing; syncing again');
     for (const l of this.ctx.links().values()) {
-      if (!l.accepted || l.closed || this.held.has(l.key) || this.removedKeys.has(l.key)) continue;
+      if (!l.accepted || l.closed || this.removedKeys.has(l.key)) continue;
       this.ctx.refsMissed(l);
       this.ctx.sayKeys(l);
-      this.ctx.events().heldIn?.(l);
+      this.ctx.events().backIn?.(l);
     }
   }
 
   /** Whether a device is out only because its own person revoked its key (0433): it may show a new key. */
   mayComeBack(device: string): boolean {
     return this.comingBack.has(device);
-  }
-
-  /** Hold back a device that let this one in (welcomes.ts), until another shows it in still. */
-  async holdBack(device: string): Promise<void> {
-    if (this.held.has(device)) return;
-    this.held.add(device);
-    await this.ctx.identity.setHeldBack([...this.held]);
-    this.ctx.log(`peers: ${device.slice(0, 8)}… let this device in; nothing of this device's is given it until another device of the workspace shows it is in still`);
-  }
-
-  /**
-   * Another device of the workspace (`by`) said which records it holds (its hello's digest), and this one now holds
-   * the same (its records taken, or the same already): the devices held back are in, as both now say, or out, and let
-   * go of already (gossip.ts, changed).
-   */
-  async confirmHeld(by: PeerLink): Promise<void> {
-    if (!this.held.size || !by.accepted || by.closed || this.held.has(by.key) || this.removedKeys.has(by.key)) return;
-    const said = by.hello?.workspace === this.ctx.ws().id ? by.hello.digest : undefined;
-    if (typeof said !== 'string' || said !== digestOf(await this.ctx.identity.records())) return;
-    const out = new Set(await this.ctx.identity.removed());
-    for (const k of [...this.held]) {
-      this.held.delete(k);
-      if (out.has(k)) {
-        this.ctx.log(`peers: ${k.slice(0, 8)}…, which let this device in, is out of the workspace, as ${by.remote ?? by.key.slice(0, 8)} shows: nothing of this device's was given it`);
-        continue;
-      }
-      this.ctx.log(`peers: ${k.slice(0, 8)}…, which let this device in, is in the workspace still, as ${by.remote ?? by.key.slice(0, 8)} shows`);
-      // Told where this device's branches are now: what it fetched meanwhile was refused (transfer.ts).
-      const l = this.ctx.links().get(k);
-      if (l?.accepted && !l.closed) {
-        this.ctx.refsMissed(l);
-        // And, in a sealed workspace, the space keys and pack logs held from it meanwhile (sayKeys).
-        this.ctx.sayKeys(l);
-        this.ctx.events().heldIn?.(l);
-      }
-    }
-    await this.ctx.identity.setHeldBack([...this.held]);
   }
 
   /**

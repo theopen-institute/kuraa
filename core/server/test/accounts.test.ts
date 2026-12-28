@@ -682,7 +682,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const { code } = await x.a.approveMoveIn(ask.id, proof, ...withPrf(key));
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
     expect(start.email).toBe('ada@example.org');
-    const offer = await moveOffer(mine, start.key, [own.publicKey], holder);
+    const offer = moveOffer(mine, start.key, [own.publicKey]);
     const { event } = await x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } });
     const after = await movedAway(event, start.key, holder);
     expect(after.secretKey).toBeNull();
@@ -771,7 +771,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const key = passkey();
     const { code } = await x.a.approveMoveIn(ask.id, (await prove(x, 'ada@example.org')).proof, ...withPrf(key));
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
-    const body = { id: start.id, offer: await moveOffer(mine, start.key, [own.publicKey], holder), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } };
+    const body = { id: start.id, offer: moveOffer(mine, start.key, [own.publicKey]), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } };
     // The disk full, say, as the account is written: the device is not answered, and keeps its key.
     const save = vi.spyOn(x.a as unknown as { save(): Promise<void> }, 'save').mockRejectedValueOnce(new Error('ENOSPC: no space left on device'));
     await expect(x.a.moveInFinish(body)).rejects.toThrow('ENOSPC');
@@ -793,7 +793,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const key = passkey();
     const { code } = await x.a.approveMoveIn(ask.id, (await prove(x, 'ada@example.org')).proof, ...withPrf(key));
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
-    const { event } = await x.a.moveInFinish({ id: start.id, offer: await moveOffer(mine, start.key, [own.publicKey], holder), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } });
+    const { event } = await x.a.moveInFinish({ id: start.id, offer: moveOffer(mine, start.key, [own.publicKey]), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } });
     await movedAway(event, start.key, holder);
     const account = (await x.a.byCredential(key.id))!.account;
     const back = keysToTakeBack();

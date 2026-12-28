@@ -207,11 +207,6 @@ export interface PersonShell {
   /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer by `answer` (0473 W4), or an error message. */
   move(words: string): Promise<DeviceAsking | string>;
   /**
-   * Stop a move of your identity this device never made (0702, M6): a move of its own at the same place, so neither
-   * counts until you recover your identity with your recovery key. An error message, or null.
-   */
-  stopMove(): Promise<string | null>;
-  /**
    * Remove one of your devices by revoking its signing key (0433); `elsewhere`: it may be in someone else's hands, so
    * the links it holds are closed and your settings' key is made anew (1056: no workspace's secret is). An error message, or null.
    */

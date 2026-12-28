@@ -12,7 +12,7 @@ import {
 } from './person.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import {
-  adoptLog, keepMoveInPending, keepVouched, movedAway, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type AskedKey, type MoveInPending,
+  adoptLog, keepMoveInPending, keepVouched, movedAway, moveHere, moveInPending, moveOffer, newerLog, requestKey, takeFromServer, takeMove, type AskedKey, type MoveInPending,
   type ServerMoveOffer,
 } from './holder.js';
 
@@ -55,13 +55,12 @@ export class PersonKeys {
   readonly moveHere = () => moveHere(this.file);
   readonly takeMove = (given: unknown, key: SecretPair, at = this.file) => takeMove(given, key, at);
   readonly movedAway = (given: unknown, to: string) => movedAway(given, to, this.file);
+  readonly moveOffer = moveOffer;
   readonly adoptLog = (events: KeyEvent[]) => adoptLog(events, this.file);
-  readonly moveOffer = (p: Person, to: string, keep: string[]) => moveOffer(p, to, keep, this.file);
   readonly moveInPending = () => moveInPending(this.file);
   readonly keepMoveInPending = (m: MoveInPending | null) => keepMoveInPending(m, this.file);
   /** Whether the identity's log, as the workspaces have it (`heard`), went on from this device's: to follow first (principle 4). */
   readonly behindLog = (p: Person, heard: readonly KeyEvent[]) => newerLog(p.events, heard, p.id) !== null;
-  readonly stopMove = (keep: string[]) => stopMove(keep, this.file);
   readonly takeFromServer = (offer: ServerMoveOffer, made: { to: SecretPair; next: SecretPair }) => takeFromServer(offer, made, this.file);
   readonly keepOwnVouch = (v: Vouched) => keepOwnVouch(v, this.file);
   readonly sayName = () => sayName(this.file);

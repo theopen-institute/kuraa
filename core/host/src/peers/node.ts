@@ -91,7 +91,7 @@ export class PeerNode {
   readonly links = new Map<string, PeerLink>();
   /** How this device reaches the others, and they it: the DHT, TCP and the local network, relays, tunnels, dialling, hints (nodeTransport.ts). */
   private readonly transport: NodeTransport;
-  /** Who is in and what each may do: whom this device is for, access, admission, the policy's checkpoints, the devices out or held back (nodeMembership.ts). */
+  /** Who is in and what each may do: whom this device is for, access, admission, the policy's checkpoints, the devices out (nodeMembership.ts). */
   private readonly membership: NodeMembership;
   /** What this device says to another: its hello, the link it shows, what shows it is in (hellos.ts). */
   private readonly hellos: Hellos;
@@ -372,7 +372,6 @@ export class PeerNode {
       members: () => this.events.members?.(),
       sameRecords: async (link) => {
         await this.membership.compared(link);
-        await this.membership.confirmHeld(link);
       },
     });
   }
@@ -391,7 +390,7 @@ export class PeerNode {
       events: () => this.events,
       isOut: (device) => this.isOut(device),
       removed: () => this.membership.removedKeys,
-      heldBack: (device) => this.heldBack(device),
+      listeningOut: () => this.listeningOut(),
       can: (device, cap) => this.can(device, cap),
       readsNoSpace: () => this.membership.readsNoSpace(),
       signingKeyNow: () => this.signingKeyNow(),
@@ -464,7 +463,6 @@ export class PeerNode {
       close: () => this.close(),
       out: (why) => this.events.out?.(why),
       welcomed: (link, m, fromServer) => this.events.welcome?.(link, m, fromServer),
-      holdBack: (device) => this.membership.holdBack(device),
       log: (m) => this.o.log(m),
     });
   }
@@ -603,7 +601,6 @@ export class PeerNode {
     this.key = await this.identity.deviceKey();
     this.keyBefore = await this.identity.deviceKeyBefore();
     if (this.keyBefore?.publicKey.equals(this.key.publicKey)) this.keyBefore = null;
-    await this.membership.readHeld();
     // Named for every workspace at once (0332): this one takes it, if it had another (renamed while it was closed).
     if (this.o.deviceName && this.o.deviceName !== (await this.identity.deviceName())) await this.identity.setDeviceName(this.o.deviceName);
     this.name = await this.identity.deviceName();
@@ -1010,12 +1007,11 @@ export class PeerNode {
   }
 
   /**
-   * Whether a device that let this one in is held back (0670): it may have been taken out since the link was made, and
-   * welcomed this one from what it had then. Until another device of the workspace shows it in still (confirmHeld),
-   * nothing of this device's own is served it (fetches), sent it (rooms' edits) or said to it (where its branches are).
+   * Whether this device reads itself as out and listens still (nodeMembership.ts, listenOut): meanwhile nothing of its
+   * own is served to any device (fetches), sent it (rooms' edits) or said to it (where its branches are).
    */
-  heldBack(device: string): boolean {
-    return this.membership.heldBack(device);
+  listeningOut(): boolean {
+    return this.membership.listensOut;
   }
 
   /**
@@ -1183,7 +1179,6 @@ export class PeerNode {
     await this.gossiping.takeRecords(link, records);
     await this.membership.recordsTaken(link);
     this.orderChanged();
-    await this.membership.confirmHeld(link);
   }
 
   /** The policy's order read again, its next checkpoint written where this device may (0903): after records taken or made here. */

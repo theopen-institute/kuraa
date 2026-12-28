@@ -1,8 +1,8 @@
-// Which of a person's signing keys a recovery keeps as theirs (0702, H3; 0708). Whoever had the identity's key may have
-// vouched for keys of their own, so a recovery keeps only the keys it is told to, never every key the workspaces know:
-// by default those that count now and were vouched for by one of the identity's keys this device knew as the person's,
-// or that the log had when the recovery key was made (0761). The same choice for the preview the page shows, the recovery itself, and signing in
-// again with a recovery key, where no page asks.
+// Which of a person's signing keys a recovery keeps as theirs (0702, H3; 0708). A recovery keeps only the keys it is
+// told to: by default every key that counts for the identity now (vouched for, not revoked), wherever the recovery is
+// made, so no device of the person's is let go of unasked; the person unticks one that is lost or not theirs. The same
+// choice for the preview the page shows, the recovery itself, and signing in again with a recovery key, where no page
+// asks.
 import type { KeyEvent, Person } from './peers/index.js';
 import type { PersonScope } from './person-scope.js';
 
@@ -12,7 +12,7 @@ export interface RecoveryChoice {
   name: string;
   /** Every key offered: those that count now, and those any of the identity's keys along its log vouched for; none revoked. */
   keys: string[];
-  /** Those kept where nothing else is asked: counting now, vouched for by an identity key known here to be the person's. */
+  /** Those kept where nothing else is asked: every key offered that counts for the identity now. */
   suggested: string[];
   /** For each key offered that was vouched for, the identity key that did and when (the first such vouch). */
   vouched: { key: string; by: string; at: number }[];
@@ -22,14 +22,13 @@ export interface RecoveryChoice {
 
 /**
  * The keys to offer and suggest (pure): `counting`, the keys the workspaces count as the person's now; `vouches`, the
- * vouches by the identity's keys along its log; `trusted`, the identity keys known to be the person's; `revoked`, keys
- * revoked, which are offered only to take back.
+ * vouches by the identity's keys along its log; `revoked`, keys revoked, which are offered only to take back.
  */
-export function chooseKeys(o: { counting: readonly string[]; vouches: readonly { key: string; by: string }[]; trusted: ReadonlySet<string>; revoked: readonly string[] }): { keys: string[]; suggested: string[] } {
+export function chooseKeys(o: { counting: readonly string[]; vouches: readonly { key: string; by: string }[]; revoked: readonly string[] }): { keys: string[]; suggested: string[] } {
   const revoked = new Set(o.revoked);
   const counting = new Set(o.counting);
   const keys = [...new Set([...o.counting, ...o.vouches.map((v) => v.key)])].filter((k) => !revoked.has(k));
-  const suggested = keys.filter((k) => counting.has(k) && o.vouches.some((v) => v.key === k && o.trusted.has(v.by)));
+  const suggested = keys.filter((k) => counting.has(k));
   return { keys, suggested };
 }
 
@@ -44,7 +43,7 @@ export function keysToKeep(c: Pick<RecoveryChoice, 'keys' | 'suggested'>, keep?:
 export interface RecoveryChoiceFrom {
   scope: Pick<PersonScope, 'identityLog' | 'knownKeys' | 'keysSeen' | 'vouchesOf'>;
   readRecoveryLine(line: string): { id: string; name: string };
-  recoveryJudged(line: string, heard: readonly KeyEvent[]): Promise<{ state: { events: KeyEvent[] }; made: string[] }>;
+  recoveryJudged(line: string, heard: readonly KeyEvent[]): Promise<{ state: { events: KeyEvent[] } }>;
   readPerson(): Promise<Person | null>;
 }
 
@@ -63,10 +62,7 @@ export async function recoveryChoice(from: RecoveryChoiceFrom, line: string): Pr
   const revoked = ((await from.scope.keysSeen(who.id)).revoked ?? []).filter((r) => !current || r.by === current).map((r) => ({ key: r.key, names: r.names }));
   const counting = await from.scope.knownKeys(who.id);
   const vouches = (await from.scope.vouchesOf(who.id)).filter((v) => chain.has(v.by)).sort((a, b) => a.at - b.at);
-  // The person's for sure: the identity's keys as this device followed them, and those up to the event that committed to
-  // the recovery key (0761: the log names that point, fixed when the key was made).
-  const trusted = new Set([...judged.made, ...(here?.events.map((e) => e.key) ?? [])]);
-  const { keys, suggested } = chooseKeys({ counting, vouches, trusted, revoked: revoked.map((r) => r.key) });
+  const { keys, suggested } = chooseKeys({ counting, vouches, revoked: revoked.map((r) => r.key) });
   const vouched = keys.flatMap((k) => {
     const v = vouches.find((x) => x.key === k);
     return v ? [{ key: k, by: v.by, at: v.at }] : [];

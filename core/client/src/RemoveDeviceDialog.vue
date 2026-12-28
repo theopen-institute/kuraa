@@ -90,9 +90,6 @@ const keep = (key: string, kept: boolean) => {
 };
 /** The keys the recovery keeps: your other devices ticked, and those alone (0708); the lost one never. */
 const kept = () => others.value.map((d) => d.key).filter((k) => !dropped.value.includes(k));
-/** Whether the host's suggestion was looked at (0708): devices it does not suggest unticked, once, and said. */
-const suggestedSeen = ref(false);
-const unticked = ref<string[]>([]);
 /** Blocked already (the recovery that followed failed): only the recovery is tried again. */
 const blocked = ref(false);
 /** Recovered: the last step, the new recovery key to save. */
@@ -119,17 +116,6 @@ async function confirm() {
       const who = await props.person!.previewRecovery(line);
       if (typeof who === 'string') return void (error.value = who);
       if (who.id !== me.value!.identity!.id) return void (error.value = S.account.recoverNotYours);
-      // Devices your identity vouched for by a key this device never knew as yours (0708): whoever has the lost device
-      // may have added them. Unticked once, and said, for the person to tick those that are theirs and confirm again.
-      if (!suggestedSeen.value && who.suggested) {
-        suggestedSeen.value = true;
-        const doubted = others.value.filter((d) => !dropped.value.includes(d.key) && !who.suggested!.includes(d.key));
-        if (doubted.length) {
-          dropped.value = [...dropped.value, ...doubted.map((d) => d.key)];
-          unticked.value = doubted.map((d) => d.name);
-          return;
-        }
-      }
     }
     // The identity's key not here (0454: another device keeps it, the one lost): recovered first, which needs no key
     // but the recovery key and leaves it kept here, then the device removed with it (0473, W2).
@@ -221,7 +207,6 @@ function cancel() {
             <input type="checkbox" :checked="!dropped.includes(d.key)" :disabled="busy || blocked" @change="keep(d.key, ($event.target as HTMLInputElement).checked)">
             <span>{{ d.name }}<span v-if="d.serverDevice" class="menu-facts"> · {{ S.account.serverDevice }}</span></span>
           </label>
-          <p v-if="unticked.length" class="menu-facts" role="status" data-testid="remove-device-unticked">{{ S.account.notSuggested(unticked) }}</p>
         </template>
       </div>
       <!-- It held only its own key (0473, W2): removed, it is out. -->

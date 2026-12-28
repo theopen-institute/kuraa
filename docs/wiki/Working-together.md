@@ -381,15 +381,14 @@ letting you in again; that person's device must be on, with Kuraa open. Only you
 ([0828](../decisions/0828-one-recovery-pushed-or-pulled.md)), and what was found says so where none came with it: your
 preferences start afresh, and credentials are entered again ([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)).
 It lists every key your identity vouched for, with when, ticking
-at first only those your device knew to be yours: untick any you do not recognise. Before it does, it lists
+at first every device that counts as yours now, wherever you recover: untick any that is lost or that you do not recognise. Before it does, it lists
 the devices the old key removed, none ticked: tick any you did not remove yourself (whoever had the key may have) and
 it is yours again. A recovery tells each of your servers at once, so they refuse the old key, and ends with the
 credentials your devices share (reMarkable, Zotero, a backup's token, a voice service), each with what to change where
-it was made, as the lost device had them too. Where the device keeping your identity sees it moved by a move it
-never made (someone with its key moving it to a key of theirs), it does not follow: it keeps the key, and You says so,
-with **Stop the move**, which makes a move of its own at the same place, so neither counts and whoever made the other
-cannot act as you, until you recover your identity with your recovery key, which outweighs any move
-([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. A device removed as lost or stolen is said so in its revocation, so every
+it was made, as the lost device had them too. The device keeping your identity follows a move of it that your workspaces show, as every other
+device does, whether or not it made the move itself (one restored from an older backup follows its own later move); if
+the move was not yours, recover your identity with your recovery key, which outweighs any move
+([0702](../decisions/0702-one-holder-and-devices.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in says its removal there, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
 and you go on as a new identity: you claim the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Settings › You's **Recovery options…** leads there when you have neither a device keeping your identity nor its recovery key (*I lost my identity key and my recovery key*, saying first, where your identity works on this device, to make a new one only if someone else may have it): on a device that still has the lost identity, **Sign out and make a new one** signs out of it, keeping it there, and the new identity made then takes your settings, themes and credentials from it; You lists its workspaces, with **Claim ownership…** for each it owned (reclaiming it) and, for the others, which admins to ask to invite you back ([0753](../decisions/0753-recovery-made-simple.md)). Servers are paired again, and devices added again ([0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)); if your identity was moved twice from one place (its key in two hands), the move

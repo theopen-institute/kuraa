@@ -128,22 +128,19 @@ describe('the log begun again in place (1020)', () => {
     expect((await kinds(w.laptop)).policy).toBe(2);
   });
 
-  it('tidied by the writer by itself once the log has grown, with nothing left to place', async () => {
+  it('tidied by the owner on the primary device: what was not placed yet is placed first, and nothing begins again by itself after', async () => {
     const w = await workspace();
     const was = (await w.laptop.id.pin())!;
     const before = await roles(w.laptop, w.people);
-    // The laptop's writing, tidying a log of six operations or more.
-    const cp = new Checkpointing({ identity: w.laptop.id, self: () => w.laptop.self, signing: async () => w.laptop.key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined, tidiedAt: 6 });
-    // Something not placed yet: placed first, the log left as it is; tidied at the next look.
+    const cp = new Checkpointing({ identity: w.laptop.id, self: () => w.laptop.self, signing: async () => w.laptop.key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined });
+    // Something not placed yet: placed as the log is tidied.
     await removeP(w.bos, w.cy);
     await meet(w.bos, w.laptop);
-    expect(await cp.writeNow()).not.toBeNull();
-    expect(await w.laptop.id.pin()).toBe(was);
-    await cp.writeNow();
-    const genesis = (await w.laptop.id.pin())!;
+    const genesis = await cp.beginAgain();
     expect(genesis).not.toBe(was);
+    expect(await w.laptop.id.pin()).toBe(genesis);
     expect((await kinds(w.laptop)).policy).toBe(2);
-    // Not again at once: the log is short.
+    // Not again by itself.
     await cp.writeNow();
     expect(await w.laptop.id.pin()).toBe(genesis);
     await all(w.devices);

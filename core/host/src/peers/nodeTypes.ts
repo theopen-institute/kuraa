@@ -153,8 +153,8 @@ export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */
   accepted?(link: PeerLink): void;
-  /** A device held back (0670) shown in still: what was not sent it meanwhile (the rooms open here) is sent now. */
-  heldIn?(link: PeerLink): void;
+  /** This device in again after listening as out (nodeMembership.ts, backIn): what was not sent a device meanwhile (the rooms open here) is sent now. */
+  backIn?(link: PeerLink): void;
   closed?(link: PeerLink): void;
   /** A device says its branches changed. */
   refs?(link: PeerLink): void;

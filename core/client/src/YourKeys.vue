@@ -420,17 +420,6 @@ async function movedHere() {
   sub.value = null;
   await done(null, S.account.keptHereNow);
 }
-/** A move this device never made (0702, M6), stopped by a move of its own at the same place. */
-const stoppingMove = ref(false);
-async function stopMove() {
-  if (!person.value || stoppingMove.value) return;
-  stoppingMove.value = true;
-  try {
-    await done(await person.value.stopMove(), S.account.moveStopped);
-  } finally {
-    stoppingMove.value = false;
-  }
-}
 
 /** Your own key named by your identity (1041), asking that it is you. */
 async function confirmKey() {
@@ -918,7 +907,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="confirm-key" @click="confirmKey">{{ S.account.sayName }}</button></div>
             </div>
             <!-- Its backup key's X-Wing half not yet named (0806, step 4): the recovery key used once, pasted or the one here. -->
-            <div v-if="me.identity.backupXwing === 'asked' && !me.identity.movedWithout" class="account-warning" data-testid="backup-xwing">
+            <div v-if="me.identity.backupXwing === 'asked'" class="account-warning" data-testid="backup-xwing">
               <p class="menu-facts">{{ S.account.backupXwing }}</p>
               <div v-if="me.identity.recovery === 'here'" class="menu-actions">
                 <button type="button" :disabled="namingBackup" data-testid="backup-xwing-here" @click="nameBackupXwing">{{ S.account.backupXwingHere }}</button>
@@ -931,11 +920,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <div v-else class="menu-actions">
                 <button type="button" data-testid="backup-xwing-open" @click="backupXwingOpen = true">{{ S.account.backupXwingOpen }}</button>
               </div>
-            </div>
-            <!-- Moved from this device's key by a move it never made (0702, M6): its key kept, the move to stop. -->
-            <div v-if="me.identity.movedWithout" class="account-warning" data-testid="moved-without">
-              <p class="menu-facts">{{ S.account.movedWithout }}</p>
-              <div class="menu-actions"><button type="button" :disabled="stoppingMove" data-testid="stop-move" @click="stopMove">{{ S.account.stopMove }}</button></div>
             </div>
           </template>
         </div>

@@ -61,6 +61,15 @@ export const LET_IN_AGAIN = 'it could not be let in just now: it may ask again';
 /** What a device removed is turned away with: a join turned away so joins as a new device (hub-joins.ts, 1040). */
 export const REMOVED = 'this device was removed from the workspace';
 
+
+/** Whether a link still lets people in (1064): the one answer, for the app's list, the command line's and every count of links still open. */
+export type LinkState = 'active' | 'expired' | 'revoked' | 'used';
+/** What shuts links (Inviting.linksShut). */
+export interface LinksShut { used: ReadonlySet<string>; revoked: ReadonlySet<string> }
+/** A link's state at `now`: used before revoked (a link used is put among the revoked too), then its expiry (0: never). */
+export const linkState = (l: { id: string; expires?: number | null }, shut: LinksShut, now: number): LinkState =>
+  shut.used.has(l.id) ? 'used' : shut.revoked.has(l.id) ? 'revoked' : l.expires && l.expires <= now ? 'expired' : 'active';
+
 /** What making and keeping invite links reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface InvitingContext {
   readonly git: Repository;
@@ -341,6 +350,11 @@ export class Inviting {
     return person ? by === person && !!policy.role(person) : by === signer && policy.isServer(signer);
   }
 
+  /** What shuts links, as this device knows (linkState): used, and revoked here or unlinked in the policy by anyone. */
+  async linksShut(): Promise<LinksShut> {
+    return { used: new Set(await this.usedLinks()), revoked: new Set([...(await this.ctx.revokedLinks()), ...(await this.ctx.policy()).unlinked]) };
+  }
+
   /** The links for one person that were used: a join by each counts (1054). */
   async usedLinks(): Promise<string[]> {
     // TRANSITION(1054, until 0.41): and those a device of before kept as used, on record, as it let someone in.
@@ -357,7 +371,8 @@ export class Inviting {
    */
   async linkTopics(now = Date.now()): Promise<{ topics: string[]; next: number }> {
     const ws = await this.ctx.workspace();
-    const revoked = new Set([...(await this.ctx.revokedLinks()), ...(await this.ctx.policy()).unlinked, ...(await this.ctx.policy()).usedBy.keys()]);
+    const shut = await this.linksShut();
+    const revoked = new Set([...shut.revoked, ...shut.used]);
     const topics = new Set<string>();
     let next = 0;
     // Made by a person's device in the workspace (0099: not a server's, which makes none), the latest 32: every member

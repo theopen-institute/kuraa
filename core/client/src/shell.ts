@@ -211,8 +211,8 @@ export interface PersonShell {
    * the links it holds are closed (no workspace's secret, 1056, and no key of yours, 1058, is made anew). An error message, or null.
    */
   revoke(key: string, elsewhere?: boolean): Promise<string | null>;
-  /** Put your recovery key on the clipboard, to keep somewhere safe. */
-  copyRecovery(): Promise<boolean>;
+  /** Put your recovery key on the clipboard, to keep somewhere safe: null once there, else why not. */
+  copyRecovery(): Promise<string | null>;
   /** Your recovery key, where it is still on this device, to recover with at once (0435); else null. */
   recoveryLine(): Promise<string | null>;
   /** You kept the recovery key elsewhere: remove it from this computer; an error message, or null. */

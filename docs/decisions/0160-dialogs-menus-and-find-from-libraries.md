@@ -5,6 +5,10 @@ changes: [0122, 0152]
 ---
 # 0160 · Dialogs, menus and find, from the platform and libraries
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1078](1078-app-testing-round-16.md).
+<!-- /made -->
+
 > Revises [0122](0122-every-browser-engine.md) (a dialog clears the selection behind it and gives
 > focus back with its caret: kept), [0152](0152-settings-say-less.md) (the (?) beside a setting) and
 > [0136](0136-what-a-review-of-the-whole-application-found.md) (find with case set aside).

@@ -83,15 +83,44 @@ export function setQuery(view: EditorView, text: string, caseSensitive: boolean,
   const tr = setSearchState(view.state.tr, q);
   const start = Math.min(from, view.state.doc.content.size);
   const at = q.valid ? (q.findNext(view.state, start) ?? q.findNext(view.state, 0)) : null;
-  if (at) tr.setSelection(TextSelection.create(tr.doc, at.from, at.to)).scrollIntoView();
+  if (at) tr.setSelection(TextSelection.create(tr.doc, at.from, at.to));
   view.dispatch(tr);
+  if (at) reveal(view);
+}
+
+/** What scrolls `el`: the nearest thing around it that does; the window's own, where nothing does. */
+function scroller(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
+/** Room kept above a match brought into sight, for what lies over the editor's top (the bar itself), and below it. */
+const CLEAR = 72;
+
+/**
+ * The selected match brought into sight, to the middle of what scrolls it, where it is not in sight already.
+ * ProseMirror's own scrolling to the selection does nothing while the cursor is outside the editor, as it is in the
+ * bar's field, so the arrows and Return selected a match and left it off the page (1078).
+ */
+export function reveal(view: EditorView): void {
+  const el = view.dom.querySelector<HTMLElement>('.ProseMirror-active-search-match');
+  if (!el) return;
+  const box = scroller(el)?.getBoundingClientRect();
+  const top = Math.max(box?.top ?? 0, 0) + CLEAR;
+  const bottom = Math.min(box?.bottom ?? innerHeight, innerHeight) - CLEAR / 2;
+  const r = el.getBoundingClientRect();
+  if (r.top < top || r.bottom > bottom) el.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
 
 const run = (view: EditorView, command: Command) => command(view.state, view.dispatch, view);
 
-/** Go to the next (or previous) match, selecting it. */
+/** Go to the next (or previous) match, selecting it and bringing it into sight. */
 export function step(view: EditorView, dir: 1 | -1): void {
   run(view, dir > 0 ? findNext : findPrev);
+  reveal(view);
 }
 
 /** Put `replacement` in place of a match, as typed (the library's own replacing reads `$` as a group's, and loses one at the start). */
@@ -114,7 +143,8 @@ export function replaceOne(view: EditorView, replacement: string): void {
   const then = state.apply(tr);
   const next = q.findNext(then, tr.mapping.map(on.to)) ?? q.findNext(then, 0);
   if (next) tr.setSelection(TextSelection.create(tr.doc, next.from, next.to));
-  view.dispatch(tr.scrollIntoView());
+  view.dispatch(tr);
+  reveal(view);
 }
 
 /** Replace every match, in one edit; nothing in a document that may not be changed. */

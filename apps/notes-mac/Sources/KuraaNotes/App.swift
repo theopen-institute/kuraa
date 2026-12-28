@@ -260,12 +260,14 @@ struct NotesView: View {
   @ObservedObject var host: NotesHost
   @ObservedObject private var hotkey = HotkeyChoice.shared
   @FocusState private var focus: Field?
+  /** The caret asked into the note's text, and there: a state of its own, as no SwiftUI view holds the editor's focus (1078). */
+  @State private var typing = false
   @Environment(\.openWindow) private var openWindow
   /** The note being given a new title, and the title typed. */
   @State private var renaming: String?
   @State private var newTitle = ""
   @State private var renameError: String?
-  enum Field { case search, editor }
+  enum Field { case search }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -275,7 +277,7 @@ struct NotesView: View {
         .padding(8)
         .focused($focus, equals: .search)
         .onSubmit {
-          if store.openOrCreate() != nil { focus = .editor }
+          if store.openOrCreate() != nil { typing = true }
         }
         .onKeyPress(.downArrow) { move(1) }
         .onKeyPress(.upArrow) { move(-1) }
@@ -305,7 +307,7 @@ struct NotesView: View {
             }
             MarkdownEditor(
               text: Binding(get: { store.body(file) }, set: { store.edit(file, $0) }),
-              focused: Binding(get: { focus == .editor }, set: { if $0 { focus = .editor } }),
+              focused: $typing,
               onEscape: { focus = .search }
             )
             .id(file)

@@ -5,6 +5,10 @@ changes: [0294, 0994, 1024]
 ---
 # 1037 · The sidebar beneath the page on a phone
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1078](1078-app-testing-round-16.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-25), built.** *"I kinda like how in some apps the sidebar opens up kinda behind
 the page - can you do the same with the Kuraa iOS app."* 1024 took the swipe from those apps and left this until the lag
 on an older iPhone was understood; the owner does not think the two are related. Not tried on an iPhone.

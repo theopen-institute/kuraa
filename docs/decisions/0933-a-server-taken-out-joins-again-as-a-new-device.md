@@ -5,6 +5,10 @@ changes: [0099]
 ---
 # 0933 · A server taken out joins again as a new device
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1065](1065-let-in-before-leaving.md).
+<!-- /made -->
+
 > Changes [0099](0099-servers.md), whose server keeps one device key for each workspace, so that a join tried again is
 > the same device: not once that device is out of the workspace.
 

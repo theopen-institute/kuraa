@@ -5,6 +5,10 @@ changes: [1020, 1051]
 ---
 # 1059 · Nothing lost at a beginning
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1065](1065-let-in-before-leaving.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** Two ways honest work was lost where the log begins again (tidied, or the workspace
 handed on), found in the reading for [1058](1058-what-only-fraud-asked-for-taken-out.md) and decided by the owner
 (2026-12-28): mend both, the dropped join first.
@@ -43,4 +47,4 @@ any device that knew them not to read it, the devices that follow it knowingly t
 
 - A device that cannot tell a beginning's maker is the primary device (`missed`: it was away while the role
   changed) still joins again by a link. Its copy is kept (0883).
-- What a server's join, a link or a space's change lost at a beginning is still only said.
+- What a server's join, a link or a space's change lost at a beginning is still only said. *Done for a space's change in [1065](1065-let-in-before-leaving.md).*

@@ -84,11 +84,11 @@ export interface Beginning {
   back?: string[];
 }
 
-/** A change of this device's to make again under a beginning that did not keep it (1059): an admin's operation. */
 /** A join welcomed and not made yet (Identity.joinWaiting): the link's text and the word that let this device in. */
 export interface JoinWaiting { link: string; letIn?: { by: string; at: number; sig: string } }
 
-export type AgainOp = Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>;
+/** A change of this device's to make again under a beginning that did not keep it (1059): an admin's operation, or who reads a space of its person's (1065). */
+export type AgainOp = Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' | 'space' }>;
 
 /** How long a device says that changes of its own were not kept as the log began again (begunSaid): a week. */
 const BEGUN_SAID_MS = 7 * 24 * 60 * 60_000;
@@ -1312,7 +1312,21 @@ export class Identity {
   async madeAgain(made: number): Promise<void> {
     const pin = await this.pin();
     await this.again.change(() => null);
-    if (made) await this.beginnings.change((now) => now.map((b) => (b.under === pin && b.mine ? { ...b, mine: Math.max(0, b.mine - made) } : b)));
+    if (!made) return;
+    await this.beginnings.change((now) => {
+      // Lost at the last beginning, or at one before it (1065): back along them, as many as were made.
+      const out = [...now];
+      let [left, under] = [made, pin];
+      for (let i = out.length - 1; i >= 0 && left > 0; i--) {
+        const b = out[i]!;
+        if (b.under !== under) continue;
+        const less = Math.min(left, b.mine ?? 0);
+        if (less) out[i] = { ...b, mine: b.mine! - less };
+        left -= less;
+        under = b.genesis;
+      }
+      return out;
+    });
   }
 
   /**
@@ -1332,6 +1346,22 @@ export class Identity {
     };
     const here = chain(pin);
     return [...chain(said.genesis)].some((g) => here.has(g));
+  }
+
+  /**
+   * What a link's genesis is to this copy (1065): the one it is under (`here`); one its log has gone on from, so the
+   * link has ended (`ended`: each beginning ends the links made before it); another of the same workspace, held here
+   * and not gone on under (`begun`: joined again by a link, 1020); or one nothing here ties to it (`other`): a claim
+   * (0753), or a beginning this copy has not heard of, told apart once it has let this copy in (going-on.ts).
+   */
+  async genesisStands(genesis: string): Promise<'here' | 'ended' | 'begun' | 'other'> {
+    const pin = await this.pin();
+    if (!pin || genesis === pin) return 'here';
+    const from = new Map((await this.records()).flatMap((r) => (r.kind === 'policy' ? [[r.subject, goesOnFrom(r)] as const] : [])));
+    const before = new Set<string>();
+    for (let at = from.get(pin); at && !before.has(at); at = from.get(at)) before.add(at);
+    if (before.has(genesis)) return 'ended';
+    return from.has(genesis) && (await this.sameLog({ genesis, records: [] })) ? 'begun' : 'other';
   }
 
   /**
@@ -1750,13 +1780,16 @@ export class Identity {
         // To make again under the beginning gone on under, where they still may be (1059; toMakeAgain): in the order made.
         const ops = lost.flatMap((r): AgainOp[] => {
           const op = r.op;
-          if (op?.t === 'grant' || op?.t === 'revoke' || op?.t === 'perm') return r.by === self ? [op] : [];
+          // A space's readers too (1065): its rule made again without it named a space no one may read.
+          if (op?.t === 'grant' || op?.t === 'revoke' || op?.t === 'perm' || op?.t === 'space') return r.by === self ? [op] : [];
           if (op?.t !== 'join' || op.role === 'server' || !r.person) return [];
           // In the workspace, and in the group the link was for.
           const role = op.role === 'admin' ? 'admin' as const : 'member' as const;
           return op.group === WORKSPACE ? [{ t: 'grant', group: WORKSPACE, who: r.person, role }] : [{ t: 'grant', group: WORKSPACE, who: r.person, role: 'member' }, { t: 'grant', group: op.group, who: r.person, role }];
         });
-        await this.again.change(() => (ops.length ? { under: genesis, ops } : null));
+        // After those still to make again under the one it leaves (1065): a device away across several goes on under each
+        // in one go, and only the last one's were left. Noted for this one already (cut short after): as they are.
+        await this.again.change((had) => (had?.under === genesis ? undefined : had?.under === pin || ops.length ? { under: genesis, ops: [...(had?.under === pin ? had.ops : []), ...ops] } : null));
         await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, under: genesis, began: was.at, left: Date.now(), ...(mine ? { mine } : {}), ...(differed.length ? { differed } : {}), ...(disagreed ? { disagreed: true as const } : {}) }]));
       }
       // What this device kept beside the records of the log of before; then the pin, and the records themselves. Cut

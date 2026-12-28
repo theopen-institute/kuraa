@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, SENT, dispatch, gitInUse, readWorkspaceName, repositoryAt, runProgram, serve, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
+import { JOINING_MARK, SENT, dispatch, gitInUse, keptFolderOf, readWorkspaceName, repositoryAt, runProgram, serve, sharedWorkspace, sweepKept, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
 import { SERVER_OWN, type HeldWorkspace, type HeldWorkspaceStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import pLimit from 'p-limit';
 
@@ -124,7 +124,7 @@ export class ServerPart implements ServerRole {
     for (const name of names) {
       const dir = join(root, name);
       // eslint-disable-next-line kuraa/read-not-absent -- left where it is
-      if (name.startsWith('.') || listed.has(resolve(dir)) || !(await lstat(dir).catch(() => null))?.isDirectory()) continue;
+      if (name.startsWith('.') || resolve(dir) === resolve(this.kept()) || listed.has(resolve(dir)) || !(await lstat(dir).catch(() => null))?.isDirectory()) continue;
       await this.clearLocks(dir);
       if (joining.has(name)) {
         await rm(dir, { recursive: true, force: true }).catch((e: Error) => this.hub.log(`[${name}] could not remove what a join cut short left: ${e.message}`));
@@ -191,6 +191,11 @@ export class ServerPart implements ServerRole {
     } catch (e) {
       this.hub.log(`[${name}] ${why}: left where it is (it could not be set aside: ${(e as Error).message})`);
     }
+  }
+
+  /** Where the copies it joined again for are kept a while (1065; putAway.ts): beside its list. */
+  private kept(): string {
+    return keptFolderOf(join(this.hub.root(), '.kuraa-workspaces.json'));
   }
 
   /** Git's locks in a repository, a stop mid-write left (index, config, HEAD, packed-refs, any ref's): taken away. */
@@ -406,6 +411,7 @@ export class ServerPart implements ServerRole {
     const keep = this.o.keepRemovedMs ?? 7 * 24 * 3600_000;
     let changed = false;
     await this.secondCopies();
+    await sweepKept(this.kept(), { now: new Date(now), log: (m) => this.hub.log(m) });
     // Marks of workspaces no longer on its list (let go of, or taken off otherwise) let go of too.
     for (const [id, r] of this.removals) {
       if (!this.hub.entries().some((e) => e.id === id && e.added === r.added)) {

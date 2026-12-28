@@ -26,11 +26,19 @@ describe('a join that waits for its device to say whose it is (1064)', () => {
     // A restart, still not said: it waits still.
     expect(await started(bos).joinAgain()).toBe(false);
     expect(await bos.id.joinWaiting()).toEqual({ link: text, letIn: word });
-    // Said; another restart: the join is made, and nothing waits.
+    // Said; the key store not answering just then (1065): it waits still.
     await says(bos);
+    const locked = new Welcomes({ identity: bos.id, signingKeyNow: async () => { throw new Error('The key store did not answer'); }, log: () => undefined } as unknown as WelcomesContext);
+    expect(await locked.joinAgain()).toBe(false);
+    expect(await bos.id.joinWaiting()).toEqual({ link: text, letIn: word });
+    // Another restart: the join is made, and nothing waits.
     expect(await started(bos).joinAgain()).toBe(true);
     expect(await bos.id.joinWaiting()).toBeNull();
     await give(bos, mac);
     expect((await mac.id.devices()).in.has(bos.self)).toBe(true);
+    // One whose link is no link can never be made: let go of.
+    await bos.id.setJoinWaiting({ link: 'kuraa-invite:nothing' });
+    expect(await new Welcomes({ identity: bos.id, signingKeyNow: async () => bos.key, log: () => undefined } as unknown as WelcomesContext).joinAgain()).toBe(false);
+    expect(await bos.id.joinWaiting()).toBeNull();
   });
 });

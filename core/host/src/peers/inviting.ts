@@ -21,6 +21,9 @@ import type { Who } from './who.js';
 import { isHexKey } from './shapes.js';
 import { signHex, type SigningKey } from '../signer.js';
 
+/** A link's join that can never be made: its text lacks the key that proves it. */
+export const LINK_KEYLESS = 'This invite link is missing its key: ask for a new one';
+
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
 /**
@@ -254,7 +257,7 @@ export class Inviting {
     }
     // A link of its own key (0121): its key's word that this signing key is its holder's.
     const proof = g.linkKey ? linkProofFor(l, signer) : null;
-    if (g.linkKey && !proof) throw new Error('This invite link is missing its key: ask for a new one');
+    if (g.linkKey && !proof) throw new Error(LINK_KEYLESS);
     await this.ctx.makePolicy({
       t: 'join', group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key,
       ...(g.linkKey && proof ? { linkKey: g.linkKey, linkProof: proof } : {}),

@@ -236,11 +236,23 @@ describe('a server, run from its folder (0099)', () => {
   }
 
   it('is let back in by a new link once its owner took it out, its copy still kept: as a new device (0933)', async () => {
-    const { a, data, first, link } = await takenOut();
+    const { a, s, data, first, link } = await takenOut();
     // The week not out: invited back, it joins again, as a device the members' firewalls do not turn away.
     const back = await joinServer(await link(), data);
     await until(async () => (await listServer(data)).some((x) => x.id === back.id && x.in), 20_000, 'the server in again');
-    expect((await listServer(data)).map((x) => x.id)).toEqual([back.id]);
+    // Its old copy put away once the new one is in, kept a while: it may hold work no other device has (1065).
+    await until(async () => (await listServer(data)).map((x) => x.id).join() === back.id, 20_000, 'the old copy off its list');
+    const kept = join(data, 'workspaces', 'Deleted workspaces');
+    const held = () => (existsSync(kept) ? readdirSync(kept).filter((f) => existsSync(join(kept, f, '.git', 'kuraa'))) : []);
+    await until(() => held().length === 1, 20_000, 'the old copy kept');
+    // Left where it is by a sweep, and as the server starts again; gone once kept thirty days.
+    await s.sweep();
+    await s.close();
+    const again = await server(data);
+    expect(held()).toHaveLength(1);
+    await again.sweep(Date.now() + 32 * 24 * 3600_000);
+    expect(held()).toEqual([]);
+    await until(async () => (await listServer(data)).some((x) => x.id === back.id && x.in), 20_000, 'the server in still');
     expect((await a.host.peers!.people()).servers[0]!.devices.some((d) => !first.includes(d))).toBe(true);
   }, 150_000 * SLOW);
 

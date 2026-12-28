@@ -46,7 +46,7 @@ export interface Settling {
   disagrees?: number;
   /**
    * Another branch of checkpoints held has as many writers and ends with another owner (1013: a dispute). Every
-   * device reads the same one; the people settle it.
+   * device reads the same one; the people settle it. Only in a log of before 1052 (checkpoints.ts).
    */
   dispute?: boolean;
   /** The writer (1013): this device, another, or none yet; and whether this device is the owner's and not the writer (it goes on once the writer is signed out). */

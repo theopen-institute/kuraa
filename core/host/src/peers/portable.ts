@@ -1,0 +1,57 @@
+// A workspace as one of its devices hands it to another to be copied (0170, 0205, 0376): one shape, whoever hands it on
+// (a hub to a server device, your settings' list, a pairing line, a server at the meeting point), read in one place
+// and made in one (1072). It was declared nine times, and read by four checks that had begun to differ.
+import { isHexKey } from './shapes.js';
+import type { Identity } from './identity.js';
+
+/** What a copy of a workspace is made by. */
+export interface PortableWorkspace {
+  id: string;
+  secret: string;
+  /** The first workspace of its line, where it is a fork (1069: origin.ts). */
+  forkedFrom: string | null;
+  /** The genesis it is under. */
+  genesis: string | null;
+  branch: string;
+  /** Each signed in itself, every member's to hold. */
+  records: unknown[];
+}
+
+/** A device a copy may come from, and where it takes TCP connections (`host:port`), if it does. */
+export interface CopySource { key: string; name: string; tcp?: string }
+
+/**
+ * Your settings' store as one of its devices hands it on (0205, 0384), with a holder's vouch for the one it is given to
+ * (0454). `seal`: the key what you share among your computers is sealed with (0206), as hex, where this computer has
+ * one: carried only to your own computers, in the identity's line; never in what a server device is given.
+ */
+export interface YouSource { workspace: PortableWorkspace; from: CopySource; seal?: string }
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 4096;
+
+/** A workspace as handed on, checked to be of its shape; null where it is not. */
+export function portableOf(v: unknown): PortableWorkspace | null {
+  if (!isObject(v)) return null;
+  const { id, secret, branch, records } = v;
+  const [forkedFrom, genesis] = [v.forkedFrom ?? null, v.genesis ?? null];
+  if (!isText(id) || !isText(secret) || !isText(branch) || !Array.isArray(records)) return null;
+  if ((forkedFrom !== null && !isText(forkedFrom)) || (genesis !== null && !isText(genesis))) return null;
+  return { id, secret, forkedFrom, genesis, branch, records };
+}
+
+/** Your settings' store as handed on, checked to be of its shape; null where it is not. */
+export function youOf(v: unknown): YouSource | null {
+  if (!isObject(v) || !isObject(v.from)) return null;
+  const workspace = portableOf(v.workspace);
+  const { key, name, tcp } = v.from;
+  if (!workspace || !isText(key) || typeof name !== 'string') return null;
+  return { workspace, from: { key, name, ...(isText(tcp) ? { tcp } : {}) }, ...(isHexKey(v.seal) ? { seal: v.seal } : {}) };
+}
+
+/** The workspace `identity` is of, to hand on; null where it is in none, or has not its secret yet. */
+export async function portableFrom(identity: Pick<Identity, 'workspace' | 'pin' | 'records'>, branch: string): Promise<PortableWorkspace | null> {
+  const ws = await identity.workspace();
+  if (!ws?.secret) return null;
+  return { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await identity.pin(), branch, records: await identity.records() };
+}

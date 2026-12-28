@@ -14,6 +14,7 @@
 // an operation was judged by who was who as the log stood just before it.
 import { hashing } from '../base/crypto.js';
 import { policyEntry, recordKey, type MemberRecord } from './records.js';
+import { goesOnFrom, lineOf } from './beginnings.js';
 import TinyQueue from 'tinyqueue';
 import { canonical, evaluateInOrder, linearOrder, type PolicyContext } from './judging.js';
 import { keysEver, keyNow } from './kel.js';
@@ -189,9 +190,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   // Not a beginning beside the one read from (`pin`): the workspace's other copy's (1050), held to be said, and no
   // part of this log. Placed, it made this log's first checkpoint the other copy's too, and one copy's primary device
   // the other's (the reviews of 27 December: a workspace handed on twice had no primary device in one copy).
-  const after = (id: string) => { const r = ops.get(id); const op = r ? policyEntry(r).op : undefined; return op?.t === 'genesis' && 'state' in op ? op.state.after : undefined; };
-  const reaches = (from: string | undefined, to: string) => { for (const seen = new Set<string>(); from && !seen.has(from); from = after(from)) { if (from === to) return true; seen.add(from); } return false; };
-  const beside = (id: string) => !!pin && ops.get(id)!.op?.t === 'genesis' && !reaches(pin, id) && !reaches(id, pin);
+  const after = (id: string) => { const r = ops.get(id); return r ? goesOnFrom(r) : undefined; };
+  const ownLine = lineOf(pin ?? undefined, after);
+  const beside = (id: string) => !!pin && ops.get(id)!.op?.t === 'genesis' && !ownLine.has(id) && !lineOf(id, after).has(pin);
   for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`) && !beside(id)) nodes.set(`p:${id}`, { key: `p:${id}`, r: ops.get(id)!, rank: rankOf(ops.get(id)!), needs: 0 });
   // What each rests on, of the tail.
   const next = new Map<string, Node[]>();

@@ -109,38 +109,22 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
    * one's place, by `<kind>:<site>`; null where kept before 0967 said them), and the other declarations of each seen
    * beside it (`others`: never its own, so never followed to).
    */
-  interface KeptLinks { seen: Record<string, Seen>; here: Record<string, string> | null; others: Record<string, string[]> }
+  interface KeptLinks { seen: Record<string, Seen>; here: Record<string, string>; others: Record<string, string[]> }
   const readKept = async (): Promise<KeptLinks> => {
     try {
       const text = await store()?.read();
       const d = text ? (JSON.parse(text) as { links?: Record<string, Seen>; here?: Record<string, string>; others?: Record<string, string[]> }) : {};
-      return { seen: d.links ?? {}, here: d.here && typeof d.here === 'object' ? d.here : text ? null : {}, others: d.others && typeof d.others === 'object' ? d.others : {} };
+      return { seen: d.links ?? {}, here: d.here && typeof d.here === 'object' ? d.here : {}, others: d.others && typeof d.others === 'object' ? d.others : {} };
     } catch {
-      return { seen: {}, here: null, others: {} };
+      return { seen: {}, here: {}, others: {} };
     }
   };
   const writeKept = async (k: KeptLinks) => {
-    await store()?.write(JSON.stringify({ links: k.seen, ...(k.here ? { here: k.here } : {}), ...(Object.keys(k.others).length ? { others: k.others } : {}) }));
+    await store()?.write(JSON.stringify({ links: k.seen, here: k.here, ...(Object.keys(k.others).length ? { others: k.others } : {}) }));
   };
   const readSeen = async () => (await readKept()).seen;
   const writeSeen = async (links: Record<string, Seen>) => {
     await writeKept({ ...(await readKept()), seen: links });
-  };
-  /**
-   * The links made here, as kept; else, kept before 0967, those this computer kept in step then.
-   * TRANSITION(0967, until 0.37): before 0967 nothing said which links a computer made. One this computer already keeps
-   * something of (`seen`), that names this person or no one and is the only declaration of its site, is taken as made
-   * here; any other is kept in step from now only once linked here again.
-   */
-  const hereOf = (kept: KeptLinks, links: Map<string, SiteLink>): Record<string, string> => {
-    if (kept.here) return kept.here;
-    const me = ctx.me();
-    const out: Record<string, string> = {};
-    for (const l of links.values()) {
-      const k = keyOf(l);
-      if (kept.seen[k] && whose(me, l.by) !== 'other' && [...links.values()].filter((x) => keyOf(x) === k).length === 1) out[k] = l.path;
-    }
-    return out;
   };
   /**
    * Which declaration of each link made here is its own now (0967), as a round finds them: the one at its place, its
@@ -398,7 +382,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const me = ctx.me();
     const kept = await readKept();
     const seen = kept.seen;
-    const here = hereOf(kept, links);
+    const here = kept.here;
     settle(links, here, kept, new Set(files));
     const deadline = Date.now() + SITE_FILL_MS;
     let more = false;
@@ -477,7 +461,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     if (full) throw new Error(`${full}/ already has files. Choose another folder, or move them first.`);
     const file = at ? `${at}/${LINK_FILE}` : LINK_FILE;
     const kept = await readKept();
-    const here = hereOf(kept, await read(files));
+    const here = kept.here;
     await ctx.create([{ path: file, text: declared({ kind: kindId, site: account.address, name: account.name, left: [] }, linkerFields(ctx.me(), by)) }], { message: `Link ${account.name} (${kind.label}) to ${shownPlace(at)}`, by });
     // Made here: kept in step here from the next round (0967).
     here[keyOf({ kind: kindId, site: account.address })] = at;
@@ -495,7 +479,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     if (!l) throw new Error(`${shownPlace(at)} is not linked to a site.`);
     const kept = await readKept();
     const seen = kept.seen;
-    const here = hereOf(kept, links);
+    const here = kept.here;
     const files = new Set(await ctx.list());
     // Its documents as this computer last wrote them, where it was made here; else those its site's headers name, unless
     // it is a second declaration of a site linked here (0967), whose documents are that link's.
@@ -522,7 +506,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
   const views = async (): Promise<SiteLinkView[]> => {
     const me = ctx.me();
     const links = await read();
-    const here = hereOf(await readKept(), links);
+    const here = (await readKept()).here;
     return [...links.values()].map((l) => {
       const s = statuses.get(l.path);
       const other = !!(l.by && whose(me, l.by) === 'other');
@@ -541,7 +525,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const links = known.size ? known : await read();
     const kept = await readKept();
     const seen = kept.seen;
-    const here = hereOf(kept, links);
+    const here = kept.here;
     const files = new Set(await ctx.list());
     const out: { l: SiteLink; doc: Here }[] = [];
     // By the link made here alone (0967): another declaring the same site has none of its documents.

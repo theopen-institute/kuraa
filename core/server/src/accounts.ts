@@ -256,7 +256,6 @@ export function actOf(v: unknown): AccountAct | null {
   if (o.kind === 'vouch' && key && name) return { kind: 'vouch', key, name, ...box };
   if (o.kind === 'name' && key && name) return { kind: 'name', name, key, ...box };
   if (o.kind === 'passkey-remove' && typeof o.id === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(o.id)) return { kind: 'passkey-remove', id: o.id, label: typeof o.label === 'string' ? o.label.slice(0, 200) : 'A passkey' };
-  if (o.kind === 'email-passkeys' && typeof o.on === 'boolean') return { kind: 'email-passkeys', on: o.on };
   // A workspace handed on (0979): the fields the identity signs, each of its form, and whom to by name.
   const hex = (v: unknown): v is string => typeof v === 'string' && HEX64.test(v);
   if (o.kind === 'owner' && name && hex(o.workspace) && hex(o.genesis) && hex(o.signer) && typeof o.to === 'string' && /^(?:[0-9a-f]{64}|l:[0-9a-f]{16})$/.test(o.to) && Number.isInteger(o.n) && (o.n as number) > 0) {
@@ -1114,7 +1113,7 @@ export class Accounts {
   }
 
   /** An account's passkeys, and how passkeys may be added, for a device of its person's (0702), signed for that. */
-  async passkeysFor(body: Record<string, unknown>): Promise<{ passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; unlocks: boolean; waits?: number }[]; emailPasskeys: { mine: boolean; server: boolean }; vault?: string }> {
+  async passkeysFor(body: Record<string, unknown>): Promise<{ passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; unlocks: boolean; waits?: number }[]; vault?: string }> {
     const account = await this.deviceAsking(body, 'passkeys');
     // The vault key sealed to the asking device's box key (0709), for it to give back with a link it asks for.
     const sealed = account.devices.find((d) => d.key === body.key)?.vault;
@@ -1125,8 +1124,6 @@ export class Accounts {
         id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true,
         ...(this.stillWaits(p) ? { unlocks: false, waits: p.waits } : { unlocks: !vaulted || !!account.vault?.[p.id] || !!this.byServer(account) }),
       })),
-      // TRANSITION(0952, until 0.38): said to apps before 0952, which read it: a code mailed always adds one now
-      emailPasskeys: { mine: true, server: true },
       ...(sealed ? { vault: sealed } : {}),
     };
   }
@@ -1528,7 +1525,7 @@ export class Accounts {
     } else if (act.kind === 'owner') {
       // A workspace handed on (0979), by the identity's own word, as the page showed it.
       out = { handed: { personKey: by, given: signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, Buffer.from(handoverText(act.workspace, act.genesis, act.to, act.n, act.signer))) } };
-    } else if (act.kind === 'passkey-remove') {
+    } else {
       const left = (account.passkeys ?? []).filter((p) => p.id !== act.id);
       if (left.length === account.passkeys?.length) throw new AccountRefused(404, 'That passkey is not one of your account’s');
       if (!left.length) throw new AccountRefused(409, 'Your only passkey: add another before you remove this one');
@@ -1536,9 +1533,6 @@ export class Accounts {
       this.vaultOnlyFor(account);
       // Its server device's too (0713: one store): whoever it signed in there signed out.
       await this.o.passkeyRemoved?.(account.person, act.id).catch((e: Error) => this.o.log?.(`accounts: a passkey removed, but the sessions it signed in not ended: ${e.message}`));
-      out = {};
-    } else {
-      // TRANSITION(0952, until 0.38): an app before 0952 turning passkeys by mail on or off: taken, changing nothing
       out = {};
     }
     account.changed = this.now();

@@ -168,12 +168,7 @@ export class Syncing {
     const at = await this.goingOnAt();
     let claim: boolean;
     try {
-      const p = this.peerOptions;
-      await letInAside(at, {
-        invitation, log: (m) => this.host.log(m), ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}),
-        ...(p.bootstrap ? { bootstrap: p.bootstrap } : {}), ...(p.relays ? { relays: p.relays } : {}), ...(p.lan !== undefined ? { lan: p.lan } : {}),
-        ...deviceFor(p, this.host.keys),
-      });
+      await letInAside(at, { ...this.letInBy(invitation), ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}) });
       claim = await asideIsClaim(at);
     } catch (e) {
       // As it was: in the workspace it was in, nothing left or let go of.
@@ -230,6 +225,16 @@ export class Syncing {
     await peers.close();
   }
 
+  /** What letting this copy in by an invite link is given: the link, and how this copy syncs and whose device it is (goOnIn, joinInPlace). */
+  private letInBy(invitation: string) {
+    const o = this.peerOptions;
+    return {
+      invitation, log: (m: string) => this.host.log(m),
+      ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
+      ...deviceFor(o, this.host.keys),
+    };
+  }
+
   /** Where this copy's state is, for what lets it in beside it (peers/going-on.ts). */
   private async goingOnAt(): Promise<GoingOnAt> {
     return { git: this.host.git, stateDir: stateDirIn(await this.host.git.gitDir()), personFile: this.host.keys.file };
@@ -246,17 +251,10 @@ export class Syncing {
     if (!peers) throw new HttpError(409, 'Turn syncing on, and the link lets this copy in');
     const { decodeLink } = await loadInvite();
     decodeLink(invitation.trim());
-    this.peers = null;
-    this.peerRooms = null;
-    await peers.close();
+    await this.closePeers(peers);
     try {
       const { joinWorkspace } = await loadJoin();
-      const o = this.peerOptions;
-      await joinWorkspace({
-        dir: this.host.dir, invitation, inPlace: true, log: (m) => this.host.log(m),
-        ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
-        ...deviceFor(o, this.host.keys),
-      });
+      await joinWorkspace({ dir: this.host.dir, inPlace: true, ...this.letInBy(invitation) });
     } finally {
       await this.start(this.peerOptions);
     }
@@ -271,10 +269,8 @@ export class Syncing {
   async comeBack(): Promise<void> {
     const peers = this.peers;
     if (!peers) return;
-    this.peers = null;
-    this.peerRooms = null;
     try {
-      await peers.close();
+      await this.closePeers(peers);
     } finally {
       await this.start(this.peerOptions);
     }

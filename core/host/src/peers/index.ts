@@ -14,7 +14,7 @@ export { opCounts } from './cuts.js';
 export { DATA, dataRefs, fetchedFrom, type DataChannel, type PeerData } from './data.js';
 export { POLICY_TRAILER, REFUSED_TRAILER, WORKSPACE_TRAILER, trailers, type GateResult } from './gate.js';
 export type { AskedKey, MoveInPending } from './holder.js';
-export type { YouGiven } from './person.js';
+export { portableFrom, portableOf, type PortableWorkspace, type YouSource } from './portable.js';
 export { Identity } from './identity.js';
 export { decodeLink, type InviteLink } from './invite.js';
 export { Unreached, copyFromBackup, copyFromDevice, joinWorkspace, type CopyOptions, type JoinOptions, type JoinProgress, type Joined, type ServersToCopyFrom } from './join.js';

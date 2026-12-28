@@ -7,9 +7,8 @@ import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import hcrypto from 'hypercore-crypto';
 import { HttpError } from './base/errors.js';
-import { writeAtomic, isThereFollowing } from './base/files.js';
+import { writeAtomic } from './base/files.js';
 import { NON_INTERACTIVE } from './git.js';
-import { repositoryAt } from './repositoryAt.js';
 import { copyFromBackup, NOT_A_COMPUTER, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom, Unreached, type YoursAsk, yoursAskMessage, yoursNonce } from './peers/index.js';
 import { backupSignIn } from './shared-credentials.js';
 import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type Taken, type YourWorkspace, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
@@ -18,7 +17,7 @@ import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
 import { signHex } from './signer.js';
-import { workspaceIdAt } from './base/workspaceFile.js';
+import type { HubNodes } from './hub-nodes.js';
 
 /** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
 const YOURS_REACH_MS = 15_000;
@@ -55,8 +54,9 @@ export interface HubYoursPort {
   readonly joiningWorkspaces: ReadonlySet<string>;
   /** Said as the hub closes: a copy under way stops. */
   readonly signal: AbortSignal;
-  /** The workspaces on its list. */
+  /** The workspaces on its list, and which each is by its own ID (hub-nodes.ts). */
   entries(): Entry[];
+  readonly nodes: Pick<HubNodes, 'held'>;
   /** Your settings' keeper (0205) and your workspaces' list (0376), where the hub keeps them. */
   you(): YouKeeper | null;
   yours(): YourWorkspaces | null;
@@ -114,10 +114,7 @@ export class HubYours {
   /** Those found at the meeting point that are not here, nor listed by your settings (`listed`) or deleted (0545), nor on their way. */
   private async foundOffered(listed: ReadonlySet<string>): Promise<Offered[]> {
     const deleted = (await this.p.yours()?.deletedIds()) ?? new Set<string>();
-    const held = new Set([...this.p.hosts.values()].flatMap((h) => {
-      const id = h.host.peers?.node.ws.id;
-      return id ? [id] : [];
-    }));
+    const held = await this.heldWorkspaceIds();
     return [...this.found.entries()]
       .filter(([id]) => !held.has(id) && !listed.has(id) && !deleted.has(id) && !this.p.joiningWorkspaces.has(id))
       .map(([id, w]) => ({ id, name: w.src.name, on: [w.src.from.name, ...w.also.map((d) => d.name)] }));
@@ -211,8 +208,7 @@ export class HubYours {
 
   /** Where else each workspace on this hub's list is (1025), by its id here; none said of one that does not sync. */
   private async where(): Promise<Record<string, string[]> | null> {
-    const ids = await Promise.all(this.p.entries().map(async (e) => [e.id, isThereFollowing(e.dir) ? await workspaceIdAt(repositoryAt(e.dir)) : null] as const));
-    const held = ids.filter((x): x is readonly [string, string] => !!x[1]);
+    const held = (await this.p.nodes.held()).map((h) => [h.entry.id, h.workspace] as const);
     const where = await this.p.yours()?.where(held.map(([, id]) => id));
     if (!where) return null;
     // And as the workspace itself has met them: your settings may not have met a computer it syncs with.
@@ -226,8 +222,7 @@ export class HubYours {
 
   /** The workspaces this hub holds, by their own ids (shared or not). */
   async heldWorkspaceIds(): Promise<Set<string>> {
-    const ids = await Promise.all(this.p.entries().map((e) => (isThereFollowing(e.dir) ? workspaceIdAt(repositoryAt(e.dir)) : null)));
-    return new Set(ids.filter((id): id is string => !!id));
+    return new Set((await this.p.nodes.held()).map((h) => h.workspace));
   }
 
   /**

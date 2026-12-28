@@ -11,7 +11,6 @@ import crypto from 'hypercore-crypto';
 import { personKeys, serverAdds, type AddRequest, type IdentitySigner } from '@kuraa-writer/host';
 import { Paired } from '../src/paired.js';
 import { ServerSettingsFile, defaultDeviceMemory, mayHaveDevice, readServerSettings, smtpAddress, smtpParts, startingSettings, type DevicesFor } from '../src/settings.js';
-import { carryDeviceSwitches, switchedComponents } from '../src/deviceSwitchesCarried.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -119,26 +118,6 @@ describe('server settings (0638)', () => {
     expect(readServerSettings(data).settings.devicesFor).toBe('anyone');
     expect((await s.change({ devicesFor: 'members' }, ada)).devicesFor).toBe('members');
     expect(readServerSettings(data).settings).toEqual({});
-  });
-
-  it('the server devices’ switches before 0950, kept off or given off: their components set always off for its people, the switches gone; once', async () => {
-    const data = tmp('switches');
-    writeFileSync(join(data, 'settings.json'), JSON.stringify({ v: 1, settings: { name: 'Lab', deviceBackups: false, seatCredentials: true }, changes: [{ at: 1, by: ada, what: ['deviceBackups'] }, { at: 2, by: ada, what: ['name'] }] }));
-    const said: string[] = [];
-    expect(await carryDeviceSwitches(data, {}, (m) => said.push(m))).toEqual(['sync-git']);
-    expect(JSON.parse(readFileSync(join(data, 'for-people.json'), 'utf8')).components).toEqual({ 'sync-git': { on: false, fixed: true } });
-    expect(JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')).settings).toEqual({ name: 'Lab' });
-    // The changes named only switches gone: left out as read.
-    expect(readServerSettings(data).changes).toEqual([{ at: 2, by: ada, what: ['name'] }]);
-    expect(said).toEqual([expect.stringMatching(/sync-git set always off/)]);
-    // Again: nothing more.
-    await carryDeviceSwitches(data, {}, (m) => said.push(m));
-    expect(said).toHaveLength(1);
-    // Given off on the command line: the kinds of device too, where its owner set them no other way.
-    const kinds = switchedComponents().credentials;
-    expect(kinds.length).toBeGreaterThan(0);
-    expect(await carryDeviceSwitches(data, { credentials: true })).toEqual(kinds);
-    expect(Object.keys(JSON.parse(readFileSync(join(data, 'for-people.json'), 'utf8')).components).sort()).toEqual(['sync-git', ...kinds].sort());
   });
 
   it('the memory of each server device’s process (0795): shown as in use, its default till set; refused out of bounds; put back by null', async () => {

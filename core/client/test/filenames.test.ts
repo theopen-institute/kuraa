@@ -52,18 +52,6 @@ describe('filenames from titles', () => {
     expect(russian).toBe(Array(8).fill('привет').join('-'));
   });
 
-  it('keeps a name a Latin title made before 0946 while the title gives it (TRANSITION, until 0.38)', () => {
-    expect(pathForTitle('Été', '.md', '', ['ete.md'], 'ete.md')).toBe('ete.md');
-    expect(pathForTitle('Été', '.md', 'notes/', ['notes/ete-2.md'], 'notes/ete-2.md')).toBe('notes/ete-2.md');
-    expect(pathForTitle('Straße', '.md', '', ['strasse.md'], 'strasse.md')).toBe('strasse.md');
-    expect(pathForTitle('Ərəb', '.md', '', ['ereb.md'], 'ereb.md')).toBe('ereb.md');
-    // A new title names it anew; a new document takes the name of today.
-    expect(pathForTitle('Étés', '.md', '', ['ete.md'], 'ete.md')).toBe('étés.md');
-    expect(pathForTitle('Été', '.md', '', ['ete.md'])).toBe('été.md');
-    // Another extension, or another folder, is not its name.
-    expect(pathForTitle('Été', '.md', '', ['ete.Rmd'], 'ete.Rmd')).toBe('été.md');
-  });
-
   it('numbers a name already used in the folder, whatever its extension or case', () => {
     const taken = ['notes/field-notes.md', 'notes/Field-Notes-2.Rmd', 'field-notes-3.md'];
     expect(pathForTitle('Field notes', '.md', 'notes/', taken)).toBe('notes/field-notes-3.md');

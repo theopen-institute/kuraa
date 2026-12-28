@@ -63,9 +63,11 @@ describe('a fork, a workspace of its own (1068)', () => {
     const adas = await found(ada);
     const bos = (await letIn(adas, bo))!;
     const first = (await wsOf(adas)).id;
-    const space = await bos.id.newSpace([ada.id, bo.id], bos.key as never);
+    // Sorted, as a permission's lists are: one that is not is taken by no other device.
+    const both = [ada.id, bo.id].sort();
+    const space = await bos.id.newSpace(both, bos.key as never);
     await meet(adas, bos);
-    await adas.id.makePolicy({ t: 'perm', path: hashedPath(first, 'diary/'), read: [ada.id, bo.id], write: [ada.id, bo.id], space }, adas.key as never);
+    await adas.id.makePolicy({ t: 'perm', path: hashedPath(first, 'diary/'), read: both, write: both, space }, adas.key as never);
     await adas.cp.writeNow();
     await meet(adas, bos);
     const fork = await forked(bos);

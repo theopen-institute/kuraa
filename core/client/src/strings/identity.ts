@@ -387,7 +387,7 @@ export const identityStrings = {
     wordsAbout: 'Type these words on the device that has your identity key, under Add a device…. Give them to no one else.',
     showWordsHere: 'Show words',
     imported: (after: string) => `Your identity key is here now. ${after}`,
-    nothing: 'Nothing to copy.',
+    copyAgain: 'Not copied yet. Choose Copy recovery key once more.',
     afterChangeHost: 'What you save from now on is marked as yours.',
     recoveryHere: 'Save it in a password manager or on paper. It gets your identity key back if this device is lost.',
     copyRecovery: 'Copy recovery key',

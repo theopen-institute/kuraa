@@ -146,7 +146,10 @@ async function confirm() {
 }
 
 async function copyNew() {
-  copiedNote.value = !!(await props.person?.copyRecovery());
+  if (!props.person) return;
+  const why = await props.person.copyRecovery();
+  copiedNote.value = !why;
+  error.value = why;
 }
 async function savedNew() {
   const why = await props.person?.recoverySaved();

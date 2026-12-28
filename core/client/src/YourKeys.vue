@@ -548,7 +548,9 @@ const saving = ref(false);
 /** What copying it, or saying it is saved, answered (0577): said under Your identity, where it was done. */
 const recoveryNote = ref<{ ok: boolean; text: string } | null>(null);
 async function copyRecovery() {
-  recoveryNote.value = person.value && (await person.value.copyRecovery()) ? { ok: true, text: S.person.recoveryCopied } : { ok: false, text: S.person.nothing };
+  if (!person.value) return;
+  const why = await person.value.copyRecovery();
+  recoveryNote.value = why ? { ok: false, text: why } : { ok: true, text: S.person.recoveryCopied };
 }
 /** Saved elsewhere, said under Your identity: taken off this device (its file and the key store's copy). */
 async function savedFromIdentity() {

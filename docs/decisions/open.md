@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 577 left for later, in 427 records.
+360 not decided and 579 left for later, in 427 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 137
-- [Identity, keys and permissions](#identity-keys-and-permissions): 194
+- [Sync, history and backups](#sync-history-and-backups): 136
+- [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -1862,7 +1862,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts, or a policy that needs none (step 5).
 - A device with no internet on a local network finds the others there by the workspace's secret still (the local network's key): one that missed two secrets is not found there until it has been online once.
-- A fork made in place keeps its folder's key, and asks a device first for the fork, then for the workspace it came from: with a device that holds both under one key, it has the fork's link alone.
 - Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one that can.
 
 *Later* ([Later](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md#later)):
@@ -2330,12 +2329,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - To be tried on devices: a phone removed and signed in again, with a workspace whose secret changed meanwhile.
 - Beside a device on 0.37.0, not tried: it reads a removal the old way.
 
-### [1030](1030-a-claim-of-yours-stays-in-your-list.md) A workspace you claimed stays in your list as you claimed it
-
-*Not decided* ([Not decided](1030-a-claim-of-yours-stays-in-your-list.md#not-decided)):
-
-- Someone else's claim joined on one device of yours, another having the workspace as it was: you own neither, so the two still write by turns until the other hears that you left.
-
 ### [1039](1039-the-policy-of-protocol-34-reviewed.md) The policy of protocol 34 reviewed: three faults shown, and what the gate loses
 
 *Not decided* ([Not decided](1039-the-policy-of-protocol-34-reviewed.md#not-decided)):
@@ -2543,14 +2536,26 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A beginning not heard of here is still asked about in a claim's words before the copy is let in, though nothing is left if it proves the same workspace.
 - What a server's join, a link, a page published, or a reader's yes lost at a beginning is still only said.
-- A server that holds the workspace as it was cannot hold its claim, and answers the claim's link as if it had joined.
-- A fork's own identity (the workspace's ID and its first beginning, the same across tidyings and handovers), where it came from said in its genesis, a record of the forks known kept on both sides, and two forks held…
 
 ### [1067](1067-a-change-names-its-person-alone.md) A change names its person alone
 
 *Later* ([Later](1067-a-change-names-its-person-alone.md#later)):
 
 - The number read no more (`TRANSITION(1067, until 0.41)`).
+
+### [1069](1069-a-fork-is-a-workspace-of-its-own.md) A fork is a workspace of its own, which says where it came from
+
+*Not decided* ([Not decided](1069-a-fork-is-a-workspace-of-its-own.md#not-decided)):
+
+- What passes between a workspace and its forks: Someone in one hears of a fork only from its notice, or a link sent to them; a fork begun by someone already out leaves no notice.
+- Whether an owner may fork: They must still give the owner's role to someone else first, as a fork leaves the workspace it came from.
+
+*Later* ([Later](1069-a-fork-is-a-workspace-of-its-own.md#later)):
+
+- The interface: the forks of a workspace shown with who is in each, going from one to another, and joining one beside the copy held as well as by moving it over.
+- Forks of the same workspace do not know of each other where one was made after the other had left.
+- Places are offered back by themselves only until a fork's log is first begun again; after that an admin gives them.
+- A backup kept by a fork and one kept by the workspace it came from share an address where both are yours.
 
 ## Hosts, hubs and servers
 

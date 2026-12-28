@@ -228,7 +228,7 @@ export class HubNodes {
         sealed.found = true;
         continue;
       }
-      return publishedPage(host, policy.workspace, pub);
+      return publishedPage(host, policy.origin, pub);
     }
     return undefined;
   }

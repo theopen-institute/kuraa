@@ -134,7 +134,7 @@ describe('the folders of before, brought under the device’s one key (1040)', (
     expect(await listed(b, field.id)).toEqual([`Ada:${keyOf(a, 'field').slice(0, 8)}`]);
     expect((await peers(a, 'field').status()).removed).toBe(false);
     // The keys of before are devices to meet no longer, on the device carried and on the other: each said so in the records.
-    const toMeet = async (h: RunningHub, id: string) => (await peers(h, id).node.identity.devicesToMeet()).map((m) => m.key);
+    const toMeet = async (h: RunningHub, id: string) => (await peers(h, id).node.identity.members()).map((m) => m.key);
     await until(async () => !(await toMeet(a, 'field')).includes(was.b[0]!), 30_000, 'Bo’s key of before no longer one to meet, for Ada');
     expect(await toMeet(a, 'field')).toEqual([keyOf(b, field.id)]);
     await until(async () => (await toMeet(b, second.id)).length === 1, 30_000, 'Ada’s key of before no longer one to meet, for Bo');

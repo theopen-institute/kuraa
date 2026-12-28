@@ -25,10 +25,10 @@ const LEFT_OVER = new Set(['base', 'base-order.json', 'legacy-last.json', 'words
 const PACK_LEFT = /^(pack|sealed-ref)-[0-9a-f]{12}\.pack$/;
 
 /** What was in git's config, and what each is called in the workspace's file. */
-const TEXTS = { 'kuraa.workspace': 'workspace', 'kuraa.secret': 'secret', 'kuraa.genesis': 'genesis', 'kuraa.forkedfrom': 'forkedFrom', 'kuraa.originsecret': 'originSecret', 'kuraa.devicename': 'deviceName' } as const;
+const TEXTS = { 'kuraa.workspace': 'workspace', 'kuraa.secret': 'secret', 'kuraa.genesis': 'genesis', 'kuraa.forkedfrom': 'forkedFrom', 'kuraa.devicename': 'deviceName' } as const;
 const LISTS = { 'kuraa.revokedlinks': 'revokedLinks', 'kuraa.dismissedclashes': 'dismissedClashes' } as const;
 /** Settings no version reads now: only taken away. */
-const UNREAD = ['kuraa.secretbefore', 'kuraa.handover', 'kuraa.removed'];
+const UNREAD = ['kuraa.originsecret', 'kuraa.secretbefore', 'kuraa.handover', 'kuraa.removed'];
 const SETTINGS = [...Object.keys(TEXTS), ...Object.keys(LISTS), ...UNREAD];
 const SIGNERS = 'gpg.ssh.allowedSignersFile';
 

@@ -267,6 +267,7 @@ The build installed on the owner's Mac and iPhone, on their real workspaces, the
   network's key): one that missed two secrets is not found there until it has been online once.
 - A fork made in place keeps its folder's key, and asks a device first for the fork, then for the workspace it came
   from: with a device that holds both under one key, it has the fork's link alone.
+  *Settled by [1069](1069-a-fork-is-a-workspace-of-its-own.md): a fork no longer asks for the workspace it came from.*
 - **What a key that lasts gives away.** A device's key is its address on the network, and since stage a it never
   changes. Anyone who was ever in a workspace with a device knows that key, and can from then on, after being removed
   too, see when the device is online and from which IP address, whatever workspaces it holds; and with a workspace's
@@ -283,7 +284,8 @@ The build installed on the owner's Mac and iPhone, on their real workspaces, the
 - Two folders of one workspace on a device (a folder duplicated and opened as a device of its own), or a workspace
   and its fork, are under the device's one key and give the same tag: the first is answered for, the second syncs
   with no one and says nothing. One function to decide which key a folder gets, for every way in, with that check
-  (the review of 26 December). Not built.
+  (the review of 26 December). Not built. (A fork has an ID, so a tag, of its own since
+  [1069](1069-a-fork-is-a-workspace-of-its-own.md): what is left is two folders of one workspace.)
 - A device removed while it had no link for a workspace, its connection held by another workspace, stays carried
   that workspace's sealed pack logs (ciphertext of later packs only) until the connection closes. Not built.
 - Killed after a join finished and before it is listed, the folder is removed and joined again, which needs a

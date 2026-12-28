@@ -120,17 +120,17 @@ describe('the gate, step 4', () => {
     const before = await signed('free.md', 'Before too.\n', named([gone[1]!]));
     // A copy with nothing of it yet: only those two would do, and nothing has built on them yet: waited for, as ever.
     await arriving(async () => {
-      expect(await policyWaits(r.git, null, before, p.known)).toEqual([...gone].sort());
+      expect(await policyWaits(r.git, null, before, p.known, p.policy)).toEqual([...gone].sort());
       expect((await gate(r.git, null, before, p)).waitFor).toEqual([...gone].sort());
     });
     // Held here already, on a branch of this device's (another branch's, merged into it long since): nothing waited for
     // (0935; Field Notes on the iPhone, 2026-12-19).
-    expect(await policyWaits(r.git, null, before, p.known)).toEqual([]);
+    expect(await policyWaits(r.git, null, before, p.known, p.policy)).toEqual([]);
     expect((await gate(r.git, null, before, p)).waitFor).toEqual([]);
     // Since the start: Ada's work on top of it, under the policy as this device holds it.
     const since = await signed('free.md', 'Since.\n', named(heads));
     await arriving(async () => {
-      expect(await policyWaits(r.git, null, since, p.known)).toEqual([]);
+      expect(await policyWaits(r.git, null, since, p.known, p.policy)).toEqual([]);
       const g = await gate(r.git, null, since, p);
       expect(g.waitFor).toEqual([]);
       // Judged all the same, by the policy as it stands: all Ada's to make.
@@ -141,13 +141,13 @@ describe('the gate, step 4', () => {
     const coming = 'aa'.repeat(32);
     const ahead = await signed('notes.md', '# Notes\n\nAhead.\n', named([...heads, coming]));
     await arriving(async () => {
-      expect(await policyWaits(r.git, null, ahead, p.known)).toEqual([coming]);
-      expect(await policyWaits(r.git, since, ahead, p.known)).toEqual([coming]);
+      expect(await policyWaits(r.git, null, ahead, p.known, p.policy)).toEqual([coming]);
+      expect(await policyWaits(r.git, since, ahead, p.known, p.policy)).toEqual([coming]);
     });
     // Built on only by work that names it: nothing vouches for the old ones then, and they are waited for with it.
     run(r.dir, 'reset', '-q', '--hard', before);
     const aside = await signed('free.md', 'Aside.\n', named([...heads, coming]));
-    await arriving(async () => expect(await policyWaits(r.git, null, aside, p.known)).toEqual([...gone, coming].sort()));
+    await arriving(async () => expect(await policyWaits(r.git, null, aside, p.known, p.policy)).toEqual([...gone, coming].sort()));
   });
 
   it('counts a key as someone’s only where the workspace has or had them: an identity no one let in is no one (0112)', async () => {
@@ -1100,6 +1100,35 @@ describe('the gate, step 4', () => {
     expect(await refused(await bos([`Kuraa-Workspace: ${elsewhere}`]), null)).toEqual([['notes.md', 'Ada']]);
     // Not asked (no workspace given): as before, his wherever made.
     expect((await gate(r.git, r.base, await bos([`Kuraa-Workspace: ${elsewhere}`]), { ...ctx, workspace: undefined })).refused).toEqual([]);
+  });
+
+  it('counts a commit made in the workspace this one was forked from as its signer’s, and waits for no policy of there (1069)', async () => {
+    const r = repo();
+    const origin = 'cd'.repeat(16);
+    // A fork of `origin`, by Ada: notes.md is Bo's alone to change in it, as it was there.
+    const entries: PolicyEntry[] = [];
+    const personOf = (k: string) => [ada, bo].find((p) => hex(p.key) === k)?.id ?? null;
+    const read = () => evaluate(entries, { workspace: WS, pin: entries[0]?.id ?? null, personOf });
+    const add = (op: PolicyOp) => entries.push(makeOp(WS, op, op.t === 'genesis' ? [] : read().heads, ada.key));
+    add({ t: 'genesis', state: { ...firstState(ada.id), forks: [{ workspace: origin, by: ada.id, at: Date.now() }] } });
+    add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' });
+    add({ t: 'perm', path: 'notes.md', write: [bo.id] });
+    const p = { policy: read(), known: new Set(entries.map((e) => e.id)), personOf, nameOf: (id: string) => (id === bo.id ? 'Bo' : 'Ada') };
+    const bos = (lines: string[]) => {
+      run(r.dir, 'checkout', '-q', '-f', '-B', 'main', r.base);
+      writeFileSync(join(r.dir, 'notes.md'), `# Notes\n\nBo’s, ${lines.join(', ')}.\n`);
+      return commitSigned(r.git, ['notes.md'], `Change notes.md\n\n${lines.join('\n')}`, bo.key);
+    };
+    // Written there just before the fork and brought by Ada: his, and the operation it names is not asked for here.
+    const there = await bos([`Kuraa-Policy: ${'ef'.repeat(32)}`, `Kuraa-Workspace: ${origin}`]);
+    run(r.dir, 'update-ref', 'refs/heads/main', r.base);
+    const g = await gate(r.git, r.base, there, { ...p, servers: new Set(), held: p.known, workspace: WS, from: ada.id });
+    expect(g.waitFor).toEqual([]);
+    expect(g.refused).toEqual([]);
+    // One made in any other workspace is still the one's who brings it.
+    const other = await bos([`Kuraa-Workspace: ${'ef'.repeat(16)}`]);
+    run(r.dir, 'update-ref', 'refs/heads/main', r.base);
+    expect((await gate(r.git, r.base, other, { ...p, servers: new Set(), held: p.known, workspace: WS, from: ada.id })).refused.map((x) => [x.path, x.by])).toEqual([['notes.md', 'Ada']]);
   });
 });
 

@@ -16,7 +16,8 @@
 import { hashing } from '../base/crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
 import { noCuts, type Cuts } from './cuts.js';
-import type { GenesisState, PolicyOp, SpaceEntry } from './policyOps.js';
+import type { ForkedFrom, GenesisState, PolicyOp, SpaceEntry } from './policyOps.js';
+import { originOf } from './origin.js';
 
 export type Role = 'admin' | 'member';
 
@@ -94,12 +95,12 @@ export function documentsBeside(path: string): string[] {
 
 /**
  * The workspace's own history as a space (0757, 0073 step 8): in a sealed workspace, its branches are sealed as a
- * space whose audience is everyone in it, under this ID, made from the workspace's so that every device knows it
+ * space whose audience is everyone in it, under this ID, made from the workspace's (a fork's: from its origin's, Policy.origin) so that every device knows it
  * without a record. No space operation may name it (judging.ts).
  */
 export const everyoneSpace = (workspace: string): string => sha256(`kuraa-everyone-space\0${workspace}`).slice(0, 32);
 
-/** A private path, as a permission names it: its hash, in this workspace (0069). */
+/** A private path, as a permission names it: its hash, in this workspace (0069; a fork: in its origin, Policy.origin). */
 export const hashedPath = (workspace: string, path: string) => `h:${sha256(`kuraa-path\0${workspace}\0${path}`)}`;
 
 /** The paths whose permissions count for a file or folder, nearest first: itself, each folder it is in, and everything (''). */
@@ -185,8 +186,10 @@ export interface PolicyParts {
   unlinked?: Set<string>;
   /** Invite links unlinked for one group by an admin of it alone, as `<link> <group>` (0931). */
   unlinkedIn?: Set<string>;
-  /** The workspace it is of: what private paths are hashed with. */
+  /** The workspace it is of. */
   workspace?: string;
+  /** The workspaces it was forked from (1069), the first of them first. */
+  forks?: readonly ForkedFrom[];
   /** Servers in the workspace (0099): their signing keys. */
   servers?: Set<string>;
   /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
@@ -243,6 +246,14 @@ export class Policy {
   readonly unlinked: Set<string>;
   private readonly unlinkedIn: Set<string>;
   readonly workspace: string;
+  /** The workspaces it was forked from (1069), the first of them first; none where it is no fork. */
+  readonly forks: readonly ForkedFrom[];
+  /**
+   * The ID what is written in it is named by (1069): the first workspace of its line, its own where it is no fork. Its
+   * private paths are hashed with it, and its history sealed as a space of it: a fork goes on from data named so, whose
+   * permissions and sealed work would else say nothing in it.
+   */
+  readonly origin: string;
   readonly servers: Set<string>;
   /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
   readonly sealed: boolean;
@@ -305,6 +316,8 @@ export class Policy {
     this.unlinked = p.unlinked ?? new Set();
     this.unlinkedIn = p.unlinkedIn ?? new Set();
     this.workspace = p.workspace ?? '';
+    this.forks = p.forks ?? [];
+    this.origin = originOf(this.workspace, this.forks);
     this.servers = p.servers ?? new Set();
     this.sealed = p.sealed === true;
     this.unsealed = !this.sealed && p.unsealed === true;
@@ -410,7 +423,7 @@ export class Policy {
 
   /** The ID of the workspace's own history as a space (0757: everyoneSpace), whose readers are everyone in it once it is sealed. */
   get everyone(): string {
-    return everyoneSpace(this.workspace);
+    return everyoneSpace(this.origin);
   }
 
   /**
@@ -484,7 +497,7 @@ export class Policy {
   permAt(path: string): { key: string; perm: Perm } | null {
     const plain = this.perms.get(path);
     if (plain) return { key: path, perm: plain };
-    const key = hashedPath(this.workspace, path);
+    const key = hashedPath(this.origin, path);
     const hashed = this.perms.get(key);
     return hashed ? { key, perm: hashed } : null;
   }

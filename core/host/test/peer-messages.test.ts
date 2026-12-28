@@ -11,7 +11,7 @@ const room = (op: string, more: Record<string, unknown>) => ({ type: 'room', op,
 
 /** Each kind: a message of its shape, as this release sends it, and what makes one not so. */
 const kinds: [string, Record<string, unknown>, Record<string, unknown>][] = [
-  ['hello', { type: 'hello', workspace: 'w', forkedFrom: null, merges: '', digest: '', protocol: 18, minProtocol: 15, rooms: 2, heads: { main: COMMIT }, offers: [{ work: 'a kind not known yet' }], wake: 'any' }, { digest: 5 }],
+  ['hello', { type: 'hello', workspace: 'w', merges: '', digest: '', protocol: 18, minProtocol: 15, rooms: 2, heads: { main: COMMIT }, offers: [{ work: 'a kind not known yet' }], wake: 'any' }, { digest: 5 }],
   ['hello (protocol)', { type: 'hello', workspace: 'w', merges: '', digest: '' }, { protocol: 1.5 }],
   ['welcome', { type: 'welcome', name: 'Ada', members: [{ key: KEY, name: 'Ada' }], branch: 'main', records: [], secret: 'aa'.repeat(32), parts: 2 }, { members: [{ key: 'not a key', name: 'Ada' }] }],
   ['welcome (secret)', { type: 'welcome', name: 'Ada', members: [], branch: 'main', records: [] }, { secret: 'not hex' }],

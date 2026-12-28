@@ -22,7 +22,7 @@ import { decodeLink, linkProofFor } from '../src/peers/invite.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, type PolicyContext } from '../src/peers/judging.js';
-import { foundedState } from '../src/peers/founding.js';
+import { forkHere } from './forkHere.js';
 import { evaluate, joinOp } from './policyOf.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
@@ -977,34 +977,34 @@ describe('a computer blocked in its own workspace (0138)', () => {
     await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: identity().id, role: 'member' }, adaKey)).rejects.toThrow(BLOCKED_HERE);
   });
 
-  it('is claimed alone: the same workspace, a new secret and genesis, its owner this person, permissions and spaces kept', async () => {
+  it('is claimed alone: a fork, a workspace of its own (1069), its owner this person, permissions and spaces kept', async () => {
     const { id, ws, ada, adaKey, space, self } = await blocked();
     expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(true);
     // Not as anyone else, nor with another key.
     expect(await id.mayFoundAlone(identity().id, adaKey)).toBe(false);
     expect(await id.mayFoundAlone(ada.id, crypto.keyPair())).toBe(false);
-    await id.forkUnder(ada.id, adaKey, foundedState(await id.policy(), ada.id, null));
-    const now = (await id.workspace())!;
-    expect(now.id).toBe(ws.id);
+    const { id: forked } = await forkHere(id, ada.id, adaKey);
+    const now = (await forked.workspace())!;
+    expect(now.id).not.toBe(ws.id);
+    expect(now.forkedFrom).toBe(ws.id);
     expect(now.secret).not.toBe(ws.secret);
-    expect(await id.removed()).not.toContain(self);
-    expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(false);
-    const p = await id.policy();
+    expect(await forked.removed()).not.toContain(self);
+    expect(await forked.mayFoundAlone(ada.id, adaKey)).toBe(false);
+    const p = await forked.policy();
     expect(p.isOwner(ada.id)).toBe(true);
     expect(p.out.keys.size).toBe(0);
     expect(p.spaces.get(space)?.audience).toEqual([ada.id]);
     expect([...p.perms.values()]).toEqual([{ read: [ada.id], write: [ada.id], space }]);
     // The old policy let go of: every policy record left is its genesis, or counts from it.
-    const policies = (await id.records()).filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis');
+    const policies = (await forked.records()).filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis');
     expect(policies.every((r) => p.applied.includes(r.subject))).toBe(true);
   });
 
   it('a device still in is not urged to claim it, but may: a fork of its own copy (0753)', async () => {
     const { id, ws, ada, adaKey } = await workspace();
     expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(false);
-    const genesis = await id.forkUnder(ada.id, adaKey, foundedState(await id.policy(), ada.id, null));
-    expect((await id.workspace())!.id).toBe(ws.id);
-    expect((await id.policy()).isOwner(ada.id)).toBe(true);
-    expect(genesis).toBeTruthy();
+    const { id: forked } = await forkHere(id, ada.id, adaKey);
+    expect((await forked.workspace())!.forkedFrom).toBe(ws.id);
+    expect((await forked.policy()).isOwner(ada.id)).toBe(true);
   });
 });

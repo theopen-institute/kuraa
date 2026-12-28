@@ -126,7 +126,7 @@ function cancel() {
           <template v-if="plan.claims.length">
             <p class="menu-facts">{{ S.claim.claimsBefore }}</p>
             <ul class="claim-list" data-testid="claim-claims">
-              <li v-for="c in plan.claims" :key="c.genesis">{{ claimWords(c) }} {{ joinedWords(c, plan.you) }}</li>
+              <li v-for="c in plan.claims" :key="c.fork">{{ claimWords(c) }} {{ joinedWords(c, plan.you) }}</li>
             </ul>
           </template>
         </template>

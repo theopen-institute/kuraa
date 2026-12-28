@@ -236,7 +236,7 @@ export function linkFrom(answers: LinkAnswers): WorkspaceLink {
   if (!('info' in answers.peers)) return { reachable: answers.peers.reachable, devices: null, online: null, state: null, trouble: [], health: null };
   const peers = answers.peers.info;
   try {
-    const devices = peers.enabled ? peers.devices.filter((d) => !d.related) : [];
+    const devices = peers.enabled ? peers.devices : [];
     const targets = backups?.backups ?? [];
     // How it syncs, as facts (0417 §6: `kuraa.sync-state`): what the warning reads.
     const state = syncStateOf(peers, targets);

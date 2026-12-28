@@ -13,7 +13,6 @@
 //   kuraa name <name> [--dir .]                  what this device is called
 //   kuraa person [create <name> | use [--dir .] | revoke <key>]
 //                                                     your identity, and this computer's signing key (person.ts)
-//   kuraa fork     [--dir .]                     make this copy a workspace of its own
 //   kuraa signing-key                            the key commits made on this computer are signed with, for GitHub
 //   kuraa relay [--bootstrap host:port]          run a relay (relay.ts) on this computer, and print its key, for
 //                                                     others to name (--relay, or Preferences): for computers that cannot
@@ -53,7 +52,7 @@ import { stateDirOf } from '../stateDir.js';
 /** Commands, and other names they go by. */
 const ALIASES: Record<string, string> = { link: 'invite', links: 'invites', 'revoke-link': 'revoke-invite', backup: 'online' };
 
-export const PEER_COMMANDS = ['invite', 'invites', 'revoke-invite', 'join', 'devices', 'name', 'people', 'role', 'owner', 'remove-person', 'rules', 'rule', 'group', 'online', 'fork', 'signing-key', 'person', 'relay', ...Object.keys(ALIASES)];
+export const PEER_COMMANDS = ['invite', 'invites', 'revoke-invite', 'join', 'devices', 'name', 'people', 'role', 'owner', 'remove-person', 'rules', 'rule', 'group', 'online', 'signing-key', 'person', 'relay', ...Object.keys(ALIASES)];
 
 /** The ways into a workspace besides the DHT this device knows (node.ts keeps them in hints.json), for an invite link. */
 async function storedHints(dir: string, id: Identity, relays: string[]): Promise<LinkHints> {
@@ -203,7 +202,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       const { id } = await identityAt(values.dir!);
       const ws = await id.workspace();
       if (!ws) return say('This repository is not shared between devices (kuraa invite makes it so).');
-      say(`workspace ${ws.id}${ws.forkedFrom ? ` (forked from ${ws.forkedFrom})` : ''}`);
+      say(`workspace ${ws.id}`);
       const self = (await id.deviceKey()).publicKey.toString('hex');
       const whose = async (k: string) => {
         const p = await id.personOf(k);
@@ -387,13 +386,6 @@ export async function peerCommand(argv: string[]): Promise<void> {
     case 'online':
       // Kept in your settings since 0422, which the command line does not keep: each of your computers' apps keeps them.
       throw new Error('Your personal backups are kept in your settings, the same on each of your computers: add one in the app, in Settings › You › Personal backup.');
-    case 'fork': {
-      const { git, id } = await identityAt(values.dir!);
-      const head = await git.head();
-      if (!head) throw new Error('This workspace has no commit yet');
-      const ws = await id.fork(head);
-      return say(`This copy is now workspace ${ws.id}, forked from ${ws.forkedFrom}. Its devices stay as remotes to fetch from by hand.`);
-    }
     case 'signing-key': {
       // Commits are signed with this computer's signing key for its person (0035), not the device's connection key.
       say(`${sshPublicKey((await signingKey()).publicKey)} kuraa-${(await readPerson())?.name.replace(/\s+/g, '-') || 'signing-key'}`);

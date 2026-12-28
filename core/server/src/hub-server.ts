@@ -292,7 +292,7 @@ export class ServerPart implements ServerRole {
   private async members(id: string): Promise<{ online: number; devices: number; brought: number | null }> {
     const peers = this.hub.peersOf(id);
     const status = peers ? await peers.status().catch(() => null) : null;
-    const members = (status?.devices ?? []).filter((d) => !d.server && !d.related);
+    const members = (status?.devices ?? []).filter((d) => !d.server);
     return { online: members.filter((d) => d.online).length, devices: members.length, brought: peers?.lastBrought ?? null };
   }
 

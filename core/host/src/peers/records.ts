@@ -43,7 +43,7 @@ import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingDeviceText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText, xwingKeyText, xwingStatementText } from '@kuraa-writer/kernel/signed';
-import { entrySigned, handoverMessage, readEntry, sealedSecret, sealedSecretText, signedOp, type PolicyEntry, type SealedSecret, type SignedEntry, type SignedOp } from './policyOps.js';
+import { entrySigned, handoverMessage, readEntry, sealedSecret, sealedSecretText, signedOp, WORKSPACE_ID, type PolicyEntry, type SealedSecret, type SignedEntry, type SignedOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
@@ -166,14 +166,14 @@ export interface MemberRecord {
    * their identity; `person`, the identity that takes their place; `signer`, a signing key of whoever recognised it,
    * whose `proof` signs continuesMessage. Said only: what the policy gives each is its operations'.
    *
-   * founded (0689): the workspace founded again (0688) under `subject`, its new genesis, by whoever's signing key is
+   * founded (0689): the workspace forked (0688, 1069) as `subject`, the fork's ID (of one made before 1069, its genesis), by whoever's signing key is
    * `signer`, in the place of `person`, the owner who lost their identity; `places`, each other one's groups and roles
    * as they were, to give back as they come. `proof` signs foundedMessage. Made before its maker leaves, so those who
    * stay know where it went on; kept as the copies go on in it, so anyone there who may gives the places back.
    * Since 0753 a claim of ownership: `contests`, the claimant does not say they are the owner (no place swapped), the
    * claim made against the owner's; absent, they say they are (reclaiming), as every one before 0753 did.
    *
-   * joined (0753): `person` goes on in the claim under `subject`, its genesis, leaving this workspace for it; `signer`,
+   * joined (0753): `person` goes on in the claim `subject`, named as above, leaving this workspace for it; `signer`,
    * a signing key of theirs, whose `proof` signs joinedMessage. Made before their device leaves, so those who stay see
    * who joined each claim.
    */
@@ -271,12 +271,12 @@ export const keyNameMessage = (key: string, person: string, name: string, server
  */
 export const continuesMessage = (workspace: string, removal: string, person: string, n?: number) => Buffer.from(signedText('kuraa-continues', workspace, removal, person, ...numbered(n)));
 /**
- * What a signing key signs to say the workspace was founded again under `genesis` in the place of its owner (`owner`),
+ * What a signing key signs to say the workspace was forked as `fork` in the place of its owner (`owner`),
  * with the places to give back (0689).
  */
-export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][], contests = false, n?: number) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places), ...(contests ? ['contests'] : []), ...numbered(n)));
-/** What a signing key signs to say its person goes on in the claim under `genesis`, leaving the workspace for it (0753). */
-export const joinedMessage = (workspace: string, genesis: string, person: string, n?: number) => Buffer.from(signedText('kuraa-joined', workspace, genesis, person, ...numbered(n)));
+export const foundedMessage = (workspace: string, fork: string, owner: string, places: [string, string, string][], contests = false, n?: number) => Buffer.from(signedText('kuraa-founded', workspace, fork, owner, JSON.stringify(places), ...(contests ? ['contests'] : []), ...numbered(n)));
+/** What a signing key signs to say its person goes on in the claim `fork`, leaving the workspace for it (0753). */
+export const joinedMessage = (workspace: string, fork: string, person: string, n?: number) => Buffer.from(signedText('kuraa-joined', workspace, fork, person, ...numbered(n)));
 /** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON, `at` when (0709). */
 export const accountYouMessage = (server: string, email: string, you: string, at: number) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex'), at));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
@@ -389,6 +389,9 @@ const anyRecord = z.object({
   personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent, under: absent, of: absent, sealed: absent,
 });
 
+/** A fork (1069): by its ID; one made before forks had an ID of their own, by its genesis. */
+const forkNamed = hexKey.or(z.string().regex(WORKSPACE_ID));
+
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
 const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId, under: hexKey.optional() }),
@@ -417,10 +420,10 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
   anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
-  // The workspace founded again (0689): its new genesis, the owner whose place was taken, the places to give back.
-  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional(), n: z.int().positive().optional() }),
-  // Someone gone on in a claim of ownership (0753): its genesis, the person, their signing key.
-  anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
+  // The workspace forked (0689, 1069): the fork, by its ID, the owner whose place was taken, the places to give back.
+  anyRecord.extend({ kind: z.literal('founded'), subject: forkNamed, person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional(), n: z.int().positive().optional() }),
+  // Someone gone on in a claim of ownership (0753): the fork, by its ID, the person, their signing key.
+  anyRecord.extend({ kind: z.literal('joined'), subject: forkNamed, person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
   // Its maker (0918): the person, and in one made before 1067 a statement's number (entrySigned checks them against the operation's signature).
   anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature, n: z.int().positive().optional() }).refine((r) => r.n === undefined || r.person !== undefined),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads, n: z.int().positive().optional(), under: hexKey.optional() }),

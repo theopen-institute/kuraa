@@ -95,7 +95,7 @@ describe("the hub's notices (0628)", () => {
 describe('sync trouble (0391)', () => {
   type Device = Partial<PeersStatus['devices'][number]>;
   const status = (o: Omit<Partial<PeersStatus>, 'devices'> & { devices?: Device[] }) =>
-    ({ removed: false, noContactSince: null, network: { kind: 'open', tcp: null, lan: false }, ...o, devices: (o.devices ?? []).map((d: Device) => ({ name: 'Server', server: false, online: false, related: false, ...d })) }) as unknown as PeersStatus;
+    ({ removed: false, noContactSince: null, network: { kind: 'open', tcp: null, lan: false }, ...o, devices: (o.devices ?? []).map((d: Device) => ({ name: 'Server', server: false, online: false, ...d })) }) as unknown as PeersStatus;
 
   it('is only what fails (0662): an online copy failing while online, this device removed, another Kuraa, a full server; never delayed or offline', () => {
     expect(troubleOf(null, ['fatal: Authentication failed\nmore'])).toEqual({ line: syncTroubleWords.online('fatal: Authentication failed'), since: null });

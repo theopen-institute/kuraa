@@ -40,7 +40,7 @@ import { Behind } from './behind.js';
 import { Bringing } from './bringing.js';
 import { PerDevice } from './perDevice.js';
 import { ReturnedWork } from './returned.js';
-import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
+import { Members, type ClaimLink, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { mayChange as mayChangeAt } from './gate.js';
 import { commitSigner } from '../signing.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
@@ -166,8 +166,6 @@ export interface DeviceInfo {
    * takes them, so their histories never part.
    */
   otherVersion: boolean;
-  /** A fork of this workspace, or the workspace this one was forked from: fetched from, never merged on its own. */
-  related: boolean;
   /**
    * Another copy of the workspace on this computer (0138): it signs with this
    * computer's key, so it is not removed from here (that would block this
@@ -1146,17 +1144,18 @@ export class Peers {
     return this.members.claimPlan();
   }
 
-  fork(f: Founding): Promise<void> {
-    return this.members.fork(f);
+  /** What begins a fork beside this copy (1069: Members.forking). */
+  forking(): ReturnType<Members['forking']> {
+    return this.members.forking();
   }
 
   /** The claim of ownership a link is for, as this copy's notices say (0753). */
-  claimOf(link: { granter: string }): Promise<ClaimShown | null> {
+  claimOf(link: ClaimLink): Promise<ClaimShown | null> {
     return this.members.claimOf(link);
   }
 
   /** That this person joins the claim a link is for, said before leaving (0753). */
-  sayJoined(link: { genesis: string; granter: string }): Promise<void> {
+  sayJoined(link: ClaimLink): Promise<void> {
     return this.members.sayJoined(link);
   }
 
@@ -1170,7 +1169,7 @@ export class Peers {
     return this.members.reacting.changed();
   }
 
-  mayGoOnIn(link: { workspace: string; genesis: string | null }): Promise<string | null> {
+  mayGoOnIn(link: Parameters<Members['mayGoOnIn']>[0]): Promise<string | null> {
     return this.members.mayGoOnIn(link);
   }
 
@@ -1214,7 +1213,7 @@ export class Peers {
     const own = kuraaVersion();
     const me = (await id.personOf((await this.node.signingKeyNow()).publicKey.toString('hex')))?.key ?? null;
     const out: ApartDevice[] = [];
-    for (const m of await id.devicesToMeet()) {
+    for (const m of await id.members()) {
       if (!keys.includes(m.key)) continue;
       const release = this.node.releases.get(m.key);
       const person = await id.personOf(m.key);
@@ -1229,7 +1228,7 @@ export class Peers {
     const mine = (await this.node.signingKeyNow()).publicKey.toString('hex');
     const names = await id.deviceNames();
     const head = await this.myHead();
-    for (const m of await id.devicesToMeet()) {
+    for (const m of await id.members()) {
       const link = this.node.links.get(m.key);
       const held = link?.accepted && !link.closed && this.sameWorkspace(link) ? await this.holding(link, head) : null;
       devices.push({
@@ -1241,7 +1240,6 @@ export class Peers {
         online: !!link?.accepted && !link.closed,
         through: this.node.through(m.key).map((l) => l.key),
         otherVersion: this.node.mergesDiffer(m.key),
-        related: !!link?.hello && link.hello.workspace !== this.node.ws.id,
         thisComputer: (await id.signingKeyOf(m.key)) === mine,
         kuraa: versionOf(this.node.versions.get(m.key)),
         release: this.node.releases.get(m.key) ?? null,

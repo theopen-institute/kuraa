@@ -80,10 +80,8 @@ export class Hellos {
     // device's key (on the local network, from the DHT, a member once) can connect, and this hello goes before
     // anything is heard. A device joining says it, asking to be let in.
     const told = paired || link.belongs || !!this.ctx.joining();
-    // Its workspace, and the one it was forked from, to the same and to a device of the workspace it was forked from,
-    // which meets this one as a fork's (0674): to anyone else, a name that never changes would tie this workspace's
-    // devices together, week after week, whatever its topics. A device of the same workspace knows it by `belongs`.
-    const named = told || (await this.ofOrigin(link.key));
+    // Its workspace, to the same (0674): to anyone else, a name that never changes would tie this workspace's devices
+    // together, week after week, whatever its topics. A device of the same workspace knows it by `belongs`.
     const version = kuraaVersion();
     const sealed = paired ? await this.ctx.sealedSaid(link.key) : null;
     return {
@@ -98,8 +96,7 @@ export class Hellos {
       ...(version && told && updatesItself() ? { updatesItself: true } : {}),
       // Unsaid, '' (a device of a release before takes it as another workspace's, and says bye; it meets this one once it
       // knows it, from the records another member passes on).
-      workspace: named ? this.ctx.ws().id : '',
-      ...(named ? { forkedFrom: this.ctx.ws().forkedFrom } : {}),
+      workspace: told ? this.ctx.ws().id : '',
       ...(told ? { name: this.ctx.name() } : {}),
       ...(this.ctx.ws().secret && !this.ctx.joining() ? { belongs: belongsFor(this.ctx.ws().secret, this.ctx.myKey(), link.key) } : {}),
       // The key it had before the device's one (1040), until the other end has let it in under this one.
@@ -202,12 +199,6 @@ export class Hellos {
     const proof = linkProofFor(l, signer);
     const holder = proof ? holderProofFor(l, signing, this.ctx.myKey()) : null;
     return { signer, ...(proof ? { linkProof: proof } : {}), ...(holder ? { holderProof: holder } : {}) };
-  }
-
-  /** Whether a device is in the workspace this one was forked from, as its records say (0072): it meets this one as a fork's. */
-  private async ofOrigin(device: string): Promise<boolean> {
-    const origin = this.ctx.ws().forkedFrom?.split('@')[0];
-    return !!origin && (await this.ctx.identity.devicesOf(origin)).has(device);
   }
 
   /**

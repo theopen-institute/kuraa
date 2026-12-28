@@ -16,8 +16,8 @@ export interface AwayContext {
   letGoDials(): void;
   /** The devices to meet, the one seen here last first (nodeTransport.ts, devicesToDial). */
   devicesToDial(): Promise<Member[]>;
-  /** The devices this one has to meet (identity.ts, devicesToMeet). */
-  devicesToMeet(): Promise<Member[]>;
+  /** The devices this one has to meet (identity.ts, members). */
+  members(): Promise<Member[]>;
   dial(key: string): void;
   /** Members' servers this device knows take TCP (connections.ts, dialKnown). */
   dialKnown(): Promise<void>;
@@ -91,7 +91,7 @@ export class Away {
    */
   async settle(deadline: number, quiet = 2000): Promise<{ met: number; settled: boolean; metMs: number | null; busyMs: number }> {
     const started = Date.now();
-    const toMeet = (await this.ctx.devicesToMeet()).filter((m) => m.key !== this.ctx.myKey()).length;
+    const toMeet = (await this.ctx.members()).filter((m) => m.key !== this.ctx.myKey()).length;
     let met = -1;
     let still = started;
     // How long until a device was first let in, and for how long something was fetched or served (what a round's

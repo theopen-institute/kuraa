@@ -61,7 +61,7 @@ export interface TransportContext {
   refuse(device: string): boolean;
   /** A link on a connection, to the device whose it is (node.ts, linkUp). */
   linkUp(conn: SwarmConnection, key: string, letGo: () => void, tag: string, before?: boolean): void;
-  /** This workspace's tags on a connection with a device (asking.ts, Asker.tags): its own, then that of the workspace it was forked from. */
+  /** This workspace's tag on a connection with a device (asking.ts, Asker.tags). */
   tags(key: string): string[];
   /** What it shows a device it asks, and whether one asking is answered (asking.ts, Asker; node.ts, mayAsk). */
   shows(key: string): Promise<Shown | undefined>;
@@ -332,7 +332,7 @@ export class NodeTransport {
     if (this.ctx.closing()) return false;
     // Just started: this device dials the others, found by the topic and directly (the others do not
     // know it is back). Hyperswarm looks the topic up again when the network changes; so does this, on its schedule.
-    // The members, and, for a fork, the devices of the workspace it came from (0072).
+    // The members.
     steps.begin('dialling its devices');
     for (const m of await this.devicesToDial()) this.dial(m.key);
     for (const k of joinAs?.dial ?? []) this.dial(k);
@@ -413,7 +413,7 @@ export class NodeTransport {
    */
   async devicesToDial(): Promise<Member[]> {
     const seen = (m: Member) => this.hints.seen[m.key] ?? 0;
-    return (await this.ctx.identity.devicesToMeet()).sort((a, b) => seen(b) - seen(a));
+    return (await this.ctx.identity.members()).sort((a, b) => seen(b) - seen(a));
   }
 
   /** Look the workspace up again on the schedule, from its start (reach.ts, lookAgain). */

@@ -197,7 +197,7 @@ describe('invite links', () => {
     const signing = crypto.keyPair();
     const signer = signing.publicKey.toString('hex');
     const key = crypto.keyPair().publicKey.toString('hex');
-    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, key)! } as ControlMessage;
+    const hello = { type: 'hello', workspace: l.workspace.id, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, key)! } as ControlMessage;
     const connection = () => {
       const said: ControlMessage[] = [];
       const link = new StandIn(key, said);
@@ -234,7 +234,7 @@ describe('invite links', () => {
     const signing = crypto.keyPair();
     const signer = signing.publicKey.toString('hex');
     const joiner = crypto.keyPair().publicKey.toString('hex');
-    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, joiner)! } as ControlMessage;
+    const hello = { type: 'hello', workspace: l.workspace.id, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, joiner)! } as ControlMessage;
     const connection = (key: string) => {
       const said: ControlMessage[] = [];
       const link = new StandIn(key, said);
@@ -272,7 +272,7 @@ describe('invite links', () => {
     const signing = crypto.keyPair();
     const signer = signing.publicKey.toString('hex');
     const key = crypto.keyPair().publicKey.toString('hex');
-    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, key)! } as ControlMessage;
+    const hello = { type: 'hello', workspace: l.workspace.id, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, key)! } as ControlMessage;
     const connection = () => {
       const said: ControlMessage[] = [];
       const link = new StandIn(key, said);
@@ -377,7 +377,7 @@ describe('what a device says to whoever connects', () => {
     const said: ControlMessage[] = [];
     const link = new PeerLink(dialTcp('127.0.0.1', port, device.key, crypto.keyPair()) as unknown as SwarmConnection, () => undefined);
     link.onMessage((m) => said.push(m));
-    link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
+    link.send({ type: 'hello', workspace: ws, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
     await new Promise((r) => setTimeout(r, 3000 * SLOW));
     expect(said).toEqual([]);
     const all = JSON.stringify(said);
@@ -429,7 +429,7 @@ describe('what a device says to whoever connects', () => {
     const lines = () => logged.filter((m) => m.startsWith('peers: turned '));
     const met = async (key: string, name: string, workspace: string) => {
       const link = new StandIn(key, []);
-      await (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, { type: 'hello', workspace, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name } as ControlMessage);
+      await (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, { type: 'hello', workspace, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name } as ControlMessage);
       return link;
     };
     const ws = (await node.identity.workspace())!.id;

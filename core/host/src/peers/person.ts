@@ -584,7 +584,8 @@ function readRecoveryKey(line: string): { id: string; name: string; key: SecretP
   if (!t.startsWith(RECOVERY_PREFIX)) throw new Error(`Not a recovery key (it starts with ${RECOVERY_PREFIX})`);
   const short = readRecoveryKeyLine(t);
   if (short) return { id: short.id, name: short.name, key: crypto.keyPair(Buffer.from(short.seed, 'hex')), events: [] };
-  // TRANSITION(0761, until 0.33): a recovery key of the form before, its identity's whole log in it as JSON
+  // The form before, its identity's whole log in it as JSON: read for good (1073), as one written down may be all its
+  // person has left.
   const v = readLine(t, 'kuraa-recovery');
   const key = v ? keyFromSecret(v.secretKey) : null;
   const events = v && Array.isArray(v.events) ? (v.events as unknown[]).map(readEvent).filter((e): e is KeyEvent => !!e) : [];

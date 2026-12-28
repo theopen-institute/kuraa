@@ -6,7 +6,7 @@ changes: [0050, 0121, 0402, 0702, 0708, 0753]
 # 0761 · A recovery key of fixed length, and invite links written compactly
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0806](0806-the-recovery-key-opens-and-finds.md).
+> Changed by [0806](0806-the-recovery-key-opens-and-finds.md) and [1073](1073-an-old-recovery-key-read-for-good.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-14), built.** The owner found recovery keys *"getting quite long"* and asked

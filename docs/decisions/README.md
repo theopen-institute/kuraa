@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 158 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 209 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 210 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 72 records
@@ -827,7 +827,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | done; changed by [0846](0846-a-copy-holds-the-workspaces-history.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
 | [0759](0759-recovery-options-asked-in-a-dialog.md) | Recovery options, asked in a dialog | done |
 | [0760](0760-the-recovery-key-said-under-your-identity.md) | The recovery key said under Your identity | done |
-| [0761](0761-a-recovery-key-of-fixed-length.md) | A recovery key of fixed length, and invite links written compactly | done; changed by [0806](0806-the-recovery-key-opens-and-finds.md) |
+| [0761](0761-a-recovery-key-of-fixed-length.md) | A recovery key of fixed length, and invite links written compactly | done; changed by [0806](0806-the-recovery-key-opens-and-finds.md), [1073](1073-an-old-recovery-key-read-for-good.md) |
 | [0767](0767-your-devices-each-a-view.md) | Your devices each a view, and one Move your identity… | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md), [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0772](0772-your-identity-says-where-it-is-kept.md) | Your identity key, and where it is kept; settings' heads simpler | done |
 | [0775](0775-who-can-change-it-of-those-who-read-it.md) | Who can change it, of those who read it | done |
@@ -928,7 +928,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1069](1069-a-fork-is-a-workspace-of-its-own.md) | A fork is a workspace of its own, which says where it came from | done; changed by [1070](1070-forks-made-beside-and-known-of.md) |
 | [1070](1070-forks-made-beside-and-known-of.md) | A fork made beside the workspace, and forks known of each other | done; changed by [1071](1071-a-copy-made-with-its-whole-history.md) |
 | [1071](1071-a-copy-made-with-its-whole-history.md) | A copy made with its whole history | done |
-| [1072](1072-one-place-for-each-answer.md) | One place for each answer in the policy and identity code | done |
+| [1072](1072-one-place-for-each-answer.md) | One place for each answer in the policy and identity code | done; changed by [1073](1073-an-old-recovery-key-read-for-good.md) |
+| [1073](1073-an-old-recovery-key-read-for-good.md) | An old recovery key is read for good | done |
 
 ## Hosts, hubs and servers
 

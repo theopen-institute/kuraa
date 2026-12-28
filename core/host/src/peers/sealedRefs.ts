@@ -1561,12 +1561,14 @@ export class SealedRefs {
         while (this.readAgain && !this.closed) {
           this.readAgain = false;
           took = (await this.readRound()) || took;
+          if (this.readAgain || this.closed) continue;
+          // What a chain of this device's own waited for may be in what was read.
+          // Or a better base than its own chain's, or its work on it to be made one.
+          // One asked for while this looks is read too, in the round after: it was let go by, and what it was for not read.
+          const [own, any] = [this.ownRead, took];
+          this.ownRead = took = false;
+          if (own || (any && (this.lacks || (await this.basesMoved())))) this.ctx.again?.();
         }
-        // What a chain of this device's own waited for may be in what was read.
-        // Or a better base than its own chain's, or its work on it to be made one.
-        const own = this.ownRead;
-        this.ownRead = false;
-        if (!this.closed && (own || (took && (this.lacks || (await this.basesMoved()))))) this.ctx.again?.();
       } finally {
         this.readRunning = null;
       }

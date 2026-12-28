@@ -188,6 +188,16 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     const everyone = (await a.host.peers!.node.identity.policy()).everyone!;
     const both = (dir: string) => new Set(chainsOf(dir).filter((c) => c.startsWith(`${everyone}/`)).map((c) => c.split('/')[1])).size === 2;
     await until(() => both(dirA) && both(dirB), 30_000, 'both devices’ chains on both');
+    // Settled: the same on both, and begun on the one full copy. Each may have begun one, one of which then goes with its parts.
+    const lines = (dir: string) => {
+      const sealed = join(stateOf(dir), 'sealed.git');
+      const tips = git(sealed, 'for-each-ref', '--format=%(refname) %(objectname)', `refs/sealed/${everyone}/`).split('\n');
+      return { tips: tips.join('\n'), roots: new Set(tips.map((t) => git(sealed, 'rev-list', '--first-parent', t.split(' ')[1]!).split('\n').at(-1))).size };
+    };
+    await until(() => {
+      const [x, y] = [lines(dirA), lines(dirB)];
+      return x.tips === y.tips && x.roots === 1 && y.roots === 1;
+    }, 30_000, 'both chains on one full copy, the same on both devices');
     const { sealedRefs } = b.host.peers!.node;
     // A part of Ada's chain cut short on Bo's device, as a disk's fault may leave it.
     const sealed = join(stateOf(dirB), 'sealed.git');

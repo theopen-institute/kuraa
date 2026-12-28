@@ -1532,6 +1532,33 @@ describe('one full copy of a space, shared by its chains (0868)', () => {
     close(ada, bo, cy, server, fresh, last);
   });
 
+  it('read what comes just as a round of reading ends, asked for then', async () => {
+    const [ada, bo, cy] = [workspace(), workspace(BO), workspace(CY)];
+    ada.commit('plan.md', 'p\n');
+    await append(ada);
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    bo.commit('bo.md', 'b\n');
+    await append(bo);
+    await cy.refs.fetchFrom(await linkTo(ada));
+    // Bo's chain taken as Cy's reading looks, after its last round, whether anything is to be written.
+    const inside = cy.refs as unknown as { basesMoved(): Promise<boolean> };
+    const looks = inside.basesMoved.bind(cy.refs);
+    let during: Promise<void> | null = null;
+    inside.basesMoved = async () => {
+      if (!during) {
+        await cy.refs.fetchFrom(await linkTo(bo));
+        during = cy.refs.read();
+      }
+      return looks();
+    };
+    await cy.refs.read();
+    await during;
+    expect(during).not.toBeNull();
+    expect(git(cy.dir, 'cat-file', '-t', head(bo))).toBe('commit');
+    close(ada, bo, cy);
+  });
+
   it('wait a moment before the next is made, writing packs meanwhile, and make none where another came first', async () => {
     const wholeLeast = { value: 0 };
     const [ada, bo] = [workspace(DEVICE, { wholeLeast, baseWait: { value: 60_000 } }), workspace(BO, { wholeLeast })];

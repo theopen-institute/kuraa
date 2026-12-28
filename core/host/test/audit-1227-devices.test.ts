@@ -12,7 +12,7 @@ import { keepRevoked, revokedFile, revokedKeys } from '../src/peers/revoked.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { signHex } from '../src/signer.js';
-import { keptToSay, keysRemoved, recoveringHere } from '../src/person-acts.js';
+import { keptToSay, keysKept, keysRemoved, recoveringHere } from '../src/person-acts.js';
 import { recoverIdentity, type Recovering } from '../src/recovery.js';
 import type { PersonHere } from '../src/person-scope.js';
 
@@ -80,6 +80,18 @@ describe('a person’s devices (the audit of 27 December)', () => {
     expect(said).toBeUndefined();
     const line = deviceRequest(made, 'Ada’s iPhone', again.box, again.xwing, said);
     expect(deviceToVouch(readDeviceRequest(line), holder.id, new Set()).signing).toBe(made);
+  });
+
+  it('one answer to which of your keys are out (1064): a move keeps no key a workspace knows as cut, though this device never revoked it', async () => {
+    const p = await createPerson('Ada', a);
+    const [phone, ipad] = [hex(), hex()];
+    // Both known as yours in some workspace; the phone revoked on another device of yours, heard in one workspace only.
+    const host = { ...hostOf(a, { cut: [phone] }) };
+    host.person = { ...host.person, knownKeys: async () => [phone, ipad] } as PersonHere['person'];
+    expect([...(await keysRemoved(host, p.id))]).toEqual([phone]);
+    const kept = await keysKept(host, p.id);
+    expect(kept).toContain(ipad);
+    expect(kept).not.toContain(phone);
   });
 
   it('B: a key revoked by an earlier key of the identity is revoked again by its key now, the entry of before replaced', async () => {

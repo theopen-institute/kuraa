@@ -32,7 +32,7 @@ export { offeredFor, offeredList, offeredWord, offeredWords, offersForMe, type O
 export { onlyHereAt } from './onlyHere.js';
 export type { OfferEnd, OpaqueRunner, PairKind, PairOffer, PairOptions } from './pairing.js';
 export type { ApartDevice, DeviceInfo, PeerOptions, Peers, PeersStatus } from './peers.js';
-export { LINE_RETIRED, backupXwingNameable, backupsOfLine, createPerson, deleteKeys, homePersonFile, identityAct, identityUnderApp, keysTogether, kuraaHome, nameBackupXwingHere, personFile, personHere, readPerson, readRecoveryLine, recoveryKeyOf, severalPeople, signingFile, signingKey, statementNumber, vouchedHere, whileIdentityHeld, type KeysKnown, type Person, type Vouched } from './person.js';
+export { LINE_RETIRED, backupXwingNameable, backupsOfLine, createPerson, deleteKeys, homePersonFile, identityAct, identityUnderApp, keysOut, keysTogether, kuraaHome, nameBackupXwingHere, personFile, personHere, readPerson, readRecoveryLine, recoveryKeyOf, severalPeople, signingFile, signingKey, statementNumber, vouchedHere, whileIdentityHeld, type KeysKnown, type Person, type Vouched } from './person.js';
 export { PersonKeys, deviceFor, personOf } from './personKeys.js';
 export { WORKSPACE, hashedPath, type Publication } from './policy.js';
 export type { SignedEntry } from './policyOps.js';

@@ -6,7 +6,7 @@ changes: [1048, 1050, 1052, 1053, 1054]
 # 1057 · The reviews of 27 December
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1061](1061-out-without-a-word-said.md).
+> Changed by [1061](1061-out-without-a-word-said.md) and [1064](1064-one-answer-each.md).
 <!-- /made -->
 
 **Status: done (2026-12-27).** Three reviews read what came after 0.38.0 (records 1043 to 1056): two of the policy

@@ -6,6 +6,7 @@ import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
 import type { GenesisState } from './policyOps.js';
 import { policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
+import { goesOnFrom, lineOf } from './beginnings.js';
 import { checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
 import { isNote, isEntry, isSignOutPlaced, logOrder, logState, placesDevices, policyByLog, saysNothing } from './log.js';
 
@@ -134,9 +135,8 @@ export function followsFrom(records: readonly MemberRecord[], workspace: string,
       else if (r.placed?.includes(`p:${genesis}`)) firsts.push(r.subject);
     }
     if (r.kind !== 'policy' || !r.op) continue;
-    const op = policyEntry(r).op;
-    if (op.t === 'genesis') {
-      after.set(r.subject, op.state.after);
+    if (r.op.t === 'genesis') {
+      after.set(r.subject, goesOnFrom(r));
       continue;
     }
     const parents = [...new Set(r.parents ?? [])];
@@ -161,9 +161,8 @@ export function followsFrom(records: readonly MemberRecord[], workspace: string,
     checkpoints.add(id);
     todo.push(...(next.get(id) ?? []));
   }
-  const before = new Set<string>();
   const from = after.get(genesis);
-  for (let at = from; at && !before.has(at); at = after.get(at)) before.add(at);
+  const before = lineOf(from, (id) => after.get(id));
   return { ops, checkpoints, before, ...(from ? { from } : {}) };
 }
 

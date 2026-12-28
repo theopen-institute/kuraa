@@ -48,7 +48,7 @@ export interface PersonInfo {
    * seen (ms since 1970). A browser's, which no device signs with, named as your identity said, and `within`: the
    * server device it signs in through (its key), where said (0550). `stated`: stated as a device of yours (0702);
    */
-  keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null }[];
+  keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null; removedBefore?: true }[];
   /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */
   removed?: boolean;
   /** Under the app with no key store (0576): this device's own keys, and its credentials, kept in files. */

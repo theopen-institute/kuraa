@@ -211,6 +211,8 @@ export interface PeersStatus {
    * no longer let it reach them): see noContactSince.
    */
   removed: boolean;
+  /** Out because its own join was refused after the welcome (1061): its one-person link `used` by another first, or `refused` otherwise. */
+  joinRefused?: 'used' | 'refused';
   /**
    * Removed, with no way back in (0138): the UI suggests claiming ownership (0753), a workspace of its own with this
    * person its owner.
@@ -1286,7 +1288,10 @@ export class Peers {
     const bound = latestEach('signs', await id.records());
     const listed = oneEachDevice(devices, (k) => keyOf.get(k) ?? null, (k) => bound.get(k)?.n ?? bound.get(k)?.at ?? 0);
     const connected = listed.some((d) => d.online);
-    const removed = (await id.removed()).includes(this.node.myKey);
+    // Out too where its own join was refused after the welcome (1061): neither in nor removed, said with the reason.
+    const out = (await id.removed()).includes(this.node.myKey);
+    const joinRefused = out ? null : await id.joinRefusedHere();
+    const removed = out || !!joinRefused;
     return {
       device: { name: this.node.name, key: this.node.myKey, person: (await id.personOf(this.node.myKey))?.name ?? null, release: kuraaVersion() },
       // A device whose app says it has no network (0985: a phone's, in airplane mode) cannot be reached, whatever the
@@ -1295,7 +1300,8 @@ export class Peers {
       workspace: { id: this.node.ws.id, forkedFrom: this.node.ws.forkedFrom },
       devices: listed,
       removed,
-      mayFoundAlone: removed && (await this.mayFoundAlone()),
+      ...(joinRefused ? { joinRefused: joinRefused === 'linkUsed' ? 'used' as const : 'refused' as const } : {}),
+      mayFoundAlone: removed && !joinRefused && (await this.mayFoundAlone()),
       mayComeBack: removed && (await this.mayComeBack()),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),

@@ -768,9 +768,10 @@ export class Members {
    * and their keys cut (revoked, or left behind).
    */
   async keysOf(person: string): Promise<KeysKnown> {
-    const { keys, cut, revoked } = await this.node.identity.keysOf(person);
+    const { keys, cut, revoked, passed } = await this.node.identity.keysOf(person);
     return {
       revoked,
+      passed,
       keys: keys.map((k) => {
         const seen = k.devices.map((d) => (this.node.links.get(d.key)?.accepted ? Date.now() : this.node.lastSeen(d.key))).filter((t): t is number => t !== null);
         // Named by the devices signing with it; or, where none does (a browser's), as its person's identity said (0550).

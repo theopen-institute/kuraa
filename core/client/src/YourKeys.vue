@@ -456,6 +456,7 @@ const keyRows = computed<KeyRow[]>(() => {
     here: k.thisComputer,
     serverDevice: !!k.held,
     seen: k.seen ?? null,
+    ...(k.removedBefore ? { removedBefore: true as const } : {}),
   }));
   return rows.sort(byHereAndSeen);
 });
@@ -466,7 +467,7 @@ const serversOf = computed(() => ({ ...browserServers.value, ...Object.fromEntri
 const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, serversOf.value).sort(byHereAndSeen));
 /** What a row says beside its name: a server device's one browser by name (several are listed beneath it), and when last seen. */
 const facts = (d: DeviceRow) =>
-  [d.serverDevice ? S.account.serverDevice : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
+  [d.removedBefore ? S.account.removedBefore : null, d.serverDevice ? S.account.serverDevice : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
 
 /** Another browser on a server device (0912): Add a device… › A browser, on a server, where it was made, for a new link. */
 async function anotherBrowser() {

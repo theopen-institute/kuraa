@@ -6,7 +6,7 @@ changes: [0078, 0099, 0711, 0729]
 # 0883 · A device in already, let in by a link
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md).
+> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) and [1061](1061-out-without-a-word-said.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-18); built.** Changes [0711](0711-only-those-who-may-invite-let-people-in.md)

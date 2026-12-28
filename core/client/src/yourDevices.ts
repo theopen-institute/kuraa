@@ -18,6 +18,8 @@ export interface KeyRow {
   /** Held by a server: a server device (0174). */
   serverDevice: boolean;
   seen: number | null;
+  /** Removed on another of your devices before your recovery, which kept it (1061). */
+  removedBefore?: true;
 }
 
 /**

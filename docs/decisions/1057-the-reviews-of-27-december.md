@@ -5,6 +5,10 @@ changes: [1048, 1050, 1052, 1053, 1054]
 ---
 # 1057 · The reviews of 27 December
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1061](1061-out-without-a-word-said.md).
+<!-- /made -->
+
 **Status: done (2026-12-27).** Three reviews read what came after 0.38.0 (records 1043 to 1056): two of the policy
 log and its beginnings, one of identities, devices and joining. Each fault they showed was weighed by the owner's
 rule: deliberate fraud is rare and is answered by a fork, so nothing is built against it; honest work is not to be
@@ -73,10 +77,11 @@ Comments that 1054 and 1056 made untrue are made true (`members.ts`, `continuity
 
 - A recovery on a device that has not heard of a removal undoes the removal, and says nothing. Removing the device
   again now takes; whether the person recovering is asked first needs a place in the recovery's dialog.
+  *Settled by [1061](1061-out-without-a-word-said.md): said in Your devices once the removal is heard.*
 - A join refused after the welcome (a one-person link used on two devices) leaves its device neither in nor out,
   and told nothing. The smallest form: the device asks whether its own join is among the policy's clashes
   (`clashes.ts` has the words), shows the existing "out of the workspace" state and offers to join again by a new
-  link (0883).
+  link (0883). *Done in [1061](1061-out-without-a-word-said.md).*
 
 ## Later
 

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-355 not decided and 566 left for later, in 420 records.
+353 not decided and 567 left for later, in 421 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 179
+- [Identity, keys and permissions](#identity-keys-and-permissions): 178
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2467,11 +2467,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [1057](1057-the-reviews-of-27-december.md) The reviews of 27 December
 
-*Not decided* ([Not decided](1057-the-reviews-of-27-december.md#not-decided)):
-
-- A recovery on a device that has not heard of a removal undoes the removal, and says nothing.
-- A join refused after the welcome (a one-person link used on two devices) leaves its device neither in nor out, and told nothing.
-
 *Later* ([Later](1057-the-reviews-of-27-december.md#later)):
 
 - A join waiting for its person's statement (`NOT_SAID_YET`) is kept in memory only, and a welcome to a device not joining is dropped with its word: a restart loses the join.
@@ -2497,6 +2492,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device that cannot tell a beginning's maker is the primary device (`missed`: it was away while the role changed) still joins again by a link.
 - What a server's join, a link or a space's change lost at a beginning is still only said.
+
+### [1061](1061-out-without-a-word-said.md) Out, or back in, without a word: said
+
+*Later* ([Later](1061-out-without-a-word-said.md#later)):
+
+- A recovery made knowingly over a removal is said on your other devices too, until the device is removed or you recover there: the choice is kept only where it was made.
 
 ## Hosts, hubs and servers
 

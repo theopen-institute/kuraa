@@ -819,6 +819,18 @@ export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = 
   return { id, name, key, state, now };
 }
 
+/** The keys a recovery here took back knowingly (`undo`), beside the identity: what personInfo does not say as removed before (1061). */
+const undoneFile = (file: string) => join(dirname(file), 'recovery-undone.json');
+async function undoneKeys(file: string): Promise<string[]> {
+  const text = await readIfThere(undoneFile(file));
+  try {
+    const v: unknown = text === null ? [] : JSON.parse(text);
+    return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Recover an identity with its recovery key (recoveryLine), on any computer, as one procedure (0702): its log gathered
  * first (`heard`, every event the workspaces have) and judged with the line's and this device's (recoveryJudged); the
@@ -864,6 +876,8 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   const revocation = oldKey ? { key: oldKey, proof: signHex('identity', here, revokeKeyMessage(oldKey)), by: here.publicKey.toString('hex') } : null;
   const rest: RecoveryLeft = { id: p.id, used: key.publicKey.toString('hex'), revocation };
   await writePrivate(recoveryLeftFile(file), JSON.stringify(rest));
+  // What the person took back knowingly (1061): not said to them here as removed before the recovery.
+  if (undo.length) await writePrivate(undoneFile(file), JSON.stringify([...new Set([...(await undoneKeys(file)), ...undo])]));
   await replace(file, p);
   await recoveryRest(file, p, rest, nextRecovery);
   return p;
@@ -1008,6 +1022,8 @@ export interface KeysKnown {
   cut: string[];
   /** Keys revoked, by which of the identity's keys, with the names of the devices that signed with them (0454). */
   revoked?: { key: string; by: string; names: string[] }[];
+  /** Keys still theirs that an earlier key of theirs removed, a recovery since keeping them (1061: one it had not heard of). */
+  passed?: string[];
 }
 
 /** What several workspaces know of a person's keys (KeysKnown), as one: names together, held if any says so, the latest seen. */
@@ -1024,7 +1040,7 @@ export function keysTogether(all: KeysKnown[]): KeysKnown {
     const had = revoked.get(`${r.key}\0${r.by}`);
     revoked.set(`${r.key}\0${r.by}`, had ? { ...had, names: [...new Set([...had.names, ...r.names])] } : r);
   }
-  return { keys: [...keys.values()], cut: [...new Set(all.flatMap((a) => a.cut))], revoked: [...revoked.values()] };
+  return { keys: [...keys.values()], cut: [...new Set(all.flatMap((a) => a.cut))], revoked: [...revoked.values()], passed: [...new Set(all.flatMap((a) => a.passed ?? []))] };
 }
 
 /** You on this computer, as the app shows it (personInfo). */
@@ -1043,8 +1059,9 @@ export interface PersonInfo {
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a server device, 0174), and when
    * one of them was last seen (ms; null: not known) (0433). A browser's key, which no device signs with, by what your
    * identity said it is, and `within`: the server device it signs in through (its key; null: not said) (0550).
+   * `removedBefore` (1061): removed on another of your devices before your recovery, which kept it without having heard.
    */
-  keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; stated: boolean; seen: number | null; within: string | null }[];
+  keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; stated: boolean; seen: number | null; within: string | null; removedBefore?: true }[];
   /**
    * This computer's signing key was revoked by your identity (0433: removed from another of your devices), as revoked.json
    * here or any workspace's records say, or a workspace here says this device is out for that (its People's "Sign in
@@ -1100,10 +1117,12 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   // This computer's always, removed or not (0433: the first of your devices, said to be removed).
   const keys = [...new Set([signing, ...(p ? known : [])])].filter((k) => k === signing || !revoked.has(k));
   const of = new Map(about.keys.map((k) => [k.key, k]));
+  const undone = new Set(await undoneKeys(file));
+  const passed = new Set((about.passed ?? []).filter((k) => !undone.has(k)));
   return {
     signing,
     identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(!removed && (await keyToConfirm(p, file)) ? { keyToConfirm: true as const } : {}), ...(!removed && (await keyToSignIn(p, file)) ? { keyToSignIn: true as const } : {}), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
-    keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
+    keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null, ...(key !== signing && passed.has(key) ? { removedBefore: true as const } : {}) })),
     removed,
     ...(identityHome(file) === 'memory' ? { keysInFiles: true as const } : {}),
     ...(!removed && (await xwingUnnamed(p, signing, file)) ? { xwingUnnamed: true as const } : {}),
@@ -1126,7 +1145,7 @@ export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: it
  * to this device's request too (vouchAnswer.ts: it holds the key made for the request and your settings' key), left
  * where the device stopped as it kept it (the audit of 27 December).
  */
-const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'revoked-seen.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'vouch-answer.json', 'person-key.json', 'person-key-named.json', 'person-key-offered.json'];
+const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'recovery-undone.json', 'signing.json', 'revoked.json', 'revoked-seen.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'vouch-answer.json', 'person-key.json', 'person-key-named.json', 'person-key-offered.json'];
 
 /**
  * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each

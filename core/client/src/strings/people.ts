@@ -129,6 +129,8 @@ export const peopleStrings = {
     },
     tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. You can still edit everything.',
     removed: 'This device was removed from the workspace and no longer syncs. Your work is still here. To rejoin, ask for a new invite link.',
+    joinUsed: 'This device did not join the workspace: its invite link was for one person, and someone else used it first. To join, ask for a new invite link.',
+    joinRefused: 'This device did not join the workspace: its invite link was not accepted. To join, ask for a new invite link.',
     /** Removed from another device of yours (0433): it comes back by signing in again. */
     removedComeBack: 'This device was removed from your workspaces. Your work is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',

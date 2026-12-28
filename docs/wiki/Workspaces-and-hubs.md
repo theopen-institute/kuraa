@@ -19,9 +19,10 @@ it shows the words, typed in Settings › You › Add a device… on the device 
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
 any folder on the computer. A workspace made **End-to-end encrypted (experimental)**, or encrypted later with Encrypt end
 to end…, carries its sealed work between devices on git refs of its own (*sealed refs*), as do private files sealed in a
-workspace that is not, and your settings. One sealed before that on pack logs goes on to them by itself: each device
-sends a whole copy of what it reads once, and again from time to time; each full copy is checked to hold the whole
-history by itself, and one missing a part is not read (or, this device's own, not sent), said in Health. What devices
+workspace that is not, and your settings. One sealed before that on pack logs goes on to them by itself: one
+device sends a full copy of a space, the others only what they add to it, and a new full copy is made from time to time;
+each full copy is checked to hold the whole history by itself, and one missing a part is not read (or, this device's
+own, not sent), said in Health. What someone wrote who reads a space no more is kept until a full copy holds it. What devices
 wrote before still comes in
 ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); pictures, PDFs and other binary files of 64 KiB or more are sent on their own, each version once, not inside the
 copies; a `.gitattributes` line such as `*.dta text` keeps a kind with the text). **Add a workspace › Repository** copies a git repository by its address

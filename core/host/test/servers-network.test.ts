@@ -23,6 +23,7 @@ import { carriable, lockboxFor, spaceKeyRecordKey } from '../src/peers/spaceKeys
 import { xwingPublicOf } from '../src/signerCore.js';
 import { CopyProgress, type CopyCount } from '../src/peers/copyProgress.js';
 import { setKuraaVersion } from '../src/peers/versions.js';
+import type { SealedRefsContext } from '../src/peers/sealedRefs.js';
 
 const NOTES = '# Notes\n\nThe tide was out.\n';
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -362,7 +363,7 @@ describe('a server in a workspace (0099)', () => {
     expect(spacesIn(dirS)).toBe('');
   }, 150_000);
 
-  it('in a sealed workspace, says a chain no more once its signer reads the space no more, lets go of it a week after, and has it again where they read it again (0868, step 7, part 4)', async () => {
+  it('in a sealed workspace, says a chain no more once its signer reads the space no more, lets go of it once a base holds it, and has it again where they read it again (0868, step 7, part 4)', async () => {
     const { ada, a, dirA, dirS, s } = await withServer();
     const bo = await person('Bo');
     const boKey = crypto.keyPair();
@@ -376,8 +377,9 @@ describe('a server in a workspace (0099)', () => {
     await inField(bo.id, 'member');
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n' }) })).status).toBe(201);
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: ['group:field'] }) })).status).toBe(200);
-    await until(() => !!read(dirB, 'plan.md')?.includes('Friday'), 30_000, 'the plan on Bo’s device');
+    // In the group's space there, not still everyone's file, which a change of Bo's would keep on the workspace's own branch.
     const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spacesIn(dirA))![1]!;
+    await until(() => spacesIn(dirB).includes(space) && !!read(dirB, 'plan.md')?.includes('Friday') && git(dirB, 'ls-tree', '--name-only', 'refs/heads/main', 'plan.md') === '', 30_000, 'the plan on Bo’s device, in the group’s space');
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
     await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => !!read(dirA, 'plan.md')?.includes('cake'), 30_000, 'Bo’s change on Ada’s device');
@@ -396,13 +398,20 @@ describe('a server in a workspace (0099)', () => {
     // His chain of the workspace's own history, which he reads still, is said as ever.
     expect((await saidBy(s)).filter((n) => n.endsWith(`/${bos}`)).length).toBe(1);
 
-    // A week after, let go of by both, and Ada's chain made whole, so that it stands without his.
+    // Never by the clock: let go of by both once a base of Ada's, made since, says it holds it.
     const roots = (dir: string) => git(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git'), 'rev-list', '--first-parent', `refs/sealed/${space}/${adas}`).split('\n').at(-1);
     const root = roots(dirA);
-    const now = Date.now() + 8 * 24 * 3600_000;
-    for (const h of [a, s]) await h.host.peers!.node.sealedRefs.letGoOfUnread({ drop: true, now });
-    for (const d of [dirA, dirS]) expect(chainOf(d, bos, space)).toBe('');
-    await until(() => roots(dirA) !== root && chainOf(dirS, adas, space) === chainOf(dirA, adas, space), 30_000, 'Ada’s chain made whole, and on the server');
+    const { ctx } = a.host.peers!.node.sealedRefs as unknown as { ctx: SealedRefsContext };
+    ctx.wholeLeast = () => 0;
+    ctx.baseWait = () => 0;
+    for (const n of [1, 2, 3]) {
+      const was = chainOf(dirA, adas, space);
+      writeFileSync(join(dirA, 'plan.md'), `# The plan\n\nOn Friday. Bo brings cake.\n\n${crypto.randomBytes(2000).toString('hex')} ${n}\n`);
+      await a.host.serial((turn) => a.host.commitPaths(turn, ['plan.md'], 'More'));
+      await until(() => chainOf(dirA, adas, space) !== was, 20_000, 'Ada’s change on her chain');
+    }
+    await until(() => roots(dirA) !== root && chainOf(dirS, adas, space) === chainOf(dirA, adas, space), 30_000, 'the next base, on the server');
+    await until(() => [dirA, dirS].every((d) => chainOf(d, bos, space) === ''), 30_000, 'Bo’s chain let go of by both');
     expect(read(dirA, 'plan.md')).toContain('Bo brings cake');
 
     // Bo in the group again: his chain is had from his device again, by both, and his changes go on it.

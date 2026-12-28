@@ -247,7 +247,7 @@ export class NodeHistory {
         return !!person && !!access.policy?.mayRead(person, space);
       },
       open: (space, epoch) => this.spaceKeys.open(space, epoch),
-      takeIn: (by, space, envelope, data) => this.sealedPacks.takeIn(by, space, envelope, data),
+      takeIn: (by, space, envelope, data, how) => this.sealedPacks.takeIn(by, space, envelope, data, how),
       // Sealed work taken in (0849), as a carried log's: said to the members and in the server's status.
       taken: () => {
         this.transfer.carriedTaken();

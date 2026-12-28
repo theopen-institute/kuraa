@@ -18,7 +18,8 @@ changes: [0073, 0756, 0757, 0769, 0859]
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
 built (the switch with it), but for step 3's letting go of a chain no longer read (built in step 7, part 4); step 5 built, but for fetching back a
 let-go version; step 6 built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
-**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first three parts built and merged, its fourth built and held (*One full copy for a space, shared*).
+**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first three parts built and merged; its fourth built, with one full copy of a space shared by its chains
+(*One full copy for a space, shared*).
 
 ## Why
 
@@ -345,7 +346,7 @@ others; step 7 ends the trial.
    made (an `envelope` and parts `0001` on), all of it here; CARRY_MOST counted as the bytes of the signer's chains, a
    chain over it neither fetched nor taken; a device's own chain, further on another, taken, and its next written whole
    on it (item 8). Left: the parents of item 3, which need a chain's envelopes opened (step 4), and letting go of a
-   signer's chains a week after its person no longer reads the space (UNREAD_GRACE_MS): built in step 7, part 4.
+   signer's chains once its person no longer reads the space: built in step 7, part 4, on a base's word, not after a week.
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`; then no
    pack log written in a workspace that chose sealed refs, and **the switch** (*Tried first*, item 6), as without
    reading chains a workspace switched could not stop writing pack logs. **Reading built:** each other device's chain
@@ -522,25 +523,26 @@ others; step 7 ends the trial.
       Found on the way, there since 0756: a device set to keep its past versions again took those let go of off its list
       without fetching them, as the host's own repository says it has every version listed. It lacked them from then, and
       knew it only as its history was next checked (0826), which mends it from a whole copy. *Built.*
-   4. **A chain let go of** a week after its signer reads the space no more (step 3's). So:
+   4. **A chain let go of** once its signer reads the space no more and a base holds it (*One full copy for a space,
+      shared*, which comes with it). So:
       - each device looks at the chains it holds as it starts, and as who reads a space changes. One whose signer reads its
-        space no more is marked, and from then neither said nor served, as no device would take it; read again within the
-        week, it is said again, and nothing is sent twice. A key cut counts as its person's, who may read the space still;
-      - a week after it is let go of, and collected. Not in the first two minutes after a device starts, as its policy may
-        be from before it was closed; nor where the policy does not say who reads: none here yet, a space it does not name,
-        a device not known, this device out and listening. A device never lets go of a chain of its own, whose numbers run
-        on;
-      - a chain that names a commit of one let go of keeps that one's objects on every device that holds it, so its device
-        makes it whole at once, though nothing moved (item 7). Where it cannot be made whole now, what is new goes on it by
-        packs as ever, and it is tried again an hour later at the soonest: that is not said in Health, as it lacks nothing;
+        space no more is from then neither said nor served, as no device would take it; read again, it is said again, and
+        nothing is sent twice. A key cut counts as its person's, who may read the space still;
+      - it is let go of, and collected, once a base says it holds all of it: a base here that some chain still said begins
+        on, signed by its maker's key as it is now, its maker someone who reads the space, not the one
+        who left. Never by the clock. Without such a base it is kept, however long, as it may be the last copy;
+      - where the policy does not say who reads (none here yet, a space it does not name, a device not known, this device
+        out and listening), it stays as it was. A device never lets go of a chain of its own, whose numbers run on;
       - a device that still says a chain another let go of is not asked for it;
       - who reads each space, not only which are sealed, is what a device looks at as its policy is read again: someone
-        given a space has its chains taken then, not as something next moves.
+        given a space has its chains taken then, not as something next moves. Not while it joins, as its history comes first.
+
+      First built with a week's wait, and every chain that named the one let go of made whole again; both taken out for the
+      base (2026-12-28).
 
       A person leaves a space by leaving the workspace, or a group it is read by; a file given other readers goes to another
-      space, and its old one's chains stay. A space only that person read goes from every other device a week after they
-      left, a server too, as its logs did: nobody left could open it, and their own device has it. *Built, and held* (2026-12-28): the owner asked first for one full copy shared by a space's
-      chains, which changes how a chain is let go of (*One full copy for a space, shared*). That comes before part 5.
+      space, and its old one's chains stay. A space no one left can open stays too, on servers and all, until someone takes
+      it out by hand (the owner, 2026-12-28); nothing in the app does that yet. *Built.*
    5. **Carried over**, a carry of its own: what the logs here hold and this device has not read, taken in; its own
       chain written; then its logs deleted, only once both are done. A server, which reads none, deletes a log once a
       chain it holds is said by a member to hold that log's work, and says in Health which it still keeps.
@@ -549,11 +551,11 @@ others; step 7 ends the trial.
    7. **Taken out**: `sealedPacks.ts` but for what chains use of it (taking a pack in, and when a space moved), the
       `pack-logs` message, the switch and its words, Corestore and RocksDB.
 
-## One full copy for a space, shared (proposed 2026-12-28)
+## One full copy for a space, shared (2026-12-28)
 
 > The owner, told that each device's chain holds the whole history: *"Isn't that extremely inefficient?"*, then
 > *"Doesn't this grow exponentially with number of users?"*, and, of this: *"yes, hold part 4 and write up the design."*
-> Nothing of this section is built.
+> Decided the same day: *"yes to all three"* (the three at its end), then *"yes, go ahead and build the shared base."*
 
 ### What is wrong
 
@@ -579,30 +581,33 @@ full copy, its 246 MB of chains would be about 80: 4 of text, 73 of files, 3 of 
 
 1. **A base** is a whole pack as now (item 7), made by one device and begun on by all: a sealed commit with no parent, that
    stands on its own, on its maker's chain. Its message says its generation too (`Kuraa-Sealed-Base: <n>`), one more than
-   that of the base its maker's chain began on.
+   that of the best base its maker has here. A whole pack from before this says none, and is no base.
 2. **Every other chain begins on it.** Such a chain's first commit (`Kuraa-Sealed: based`) has the base as its first
    parent, and its pack holds only what its device has that the base does not: mostly nothing, some hundred bytes. It
    replaces the chain's old line, as a whole pack does now, by the same number that only grows. A chain's line, by first
    parents, then runs from its tip through its thin packs to the base, so what is kept, counted, served and fetched by
    that line (0956) takes the base in with it, and a base many chains begin on is one commit, held and sent once.
 3. **Only a device moves its own chain.** It moves once it has read the base, checked by the base alone that it has no hole
-   (step 6), and made its first pack from there: base and pack together hold all its line held. No device's word lets go
+   (item 7), and made its first pack from there: base and pack together hold all its line held. No device's word lets go
    of another's work, a base's maker's least of all: a base that lacks something is made up for by each chain that has it.
 4. **Which base:** the highest generation; of two alike, made apart by devices that had not met, the lower commit id. A
    chain moves to a better one as its device meets it, and the other goes once no chain begins on it. A device moves only
    to a base it can open.
 5. **When one is made:** as the thin packs of all the space's chains, since the best base, come to as much as its text
-   does, and to 4 MiB at least (WHOLE_LEAST), counted for the space where it is counted for each chain now. By a device
-   that reads the space, has read every chain of it here, and holds its past versions; it waits a random few minutes
-   first, so that mostly one makes it. Where a space has no base, by the first device to seal it.
+   does, and to 4 MiB at least (WHOLE_LEAST), counted for the space where it was counted for each chain. By a device
+   that has read every chain of it here that it can; it waits a random few minutes first (BASE_WAIT_MS), so that mostly one
+   makes it. Where a space has no base, by the first device to seal it. One that let past versions go (0756) may make one
+   too, naming each by its sealed copy (step 7, part 2). Where one cannot be made (a hole, a past version not to be had),
+   what is new goes on thin packs as ever, and it is tried again an hour later at the soonest.
 6. **A device away keeps its base.** Its chain goes on from the base it began on, which every device keeps, until it is back
    and moves. As a base comes only when about as much has been written as the last held, the bases kept each are a good
-   part larger than the one before: together, so reasoned, a few times the newest at most, however many devices are away (step 4 measures it). They name the
+   part larger than the one before: together a few times the newest at most, however many devices are away. They name the
    same sealed copies of the binary files, so those are not held again.
 7. **Whose a base is does not matter once it is made.** It is taken on the word of the chain that begins on it, signed by its
    own device, which names it by its hash and has checked it. So it stays when its maker leaves or changes its key.
-   Each commit in it is still judged by who signed it, as ever. In what a device carries for another (CARRY_MOST), a base
-   counts once, as its maker's.
+   Each commit in it is still judged by who signed it, as ever. In what a device carries for another (CARRY_MOST, 20 GiB), a
+   base counts in full for each chain that begins on it, though it is held once: a carrier so bounds what any one device
+   has it keep, without asking whose a base is.
 8. **A copy to go back to:** a device keeps the base its own chain was on before until it next moves, as it keeps its
    previous whole pack now (`sealed-before`), and says it to no one.
 
@@ -610,15 +615,14 @@ A carrier still opens nothing. It takes a chain begun on a base only once that b
 
 ### What it changes of part 4
 
-Part 4 is built and held, not merged. With a base shared:
-
-- **No chain is made whole for one let go of.** What another names of it is thin packs, which go at the next base. That
-  part of it is taken out, with the full copy it had every such device send.
+- **No chain is made whole for one let go of.** What another names of it is thin packs, which go at the next base.
 - **A chain is let go of on a reader's word that it holds it, not after a week.** A base says which chains its maker had read,
-  and how far (`Kuraa-Sealed-Holds: <device> <number>`; who took in whose work the parents tell a carrier already). The
-  chain of someone who reads the space no more is said to no one at once, as built, and goes once a base made by someone
-  who reads it now says it holds it all. One no reader has read stays: a last copy is never dropped by the clock. It costs
-  little, as such a chain is mostly thin packs.
+  and how far (`Kuraa-Sealed-Holds: <device> <number>`; who took in whose work the parents tell a carrier already): each
+  whose every branch, as its maker read it, is reached by what the base holds. The chain of someone who reads the space no
+  more goes once a base made by someone who reads it now says so (step 7, part 4). It costs little until then, being mostly
+  thin packs.
+- **A chain with its device's own shelves in it is never said held**, so in the everyone-space the chain of someone who left
+  mostly stays: its shelves are in no one else's branches. Its thin packs stay with it, and the base it began on.
 
 ### What it costs
 
@@ -627,26 +631,45 @@ Part 4 is built and held, not merged. With a base shared:
   another chain beside it.
 - **A chain is read with its base.** One whose base does not open here waits, as a pack whose key is not here waits now.
 - **More thin packs to read for a new device**, from every chain since the base: up to a base's worth in all, where it was up
-  to that for each chain. How long that takes with many small ones is to be measured.
+  to that for each chain. Measured below.
 - **The format changes**, so it goes in before protocol 36 is released: no device before reads a chain begun on a base.
   Whole packs from before are not bases: as each device starts, one makes the first, about 4 MB in the busiest workspace
   and its files named again, and the others move to it.
 
+### Measured
+
+Simulated 2026-12-28, devices writing one space in turn, a third of them gone for good after their first change, on the code
+before and with this:
+
+| Devices, changes since | | Full copies | A server holds | A new device takes | Sent in all |
+| --- | --- | --- | --- | --- | --- |
+| 5, 30 | before | 5 | 2.9 MB | 2.9 MB, 2.8 s | 14 MB |
+| | shared | 2 | 2.1 MB | 2.1 MB, 0.9 s | 11 MB |
+| 20, 30 | before | 20 | 7.7 MB | 7.7 MB, 5.5 s | 134 MB |
+| | shared | 2 | 2.5 MB | 2.5 MB, 2.1 s | 46 MB |
+| 100, 5 | shared | 3 | 6.3 MB | 6.3 MB, 8.0 s | 993 MB |
+
+The history itself is 1.6 to 1.7 MB in each, and the new device had the whole of it each time. A hundred devices on the code
+before, with a full copy each, were not run.
+
+The busiest workspace's own history (a local clone, 2,394 commits, 73.4 MB as git packs it), sealed by six made-up devices
+taking turns over its last commits: one full copy, 76.8 MB held by a server, where its real chains are 246 MB; made in 13
+seconds; a new device had it in 8 seconds and read it in 14, every object there. Not shown by either: real links, phones,
+and the move of chains already there to their first base, which are the trial's (step 7, part 6).
+
 ### In steps
 
-1. Bases read, taken, kept, served and counted; the sealed-ref tests with chains begun on another's.
-2. Chains begun on a base and moved to a better one; bases made for the space; two made apart settled to one.
-3. Part 4 changed as above, and merged.
-4. Measured on a copy of the busiest workspace, and simulated with 5, 20 and 100 devices, some away for good: what a device
-   holds, what is sent, how long a new device takes. Then part 5.
+1. Bases read, taken, kept, served and counted; the sealed-ref tests with chains begun on another's. *Built.*
+2. Chains begun on a base and moved to a better one; bases made for the space; two made apart settled to one. *Built.*
+3. Part 4 changed as above. *Built.*
+4. Measured and simulated (above). *Done*, but for the trial on a copy of a whole workspace's state, which is part 6's. Then
+   part 5.
 
-### For the owner to decide
+### Decided by the owner (2026-12-28, *"yes to all three"*)
 
-- **Whether to build it now, before part 5.** Recommended: part 5 writes chains on every device that has none yet, and 36
-  ships the format.
-- **Letting go on a reader's word, not after a week** (above). Recommended.
-- **A space no one left can open**, one only someone who left could read: no base will ever say it holds it. Kept by carriers
-  until someone takes it out by hand (recommended, as nothing is lost unasked), or let go of after a time.
+- Built now, before part 5, which writes chains on every device that has none yet; 36 ships the format.
+- A chain let go of on a reader's word that it holds it, not after a week.
+- A space no one left can open is kept until someone takes it out by hand.
 
 ## Not decided
 

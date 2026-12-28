@@ -349,6 +349,26 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(await listed(again)).toEqual([]);
   });
 
+  it('says in the phone app’s own folder what it wrote there, and opens nothing a newer Kuraa did (0644, 1066)', async () => {
+    const home = temp('kuraa-phone-format-');
+    const app = join(home, 'Library', 'Kuraa');
+    // Its people in the app's folder, as on a phone: no one person given (KURAA_PERSON).
+    const phone = { KURAA_PERSON: '', KURAA_APP_DIR: app, KURAA_WORKSPACES_DIR: join(home, 'Documents') };
+    const h = await startBare(phone, 30_000, PHONE);
+    const said = JSON.parse(readFileSync(join(app, 'format.json'), 'utf8')) as { requires: string[] };
+    expect(said.requires).toContain('state-sorted');
+    expect(h.output()).not.toMatch(/not made private|writes there not said/);
+    expect((await api(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) })).status).toBe(201);
+    await h.stop();
+
+    // A newer one ran since: this one, put back, opens nothing of it.
+    writeFileSync(join(app, 'format.json'), JSON.stringify({ requires: [...said.requires, 'kept-elsewhere'] }));
+    const older = await startBare(phone, 30_000, PHONE);
+    expect(older.output()).toMatch(/last used by a newer Kuraa \(it needs kept-elsewhere\)/);
+    expect(older.output()).not.toMatch(/\] open: /);
+    expect(JSON.parse(readFileSync(join(app, 'format.json'), 'utf8'))).toMatchObject({ requires: expect.arrayContaining(['kept-elsewhere']) });
+  });
+
   it('offers the cloud voices from the phone’s hub, as a computer does: each service listed, none ready without its key (0811)', async () => {
     const home = temp('kuraa-phone-voices-');
     const h = await startBare({ KURAA_APP_DIR: join(home, 'Library', 'Kuraa'), KURAA_WORKSPACES_DIR: join(home, 'Documents'), KURAA_WORKSPACES_SHOWN: 'On My iPhone › Kuraa', KURAA_APP_VERSION: '0.99.1', KURAA_HOST_TOKEN: 'phone-test' }, 30_000, PHONE);

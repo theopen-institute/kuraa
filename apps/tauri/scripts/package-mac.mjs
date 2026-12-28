@@ -102,16 +102,27 @@ if (notary && identity !== '-') {
 
 // The downloads, from the app as signed (and stapled).
 const dmg = join(out, downloadName(target, 'dmg'));
-// hdiutil fails now and then on CI's Macs ("Resource busy": something still has the volume it made), so it
-// is tried again, after a pause; what it said is shown when it fails (-quiet would hide that too).
+// The disk image laid out (1078): Kuraa beside a link to the Applications folder, over a picture that says which way to
+// drag (apps/tauri/dmg). dmgbuild makes it, writing the window's layout itself where other tools ask Finder to, which
+// CI's Macs do not always answer; it is Python's, so it is put in a folder of its own beside the build, at one version.
+const DMGBUILD = '2.0.0';
+const venv = join(releaseDir(), 'dmgbuild');
+if (!existsSync(join(venv, 'bin/dmgbuild'))) {
+  rmSync(venv, { recursive: true, force: true });
+  execFileSync('python3', ['-m', 'venv', venv], { stdio: 'inherit' });
+  execFileSync(join(venv, 'bin/pip'), ['install', '--quiet', '--disable-pip-version-check', `dmgbuild==${DMGBUILD}`], { stdio: 'inherit' });
+}
+const layout = join(APP_DIR, 'dmg');
+// hdiutil, which dmgbuild runs, fails now and then on CI's Macs ("Resource busy": something still has the volume it
+// made), so it is tried again, after a pause; what it said is shown when it fails.
 for (let attempt = 1; ; attempt++) {
   try {
-    execFileSync('hdiutil', ['create', '-volname', 'Kuraa', '-srcfolder', app, '-ov', '-format', 'UDZO', dmg], { stdio: 'pipe' });
+    execFileSync(join(venv, 'bin/dmgbuild'), ['-s', join(layout, 'settings.py'), '-D', `app=${app}`, '-D', `background=${join(layout, 'background.tiff')}`, 'Kuraa', dmg], { stdio: 'pipe' });
     break;
   } catch (e) {
     const said = `${e.stdout ?? ''}${e.stderr ?? ''}`.trim() || `exit ${e.status}, nothing said`;
-    if (attempt === 4) throw new Error(`hdiutil could not make ${dmg}: ${said}`, { cause: e });
-    stdout.write(`package: hdiutil failed (${said}); trying again (${attempt + 1} of 4)…\n`);
+    if (attempt === 4) throw new Error(`dmgbuild could not make ${dmg}: ${said}`, { cause: e });
+    stdout.write(`package: dmgbuild failed (${said}); trying again (${attempt + 1} of 4)…\n`);
     rmSync(dmg, { force: true });
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000 * attempt);
   }

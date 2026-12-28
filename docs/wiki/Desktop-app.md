@@ -153,6 +153,12 @@ its path.
 even git: on a Mac `Kuraa-mac-<arch>.dmg` (and `update-<version>-mac-<arch>.app.tar.gz`, which
 installed copies update from); on Windows an NSIS installer; on Linux an AppImage, a `.deb` and an `.rpm`.
 
+The Mac's disk image opens with Kuraa beside a link to the Applications folder, and an arrow from one to the other
+([1078](../decisions/1078-app-testing-round-16.md)). Its layout is `apps/tauri/dmg/settings.py` and its picture
+`background.svg` there (after changing it, `node apps/tauri/scripts/dmg-background.mjs` makes `background.tiff` again).
+It is made by [dmgbuild](https://dmgbuild.readthedocs.io), which the build installs for itself and which needs
+`python3` on the Mac.
+
 A release names its files one way ([0852](../decisions/0852-a-releases-files-named-one-way.md),
 `apps/tauri/scripts/release-names.mjs`): `Kuraa-<os>-<arch>` for what people download (`mac`,
 `windows` or `linux`, then `arm64` or `x64`: `Kuraa-windows-x64-setup.exe`; no version, so the README's links to

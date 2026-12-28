@@ -592,7 +592,10 @@ dialog.modal-backdrop:focus { outline: none; }
   /* What goes aside: the page, a sheet over it, the button at its top left, and what dims them (drawerSwipe.ts's too). */
   .panes.nav-drawer > :is(.pane-centre, .pane-right, .nav-show, .nav-scrim) { transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms ease-out; }
   .panes.nav-drawer:not(.nav-hidden) > :is(.pane-centre, .pane-right, .nav-show, .nav-scrim) { transform: translateX(var(--drawer)); }
-  /* Its edge over the drawer, and its own colour up under the clock where nothing in it is drawn there. */
+  /* Its own colour up under the clock where nothing in it is drawn there, the drawer open or closed: while it was there
+     only with the drawer open, the strip showed the drawer and the app's ground behind the page as the drawer closed,
+     and whenever the page's pane was not drawing its own (1078). And its edge over the drawer. */
+  .panes.nav-drawer > .pane-centre { box-shadow: 0 calc(-1 * var(--reach-up)) 0 var(--surface); }
   .panes.nav-drawer:not(.nav-hidden) > .pane-centre { box-shadow: 0 calc(-1 * var(--reach-up)) 0 var(--surface), -4px 0 20px rgb(0 0 0 / 0.16); }
   .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.2); }
   .panes.nav-drawer.nav-hidden > .nav-scrim { opacity: 0; visibility: hidden; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), opacity 200ms ease-out, visibility 0s linear 200ms; }

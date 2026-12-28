@@ -184,10 +184,27 @@ typealias PlatformColor = UIColor
 }
 
 #if os(macOS)
-/** NSTextView, with Esc given to the app (the search field takes the keys) and the app told when it takes them. */
+/**
+ * NSTextView, with Esc given to the app (the search field takes the keys) and the app told when it takes the keys and
+ * when it lets them go. `wantsFocus`: it takes them as it comes into its window, as a note just made is asked to
+ * before it is in one (1078).
+ */
 final class NoteTextView: NSTextView {
   var onEscape: () -> Void = {}
   var onFocus: () -> Void = {}
+  var onBlur: () -> Void = {}
+  var wantsFocus = false
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    if wantsFocus, let window, window.firstResponder !== self { window.makeFirstResponder(self) }
+  }
+
+  override func resignFirstResponder() -> Bool {
+    let did = super.resignFirstResponder()
+    if did { onBlur() }
+    return did
+  }
 
   override func doCommand(by selector: Selector) {
     if selector == #selector(cancelOperation(_:)) || selector == #selector(complete(_:)) { return onEscape() }
@@ -202,8 +219,8 @@ final class NoteTextView: NSTextView {
 }
 
 /**
- * The note's text to edit, styled as Markdown as it is typed. `focused` set puts the caret in it; it is set when the
- * person clicks into it; Esc calls `onEscape`.
+ * The note's text to edit, styled as Markdown as it is typed. `focused` set puts the caret in it; it follows the caret,
+ * set when the person clicks into it and unset as the caret leaves; Esc calls `onEscape`.
  */
 struct MarkdownEditor: NSViewRepresentable {
   @Binding var text: String
@@ -234,6 +251,8 @@ struct MarkdownEditor: NSViewRepresentable {
     view.delegate = context.coordinator
     view.onEscape = { onEscape() }
     view.onFocus = { [weak coordinator = context.coordinator] in coordinator?.tookFocus() }
+    view.onBlur = { [weak coordinator = context.coordinator] in coordinator?.lostFocus() }
+    view.wantsFocus = focused
     scroll.documentView = view
     context.coordinator.view = view
     context.coordinator.set(text)
@@ -245,8 +264,9 @@ struct MarkdownEditor: NSViewRepresentable {
     c.parent = self
     guard let view = c.view else { return }
     if view.string != text { c.set(text) }
-    if focused, view.window?.firstResponder !== view {
-      DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
+    view.wantsFocus = focused
+    if focused, let window = view.window, window.firstResponder !== view {
+      DispatchQueue.main.async { window.makeFirstResponder(view) }
     }
   }
 
@@ -278,9 +298,24 @@ struct MarkdownEditor: NSViewRepresentable {
       guard !parent.focused else { return }
       DispatchQueue.main.async { self.parent.focused = true }
     }
+
+    func lostFocus() {
+      guard parent.focused else { return }
+      DispatchQueue.main.async { self.parent.focused = false }
+    }
   }
 }
 #else
+/** UITextView that takes the keyboard as it comes into its window, where it was asked to before it was in one (`wantsFocus`; 1078). */
+final class NoteTextView: UITextView {
+  var wantsFocus = false
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if wantsFocus, window != nil, !isFirstResponder { becomeFirstResponder() }
+  }
+}
+
 /** The note's text to edit, styled as Markdown as it is typed. `focused` set brings the keyboard up; it follows the keyboard. */
 struct MarkdownEditor: UIViewRepresentable {
   @Binding var text: String
@@ -289,7 +324,8 @@ struct MarkdownEditor: UIViewRepresentable {
   func makeCoordinator() -> Coordinator { Coordinator(self) }
 
   func makeUIView(context: Context) -> UITextView {
-    let view = UITextView()
+    let view = NoteTextView()
+    view.wantsFocus = focused
     view.font = MarkdownStyle.base
     view.textColor = MarkdownStyle.text
     view.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
@@ -306,7 +342,8 @@ struct MarkdownEditor: UIViewRepresentable {
     let c = context.coordinator
     c.parent = self
     if view.text != text { c.set(text) }
-    if focused, !view.isFirstResponder {
+    (view as? NoteTextView)?.wantsFocus = focused
+    if focused, view.window != nil, !view.isFirstResponder {
       DispatchQueue.main.async { view.becomeFirstResponder() }
     }
   }

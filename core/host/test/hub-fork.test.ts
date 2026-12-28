@@ -1,11 +1,13 @@
 // A link for a fork of a workspace held here (docs/decisions: a fork is a workspace of its own): the hub asks whether the
-// copy here joins it, and once told to, moves that copy over: the same folder on the list, in the fork.
+// copy here joins it, and once told to, moves that copy over: the same folder on the list, in the fork; or joins the fork
+// beside it, both kept (1075).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import type { ForksShown } from '@kuraa-writer/core-routes';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 
@@ -32,8 +34,8 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function hub(person: Person): Promise<RunningHub> {
-  const h = await startHub({ root: temp('kuraa-hub-fork-'), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing: crypto.keyPair() } });
+async function hub(person: Person, root = temp('kuraa-hub-fork-'), signing = crypto.keyPair()): Promise<RunningHub> {
+  const h = await startHub({ root, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing } });
   running.push(h);
   return h;
 }
@@ -94,5 +96,50 @@ describe('a link for a fork of a workspace held here', () => {
     expect(await idOf(c, cys.id)).toBe(fork);
     await until(async () => (await b.hub.hostOf(bos.id)!.host.peers!.node.policy()).policy.role(cy.id) === 'member', 20_000, 'Cy in the fork');
     await until(async () => (await a.hub.hostOf('field')!.host.peers!.node.policy()).policy.role(cy.id) === null, 20_000, 'Ada told that Cy left');
+  }, 180_000);
+
+  it.each([['asked', false], ['cut short as Kuraa closed, gone on with as it starts', true]] as const)('joined beside the copy here instead, which stays in its workspace (1075): %s', async (_, cut) => {
+    const people = temp('kuraa-hub-fork-people-');
+    const [ada, bo] = await Promise.all(['Ada', 'Bo'].map((n) => createPerson(n, join(people, n, 'person.json')))) as [Person, Person];
+    const [root, signing] = [temp('kuraa-hub-fork-ada-'), crypto.keyPair()];
+    let a = await hub(ada, root, signing);
+    const b = await hub(bo);
+    expect((await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field' }) })).status).toBe(201);
+    writeFileSync(join((await listed(a))[0]!.path, 'note.md'), 'Before the claim.\n');
+    const bos = ((await (await join_(b, await link(a, 'field'))).json()) as { workspace: Listed }).workspace;
+    await until(() => existsSync(join(bos.path, 'note.md')), 30_000, 'the note at Bo’s');
+    const was = await idOf(a, 'field');
+    await b.hub.hostOf(bos.id)!.host.fork();
+    const fork = await idOf(b, bos.id);
+    const invitation = await link(b, bos.id);
+    const asked = await join_(a, invitation);
+    expect([asked.status, ((await asked.json()) as { keepBoth?: boolean }).keepBoth]).toEqual([409, true]);
+
+    if (cut) {
+      await a.close();
+      running.splice(running.indexOf(a), 1);
+      writeFileSync(join(root, '.joining-shared-workspace'), JSON.stringify({ at: new Date().toISOString(), invitation }), { mode: 0o600 });
+      a = await hub(ada, root, signing);
+      await until(async () => (await listed(a)).length === 2, 60_000, 'the claim joined, by itself');
+    } else {
+      const res = await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation, beside: true }) });
+      expect(res.status, await res.clone().text()).toBe(201);
+    }
+    const both = await listed(a);
+    expect(both).toHaveLength(2);
+    const made = both.find((w) => w.id !== 'field')!;
+    await until(() => !!a.hub.hostOf(made.id) && !!a.hub.hostOf('field'), 20_000, 'both open');
+    expect(await idOf(a, made.id)).toBe(fork);
+    await until(() => existsSync(join(made.path, 'note.md')), 30_000, 'the claim’s files at Ada’s');
+    // The copy she had is as it was, she its owner; and she is in Bo's.
+    expect(await idOf(a, 'field')).toBe(was);
+    const policy = async (h: RunningHub, id: string) => (await h.hub.hostOf(id)!.host.peers!.node.policy()).policy;
+    expect((await policy(a, 'field')).owner).toBe(ada.id);
+    await until(async () => (await policy(b, bos.id)).role(ada.id) !== null, 20_000, 'Ada in Bo’s');
+    // Each lists the other, with who is in it.
+    const forks = async (id: string) => (await (await call(a, `/hub/api/workspaces/${id}/forks`)).json()) as ForksShown;
+    await until(async () => (await forks('field')).forks.length === 1, 20_000, 'the claim listed');
+    await until(async () => (await forks('field')).forks[0]!.here?.people?.length === 2, 20_000, 'both in it');
+    expect((await forks('field')).forks[0]!.here).toEqual({ id: made.id, name: made.name, people: [{ id: bo.id, name: 'Bo' }, { id: ada.id, name: 'Ada' }] });
   }, 180_000);
 });

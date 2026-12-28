@@ -5,6 +5,10 @@ changes: [0756, 0914, 1070]
 ---
 # 1071 · A copy made with its whole history
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1074](1074-a-workspaces-separate-copies-shown.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** A device set to fetch past versions of large files when they are opened
 ([0756](0756-past-versions-of-large-files-fetched-when-opened.md)) lets go of versions another device of the workspace
 holds. A duplicate ([0914](0914-a-workspace-unsealed-by-its-owners-choice.md)) or a fork made beside
@@ -35,4 +39,4 @@ your own, it lacks what the device had let go of. The versions are listed as not
 
 - Copying all the same, where the versions are nowhere any more: a device that kept them gone for good. Until then such
   a workspace can't be duplicated or forked beside from this device, though it can from another that keeps the full
-  history. Recommended: a choice to copy without them, naming the files, with the fork interface.
+  history. Recommended: a choice to copy without them, naming the files, with the fork interface. *Settled by [1074](1074-a-workspaces-separate-copies-shown.md): so.*

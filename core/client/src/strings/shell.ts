@@ -296,6 +296,8 @@ export const shellStrings = {
     made: (name: string) => `Made ${quote(name)}.`,
     /** Duplicate… (0914): the copy made and opened. */
     duplicated: (name: string) => `Made ${quote(name)}. It syncs with no one yet.`,
+    /** The same, everyone's place kept (1074). */
+    forked: (name: string) => `Made ${quote(name)}. No one else is in it until you invite them.`,
     duplicating: (name: string) => `Copying ${quote(name)}…`,
     workspace: 'Workspace',
     workspaces: 'Workspaces',
@@ -360,6 +362,11 @@ export const shellStrings = {
     duplicateWorkspace: 'Duplicate…',
     duplicateAsk: (name: string) => `Duplicate ${quote(name)}? The copy is a new workspace of your own, with its files and history. It doesn’t sync with this one.`,
     duplicateButton: 'Duplicate',
+    /** The box for a fork made beside (1070, 1074), where the workspace is shared. */
+    duplicatePlaces: 'Keep everyone’s place in the copy, for when you invite them to it',
+    /** A copy that would lack past versions no device can give now (1074): `why`, the host's words for it; the files, a few by name. */
+    copyWithoutAsk: (why: string, files: string[]) => `${why} If no device has them any more, you can copy without them. ${files.length > 6 ? `They are of ${files.slice(0, 5).join(', ')} and ${files.length - 5} other files.` : `They are of ${list(files)}.`}`,
+    copyWithout: 'Copy without them',
     removeWorkspace: 'Remove this device from this workspace…',
     /** For a workspace you are alone in (0545). */
     deleteWorkspace: 'Delete this workspace…',

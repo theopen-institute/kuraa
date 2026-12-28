@@ -431,13 +431,23 @@ const deviceRoutes: HubRoute[] = [
 /** What a report is asked with (0936): its person's words, and the page's console's last lines. */
 const REPORT_ASKED = z.object({ what: z.string().max(WHAT_MOST).optional(), console: z.array(z.string().max(4000)).max(CONSOLE_MOST).optional() }, { error: 'What happened (what) and what the page said (console)' });
 
+/** The files a copy is made without past versions of, as a refusal before named them (1074). */
+const WITHOUT = z.array(z.string()).max(100_000).optional();
+/** A copy refused for past versions this device can't fetch (1071): the refusal, with the files they are of, for the app to ask whether to copy without them (1074). */
+function lackingSaid(res: ServerResponse, e: unknown): typeof SENT {
+  const lacking = (e as { lacking?: string[] }).lacking;
+  if (!lacking) throw e;
+  send(res, 409, { ...errorBody(e, 409), lacking });
+  return SENT;
+}
+
 /** The owner's: this computer's folders, Preferences, and components from elsewhere (0047, 0196). */
 const ownerRoutes: HubRoute[] = [
   served(HUB_WORKSPACES.openFolder, ['owner', 'add'], async ({ parts, res, body: read }) => {
     // Its folder and how it is opened checked by openFolder, in its own words; a body that is no object refused here.
-    const b = await read(body({ path: opaque, init: z.boolean().catch(false), as: opaque, sealed: z.boolean().catch(false) }));
+    const b = await read(body({ path: opaque, init: z.boolean().catch(false), as: opaque, sealed: z.boolean().catch(false), without: WITHOUT }));
     try {
-      return withStatus(201, { workspace: await parts.places.openFolder(b.path, b.init, b.as, b.sealed) });
+      return withStatus(201, { workspace: await parts.places.openFolder(b.path, b.init, b.as, b.sealed, b.without) });
     } catch (e) {
       const notRepository = (e as { notRepository?: unknown }).notRepository;
       if (notRepository) {
@@ -450,7 +460,7 @@ const ownerRoutes: HubRoute[] = [
         send(res, 409, { ...errorBody(e, 409), copied });
         return SENT;
       }
-      throw e;
+      return lackingSaid(res, e);
     }
   }),
   // A workspace from a git repository by its address (0788): one of your backups, that workspace; else a copy of it.
@@ -740,14 +750,15 @@ const workspaceRoutes: HubRoute[] = [
       // no new workspace is made on pack logs); unsealed otherwise.
       body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined), sealed: z.boolean().optional() }),
       // `goOn` (0688): a link for a workspace held here founded again, the copy here going on there, as asked.
+      // `beside` (1075): a fork of a workspace held here joined beside it, both kept.
       // `replaces` (0730): the listed workspace joined again from its own People, whose removed copy the new one replaces.
-      joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join'), goOn: z.boolean().optional(), replaces: z.string().max(200).optional() }),
+      joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join'), goOn: z.boolean().optional(), beside: z.boolean().optional(), replaces: z.string().max(200).optional() }),
     ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
     if (b.kind === 'new') {
       const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress, b.sealed ? { sealed: true } : {});
       return withStatus(201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
     }
-    return withStatus(201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces)) });
+    return withStatus(201, { workspace: own.shown(await parts.joining.join(b.invitation, b.progress, b.goOn === true, b.replaces, b.beside === true)) });
   }),
   served(HUB_WORKSPACES.join, 'token', joinStatus),
   // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked
@@ -779,12 +790,23 @@ const workspaceRoutes: HubRoute[] = [
   // Its folder moved out of one a cloud service keeps (0103).
   served(HUB_WORKSPACES.move, ['owner', 'add'], async ({ parts, params }) => ({ workspace: await parts.places.move(params.id) })),
   // Duplicated (0914): its folder copied beside it, the copy a workspace of your own; `sealed`, founded sealed.
-  served(HUB_WORKSPACES.duplicate, ['owner', 'add'], async ({ parts, own, params, body: read }) => {
-    const b = await read(body({ sealed: z.boolean().optional() }));
-    return withStatus(201, { workspace: own.shown(await parts.places.duplicate(params.id, b.sealed === true)) });
+  served(HUB_WORKSPACES.duplicate, ['owner', 'add'], async ({ parts, own, params, res, body: read }) => {
+    const b = await read(body({ sealed: z.boolean().optional(), without: WITHOUT }));
+    try {
+      return withStatus(201, { workspace: own.shown(await parts.places.duplicate(params.id, b.sealed === true, b.without)) });
+    } catch (e) {
+      return lackingSaid(res, e);
+    }
   }),
   // Forked beside itself (1070): the copy a workspace of its own, the one forked as it was. And the forks known of one.
-  served(HUB_WORKSPACES.fork, ['owner', 'add'], async ({ parts, own, params }) => withStatus(201, { workspace: own.shown(await parts.places.fork(params.id)) })),
+  served(HUB_WORKSPACES.fork, ['owner', 'add'], async ({ parts, own, params, res, body: read }) => {
+    const b = await read(body({ without: WITHOUT }));
+    try {
+      return withStatus(201, { workspace: own.shown(await parts.places.fork(params.id, b.without)) });
+    } catch (e) {
+      return lackingSaid(res, e);
+    }
+  }),
   served(HUB_WORKSPACES.forks, 'owner', async ({ parts, params }) => parts.forks.of(params.id)),
   // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
   served(HUB_WORKSPACES.whyNotDelete, ['owner', 'add'], async ({ hub, params }) => ({ why: await hub.mayDelete(params.id) })),

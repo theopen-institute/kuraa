@@ -47,9 +47,23 @@ const notGiven = (name: string, why: string): never => {
   }
   throw new Error(`not read in this trial (${why})`);
 };
+/**
+ * The asks going on, one after another, each name's shared by all who want it meanwhile: several workspaces open at once
+ * and want the same key, and each had a dialog of its own for it (2026-12-28).
+ */
+const asking = new Map<string, Promise<string | null>>();
+let last: Promise<unknown> = Promise.resolve();
+const once = (name: string, ask: () => Promise<string | null>): Promise<string | null> => {
+  const going = asking.get(name);
+  if (going) return going;
+  const mine = last.then(ask).finally(() => asking.delete(name));
+  last = mine.catch(() => undefined);
+  asking.set(name, mine);
+  return mine;
+};
 useKeyStore(
   {
-    get: async (name) => {
+    get: (name) => once(name, async () => {
       if (isRecoveryName(name)) throw new Error('only the Kuraa app gives your recovery key, once you confirm it is you');
       if (isIdentityName(name)) return null;
       const o = overlay();
@@ -72,7 +86,7 @@ useKeyStore(
       keep((x) => (x.read[name] = secret));
       console.error(`[copy] key store: ${secret ? 'read' : 'nothing at'} ${short(name)}`);
       return secret;
-    },
+    }),
     set: async (name, secret) => keep((o) => (o.set[name] = secret)),
     remove: async (name) => keep((o) => (o.set[name] = null)),
   },

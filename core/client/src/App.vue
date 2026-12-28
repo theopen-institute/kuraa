@@ -22,6 +22,7 @@ import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
 import { useHeldDeletions } from './heldDeletions.js';
+import { useDismissed, type CopiesNews } from './claims.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { ONE_PANE_QUERY, useNarrow } from './widths.js';
 import { drawerSwipe } from './drawerSwipe.js';
@@ -1175,6 +1176,11 @@ const saving = computed(() => status.value?.saving ?? null);
 // Files deleted many at once, outside the app or on another device: your answers, from the bars over the page (0821,
 // 0822, 0824; heldDeletions.ts).
 const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
+// What is to be seen of the workspace's copies (1074), until dismissed here or in People. One gone on as two is dismissed
+// by the workspace it is said of; a claim by its own ID, the same wherever it is said.
+const { isDismissed: isCopiesDismissed, dismiss: dismissCopies } = useDismissed();
+const copiesKey = (n: CopiesNews) => (n.key.startsWith('two:') ? `${chosen.value ?? ''}|${n.key}` : n.key);
+const copiesToSay = computed(() => (link.value?.copies ?? []).filter((n) => !isCopiesDismissed(copiesKey(n))));
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost });
@@ -1533,6 +1539,12 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <strong :title="'kept' in d.where ? d.where.kept : undefined">{{ S.deletedElsewhere.title(d.count, d.by) }}</strong> {{ 'trash' in d.where ? S.deletedElsewhere.trash : S.deletedElsewhere.kept(30) }}
       <button type="button" data-testid="deleted-elsewhere-put-back" :title="S.deletedElsewhere.putBackTitle" @click="putBackDeletedElsewhere(d.id)">{{ S.deletedElsewhere.putBack }}</button>
       <button type="button" data-testid="deleted-elsewhere-ok" @click="seenDeletedElsewhere(d.id)">{{ S.deletedElsewhere.ok }}</button>
+    </div>
+    <!-- Someone claimed ownership of it, or it goes on as two copies (1074): said once, wherever you are in it. -->
+    <div v-for="n in copiesToSay" :key="n.key" class="banner warn" role="status" data-testid="copies-banner">
+      {{ n.text }}
+      <button type="button" data-testid="copies-see" @click="openSettings('workspace')">{{ S.copies.see }}</button>
+      <button type="button" data-testid="copies-dismiss" @click="dismissCopies(copiesKey(n))">{{ S.common.dismiss }}</button>
     </div>
     <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 

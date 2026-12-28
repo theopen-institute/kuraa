@@ -10,7 +10,7 @@
 // <copy>/names.txt and printed, with their count, and it stops. With --ask, those names and no others are asked for,
 // each once (a dialog on the screen for each, wanting the login password): never run before the person whose Keychain
 // it is has seen the list and said yes.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -127,34 +127,56 @@ try {
     const server = await world.server(device as never, serverFor);
     const name = `trial-on-copy-${Date.now()}.md`;
     await device.post(`/w/${serverFor}/api/files`, { path: name, content: '# Written in the copy\n' });
-    const found = () => {
+    const written = () => {
       const walk = (d: string, depth = 0): boolean => depth < 6 && readdirSync(d, { withFileTypes: true }).some((e) => (e.isDirectory() ? !e.name.startsWith('.git') && walk(join(d, e.name), depth + 1) : e.name === name));
       return walk(server.home);
     };
-    const reached = await until(async () => found(), Boolean, Number(process.env.KC_SERVER_S ?? 180) * 1000, 'what the copy wrote to reach the server').then(() => true, () => false);
+    // A workspace sealed from its servers (0757): the server carries its sealed refs (0868) and reads none of it, so no
+    // file of it is ever there in the clear. Then: the chains it holds, against the copy's.
+    const chainsIn = (repo: string | null) => new Map(!repo || !existsSync(repo) ? [] : execFileSync('git', ['--git-dir', repo, 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/sealed/'], { encoding: 'utf8' }).split('\n').filter(Boolean).map((l) => l.split(' ') as [string, string]));
+    const sealedUnder = (d: string, depth = 0): string | null => {
+      if (depth > 9) return null;
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        if (!e.isDirectory() || e.name === 'objects' || e.name === 'node_modules') continue;
+        const at = e.name === 'sealed.git' ? join(d, e.name) : sealedUnder(join(d, e.name), depth + 1);
+        if (at) return at;
+      }
+      return null;
+    };
+    const dir = (JSON.parse(readFileSync(join(home, 'Library', 'Application Support', 'kuraa', 'host-workspaces.json'), 'utf8')) as { id: string; dir: string }[]).find((w) => w.id === serverFor)!.dir;
+    const mine = join(execFileSync('git', ['-C', dir, 'rev-parse', '--absolute-git-dir'], { encoding: 'utf8' }).trim(), 'kuraa', 'history', 'sealed.git');
+    const same = () => {
+      const [ours, theirs] = [chainsIn(mine), chainsIn(sealedUnder(server.home))];
+      return { ours: ours.size, theirs: theirs.size, same: [...ours].filter(([ref, oid]) => theirs.get(ref) === oid).length };
+    };
+    const reached = await until(async () => written() || (same().ours > 0 && same().same === same().ours), Boolean, Number(process.env.KC_SERVER_S ?? 180) * 1000, 'what the copy wrote to reach the server').then(() => true, () => false);
     appendFileSync(LOG, `\n[the server's lines]\n${server.lines.join('\n')}\n`);
-    // A workspace sealed from its servers (0757): the server carries its sealed packs and reads none of it, so no file
-    // of it is ever there in the clear. Then: how many devices' logs it carries.
-    const carried = (() => {
-      const find = (d: string, depth = 0): string | null => {
-        if (depth > 7) return null;
-        for (const e of readdirSync(d, { withFileTypes: true })) {
-          if (e.isFile() && e.name === 'pack-logs.json') return join(d, e.name);
-          const below = e.isDirectory() && e.name !== 'pack-logs' && e.name !== 'objects' ? find(join(d, e.name), depth + 1) : null;
-          if (below) return below;
+    const n = same();
+    if (n.theirs) {
+      const at = sealedUnder(server.home)!;
+      const wrong = [...chainsIn(at).values()].filter((oid) => {
+        // Each chain's own line whole there: its commits, trees and what they name.
+        for (let c: string | undefined = oid; c; ) {
+          const missing = execFileSync('git', ['--git-dir', at, 'rev-list', '--objects', '--no-walk', '--missing=print', c], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n').some((l) => l.startsWith('?'));
+          if (missing) return true;
+          // By its own words: another chain's commit it names may have been collected (0956), where git's walks stop.
+          c = /^parent ([0-9a-f]+)$/m.exec(execFileSync('git', ['--git-dir', at, 'cat-file', 'commit', c], { encoding: 'utf8' }).split('\n\n')[0]!)?.[1];
         }
-        return null;
-      };
-      const file = find(server.home);
-      return file ? Object.keys((JSON.parse(readFileSync(file, 'utf8')) as { carried?: object }).carried ?? {}).length : 0;
-    })();
-    if (!reached && carried) say(`- the server carries the workspace sealed, and reads none of it: ${carried} devices' logs carried (no file of it is there in the clear, by design)`);
-    else say(reached ? '- the server has what the copy wrote after it joined' : `- THE SERVER DID NOT GET WHAT THE COPY WROTE\n${server.tail(15, /brought|fail|could not|refus|not taken|waits|copied|merged|moved to/i)}`);
+        return false;
+      }).length;
+      say(`- the server carries the workspace sealed, and reads none of it: ${n.theirs} chains there, ${n.same} of the copy's ${n.ours} as they are here; ${wrong} missing a part`);
+    } else say(reached ? '- the server has what the copy wrote after it joined' : `- THE SERVER DID NOT GET WHAT THE COPY WROTE\n${server.tail(15, /brought|fail|could not|refus|not taken|waits|copied|merged|moved to/i)}`);
   }
   if (stay) {
     say(`\nleft running ${stay} s`);
     await sleep(stay * 1000);
     for (const w of await list()) if (w.error) say(`- later, ${w.name}: ${w.error}`);
+    // What Health says of the sealed copies, each workspace (0868): the older ones kept and why (said once looked at for a week), those damaged or refused.
+    for (const w of await list()) {
+      const h = (await call(`/w/${w.id}/api/health`)).body;
+      for (const k of (h?.logsKept ?? []) as { name: string; why: string }[]) say(`- ${w.id}: an older copy of ${k.name}'s kept: ${k.why}`);
+      if (h?.sealedDamaged?.length || h?.sealedRefused?.length) say(`- ${w.id}: damaged ${JSON.stringify(h.sealedDamaged)}, refused ${JSON.stringify(h.sealedRefused)}`);
+    }
   }
   await end(0);
 } catch (e) {

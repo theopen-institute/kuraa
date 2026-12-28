@@ -1,5 +1,6 @@
 // A copy that is to be a workspace of its own, made on a device that lets past versions of large files go (0756): they
-// are fetched back first, for no device of the copy's would have them, and nothing is copied where they can't be (1071).
+// are fetched back first, for no device of the copy's would have them, and nothing is copied where they can't be (1071),
+// unless asked again without them, for the files the refusal named (1074).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -50,7 +51,7 @@ async function hub(name: string): Promise<RunningHub> {
   return h;
 }
 
-async function asked(h: RunningHub, path: string, body?: object): Promise<{ status: number; body: { error?: string; workspace?: { id: string; path: string }; link?: string } }> {
+async function asked(h: RunningHub, path: string, body?: object): Promise<{ status: number; body: { error?: string; lacking?: string[]; workspace?: { id: string; path: string }; link?: string } }> {
   const res = await fetch(h.url + path, { ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
   return { status: res.status, body: (await res.json()) as never };
 }
@@ -99,12 +100,15 @@ describe('a workspace copied on a device that let past versions go', () => {
     const { a, b, field, version } = await written();
     const { host } = a.hub.hostOf(field.id)!;
     await letGo(a, field, version);
+    // What is sealed in it (0868) goes with a fork, which keeps its spaces, and not with a workspace of its own.
+    writeFileSync(join(await host.git.gitDir(), 'kuraa', 'history', 'sealed-copies.json'), '{}');
     const made = await asked(a, `/hub/api/workspaces/${field.id}/${how}`, {});
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const copy = made.body.workspace!;
     expect(has(copy.path, version)).toBe(true);
     const copyGit = await a.hub.hostOf(copy.id)!.host.git.gitDir();
     expect(copyGit).not.toBe(await host.git.gitDir());
+    expect([await host.git.gitDir(), copyGit].map((g) => existsSync(join(g, 'kuraa', 'history', 'sealed-copies.json')))).toEqual([true, how === 'fork']);
     expect([existsSync(letGoFile(copyGit)), await letGoListFor(copyGit).size()]).toEqual([false, 0]);
 
     // Let go of again, and Bo's computer gone.
@@ -113,9 +117,18 @@ describe('a workspace copied on a device that let past versions go', () => {
     await until(() => versionSourceFor(host.dir) === null, 30_000, 'Bo’s computer gone');
     const before = beside(field);
     const refused = await asked(a, `/hub/api/workspaces/${field.id}/${how}`, {});
-    expect([refused.status, refused.body.error]).toEqual([409, 'This device doesn’t keep one past version of large files in Field, and a copy would lack it. Try again while a device that keeps the full history is online.']);
+    expect([refused.status, refused.body.error, refused.body.lacking]).toEqual([409, 'This device doesn’t keep one past version of large files in Field, and a copy would lack it. Try again while a device that keeps the full history is online.', ['chapter.md']]);
+    // Asked without another file's: this one's was not said to be lacking then, so it is refused still.
+    expect((await asked(a, `/hub/api/workspaces/${field.id}/${how}`, { without: ['other.md'] })).status).toBe(409);
     expect(beside(field)).toEqual(before);
     expect(await letGoListFor(await host.git.gitDir()).size()).toBe(1);
+
+    // Without it, as it may be nowhere any more: made, and the copy lists it as not here, as the original does.
+    const without = await asked(a, `/hub/api/workspaces/${field.id}/${how}`, { without: refused.body.lacking });
+    expect(without.status, JSON.stringify(without.body)).toBe(201);
+    const less = without.body.workspace!;
+    expect(readFileSync(join(less.path, 'chapter.md'), 'utf8')).toBe('Written over.\n');
+    expect([has(less.path, version), await letGoListFor(await a.hub.hostOf(less.id)!.host.git.gitDir()).size()]).toEqual([false, 1]);
   }, 120_000);
 
   it('Open a folder… on a duplicate made by hand: its history copied whole, or refused and the folder left as it was', async () => {
@@ -143,6 +156,9 @@ describe('a workspace copied on a device that let past versions go', () => {
     expect((await asked(a, '/hub/api/workspaces/open', { path: two, init: false, as: 'own' })).status).toBe(409);
     expect(readFileSync(join(two, '.git'), 'utf8')).toBe(pointer);
     expect(existsSync(join(two, 'chapter.md'))).toBe(true);
+    const all = await asked(a, '/hub/api/workspaces/open', { path: two, init: false, as: 'own', without: ['chapter.md'] });
+    expect(all.status, JSON.stringify(all.body)).toBe(201);
+    expect(has(two, version)).toBe(false);
   }, 120_000);
 
   it.each([['with the others online, them fetched first', true], ['with no one to fetch them from, made all the same', false]] as const)('a claim of ownership: %s', async (_, online) => {

@@ -10,6 +10,7 @@
 // is not said: nothing is wrong there (0923). Nothing here is kept or watched: read again as asked.
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
+import { otherCopyWords } from './claims.js';
 import { time } from './labels.js';
 import { label, managesServers, NO_CONTACT_MS, unsettledOf } from './peopleView.js';
 import { listOf, S } from './strings.js';
@@ -89,9 +90,9 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     // would send them elsewhere.
     // Or the workspace goes on as two (1050): handed on while a device went on by itself, or restated two ways. Each
     // side keeps all that was written; its people are told whose the other is, in place of "missed", which it is.
-    const copies = s?.besideBegun ? [] : (s?.copies ?? []);
+    const two = otherCopyWords(p);
     if (s?.besideBegun) out.push({ level: 'failing', text: S.health.besideBegun(s.besideBegun), where: 'people' });
-    else if (copies.length) out.push({ level: 'failing', text: S.health.otherCopy([...new Set(copies.map((c) => p.people?.people.find((x) => x.id === c.owner)?.name ?? S.health.someone))].join(', '), copies.some((c) => c.handed) ? 'handed' : 'other'), where: 'people' });
+    else if (two) out.push({ level: 'failing', text: two, where: 'people' });
     else if (s?.differs) out.push({ level: 'failing', text: S.health.beginningDiffers, where: 'people' });
     else if (s?.missed) out.push({ level: 'failing', text: S.health.missed, where: 'people' });
     if (s?.disagreed) out.push({ level: 'delayed', text: S.health.beginningDisagreed, where: 'people' });

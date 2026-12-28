@@ -1531,8 +1531,10 @@ describe('one full copy of a space, shared by its chains (0868)', () => {
       await w.refs.letGoOfUnread();
       expect((await w.refs.said())[ADAS]).toBe(adas);
     }
-    // Merged, and in the next: gone from both, by a server on the base's word, and collected.
+    // Merged, and in the next: gone from both, by a server on the base's word, and collected. Hers read by a Kuraa that
+    // did not keep its number: the number its commit says (the trial on a copy, 2026-12-28).
     merge(bo, ada);
+    delete (await (bo.refs as unknown as { loadRead(): Promise<Record<string, { seq?: number }>> }).loadRead())[ADAS]!.seq;
     const last = await rootOf(bo, BO);
     for (let n = 0; (await rootOf(bo, BO)) === last; n++) {
       expect(n).toBeLessThan(6);

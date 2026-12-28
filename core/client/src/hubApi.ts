@@ -19,6 +19,11 @@ export { personPageAddress } from './hubPeople.js';
 import { HubServers } from './hubServers.js';
 export type { YourServer, ServerWorkspace, CarryingServer, DeviceServers, ServerPerson, YourServerPeople, YourServerStatus, ServerSettingKey, YourServerSettings, YourServerSettingsChange, YourServerInvitation, YourServerAccounts, ComponentSet, YourServerForPeople, YourServerGiven, YourServerAbout } from './hubServers.js';
 
+/** The files a copy would lack past versions of, where that is why it was refused (1071, 1074): what to ask of, then to ask it `without`; null for anything else. */
+export function lackingOf(e: unknown): string[] | null {
+  return e instanceof ApiError && e.status === 409 ? ((e.body as { lacking?: string[] } | undefined)?.lacking ?? null) : null;
+}
+
 /** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
 export class HubApi extends HostApi {
   /** What the areas below ask the hub by: this API's own requests. */
@@ -66,8 +71,9 @@ export class HubApi extends HostApi {
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
   /** `goOn` (0688): a link for a workspace held here, founded again, the copy here going on there (asked first: foundedAgainOf). */
   /** `replaces` (0730): a listed workspace joined again from its People; the link must be for it, its removed copy replaced. */
-  async join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
-    return (await this.call(HUB_WORKSPACES.add, { body: { kind: 'join', invitation, progress, ...(goOn ? { goOn } : {}), ...(replaces ? { replaces } : {}) } })).workspace;
+  /** `beside` (1075): a fork of a workspace held here joined beside it, both kept (where the refusal said it may be, `keepBoth`). */
+  async join(invitation: string, progress?: string, how?: 'goOn' | 'beside', replaces?: string): Promise<HubWorkspace> {
+    return (await this.call(HUB_WORKSPACES.add, { body: { kind: 'join', invitation, progress, ...(how ? { [how]: true } : {}), ...(replaces ? { replaces } : {}) } })).workspace;
   }
 
   /** How a join is going, by the id given to join; null if it is not under way (yet, or any more). */
@@ -84,11 +90,11 @@ export class HubApi extends HostApi {
    * Open a folder of the host's computer as a workspace. One that is not yet a
    * repository is made one only with `init`; without, the answer is what to ask first. A copy of another device's
    * workspace (0696) is opened only `as` the person chose; without, the answer says what it is. `sealed` (0914): a
-   * copy of your own made sealed; unsealed otherwise.
+   * copy of your own made sealed; unsealed otherwise. `without`: as `duplicate`'s.
    */
-  async openFolder(path: string, init = false, as?: 'device' | 'own' | 'claim', sealed = false): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
+  async openFolder(path: string, init = false, as?: 'device' | 'own' | 'claim', sealed = false, without: string[] = []): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
     try {
-      return await this.call(HUB_WORKSPACES.openFolder, { body: { path, init, ...(as ? { as } : {}), ...(sealed ? { sealed } : {}) } });
+      return await this.call(HUB_WORKSPACES.openFolder, { body: { path, init, ...(as ? { as } : {}), ...(sealed ? { sealed } : {}), ...(without.length ? { without } : {}) } });
     } catch (e) {
       const body = e instanceof ApiError && e.status === 409 ? (e.body as { notRepository?: NotRepository; copied?: CopiedFolder } | undefined) : undefined;
       if (body?.notRepository) return { notRepository: body.notRepository };
@@ -97,14 +103,14 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** Duplicate… (0914): a workspace's folder copied beside it, the copy a workspace of your own; `sealed`: made sealed. */
-  async duplicate(id: string, sealed = false): Promise<HubWorkspace> {
-    return (await this.call(HUB_WORKSPACES.duplicate, { params: { id }, body: { ...(sealed ? { sealed } : {}) } })).workspace;
+  /** Duplicate… (0914): a workspace's folder copied beside it, the copy a workspace of your own; `sealed`: made sealed. `without`: the files whose past versions a refusal said it would lack (lackingOf), copied all the same (1074). */
+  async duplicate(id: string, sealed = false, without: string[] = []): Promise<HubWorkspace> {
+    return (await this.call(HUB_WORKSPACES.duplicate, { params: { id }, body: { ...(sealed ? { sealed } : {}), ...(without.length ? { without } : {}) } })).workspace;
   }
 
-  /** A workspace forked beside itself (1070): the copy a workspace of its own, a fork of it, this person its owner; nobody leaves the one forked. */
-  async forkBeside(id: string): Promise<HubWorkspace> {
-    return (await this.call(HUB_WORKSPACES.fork, { params: { id } })).workspace;
+  /** A workspace forked beside itself (1070): the copy a workspace of its own, a fork of it, this person its owner; nobody leaves the one forked. `without`: as `duplicate`'s. */
+  async forkBeside(id: string, without: string[] = []): Promise<HubWorkspace> {
+    return (await this.call(HUB_WORKSPACES.fork, { params: { id }, body: without.length ? { without } : {} })).workspace;
   }
 
   /** The forks a workspace knows of (1070), and which of them are on this device. */

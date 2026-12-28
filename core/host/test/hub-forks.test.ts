@@ -96,9 +96,9 @@ describe.each([['unsealed', false], ['sealed', true]] as const)('a workspace for
     // Told of each other by Ada's device, and Bo by Ada: which exists, whose, and which are on each device.
     const shown = { id: second, from: first, by: { id: a.person.id, name: 'Ada' }, at: expect.any(Number) as number };
     await until(async () => (await forksOf(a.h, field.id)).forks.length === 1, 20_000, 'the first told of its fork');
-    for (const id of [field.id, fork.id]) expect(await forksOf(a.h, id)).toEqual({ workspace: await idOf(a.h, id), origin: { id: first, here: field.id }, forks: [{ ...shown, here: fork.id }] });
+    for (const id of [field.id, fork.id]) expect(await forksOf(a.h, id)).toEqual({ workspace: await idOf(a.h, id), origin: { id: first, here: { id: field.id, name: 'Field', people: [{ id: a.person.id, name: 'Ada' }, { id: b.person.id, name: 'Bo' }] } }, forks: [{ ...shown, here: { id: fork.id, name: 'Field copy', people: [{ id: a.person.id, name: 'Ada' }] } }] });
     await until(async () => (await forksOf(b.h, bos.id)).forks.length === 1, 30_000, 'Bo told of the fork');
-    expect(await forksOf(b.h, bos.id)).toEqual({ workspace: first, origin: { id: first, here: bos.id }, forks: [{ ...shown, here: null }] });
+    expect(await forksOf(b.h, bos.id)).toEqual({ workspace: first, origin: { id: first, here: { id: bos.id, name: 'Field', people: [{ id: a.person.id, name: 'Ada' }, { id: b.person.id, name: 'Bo' }] } }, forks: [{ ...shown, here: null }] });
     // No claim of ownership was made of it, for anyone to be asked about.
     expect((await peersOf(b.h, bos.id).people()).claims).toBeUndefined();
 
@@ -117,7 +117,7 @@ describe.each([['unsealed', false], ['sealed', true]] as const)('a workspace for
         return false;
       }
     }, 30_000, 'the fork’s files at Bo’s');
-    expect((await forksOf(b.h, bos.id)).forks[0]!.here).toBe(bosFork.id);
+    expect((await forksOf(b.h, bos.id)).forks[0]!.here?.id).toBe(bosFork.id);
     expect((await policyOf(b.h, bos.id)).role(b.person.id)).toBe('member');
   }, 180_000);
 });

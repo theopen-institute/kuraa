@@ -117,7 +117,7 @@ export function plainLine(error: unknown): string {
  * An error's answer, sent with `status` (its own, errorStatus, where unsaid): its message, and its kind where it has one
  * (`{ error, kind }`); a 500's message a plain line (plainLine, 1000 K7).
  */
-export function errorBody(error: unknown, status: number = errorStatus(error)): { error: string; kind?: ErrorKind; needIdentity?: true; act?: unknown; foundedAgain?: string; link?: string; claim?: unknown } {
+export function errorBody(error: unknown, status: number = errorStatus(error)): { error: string; kind?: ErrorKind; needIdentity?: true; act?: unknown; foundedAgain?: string; link?: string; claim?: unknown; keepBoth?: true } {
   const kind = errorKind(error);
   // An act needing the identity's key, not kept here (0454): where a server keeps it, the page asks its passkey and tries again.
   const needIdentity = (error as { needIdentity?: unknown } | null)?.needIdentity === true;
@@ -128,6 +128,8 @@ export function errorBody(error: unknown, status: number = errorStatus(error)): 
   // Its link, where four words fetched it (spent then): asked again by the link, as the words fetch nothing twice.
   const link = typeof foundedAgain === 'string' ? (error as { link?: unknown }).link : undefined;
   const claim = typeof foundedAgain === 'string' ? (error as { claim?: unknown }).claim : undefined;
+  // Whether it may be joined beside that copy instead (1075).
+  const keepBoth = typeof foundedAgain === 'string' && (error as { keepBoth?: unknown }).keepBoth === true;
   const said = status === 500 ? plainLine(error) : error instanceof Error ? error.message : String(error ?? '');
-  return { error: said, ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}), ...(act ? { act } : {}), ...(typeof foundedAgain === 'string' ? { foundedAgain } : {}), ...(typeof link === 'string' ? { link } : {}), ...(claim ? { claim } : {}) };
+  return { error: said, ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}), ...(act ? { act } : {}), ...(typeof foundedAgain === 'string' ? { foundedAgain } : {}), ...(typeof link === 'string' ? { link } : {}), ...(claim ? { claim } : {}), ...(keepBoth ? { keepBoth: true as const } : {}) };
 }

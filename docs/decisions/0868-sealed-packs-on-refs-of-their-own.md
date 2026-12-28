@@ -569,6 +569,28 @@ others; step 7 ends the trial.
       on what other devices hold, so it is looked at as chains, logs and words come. *Built.*
    6. **Tried** on a copy of the owner's state (`dev/scripts/trial-on-copy/`), then on the owner's Mac, iPhone and
       server.
+
+      *On the copy, 2026-12-28*, eight workspaces, the copy linked to no device but a server of the trial's: all opened, no
+      chain damaged or refused. The logs of the busiest (142 MB) and of two more all went. Its first base was made in
+      each space. A server let into the busiest took 15 of its 20 chains, whole. The five others are of
+      devices whose key was cut, which a carrier takes no more (*A key cut since*): all their work is in this device's own
+      chain, which the server has. Three faults found, mended:
+      - a log was read only where another device said it. The last to hold one, hearing of it from no one, never
+        opened it, and kept it for good as "not read to its end". It opens and reads it itself now;
+      - a device carried to its one key (1040) kept its own log for its shelf under the key it had before, which no chain
+        of its own takes in again. Its chain under that key, read here, answers for the log now, as it did for others';
+      - a chain read before its number was kept with it was in no base's word. The number is read from its commit.
+
+      Two logs stay, as they should: a device joining on 2026-12-16 wrote before the workspace's history had reached it, and
+      what it wrote, a history with no commit in common with the rest, was never merged.
+
+      **A duplicate goes without the sealed copies and logs** of the workspace it was copied from (Duplicate…, and Open a
+      folder… on a duplicate; the owner, 2026-12-28). It has spaces of its own, so nothing in it read them or let go of
+      them: 132 MB in one of the owner's. A fork keeps its spaces, and them. Those in duplicates made before go as Kuraa
+      next starts (`carries/copies-unsealed-data.ts`), where the workspace they are of is on the device too, and none is
+      of a space of the duplicate's own. Elsewhere they stay. *Built.*
+
+      *To do: the owner's devices.*
    7. **Taken out**: `sealedPacks.ts` but for what chains use of it (taking a pack in, and when a space moved), the
       `pack-logs` message, the switch and its words, Corestore and RocksDB.
 
@@ -730,6 +752,12 @@ What it cannot mend: work whose only copy anywhere was the damaged one, never re
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole
   workspace, unable to check signatures, readers judging all as they take it in.
 - Whether damage to a device's sealed repository is looked for, and how it is mended. *Settled below: Damage looked for, and mended.*
+
+- What becomes of work in a log that nothing merges (part 6: a history begun apart by a device that was joining), before
+  part 7 takes out the code that reads it. Its commits are in the plain history of each device that read the log, on no
+  branch. In the one found there is nothing to bring back: a test document, its text deleted by who wrote it.
+- Whether the chain of a device whose key was cut goes once a base holds it, its person reading the space still. It is kept
+  now (*A key cut since*), at about 4 MB each in the busiest workspace.
 
 ## Later
 

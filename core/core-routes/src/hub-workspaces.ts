@@ -4,6 +4,7 @@
 // page's hubApi.ts asks them.
 import { coreRoute, wire } from './route.js';
 import type { ImportStanding } from './outside-links.js';
+import type { Named } from './peers.js';
 
 /**
  * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to finish adding another workspace; looking
@@ -171,14 +172,17 @@ const ID = { id: '[a-z0-9-]+' } as const;
 /** A workspace answered as it is shown. */
 const SHOWN = wire<{ workspace: HubWorkspace }>();
 
+/** A workspace of a family on this device's list: its id there, its name, and who is in it (1075), its owner first; none where it is not open. */
+export interface ForkHere { id: string; name: string; people?: Named[] }
+
 /** A workspace's family, as far as it knows it (1070): the first workspace, and every fork made of it or of one of its forks. */
 export interface ForksShown {
   /** This workspace's own ID; null where it syncs with no one, and so is no fork and has none that could be known. */
   workspace: string | null;
-  /** The first workspace of the family, which is no fork; `here`, its entry on this device's list, null where it is not on it. */
-  origin: { id: string; here: string | null } | null;
+  /** The first workspace of the family, which is no fork; `here`, its entry on this device's list and what it is called there, null where it is not on it. */
+  origin: { id: string; here: ForkHere | null } | null;
   /** The oldest first: each the fork's ID, the workspace it was forked from, who made it (their name where known here), and when. */
-  forks: { id: string; from: string; by: { id: string; name: string | null }; at: number; here: string | null }[];
+  forks: { id: string; from: string; by: { id: string; name: string | null }; at: number; here: ForkHere | null }[];
 }
 
 export const HUB_WORKSPACES = {
@@ -193,7 +197,7 @@ export const HUB_WORKSPACES = {
     path: '/hub/api/workspaces',
     body: wire<
       | { kind: 'new'; name: string; servers?: string[]; backups?: string[]; progress?: string; sealed?: boolean }
-      | { kind: 'join'; invitation: string; progress?: string | undefined; goOn?: boolean; replaces?: string }
+      | { kind: 'join'; invitation: string; progress?: string | undefined; goOn?: boolean; beside?: boolean; replaces?: string }
     >(),
     reply: wire<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>(),
   }),
@@ -204,17 +208,19 @@ export const HUB_WORKSPACES = {
    * copy of another device's workspace (0696) only `as` the person chose; refused (409) otherwise, saying which.
    * `sealed` (0914): a copy opened as a workspace of your own (`own`) founded sealed; unsealed otherwise.
    */
-  openFolder: coreRoute({ method: 'POST', path: '/hub/api/workspaces/open', body: wire<{ path: string; init: boolean; as?: 'device' | 'own' | 'claim'; sealed?: boolean }>(), reply: SHOWN }),
+  openFolder: coreRoute({ method: 'POST', path: '/hub/api/workspaces/open', body: wire<{ path: string; init: boolean; as?: 'device' | 'own' | 'claim'; sealed?: boolean; without?: string[] }>(), reply: SHOWN }),
   /**
    * A workspace duplicated (0914, 201): its folder copied beside it and the copy opened as a workspace of your own, with
-   * a history of its own, syncing with no one; `sealed`: founded sealed, unsealed otherwise.
+   * a history of its own, syncing with no one; `sealed`: founded sealed, unsealed otherwise. Refused (409, `lacking`)
+   * where past versions of large files can be had from no device now (1071), with those files' paths: `without` them, it
+   * is made all the same (1074), as is a fork, or a duplicate opened by hand.
    */
-  duplicate: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/duplicate', body: wire<{ sealed?: boolean }>(), reply: SHOWN }),
+  duplicate: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/duplicate', body: wire<{ sealed?: boolean; without?: string[] }>(), reply: SHOWN }),
   /**
    * A workspace forked beside itself (1070, 201): its folder copied beside it, and the copy a fork of it, a workspace of
    * its own (1069) with you its owner. Nobody leaves the one forked.
    */
-  fork: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/fork', reply: SHOWN }),
+  fork: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/fork', body: wire<{ without?: string[] }>(), reply: SHOWN }),
   /** The forks a workspace knows of (1070), itself among them where it is one, and which of them are on this device. */
   forks: coreRoute({ method: 'GET', path: '/hub/api/workspaces/:id/forks', reply: wire<ForksShown>() }),
   /** A workspace from a git repository by its address (0788, 201): one of your workspaces where it is one of its backups (`yours`), else a copy. */

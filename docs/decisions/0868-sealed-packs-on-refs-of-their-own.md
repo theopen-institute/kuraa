@@ -425,9 +425,12 @@ others; step 7 ends the trial.
    document, whose text would be written into the workspace once the history came (0846). And a fourth: a server that
    let go of its plain history kept its objects for good, as only a fetch or a commit packs a store anew and such a
    server makes neither (App Testing's, 6,336 objects, 18 MB, with no ref; its index still listing 422 files, and their
-   files in its folder, as its refs had been taken by hand). Mended: where no ref at all is left, once each run and after
-   each let-go, the server takes what the index still lists out of the folder and the index, then every object and the
-   reflogs (`dropUnreached`). Where some other ref is left, nothing is taken.
+   files in its folder, as its refs had been taken by hand). Mended: where no ref at all is left, each time it
+   looks at what to let go of, the server takes what the index still lists out of the folder and the index, then every
+   object and the reflogs (`dropUnreached`). Where some other ref is left, nothing is taken until the next time. (Once
+   each run and after each let-go, until 28 December: a fetch under way as the workspace was sealed left its ref just
+   then, nothing was taken, and nothing asked again, so the server kept the history readable until it was restarted.
+   What such a fetch leaves is looked for now after each sync.)
    From the Mac's log the same day (the Issues review): another device's chain refused at every fetch, "not a
    fast-forward of what is held, nor a whole pack", eight times since the morning. A device writes on its whole pack at
    once, so a holder that missed the moment the whole pack was the tip is offered it only with packs on it: neither a

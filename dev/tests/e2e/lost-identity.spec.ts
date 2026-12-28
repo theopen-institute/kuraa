@@ -118,11 +118,16 @@ test('a member claims ownership, contesting the owner’s; the owner’s copy sa
     await claimOwnership(bo, 'contest');
     await expect(bo.getByTestId('person:Ada')).toHaveCount(0, { timeout: 20_000 });
     await expect(bo.getByTestId('role:Bo')).toContainText(/owner/i);
-    // Ada is told of the claim, made in her place; dismissed, it is folded beneath.
+    // Ada is told of the claim, made in her place, over the page and in People (1074); dismissed, it is in neither, and
+    // in the list of the workspace's copies still.
+    await expect(ada.getByTestId('copies-banner')).toContainText('Bo claims ownership of this workspace, in place of Ada.', { timeout: 30_000 });
     await expect(ada.getByTestId('claim:Bo')).toContainText('Bo claims ownership of this workspace, in place of Ada. No one has moved over yet.', { timeout: 30_000 });
     await ada.getByTestId('claim-dismiss:Bo').click();
     await expect(ada.getByTestId('claims')).toHaveCount(0);
-    await expect(ada.getByTestId('claims-folded')).toContainText('Claims of ownership (1)');
+    await expect(ada.getByTestId('copies-banner')).toHaveCount(0);
+    await ada.getByTestId('copies').locator('summary').click();
+    await expect(ada.getByTestId('copies')).toContainText('Separate copies of this workspace (1)');
+    await expect(ada.getByTestId('copy')).toContainText('Bo claims ownership of this workspace, in place of Ada.');
   } finally {
     await w.close();
   }

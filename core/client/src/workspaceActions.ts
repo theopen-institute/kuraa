@@ -3,11 +3,12 @@
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
 import type { CopiedFolder, HubWorkspace, NotRepository, YourWorkspace } from './api.js';
-import { askChoice, askChoiceChecked, askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
-import type { PutAway } from './hubApi.js';
+import { askChoice, askChoiceChecked, askConfirm, askConfirmChecked, askConfirmOneOf, askTell, askText } from './ask.js';
+import { lackingOf, type PutAway } from './hubApi.js';
 import type { Shell } from './shell.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
+import type { Notice } from './types.js';
 
 /**
  * The window's shared state (0635) gives the rest: the hub and the open workspace's host, whether it is open, the
@@ -151,6 +152,20 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   }
 
   /**
+   * A copy made by `make`; where it would lack past versions no device here can give now (1071), asked whether to make it
+   * without those, naming their files (1074), and then made so. Null where that is answered no.
+   */
+  async function madeWithout<T>(make: (without: string[]) => Promise<T>): Promise<T | null> {
+    try {
+      return await make([]);
+    } catch (e) {
+      const lacking = lackingOf(e);
+      if (!lacking) throw e;
+      return (await askConfirm(S.menu.copyWithoutAsk((e as Error).message, lacking), S.menu.copyWithout)) ? make(lacking) : null;
+    }
+  }
+
+  /**
    * Open a folder…: any folder on the host's computer, as a workspace. One that
    * is not yet a repository is made one once the person agrees, in the words the
    * desktop app always used.
@@ -195,9 +210,10 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
           if (!asked.yes) return;
           sealed = asked.checked;
         } else if (!(await askConfirm(ask, S.openFolder.asYours))) return;
-        answer = await hubApi.value.openFolder(c.path, false, as, sealed);
+        const opened = await madeWithout((without) => hubApi.value.openFolder(c.path, false, as, sealed, without));
         toClaim = as === 'claim';
-        if (!('workspace' in answer)) return;
+        if (!opened || !('workspace' in opened)) return;
+        answer = opened;
       }
       const w = answer.workspace;
       if (await choose(w.id)) notice.value = { kind: 'info', text: S.openFolder.opened(w.name) };
@@ -275,17 +291,27 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
 
   /**
    * Duplicate… (0914): asked, with the box for a sealed copy; its folder copied beside it by the host, and the copy,
-   * a workspace of your own, opened.
+   * a workspace of your own, opened. One shared with others may keep everyone's place in the copy (1074): a fork of it
+   * made beside (1070), which whoever is invited joins as they were; it is sealed as the one copied is.
    */
   async function duplicateWorkspace(id: string) {
     const w = hub.value?.find((x) => x.id === id);
     if (!w) return;
-    const asked = await askConfirmChecked(S.menu.duplicateAsk(w.name), S.menu.duplicateButton, S.openFolder.sealedBox);
+    const peers = await hubApi.value.workspaceApi(id).peers().catch(() => null);
+    const shared = !!peers?.enabled && !peers.removed && !!peers.people?.founded && peers.people.people.some((p) => !p.you);
+    const asked = await askConfirmOneOf(S.menu.duplicateAsk(w.name), S.menu.duplicateButton, [...(shared ? [S.menu.duplicatePlaces] : []), S.openFolder.sealedBox]);
     if (!asked.yes) return;
-    notice.value = { kind: 'info', text: S.app.duplicating(w.name) };
+    const places = shared && asked.ticked === 0;
+    const sealed = asked.ticked === (shared ? 1 : 0);
+    const copying: Notice = { kind: 'info', text: S.app.duplicating(w.name) };
+    notice.value = copying;
     try {
-      const made = await hubApi.value.duplicate(id, asked.checked);
-      if (await choose(made.id)) notice.value = { kind: 'info', text: S.app.duplicated(made.name) };
+      const made = await madeWithout((without) => (places ? hubApi.value.forkBeside(id, without) : hubApi.value.duplicate(id, sealed, without)));
+      if (!made) {
+        if (notice.value === copying) notice.value = null;
+        return;
+      }
+      if (await choose(made.id)) notice.value = { kind: 'info', text: places ? S.app.forked(made.name) : S.app.duplicated(made.name) };
     } catch (e) {
       fail(e);
     }

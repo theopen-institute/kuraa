@@ -6,7 +6,7 @@ changes: [0753, 1069]
 # 1070 · A fork made beside the workspace, and forks known of each other
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1071](1071-a-copy-made-with-its-whole-history.md).
+> Changed by [1071](1071-a-copy-made-with-its-whole-history.md) and [1074](1074-a-workspaces-separate-copies-shown.md).
 <!-- /made -->
 
 **Status: done (2026-12-28).** A fork has been a workspace of its own since
@@ -79,6 +79,6 @@ exists: its ID, its maker's ID and when. They learn nothing else.
 
 ## Later
 
-- The interface: forking a workspace, its forks shown, and going between them. The routes and the client's calls are there.
+- The interface: forking a workspace, its forks shown, and going between them. The routes and the client's calls are there. *Done in [1074](1074-a-workspaces-separate-copies-shown.md).*
 - Asking, from a fork that is shown and not held here, to be let into it.
 - Bringing work from a fork back into the workspace it was made of, or the other way.

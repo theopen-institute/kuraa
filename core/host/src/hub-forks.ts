@@ -86,7 +86,10 @@ export class HubForks {
     for (const one of [peers, ...((await this.families()).get(origin) ?? [])]) {
       for (const p of await one.node.identity.people()) if (p.name && !names.has(p.key)) names.set(p.key, p.name);
     }
-    const here = async (workspace: string) => (await this.p.nodes.heldWorkspace(workspace))?.id ?? null;
+    const here = async (workspace: string) => {
+      const e = await this.p.nodes.heldWorkspace(workspace);
+      return e ? { id: e.id, name: e.name } : null;
+    };
     const forks: ForksShown['forks'] = [];
     for (const f of await peers.forksKnown()) forks.push({ id: f.fork, from: f.from, by: { id: f.by, name: names.get(f.by) ?? null }, at: f.at, here: await here(f.fork) });
     return { workspace: ws.id, origin: { id: origin, here: await here(origin) }, forks };

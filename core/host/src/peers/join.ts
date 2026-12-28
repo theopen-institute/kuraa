@@ -84,8 +84,8 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
   signal?: AbortSignal;
   /**
-   * A copy of the workspace already in `dir`, going on in it as founded again (0688; Identity.leaveFor first): let in by
-   * the link, its welcome's records and secret taken, and nothing copied or checked out; its host syncs after, as any.
+   * Let in by the link where `dir` is, its welcome's records and secret taken, and nothing copied or checked out: a copy
+   * of the workspace already there (0883), or what a copy going on in a claim is let in with beside it (going-on.ts).
    */
   inPlace?: boolean;
   /**
@@ -198,7 +198,8 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     if (p.step === 'looking' && p.slowNetwork) log('this network makes direct connections take a few tries: this may take a minute or two');
   };
   // The workspace's genesis, as the link's grant names it: no other policy counts here (0066).
-  if (l.grant?.genesis) await node.identity.setPin(l.grant.genesis);
+  // A copy let in where it is (0883) keeps the one it has.
+  if (l.grant?.genesis && !(await node.identity.pin())) await node.identity.setPin(l.grant.genesis);
   if (o.name) await node.identity.setDeviceName(o.name);
   // The device that made the link is the first to look for.
   await node.identity.addRemote(l.issuer.key, l.issuer.name);
@@ -312,7 +313,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     if (o.inPlace) {
       await node.identity.setJoinedLink(link);
       reportFellBack();
-      log(`joined: ${dir} goes on in the workspace founded again, let in by ${welcomes.first!.from}`);
+      log(`let in by ${welcomes.first!.from}`);
       return { dir, branch: welcomes.first!.branch, inviter: welcomes.first!.remote };
     }
     // Besides the devices that let it in, one of the workspace's connected to it now, as a member (0518): a server's

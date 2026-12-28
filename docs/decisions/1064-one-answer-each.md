@@ -5,6 +5,10 @@ changes: [1057]
 ---
 # 1064 · One answer each: a key of yours that is out, a link's state, a join under way
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1065](1065-let-in-before-leaving.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** An audit of the policy and identity code (28 December) found three questions
 each answered in several places, not always alike; several of the faults [1057](1057-the-reviews-of-27-december.md)
 mended were one copy answering narrower than another. Each gets one answer, in a merge of its own. Before the copies

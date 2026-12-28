@@ -12,7 +12,7 @@ import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
 import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
-import { NotCounted, OWNER_STAYS } from './policyMaking.js';
+import { LINK_ENDED_HERE, NotCounted, OWNER_STAYS } from './policyMaking.js';
 import { handoverGiver } from './handover.js';
 import type { IssuedLink } from './invite.js';
 import { notCountedWords } from './clashes.js';
@@ -186,6 +186,7 @@ export class Members {
       here: async () => (await this.founded()).here,
       foundedByMe: () => this.foundedByMe(),
       adminOp: (op) => this.adminOp(op),
+      makeSpace: async (op) => id().makeSpace(op.id, op.audience, await this.node.signingKeyNow(), op.nonce),
       toMakeAgain: () => id().toMakeAgain(),
       madeAgain: (made) => id().madeAgain(made),
       recognise: (lost, next) => this.recognise(lost, next),
@@ -936,7 +937,14 @@ export class Members {
     const pin = await this.node.identity.pin();
     if (!ws || ws.id !== link.workspace) return 'That link is for another workspace';
     if (!link.genesis || link.genesis === pin) return 'You are already in this workspace.';
+    // From before its record was begun again (tidied, or handed on): the same workspace's, ended with it, not a claim's (1065).
+    if ((await this.linkGenesis(link.genesis)) === 'ended') return LINK_ENDED_HERE;
     return null;
+  }
+
+  /** What the genesis a link names is to this copy (1065: Identity.genesisStands). */
+  linkGenesis(genesis: string): Promise<'here' | 'ended' | 'begun' | 'other'> {
+    return this.node.identity.genesisStands(genesis);
   }
 
   /**
@@ -966,8 +974,4 @@ export class Members {
     return me && policy.founded && policy.owner === me ? OWNER_STAYS : null;
   }
 
-  /** This copy's old policy let go of, to go on in the workspace founded again under `genesis` (0688). */
-  leaveFor(genesis: string): Promise<void> {
-    return this.node.identity.leaveFor(genesis);
-  }
 }

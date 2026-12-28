@@ -10,6 +10,7 @@ import type { KeyPair } from '../base/keys.js';
 import { carryOverSpaces, mayGivePlace, mayHandBack, mayRecognise, type ContinuityWork } from './continuity.js';
 import { placesToGive, type Places } from './founding.js';
 import { digestOf } from './gossip.js';
+import type { AgainOp } from './identity.js';
 import type { IssuedLink } from './invite.js';
 import type { Policy } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
@@ -38,8 +39,10 @@ export interface ReactingWork {
   /** Whether this person founded the workspace again (0688): its genesis is signed by a key of theirs. */
   foundedByMe(): Promise<boolean>;
   adminOp(op: AdminOp): Promise<void>;
+  /** Who reads a space, said (identity.ts, makeSpace): only by whoever may. */
+  makeSpace(op: Extract<PolicyOp, { t: 'space' }>): Promise<void>;
   /** This device's changes a beginning it went on under did not keep, to make again (1059: identity.ts, toMakeAgain), and those made. */
-  toMakeAgain(): Promise<AdminOp[]>;
+  toMakeAgain(): Promise<AgainOp[]>;
   madeAgain(made: number): Promise<void>;
   recognise(lost: string, next: string): Promise<unknown>;
   handBack(next: string, link?: IssuedLink): Promise<unknown>;
@@ -141,8 +144,8 @@ export class Reacting {
 
   /**
    * This device's own changes that the log's new beginning did not keep, made again under it (1059): the primary
-   * device had not heard of them as the log was tidied or the workspace handed on. Its grants, removals and rules as
-   * they were, and a place for each person it let in by a link whose join was not kept: they were out again, told on
+   * device had not heard of them as the log was tidied or the workspace handed on. Its grants, removals, rules and
+   * spaces' readers as they were, and a place for each person it let in by a link whose join was not kept: they were out again, told on
    * two devices, and their work refused. Each tried once, where it still changes something and this person still
    * may; what is not made stays said as not kept (Identity.begunSaid).
    */
@@ -154,12 +157,19 @@ export class Reacting {
     for (const op of ops) {
       const { policy } = await this.work.policy();
       // Said already by the beginning, or by one made again before it: nothing to make.
-      const moot = op.t === 'grant' ? policy.role(op.who, op.group) === op.role : op.t === 'revoke' ? policy.role(op.who, op.group) === null : false;
+      const moot = op.t === 'grant' ? policy.role(op.who, op.group) === op.role
+        : op.t === 'revoke' ? policy.role(op.who, op.group) === null
+          : op.t === 'space' ? policy.spaces.get(op.id)?.audience.join() === [...new Set(op.audience)].sort().join() : false;
       if (moot) {
         made++;
         continue;
       }
-      await this.work.adminOp(op).then(() => made++, (e: Error) => this.work.log(`peers: a change made before the record was begun again could not be made again: ${e.message}`));
+      // A rule for a space not here (its making not kept, nor made again): no one could read what it names (1065).
+      if (op.t === 'perm' && op.space && !policy.spaces.has(op.space)) {
+        this.work.log(`peers: who reads ${op.path || 'the workspace'} was not made again: the space it names is not known here`);
+        continue;
+      }
+      await (op.t === 'space' ? this.work.makeSpace(op) : this.work.adminOp(op)).then(() => made++, (e: Error) => this.work.log(`peers: a change made before the record was begun again could not be made again: ${e.message}`));
     }
     await this.work.madeAgain(made);
     if (made) await this.work.membersChanged();

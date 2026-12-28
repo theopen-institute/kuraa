@@ -18,7 +18,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
 built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 built, but for fetching back a
 let-go version; step 6 built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
-**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first two parts built.
+**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first three parts built.
 
 ## Why
 
@@ -508,6 +508,20 @@ others; step 7 ends the trial.
       Pack logs are written no more; those there are said, carried and read until they are carried over (5). *Built.*
    3. **Past versions.** Let go only on the word of a whole copy that reads the space, never a carrier's; those let go of
       against a carrier's log fetched back before that log goes. Fetching one from its sealed copy stays under *Later*.
+      So:
+      - a round of letting go asks whole copies alone. Where only carriers are linked (a sealed workspace's server, say),
+        nothing is let go of and nothing asked; the challenge about a log's blocks, and its answer on the link, are gone;
+      - what was let go of on a carrier's word is fetched back first at each round, whatever the device's setting, while
+        there is room on the disk: from the log's blocks, opened here, else from a whole copy. It is let go of again only
+        on a whole copy's word, so a phone whose workspace has only a server beside it keeps its past versions from then;
+      - no more of a log's blocks are lent to a carrier, and those lent are not fetched back: this device has read what
+        they hold, so the log can go without them;
+      - Health counts a server as keeping the whole history only where it reads the workspace. It counted a sealed one's
+        too.
+
+      Found on the way, there since 0756: a device set to keep its past versions again took those let go of off its list
+      without fetching them, as the host's own repository says it has every version listed. It lacked them from then, and
+      knew it only as its history was next checked (0826), which mends it from a whole copy. *Built.*
    4. **A chain let go of** a week after its signer reads the space no more (step 3's, not built yet).
    5. **Carried over**, a carry of its own: what the logs here hold and this device has not read, taken in; its own
       chain written; then its logs deleted, only once both are done. A server, which reads none, deletes a log once a
@@ -532,7 +546,9 @@ others; step 7 ends the trial.
 
 - **A let-go version fetched back from the sealed copies.** A device that let a past version go (0756) finds its copy by
   the envelopes it opened (`sealed-copies.json`) and fetches that copy's parts from any device holding the sealed
-  repository, as it now asks a carrier for blocks of a log (step 5 left it, as pack logs still carry it).
+  repository, as it once asked a carrier for blocks of a log (step 5 left it, as pack logs still carried it). Until
+  then a version let go of in a space its person is then taken out of cannot be had back: a whole copy gives it to no one
+  who reads the space no more, and no carrier's log holds it for them (0756's week of grace).
 
 - **A chain that keeps too much of others'.** A quiet device's chain keeps what it built on until a whole pack it never
   comes to (step 1: about 1.7 times the history where 17 devices write). Should that grow further, item 7 could count

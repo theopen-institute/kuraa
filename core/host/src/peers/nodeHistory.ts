@@ -293,19 +293,22 @@ export class NodeHistory {
 
   /**
    * The whole copies of the workspace this device knows of (0756, *Whole copies* 9), for its owner's Health: this one
-   * where it keeps the full history; its servers, by their kind; and each other device in it that last said it does
+   * where it keeps the full history; its servers that read it, by their kind (never one of a sealed workspace, which
+   * holds it unopened and gives no version back: 0868, step 7); and each other device in it that last said it does
    * (`keep`), with when. `devices`: how many devices the workspace has, this one too.
    */
   async wholeCopies(): Promise<{ devices: number; relying: number; known: { name: string; here: boolean; server: boolean; said: number | null }[] }> {
     const members = (await this.ctx.identity.members()).filter((m) => !this.ctx.isOut(m.key));
     const known: { name: string; here: boolean; server: boolean; said: number | null }[] = [];
-    if (this.fullHistory()) known.push({ name: this.ctx.name(), here: true, server: this.ctx.access.isServerDevice(this.ctx.myKey()), said: null });
+    const mine = this.ctx.myKey();
+    const here = this.ctx.access.isServerDevice(mine);
+    if (here ? this.ctx.can(mine, 'wholeCopy') : this.fullHistory()) known.push({ name: this.ctx.name(), here: true, server: here, said: null });
     let relying = this.letGoAny ? 1 : 0;
     for (const m of members) {
       const server = this.ctx.access.isServerDevice(m.key);
       const heard = this.ctx.offersOf(m.key);
       const keeps = !!heard?.offers.some((o) => o.work === 'keep');
-      if (server || keeps) known.push({ name: m.name, here: false, server, said: keeps ? heard!.at : null });
+      if (server ? this.ctx.can(m.key, 'wholeCopy') : keeps) known.push({ name: m.name, here: false, server, said: keeps ? heard!.at : null });
       if (heard?.offers.some((o) => o.work === 'letGo')) relying++;
     }
     return { devices: members.length + 1, relying, known };

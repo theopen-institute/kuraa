@@ -407,7 +407,7 @@ export const settingsStrings = {
     pastWrong: message('At {at}, a device that keeps every version sent wrong copies of old versions of large files this device does not keep. Kuraa is fetching them again from another.', 'at'),
     pastUnanswered: message('At {at}, no device that keeps every version answered for {count, plural, one {# old version} other {# old versions}} of large files this device does not keep. Kuraa keeps asking while one is online.', 'count', 'at'),
     pastLacking: message('{count, plural, one {# old version} other {# old versions}} of large files could not be fetched at {at}: no device reached has {count, plural, one {it} other {them}}.', 'count', 'at'),
-    noWholeCopy: 'Some devices keep only the latest versions of large files, but no device is known to keep every version. Add a server: it keeps them all.',
+    noWholeCopy: 'Some devices keep only the latest versions of large files, but no device is known to keep every version. Set one computer to keep them, in its Settings.',
     wholeKept: message('whole history kept on {names}', 'names'),
     /** Said after each line about past versions let go of (0803): fetching them when opened is experimental. */
     pastExperimental: '(Fetching old versions when opened is experimental.)',

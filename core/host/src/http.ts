@@ -29,8 +29,7 @@ import { personChanged } from './person-acts.js';
 import { hostGate, sharedPeers, type HostGate } from './host-gates.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type CoreAnswer, type Route as RouteOf, type Served } from './http-core.js';
-import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CompanionFile, type ComponentsInfo, type CoreRoute, type DeviceOffer, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
-import type { Backups } from '@kuraa-writer/page-kit';
+import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type BackupsHere, type CompanionFile, type ComponentsInfo, type CoreRoute, type DeviceOffer, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import { StaticFiles } from './static-files.js';
 import { pageStartLine } from './startTimeline.js';
 import { personRoutes } from './person-routes.js';
@@ -59,6 +58,7 @@ import { fontType } from '@kuraa-writer/theme-kit';
 import { ORDER_FILE, followOrders, ordersAfterRestore, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
 import { RepositoryNotDeleted } from './backups.js';
+import { shownBackup } from './sites.js';
 import { rereadNamed, workspaceHealth } from './health.js';
 
 /** What the host's own routes reach of it beyond its ports (0792 R4): its access, and the workspace's name, runs, syncing and devices as the page asks for them. Host implements it. */
@@ -566,12 +566,14 @@ const backupsOf = (host: ServedHost) => {
   if (!host.backups) throw new HttpError(403, 'Personal backups are set up on your own computer, or by your device on a server');
   return host.backups;
 };
-const backupsInfo = async (host: ServedHost): Promise<Backups> => {
+const backupsInfo = async (host: ServedHost): Promise<BackupsHere> => {
   const b = host.backups;
   if (!b) return { canManage: false, kinds: [], backups: [] };
   const kinds = (await b.kinds()).map(({ key, kind }) => ({ key, label: kind.label, description: kind.description ?? '', placeholder: kind.placeholder ?? '', help: kind.help ?? '', ...(kind.credential ? { credential: true } : {}) }));
   // Added and removed only where your settings are kept: elsewhere (pnpm dev, a computer with no identity yet) shown.
-  return { canManage: b.kept(), kinds, backups: await b.list() };
+  const backups = await b.list();
+  const wanted = b.kept() ? await b.wanted() : null;
+  return { canManage: b.kept(), kinds, backups, ...(wanted ? { wanted: { ...wanted, url: shownBackup(wanted.url) } } : {}) };
 };
 const backupRoutes: Route[] = [
   served(BACKUPS.list, async ({ host }) => backupsInfo(host)),

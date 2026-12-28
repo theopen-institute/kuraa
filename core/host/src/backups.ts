@@ -13,6 +13,8 @@
 // - A backup is a copy of the device (0757, *What it decides* 7): the spaces its person reads go on it as the branches
 //   do, plain (`refs/spaces/<id>/…`), fetched back and brought in as the branches are. Before, they went only sealed
 //   (0073, step 4c: each device's pack logs of them), which its other devices still take in from a backup holding them.
+// - An address keeps one workspace (1077), as what is there is merged in: one another workspace of the person's is backed
+//   up at is refused, and a copy of a workspace has a repository of its own (copyBackups.ts).
 //
 // The repository's git config is a cache of the settings: each backup has a remote, the one already at its address or
 // one made for it (marked `remote.<name>.kuraaonline`, and taken away with it). Network calls run outside the host's
@@ -21,9 +23,10 @@
 import type { GitSite } from '@kuraa-writer/host-kit';
 import { BACKUP_NAME, shownUrl, type BackupChange, type MadeRepository, type StoredBackup } from './you.js';
 import { deletableOn, deleteMade } from './backupMaking.js';
-import { oddAddress } from './sites.js';
+import { oddAddress, sameAddress } from './sites.js';
 import { serverDeviceAddressRefused, type SyncGit } from './syncGit.js';
 import { errorKind, type ErrorKind } from './error-kinds.js';
+import type { BackupWanted } from './copyBackups.js';
 
 /** Your settings, as far as backups go (the hub's YouKeeper). */
 export interface BackupStore {
@@ -106,6 +109,8 @@ export interface BackupsOptions {
    * taken in once fetched (to BACKUP_PACKS here). None is put on a backup any more: its spaces go on it plain.
    */
   packs?(): { take(remote: string): Promise<void> } | null;
+  /** The note of a backup its person is asked to give an address for (1077): read, and let go of once there is one. */
+  wanted?: { read(): Promise<BackupWanted | null>; met(): Promise<void> };
 }
 
 /** An address as a remote's name: github.com/ada/notes → online-ada-notes. */
@@ -114,6 +119,20 @@ export function backupName(url: string): string {
   const slug = tail.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   return `online-${slug || 'copy'}`;
 }
+
+/** A backup of `workspace` to add to those your settings keep (`all`), under a name none of its others has: `base`, else one from its address. */
+export function backupToAdd(all: readonly StoredBackup[], workspace: string, b: { kind: string; url: string; made?: MadeRepository }, base = backupName(b.url)): BackupChange & { name: string } {
+  const taken = new Set(all.filter((x) => x.workspace === workspace).map((x) => x.name));
+  let name = base;
+  for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
+  return { workspace, name, backup: { kind: b.kind, url: b.url, ...(b.made ? { made: b.made } : {}) } };
+}
+
+/** Whether another workspace than `workspace` is backed up at the address `url`, by what your settings keep (1077). */
+const anothersAt = (all: readonly StoredBackup[], workspace: string, url: string): boolean => {
+  const at = sameAddress(url);
+  return all.some((b) => b.workspace !== workspace && sameAddress(b.url) === at);
+};
 
 /** A backup's sealed pack logs (0073, step 4c; sealedPacks.ts' PACKS and BACKUP_PACKS): fetched here, never into a branch. */
 const PACKS_SPEC = (remote: string) => `+refs/kuraa/packs/*:refs/kuraa/backup-packs/${remote}/*`;
@@ -171,11 +190,21 @@ export class Backups {
       .catch((e: Error) => this.o.log(`backups: ${e.message}`));
   }
 
-  private current(): Promise<Map<string, Target>> {
-    return (this.targets ??= this.read().catch((e: Error) => {
+  private async current(): Promise<Map<string, Target>> {
+    const reading = (this.targets ??= this.read().catch((e: Error) => {
       this.targets = null;
       throw e;
     }));
+    const now = await reading;
+    if (await this.ours([...now.values()][0])) return now;
+    // Gone on in a fork since they were read (1069): the fork's are read instead, not the workspace's before.
+    if (this.targets === reading) this.targets = null;
+    return this.current();
+  }
+
+  /** Whether a backup is of the workspace this copy is in now, not of one it left for a fork (1069). */
+  private async ours(t: Target | undefined): Promise<boolean> {
+    return !t || t.backup.workspace === (await this.o.workspaceId());
   }
 
   /**
@@ -281,6 +310,15 @@ export class Backups {
     }));
   }
 
+  /** The backup its person is still to give an address for (copyBackups.ts), where this workspace has none; else null. */
+  async wanted(): Promise<BackupWanted | null> {
+    const wanted = (await this.o.wanted?.read()) ?? null;
+    if (!wanted || !(await this.current()).size) return wanted;
+    // Added since, here or on another computer of theirs: asked for no more, though it be removed later.
+    await this.o.wanted!.met();
+    return null;
+  }
+
   /** The names of this workspace's backups. */
   async names(): Promise<string[]> {
     return [...(await this.current()).keys()];
@@ -325,11 +363,10 @@ export class Backups {
     const kept = (await store.backups()) ?? [];
     const same = kept.find((b) => b.workspace === id && b.url === shownUrl(url));
     if (same) return same.name;
-    const taken = new Set(kept.filter((b) => b.workspace === id).map((b) => b.name));
-    const base = remotes.has(t) && BACKUP_NAME.test(t) ? t : backupName(url);
-    let name = base;
-    for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
-    await store.changeBackups([{ workspace: id, name, backup: { kind, url, ...(made ? { made } : {}) } }], `Keep a backup of this workspace at ${shownUrl(url)}`);
+    if (anothersAt(kept, id, url)) throw new Error(`Another workspace of yours is backed up at ${shownUrl(url)}. Use a new, empty repository for this one.`);
+    const adding = backupToAdd(kept, id, { kind, url, ...(made ? { made } : {}) }, remotes.has(t) && BACKUP_NAME.test(t) ? t : undefined);
+    const { name } = adding;
+    await store.changeBackups([adding], `Keep a backup of this workspace at ${shownUrl(url)}`);
     this.targets = null;
     void this.sync(name).catch(() => undefined);
     return name;
@@ -349,6 +386,7 @@ export class Backups {
     let deleted = false;
     if (options.repository) {
       const made = t.backup.made;
+      if (anothersAt((await store.backups()) ?? [], id, t.backup.url)) throw new RepositoryNotDeleted(`Nothing was deleted. Another workspace of yours is backed up at ${t.backup.url} too.`);
       const siteToken = this.o.siteToken;
       if (!made || !siteToken || !deletableOn(t.kind.kind, made)) throw new RepositoryNotDeleted(`Nothing was deleted. Kuraa did not make the repository at ${t.backup.url}, or can’t delete it from here.`);
       try {
@@ -538,13 +576,15 @@ export class Backups {
         if (fetchFirst || i > 0) {
           const f = await this.o.git.fetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`, SPACES_SPEC(remote), ...(packs ? [PACKS_SPEC(remote)] : [])], this.network());
           if (!f.ok) return fail(gitSays(f));
+          if (!(await this.ours(t))) return null;
           said = await this.o.bringIn(remote);
           if (packs) await packs.take(remote).catch((e: Error) => this.o.log(`backup ${name}: its sealed pack logs not taken: ${e.message}`));
         }
         // Which commits the branches are at, and the spaces its person reads (0757: plain, as on this device), read in
         // turn with commits and merges; the push itself holds up no saving.
-        const [heads, spaces] = await this.o.serial(async () => [await this.o.git.refs('refs/heads/'), await this.o.git.refs('refs/spaces/')]);
-        if (!heads.length) return null;
+        // In the workspace the backup is of still (1069): what a fork writes is not for the backup of the one it left.
+        const [heads, spaces, ours] = await this.o.serial(async () => [await this.o.git.refs('refs/heads/'), await this.o.git.refs('refs/spaces/'), await this.ours(t)] as const);
+        if (!ours || !heads.length) return null;
         const specs = [...heads, ...spaces].map((r) => `${r.oid}:${r.name}`);
         const p = await this.o.git.push(remote, specs, this.network());
         const rejected = p.out.split('\n').filter((l) => l.startsWith('!'));

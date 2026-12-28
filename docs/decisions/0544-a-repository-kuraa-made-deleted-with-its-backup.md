@@ -5,6 +5,10 @@ changes: [0036, 0466]
 ---
 # 0544 · A repository Kuraa made, deleted with its backup where you tick it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) and [1077](1077-a-backup-of-its-own-for-each-copy.md).
+<!-- /made -->
+
 > Changes [0466](0466-a-backup-made-with-the-workspace.md)'s *removing a workspace or a backup never touches the
 > repository* (from [0036](0036-backups.md)), for a repository Kuraa made alone. `kuraa.backup-kinds` 1.1 → 1.2,
 > `kuraa.backups` 1.0 → 1.1. `PROTOCOL` is unchanged.

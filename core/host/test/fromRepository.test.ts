@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { branchToTake, repositoryAddress, repositoryName } from '../src/fromRepository.js';
-import { sameAddress } from '../src/yourWorkspaces.js';
+import { sameAddress } from '../src/sites.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 let testnet: Testnet;

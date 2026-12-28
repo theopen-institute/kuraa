@@ -87,6 +87,8 @@ export interface HubFoldersPort {
   yours(): Pick<YourWorkspaces, 'openedAgain'> | null;
   /** Workspaces about to be closed and opened again (Hub.reopening). */
   reopening(ids: string[]): { one(id: string): void; all(): void };
+  /** A copy on the list backed up as the workspace it came of is, or its person asked where (Hub.copyBackedUp, 1077). */
+  copyBackedUp(from: Entry, id: string): Promise<void>;
   log(m: string): void;
 }
 
@@ -478,6 +480,7 @@ export class HubFolders {
     // Called a copy, so the two are told apart on the list: renamed as anyone would rename it.
     const name = `${e.name} copy`;
     await this.p.table.hostOf(made.id)?.host.rename(name).catch((err: Error) => this.p.log(`[${made.id}] the copy could not be called ${name}: ${err.message}`));
+    await this.p.copyBackedUp(e, made.id);
     return this.p.list().find((w) => w.id === made.id) ?? made;
   }
 

@@ -1,6 +1,7 @@
 // A person's backups of a workspace, kept by its host (0422; 1000 S4: out of host.ts): what Backups (backups.ts) is given
 // of the host, and the clock they sync by on their own, as the device's budget allows (0389).
 import { Backups, type BackupStore } from './backups.js';
+import { askForBackup, backupWanted } from './copyBackups.js';
 import { paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { BACKUP_TOKENS, siteSignIn, tokensAt } from './credentialed.js';
 import { NON_INTERACTIVE } from './git.js';
@@ -66,6 +67,8 @@ export class BackupsKept {
         ...(this.host.options.managePerson ? { siteToken: (site: string) => siteSignIn(this.host, `https://${site.replace(/_(\d+)$/, ':$1')}/`) } : {}),
         // Said on the change feed (0622), for a page showing them to read them again.
         standing: () => this.host.changes?.told('backups'),
+        // Asked for by a copy of a workspace that was backed up (1077).
+        wanted: { read: () => backupWanted(this.host.git), met: () => askForBackup(this.host.git, null) },
       });
       this.backups = backups;
       this.host.onRefsChanged(() => backups.changed());

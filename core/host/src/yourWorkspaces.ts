@@ -24,6 +24,7 @@
 import type { DeviceSource } from './hub-types.js';
 import { isHexKey, portableOf, type KeysKnown, type Person, type PersonKeys, type PortableWorkspace } from './peers/index.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
+import { sameAddress, shownBackup } from './sites.js';
 import { deletedSetting, holderSetting, workspaceSetting, type Kept, type StoredBackup, type StoredWorkspace, type WorkspacesChange } from './you.js';
 
 /** The keys an entry may open with: the one sealed with now first, then those before it. One key: that alone. */
@@ -454,12 +455,6 @@ export interface YourWorkspacesOptions {
   deleted?: (id: string) => Promise<void>;
   log: (m: string) => void;
 }
-
-/** A backup's address as the list shows it: the site and path, with no scheme, password or `.git`. */
-/** An address as two of one repository compare (0788): shown (no scheme, sign-in or `.git`), ssh's `user@host:path` as `host/path`, any case. */
-export const sameAddress = (url: string): string => shownBackup(url.trim().replace(/^[\w.-]+@([\w.-]+):(?!\/)/, '$1/')).replace(/\/+$/, '').toLowerCase();
-
-export const shownBackup = (url: string): string => url.replace(/^[a-z+]+:\/\/(?:[^@/]*@)?/i, '').replace(/\.git$/, '');
 
 /** The hub's side: the store kept saying what this computer holds, and what it does not offered. */
 export class YourWorkspaces {

@@ -49,7 +49,7 @@ const maker = defineHost({
       label: 'Back up to Example',
       make: async (r) => {
         asked.push(r);
-        return { url: `https://${SITE}/ada/${r.name}.git`, id: '42' };
+        return { url: `https://${SITE}/ada/${encodeURIComponent(r.name)}.git`, id: '42' };
       },
       delete: async (r) => {
         if (refuse) throw new Error('ada/Grant is shared with grace, so Kuraa leaves it');
@@ -118,6 +118,14 @@ describe('a repository made for a new workspace’s backup (0466)', () => {
     expect([backup!.kind, backup!.url]).toEqual(['maker.git', url]);
     // Made by Kuraa, so it may be deleted with it (0544).
     expect(backup!.made).toEqual({ site: SITE });
+
+    // Duplicated: a repository of its own made for the copy, with nothing to ask (1077).
+    const copy = await call<{ workspace: { id: string } }>(`/hub/api/workspaces/${made.body.workspace.id}/duplicate`, { method: 'POST', body: '{}' });
+    expect([copy.status, copy.body]).toEqual([201, expect.anything()]);
+    expect(asked.map((r) => r.name)).toEqual(['Grant', 'Grant copy']);
+    const copied = await call<{ backups: { url: string; made?: object }[]; wanted?: object }>(`/w/${copy.body.workspace.id}/api/backups`);
+    expect(copied.body.backups).toEqual([expect.objectContaining({ url: `https://${SITE}/ada/Grant%20copy.git`, made: { site: SITE } })]);
+    expect(copied.body.wanted).toBeUndefined();
 
     // The site would not delete it: said, nothing removed.
     refuse = true;

@@ -5,6 +5,10 @@ changes: [0688, 1074]
 ---
 # 1075 · A claim joined beside the copy here, and who is in each
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1077](1077-a-backup-of-its-own-for-each-copy.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** The two things [1074](1074-a-workspaces-separate-copies-shown.md) left for later.
 
 ## 1. Both kept

@@ -15,7 +15,8 @@ import { cleanName, readWorkspaceName } from './workspace.js';
 import { copyRepository, repositoryAddress, repositoryName } from './fromRepository.js';
 import { bringRepositoryIn } from './repositoryHome.js';
 import { backupSignIn } from './shared-credentials.js';
-import { shownBackup, type YourWorkspaces } from './yourWorkspaces.js';
+import { shownBackup } from './sites.js';
+import type { YourWorkspaces } from './yourWorkspaces.js';
 import { NON_INTERACTIVE } from './git.js';
 import type { SerialQueue } from './base/serial.js';
 import type { YouKeeper } from './youStore.js';
@@ -140,6 +141,8 @@ export interface HubJoinsPort {
   relays(): Promise<string[]>;
   /** One of your workspaces copied here (hub-yours.ts). */
   openYours(workspace: string): Promise<CopiedHere>;
+  /** A copy on the list backed up as the workspace it came of is, or its person asked where (Hub.copyBackedUp, 1077). */
+  copyBackedUp(from: Entry, id: string): Promise<void>;
   log(m: string): void;
 }
 
@@ -377,7 +380,7 @@ export class HubJoins {
       // workspace is known once those opening have opened: waited for before the turn (0831 R10d), so that a slow one
       // holds no one else's turn; in it, only one begun meanwhile.
       await this.p.opened();
-      const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { inPlace: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null; by: string }> => {
+      const prep = await this.p.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { inPlace: Entry; workspace: string } | { id: string; dir: string; workspace: string; old: Entry | null; of: Entry | null; by: string }> => {
         this.p.mayAdd();
         let link: ReturnType<typeof decodeLink>;
         try {
@@ -466,7 +469,9 @@ export class HubJoins {
         const id = this.p.freeId('Shared workspace');
         this.reserved.add(id);
         this.joiningWorkspaces.add(workspace);
-        return { id, dir: join(this.p.root(), id), workspace, old, by: link.issuer.name };
+        // Joined beside a workspace of its family (1070, 1075): which, for its backups.
+        const of = this.p.profile.isServer || old ? null : await this.forkOf(link.workspace, this.p.table.entries()).catch(() => null);
+        return { id, dir: join(this.p.root(), id), workspace, old, of, by: link.issuer.name };
       });
       if ('held' in prep) return prep.held;
       if ('goOn' in prep) {
@@ -493,7 +498,7 @@ export class HubJoins {
           this.joiningWorkspaces.delete(prep.workspace);
         }
       }
-      const { id, dir, workspace, old, by } = prep;
+      const { id, dir, workspace, old, of, by } = prep;
       let unmark = async (): Promise<void> => undefined;
       try {
         unmark = await markJoining(this.p.profile.isServer, this.p.root(), id, invitation);
@@ -549,6 +554,7 @@ export class HubJoins {
         if (old && this.p.table.entries().includes(old)) {
           await this.p.remove(old.id, { putAway: this.p.profile.isServer }).catch((e: Error) => this.p.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
         }
+        if (of) await this.p.copyBackedUp(of, id);
         return added;
       } finally {
         // Listed, or its folder taken away: no longer a join under way.

@@ -23,6 +23,7 @@ import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
 import { useHeldDeletions } from './heldDeletions.js';
 import { useDismissed, type CopiesNews } from './claims.js';
+import { useBackupWanted } from './backupWanted.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { ONE_PANE_QUERY, useNarrow } from './widths.js';
 import { drawerSwipe } from './drawerSwipe.js';
@@ -1181,6 +1182,8 @@ const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDel
 const { isDismissed: isCopiesDismissed, dismiss: dismissCopies } = useDismissed();
 const copiesKey = (n: CopiesNews) => (n.key.startsWith('two:') ? `${chosen.value ?? ''}|${n.key}` : n.key);
 const copiesToSay = computed(() => (link.value?.copies ?? []).filter((n) => !isCopiesDismissed(copiesKey(n))));
+// A copy of a workspace that is backed up, itself with no backup yet (1077; backupWanted.ts).
+const { backupWanted, addWantedBackup, dismissWantedBackup } = useBackupWanted({ link, loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost });
@@ -1545,6 +1548,12 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       {{ n.text }}
       <button type="button" data-testid="copies-see" @click="openSettings('workspace')">{{ S.copies.see }}</button>
       <button type="button" data-testid="copies-dismiss" @click="dismissCopies(copiesKey(n))">{{ S.common.dismiss }}</button>
+    </div>
+    <!-- A copy whose original is backed up, and it is not (1077): asked for an address. -->
+    <div v-if="backupWanted" class="banner warn" role="status" data-testid="backup-wanted-banner">
+      {{ S.copies.noBackup(backupWanted.url) }}
+      <button type="button" data-testid="backup-wanted-add" @click="addWantedBackup">{{ S.copies.addBackup }}</button>
+      <button type="button" data-testid="backup-wanted-dismiss" @click="dismissWantedBackup">{{ S.common.dismiss }}</button>
     </div>
     <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 

@@ -425,7 +425,7 @@ export class PathRules {
   async publications(path: string): Promise<PublicationsInfo> {
     const { policy, me } = await this.node.policy();
     const space = this.host.spaceOf(path);
-    const key = space ? hashedPath(policy.workspace, path) : path;
+    const key = space ? hashedPath(policy.origin, path) : path;
     const servers = (await this.node.serverWebOrigins()).map((s) => s.web);
     const names = new Map((await this.node.identity.people()).map((p) => [p.key, p.name]));
     const head = space ? this.host.spaces.refOf(space) : 'HEAD';
@@ -477,7 +477,7 @@ export class PathRules {
     const servers = (await this.node.serverWebOrigins()).map((s) => s.web);
     const may = this.mayPublishHere(policy, me, path, space, servers);
     if (!may.may) throw new NotAllowed(may.why!);
-    const key = space ? hashedPath(policy.workspace, path) : path;
+    const key = space ? hashedPath(policy.origin, path) : path;
     if (update) {
       const had = policy.publications.get(update);
       if (!had || had.path !== key || had.space !== space) throw new HttpError(404, 'This page is not published');
@@ -495,7 +495,7 @@ export class PathRules {
     const { policy, me } = await this.node.policy();
     const pub = policy.publications.get(id);
     const space = this.host.spaceOf(path);
-    if (!pub || pub.space !== space || pub.path !== (space ? hashedPath(policy.workspace, path) : path)) throw new HttpError(404, 'This page is not published');
+    if (!pub || pub.space !== space || pub.path !== (space ? hashedPath(policy.origin, path) : path)) throw new HttpError(404, 'This page is not published');
     if (!policy.mayPublish(me, pub.space)) throw new NotAllowed(pub.space ? 'Only whoever chose who reads this file, or the workspace’s owner, unpublishes it.' : 'Only the workspace’s admins unpublish its pages.');
     await this.node.identity.makePolicy({ t: 'unpublish', id }, await this.node.signingKeyNow());
     await this.node.membersChanged();
@@ -568,7 +568,7 @@ export class PathRules {
       const parent = path === '' ? null : pathsAbove(path)[1] ?? null;
       // Named by its hash where it is private: in a space, under a folder fewer read, or a folder fewer read itself.
       const hidden = !!this.host.spaceOf(path) || !!nextRead || (parent !== null && !!policy.readFor(folder ? parent : path));
-      const key = hidden && path !== '' ? hashedPath(policy.workspace, path) : path;
+      const key = hidden && path !== '' ? hashedPath(policy.origin, path) : path;
       // A folder read by fewer has a space of its own (0072): who reads it is that space's audience.
       const hadSpace = folder && own?.perm.space && policy.spaces.has(own.perm.space) ? own.perm.space : undefined;
       const before = folder ? (own?.perm.read ? policy.readFor(path)?.audience ?? own.perm.read : (parent !== null ? policy.readFor(parent)?.audience : undefined) ?? null) : null;
@@ -640,7 +640,7 @@ export class PathRules {
     const carried = await this.ownPermissions(from, isFolder);
     for (const c of carried) {
       const path = isFolder ? `${to}/${c.path.slice(from.length + 1)}`.replace(/\/\/$/, '/') : to;
-      const key = c.key.startsWith('h:') ? hashedPath(before.workspace, path) : path;
+      const key = c.key.startsWith('h:') ? hashedPath(before.origin, path) : path;
       await this.port.adminOp({ t: 'perm', path: c.key });
       await this.port.adminOp({ t: 'perm', path: key, ...c.perm });
     }
@@ -668,7 +668,7 @@ export class PathRules {
     const names = new Map((await id.people()).map((p) => [p.key, p.name]));
     // Private paths by their hash: shown as the path where this device knows it, else as private.
     const known = await this.knownPaths();
-    const byHash = new Map(['', ...known.files, ...known.folders].map((p) => [hashedPath(policy.workspace, p), p]));
+    const byHash = new Map(['', ...known.files, ...known.folders].map((p) => [hashedPath(policy.origin, p), p]));
     const shown = (key: string) => (key.startsWith('h:') ? byHash.get(key) ?? null : key);
     return {
       admin: policy.founded ? policy.isAdmin(me) : false,

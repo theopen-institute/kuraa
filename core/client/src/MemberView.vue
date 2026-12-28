@@ -240,7 +240,6 @@ async function rename(current: string) {
           <span :class="['device-dot', { online: d.online, through: !d.online && d.through.length }]" aria-hidden="true" />
           <span class="device-who" :title="onServer(d) ? S.devices.onServerTitle(onServer(d)!, you) : undefined">{{ deviceName(d, you) }}</span>
           <span v-if="d.release" class="device-tag" :title="S.devices.releaseTitle(d.release)" :data-testid="`release:${d.name}`">{{ d.release }}</span>
-          <span v-if="d.related" class="device-tag" :title="S.devices.separateTitle">{{ S.devices.separate }}</span>
           <span v-if="d.thisComputer" class="device-tag" :title="S.devices.sameComputerTitle" :data-testid="`same-computer:${d.name}`">{{ S.devices.sameComputer }}</span>
           <span v-if="d.otherVersion" class="device-tag" :title="S.devices.otherVersionTitle">{{ S.devices.otherVersion }}</span>
           <span v-if="d.kuraa" class="device-tag warn" :title="d.kuraa === 'newer' ? S.devices.newerTitle : S.devices.olderTitle" :data-testid="`kuraa:${d.name}`">{{ d.kuraa === 'newer' ? S.devices.newer : S.devices.older }}</span>

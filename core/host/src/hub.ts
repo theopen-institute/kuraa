@@ -304,6 +304,7 @@ export class Hub implements HubServed, HubParts {
         const s = await this.servers?.accountServer().catch(() => null);
         return s?.kept?.includes(workspace) ? s.name : null;
       },
+      movedTo: (from, to, device) => this.movedTo(from, to, device),
       foundYours: (list) => this.yourWorkspaces.foundAt(list),
     });
     // Your servers and what is given to them (0442, 0697, 0698), once the budget is known.
@@ -992,11 +993,14 @@ export class Hub implements HubServed, HubParts {
   }
 
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
-  /** Histories here whose folder is gone, for Settings › Host (1066): listed, and each put away as its owner asks. */
+  /** Histories here whose folder is gone, for Settings › Host (1066): listed, and each put back as a folder (1068) or put away as its owner asks. */
   readonly leftHistories = new LeftHistories({
     repositories: () => this.repositories,
     entries: () => this.table.entries(),
     putAway: (dir) => this.serial(() => putAway(dir, { trash: this.platform.get('trash'), kept: keptFolderOf(this.registry), log: (m) => this.log(m) })),
+    root: () => this.root,
+    open: (dir) => this.places.openPutBack(dir),
+    log: (m) => this.log(m),
   });
   readonly diskReader = new DiskUseReader({ left: () => (this.profile.keepsHistoryApart ? this.leftHistories.list() : Promise.resolve([])), root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry) });
 
@@ -1692,6 +1696,22 @@ export class Hub implements HubServed, HubParts {
       this.log(`deleted workspace ${id}`);
       return went;
     });
+  }
+
+  /**
+   * A copy here gone on in the fork `to` of the workspace `from` (1069): your backups of the one kept for the other too,
+   * or the fork would be in none, with nothing said; and this device (`device`) taken off the one on your list, where
+   * your other computers would look for it. The backups of `from` stay as they are: a computer of yours may hold it still.
+   */
+  private async movedTo(from: string, to: string, device: string): Promise<void> {
+    try {
+      const kept = ((await this.you?.backups()) ?? []).filter((b) => b.workspace === from);
+      if (kept.length) await this.you!.changeBackups(kept.map(({ name, kind, url, made }) => ({ workspace: to, name, backup: { kind, url, ...(made ? { made } : {}) } })), 'Keep the backups of a workspace for its fork');
+    } catch (e) {
+      this.log(`the backups of ${from.slice(0, 8)}… are not kept for its fork ${to.slice(0, 8)}…: ${(e as Error).message}. Add them again in Settings`);
+    }
+    await this.yours?.removed(from, device);
+    void this.yours?.note();
   }
 
   /** A workspace deleted on another computer of yours (0545), by its workspace id: put away here, where you are alone in it here too. */

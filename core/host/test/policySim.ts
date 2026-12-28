@@ -38,8 +38,11 @@ export async function device(p: P, label: string, ws?: WorkspaceIdentity | null,
   const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
   if (ws) await id.adopt(ws); else await id.found();
   if (pin) await id.setPin(pin);
-  const self = hex(await id.deviceKey());
-  const key = crypto.keyPair();
+  return on({ self: hex(await id.deviceKey()), key: crypto.keyPair(), p, label }, id);
+}
+/** A device over an identity: its own, or its copy's in a fork (forkHere). */
+export function on(d: Pick<Dev, 'self' | 'key' | 'p' | 'label'>, id: Identity): Dev {
+  const { self, key, p, label } = d;
   const cp = new Checkpointing({ identity: id, self: () => self, signing: async () => key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined });
   return { id, self, key, p, cp, label, on: true };
 }

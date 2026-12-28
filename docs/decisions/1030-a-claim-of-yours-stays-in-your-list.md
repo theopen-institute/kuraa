@@ -6,7 +6,7 @@ changes: [0376, 0753, 1029]
 # 1030 · A workspace you claimed stays in your list as you claimed it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1041](1041-a-persons-key-and-three-acts.md).
+> Changed by [1041](1041-a-persons-key-and-three-acts.md) and [1069](1069-a-fork-is-a-workspace-of-its-own.md).
 <!-- /made -->
 
 **Status: done**, not yet tried on devices. Asked for by the owner (2026-12-25), after
@@ -34,3 +34,4 @@ Its copy stays as it is, and is moved over as before: by an invite link to the c
 
 - Someone else's claim joined on one device of yours, another having the workspace as it was: you own neither, so the
   two still write by turns until the other hears that you left.
+  *Settled by [1069](1069-a-fork-is-a-workspace-of-its-own.md): a claim is an entry of its own.*

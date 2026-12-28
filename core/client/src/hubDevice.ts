@@ -54,6 +54,11 @@ export class HubDevice {
     return (await this.hub.call(HUB_DEVICE.removeHistory, { body: { id } })).left;
   }
 
+  /** A history whose folder is gone put back as a folder in `into`, and opened (1068); `own`: a copy of your own now, syncing with no one. */
+  putBackHistory(id: string, into?: string) {
+    return this.hub.call(HUB_DEVICE.putBackHistory, { body: { id, ...(into === undefined ? {} : { into }) } });
+  }
+
   /** Change what this device saves (0389): kept at once. */
   setSaveChoices(choices: Partial<SaveChoices>) {
     return this.hub.call(HUB_DEVICE.setSaving, { body: choices });

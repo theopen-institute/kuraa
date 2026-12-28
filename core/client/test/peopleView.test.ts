@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { deviceName, deviceSync, label, mayClaim, onServer, serverHolds, youOwn, type Device, type Info } from '../src/peopleView.js';
 
-const device = (o: Partial<Device>): Device => ({ name: 'srv', key: 'ab'.repeat(32), person: null, online: true, through: [], related: false, otherVersion: false, server: true, ...o }) as Device;
+const device = (o: Partial<Device>): Device => ({ name: 'srv', key: 'ab'.repeat(32), person: null, online: true, through: [], otherVersion: false, server: true, ...o }) as Device;
 
 describe('a server holding your work (0112)', () => {
   const now = 1_000_000_000;
@@ -46,7 +46,6 @@ describe('a device having your work (0551)', () => {
   it('says nothing of a server connected (its view says it), nor of a separate workspace’s device', () => {
     expect(deviceSync(device({ holdsMine: true }), now)).toBeNull();
     expect(deviceSync(device({ online: false, lastSynced: now - 60_000 }), now)).toMatchObject({ text: expect.stringMatching(/^last had all your work /) });
-    expect(deviceSync(mac({ related: true, holdsMine: true }), now)).toBeNull();
   });
 });
 

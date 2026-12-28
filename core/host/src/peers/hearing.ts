@@ -217,7 +217,7 @@ export class Hearing {
     // joining (no secret to check it by), the one this device joins, which the welcome's records show or do not.
     // Or a device known here that may come back (1040): removed by its own person, it missed the secret made anew then.
     const ours = h.workspace === '' && (proven || this.ctx.joining() || this.ctx.mayComeBack(link.key) || (await this.ctx.identity.members()).some((m) => m.key === link.key));
-    if (ours) h = { ...h, workspace: ws.id, forkedFrom: ws.forkedFrom };
+    if (ours) h = { ...h, workspace: ws.id };
     // Shown to know the workspace's secret, as only a device in it does (0136): it may be told who this one is.
     if (h.workspace === ws.id && proven) link.belongs = true;
     await this.heard(link, h);
@@ -347,10 +347,9 @@ export class Hearing {
       this.ctx.outTold(link.key);
       return this.turnAway(link, h, REMOVED);
     }
-    // A fork and the workspace it came from may fetch from each other; neither brings the other's work in on its own.
-    const related = (h.forkedFrom ?? '').startsWith(`${this.ctx.ws().id}@`) || (this.ctx.ws().forkedFrom ?? '').startsWith(`${h.workspace}@`);
-    if (!same && !related) return this.turnAway(link, h, 'another workspace');
-    let member = (await this.memberOf(link.key)) ?? (same ? undefined : await this.ofOrigin(link, h));
+    // A fork too (1069): it and the workspace it came from exchange nothing.
+    if (!same) return this.turnAway(link, h, 'another workspace');
+    let member = await this.memberOf(link.key);
     if (!member && this.ctx.joining()) {
       // Joining: a device of the workspace may let this one in; it is paired with
       // once its welcome shows the link's maker vouches for it (welcomed).
@@ -387,13 +386,6 @@ export class Hearing {
   private awaits(link: PeerLink, h: Hello, what: Awaited): void {
     link.hello = h;
     link.awaits(what);
-  }
-
-  /** A fork meeting a device of the workspace it was forked from: in that one, as the records of it here say (0072). */
-  private async ofOrigin(link: PeerLink, h: Hello): Promise<Member | undefined> {
-    if (!(this.ctx.ws().forkedFrom ?? '').startsWith(`${h.workspace}@`) || !(await this.ctx.identity.devicesOf(h.workspace)).has(link.key)) return undefined;
-    const name = h.name ?? 'device';
-    return (await this.ctx.identity.remotes()).find((x) => x.key === link.key) ?? { key: link.key, name: (await this.ctx.identity.addRemote(link.key, name)) ?? name };
   }
 
   /**

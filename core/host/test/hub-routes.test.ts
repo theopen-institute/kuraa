@@ -65,6 +65,7 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['GET', '/hub/api/folders', 'owner'],
   ['GET', '/hub/api/disk', 'owner'],
   ['POST', '/hub/api/disk/remove-history', 'owner'],
+  ['POST', '/hub/api/disk/put-back-history', ['owner', 'add']],
   ['GET', '/hub/api/settings', 'owner'],
   ['GET', '/hub/api/acknowledgments', 'token'],
   ['PUT', '/hub/api/settings', 'owner'],

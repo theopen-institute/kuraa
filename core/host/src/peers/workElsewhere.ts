@@ -183,7 +183,7 @@ export class WorkElsewhere {
     const me = (await id.personOf(this.node.myKey))?.key ?? null;
     const out: (OfferingDevice & { rank: number })[] = [];
     const names = await id.deviceNames();
-    for (const m of await id.devicesToMeet()) {
+    for (const m of await id.members()) {
       // Nor any while this device reads itself as out and listens (node.ts, listeningOut): a run or a render would hand it the document.
       if (m.key === this.node.myKey || this.node.listeningOut()) continue;
       const heard = this.offersOf(m.key);

@@ -218,11 +218,11 @@ export interface GateContext {
   /** The policy operations this device holds whole (bringing.ts, wholeOps): those a commit's policy line names, for it to count as made here (0975). None: `known`. */
   held?: Set<string>;
   /**
-   * This workspace's ID, and the one it was forked from (`kuraa fork`), for what a commit says it was made in (0975).
-   * None: not asked (a commit counts as its signer's wherever it was made, as before).
+   * This workspace's ID, for what a commit says it was made in (0975): here, or in one it was forked from (1069:
+   * Policy.forks), whose work it goes on from. None: not asked (a commit counts as its signer's wherever it was made,
+   * as before).
    */
   workspace?: string;
-  forkedFrom?: string | null;
   /** Set by the gate: whether the history is judged whole (a first history, `ours` null). */
   whole?: boolean;
   /** The person (identity ID) a signing key is; null if no one's. */
@@ -265,8 +265,8 @@ export function trailers(message: string, key: string): string[] {
 }
 
 /** The policy operations the commits in `theirs` that `ours` does not hold name and this device lacks (0071): cheap, to know before anything else is done. */
-export async function policyWaits(git: Repository, ours: string | null, theirs: string, known: Set<string>): Promise<string[]> {
-  return unheldNamed(await git.log({ from: [theirs], not: await heldTips(git, ours) }), known);
+export async function policyWaits(git: Repository, ours: string | null, theirs: string, known: Set<string>, policy: Policy): Promise<string[]> {
+  return unheldNamed((await git.log({ from: [theirs], not: await heldTips(git, ours) })).filter((c) => !madeBefore(c.message, policy)), known);
 }
 
 /**
@@ -326,21 +326,30 @@ function membersOnly(ctx: GateContext): GateContext {
   };
 }
 
+/** Whether a workspace is one this one was forked from (1069). */
+const cameFrom = (policy: Policy, workspace: string): boolean => policy.forks.some((f) => f.workspace === workspace);
+
+/** Whether a commit was made in a workspace this one was forked from alone (1069): the policy it names is that one's, which never comes here. */
+const madeBefore = (message: string, policy: Policy): boolean => {
+  const names = trailers(message, WORKSPACE_TRAILER).flatMap((n) => n.split(/\s+/)).filter((n) => n);
+  return names.length > 0 && names.every((n) => cameFrom(policy, n));
+};
+
 /**
  * Whether a signed commit was made in this workspace (0975), so counts as its signer's here. One naming its workspace,
- * where every name is this one's (or, in a history judged whole, the one it was forked from: its past); and, unless the
- * history is judged whole, every policy operation it names held here whole. A commit made in another workspace names
+ * where every name is this one's, or one it was forked from (1069: its past, and what was written there and not brought
+ * together yet as it was forked); and, unless the history is judged whole, every policy operation it names held here whole. A commit made in another workspace names
  * that one, or (made before commits named one) that workspace's operations, which are never this one's. An honest
  * commit of this workspace names operations its maker held: here too, once they come, as they are waited for.
  */
 function madeHere(message: string, ctx: GateContext): boolean {
   if (!ctx.workspace) return true;
   const names = trailers(message, WORKSPACE_TRAILER).flatMap((n) => n.split(/\s+/)).filter((n) => n);
-  if (!names.every((n) => n === ctx.workspace || (ctx.whole && !!ctx.forkedFrom && n === ctx.forkedFrom))) return false;
+  if (!names.every((n) => n === ctx.workspace || cameFrom(ctx.policy, n))) return false;
   // Its signer's own word that it was made here (1039, the gate's 3): enough, whatever policy it names. An operation
   // waited for an hour and given up on would else make it the bringing device's: refused from a server, taken from
   // its maker's own device.
-  if (ctx.whole || names.includes(ctx.workspace)) return true;
+  if (ctx.whole || names.length) return true;
   const held = ctx.held ?? ctx.known;
   return trailers(message, POLICY_TRAILER).flatMap((n) => n.split(/\s+/)).filter(isHexKey).every((h) => held.has(h));
 }
@@ -354,6 +363,7 @@ function madeHere(message: string, ctx: GateContext): boolean {
  */
 function gaveUpOn(message: string, stranger: string | null, ctx: GateContext): boolean {
   if (stranger) return true;
+  if (madeBefore(message, ctx.policy)) return false;
   const held = ctx.held ?? ctx.known;
   return trailers(message, POLICY_TRAILER).flatMap((n) => n.split(/\s+/)).filter(isHexKey).some((h) => !held.has(h));
 }
@@ -449,7 +459,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   const messages = new Map<string, string>(logged.map((c) => [c.oid, c.message]));
   // Waited for only as named by commits not held here already (heldTips); judged, below, as ever.
   const fresh = new Set((await git.log({ from: [theirs], not: await heldTips(git, ours) })).map((c) => c.oid));
-  const waitFor = unheldNamed(logged.filter((c) => fresh.has(c.oid)), ctx.known);
+  const waitFor = unheldNamed(logged.filter((c) => fresh.has(c.oid) && !madeBefore(c.message, ctx.policy)), ctx.known);
   if (waitFor.length) return { ...none, waitFor };
   const list = (await git.walk([theirs], not)).map((c) => [c.oid, ...c.parents]);
   if (!list.length) return none;

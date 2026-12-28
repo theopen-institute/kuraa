@@ -74,8 +74,6 @@ export const peopleStrings = {
     deviceOnServer: (server: string) => `Device on ${server}`,
     personsOnServer: (person: string, server: string) => `${person}’s device on ${server}`,
     onServerTitle: (server: string, yours: boolean) => `Kuraa running for ${yours ? 'you' : 'them'} on ${server}. Not the server itself.`,
-    separate: 'separate copy',
-    separateTitle: 'A separate copy. Its work does not sync here.',
     sameComputer: 'on this computer',
     sameComputerTitle: 'Another copy of this workspace on this computer.',
     otherVersion: 'other version',

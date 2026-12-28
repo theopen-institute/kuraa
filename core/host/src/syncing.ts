@@ -7,7 +7,7 @@ import { inState, stateDirIn } from './base/stateFolder.js';
 import type { Carried } from './carries/index.js';
 import { DeviceData, type DeviceShelves } from './deviceData.js';
 import type { HostPorts } from './host-ports.js';
-import { deviceFor, loadGoingOn, loadInvite, loadJoin, loadPeers, loadRooms, type GoingOnAt, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
+import { deviceFor, loadGoingOn, loadInvite, loadJoin, loadPeers, loadRooms, type Founding, type GoingOnAt, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
 
 /** How long a copy leaving for a claim waits for the devices of the workspace it leaves, connected until then, to be found again. */
 const FOUND_AGAIN_MS = 15_000;
@@ -20,6 +20,8 @@ export interface SyncingPort {
   shelves(): DeviceShelves;
   /** The work done for the other devices and asked of them (0368: device-work.ts). */
   work(): WorkGiven;
+  /** This copy gone on in a fork (1069: PersonScope.movedTo). */
+  movedTo(from: string, to: string, device: string): Promise<void>;
 }
 
 export class Syncing {
@@ -51,7 +53,7 @@ export class Syncing {
       const [{ Peers }, { Rooms }] = await Promise.all([loadPeers(), loadRooms()]);
       // Let in by a claim and stopped before it went on in it (1065): finished now, before anything here is read.
       const at = await this.goingOnAt();
-      if (!this.leavingForClaim && isThereFollowing(inState(at.stateDir, 'going-on'))) await (await loadGoingOn()).finishGoingOn(at, (m) => this.host.log(m));
+      if (!this.leavingForClaim && isThereFollowing(inState(at.stateDir, 'going-on'))) await (await loadGoingOn()).finishGoingOn(at, (m) => this.host.log(m), async (...a) => this.port.movedTo(...a));
       let rooms: RoomsAcross | null = null;
       const peers = new Peers(this.host, options, stateDirIn(await this.host.git.gitDir()), {
         rooms: (node) => (rooms = new Rooms(this.port.roomsHost(), node)),
@@ -97,8 +99,9 @@ export class Syncing {
   }
 
   /**
-   * Claim ownership of the workspace (0753): a fork, this copy going its own way with this person its owner, its
-   * permissions and spaces as this copy judges them. Reclaiming (`reclaims`: they say they are the owner, under a new
+   * Claim ownership of the workspace (0753): a fork, a workspace of its own (1069) this copy goes on in with this person
+   * its owner, its permissions and spaces as this copy judges them. Begun beside the copy first (peers/going-on.ts), so
+   * that it is in one or the other whatever stops it; gone on in as syncing starts. Reclaiming (`reclaims`: they say they are the owner, under a new
    * identity), the owner's place theirs; else the claim contests it. Those who stay told by its notice, before this
    * device leaves (0689: kept as the copy goes on, for the places offered unless `offer` is false). Not in it (0738: the
    * owner's new identity, or a device out of it), it reaches no one there, and there is nothing to leave. Each who
@@ -114,27 +117,29 @@ export class Syncing {
     const why = leaves ? await peers.whyNotLeave() : null;
     if (why) throw new HttpError(409, why);
     const f = await peers.founding(o);
+    const { beginForkAside } = await loadGoingOn();
+    await beginForkAside(await this.goingOnAt(), f, await peers.forking());
+    // From here on the copy goes on in it, whatever cannot be said where it was: that is logged.
+    const said = await this.saysItForks(peers, f, leaves).catch((e: Error) => (this.host.log(`the claim was not said in the workspace before: ${e.message}`), false));
+    await this.closePeers(peers);
+    const again = await this.start(this.peerOptions);
+    // This person's own places in other groups, and the owner's where reclaimed, theirs at once.
+    if (said && f.roles.length) await again.react().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
+    this.host.log(`claimed ownership (0753): this copy goes on as a workspace of its own, with you its owner${f.owner ? (f.reclaims ? ', reclaimed' : ', contesting the owner') : ''}`);
+  }
+
+  /** The fork `f` said in the workspace this copy leaves for it (0689), and that its person leaves, where they are in it. Whether its notice was. */
+  private async saysItForks(peers: Peers, f: Founding, leaves: boolean): Promise<boolean> {
     const before = await peers.recordsNow();
     // A device out of the workspace makes nothing there (its records count for nothing): its fork goes on without one.
     const said = await peers.announceFounding(f).then(() => true, (e: Error) => (this.host.log(`no notice of the claim: ${e.message}`), false));
     if (leaves) {
-      await peers.leave();
+      await peers.leave().catch((e: Error) => this.host.log(`leaving the workspace before: ${e.message}`));
       // Both held by those this device is connected to before it leaves, as they show (or a while at most, as the
       // network is slow: Peers.reachedSince); anyone who has them passes them on after.
       await peers.reachedSince(before);
     }
-    this.peers = null;
-    this.peerRooms = null;
-    await peers.close();
-    let again: Peers;
-    try {
-      await peers.fork(f);
-    } finally {
-      again = await this.start(this.peerOptions);
-    }
-    // This person's own places in other groups, and the owner's where reclaimed, theirs at once.
-    if (said && f.roles.length) await again.react().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
-    this.host.log(`claimed ownership (0753): this copy goes on as a workspace of its own, with you its owner${f.owner ? (f.reclaims ? ', reclaimed' : ', contesting the owner') : ''}`);
+    return said;
   }
 
   /**
@@ -150,7 +155,7 @@ export class Syncing {
     const { decodeLink } = await loadInvite();
     const link = decodeLink(invitation.trim());
     const genesis = link.grant?.genesis ?? null;
-    const why = await peers.mayGoOnIn({ workspace: link.workspace.id, genesis });
+    const why = await peers.mayGoOnIn({ workspace: link.workspace.id, forkedFrom: link.workspace.forkedFrom, genesis });
     if (why) throw new HttpError(409, why);
     const wasConnected = peers.node.anyConnected;
     // Closed while it is let in: the two would be one device in one workspace, by its id.
@@ -171,7 +176,7 @@ export class Syncing {
       await this.start(this.peerOptions).catch((err: Error) => this.host.log(`syncing not started again: ${err.message}`));
       throw e;
     }
-    if (claim) await this.leaveForClaim({ genesis: genesis!, granter: link.grant!.granter }, wasConnected);
+    if (claim) await this.leaveForClaim({ workspace: link.workspace.id, genesis: genesis! }, wasConnected);
     // What it was let in with taken as it starts (finishGoingOn), as where it stopped before that.
     await this.start(this.peerOptions);
     this.host.log(claim ? 'joined a claim of ownership (0753)' : 'gone on in this workspace, its record begun again');
@@ -182,7 +187,7 @@ export class Syncing {
    * (0689, 0753), so those who stay see who went where. Reached by none (or refused: its owner stays), it goes on all
    * the same, as it was let in.
    */
-  private async leaveForClaim(claim: { genesis: string; granter: string }, wasConnected: boolean): Promise<void> {
+  private async leaveForClaim(claim: { workspace: string; genesis: string }, wasConnected: boolean): Promise<void> {
     this.leavingForClaim = true;
     try {
       const peers = await this.start(this.peerOptions);

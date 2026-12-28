@@ -28,7 +28,7 @@ export function troubleOf(status: PeersStatus | null, errors: readonly string[],
   if (errors.length && !offline) return { line: W.online(firstLine(errors[0]!)), since: null };
   if (!status) return null;
   if (status.removed) return { line: W.removed, since: null };
-  const devices = status.devices.filter((d) => !d.related);
+  const devices = status.devices;
   // Kuraas apart, told where the light is red (0995): no device that carries the work (the servers, where there are
   // any, else every other device) syncs with this one. Then this one to be updated, where one runs a newer Kuraa; else
   // its servers, all on an older one, by whoever runs them. Not where another still carries the work: yellow, the light's.

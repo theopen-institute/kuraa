@@ -4,14 +4,25 @@
 // each with a count, the whole, and what is free on the disk; and what is kept of workspaces deleted or taken off where
 // there is no Trash (a phone: 0900). Read from the disk as Settings opens (it may take a
 // moment for many files), the owner's alone, as the folders are (0047). Under it, the histories whose folder is gone and
-// which no workspace listed has (1066), each removed only as its owner asks.
+// which no workspace listed has (1066), each put back as a folder where its owner says (1068), or removed, only as they ask.
 import { computed, shallowRef, watch } from 'vue';
 import { askConfirm } from './ask.js';
 import type { DiskTaken, DiskUse, HubApi, LeftHistory } from './hubApi.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 
-const props = defineProps<{ hub: HubApi }>();
+const props = defineProps<{
+  hub: HubApi;
+  /**
+   * Asks where the folder of a history goes, from where it was: its path, null where none was chosen, undefined where
+   * this device keeps every workspace in one place. Absent where workspaces cannot be added here.
+   */
+  choosePlace?: (name: string, was: string) => Promise<string | null | undefined>;
+}>();
+const emit = defineEmits<{
+  /** A workspace is on the list that was not. */
+  listed: [];
+}>();
 
 const use = shallowRef<DiskUse | null>(null);
 const failed = shallowRef('');
@@ -57,19 +68,45 @@ function heldBy(h: LeftHistory): string {
 }
 
 const leftFailed = shallowRef('');
-const removing = shallowRef(false);
+const leftSaid = shallowRef('');
+/** One being put back or removed. */
+const working = shallowRef(false);
+
+/** One put back as a folder where its owner says, and opened (1068): the disk read again after, the workspace being on it. */
+async function putBack(h: LeftHistory): Promise<void> {
+  const hub = props.hub;
+  leftFailed.value = '';
+  leftSaid.value = '';
+  working.value = true;
+  try {
+    const into = await props.choosePlace?.(h.name, h.folder);
+    if (into === null) return;
+    const { workspace: w, own } = await hub.thisDevice.putBackHistory(h.id, into);
+    if (hub !== props.hub) return;
+    leftSaid.value = (own ? S.diskUse.leftIsOwn : S.diskUse.leftIsBack)(w.name, w.shownAt ?? w.path ?? '');
+    emit('listed');
+    const u = await hub.thisDevice.diskUse();
+    if (hub === props.hub) use.value = u;
+  } catch (e) {
+    leftFailed.value = (e as Error).message;
+  } finally {
+    working.value = false;
+  }
+}
+
 async function removeLeft(h: LeftHistory): Promise<void> {
   if (!(await askConfirm(S.diskUse.leftAsk(h.name, h.folder), S.diskUse.leftRemoveOk, true))) return;
   const hub = props.hub;
   leftFailed.value = '';
-  removing.value = true;
+  leftSaid.value = '';
+  working.value = true;
   try {
     const left = await hub.thisDevice.removeHistory(h.id);
     if (hub === props.hub && use.value) use.value = { ...use.value, left };
   } catch (e) {
     leftFailed.value = (e as Error).message;
   } finally {
-    removing.value = false;
+    working.value = false;
   }
 }
 
@@ -120,10 +157,12 @@ const FOLD_PAST = 8;
           <li v-for="h in use.left" :key="h.id" :data-testid="`disk-use-left-${h.id}`">
             <span class="disk-use-left-what" :title="h.folder">{{ h.name }}<span class="disk-use-count">{{ heldBy(h) }}</span></span>
             <span>{{ bytes(h) }}</span>
-            <button type="button" :disabled="removing" :aria-label="S.diskUse.leftRemoveAbout(h.name)" @click="removeLeft(h)">{{ S.diskUse.leftRemove }}</button>
+            <button v-if="choosePlace && h.versions" type="button" :disabled="working" :aria-label="S.diskUse.leftPutBackAbout(h.name)" data-testid="disk-use-put-back" @click="putBack(h)">{{ S.diskUse.leftPutBack }}</button>
+            <button type="button" :disabled="working" :aria-label="S.diskUse.leftRemoveAbout(h.name)" @click="removeLeft(h)">{{ S.diskUse.leftRemove }}</button>
           </li>
         </ul>
       </details>
+      <span v-if="leftSaid" class="pref-hint" role="status" data-testid="disk-use-left-said">{{ leftSaid }}</span>
       <span v-if="leftFailed" class="pref-hint warn" role="alert">{{ leftFailed }}</span>
     </template>
   </fieldset>

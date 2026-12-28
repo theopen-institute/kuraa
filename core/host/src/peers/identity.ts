@@ -28,7 +28,7 @@ import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
-import { aboutOf, genesisHeld, handedHolds, policyEntry, readRecord, sealedSlot, signRecord, statementNumber, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { aboutOf, foundedMessage, genesisHeld, handedHolds, joinedMessage, policyEntry, readRecord, sealedSlot, sign, signRecord, statementNumber, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
 import { boundGrantMessage, byIdentity, genesisStateHolds, handedOn, handoverMessage, linkProofMessage, stateText, type GenesisState, type HandedWord, type JoinRole, type LetIn, type PolicyEntry, type PolicyOp, type Maker } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
@@ -55,6 +55,7 @@ import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
 import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor, type HandoverGiver, type HandoverWord } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
+import type { Founding } from './founding.js';
 import type { TipsApart } from './tips.js';
 import { inState, makeStateFolders } from '../base/stateFolder.js';
 
@@ -318,16 +319,6 @@ export class Identity {
     return this.settings.found();
   }
 
-  /** Make this copy a workspace of its own, forked from the one it was (config.ts, fork). */
-  fork(commit: string): Promise<WorkspaceIdentity> {
-    return this.settings.fork(commit);
-  }
-
-  /** The secret of the workspace this one was forked from, to meet its devices. */
-  originSecret(): Promise<string | null> {
-    return this.settings.originSecret();
-  }
-
   /** Take on a workspace's identity (a device joining it). */
   adopt(ws: WorkspaceIdentity): Promise<void> {
     return this.settings.adopt(ws);
@@ -362,25 +353,16 @@ export class Identity {
     return this.remoteSet.membersOfRecord();
   }
 
-  /** The devices this one syncs or fetches with: those in the workspace, and a fork's origin's (0072; remotes.ts). */
-  devicesToMeet(): Promise<Member[]> {
-    return this.remoteSet.devicesToMeet();
-  }
-
   /**
    * What each device is called, as it said itself in the records (0072): its name as its person
    * wrote it ("Ada’s Mac", 0332), and as it last said it, renamed or not. Not its remote's name
-   * (devicesToMeet), which is made safe for git and numbered where taken. Those of the workspace
-   * this one was forked from too, this workspace's first.
+   * (members), which is made safe for git and numbered where taken.
    */
   async deviceNames(): Promise<Map<string, string>> {
     const ws = await this.workspace();
-    const records = await this.records();
     const names = new Map<string, string>();
-    for (const w of [ws?.forkedFrom?.split('@')[0], ws?.id]) {
-      if (!w) continue;
-      for (const [by, latest] of latestEach('signs', records.filter((r) => r.workspace === w))) if (latest.name) names.set(by, latest.name);
-    }
+    if (!ws) return names;
+    for (const [by, latest] of latestEach('signs', (await this.records()).filter((r) => r.workspace === ws.id))) if (latest.name) names.set(by, latest.name);
     return names;
   }
 
@@ -990,25 +972,57 @@ export class Identity {
   }
 
   /**
-   * Fork the workspace (0753: what claiming ownership is), this person its owner: the same workspace id (what private
-   * paths are hashed with, and spaces' ids made from), a new secret, and a new genesis and its start pinned here, under
-   * which the permissions and spaces go on as this copy judges them; its old policy, links and secrets let go of, who
-   * signs with which key (signs, vouches, key events) kept. The devices of the old workspace never take it: a device in
-   * it leaves it first (Host.fork), and they hold it out.
-   *
-   * Anyone with a copy may: it reaches no one who does not join it. `state`, what its genesis carries (founding.ts,
-   * foundedState: the permissions and spaces as they were, the owner whose place this person says is theirs named as
-   * them, 0753's layer 1; a copy with no policy, nothing but this person). Its genesis.
+   * A fork begun here (0753: what claiming ownership is; 1069), in the empty repository it is begun in beside the copy
+   * (going-on.ts), this person its owner: `f.state` its genesis's, the permissions and spaces as they were, and which
+   * workspaces it came from (founding.ts). Anyone with a copy may: it reaches no one who does not join it. Its notice
+   * said in it too, for the places. Its genesis.
    */
-  async forkUnder(person: string, key: KeyPair, state: GenesisState): Promise<string> {
-    if (!(await this.workspace())) throw new Error('This repository is not a workspace shared between devices');
-    return this.beginAgain(person, key, state);
+  async beginFork(person: string, key: KeyPair, f: Founding): Promise<string> {
+    const genesis = await this.making.found(person, key, f.state);
+    await this.sayFounded(f, key);
+    return genesis;
+  }
+
+  /** The claim `f` said here (0689, 0753), signed with `key`: in the workspace it leaves, and in the fork. Nothing where there is no owner to name. */
+  async sayFounded(f: Founding, key: KeyPair): Promise<void> {
+    const ws = await this.workspace();
+    if (!ws || !f.owner) return;
+    const n = await this.claimNumber();
+    await this.decide('founded', f.workspace, { person: f.owner, signer: key.publicKey.toString('hex'), places: f.roles, n, ...(f.reclaims ? {} : { contests: true as const }), proof: sign(foundedMessage(ws.id, f.workspace, f.owner, f.roles, !f.reclaims, n), key, 'device') });
+  }
+
+  /** That `person` goes on in the fork `fork` (its ID; its genesis, of one made before 1069), signed with `key` (0753). */
+  async sayJoined(fork: string, person: string, key: KeyPair): Promise<void> {
+    const ws = await this.workspace();
+    if (!ws) return;
+    const n = await this.claimNumber();
+    await this.decide('joined', fork, { person, signer: key.publicKey.toString('hex'), n, proof: sign(joinedMessage(ws.id, fork, person, n), key, 'device') });
+  }
+
+  /** The number of the next word of a claim said here (`founded`, `joined`): past every one held (1013), so the latest said counts, whatever the clocks. */
+  private async claimNumber(): Promise<number> {
+    return statementNumber(Math.max(0, ...(await this.records()).flatMap((r) => (r.kind === 'founded' || r.kind === 'joined' ? [r.n ?? 0] : []))));
   }
 
   /**
-   * This copy goes on in the claim of ownership under `genesis` (0688, 0753): its old policy, links and secrets let
-   * go of, its secret too (the new one comes as the link lets it in), and the new genesis pinned. Its files, history and
-   * who signs with which key stay.
+   * This copy goes on in another workspace (1069): `ws`, a fork it was let in by or began, under `genesis`, with the
+   * records it has of it. Those of the workspace before go, who people are with them: each names that workspace, and is
+   * passed on in it alone. Its files, history and sealed work stay. Its own ID last: until then it is the workspace
+   * before to whatever asks, and this is done again.
+   */
+  async moveTo(ws: WorkspaceIdentity, genesis: string, records: MemberRecord[]): Promise<void> {
+    await this.letGoOfPolicy();
+    await this.serial(() => this.store.writeRecords(records));
+    await this.setPin(genesis);
+    await this.adopt(ws);
+    this.unapplied = true;
+    await this.serial(() => this.reconcileNow()).catch(() => undefined);
+  }
+
+  /**
+   * This copy goes on in this same workspace under `genesis`, which it cannot follow to: its old policy, links and
+   * secrets let go of, its secret too (the new one comes as the link lets it in), and the new genesis pinned. Its files,
+   * history and who signs with which key stay. (A claim of before 1069 is this too: the same workspace by its ID.)
    */
   async leaveFor(genesis: string): Promise<void> {
     await this.letGoOfPolicy();
@@ -1332,7 +1346,7 @@ export class Identity {
   /**
    * Whether what is said of this workspace elsewhere (your list: 1029) is of the log kept here: by the same genesis, or
    * one goes on from the other or both from one before (1020), as the genesis records held here and said there tell.
-   * Not where one of the two was claimed (0753, forkUnder): the same id, and another workspace since.
+   * Not where one of the two was claimed before 1069 (0753): the same id, and another workspace since.
    */
   async sameLog(said: { genesis: string | null; records: unknown[] }): Promise<boolean> {
     const pin = await this.pin();
@@ -1364,6 +1378,7 @@ export class Identity {
     return from.has(genesis) && (await this.sameLog({ genesis, records: [] })) ? 'begun' : 'other';
   }
 
+  // TRANSITION(1069, until 0.41): a claim made before forks had an ID of their own is under this workspace's in your list.
   /**
    * Whether what your list says of this workspace is `person`'s claim of it (0753, 1030), this copy still the workspace
    * as it was, someone else's: claiming is leaving that, whether or not this copy has heard so. Told by the claim's
@@ -1855,7 +1870,7 @@ export class Identity {
   }
 
   /**
-   * The workspace's policy, its order's checkpoints, links and secrets let go of here (fork, leaveFor): who signs with
+   * The workspace's policy, its order's checkpoints, links and secrets let go of here (moveTo, leaveFor): who signs with
    * which key (signs, vouches, key events) stays on record.
    */
   private async letGoOfPolicy(): Promise<void> {
@@ -1873,16 +1888,6 @@ export class Identity {
       await rm(inState(this.stateDir, LOG_FROM_BEFORE), { force: true });
       await rm(inState(this.stateDir, MET_SINCE), { force: true });
     });
-  }
-
-  /**
-   * The workspace begun again here, this person its owner (fork): a new genesis carrying `state`, and a secret of its
-   * own in its file (0916: no record carries it; whoever joins by a link is handed it). Its genesis.
-   */
-  private async beginAgain(person: string, key: KeyPair, state: GenesisState): Promise<string> {
-    await this.letGoOfPolicy();
-    await this.settings.secretAnew();
-    return this.making.found(person, key, state);
   }
 
   /** The workspace's policy, as the operations on record make it. */

@@ -332,6 +332,23 @@ export class HubJoins {
     this.p.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   }
 
+  /**
+   * Which of `entries` a link for a workspace not held here is a fork of (1069), by what its copy says of itself: one
+   * whose people said the fork there, before one that only came of the same first workspace. Null where none, or the
+   * link's is no fork.
+   */
+  private async forkOf(link: { id: string; forkedFrom: string | null }, entries: Iterable<Entry>): Promise<Entry | null> {
+    if (!link.forkedFrom) return null;
+    let of: Entry | null = null;
+    for (const e of entries) {
+      const peers = this.p.table.hostOf(e.id)?.host.peers;
+      if (!peers || (await peers.mayGoOnIn({ workspace: link.id, forkedFrom: link.forkedFrom, genesis: link.id })) !== null) continue;
+      if (await peers.claimOf({ workspace: link.id, genesis: link.id }).catch(() => null)) return e;
+      of ??= e;
+    }
+    return of;
+  }
+
   private async joinNow(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
     const tell = (s: JoinStatus) => {
       if (progress) this.joins.set(progress, s);
@@ -375,7 +392,7 @@ export class HubJoins {
           const e = this.p.table.get(replaces);
           if (!e) throw new HttpError(404, `No workspace ${replaces}`);
           await this.p.opened();
-          if ((await this.p.nodes.heldWorkspace(workspace))?.id !== e.id) throw new HttpError(400, `That invite link is for another workspace. Ask for a link to ${e.name}.`);
+          if ((await this.p.nodes.heldWorkspace(workspace))?.id !== e.id && !(await this.forkOf(link.workspace, [e]))) throw new HttpError(400, `That invite link is for another workspace. Ask for a link to ${e.name}.`);
           // Out of it, this copy (removed): the new one takes its place on the list. In still, or waiting (0712), it stays.
           const node = this.p.table.hostOf(e.id)?.host.peers?.node;
           if (node && (await node.identity.removed()).includes(node.myKey)) old = e;
@@ -384,16 +401,18 @@ export class HubJoins {
         // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
         if (!this.p.profile.isServer) {
           await this.p.opened();
-          const here = await this.p.nodes.heldWorkspace(workspace);
+          // That very workspace; else one it is a fork of (1069), whose copy may go on in it.
+          const held = await this.p.nodes.heldWorkspace(workspace);
+          const here = held ?? (await this.forkOf(link.workspace, this.p.table.entries()));
           const peers = here ? this.p.table.hostOf(here.id)?.host.peers : undefined;
           const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
-          const why = here && peers && !out ? await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null }) : undefined;
+          const why = here && peers && !out ? await peers.mayGoOnIn({ workspace, forkedFrom: link.workspace.forkedFrom, genesis: link.grant?.genesis ?? null }) : undefined;
           // Made before the workspace's record was last begun again (1065): it lets no one in any more, and was taken for a claim's.
           if (why === LINK_ENDED_HERE) throw new HttpError(409, why);
           if (here && peers && why === null) {
             // Of the same workspace, its record begun again and not followed here (1020): nothing to leave, so not asked.
-            const begun = !!link.grant?.genesis && (await peers.linkGenesis(link.grant.genesis)) === 'begun';
-            if (!goOn && !begun) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant ? await peers.claimOf(link.grant).catch(() => null) : null);
+            const begun = !!held && !!link.grant?.genesis && (await peers.linkGenesis(link.grant.genesis)) === 'begun';
+            if (!goOn && !begun) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant?.genesis ? await peers.claimOf({ workspace, genesis: link.grant.genesis }).catch(() => null) : null);
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }
@@ -401,16 +420,16 @@ export class HubJoins {
           // its join by it counts (into a group: 0729, every link for someone who may change puts them in one). Not a
           // second copy, as before, whose join counted for nothing (no device let in one in already: hearing.ts).
           // Syncing off there, nothing lets it in: said, rather than a second copy made.
-          if (here && !out) {
-            if (!peers) throw new HttpError(409, `${here.name} is here already. Turn its syncing on to join.`);
+          if (held && !out) {
+            if (!peers) throw new HttpError(409, `${held.name} is here already. Turn its syncing on to join.`);
             this.joiningWorkspaces.add(workspace);
-            return { inPlace: here, workspace };
+            return { inPlace: held, workspace };
           }
           // A copy of it here that is out: it listens a while still, in case the others read otherwise (1039, 3), under
           // the device's key and on the connections this join needs. Joined again by a link, the others have answered:
           // it is closed first, as it was at its removal before it listened, or the two would ask for one workspace on
           // one connection and neither be linked.
-          if (here && peers && out) await peers.node.close().catch((e: Error) => this.p.log(`[${here.id}] its copy out of the workspace not closed before joining again: ${e.message}`));
+          if (held && peers && out) await peers.node.close().catch((e: Error) => this.p.log(`[${held.id}] its copy out of the workspace not closed before joining again: ${e.message}`));
         }
         // A server holding the workspace already (0099): in it, that one; taken out since, or not open here, joined again,
         // and the old copy put away once it is in: as the same device (deviceKeyFor) where that one is not out, as a join

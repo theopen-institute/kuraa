@@ -718,8 +718,8 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(one).toBe(other);
   });
 
-  // The same id, a secret and a genesis of its own (0753): no removal carries that secret, and none is kept as the one before.
-  it('lists a workspace claimed here by its new secret, and takes nothing of the one it was into it (1029)', async () => {
+  // A workspace of its own (1069): the one before stays on your list as it was, held by no computer of yours any more.
+  it('lists a workspace claimed here as the workspace of its own it is, no computer of yours holding the one before; its backups kept for it too (1069)', async () => {
     const [adas, laptop] = [await own('Studio'), await own('Laptop')];
     for (const [c, name] of [[adas, 'Ada'], [laptop, 'Bo']] as const) {
       expect((await c.call('/api/person', { name })).status).toBe(201);
@@ -735,25 +735,30 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const identity = () => host.peers!.node.identity;
     const { yours } = laptop.h.hub as unknown as { yours: { note(): Promise<void>; o: { sealKey(): Promise<Buffer | null> } } };
     const id = (await identity().workspace())!.id;
-    const listed = async () => {
+    const listed = async (of = id) => {
       const key = await yours.o.sealKey();
-      return key ? entryOf(key, (await laptop.you()!.workspaces()) ?? {}, id)?.workspace : undefined;
+      return key ? entryOf(key, (await laptop.you()!.workspaces()) ?? {}, of)?.workspace : undefined;
     };
+    const holders = async (of: string) => (await laptop.you()!.workspaces())?.[of]?.holders.filter((x) => x.sealed).length ?? 0;
     await until(async () => (await listed())?.genesis === (await identity().pin()) && !!(await listed())?.genesis, 30_000, 'it to be listed');
     const was = (await listed())!;
-    expect(await identity().sameLog(was)).toBe(true);
+    const backup = { kind: 'sync-git.git', url: 'https://example.org/ada/grant' };
+    await laptop.you()!.changeBackups([{ workspace: id, name: 'online-ada-grant', backup }]);
 
     await host.fork();
     const now = (await identity().workspace())!;
-    expect([now.id, now.secret === was.secret]).toEqual([id, false]);
-    expect(await identity().sameLog(was)).toBe(false);
+    expect(now.id).not.toBe(id);
+    expect([now.forkedFrom, now.secret === was.secret]).toEqual([id, false]);
     await yours.note();
-    expect(await listed()).toMatchObject({ secret: now.secret, genesis: await identity().pin() });
-    expect((await identity().records()).filter((r) => r.kind === 'policy' && r.subject === was.genesis)).toEqual([]);
+    expect(await listed(now.id)).toMatchObject({ id: now.id, secret: now.secret, forkedFrom: id, genesis: await identity().pin() });
+    expect(await listed()).toMatchObject({ secret: was.secret, genesis: was.genesis });
+    expect([await holders(now.id), await holders(id)]).toEqual([1, 0]);
+    expect((await laptop.you()!.backups())?.map((x) => [x.workspace, x.url]).sort()).toEqual([[id, backup.url], [now.id, backup.url]].sort());
+    expect((await identity().records()).filter((r) => r.workspace !== now.id)).toEqual([]);
   });
 
   // Bo's other computer is off as he claims it, and no one of the workspace before is on to tell it that he left.
-  it('lists a workspace you claimed as you claimed it, though another computer of yours has it still as it was (1030)', async () => {
+  it('offers the fork you made to another computer of yours that has the workspace still as it was, which stays listed: the two side by side (1069)', async () => {
     const [adas, laptop] = [await own('Studio'), await own('Laptop')];
     for (const [c, name] of [[adas, 'Ada'], [laptop, 'Bo']] as const) {
       expect((await c.call('/api/person', { name })).status).toBe(201);
@@ -780,24 +785,29 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
 
     await [...(laptop.h.hub as unknown as { hosts: Map<string, { host: Host }> }).hosts.values()][0]!.host.fork();
     const claimed = (await node(laptop)!.identity.workspace())!;
+    expect(claimed.id).not.toBe(id);
     // As each computer does every five minutes, and as your settings change (hub.ts).
     const note = (c: Own) => (c.h.hub as unknown as { yours: { note(): Promise<void> } }).yours.note();
     await note(laptop);
-    expect((await listed(laptop)).entry?.secret).toBe(claimed.secret);
 
     desk = await own('Desk', home);
     await until(async () => !!desk.you()?.host && !!node(desk), 20_000, 'the desk to open what it has');
-    await until(async () => (await listed(desk)).entry?.secret === claimed.secret && (await holds(laptop)) === 1, 40_000, 'the desk to take its copy off the list');
-    // It has not heard that he left: in it still, by its own records, and its copy left as it is.
+    // It has not heard that he left: in it still, by its own records, its copy left as it is and listed as its own.
     const { policy, me } = await node(desk)!.policy();
-    expect([policy.role(me!), (await node(desk)!.identity.workspace())!.secret === claimed.secret]).toEqual(['member', false]);
+    expect([policy.role(me!), (await node(desk)!.identity.workspace())!.id]).toEqual(['member', id]);
+    await until(async () => (await holds(laptop)) === 1, 40_000, 'the laptop to be off the workspace before');
+    const ids = async () => (await desk.call<{ workspaces?: { id: string }[] }>('/hub/api/yours')).body.workspaces?.map((w) => w.id);
+    await until(async () => (await ids())?.includes(claimed.id) === true, 40_000, 'the fork to be offered on the desk');
+    expect((await desk.call(`/hub/api/yours/${claimed.id}`, {})).status).toBe(201);
+    const both = async () => (await Promise.all([...(desk.h.hub as unknown as { hosts: Map<string, { host: Host }> }).hosts.values()].map(async (h) => (await h.host.peers?.node.identity.workspace())?.id))).sort();
+    await until(async () => JSON.stringify(await both()) === JSON.stringify([id, claimed.id].sort()), 60_000, 'both on the desk');
     // And the list stays so: not written by the two by turns.
     for (const c of [laptop, desk, laptop, desk]) await note(c);
-    const at = async () => JSON.stringify(await Promise.all([laptop, desk].map(async (c) => (await listed(c)).stored?.sealed)));
-    const settled = await at();
+    const at = async () => JSON.stringify(await Promise.all([laptop, desk].map(async (c) => { const w = await c.you()!.workspaces(); return [w?.[id]?.sealed, w?.[claimed.id]?.sealed]; })));
+    let last = '';
+    await until(async () => last === (last = await at()), 20_000, 'the list to settle');
     await new Promise((r) => setTimeout(r, 5000 * SLOW));
-    expect(await at()).toBe(settled);
-    expect((await listed(laptop)).entry).toMatchObject({ secret: claimed.secret, genesis: await node(laptop)!.identity.pin() });
+    expect(await at()).toBe(last);
   });
 
   it('copies two workspaces asked for at once, each from the computer that holds it', async () => {

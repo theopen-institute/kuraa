@@ -67,8 +67,6 @@ export class Announcing {
       if (joinTopic !== undefined) want.set(joinTopic, { server: false, client: true });
     } else {
       for (const t of topicsFor(this.ctx.ws().secret)) want.set(t.toString('hex'), { server: true, client: true });
-      const origin = await this.ctx.identity.originSecret();
-      if (origin) for (const t of topicsFor(origin)) want.set(t.toString('hex'), { server: true, client: true });
       // A server too (0099): it lets people in by their links while every member is away, so it announces them.
       if (!this.ctx.joining()) {
         const links = await this.ctx.identity.linkTopics();

@@ -198,7 +198,7 @@ export class Bringing {
     const ws = this.node.ws;
     const back = new Map<string, { commit: string; path: string }[]>();
     for (const [key, u] of open) {
-      const is = await countsNow(git, u.commit, u.path, { ...ctx, space, held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null });
+      const is = await countsNow(git, u.commit, u.path, { ...ctx, space, held: ctx.known, workspace: ws.id });
       if (is === 'unsure') continue;
       open.delete(key);
       if (is === 'counts') back.set(u.merge, [...(back.get(u.merge) ?? []), { commit: u.commit, path: u.path }]);
@@ -221,7 +221,7 @@ export class Bringing {
     // the review of 22 December's 12), one tip no device connected here will ever bring (the remover's, of a space
     // this device does not read) held back everything brought with it, for good (the reviews of 23 December).
     const ws = this.node.ws;
-    return gate(this.host.git, x, y, { ...ctx, space, from, fromKey, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w), waitForCommit: (c) => this.waitForCommit(c) });
+    return gate(this.host.git, x, y, { ...ctx, space, from, fromKey, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w), waitForCommit: (c) => this.waitForCommit(c) });
   }
 
   /**
@@ -384,7 +384,7 @@ export class Bringing {
   /** The policy operations the commits `theirs` brings to `ours` name and this device lacks (gate.ts, policyWaits). */
   private async lackedBy(ours: string | null, theirs: string, device: string): Promise<string[]> {
     const ctx = await this.gateContext();
-    return ctx ? policyWaits(this.host.git, ours, theirs, this.knownFrom(ctx.known, device)) : this.policyAwaited();
+    return ctx ? policyWaits(this.host.git, ours, theirs, this.knownFrom(ctx.known, device), ctx.policy) : this.policyAwaited();
   }
 
   /** The genesis this device is pinned to, where it does not hold it (Policy.awaits). */

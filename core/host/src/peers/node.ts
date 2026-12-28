@@ -421,7 +421,7 @@ export class PeerNode {
         this.transport.reaching.stopLooking();
       },
       devicesToDial: () => this.transport.devicesToDial(),
-      devicesToMeet: () => this.identity.devicesToMeet(),
+      members: () => this.identity.members(),
       dial: (key) => this.dial(key),
       dialKnown: () => this.transport.connections.dialKnown(),
       lookAgain: () => this.lookAgain(),
@@ -1044,19 +1044,14 @@ export class PeerNode {
     return (await this.hearing.wasInBy(key, shown?.was)) || this.membership.admission.holdsLink(key, shown ?? {});
   }
 
-  /**
-   * This workspace's tags on a connection with a device (1040; link.ts, linkTag; asking.ts): its own, which it answers
-   * to, and, a fork's, that of the workspace it came from, asked for where the other end has none of the fork: which
-   * of the two a device holds is not told by its key.
-   */
+  /** This workspace's tag on a connection with a device (1040; link.ts, linkTag; asking.ts). */
   tags(key: string): string[] {
-    const origin = this.ws.forkedFrom?.split('@')[0];
-    return [linkTag(this.ws.id, this.myKey, key), ...(origin ? [linkTag(origin, this.myKey, key)] : [])];
+    return [linkTag(this.ws.id, this.myKey, key)];
   }
 
   /**
    * A link on a connection, to the device whose it is (`key`), on the channels of `tag`, as the two ends agreed on it
-   * (asking.ts): this workspace's, or that of the workspace it was forked from. `letGo`: called once the link is gone;
+   * (asking.ts). `letGo`: called once the link is gone;
    * the connection is closed by whoever shares it out, once no workspace holds it (the device's swarm, deviceSwarm.ts;
    * one of this node's own, connections.ts). A Kuraa of before 1040 opens the channel by its name alone: answered so
    * (`before`), for the two to hear in their hellos why they do not sync.

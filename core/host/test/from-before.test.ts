@@ -18,7 +18,7 @@ import { Identity } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { boundGrantMessage, firstState, linkProofMessage, makeOp, type SignedEntry, type SignedOp } from '../src/peers/policyOps.js';
-import { foundedState, genesisOf } from '../src/peers/founding.js';
+import { forkHere } from './forkHere.js';
 import { signRecord } from '../src/peers/records.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 
@@ -122,25 +122,24 @@ describe('a workspace from before 0915, carried', () => {
     expect(p.perms.has('chapters/')).toBe(true);
   });
 
-  it('is claimed by anyone with a copy (0753): the claim’s genesis carries what the policy said, foreseen as it is made', async () => {
-    const { id, ws, ada, bo, boKey } = await fromBefore('bo');
-    const old = await id.policy();
-    const state = foundedState(old, bo.id, ada.id);
+  it('is claimed by anyone with a copy (0753): a fork of its own ID, whose genesis carries what the policy said and where it came from (1069)', async () => {
+    const { id, ws, ada, bo, boKey, genesis } = await fromBefore('bo');
+    const { id: forked, f } = await forkHere(id, bo.id, boKey, { reclaims: true });
+    const { state } = f;
     expect(state.owner).toBe(bo.id);
     expect(state.perms).toEqual([['chapters/', { write: [bo.id] }]]);
-    // Named by Bo's statement for the key (0918), as Members foresees it.
-    const signer = boKey.publicKey.toString('hex');
-    const foreseen = genesisOf(ws.id, state, signer, await id.makerFor(signer));
-    const fresh = await id.forkUnder(bo.id, boKey, state);
-    expect(fresh).toBe(foreseen);
-    expect(await id.pin()).toBe(fresh);
-    const p = await id.policy();
+    expect(f.owner).toBe(ada.id);
+    expect(state.forks).toEqual([{ workspace: ws.id, genesis: genesis.id, by: bo.id, at: expect.any(Number) }]);
+    const now = (await forked.workspace())!;
+    expect(now).toEqual({ id: f.workspace, secret: expect.not.stringMatching(ws.secret), forkedFrom: ws.id });
+    const p = await forked.policy();
     expect(p.owner).toBe(bo.id);
     expect([...p.groups.get('workspace')!]).toEqual([[bo.id, 'admin']]);
     expect(p.perms.has('chapters/')).toBe(true);
-    expect((await id.workspace())!.secret).not.toBe(ws.secret);
+    const records = await forked.records();
+    expect(records.every((r) => r.workspace === now.id)).toBe(true);
     // One record begins it: the genesis, carrying its state.
-    const begun = (await id.records()).filter((r) => r.kind === 'policy');
+    const begun = records.filter((r) => r.kind === 'policy');
     expect(begun).toHaveLength(1);
     expect(begun[0]!.op).toEqual({ t: 'genesis', state });
   });

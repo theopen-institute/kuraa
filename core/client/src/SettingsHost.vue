@@ -67,6 +67,29 @@ const { view, loadError, f, editable, flagged } = props.form;
 /** The styles its owner added (0212, step 4), to say what they may do. */
 const { value: styles } = useForApi<NamedStyle[]>('styles', () => props.api, (api) => api.styles(), () => []);
 
+const emit = defineEmits<{
+  /** A workspace was put on the list (1068). */
+  listed: [];
+}>();
+
+/** Where a history whose folder is gone is put back (1068), asked in the page's picker: from where it was, till answered. */
+const placing = shallowRef<{ name: string; start: string; answer: (path: string | null) => void } | null>(null);
+async function choosePlace(name: string, was: string): Promise<string | null | undefined> {
+  // Kept in one place here (a phone's): put there.
+  if (view.value?.workspacesFixed) return undefined;
+  const folder = props.shell.platform?.get('pick')?.folder;
+  if (folder) return folder('workspaces');
+  return new Promise((resolve) => {
+    placing.value = {
+      name, start: was.replace(/[\\/][^\\/]*$/, ''),
+      answer: (path) => {
+        placing.value = null;
+        resolve(path);
+      },
+    };
+  });
+}
+
 /** Choosing where new workspaces go. */
 const folder = useFolderChoice(props.form, () => props.shell, 'workspaces');
 </script>
@@ -163,9 +186,10 @@ const folder = useFolderChoice(props.form, () => props.shell, 'workspaces');
         <!-- Past versions of large files kept here or fetched when opened (0756), beside what the workspaces take. -->
         <SettingsPastVersions v-if="canChangeSettings" :hub="hub" />
         <!-- What the workspaces here take on the disk (0742): read as Settings opens, the owner's, as the folders are. -->
-        <SettingsDiskUse v-if="canChangeSettings" :hub="hub" />
+        <SettingsDiskUse v-if="canChangeSettings" :hub="hub" :choose-place="view?.canAdd ? choosePlace : undefined" @listed="emit('listed')" />
       </div>
     </form>
     <FolderPicker v-if="folder.picking.value" :hub="hub" :title="folder.title" :start="folder.start()" @chosen="folder.chosen" @cancel="folder.cancel()" />
+    <FolderPicker v-if="placing" :hub="hub" :title="S.diskUse.leftWhere(placing.name)" :start="placing.start" @chosen="placing.answer" @cancel="placing.answer(null)" />
   </div>
 </template>

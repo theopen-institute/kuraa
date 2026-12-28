@@ -18,9 +18,8 @@ export interface WorkspaceFile {
   secret?: string;
   /** The genesis its log is pinned to. */
   genesis?: string;
-  /** The workspace it was forked from (`<id>@<commit>`), and that one's secret. */
+  /** A fork's origin (1069): the ID of the first workspace of its line. */
   forkedFrom?: string;
-  originSecret?: string;
   /** What this device is called, where its person named it. */
   deviceName?: string;
   /** Links that no longer let anyone in. */
@@ -29,7 +28,7 @@ export interface WorkspaceFile {
   dismissedClashes?: string[];
 }
 
-const TEXTS = ['workspace', 'secret', 'genesis', 'forkedFrom', 'originSecret', 'deviceName'] as const;
+const TEXTS = ['workspace', 'secret', 'genesis', 'forkedFrom', 'deviceName'] as const;
 const LISTS = ['revokedLinks', 'dismissedClashes'] as const;
 
 /** Its path. */

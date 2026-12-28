@@ -157,6 +157,8 @@ const emit = defineEmits<{
   saved: [];
   /** Another workspace to open (0552), the window staying open on it: the open document's header written already. */
   switchWorkspace: [id: string];
+  /** A workspace was put on the list, its history given a folder again (1068). */
+  listed: [];
   /** Your settings changed: those given, the rest as they are now. */
   saveSettings: [settings: Partial<Settings>];
   /** How a format's documents open, chosen as your default: as formatted text, or in the Source view (1019). */
@@ -480,6 +482,7 @@ function onEscape() {
             :form="hostForm"
             :can-change-settings="canChangeSettings"
             :owner-off="ownerOff"
+            @listed="emit('listed')"
           />
           <SettingsComponents
             v-show="section === 'components' || topic"

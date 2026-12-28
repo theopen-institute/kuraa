@@ -1262,8 +1262,8 @@ export class PeerNode {
         do {
           this.passKeyAgain = false;
           passed = (await this.membership.self.passPersonKey()) || passed;
-          // What is sealed to that key opens from now on, and what others' keys named since are sealed (2a).
-          passed = (await this.identity.passSecret()) > 0 || passed;
+          // What is sealed to that key opens from now on.
+          await this.identity.openSecret();
           void this.spaceKeys.sealToNamed().catch((e: Error) => this.logUnlessClosing(e));
           if (this.membership.self.keyTaken()) this.history.keysChanged();
         } while (this.passKeyAgain && !this.closing);

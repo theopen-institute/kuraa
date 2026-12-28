@@ -331,11 +331,7 @@ export class Members {
     // block this computer itself, for good.
     if (target && target === (await this.node.signingKeyNow()).publicKey.toString('hex')) throw new HttpError(409, ANOTHER_COPY_HERE);
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
-    // Retired before its revocation is said (the revocation then carries no new secret), and not left so where nothing was revoked.
-    if (o.secret === false && target) this.node.identity.retire(target);
-    const revoked = await this.revokeOwn(key).catch((e: unknown) => e as Error);
-    if (revoked !== true && target) this.node.identity.retire(target, false);
-    if (revoked instanceof Error) throw revoked;
+    const revoked = await this.revokeOwn(key);
     if (!revoked) throw new HttpError(409, 'Your identity key is on another device of yours. Remove this device there.');
     // The links for anyone it joined by, which it holds whole (0659): revoked, so whoever has it cannot join again by one.
     // Every link still open too, where asked (0676): lost or stolen, it may hold any of them.
@@ -551,7 +547,7 @@ export class Members {
 
   /**
    * Take a person out of the workspace (an admin's to do; or anyone, themselves):
-   * their devices are out with them (0072), and the removal carries the secret anew (0050, 0916). Taken out by another,
+   * their devices are out with them (0072); the workspace's secret stays (1056). Taken out by another,
    * the link for anyone they joined by closed (0659); with `closeLinks`, every link still open (0676).
    */
   async removePerson(person: string, o: { closeLinks?: boolean } = {}): Promise<void> {
@@ -941,7 +937,7 @@ export class Members {
 
   /**
    * This person leaves the workspace (0688: as it is founded again, or they go on in it founded again): on record, so
-   * its devices hold this one out from then on, the leave carrying the secret anew for them (0916); no links closed.
+   * its devices hold this one out from then on; no links closed.
    */
   async leave(): Promise<void> {
     const me = (await this.node.me())?.id;

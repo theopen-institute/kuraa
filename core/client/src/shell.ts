@@ -213,7 +213,7 @@ export interface PersonShell {
   stopMove(): Promise<string | null>;
   /**
    * Remove one of your devices by revoking its signing key (0433); `elsewhere`: it may be in someone else's hands, so
-   * each workspace it is in gets a new secret. An error message, or null.
+   * the links it holds are closed and your settings' key is made anew (1056: no workspace's secret is). An error message, or null.
    */
   revoke(key: string, elsewhere?: boolean): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */

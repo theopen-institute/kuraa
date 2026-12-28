@@ -1,10 +1,12 @@
-// The workspace's secret, the whole of its life (0028, 0099, 0121, 0136, 0453, 0473, 0916): drawn and sealed into the
-// removal that takes someone out (the removal carries the secret), which one counts (the last removal that counts, in
-// the records' one order), sealed once for each person, to their own key (1041), and to a server by its own; opened here
-// and put into git config, sealed again to a person whose key is named after (secret-for, 2a), and checked as a welcome
-// hands it to a device joining. Nothing hands it between devices in (1041, step 3). Part of Identity (identity.ts), which it
-// reaches through SecretContext.
-import { randomBytes } from '../base/crypto.js';
+// The workspace's secret (0028, 0099, 0121, 0136, 0453): where its devices meet, and what a device shows to be told the
+// workspace is held here. It stays (1056): no removal makes one anew, and nothing seals it to a key named later. Checked
+// here as a welcome hands it to a device joining. Part of Identity (identity.ts), which it reaches through SecretContext.
+//
+// TRANSITION(1056, until 0.41): and what removals made before carry (0916: a secret made anew, sealed into the removal
+// that took someone out; a sign-out's; `secret-for`, to a key named after) is read still: which one counts (the last
+// removal that counts, in the records' one order), opened here and put into git config, and said again by a beginning
+// that goes on from such a log, so a device that was off then reaches the secret the others have. A device of an
+// earlier build makes them still.
 import { openSealedTo, sealToKey } from '../boxKey.js';
 import type { SigningKey } from '../signer.js';
 import type { WorkspaceConfig, WorkspaceIdentity } from './config.js';
@@ -36,8 +38,6 @@ export interface SecretContext {
   deviceKey(): Promise<{ publicKey: Buffer }>;
   /** Its person's own key as this device has it, and those it had before (personKey.ts, 1041). */
   personKeys(): Promise<SigningKey[]>;
-  /** A record of this device's made (identity.ts, decide). */
-  decide(kind: 'secret-for', subject: string, extra: { person: string; of: string; sealed: string; n: number }): Promise<unknown>;
   log(m: string): void;
 }
 
@@ -118,33 +118,19 @@ export function revocationCarries(records: readonly MemberRecord[], who: Pick<Wh
 export class WorkspaceSecret {
   constructor(private readonly ctx: SecretContext) {}
 
-  /** The secret this device drew last (sealed), for the config where its own lockbox does not open here (no X-Wing key). */
-  private drawn: string | null = null;
   /** The hash of the counted secret this device could not open, said once. */
   private lackingSaid: string | null = null;
 
   /**
-   * The secret the removal of `outgoing` (devices, by their keys) carries (0916): drawn now, sealed once for each person
-   * with a device in but those, to the person's own key (1041); to a server's device, and a server, by the X-Wing key
-   * its identity named for it. A person whose identity has named no key yet is sealed nothing here, and is sealed it by
-   * whoever is in as it does (pass). This device's person is among them, so it opens it as the others do
-   * (applySecret). Null where no device goes out: nothing to keep from anyone.
-   */
-  async sealed(outgoing: ReadonlySet<string>): Promise<SealedSecret | null> {
-    if (!outgoing.size) return null;
-    const secret = randomBytes(32).toString('hex');
-    const sealed = await this.sealedTo(secret, outgoing);
-    this.drawn = secret;
-    return sealed;
-  }
-
-  /**
    * The workspace's secret as it is, sealed to every device in (1020): what a genesis that goes on from another
-   * carries, so that a device that had missed the removal that made it reads on. Null where this device has none.
+   * carries, so that a device that had missed the removal that made it reads on. Null where no removal of before made
+   * one anew (1056: the secret is the one every device was given), or this device does not hold the one that counts.
    */
   async sealedNow(): Promise<SealedSecret | null> {
-    const secret = (await this.ctx.workspace())?.secret;
-    return secret ? this.sealedTo(secret, new Set()) : null;
+    const ws = await this.ctx.workspace();
+    if (!ws) return null;
+    const current = await this.current(await this.ctx.records(), ws.id, await this.ctx.pin());
+    return current && current.sealed.hash === secretHashOf(ws.secret) ? this.sealedTo(ws.secret, new Set()) : null;
   }
 
   /** The key each device in but `outgoing` is sealed to: its person's own (1041); its own where its identity's statement says it runs on a server, or its person has no key that counts here. */
@@ -180,30 +166,6 @@ export class WorkspaceSecret {
     return { hash: secretHashOf(secret), to: [...to].map((x): [string, string] => [lockboxFor(x), sealToKey(x, Buffer.from(secret, 'hex'), SECRET_PURPOSE)]).sort(([a], [b]) => (a < b ? -1 : 1)) };
   }
 
-  /**
-   * The secret that counts, held here, sealed to each person's key that the removal carrying it was not sealed to
-   * (1041, 2a: a key named since, or made anew), as a record of this device's (secret-for), one from each person's
-   * devices for each such key. How many were made.
-   */
-  async pass(): Promise<number> {
-    const ws = await this.ctx.workspace();
-    if (!ws) return 0;
-    const records = await this.ctx.records();
-    const current = await this.current(records, ws.id, await this.ctx.pin());
-    if (!current || current.sealed.hash !== secretHashOf(ws.secret)) return 0;
-    const who = await this.ctx.who(records);
-    const mine = who.personOf.get(who.signsWith.get((await this.ctx.deviceKey()).publicKey.toString('hex')) ?? '')?.key;
-    if (!mine) return 0;
-    const has = new Set([...current.sealed.to.map(([f]) => f), ...records.filter((r) => r.kind === 'secret-for' && r.person === mine && r.of === current.sealed.hash).map((r) => r.subject)]);
-    let made = 0;
-    for (const xwing of (await this.keysIn(records, new Set())).to) {
-      if (has.has(lockboxFor(xwing))) continue;
-      await this.ctx.decide('secret-for', lockboxFor(xwing), { person: mine, of: current.sealed.hash, sealed: sealToKey(xwing, Buffer.from(ws.secret, 'hex'), SECRET_PURPOSE), n: Date.now() });
-      made++;
-    }
-    return made;
-  }
-
   /** The removal whose secret counts, as the records say (currentSecret); null where none carries one. */
   private async current(records: MemberRecord[], workspace: string, pin: string | null): Promise<CurrentSecret | null> {
     const order = this.ctx.orderOf(records, workspace, pin).order;
@@ -223,11 +185,11 @@ export class WorkspaceSecret {
     const records = await this.ctx.records();
     const current = await this.current(records, ws.id, await this.ctx.pin());
     if (!current || current.sealed.hash === secretHashOf(ws.secret)) return;
-    const secret = (await this.open(current.sealed, records)) ?? (this.drawn && secretHashOf(this.drawn) === current.sealed.hash ? this.drawn : null);
+    const secret = await this.open(current.sealed, records);
     if (secret === null) {
       if (this.lackingSaid !== current.sealed.hash) {
         this.lackingSaid = current.sealed.hash;
-        this.ctx.log('peers: the workspace\'s secret was made anew, sealed to no key this device has: it opens once your own key is here, or is named (1041)');
+        this.ctx.log('peers: the workspace\'s secret was made anew, sealed to no key this device has: it opens once your own key is here (1041)');
       }
       return;
     }

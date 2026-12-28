@@ -224,7 +224,7 @@ function cancel() {
           <p v-if="unticked.length" class="menu-facts" role="status" data-testid="remove-device-unticked">{{ S.account.notSuggested(unticked) }}</p>
         </template>
       </div>
-      <!-- It held only its own key (0473, W2): removed, it is out; its workspaces get new secrets. -->
+      <!-- It held only its own key (0473, W2): removed, it is out. -->
       <p v-else-if="elsewhere && keyOnly" class="menu-facts" data-testid="remove-device-key-only">{{ S.account.keyOnlyWhat(name) }}</p>
       <!-- Your identity elsewhere: what is left to do, from Settings › You. -->
       <p v-else-if="elsewhere" class="menu-facts remove-device-warning" role="alert" data-testid="remove-device-elsewhere-what"><strong>{{ S.account.elsewhereWarning }}</strong> {{ S.account.elsewhereWhat }}</p>

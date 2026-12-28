@@ -276,11 +276,11 @@ describe('your settings’ workspace (0205)', () => {
     const before = await secretOf(laptop);
     await phone.close();
 
-    // Removed on the laptop: the phone's key revoked by Ada's identity, the secret made anew.
+    // Removed on the laptop: the phone's key revoked by Ada's identity; the secret stays (1056).
     const node = laptop.host!.host.peers!.node;
     await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart());
     await node.membersChanged();
-    expect(await secretOf(laptop)).not.toBe(before);
+    expect(await secretOf(laptop)).toBe(before);
     await laptop.change({ color: '#0090ff' });
 
     // Signed in again, with a key of its own anew (computer(), each time it opens): its store here is the same one.
@@ -289,9 +289,7 @@ describe('your settings’ workspace (0205)', () => {
     expect(await secretOf(again)).toBe(before);
     await again.change({ editorsOff: ['text'] });
     await again.join(youOf(JSON.parse(JSON.stringify(await laptop.source())))!);
-    // The two meet as devices, whatever secret each looks by. (Here no identity names a device's X-Wing key, so once
-    // the phone is back the revocation carries no secret that counts, 1029, and each keeps its own: the hub's tests,
-    // yourWorkspaces.test.ts, show the secret coming where the keys are named.)
+    // The two meet as devices.
     await until(async () => (await again.read())?.color === '#0090ff', 30_000, 'the phone to take what the laptop changed meanwhile');
     await until(async () => (await laptop.read())?.editorsOff?.[0] === 'text', 30_000, 'the laptop to take what the phone changed');
   });

@@ -48,7 +48,7 @@ async function says(c: Copy, p: P, key: Key) {
   await c.id.vouch(p.person, key as never, { box: BOX });
 }
 const revokeBy = async (c: Copy, p: P, key: Key, o = {}) =>
-  c.id.revokeKey(p.person.id, hex(p.key), hex(key), sign(revokeKeyMessage(hex(key)), p.key as never, 'identity'), [], { secret: false, ...o });
+  c.id.revokeKey(p.person.id, hex(p.key), hex(key), sign(revokeKeyMessage(hex(key)), p.key as never, 'identity'), [], o);
 
 /** Ada's workspace on her laptop (the writer) and her phone, both settled. */
 async function adas() {

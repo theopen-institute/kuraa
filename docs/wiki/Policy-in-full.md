@@ -81,9 +81,9 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    leaving), or signed by a key a `drop` cuts, goes after that removal where its maker had not seen
    it. Two removals of each other's makers are a ring: the one that would be refused as the log stands there is not
    waited for; of two that would count, the lesser key's goes first
-   ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2). The workspace's secret rides in
-   the removal that counts last in this order ([0916](../decisions/0916-the-removal-carries-the-secret.md)); a
-   sign-out's stands where its key was noted, and after everything until it is.
+   ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2). A workspace's secret made anew by a
+   removal of before ([0916](../decisions/0916-the-removal-carries-the-secret.md); none is since [1056](../decisions/1056-a-workspaces-secret-that-stays.md)) rides in
+   the removal that counts last in this order; a sign-out's stands where its key was noted, and after everything until it is.
 3. **Each judged by all before it.** Going through that order, each operation is judged against the
    policy everything before it makes. It counts if its maker was allowed to make it there (the table
    above), and its key was not dropped before it. Nothing is "at the same time" in one order: two made
@@ -133,7 +133,7 @@ signer, so a claim's notice can name the genesis before it is made.
 A genesis may go on from another ([1020](../decisions/1020-the-log-begun-again-in-place.md): `state.after`), made by
 the chain's writer (`Identity.beginInPlace`): its state then carries all the policy is judged from (the removals and
 drops that applied, what was left open, the handovers counted, keys once a server's), the order the entries of who is
-who had been settled in (`who`), the end of the chain of before, where it stood so (`at`), and beside the state the workspace's secret sealed to every person in (to their own key, 1041). A device follows
+who had been settled in (`who`), the end of the chain of before, where it stood so (`at`), and, where a removal of before made the workspace's secret anew, beside the state that secret sealed to every person in (to their own key, 1041). A device follows
 one signed by the writer as it reads the chain, or by a key that is the owner's now (`goOnIfBegun`, tried after every
 batch of records and as the device starts; of several, the least ID, and of two that go on from the same genesis, the one
 by a key that is the owner's now, then the lesser, even where the other is pinned already), and where it holds what

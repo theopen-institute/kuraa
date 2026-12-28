@@ -613,9 +613,9 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const { home } = phone;
     await phone.close();
 
-    // Removed on the laptop, not as lost, while it is off: the settings' secret made anew all the same.
+    // Removed on the laptop, not as lost, while it is off: the settings' secret stays (1056).
     expect((await laptop.call('/api/person/revoke', { key: first })).status).toBe(200);
-    await until(async () => (await secretOf(laptop)) !== before, 20_000, 'the secret to be made anew');
+    expect(await secretOf(laptop)).toBe(before);
     // Signed in again, taking nothing of the settings it is handed, nor keeping where they are: as the Kuraa of then.
     phone = await own('iPhone', home);
     await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings');
@@ -656,9 +656,9 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(phone.you()?.host?.host).toBe(settings);
   });
 
-  // Removed on the laptop, its other workspaces get a new secret (0916): signed in again, the phone looked for them by the
-  // one of before, and each was joined again by a link.
-  it.each([['off', false], ['on', false], ['off', true]] as const)('goes on syncing a workspace whose secret was made anew by a device’s removal, once that device (%s meanwhile; another removed before it: %s) signs in again: the new one sealed to it (1029, 1041)', async (meanwhile, earlier) => {
+  // Removed on the laptop, its other workspaces got a new secret (0916) until 1056: signed in again, the phone looked for
+  // them by the one of before, and each was joined again by a link. The secret stays now.
+  it.each([['off', false], ['on', false], ['off', true]] as const)('goes on syncing a workspace after a device’s removal, its secret as it was (1056), once that device (%s meanwhile; another removed before it: %s) signs in again: none sealed to it (1029, 1041)', async (meanwhile, earlier) => {
     const laptop = await own('Laptop');
     expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
     await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
@@ -682,7 +682,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
       const first = await secret(laptop);
       await tablet.close();
       expect((await laptop.call('/api/person/revoke', { key: its })).status).toBe(200);
-      await until(async () => (await secret(laptop)) !== first, 20_000, 'the first new secret');
+      expect(await secret(laptop)).toBe(first);
     }
     await until(async () => !!(await secret(phone)) && (await secret(phone)) === (await secret(laptop)), 20_000, 'both to hold it');
     writeFileSync(join(grant(laptop)!.dir, 'before.md'), '# Before\n');
@@ -692,8 +692,8 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     if (meanwhile === 'off') await phone.close();
 
     expect((await laptop.call('/api/person/revoke', { key })).status).toBe(200);
-    await until(async () => (await secret(laptop)) !== before, 20_000, 'the workspace’s secret to be made anew');
     const anew = await secret(laptop);
+    expect(anew).toBe(before);
     if (meanwhile === 'off') {
       phone = await own('iPhone', home);
       await until(() => !!phone.you()?.host && !!grant(phone)?.peers, 20_000, 'the phone to open what it has');
@@ -706,7 +706,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     writeFileSync(join(grant(phone)!.dir, 'from-phone.md'), '# From the phone\n');
     await until(() => existsSync(join(grant(phone)!.dir, 'from-laptop.md')), 40_000, 'the laptop’s document on the phone');
     await until(() => existsSync(join(grant(laptop)!.dir, 'from-phone.md')), 40_000, 'the phone’s document on the laptop');
-    // Both by the new one, and your list left alone: not written by the two by turns.
+    // Both by the one there was, and your list left alone: not written by the two by turns.
     expect([await secret(laptop), await secret(phone)]).toEqual([anew, anew]);
     const listed = async () => JSON.stringify([await laptop.you()!.workspaces(), await phone.you()!.workspaces()].map((w) => w?.[id]?.sealed));
     let last = '';

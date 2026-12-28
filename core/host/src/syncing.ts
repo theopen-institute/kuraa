@@ -7,7 +7,7 @@ import { inState, stateDirIn } from './base/stateFolder.js';
 import type { Carried } from './carries/index.js';
 import { DeviceData, type DeviceShelves } from './deviceData.js';
 import type { HostPorts } from './host-ports.js';
-import { deviceFor, loadGoingOn, loadInvite, loadJoin, loadPeers, loadRooms, type ForkKnown, type Founding, type GoingOnAt, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
+import { deviceFor, loadGoingOn, loadInvite, loadJoin, loadPeers, loadRooms, madeWhole, type ForkKnown, type Founding, type GoingOnAt, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
 
 /** How long a copy leaving for a claim waits for the devices of the workspace it leaves, connected until then, to be found again. */
 const FOUND_AGAIN_MS = 15_000;
@@ -116,6 +116,10 @@ export class Syncing {
     const leaves = !!me && !!policy.role(me) && !(await peers.status()).removed;
     const why = leaves ? await peers.whyNotLeave() : null;
     if (why) throw new HttpError(409, why);
+    // What this device let go of brought back while the workspace's whole copies are still linked (1071). As many as can
+    // be: a claim is often made because no one there answers, so it is not refused for want of them.
+    const { lacking } = await madeWhole(this.host.git, this.host.dir, (said) => this.host.log(said));
+    if (lacking) this.host.log(`past versions: ${lacking} let go of on this device could not be fetched before the claim`);
     const f = await peers.founding(o);
     const { beginForkAside } = await loadGoingOn();
     await beginForkAside(await this.goingOnAt(), f, await peers.forking());

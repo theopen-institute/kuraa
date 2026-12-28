@@ -17,11 +17,11 @@ import { dropPointer, followMove, moveRepositoryOut, pointBack, pointerFromElsew
 import { notWhole } from './history-check.js';
 import { repositoryAt } from './repositoryAt.js';
 import { cloudService } from './cloud.js';
-import { Identity, loadGoingOn, type PeerOptions, type PersonKeys } from './peers/index.js';
+import { Identity, letGoListFor, loadGoingOn, madeWhole, type PeerOptions, type PersonKeys } from './peers/index.js';
 import { takeDeviceKey } from './storedKeys.js';
 import { stateDirOf } from './stateDir.js';
 import type { KeptHost } from './host-start.js';
-import type { SerialQueue } from './base/serial.js';
+import type { SerialQueue, Turn } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
 import { DUPLICATE, NOWHERE, TakenElsewhere, type WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
@@ -417,14 +417,44 @@ export class HubFolders {
     return { e, host };
   }
 
+  /**
+   * `copy` run once the history of the folder at `dir` is whole (1071), in the turn of the `host` that has it open, if one
+   * does. A device that lets past versions of large files go (0756) fetches them when they are read, from the workspace's
+   * other devices; a copy that is a workspace of its own has no such devices, and would lack them for good. So they are
+   * fetched back first, and the copy refused (409), with nothing copied, where they can't be. Asked
+   * again where the device let some go before the copy's turn came.
+   */
+  private async copiedWhole(name: string, dir: string, host: KeptHost['host'] | undefined, copy: (turn?: Turn) => Promise<void>): Promise<void> {
+    const repo = host?.git ?? repositoryAt(dir);
+    const list = letGoListFor(await repo.gitDir());
+    const changing = new HttpError(409, `The past versions of large files in ${name} are changing on this device. Try again in a moment.`);
+    for (let tries = 0; tries < 3; tries++) {
+      const { lacking, noRoom } = await madeWhole(repo, dir, (said) => this.p.log(`${dir}: ${said}`));
+      if (lacking) {
+        const what = `This device doesn’t keep ${lacking === 1 ? 'one past version' : `${lacking} past versions`} of large files in ${name}, and a copy would lack ${lacking === 1 ? 'it' : 'them'}.`;
+        if (noRoom) throw new HttpError(409, `${what} There isn’t enough room on the disk to fetch ${lacking === 1 ? 'it' : 'them'}. Free some, then try again.`);
+        throw new HttpError(409, `${what} ${host ? 'Try' : `Open ${name}, and try`} again while a device that keeps the full history is online.`);
+      }
+      const copied = async (turn?: Turn) => {
+        if (await list.size()) return false;
+        await copy(turn);
+        // Some let go of all the same, as it was copied: not a whole copy, which its caller takes away.
+        if (await list.size()) throw changing;
+        return true;
+      };
+      if (await (host ? host.serial(copied) : copied())) return;
+    }
+    throw changing;
+  }
+
   /** A workspace's folder copied beside it, its open edits written and committed first, and the copy made a workspace by `make`, called `<name> copy`. */
   private async copiedBeside(e: Entry, host: KeptHost['host'], make: (to: string) => Promise<HubWorkspace>): Promise<HubWorkspace> {
     const to = freeFolder(dirname(e.dir), `${basename(e.dir)} copy`);
     let made: HubWorkspace;
     try {
       // In the host's turn: nothing of its files moves while it is copied; its syncing may (copyInUse).
-      await host.serial(async (turn) => {
-        await host.commitAll(turn);
+      await this.copiedWhole(e.name, e.dir, host, async (turn) => {
+        await host.commitAll(turn!);
         await copyInUse(e.dir, to, join(e.dir, '.git'));
       });
       made = await make(to);
@@ -488,7 +518,7 @@ export class HubFolders {
     // Copied in the turn of the host that has the original open, if one does (0832): nothing of it moved meanwhile.
     const original = this.p.table.entries().find((e) => sameFolder(e.dir, state.of));
     const host = original ? this.p.table.hostOf(original.id)?.host : undefined;
-    const to = await separateRepository(dir, this.p.repositories, host ? (copy) => host.serial(() => copy()) : undefined);
+    const to = await separateRepository(dir, this.p.repositories, (copy) => this.copiedWhole(original?.name ?? name, original?.dir ?? state.of, host, () => copy()));
     await makeCopyOurs(dir, 'own');
     this.p.log(`${dir}: a duplicate of ${state.of}, given a history of its own (${to}) and opened as a workspace of your own`);
     return null;

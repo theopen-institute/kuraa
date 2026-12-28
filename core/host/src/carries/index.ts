@@ -4,6 +4,7 @@
 // `node dev/scripts/transitions.mjs --check` (pnpm lint) holds this list to the folder.
 import type { AnyCarry } from './carry.js';
 import backupXwingNamed from './backup-xwing-named.js';
+import copiesUnsealedData from './copies-unsealed-data.js';
 import deletionsApart from './deletions-apart.js';
 import deviceOneKey from './device-one-key.js';
 import formatBarTheEditors from './format-bar-the-editors.js';
@@ -43,6 +44,7 @@ export const CARRIES: readonly AnyCarry[] = [
   rImagesAnOption,
   podmanBuildMinutes,
   deviceOneKey,
+  copiesUnsealedData,
 ];
 
 export type { AnyCarry, Carry, Contexts, Scope } from './carry.js';

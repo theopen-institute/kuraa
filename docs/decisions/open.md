@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 360 not decided and 581 left for later, in 429 records.
+360 not decided and 581 left for later, in 430 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 137
 - [Identity, keys and permissions](#identity-keys-and-permissions): 198
+- [Sync, history and backups](#sync-history-and-backups): 136
+- [Identity, keys and permissions](#identity-keys-and-permissions): 199
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2565,6 +2568,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1071-a-copy-made-with-its-whole-history.md#not-decided)):
 
 - Copying all the same, where the versions are nowhere any more: a device that kept them gone for good.
+
+### [1072](1072-one-place-for-each-answer.md) One place for each answer in the policy and identity code
+
+*Not decided* ([Not decided](1072-one-place-for-each-answer.md#not-decided)):
+
+- Whether the recovery key's old form ever goes, and how anyone holding one would be told to save a new one first.
 
 ## Hosts, hubs and servers
 

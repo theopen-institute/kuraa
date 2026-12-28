@@ -133,7 +133,7 @@ export interface Chain {
   open: boolean;
   /** It ended by the writer's own word (a checkpoint of its that places nothing): that device takes no term again unless asked (checkpointing.ts). */
   ended: boolean;
-  /** Another branch held has as many writers appointed and ends with another owner: read the same by every device, the people's to settle. */
+  /** Another branch held has as many writers appointed and ends with another owner: read the same by every device, the people's to settle. Only in a log of before 1052 (below). */
   dispute: boolean;
   /** What it places, by key (log.ts, logKey), in its order: the settled part of the log. */
   keys: string[];
@@ -323,6 +323,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   const last = best.step.c;
   return {
     chain: stepsOf(best.step).map((st) => st.c!), owner: last ? judged(best.step).owner : null, writer: best.step.writer, appointed: best.step.n, open: best.step.open, ended: best.step.ended,
+    // TRANSITION(1052, until 0.41): two owners in one log come only of a handover made as an operation, in a log of before: since, an owner is one log's.
     dispute: !!last && left.some((e) => (e.step.open || !best.step.open) && e.step.n === best.step.n && e.step.writer !== best.step.writer && !!e.step.c && judged(e.step).owner !== judged(best.step).owner),
     keys, final: finalOf(best.step), waitingFor: best.waitingFor,
     disagrees: last && judge.agrees && !judge.agrees(last, keys) ? [last.id] : [],

@@ -11,7 +11,7 @@
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
-import { label, managesServers, NO_CONTACT_MS } from './peopleView.js';
+import { label, managesServers, NO_CONTACT_MS, unsettledOf } from './peopleView.js';
 import { listOf, S } from './strings.js';
 import { syncStateOf, troubleLinesOf } from './syncTrouble.js';
 
@@ -43,8 +43,6 @@ export interface HealthLine {
   dismiss?: string;
 }
 
-/** How long changes to who is in it may go unsettled before it is said (0504), as People says it: an hour. */
-export const UNSETTLED_MS = 60 * 60_000;
 /**
  * Records in a day weighed against the week before: more than that week's, and at least this many (people joining a
  * new workspace make a few dozen in a day, with none the week before).
@@ -52,6 +50,15 @@ export const UNSETTLED_MS = 60 * 60_000;
 export const FAST_FLOOR = 50;
 
 const at = (ms: number) => time(new Date(ms).toISOString());
+/** Why changes are not settled (unsettledOf), in Health's words. */
+const unsettledWords: Record<NonNullable<ReturnType<typeof unsettledOf>>['why'], (since: string) => string> = {
+  awaiting: (since) => S.health.unsettledAwaiting(since),
+  choose: () => S.health.unsettledChoose,
+  gone: () => S.health.unsettledGone,
+  yours: (since) => S.health.unsettled(since),
+  notBegun: () => S.health.unsettledNotBegun,
+  waiting: (since) => S.health.unsettled(since),
+};
 
 /** Whether this person sees a workspace's health (0744): its owner and admins; anyone where there is no policy yet. */
 export function seesHealth(peers: PeersInfo | null): boolean {
@@ -69,8 +76,8 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   if (p && !p.removed) {
     // Not settled for long (0903): the owner's devices have not seen the changes, or one of them placed a change not here yet.
     const s = p.settling;
-    // At once where it waits for this person alone: to choose a primary device, or to sign out the one no device is (1044).
-    if (s && s.unmovedSince !== null && (s.writerGone || now - s.unmovedSince >= UNSETTLED_MS)) out.push({ level: 'delayed', text: s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : s.canTake ? S.health.unsettledChoose : s.writerGone ? S.health.unsettledGone : s.notBegun ? S.health.unsettledNotBegun : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
+    const u = unsettledOf(s, now);
+    if (u) out.push({ level: 'delayed', text: unsettledWords[u.why](at(u.since)), where: 'people' });
     // The owner's device says another state than this one works out from the same records (1013): said at once, as waiting mends nothing.
     // Two branches of checkpoints with as many writers that end with two owners (1013): the people's to settle.
     if (s?.dispute) out.push({ level: 'failing', text: S.health.dispute, where: 'people' });

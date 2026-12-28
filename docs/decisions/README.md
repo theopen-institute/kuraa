@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 158 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 208 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 209 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 72 records
@@ -185,7 +185,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done |
 | [0766](0766-fields-and-settings-for-every-file.md) | Fields and settings for every file | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md) |
 | [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) | A notes workspace's .txt notes read as Markdown | done |
-| [0946](0946-file-names-in-the-titles-own-script.md) | File names in the title's own script | done |
+| [0946](0946-file-names-in-the-titles-own-script.md) | File names in the title's own script | done; changed by [1072](1072-one-place-for-each-answer.md) |
 | [0957](0957-notion-dates-day-or-month-first.md) | Notion's dates, day or month first | done |
 
 ## Reading and research
@@ -260,7 +260,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0843](0843-codes-arranged-safely-merges-asked-and-undone.md) | A Khaani project's codes arranged safely, a merge asked first and undone | done |
 | [0873](0873-a-site-linked-whole.md) | A site linked whole: Sites, and Ghost | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) |
 | [0881](0881-kokoros-model-a-choice-for-the-device.md) | Kokoro's model, a choice for the device | done |
-| [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) | A link to the outside kept in step only by the computer it was made on | done |
+| [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) | A link to the outside kept in step only by the computer it was made on | done; changed by [1072](1072-one-place-for-each-answer.md) |
 | [0991](0991-what-each-commit-changed-kept-between-starts.md) | What each commit changed kept between starts, by Khaani | done |
 | [0999](0999-a-books-comments-in-word.md) | A book's comments in Word | done |
 
@@ -928,6 +928,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1069](1069-a-fork-is-a-workspace-of-its-own.md) | A fork is a workspace of its own, which says where it came from | done; changed by [1070](1070-forks-made-beside-and-known-of.md) |
 | [1070](1070-forks-made-beside-and-known-of.md) | A fork made beside the workspace, and forks known of each other | done; changed by [1071](1071-a-copy-made-with-its-whole-history.md) |
 | [1071](1071-a-copy-made-with-its-whole-history.md) | A copy made with its whole history | done |
+| [1072](1072-one-place-for-each-answer.md) | One place for each answer in the policy and identity code | done |
 
 ## Hosts, hubs and servers
 
@@ -1001,9 +1002,9 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | done; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md), [0981](0981-a-start-timed-and-the-iphones-host-started-first.md), [0985](0985-a-lost-device-looked-for-in-a-moment.md) |
 | [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md) | A server taken out joins again as a new device | done; changed by [1065](1065-let-in-before-leaving.md) |
 | [0947](0947-a-servers-settings-saved-as-changed.md) | A server's settings saved as they are changed | done; changed by [0950](0950-who-uses-a-server-from-a-browser.md), [0951](0951-a-newer-server-said-and-taken-from-the-app.md) |
-| [0950](0950-who-uses-a-server-from-a-browser.md) | Who uses a server from a browser, and its components set for them all | done; changed by [0952](0952-accounts-by-who-and-new-accounts.md) |
+| [0950](0950-who-uses-a-server-from-a-browser.md) | Who uses a server from a browser, and its components set for them all | done; changed by [0952](0952-accounts-by-who-and-new-accounts.md), [1072](1072-one-place-for-each-answer.md) |
 | [0951](0951-a-newer-server-said-and-taken-from-the-app.md) | A newer server said, and taken, from the app | done |
-| [0952](0952-accounts-by-who-and-new-accounts.md) | Accounts said by who can make one, what each starts with apart, and a new computer always by email | done |
+| [0952](0952-accounts-by-who-and-new-accounts.md) | Accounts said by who can make one, what each starts with apart, and a new computer always by email | done; changed by [1072](1072-one-place-for-each-answer.md) |
 | [0973](0973-the-rest-of-the-audit-closed.md) | The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps | done; changed by [0978](0978-whose-device-on-a-shelf.md) |
 
 ## Components and the core
@@ -1247,7 +1248,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress; changed by [0996](0996-a-joins-wait-and-its-report.md) |
 | [0965](0965-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done |
 | [0980](0980-transitions-due-at-0-36-dropped.md) | The transitions due at 0.36, dropped | done |
-| [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md) |
+| [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md) |
 | [1031](1031-a-release-sooner.md) | A release sooner: the Intel app on Apple silicon, the host's tests in four, main left to its candidate | done |
 | [1038](1038-kuraa-notes-released-for-its-own-changes.md) | Kuraa Notes released for its own changes, not for each of the host's | done |
 
@@ -1302,7 +1303,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) |
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress; changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) |
-| [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md) |
+| [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md) |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) |
 | [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress |

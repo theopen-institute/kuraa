@@ -573,30 +573,7 @@ export async function createPersonFor(name: string, recoveryPublic: string, file
   return p;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 512;
-
-/** Your settings' workspace as one of your computers hands it to another (with its vouch for a device: 0454). */
-export interface YouGiven {
-  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
-  from: { key: string; name: string; tcp?: string };
-  seal?: string;
-}
-
-/** Your settings' workspace as given (YouGiven), checked to be of its shape; null where it is not. */
-export function youOf(v: unknown): YouGiven | null {
-  if (!isObject(v) || !isObject(v.workspace) || !isObject(v.from)) return null;
-  const w = v.workspace;
-  const f = v.from;
-  if (!isText(w.id) || !isText(w.secret) || !isText(w.branch) || !Array.isArray(w.records) || !isText(f.key) || typeof f.name !== 'string') return null;
-  const orNull = (x: unknown) => (isText(x) ? x : null);
-  return {
-    workspace: { id: w.id, secret: w.secret, forkedFrom: orNull(w.forkedFrom), genesis: orNull(w.genesis), branch: w.branch, records: w.records },
-    from: { key: f.key, name: f.name, ...(isText(f.tcp) ? { tcp: f.tcp } : {}) },
-    // The key what you share among your computers is sealed with (0206), where one is given.
-    ...(isHexKey(v.seal) ? { seal: v.seal } : {}),
-  };
-}
+export { youOf } from './portable.js';
 
 /**
  * A recovery key's line, read (0761): whose identity, its name, the key, and, in a line of the form before, the log it

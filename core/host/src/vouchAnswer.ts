@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { readIfThere } from './base/files.js';
 import { keyFromSecret, writePrivate } from './base/keys.js';
 import { keepSealKey } from './sealing.js';
-import { loadHolder, loadPerson, loadPersonKey, type AskedKey, type YouGiven } from './peers/index.js';
+import { loadHolder, loadPerson, loadPersonKey, type AskedKey, type YouSource } from './peers/index.js';
 
 /** What the one keeping your identity answers a device's request with. */
 export interface VouchAnswer {
@@ -25,7 +25,7 @@ const answerFile = (person: string): string => join(dirname(person), 'vouch-answ
 
 /** What keeping an answer is given: where the note of your settings' place is written, and the log. */
 export interface AnswerKept {
-  handed(you: YouGiven, person: string): Promise<void>;
+  handed(you: YouSource, person: string): Promise<void>;
   /** That note taken back: the answer was not kept. */
   unhanded(): Promise<void>;
   log(message: string): void;
@@ -36,7 +36,7 @@ export interface AnswerKept {
  * until the vouch is kept), then kept (keepAnswer), then let go of. What it came to: the key it is for, and your
  * settings' place where it gave one.
  */
-export async function takeAnswer(r: VouchAnswer, offered: AskedKey, here: string, o: AnswerKept): Promise<{ asked: AskedKey; you: YouGiven | null }> {
+export async function takeAnswer(r: VouchAnswer, offered: AskedKey, here: string, o: AnswerKept): Promise<{ asked: AskedKey; you: YouSource | null }> {
   // The file the request was made for, pinned then (0479): the answer comes later, to that person's keys.
   const person = offered.file ?? here;
   const { readPerson } = await loadPerson();
@@ -59,7 +59,7 @@ async function notToKeep(e: unknown): Promise<boolean> {
 }
 
 /** All an answer brings, kept: the same done twice. */
-async function keepAnswer(r: VouchAnswer, offered: AskedKey, person: string, o: AnswerKept): Promise<{ asked: AskedKey; you: YouGiven | null }> {
+async function keepAnswer(r: VouchAnswer, offered: AskedKey, person: string, o: AnswerKept): Promise<{ asked: AskedKey; you: YouSource | null }> {
   const { keepVouched, keepXwingAnswered, keyAnswered } = await loadHolder();
   const { youOf } = await loadPerson();
   const asked = keyAnswered(r.vouched, offered);

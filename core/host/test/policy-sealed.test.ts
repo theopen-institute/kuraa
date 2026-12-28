@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { firstState, makeOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { foundedState, genesisStateOf } from '../src/peers/founding.js';
+import { foundedState } from '../src/peers/founding.js';
+import { genesisStateOf } from './genesisStateOf.js';
 import { minProtocolFor, PROTOCOL, protocolsMeet, SEALED_PROTOCOL } from '../src/peers/link.js';
 import { evaluate, handoverOp } from './policyOf.js';
 

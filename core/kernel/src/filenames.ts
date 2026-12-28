@@ -20,7 +20,6 @@
 // - A title with no letters or digits at all (or only emoji) gets "untitled".
 import { formatRelative, type Locale } from 'date-fns';
 import { enUS } from 'date-fns/locale/en-US';
-import { LATIN_ASCII } from './latin-ascii.js';
 
 const MAX = 60;
 const MAX_BYTES = 120;
@@ -60,26 +59,6 @@ export function slugify(title: string): string {
   return s;
 }
 
-// TRANSITION(0946, until 0.38): the name a Latin title made before 0946, so that a file named then still follows its
-// title (`pathForTitle` given the file's own path). Accents off Latin letters, ß, æ, ł… and ə, ħ… in ASCII (0022,
-// 0158); null for a title of another script too, whose old name only any-ascii could say.
-const SPECIAL: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ð: 'd', þ: 'th', ł: 'l', ı: 'i', ŋ: 'n', '&': ' and ' };
-function formerSlug(title: string): string | null {
-  let s = title.toLowerCase().replace(/[ßæœøđðþłıŋ&]/g, (c) => SPECIAL[c] ?? c);
-  s = s.normalize('NFKD').replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1');
-  s = s.replace(/[^\x00-\x7f]/gu, (c) => LATIN_ASCII.get(c) ?? c).normalize('NFC').toLowerCase();
-  s = s.replace(/\p{Extended_Pictographic}/gu, ' ');
-  if (/[^\x00-\x7f]/.test(s)) return null;
-  s = s.replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  if (s.length > MAX) {
-    const cut = s.slice(0, MAX + 1);
-    s = cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : s.slice(0, MAX);
-  }
-  if (!s) s = 'untitled';
-  if (RESERVED.test(s)) s += '-doc';
-  return s;
-}
-
 const stemOf = (path: string) => {
   const name = path.slice(path.lastIndexOf('/') + 1);
   const dot = name.lastIndexOf('.');
@@ -95,13 +74,6 @@ const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
  */
 export function pathForTitle(title: string, extension: string, folder: string, taken: string[], except?: string): string {
   const base = slugify(title);
-  // TRANSITION(0946, until 0.38): a file named for its title before 0946 (`ete.md`, `ete-2.md` for Été) is named for it
-  // still.
-  if (except && folderOf(except).toLowerCase() === folder.toLowerCase() && except.endsWith(extension)) {
-    const former = formerSlug(title);
-    const stem = except.slice(folder.length, except.length - extension.length);
-    if (former && former !== base && (stem === former || (stem.startsWith(`${former}-`) && /^\d+$/.test(stem.slice(former.length + 1))))) return except;
-  }
   const used = new Set(taken.filter((p) => p !== except && folderOf(p).toLowerCase() === folder.toLowerCase()).map(stemOf));
   let stem = base;
   for (let n = 2; used.has(stem); n++) stem = `${base}-${n}`;

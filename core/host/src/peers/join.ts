@@ -33,6 +33,7 @@ import { syncGitOf, type TokensAt } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
 import { parseAddress } from './tcp.js';
+import type { PortableWorkspace } from './portable.js';
 import { unreached } from './pair-diagnosis.js';
 import { JoinReport, keepFailedJoin } from './joinReport.js';
 import { inState, makeStateFolders, stateDirIn } from '../base/stateFolder.js';
@@ -153,6 +154,65 @@ export interface Joined {
   sealedWait?: boolean;
 }
 
+/** A copy that is there already: its repository, and Kuraa's folder in it. */
+async function copyThere(dir: string): Promise<{ git: Repository; stateDir: string }> {
+  const git = repositoryAt(dir);
+  const stateDir = stateDirIn(await git.gitDir());
+  await makeStateFolders(stateDir);
+  return { git, stateDir };
+}
+
+/**
+ * What every new copy of a workspace begins as, joined by a link, copied from a device or from a backup: an empty
+ * repository in `dir`, a folder that is empty or not there, on `branch`; its git folder kept beside it where asked
+ * (`apart`, 0700); and the key it is a device by, given, or this device's one key (1040).
+ */
+async function newCopyAt(dir: string, o: Pick<CopyOptions, 'apart' | 'deviceKey' | 'deviceKeyFrom'> & { keys?: { file: string | null }; doing: 'join' | 'copy'; branch?: string }): Promise<{ git: Repository; stateDir: string }> {
+  await mkdir(dir, { recursive: true });
+  if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: ${o.doing} into a new folder`);
+  const empty = repositoryAt(dir);
+  await empty.init(o.branch);
+  // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
+  await empty.setSetting('core.symlinks', 'false');
+  await o.apart?.(dir);
+  // Had again from where its git folder is now.
+  const { git, stateDir } = await copyThere(dir);
+  if (o.deviceKey) await createOnly(deviceKeyFile(stateDir), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom) await takeDeviceKey(stateDir, o.deviceKeyFrom, o.keys?.file ?? null);
+  return { git, stateDir };
+}
+
+/** A new copy made one of the workspace `w`, as handed on (portable.ts), this device called `name`; its records are its caller's to take. */
+async function isCopyOf(identity: Identity, w: PortableWorkspace, name?: string): Promise<void> {
+  await identity.adopt({ id: w.id, secret: w.secret, forkedFrom: w.forkedFrom });
+  if (w.genesis) await identity.setPin(w.genesis);
+  if (name) await identity.setDeviceName(name);
+}
+
+/** `tell`, told each step once, however often it is said. */
+function eachOnce(tell: (p: JoinProgress) => void): (p: JoinProgress) => void {
+  let said = '';
+  return (p) => {
+    const now = JSON.stringify(p);
+    if (now === said) return;
+    said = now;
+    tell(p);
+  };
+}
+
+/** How far a copy from `from` is, as git says it: told to `tell`, and in the log at each tenth of each of its stages, so a long copy is not silent. */
+function howFar(from: string, log: (m: string) => void, tell: (said: string) => void): (said: string) => void {
+  let logged = '';
+  return (said) => {
+    tell(said);
+    const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said);
+    const mark = m ? `${m[1]} ${Math.floor(Number(m[2]) / 10) * 10}` : '';
+    if (!mark || mark === logged) return;
+    logged = mark;
+    log(`copying from ${from}: ${said}`);
+  };
+}
+
 export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const link = o.invitation.trim();
   const l = decodeLink(link);
@@ -161,23 +221,8 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   if (l.grant?.role === 'server' && (o.person !== null || o.vouched)) throw new Error('This invite link is for a server. Use it with kuraa-server join, on the server.');
   const dir = resolve(o.dir);
   const log = o.log ?? (() => undefined);
-  let git = repositoryAt(dir);
-  if (!o.inPlace) {
-    await mkdir(dir, { recursive: true });
-    if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: join into a new folder`);
-    await git.init();
-    // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
-    await git.setSetting('core.symlinks', 'false');
-    // Its git folder beside the folder (0700), had again from where it is now.
-    if (o.apart) {
-      await o.apart(dir);
-      git = repositoryAt(dir);
-    }
-  }
-  const stateDir = stateDirIn(await git.gitDir());
-  await makeStateFolders(stateDir);
-  if (o.deviceKey && !o.inPlace) await createOnly(deviceKeyFile(stateDir), keyJson(o.deviceKey));
-  else if (o.deviceKeyFrom && !o.inPlace) await takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null);
+  // Of a copy let in where it is, what is there already.
+  const { git, stateDir } = o.inPlace ? await copyThere(dir) : await newCopyAt(dir, { ...o, doing: 'join' });
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
   // devices it names; the secret comes with the welcome.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
@@ -190,15 +235,11 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const reportFellBack = () => {
     if (report.fellBack()) log(report.lines(`joined, let in by ${welcomes.first?.from ?? 'a device'}`, node.joinSeen().here).join('\n'));
   };
-  let said = '';
-  const tell = (p: JoinProgress) => {
-    const now = JSON.stringify(p);
-    if (now === said) return;
-    said = now;
+  const tell = eachOnce((p) => {
     o.progress?.(p);
     if (p.step === 'letting-in') log('found a device of the workspace; being let in…');
     if (p.step === 'looking' && p.slowNetwork) log('this network makes direct connections take a few tries: this may take a minute or two');
-  };
+  });
   // The workspace's genesis, as the link's grant names it: no other policy counts here (0066).
   // A copy let in where it is (0883) keeps the one it has.
   if (l.grant?.genesis && !(await node.identity.pin())) await node.identity.setPin(l.grant.genesis);
@@ -339,17 +380,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         const { branch, remote, from, fromServer, device } = source;
         stopIf(o.signal);
         tell({ step: 'copying', slowNetwork: node.slowNetwork, from });
-        // How far, as git says it; in the log at each tenth of each of its stages, so a long copy is not silent.
-        let logged = '';
-        const copying = (said: string) => {
-          tell({ step: 'copying', slowNetwork: node.slowNetwork, from, copied: said });
-          const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said);
-          const mark = m ? `${m[1]} ${Math.floor(Number(m[2]) / 10) * 10}` : '';
-          if (mark && mark !== logged) {
-            logged = mark;
-            log(`copying from ${from}: ${said}`);
-          }
-        };
+        const copying = howFar(from, log, (copied) => tell({ step: 'copying', slowNetwork: node.slowNetwork, from, copied }));
         if (!(await node.fetch(remote, { progress: copying }))) {
           stopIf(o.signal);
           return `Could not copy the workspace from ${from}. See the log for why.`;
@@ -574,7 +605,7 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
    * secret, what it was forked from, its genesis, the branch it is on, and its
    * records (each signed in itself, every member's to hold).
    */
-  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  workspace: PortableWorkspace;
   /** The device to copy from: its key, its name, and where it takes TCP connections (`host:port`), if it does. */
   from: { key: string; name: string; tcp?: string };
   /**
@@ -637,21 +668,8 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
 export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   const dir = resolve(o.dir);
   const log = o.log ?? (() => undefined);
-  await mkdir(dir, { recursive: true });
-  if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: copy into a new folder`);
-  let git = repositoryAt(dir);
   // On the workspace's branch from the first: a sealed workspace's copy from a server may have none yet (below).
-  await git.init(o.workspace.branch);
-  await git.setSetting('core.symlinks', 'false');
-  // Its git folder beside the folder (0700), had again from where it is now.
-  if (o.apart) {
-    await o.apart(dir);
-    git = repositoryAt(dir);
-  }
-  const stateDir = stateDirIn(await git.gitDir());
-  await makeStateFolders(stateDir);
-  if (o.deviceKey) await createOnly(deviceKeyFile(stateDir), keyJson(o.deviceKey));
-  else if (o.deviceKeyFrom) await takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null);
+  const { git, stateDir } = await newCopyAt(dir, { ...o, doing: 'copy', branch: o.workspace.branch });
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
     ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
@@ -662,10 +680,8 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
     ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}),
   });
-  const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;
-  await node.identity.adopt({ id, secret, forkedFrom });
-  if (genesis) await node.identity.setPin(genesis);
-  if (o.name) await node.identity.setDeviceName(o.name);
+  const { branch, records } = o.workspace;
+  await isCopyOf(node.identity, o.workspace, o.name);
   // The devices it may be copied from: `from`, then the others (0376), each a remote of its own; or its servers, as its
   // records name them (0789).
   let candidates: { key: string; name: string; tcp?: string | string[] }[] = [o.from, ...(o.also ?? []).filter((d) => d.key !== o.from.key)];
@@ -692,13 +708,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (Object.keys(tcp).length) await writeAtomic(inState(stateDir, 'hints.json'), JSON.stringify({ tcp, relays: [], seen: {} }), { mode: 0o600 });
   const names = candidates.map((d) => d.name).join(' or ');
   const asking = o.servers ? { servers: names } : {};
-  let said = '';
-  const tell = (p: JoinProgress) => {
-    const now = JSON.stringify(p);
-    if (now === said) return;
-    said = now;
-    o.progress?.(p);
-  };
+  const tell = eachOnce((p) => o.progress?.(p));
   // While waiting to be let in: whether one of them has connected yet (one of them, not another of the workspace's
   // devices, a server say, which it is not copied from: 0782), and what is known of the network.
   const wanted = new Set(candidates.map((d) => d.key));
@@ -737,19 +747,9 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     clearInterval(watch);
     node.events = {};
     tell({ step: 'copying', slowNetwork: node.slowNetwork, from: fromName });
-    // How far, as git says it; in the log at each tenth of each of its stages, so a long copy is not silent. Given a
-    // progress to say, a fetch is stopped only once it has said nothing for a while, not after a set time: a large
+    // Given a progress to say, a fetch is stopped only once it has said nothing for a while, not after a set time: a large
     // workspace over a slow connection takes as long as it takes.
-    let logged = '';
-    const copying = (line: string) => {
-      tell({ step: 'copying', slowNetwork: node.slowNetwork, from: fromName, copied: line });
-      const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(line);
-      const mark = m ? `${m[1]} ${Math.floor(Number(m[2]) / 10) * 10}` : '';
-      if (mark && mark !== logged) {
-        logged = mark;
-        log(`copying from ${fromName}: ${line}`);
-      }
-    };
+    const copying = howFar(fromName, log, (copied) => tell({ step: 'copying', slowNetwork: node.slowNetwork, from: fromName, copied }));
     // Its hello taken here is not this one's taken there: the other may still be weighing what shows this device is
     // its person's (its key, their vouch), and serves no git until then. Asked again, a while.
     for (let tries = 1; !(await node.fetch(remote, { progress: copying })); tries++) {
@@ -842,25 +842,10 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   const dir = resolve(o.dir);
   const log = o.log ?? (() => undefined);
   if (!o.backups.length) throw new Error('This workspace has no backup to copy it from');
-  await mkdir(dir, { recursive: true });
-  if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: copy into a new folder`);
-  let git = repositoryAt(dir);
-  await git.init();
-  await git.setSetting('core.symlinks', 'false');
-  // Its git folder beside the folder (0700), had again from where it is now.
-  if (o.apart) {
-    await o.apart(dir);
-    git = repositoryAt(dir);
-  }
-  const stateDir = stateDirIn(await git.gitDir());
-  await makeStateFolders(stateDir);
-  if (o.deviceKey) await createOnly(deviceKeyFile(stateDir), keyJson(o.deviceKey));
-  else if (o.deviceKeyFrom) await takeDeviceKey(stateDir, o.deviceKeyFrom!, o.personFile ?? null);
+  const { git, stateDir } = await newCopyAt(dir, { ...o, keys: { file: o.personFile ?? null }, doing: 'copy' });
   const identity = new Identity(git, stateDir);
-  const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;
-  await identity.adopt({ id, secret, forkedFrom });
-  if (genesis) await identity.setPin(genesis);
-  if (o.name) await identity.setDeviceName(o.name);
+  const { branch, records } = o.workspace;
+  await isCopyOf(identity, o.workspace, o.name);
   await identity.takeRecords(records);
   const sync = syncGitOf(git, o.login, false, o.tokensAt);
   const why: string[] = [];

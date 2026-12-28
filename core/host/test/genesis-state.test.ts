@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { firstState, makeOp, readEntry, readOp, type SignedEntry, type SignedOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { genesisStateOf } from '../src/peers/founding.js';
+import { genesisStateOf } from './genesisStateOf.js';
 import { pinIn } from '../src/peers/policyOrder.js';
 import { readRecord, signRecord, type MemberRecord } from '../src/peers/records.js';
 import { joinOp } from './policyOf.js';

@@ -280,17 +280,6 @@ describe('a site linked to a place (0873)', () => {
     expect(t.site.asked.length).toBe(asked);
   });
 
-  it('carries a link kept here before 0967: one this computer kept in step, not one it never did', async () => {
-    const kept = JSON.stringify({ links: { [`ghost:${SITE}`]: { docs: {} } } });
-    const declaration = JSON.stringify({ kind: 'ghost', site: SITE, 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME });
-    const before = setup({ files: { [`Blog/${LINK_FILE}`]: declaration }, yours: { sites: kept } });
-    expect((await before.keep()).links[0]).toMatchObject({ state: 'in-step' });
-    expect(before.host.files.has('Blog/Posts/2024/p1.md')).toBe(true);
-    const never = setup({ files: { [`Blog/${LINK_FILE}`]: declaration }, yours: { sites: JSON.stringify({ links: {} }) } });
-    expect((await never.keep()).links[0]).toMatchObject({ state: 'elsewhere' });
-    expect(never.site.asked).toEqual([]);
-  });
-
   it('says why where the key here is missing or for another site', async () => {
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     t.setAccount(false);

@@ -128,6 +128,20 @@ const SAY_BEHIND_MS = 2 * 60_000;
 export const LONG_BEHIND_MS = 10 * 60_000;
 /** How long no other device may be connected before it is said this device may have been removed. */
 export const NO_CONTACT_MS = 30 * 60_000;
+/** How long changes to who is in the workspace may go unsettled before it is said (0504, 0903): an hour. */
+const UNSETTLED_MS = 60 * 60_000;
+/**
+ * Why changes to who is in are not settled, where that is to be said, and since when: one to come before them
+ * (`awaiting`); this person to choose a primary device (`choose`, 1026) or to sign out one no device is (`gone`, 1044),
+ * each said at once, as it waits for them alone; the rest once it is long: another device of theirs is the primary one
+ * (`yours`), it has not begun the record (`notBegun`), or it has not been here (`waiting`). Said by People and by Health,
+ * each in its words, from this one reading (1072).
+ */
+export function unsettledOf(s: Extract<PeersInfo, { enabled: true }>['settling'], now = Date.now()): { why: 'awaiting' | 'choose' | 'gone' | 'yours' | 'notBegun' | 'waiting'; since: number } | null {
+  if (!s || s.unmovedSince === null) return null;
+  if (!s.canTake && !s.writerGone && now - s.unmovedSince < UNSETTLED_MS) return null;
+  return { why: s.waitingFor ? 'awaiting' : s.canTake ? 'choose' : s.writerGone ? 'gone' : s.ownersOther ? 'yours' : s.notBegun ? 'notBegun' : 'waiting', since: s.unmovedSince };
+}
 /**
  * Whether a server holds this device's latest work (0112), from its devices
  * connected here: 'holds' only where it does; 'taking' while it has lacked it for

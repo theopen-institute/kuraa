@@ -5,6 +5,10 @@ changes: [0191, 0465, 0873]
 ---
 # 0967 · A link to the outside kept in step only by the computer it was made on
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1072](1072-one-place-for-each-answer.md).
+<!-- /made -->
+
 > Changes [0191](0191-outside-data-viewed-copied-or-linked.md) (*a notebook needs no taking over*),
 > [0465](0465-a-tablets-folder-linked-whole.md) (*on any of their computers paired with the device*) and
 > [0873](0873-a-site-linked-whole.md) (*kept in step by the linker's Kuraa*): a tablet's folder, a notebook and a site are

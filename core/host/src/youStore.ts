@@ -22,7 +22,7 @@ import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
 import type { Device } from './device.js';
-import { copyFromDevice, deviceFor, isHexKey, type PastVersionsSetting, type PeerOptions, type Peers, type PersonKeys, personOf } from './peers/index.js';
+import { copyFromDevice, deviceFor, isHexKey, portableFrom, type PastVersionsSetting, type PeerOptions, type Peers, type PersonKeys, personOf, type YouSource } from './peers/index.js';
 import { startHost, type KeptHost } from './host-start.js';
 import type { Turn } from './base/serial.js';
 import { keyId, readSealKey, sealKeys } from './sealing.js';
@@ -30,7 +30,6 @@ import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, chang
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, takenFile, type Judge } from './settingsTaken.js';
-import type { YouSource } from './you-source.js';
 import { signHex, type SigningKey } from './signer.js';
 import { carrySettings } from './carries/index.js';
 import type { SettingsStore } from './carries/carry.js';
@@ -52,7 +51,8 @@ export const youType: DocumentType = {
   merge: (base, a, b) => mergeYouFile(base, a, b),
 };
 
-export { forServerDevice, type YouSource } from './you-source.js';
+export { forServerDevice } from './you-source.js';
+export type { YouSource } from './peers/index.js';
 
 /** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
 const NOT_KEPT = 'Your settings are not kept by this host';
@@ -830,11 +830,11 @@ export class YouKeeper {
     if (this.o.serverDevice) return null;
     const h = this.running?.host;
     const node = h?.peers?.node;
-    const ws = node && (await node.identity.workspace());
-    if (!h || !node || !ws?.secret) return null;
+    const workspace = h && node ? await portableFrom(node.identity, (await h.branchName()) ?? 'HEAD') : null;
+    if (!node || !workspace) return null;
     const seal = await readSealKey(this.o.keys.file);
     return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.branchName()) ?? 'HEAD', records: await node.identity.records() },
+      workspace,
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
       ...(seal ? { seal: seal.toString('hex') } : {}),
     };

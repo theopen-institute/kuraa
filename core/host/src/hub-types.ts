@@ -13,7 +13,7 @@ import type { Device } from './device.js';
 import type { OptionValue } from './manifest-schema.js';
 import type { SettingsStore } from './settings.js';
 import type { RunOptions } from './run-environment.js';
-import type { JoinProgress, PeerNode, PeerOptions, Peers, Revoked } from './peers/index.js';
+import type { JoinProgress, PeerNode, PeerOptions, Peers, PortableWorkspace, Revoked } from './peers/index.js';
 import type { SetForYou } from './serverSets.js';
 import type { SecretPair } from './base/keys.js';
 import type { YouKeeperOptions } from './youStore.js';
@@ -308,7 +308,7 @@ export interface DeviceServers {
  * copy (copyFrom): what copyFromDevice is given.
  */
 export interface DeviceSource {
-  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  workspace: PortableWorkspace;
   from: { key: string; name: string; tcp?: string };
   name: string;
 }
@@ -325,6 +325,8 @@ export interface ServerHub {
   list(): HubWorkspace[];
   /** A workspace's connection to the others, while it is open. */
   peersOf(id: string): Peers | null;
+  /** The own ID of a workspace on its list (HubNodes.ownId); null where it does not sync. */
+  ownId(e: Entry): Promise<string | null>;
   /** Still opening (a server's start opens them a few at a time). */
   opening(id: string): boolean;
   /** Listed as opening from now until `until` settles: waiting its turn to open (open() then takes its place). */

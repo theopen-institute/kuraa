@@ -335,11 +335,9 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(x.mails.at(-1)!.text).toMatch(/from a device of yours/);
     // Listed for a device, signed for that; with the account's vault key sealed to its box key (0709), for a passkey it adds.
     const listed = await x.a.passkeysFor(asking('passkeys'));
-    expect(listed).toEqual({ passkeys: expect.arrayContaining([expect.objectContaining({ id: second.id, byEmail: false }), expect.objectContaining({ id: laptop.key.id, byEmail: false })]), emailPasskeys: { mine: true, server: true }, vault: expect.any(String) });
+    expect(listed).toEqual({ passkeys: expect.arrayContaining([expect.objectContaining({ id: second.id, byEmail: false }), expect.objectContaining({ id: laptop.key.id, byEmail: false })]), vault: expect.any(String) });
     expect(listed.passkeys).toHaveLength(2);
-    // By mail, always (0952): marked so. The act an app before 0952 signed to choose that is taken, changing nothing.
-    const on = { kind: 'email-passkeys' as const, on: false };
-    await x.a.act({ grant: await granted(x, account, 'act', account.person, on), act: on });
+    // By mail, always (0952): marked so.
     const byMail = await prove(x, account.email);
     const third = passkey();
     expect((await x.a.addPasskey(byMail.proof, ...withPrf(third))).passkeys!.find((p) => p.id === third.id)).toMatchObject({ byEmail: true });
@@ -405,13 +403,6 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await expect(copy.unlock(there, plain.id, null)).rejects.toEqual(refusal(403));
     expect((await copy.unlock(there, lost.id, prfOfKey(lost))).secret).toEqual(opened.secret);
     expect(readFileSync(y.file, 'utf8')).not.toContain(recoveryKey.toString('hex'));
-
-    // Its person turned that off before 0952 (kept so): mail adds one all the same now (0952).
-    const kept = JSON.parse(readFileSync(y.file, 'utf8')) as { accounts: Record<string, { emailPasskeys?: boolean }> };
-    kept.accounts[ada.account.email]!.emailPasskeys = false;
-    writeFileSync(y.file, JSON.stringify(kept));
-    const off = { ...y, a: y.make() };
-    expect((await prove(off, ada.account.email)).proof).toEqual(expect.any(String));
   });
 
   it('mails an address at most once a minute, and only at the domains offered', async () => {

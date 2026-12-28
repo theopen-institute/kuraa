@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, SENT, dispatch, gitInUse, keptFolderOf, readWorkspaceName, repositoryAt, runProgram, serve, sharedWorkspace, sweepKept, workspaceIdAt, joinedByLink, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
+import { JOINING_MARK, SENT, dispatch, gitInUse, keptFolderOf, readWorkspaceName, repositoryAt, runProgram, serve, sharedWorkspace, sweepKept, workspaceIdAt, joinedByLink, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole } from '@kuraa-writer/host';
 import { SERVER_OWN, type HeldWorkspace, type HeldWorkspaceStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import pLimit from 'p-limit';
 
@@ -116,7 +116,7 @@ export class ServerPart implements ServerRole {
     const listed = new Set(this.hub.entries().map((e) => resolve(e.dir)));
     // The workspaces its list holds (0783): a folder of one of them is not taken up beside it.
     let held: Set<string> | null = null;
-    const heldIds = async () => (held ??= new Set((await Promise.all(this.hub.entries().map((e) => this.workspaceOf(e)))).filter((x): x is string => !!x)));
+    const heldIds = async () => (held ??= new Set((await Promise.all(this.hub.entries().map((e) => this.hub.ownId(e)))).filter((x): x is string => !!x)));
     // eslint-disable-next-line kuraa/read-not-absent -- nothing taken up or removed
     const names = await readdir(root).catch(() => [] as string[]);
     const marks = names.filter((n) => n.startsWith(JOINING_MARK));
@@ -310,13 +310,6 @@ export class ServerPart implements ServerRole {
     }));
   }
 
-  /** A workspace's own id, of a copy on the list: as its devices have it where it is open, else its repository's settings. */
-  private async workspaceOf(e: HubEntry): Promise<string | null> {
-    const open = this.hub.peersOf(e.id)?.node.ws.id;
-    if (open) return open;
-    return isThereFollowing(e.dir) ? workspaceIdAt(repositoryAt(e.dir)) : null;
-  }
-
   /**
    * How the server stands, as metrics (0121): since when it runs, the room on
    * its disk, and for each workspace (by its ID, never its name) whether it is
@@ -431,7 +424,7 @@ export class ServerPart implements ServerRole {
         continue;
       }
       // Someone's settings, taken out (0963): their devices hold them whole, and they took it out to have it go.
-      const settings = out === 'removed' && this.o.settingsStore ? await this.workspaceOf(e).then((w) => (w && this.o.settingsStore!(w) ? w : null)) : null;
+      const settings = out === 'removed' && this.o.settingsStore ? await this.hub.ownId(e).then((w) => (w && this.o.settingsStore!(w) ? w : null)) : null;
       if (out === 'removed' && !removedAt && !settings) {
         this.removals.set(e.id, { at: new Date(now).toISOString(), added: e.added });
         changed = true;
@@ -440,7 +433,7 @@ export class ServerPart implements ServerRole {
       }
       // Blocked: at once. Taken out: once kept long enough, and still out (looked at again just now).
       if (out === 'blocked' || settings || (removedAt && now - Date.parse(removedAt) >= keep)) {
-        const workspace = await this.workspaceOf(e);
+        const workspace = await this.hub.ownId(e);
         await this.hub.remove(e.id);
         await rm(e.dir, { recursive: true, force: true, maxRetries: 5 });
         // Its device key there too (0933): that device is out, refused by every member before its hello; invited back, it
@@ -462,7 +455,7 @@ export class ServerPart implements ServerRole {
    */
   private async secondCopies(): Promise<void> {
     const listed = await this.listing();
-    const ids = new Map(await Promise.all(this.hub.entries().map(async (e) => [e.id, await this.workspaceOf(e)] as const)));
+    const ids = new Map(await Promise.all(this.hub.entries().map(async (e) => [e.id, await this.hub.ownId(e)] as const)));
     const inIt = new Set(listed.filter((w) => w.in).map((w) => ids.get(w.id)).filter((x): x is string => !!x));
     for (const w of listed) {
       const workspace = ids.get(w.id);

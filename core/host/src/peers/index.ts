@@ -39,7 +39,7 @@ export type { GoingOnAt } from './going-on.js';
 export type { Founding } from './founding.js';
 export type { ForkKnown } from './forksKnown.js';
 export { originHere } from './origin.js';
-export { WORKSPACE, hashedPath, type Publication } from './policy.js';
+export { WORKSPACE, everyoneSpace, hashedPath, type Publication } from './policy.js';
 export type { SignedEntry } from './policyOps.js';
 export type { SettledRecords } from './policyOrder.js';
 export type { Reread } from './reading.js';
@@ -47,6 +47,7 @@ export { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouM
 export { keepRevoked, revokedByItself, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 export type { RoomsAcross, RoomView, RoomsHost } from './rooms.js';
 export type { AskOptions, AsIdentity, CheckedIdentity, IdentitySigner, JoinAnswer, JoinRequest, ListenOptions, Named, RefusalCode, Refused, ServerPeopleRole } from './serverAdd.js';
+export { SEALED_REFS } from './sealedDamage.js';
 export { checkLine, checkName, readServerLine, type ServerLine } from './serverLine.js';
 export { hexKey, isHexKey, isSignature } from './shapes.js';
 export type { BoxPair } from './spaceKeys.js';

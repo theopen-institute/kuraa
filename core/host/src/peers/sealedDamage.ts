@@ -13,6 +13,9 @@ import { writePrivate } from '../base/keys.js';
 import { inState } from '../base/stateFolder.js';
 import type { Repository } from '../repository.js';
 
+/** Where the chains are in the sealed repository: `refs/sealed/<space>/<device>` (sealedRefs.ts). Here, as the host asks it as it starts, without what the chains load. */
+export const SEALED_REFS = 'refs/sealed/';
+
 /** How many objects are read at once: a part is 8 MiB, so no more than 32 MiB is held, on a phone too. */
 const READ_AT_ONCE = 4;
 

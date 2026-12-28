@@ -96,10 +96,10 @@ import type { CopyProgress } from './copyProgress.js';
 import { saidByPeer } from './said.js';
 import { PerDevice } from './perDevice.js';
 import { inState } from '../base/stateFolder.js';
-import { type Damaged, damagedIn, lacksOf, readDamaged, takeOut, writeDamaged } from './sealedDamage.js';
+import { type Damaged, damagedIn, lacksOf, readDamaged, SEALED_REFS, takeOut, writeDamaged } from './sealedDamage.js';
 
 /** Each device's chain of a space: `<space>/<device key>`. */
-export const SEALED_REFS = 'refs/sealed/';
+export { SEALED_REFS };
 /** Each chain's previous whole pack, kept until its next (item 7). */
 export const SEALED_BEFORE = 'refs/sealed-before/';
 /** The most a pack's part holds (item 3): a link that breaks loses no more than one (step 1: no push came near it). */

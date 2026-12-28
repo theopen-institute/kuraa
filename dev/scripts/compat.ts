@@ -236,15 +236,6 @@ export function declarationsAt(rev: string, dir: string, git: (...args: string[]
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, git('show', `${rev}:${name}`));
   }
-  // TRANSITION(1000, until 0.38): a release from before the manifest's schema was kept beside the declarations, its
-  // schema where `pnpm schemas` wrote it.
-  if (!existsSync(join(dir, MANIFEST_KEPT))) {
-    try {
-      writeFileSync(join(dir, MANIFEST_KEPT), git('show', `${rev}:${MANIFEST_SCHEMA}`));
-    } catch {
-      // None then.
-    }
-  }
   return true;
 }
 

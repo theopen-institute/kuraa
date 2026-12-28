@@ -144,7 +144,7 @@ export interface PortOptions {
    * and kept in `folder` (the server device's own, beside its backups' tokens), never with the server's own person's or another
    * server device's: each feature's credential that says `serverDevice: true` (a tablet's pairing); with what the features keep for
    * them (`kept`), and their parts for them while
-   * the server device runs. No reference library's key or voice's is kept there. Absent: `--no-device-credentials`.
+   * the server device runs. No reference library's key or voice's is kept there.
    */
   deviceCredentials?: { folder: string };
   /**

@@ -33,7 +33,6 @@ import { ServerMeeting } from './meeting.js';
 import { SettingsKept } from './settingsKept.js';
 import { GivenWorkspaces } from './given.js';
 import { ForPeople } from './forPeople.js';
-import { carryDeviceSwitches } from './deviceSwitchesCarried.js';
 import { addressOf, HUB_WORKSPACES, SERVER_OWN, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type HeldWorkspace, type HeldWorkspaceStatus, type JoinStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
@@ -192,9 +191,6 @@ export interface WebSideOptions {
    * default), its owner and admins alone, or no one. From its settings.
    */
   devicesFor?: DevicesFor;
-  // TRANSITION(0950, until 0.38): the flags --no-device-backups and --no-device-credentials, carried as components set always off
-  /** Those of the switches gone in 0950 given off on its command line: carried as it starts (deviceSwitchesCarried.ts). */
-  switchedOff?: { backups?: boolean; credentials?: boolean };
   /** The memory each server device's process may take for its JavaScript, in MiB (`--device-memory`; 0795: default defaultDeviceMemory). */
   deviceMemory?: number;
   /**
@@ -399,11 +395,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // Its people (0442, 0451, 0456): its owner and admins, who hand it workspaces from their own computers. Not started
   // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
   // and offers no words while it is not listening.
-  // The switches its server devices had before 0950, carried into what it sets for the people using it, once.
   // Its own folder carried to how this version keeps it (0754, 1001: what its own components keep, into their folders),
   // before its settings and its components' parts read it.
   await carryServer({ data, server: true, log: (m) => o.log?.(`carries: ${m}`) });
-  await carryDeviceSwitches(data, o.web?.switchedOff, o.log).catch((e: Error) => o.log?.(`settings: its server devices' switches not carried (tried again at the next start): ${e.message}`));
   // Its settings (0638): shown to its owner and admins, changed by its owner, in effect as it next starts.
   const settings = new ServerSettingsFile({
     data,

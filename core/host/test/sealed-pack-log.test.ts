@@ -24,7 +24,9 @@ import type { PeerLink } from '../src/peers/link.js';
 import { checkMessage } from '../src/peers/messages.js';
 import { SpaceKeyring } from '../src/peers/spaceKeyring.js';
 import { bindLog, BLOCK, NoKey, SEALED_SPACES, SealedPacks, SpaceSealing } from '../src/peers/sealedPacks.js';
+import type { SealedRefs } from '../src/peers/sealedRefs.js';
 import type { BoxPair } from '../src/peers/spaceKeys.js';
+import { letGoListFor } from '../src/peers/letGo.js';
 import { makeEpochKey, type EpochKey } from '../src/signer.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { evaluate } from './policyOf.js';
@@ -120,7 +122,18 @@ interface Device {
   carrier: boolean;
   /** How many times blocks of a log it carries came, as it says them (0849). */
   carriedTaken: number;
+  /** Its chains (0868, step 7), as the logs ask of them: none, and it writes logs. */
+  chains: Chains | null;
 }
+
+/** A device's chains, as its logs are let go of by: the number of each here, what its own hold, whose are read here, and what was put on them. */
+interface Chains {
+  numbers: Record<string, number>;
+  holds: Set<string>;
+  read: Record<string, string>;
+  put: { refs: Record<string, string>; data: Record<string, string> }[];
+}
+const chainsWith = (o: Partial<Chains> = {}): Chains => ({ numbers: {}, holds: new Set(), read: {}, put: [], ...o });
 
 const world = { policy: policyWith([ada, bo]), devices: [] as Device[], /** Signing keys cut since (0830), whose person each was. */ once: new Map<string, string>() };
 const dirs: string[] = [];
@@ -218,7 +231,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
   const state = join(dir, '.git', 'kuraa');
   for (const f of STATE_FOLDERS) mkdirSync(join(state, f), { recursive: true });
   const signing = crypto.keyPair();
-  const d = { name, of, key: hex(signing), signing, box: box(), xwing: xwingMake(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0 } as unknown as Device;
+  const d = { name, of, key: hex(signing), signing, box: box(), xwing: xwingMake(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0, chains: null } as unknown as Device;
   const identity = { policy: async () => d.view ?? world.policy, sealing: async () => sealing(), withheldReaders: async () => new Map() } as unknown as Identity;
   const personOfDevice = (k: string) => world.devices.find((x) => x.key === k)?.of?.id ?? null;
   d.ring = new SpaceKeyring({
@@ -262,6 +275,18 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
     },
     myKey: () => d.key,
     carriedTaken: () => void d.carriedTaken++,
+    lookWait: () => 60_000,
+    refs: () => {
+      const c = d.chains;
+      return c && ({
+        numbers: async () => c.numbers,
+        offered: async () => c.numbers,
+        ownChain: async (space: string) => (c.numbers[`${space}/${d.key}`] === undefined ? null : { seq: c.numbers[`${space}/${d.key}`]!, holds: async (oid: string) => c.holds.has(oid) }),
+        readBySigner: (space: string, by: string) => c.read[`${space}/${by}`] ?? null,
+        chainRead: (by: string, space: string) => !!c.read[`${space}/${by}`],
+        append: async (_: string, refs: Record<string, string>, data: Record<string, string>) => void c.put.push({ refs, data }),
+      } as unknown as SealedRefs);
+    },
   });
   world.devices.push(d);
   return d;
@@ -529,6 +554,177 @@ describe('a log bound to a signing key cut since (0859)', () => {
     expect(ownLog(a)).not.toBe(before);
     // The device reads the version from the old log, by its key, checked against its id.
     expect((await a.packs.versionFrom(place, oid))?.equals(photo)).toBe(true);
+  }, 60_000);
+});
+
+describe('pack logs let go of, their work on chains (0868, step 7, part 5)', () => {
+  type Kept = Record<'mine' | 'theirs' | 'carried' | 'gone', Record<string, { taken?: number; length?: number; word?: true }> | undefined>;
+  const kept = (d: Device) => JSON.parse(readFileSync(join(d.dir, '.git', 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as Kept;
+  const logsOf = (d: Device) => (['mine', 'theirs', 'carried'] as const).flatMap((k) => Object.keys(kept(d)[k] ?? {}));
+  const whyOf = (d: Device) => [...(d.packs as unknown as { keptWhy: Map<string, string> }).keptWhy.values()];
+  const own = (d: Device) => `${SPACE}/${d.key}`;
+  const look = async (...ds: Device[]) => {
+    for (const d of ds) {
+      await d.packs.letGoOfLogs();
+      await settle();
+    }
+  };
+  /** Ada's log of one change, read by Bo (or his, read by her) and carried by a server; none of them with a chain yet. */
+  async function three(writer = ada, reader = bo) {
+    const [a, b, s] = [device('writer', writer), device('reader', reader), device('server', null, { carrier: true })];
+    await join2(a, s);
+    await join2(b, s);
+    await join2(a, b);
+    const at = commit(a, 'plan.md', 'on Friday\n');
+    await moved(a);
+    const log = ownLog(a);
+    await until(() => refOr(b.dir, sealedRef(a)) === at, 20_000, 'Ada’s pack taken in on Bo’s device');
+    const length = (await a.packs.held(log))!.length;
+    await until(async () => ((await s.packs.carriedHeld(log))?.held.length ?? 0) === length, 20_000, 'the log carried whole');
+    for (const d of [a, b, s]) d.chains = chainsWith();
+    return { a, b, s, at, log, length };
+  }
+
+  it('goes from a reader by its own chain, and from a carrier only by a reader’s word, where it holds that chain as far', async () => {
+    const { b, s, at, log, length } = await three();
+    await look(b, s);
+    expect([logsOf(b), logsOf(s)]).toEqual([[log], [log]]);
+    expect(whyOf(b)).toEqual(['this device has no newer copy of its space yet']);
+    // A chain of Bo's that does not hold it yet.
+    b.chains!.numbers[own(b)] = 3;
+    await look(b, s);
+    expect(whyOf(b)).toEqual(['work in it is not in this device’s newer copy yet']);
+    expect(logsOf(s)).toEqual([log]);
+    // It holds it: his goes, and he says so; the server keeps its own until his chain is there as far as he says.
+    b.chains!.holds.add(at);
+    await look(b, s);
+    expect(logsOf(b)).toEqual([]);
+    expect(kept(b).gone![log]).toMatchObject({ chain: b.key, seq: 3, length });
+    expect(logsOf(s)).toEqual([log]);
+    s.chains!.numbers[own(b)] = 2;
+    await look(s);
+    expect(logsOf(s)).toEqual([log]);
+    s.chains!.numbers[own(b)] = 3;
+    await look(s);
+    expect(logsOf(s)).toEqual([]);
+    expect(kept(s).gone![log]).toMatchObject({ chain: b.key, word: true });
+    // Its blocks gone from the store.
+    const store = (s.packs as unknown as { store: Corestore }).store;
+    const core = store.get({ key: Buffer.from(log, 'hex') });
+    await core.ready();
+    expect(await core.has(0)).toBe(false);
+    await core.close();
+  }, 60_000);
+
+  it('is not taken back as another device says it still, but for one said longer, read from where it was', async () => {
+    const { a, b, at, log, length } = await three();
+    b.chains = chainsWith({ numbers: { [own(b)]: 1 }, holds: new Set([at]) });
+    await look(b);
+    expect(logsOf(b)).toEqual([]);
+    // Ada, with no chain, says hers still.
+    a.packs.sayAll();
+    await settle();
+    expect(logsOf(b)).toEqual([]);
+    // One more pack in it after all.
+    a.chains = null;
+    const later = commit(a, 'plan.md', 'on Saturday\n');
+    await moved(a);
+    a.packs.sayAll();
+    await settle();
+    await until(() => refOr(b.dir, sealedRef(a)) === later, 20_000, 'the rest of it taken in');
+    expect(kept(b).theirs![log]!.taken).toBeGreaterThan(length);
+    await look(b);
+    expect(logsOf(b)).toEqual([log]);
+    b.chains.holds.add(later);
+    await look(b);
+    expect(logsOf(b)).toEqual([]);
+  }, 60_000);
+
+  it('goes at once where its own device’s chain is read here, whatever is left of it to read', async () => {
+    const { a, b, log } = await three();
+    b.chains = chainsWith({ numbers: { [own(a)]: 5 }, read: { [`${SPACE}/${hex(a.signing)}`]: a.key } });
+    await look(b);
+    expect(logsOf(b)).toEqual([]);
+    expect(kept(b).gone![log]).toMatchObject({ chain: a.key, seq: 5 });
+  }, 60_000);
+
+  it('goes from the device that wrote it once its own chain holds it, and stays while a past version is to be had back from it', async () => {
+    const { a, at, log } = await three();
+    a.chains = chainsWith({ numbers: { [own(a)]: 1 }, holds: new Set([at]) });
+    const list = letGoListFor(await repositoryAt(a.dir).gitDir());
+    const oid = git(a.dir, 'rev-parse', 'HEAD:plan.md');
+    await list.add(new Map([[oid, { type: 'blob', size: 10, space: SPACE, commit: at, path: 'plan.md', sealed: { log, at: 0, entry: [1, 2] } }]]));
+    await look(a);
+    expect(logsOf(a)).toEqual([SPACE]);
+    expect(whyOf(a)).toEqual(['a past version is still to be fetched from it']);
+    await list.remove([oid]);
+    await look(a);
+    expect(logsOf(a)).toEqual([]);
+  }, 60_000);
+
+  it('is not let go of on the word of one who does not read its space, nor on one that says it shorter than it is', async () => {
+    const { b, s, log, length } = await three();
+    const c = device('cy', cy);
+    await join2(c, s);
+    s.chains!.numbers[own(b)] = 9;
+    s.chains!.numbers[own(c)] = 9;
+    const say = (d: Device, held: unknown) => d.links.find((l) => l.to === s)!.send({ type: 'pack-logs', logs: [], held: [held] });
+    say(c, { core: log, chain: c.key, seq: 1 });
+    say(b, { core: log, chain: b.key, seq: 1, length: length - 1 });
+    say(b, { core: log, chain: 'no key', seq: 1 });
+    await settle();
+    await look(s);
+    expect(logsOf(s)).toEqual([log]);
+    say(b, { core: log, chain: b.key, seq: 1, length });
+    await settle();
+    await look(s);
+    expect(logsOf(s)).toEqual([]);
+  }, 60_000);
+
+  it('stays with its carrier when its signer reads the space no more, however long, until a reader says it is held', async () => {
+    const { a, b, s, at, log } = await three(bo, ada);
+    world.policy = policyWith([ada]);
+    for (const d of [a, b, s]) d.packs.sayAll();
+    await settle();
+    await look(s);
+    expect(logsOf(s)).toEqual([log]);
+    b.chains = chainsWith({ numbers: { [own(b)]: 1 }, holds: new Set([at]) });
+    s.chains!.numbers[own(b)] = 1;
+    await look(b, s);
+    expect([whyOf(b), whyOf(s)]).toEqual([[], []]);
+    expect([logsOf(b), logsOf(s)]).toEqual([[], []]);
+  }, 60_000);
+
+  it('has the shelves of a device with no chain put on another’s, till that device has one or is out', async () => {
+    world.policy = policyWith([ada, bo], { sealed: true });
+    const everyone = world.policy.everyone!;
+    const [a, b] = [device('ada', ada), device('bo', bo)];
+    const at = commit(a, 'notes.md', 'hers\n');
+    // What a log of Bo's left, as taken in: his shelf, and one of a device the workspace has no more.
+    git(a.dir, 'update-ref', `${SEALED_SPACES}${hex(b.signing)}/${everyone}/data/kuraa.presence/${b.key}`, at);
+    git(a.dir, 'update-ref', `${SEALED_SPACES}${hex(b.signing)}/${everyone}/data/kuraa.presence/${'9'.repeat(64)}`, at);
+    const last = () => a.chains!.put.filter((p) => p.refs.main).at(-1)!.data;
+    a.chains = chainsWith();
+    await a.packs.spacesMoved();
+    expect(last()).toEqual({ [`kuraa.presence/${b.key}`]: at });
+    a.chains.numbers[`${everyone}/${b.key}`] = 1;
+    await a.packs.spacesMoved();
+    expect(last()).toEqual({});
+  }, 60_000);
+
+  it('leaves no folder once the last is gone and Kuraa starts again, and says none kept in Health before a week', async () => {
+    const { b, at } = await three();
+    await look(b);
+    expect(await b.packs.logsKept()).toEqual([]);
+    b.chains = chainsWith({ numbers: { [own(b)]: 1 }, holds: new Set([at]) });
+    await look(b);
+    const folder = join(b.dir, '.git', 'kuraa', 'history', 'pack-logs');
+    expect(readdirSync(folder).length).toBeGreaterThan(0);
+    await b.packs.close();
+    const again = new SealedPacks((b.packs as unknown as { ctx: ConstructorParameters<typeof SealedPacks>[0] }).ctx);
+    await again.letGoOfLogs();
+    expect(readdirSync(join(folder, '..'))).not.toContain('pack-logs');
+    await again.close();
   }, 60_000);
 });
 

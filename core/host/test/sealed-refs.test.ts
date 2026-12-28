@@ -1495,7 +1495,9 @@ describe('one full copy of a space, shared by its chains (0868)', () => {
     bo.commit('notes.md', long());
     await append(bo);
     ada.commit('last.md', 'l\n');
-    const adas = (await append(ada))!;
+    // With a shelf of her device's, which no one else's branches hold: once she is out it counts for nothing.
+    const shelf = git(ada.dir, 'commit-tree', '-m', 'shelf', `${head(ada)}^{tree}`);
+    const adas = (await ada.refs.append(SPACE, { main: head(ada) }, { [`kuraa.presence/${DEVICE}`]: shelf }))!;
     for (const w of [bo, server]) await fetchAll(w, ada);
     await fetchAll(server, bo);
     // Whether she reads it not to be told: nothing changes.

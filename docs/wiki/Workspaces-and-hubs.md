@@ -23,7 +23,8 @@ workspace that is not, and your settings. One sealed before that on pack logs go
 device sends a full copy of a space, the others only what they add to it, and a new full copy is made from time to time;
 each full copy is checked to hold the whole history by itself, and one missing a part is not read (or, this device's
 own, not sent), said in Health. What someone wrote who reads a space no more is kept until a full copy holds it. What devices
-wrote before still comes in
+wrote before still comes in, and each of those older logs is deleted once its work is known to be on sealed refs; one
+that stays more than a week is said in Health
 ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); pictures, PDFs and other binary files of 64 KiB or more are sent on their own, each version once, not inside the
 copies; a `.gitattributes` line such as `*.dta text` keeps a kind with the text). **Add a workspace › Repository** copies a git repository by its address
 (`https://github.com/you/notes`, or an SSH address) into a new folder there, its history with it, on its `main` branch

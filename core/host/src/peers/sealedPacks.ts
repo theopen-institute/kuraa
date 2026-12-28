@@ -27,8 +27,7 @@
 // workspace, keeps each bound to a current reader's signing key whole, unopened (no key: its blocks as they came,
 // sealed), and so passes them on to readers who meet it and not each other; one it keeps already it keeps on once its
 // key is cut, while that key's person reads the space still (0859), as readers read it (0830). It counts what it keeps against each
-// log's signer (CARRY_MOST), lets go of a log whose signer reads its space no more (a week after, UNREAD_GRACE_MS, so
-// that what that device let go of comes back to it first: 0756), and clears what the log's own device says it keeps no more
+// log's signer (CARRY_MOST), and clears what the log's own device says it keeps no more
 // (its older snapshot). A reader too reads nothing more of a log whose signer reads its space no more (readLog): what
 // that device writes after, under an epoch it still holds, is not taken in.
 //
@@ -42,6 +41,12 @@
 // keeps, each as Hypercore stores it, sealed (`blocks/<index>`). A device reading the backup takes each log in as it takes
 // one carried on a link, from where it left it. Since 0757 a backup is a copy of its device, the spaces read plain
 // (backups.ts): no log is put there, and those put before are still taken in.
+//
+// **Let go of** (0868, step 7, part 5): no log is written any more, and each goes once its work is on a chain, never by the
+// clock (letGoOfLogs). A device that reads its space sees so itself: read to its end, every branch and shelf it left the
+// space at held by this device's chain, or by one its own device has written since; and no past version still to be had
+// back from it. It says so to the devices it meets (`held`). One that does not read the space (a server) goes by such a
+// word, where it holds that chain as far as the word says. What is not held so stays, and Health says it after a week.
 //
 // Each block is sealed in Hypercore's place for it (its `encryption` provider), as 0073's spike had it: in the padding
 // Hypercore leaves before each block, the epoch's name (32 bytes), a random nonce (24) and XChaCha20-Poly1305's tag
@@ -234,6 +239,8 @@ export interface Away {
 
 /** A shelf's name in an envelope's `data`: as `refs/kuraa/data/` has it. */
 const SHELF_REF = new RegExp(`^${CHANNEL_NAME}/[0-9a-f]{64}$`);
+/** A shelf as sealed work left it (SEALED_SPACES): its space, its name (`<shelf>/<device>`), its device. */
+const SHELF_SEALED = new RegExp(`^${SEALED_SPACES}[0-9a-f]{64}/([0-9a-f]{32})/data/(${CHANNEL_NAME}/([0-9a-f]{64}))$`);
 
 export function readEnvelope(block: Buffer): Envelope | null {
   let e: Record<string, unknown>;
@@ -327,6 +334,8 @@ export interface SealedPacksContext {
   versionsListed?(): void;
   /** The whole copies this device reaches now (transfer.ts): a file a pack's snapshots hold, missing here, fetched from them (0804). */
   wholeCopies?(): WholeCopies | null;
+  /** How long to wait before the logs are looked at (LOOK_MS where not said: a test's is none). */
+  lookWait?(): number;
   /** A carried log grew (0832): what this carrier keeps until its readers' sealed packs hold it, asked about again. */
   carriedGrew?(): void;
   /** Blocks of a carried log came (0849): work taken in, said to the members with how it stands. Once a second at most. */
@@ -370,7 +379,10 @@ interface State {
    */
   theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number; large?: Record<string, OwnPlace> }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
-  carried?: Record<string, { binding: PackLogBinding; snapshots?: number[]; unread?: number }>;
+  carried?: Record<string, { binding: PackLogBinding; snapshots?: number[] }>;
+  /** The logs let go of (0868, step 7), by their key, never taken again but where one is said longer; and since when they are looked at. */
+  gone?: Record<string, Gone>;
+  lookedSince?: number;
 }
 
 /** A snapshot leaving past versions out (0769, snapshotLeaving): what it left out and where, what it carried, its pack. */
@@ -381,8 +393,31 @@ interface Leaving {
   large: Record<string, [number, number]> | undefined;
 }
 
-/** How long a carrier keeps the log of a signer who reads its space no more (0756): time for what it let go of to come back. */
-export const UNREAD_GRACE_MS = 7 * 24 * 3600_000;
+/** How long after this device first looked to let its logs go those it keeps still are said in Health: they go by themselves, mostly. */
+const LOGS_KEPT_MS = 7 * 24 * 3600_000;
+/** How soon after something moved the logs are looked at (letGoOfLogs), once for all that moved meanwhile. */
+const LOOK_MS = 2000;
+
+/** Where a log's work is (0868, step 7): the chain of its space that holds it (its device's key), as far as which number; and as far as which block (none: all of it). */
+interface HeldOn {
+  chain: string;
+  seq: number;
+  length?: number;
+}
+
+/** A log let go of: as it was bound, and where its work is; `word`, on another device's word, not this one's reading. */
+interface Gone extends HeldOn {
+  binding: PackLogBinding;
+  word?: true;
+}
+
+/** A word that a log's work is on a chain, as said; null where it is not one. */
+function readHeld(v: unknown): (HeldOn & { core: string }) | null {
+  const { core, chain, seq, length } = (v ?? {}) as Record<string, unknown>;
+  const count = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+  if (typeof core !== 'string' || !HEX64.test(core) || typeof chain !== 'string' || !HEX64.test(chain) || !count(seq) || (length !== undefined && !count(length))) return null;
+  return { core, chain, seq, ...(length !== undefined ? { length } : {}) };
+}
 
 /** Where a log holds a large file whole (0756, step 8): the pack's envelope's index, the entry's place in it. */
 interface OwnPlace {
@@ -414,8 +449,14 @@ export interface SealedPlace {
   entry: [number, number];
 }
 
-/** A log's binding as it is said: with its latest snapshot, where there is one. */
-type Said = PackLogBinding & { snapshot?: number };
+/** A log's binding as it is said: with its latest snapshot, where there is one, and how many blocks it has. */
+type Said = PackLogBinding & { snapshot?: number; length?: number };
+
+/** How many blocks a device said a log has, as far as it knows; 0 where it did not say. */
+function saidLength(v: unknown): number {
+  const n = (v as { length?: unknown } | null)?.length;
+  return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : 0;
+}
 
 /** Where a device said a log's latest snapshot is: an index, or undefined where it said none (or nothing that is one). */
 function saidSnapshot(v: unknown): number | undefined {
@@ -472,7 +513,10 @@ export class SealedPacks {
     if (text !== null) {
       try {
         const raw = JSON.parse(text) as Partial<State>;
-        state = { mine: raw.mine ?? {}, theirs: raw.theirs ?? {}, carried: raw.carried ?? {} };
+        state = {
+          mine: raw.mine ?? {}, theirs: raw.theirs ?? {}, carried: raw.carried ?? {},
+          ...(raw.gone ? { gone: raw.gone } : {}), ...(raw.lookedSince ? { lookedSince: raw.lookedSince } : {}),
+        };
       } catch (e) {
         const aside = await setAsideUnreadable(this.file);
         this.ctx.log(`peers: what is kept of the sealed packs' logs could not be read (${(e as Error).message}): set aside as ${aside}`);
@@ -603,6 +647,7 @@ export class SealedPacks {
       }
       // Onto this device's chain of each space sealed (0868, step 7): no pack log written.
       const chains = this.ctx.refs?.() ?? null;
+      if (chains && r.everyone) shelves = { ...(await this.shelvesOfOthers(chains, r.everyone)), ...shelves };
       for (const [space, refs] of bySpace) {
         if (!r.reads(mine, space)) continue;
         if (chains) {
@@ -619,6 +664,24 @@ export class SealedPacks {
         }
       }
     });
+  }
+
+  /**
+   * The shelves of the devices that have no chain here (0868, step 7, part 5): one away since before chains were, its
+   * shelves in its log alone, or in other devices' chains that took them from there. As this device has each now, else as
+   * sealed work left it. None of a device its workspace has no more, whose shelves no device keeps.
+   */
+  private async shelvesOfOthers(chains: SealedRefs, everyone: string): Promise<Record<string, string>> {
+    const git = this.ctx.git();
+    const out: Record<string, string> = {};
+    const offered = await chains.offered();
+    let now: Record<string, string> | null = null;
+    for (const { name, oid } of await git.refs(SEALED_SPACES)) {
+      const m = SHELF_SEALED.exec(name);
+      if (!m || m[1] !== everyone || m[3] === this.ctx.myKey() || offered[`${everyone}/${m[3]}`] || !this.ctx.personOfDevice(m[3]!)) continue;
+      out[m[2]!] ??= (now ??= await dataRefs(git))[m[2]!] ?? oid;
+    }
+    return out;
   }
 
   private async pack(space: string, refs: Record<string, string>, me: KeyPair, readersChanged: boolean, shelves: Record<string, string>): Promise<void> {
@@ -903,18 +966,29 @@ export class SealedPacks {
       .filter((x) => (toCarrier && r.sealedSpace(x.binding.space)) || r.reads(person, x.binding.space))
       .map((x) => {
         const at = x.snapshots?.at(-1)?.at;
-        return at === undefined ? x.binding : { ...x.binding, snapshot: at };
+        const length = this.lengthHere(x.binding.core);
+        return { ...x.binding, ...(at === undefined ? {} : { snapshot: at }), ...(length ? { length } : {}) };
       });
+    // Those let go of here by this device's own reading (0868, step 7), with the chain that holds each.
+    const held = Object.entries(state.gone ?? {})
+      .filter(([, g]) => !g.word && ((toCarrier && r.sealedSpace(g.binding.space)) || r.reads(person, g.binding.space)))
+      .map(([core, g]) => ({ core, chain: g.chain, seq: g.seq, ...(g.length !== undefined ? { length: g.length } : {}) }));
     if (logs.length) {
       await this.open();
       this.carry(link);
-      link.send({ type: 'pack-logs', logs });
     }
+    if (logs.length || held.length) link.send({ type: 'pack-logs', logs, ...(held.length ? { held } : {}) });
+  }
+
+  /** How many blocks a log open here has, as far as this device knows; 0 where it is not open. */
+  private lengthHere(core: string): number {
+    const open = this.cores.get(core) ?? this.carriedOpen.get(core)?.core ?? [...this.mineOpen.values()].find((m) => m.core.key?.toString('hex') === core)?.core;
+    return open?.length ?? 0;
   }
 
   sayAll(): void {
-    // Who reads may have changed: a carrier lets go of the logs of those who read their spaces no more.
-    if (this.ctx.carrier() || Object.keys(this.state?.carried ?? {}).length) void this.letGoOfOld().catch((e: Error) => this.ctx.log(`peers: carried pack logs: ${e.message}`));
+    // Who reads may have changed: a log carried is followed as a reader's now, say.
+    this.look();
     for (const link of this.ctx.links()) void this.say(link).catch((e: Error) => this.ctx.log(`peers: could not say pack logs: ${e.message}`));
     // Logs said before this device could judge them, judged again now (take).
     for (const [core, { link, said }] of this.unjudged) {
@@ -931,6 +1005,7 @@ export class SealedPacks {
    * person and the sender's read; taken only from such a device, so passed on among readers alone.
    */
   async take(link: PeerLink, m: LogsMessage): Promise<void> {
+    if (m.held) await this.takeHeld(link, m.held);
     if (this.ctx.carrier()) return this.takeCarried(link, m);
     const r = await this.readers();
     const sender = this.ctx.personOfDevice(link.key);
@@ -949,6 +1024,9 @@ export class SealedPacks {
     for (const v of m.logs.slice(0, 10_000)) {
       const b = readBinding(this.ctx.workspace(), v);
       if (!b || b.by === me || this.ownLog(state, b.core)) continue;
+      if (saidLength(v) > (this.saidLengths.get(b.core) ?? 0)) this.saidLengths.set(b.core, saidLength(v));
+      const from = this.goneUntil(state, b.core, v);
+      if (from === null) continue;
       // Where the log's latest snapshot is, as the device says: read from there by one that has not read so far (readLog).
       const latest = saidSnapshot(v);
       // Not read here, its signer reading it: carried, where this device carries for others (step 6).
@@ -976,7 +1054,8 @@ export class SealedPacks {
         continue;
       }
       this.unjudged.delete(b.core);
-      state.theirs[b.core] = latest === undefined ? { binding: b, taken: 0 } : { binding: b, taken: 0, latest };
+      state.theirs[b.core] = latest === undefined ? { binding: b, taken: from } : { binding: b, taken: from, latest };
+      delete state.gone?.[b.core];
       added = true;
     }
     if (forOthers.length) await this.takeCarried(link, { ...m, logs: forOthers as LogsMessage['logs'] });
@@ -985,6 +1064,19 @@ export class SealedPacks {
     await this.open();
     this.carry(link);
     this.retry();
+  }
+
+  /** How many blocks each log was said to have, the most: one is read to its end only once as many were (0868, step 7). */
+  private readonly saidLengths = new Map<string, number>();
+
+  /**
+   * From which block a log said is to be read: the first; where it was let go of (0868, step 7), from there on if it is
+   * said longer than it was then, else null, not at all.
+   */
+  private goneUntil(state: State, core: string, v: unknown): number | null {
+    const gone = state.gone?.[core];
+    if (!gone) return 0;
+    return gone.length !== undefined && saidLength(v) > gone.length ? gone.length : null;
   }
 
   /** A carrier's logs open, by their key: each fetched whole as it grows (its range), unopened. */
@@ -1012,6 +1104,9 @@ export class SealedPacks {
         continue;
       }
       this.unjudged.delete(b.core);
+      if (saidLength(v) > (this.saidLengths.get(b.core) ?? 0)) this.saidLengths.set(b.core, saidLength(v));
+      if (this.goneUntil(state, b.core, v) === null) continue;
+      delete state.gone?.[b.core];
       if (!carried[b.core]) changed = true;
       const entry = (carried[b.core] ??= { binding: b });
       const latest = saidSnapshot(v);
@@ -1077,42 +1172,202 @@ export class SealedPacks {
     this.ctx.log(`peers: the pack logs of ${by.slice(0, 8)}… are over what this device carries for one device (${Math.round(CARRY_MOST / 1024 ** 3)} GiB): no more of them taken`);
   }
 
-  /**
-   * A carrier lets go of the logs whose signers read their spaces no more: cleared, and forgotten. A person's device
-   * (step 6) too of those of spaces its person reads now (followed as a reader's, as they are said again), and of all
-   * it carries once it carries for others no more.
-   */
-  private async letGoOfOld(): Promise<void> {
+  private lookTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The logs looked at soon (letGoOfLogs), once for all that moves meanwhile: a chain moved or read, a log read, a word come. */
+  look(): void {
+    if (this.closed || this.lookTimer || !this.ctx.refs?.()) return;
+    this.lookTimer = setTimeout(() => {
+      this.lookTimer = null;
+      void this.letGoOfLogs().catch((e: Error) => void (this.closed ? undefined : this.ctx.log(`peers: pack logs not let go of: ${e.message}`)));
+    }, this.ctx.lookWait?.() ?? LOOK_MS);
+    this.lookTimer.unref();
+  }
+
+  /** The words of devices that read a space, that a log of it is on a chain (0868, step 7), by the log's key: gone by where that chain is here. */
+  private readonly words = new Map<string, HeldOn[]>();
+
+  /** Words that logs' work is on chains: each kept for a log here, of a space the device's person reads. */
+  private async takeHeld(link: PeerLink, held: unknown[]): Promise<void> {
     const state = await this.load();
     const r = await this.readers();
-    const server = this.ctx.carrier();
-    const carries = this.ctx.carriesForOthers();
-    const mine = server ? undefined : r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
-    let gone = false;
-    const now = Date.now();
-    for (const [key, x] of Object.entries(state.carried ?? {})) {
-      const reads = r.signerReads(x.binding.by, x.binding.space);
-      // Its signer reads it no more (its key no reader's, now or once: a key cut while its person reads the space still
-      // is kept on, 0859, as readers read it, 0830): kept a while (UNREAD_GRACE_MS), so that what their device let go
-      // of comes back to it first (0756).
-      if (!reads && x.unread === undefined) {
-        x.unread = now;
-        gone = true;
-      } else if (reads && x.unread !== undefined) {
-        delete x.unread;
-        gone = true;
-      }
-      const keep = (reads || now - x.unread! < UNREAD_GRACE_MS) && (server || (carries && !r.reads(mine, x.binding.space)));
-      if (keep) continue;
-      const open = this.carriedOpen.get(key);
-      open?.range?.destroy();
-      if (open) await open.core.clear(0, open.core.length).catch(() => undefined);
-      await open?.core.close().catch(() => undefined);
-      this.carriedOpen.delete(key);
-      delete state.carried![key];
-      gone = true;
+    const person = this.ctx.personOfDevice(link.key);
+    let any = false;
+    for (const v of held.slice(0, 10_000)) {
+      const w = readHeld(v);
+      const binding = w && this.bindingHere(state, w.core);
+      if (!binding || !r.reads(person, binding.space)) continue;
+      const { core, ...on } = w;
+      const had = this.words.get(core) ?? [];
+      if (had.some((x) => x.chain === on.chain && x.seq === on.seq && x.length === on.length)) continue;
+      this.words.set(core, [...had.filter((x) => x.chain !== on.chain), on].slice(-8));
+      any = true;
     }
-    if (gone) await this.save();
+    if (any) this.look();
+  }
+
+  /** A log here, by its key: another's, one carried, or this device's own, now or before (0859). */
+  private bindingHere(state: State, core: string): PackLogBinding | null {
+    const own = Object.values(state.mine).flatMap((m) => [m.binding, ...(m.former ?? [])]).find((b) => b.core === core);
+    return state.theirs[core]?.binding ?? state.carried?.[core]?.binding ?? own ?? null;
+  }
+
+  /** Why each log kept is, as last looked at, by its key. */
+  private keptWhy = new Map<string, string>();
+
+  /**
+   * The logs whose work is on a chain let go of (0868, step 7, part 5): deleted, and noted, so that none is taken again but
+   * one said longer than it was. Of a space this device's person reads, by what it read itself (heldHere); of any other,
+   * by the word of a device whose person reads it, that a chain held here holds it as far as this device has it. A log
+   * that holds a past version still to be had back (0756) waits for it. Each that stays, why (logsKept).
+   */
+  letGoOfLogs(): Promise<void> {
+    return this.writing(async () => {
+      const chains = this.ctx.refs?.() ?? null;
+      if (this.closed || this.ctx.closing() || this.ctx.listeningOut() || !chains) return;
+      const state = await this.load();
+      const [mine, theirs, carried] = [Object.entries(state.mine), Object.entries(state.theirs), Object.entries(state.carried ?? {})];
+      if (!mine.length && !theirs.length && !carried.length) return this.dropStore();
+      const git = this.ctx.git();
+      const r = await this.readers();
+      const me = this.ctx.carrier() ? undefined : r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
+      const awaited = new Set((await letGoListFor(await git.gitDir()).entries()).flatMap(([, item]) => (item.sealed ? [item.sealed.log] : [])));
+      const numbers = await chains.numbers();
+      const why = new Map<string, string>();
+      const gone: { core: string; g: Gone; name?: string }[] = [];
+      /** By a word, for a log of a space not read here: the chain it names here, and as far, and the log no longer than it says. */
+      const byWord = (b: PackLogBinding): Gone | string => {
+        const length = Math.max(this.lengthHere(b.core), this.saidLengths.get(b.core) ?? 0);
+        const w = (this.words.get(b.core) ?? []).find((x) => (numbers[`${b.space}/${x.chain}`] ?? -1) >= x.seq && (x.length === undefined || x.length >= length));
+        return w ? { binding: b, ...w, word: true } : 'no device that reads it has said yet that its newer copy holds it';
+      };
+      const settle = (core: string, found: Gone | string, name?: string): boolean => {
+        const waits = awaited.has(core) ? 'a past version is still to be fetched from it' : typeof found === 'string' ? found : null;
+        if (waits) why.set(core, waits);
+        else gone.push({ core, g: found as Gone, ...(name ? { name } : {}) });
+        return !waits;
+      };
+      for (const [core, x] of carried) {
+        // Its space read here now: followed as a reader's from now on, from its start, its blocks kept.
+        if (me && r.reads(me, x.binding.space)) {
+          const open = this.carriedOpen.get(core);
+          open?.range?.destroy();
+          await open?.core.close().catch(() => undefined);
+          this.carriedOpen.delete(core);
+          delete state.carried![core];
+          state.theirs[core] ??= { binding: x.binding, taken: 0 };
+          await this.save();
+          this.read(core);
+          continue;
+        }
+        settle(core, byWord(x.binding));
+      }
+      for (const [core, x] of theirs) settle(core, r.reads(me, x.binding.space) ? await this.heldHere(chains, numbers, core, x, r.signerReads(x.binding.by, x.binding.space)) : byWord(x.binding));
+      for (const [space, x] of mine) {
+        const b = x.binding;
+        if (!b.core) continue;
+        let found: Gone | string;
+        if (r.reads(me, space)) {
+          const held = await this.holdsAll(chains, space, Object.values(x.refs), x.data ?? {});
+          found = typeof held === 'string' ? held : { binding: b, chain: this.ctx.myKey(), seq: held.seq };
+        } else found = byWord(b);
+        // Its logs before (0859) with it: this one went on from them.
+        const all = [b.core, ...(x.former ?? []).map((f) => f.core)];
+        if (all.some((c) => awaited.has(c))) why.set(b.core, 'a past version is still to be fetched from it');
+        else if (settle(b.core, found, x.named ?? `packs/${space}`)) {
+          for (const f of x.former ?? []) gone.push({ core: f.core, g: { ...(found as Gone), binding: f } });
+        }
+      }
+      this.keptWhy = why;
+      const since = state.lookedSince ?? Date.now();
+      if (gone.length || !state.lookedSince) {
+        state.lookedSince = since;
+        for (const { core, g } of gone) (state.gone ??= {})[core] = g;
+        for (const { core, name } of gone) {
+          delete state.theirs[core];
+          delete state.carried?.[core];
+          if (name) delete state.mine[(state.gone![core]!).binding.space];
+        }
+        // Noted before any is deleted: stopped between the two, a log's blocks stay in a store that goes with the last.
+        await this.save();
+        for (const { core, name } of gone) await this.deleteLog(core, name).catch((e: Error) => this.ctx.log(`peers: a pack log let go of not deleted yet: ${e.message}`));
+      }
+      if (!gone.length) return;
+      this.ctx.log(`peers: ${gone.length} pack ${gone.length === 1 ? 'log' : 'logs'} let go of, their work on chains now; ${why.size} kept`);
+      // Said to the devices here, which may let theirs go by it.
+      for (const link of this.ctx.links()) void this.say(link).catch(() => undefined);
+    });
+  }
+
+  /**
+   * Whether what a log this device reads holds is on a chain, by its own reading; else why not. `reads`: whether its
+   * signer reads its space still; of one who does not, nothing more is read (readLog), so what was is all there is to hold.
+   */
+  private async heldHere(chains: SealedRefs, numbers: Record<string, number>, core: string, x: State['theirs'][string], reads: boolean): Promise<Gone | string> {
+    const { by, space } = x.binding;
+    // Its own device's chain is read here, begun with all that device had.
+    const device = chains.readBySigner(space, by);
+    const seq = device ? numbers[`${space}/${device}`] : undefined;
+    if (device && seq !== undefined) return { binding: x.binding, chain: device, seq };
+    if (this.keyAwaited.has(core)) return 'the key it opens with is not here yet';
+    const length = Math.max(this.lengthHere(core), this.saidLengths.get(core) ?? 0);
+    if ((reads && (!this.cores.has(core) || x.latest !== undefined)) || x.taken < length) return 'it is not read to its end yet';
+    const git = this.ctx.git();
+    const at = (kind: string) => git.refs(`${SEALED_SPACES}${by}/${space}/${kind}/`);
+    const shelves = Object.fromEntries((await at('data')).map((d) => [d.name.split('/data/')[1]!, d.oid]));
+    const held = await this.holdsAll(chains, space, (await at('heads')).map((h) => h.oid), shelves);
+    return typeof held === 'string' ? held : { binding: x.binding, chain: this.ctx.myKey(), seq: held.seq, length: x.taken };
+  }
+
+  /**
+   * Whether this device's chain of a space holds these branches and shelves, and its number; else why not. A shelf
+   * counts only while it is the latest this device has of a device still in the workspace: none keeps any other.
+   */
+  private async holdsAll(chains: SealedRefs, space: string, heads: string[], shelves: Record<string, string>): Promise<{ seq: number } | string> {
+    const chain = await chains.ownChain(space);
+    if (!chain) return 'this device has no newer copy of its space yet';
+    for (const h of heads) if (!(await chain.holds(h))) return 'work in it is not in this device’s newer copy yet';
+    const now = Object.keys(shelves).length ? await dataRefs(this.ctx.git()) : {};
+    for (const [n, oid] of Object.entries(shelves)) {
+      const device = n.split('/')[1]!;
+      if ((now[n] && now[n] !== oid) || !(device === this.ctx.myKey() || this.ctx.personOfDevice(device))) continue;
+      if (!(await chain.holds(oid))) return 'a device’s data in it is not in this device’s newer copy yet';
+    }
+    return { seq: chain.seq };
+  }
+
+  /** A log deleted from the store, every session of it closed: this device's own by its name, another's by its key. */
+  private async deleteLog(core: string, name?: string): Promise<void> {
+    this.carriedOpen.get(core)?.range?.destroy();
+    this.carriedOpen.delete(core);
+    this.cores.delete(core);
+    if (name) this.mineOpen.delete(name);
+    this.words.delete(core);
+    this.saidLengths.delete(core);
+    this.unjudged.delete(core);
+    this.keyAwaited.delete(core);
+    const session = (await this.open()).get({ key: Buffer.from(core, 'hex') });
+    await session.ready();
+    await session.purge();
+  }
+
+  /** The store's folder deleted, no log left in it: while it is not open, as Kuraa next starts where it is now. */
+  private async dropStore(): Promise<void> {
+    if (this.store || this.opening) return;
+    await rm(this.dir, { recursive: true, force: true });
+  }
+
+  /**
+   * The logs kept still, for Health: whose each is (the key it is signed by), and why; none until this device has looked
+   * for LOGS_KEPT_MS, as they go by themselves once the devices that hold their work have met.
+   */
+  async logsKept(): Promise<{ by: string; why: string }[]> {
+    const state = await this.load();
+    if (!this.keptWhy.size || Date.now() - (state.lookedSince ?? Date.now()) < LOGS_KEPT_MS) return [];
+    return [...this.keptWhy].flatMap(([core, why]) => {
+      const b = this.bindingHere(state, core);
+      return b ? [{ by: b.by, why }] : [];
+    });
   }
 
   /**
@@ -1150,7 +1405,10 @@ export class SealedPacks {
       return;
     }
     const run = this.readLog(coreKey)
-      .then(() => void this.keyAwaited.delete(coreKey))
+      .then(() => {
+        this.keyAwaited.delete(coreKey);
+        this.look();
+      })
       .catch((e: Error) => {
         // Its key not here yet: waited for, and said once it has been for a while (0777).
         if (e instanceof NoKey) {
@@ -1490,6 +1748,7 @@ export class SealedPacks {
   async close(): Promise<void> {
     this.closed = true;
     if (this.carriedCameTimer) clearTimeout(this.carriedCameTimer);
+    if (this.lookTimer) clearTimeout(this.lookTimer);
     // Others' logs being read let go of first, their blocks asked for no longer waited for: a block waits for a device
     // that holds it as long as its get's timeout (30 s), an update as long as UPDATE_WAIT, and the device that held it
     // may just have gone (a stop held up 30 s and more, then the next device's too: a test's devices stopped one

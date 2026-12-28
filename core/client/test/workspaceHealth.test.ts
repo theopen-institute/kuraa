@@ -190,6 +190,12 @@ describe('a workspace’s health', () => {
     expect(fromServersLines(facts())).toEqual([]);
   });
 
+  it('says older sealed copies kept until a newer one holds them, once for all (0868, step 7)', () => {
+    const logsKept = [{ name: 'Bo', why: 'it is not read to its end yet' }, { name: 'Cy', why: 'another' }];
+    const lines = healthLines(facts({ counted: { ...counted(), logsKept } }), NOW);
+    expect(lines.map((l) => [l.level, l.text])).toEqual([['delayed', 'Older encrypted copies of work from Bo, Cy are still kept here (it is not read to its end yet). Nothing is lost.']]);
+  });
+
   it('says a whole sealed copy missing a part: another’s read no further, delayed; this device’s own not sent, failing (0868 step 6, 0995 step 6)', () => {
     const sealedRefused = [
       { name: 'Bo', here: false, why: 'the tree 1234 is not here', at: NOW },

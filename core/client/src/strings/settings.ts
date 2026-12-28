@@ -374,6 +374,8 @@ export const settingsStrings = {
     notCarried: message('Kuraa couldn’t finish updating this workspace for this version: {what} ({why}). It tries again each time the workspace opens.', 'what', 'why'),
     /** 0868, step 6: a whole sealed copy that does not hold the whole history, another's or this device's own. */
     sealedRefused: message('{name}’s device sent its history with a part missing ({why}, at {at}), so this device stopped taking it in. Your files here are fine; {name}’s device has to repair its history before it can send it again.', 'name', 'at', 'why'),
+    /** 0868, step 7: older sealed copies kept until a newer one is known to hold their work. */
+    logsKept: message('Older encrypted copies of work from {names} are still kept here ({why}). Nothing is lost.', 'names', 'why'),
     /** 0846, 0962: a device whose copy began a history of its own, its work not yet added to the workspace's. */
     apart: message('Not in step with {device}: no history in common. It adds its work to this workspace’s by itself once it is on and has the workspace’s history. Nothing is lost.', 'device'),
     apartOlder: message('Not in step with {device}: no history in common. It runs an older Kuraa. Update Kuraa there, and it adds its work to this workspace’s by itself.', 'device'),

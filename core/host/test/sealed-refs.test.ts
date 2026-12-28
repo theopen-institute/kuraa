@@ -11,7 +11,7 @@ import crypto from 'hypercore-crypto';
 import { copyPlaceOf, PART_MOST, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, WHOLE_LEAST, type RefEnvelope } from '../src/peers/sealedRefs.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { makeEpochKey, openBlock, type EpochKey } from '../src/signer.js';
-import { splitSignature, sshSigner } from '../src/signing.js';
+import { signCommitObject, splitSignature, sshSigner } from '../src/signing.js';
 import type { Repository } from '../src/repository.js';
 import type { PeerLink } from '../src/peers/link.js';
 import { duplexPair } from 'node:stream';
@@ -41,7 +41,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][]; copies?: { value: FetchVersions | null } } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][]; copies?: { value: FetchVersions | null }; cannotTell?: { value: boolean }; baseWait?: { value: number } } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -61,6 +61,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
   const epoch = makeEpochKey(WS, SPACE);
   epochs.add(epoch);
   const said: string[] = [];
+  const again = { count: 0 };
   // What it took in of others' chains, in order: each pack into its own history, as SealedPacks.takeIn takes it.
   const taken: { by: string; space: string; refs: Record<string, string> }[] = [];
   const refs = new SealedRefs({
@@ -74,6 +75,8 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     signingKeyOf: async (d) => keysOf.get(d) ?? null,
     reads: (d) => !notReading.has(d),
     readOnce: async () => false,
+    keeps: async (d) => (o.cannotTell?.value ? null : !notReading.has(d)),
+    again: () => void (again.count += 1),
     inRoomTurn: (fetch) => fetch(o.room?.value ?? 1e9),
     moved: () => undefined,
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
@@ -82,16 +85,17 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     ...(o.progress ? { progress: () => o.progress!.value } : {}),
     ...(o.copies ? { wholeCopies: () => (o.copies!.value ? { get: o.copies!.value, prove: async () => new Map() } : null) } : {}),
     open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
-    takeIn: async (by, space, envelope, pack) => {
+    baseWait: () => o.baseWait?.value ?? 0,
+    takeIn: async (by, space, envelope, pack, how) => {
       // The pieces it came in, each as it came (1000 S3).
       const pieces: Buffer[] = [];
       for await (const c of pack.chunks()) pieces.push(Buffer.from(c));
       o.pieces?.push(pieces.map((p) => p.length));
       execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: dir, input: Buffer.concat(pieces) });
-      taken.push({ by, space, refs: envelope.refs });
+      if (!how?.objectsOnly) taken.push({ by, space, refs: envelope.refs });
     },
   });
-  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken };
+  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken, again };
 }
 
 /**
@@ -126,10 +130,10 @@ const piecesTaken = (takes: number[][]) => (r: Repository): Repository => {
 };
 
 /** A link to `from`, as the taking device sees it: its sealed refs as said, and its sealed repository served on a stream. */
-async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; got?: { bytes: number }; gives?: (space: string) => boolean } = {}): Promise<PeerLink> {
+async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; got?: { bytes: number }; gives?: (space: string) => boolean; says?: Record<string, string> } = {}): Promise<PeerLink> {
   return {
     key: from.device,
-    sealed: await from.refs.said(),
+    sealed: o.says ?? (await from.refs.offered()),
     // Let in there (0901, 0961): a fetch waits for it.
     letInThere: true,
     closed: false,
@@ -252,7 +256,8 @@ describe('sealed refs, whole packs no oftener than a floor (0868, item 7; the tr
       last = next;
     }
     // The floor lowered to what the packs since come to: the next is whole.
-    const since = (JSON.parse(readFileSync(join(w.dir, '.git', 'kuraa', 'history', 'sealed-refs.json'), 'utf8')) as Record<string, { since: number }>)[SPACE]!.since;
+    let since = 0;
+    for (let at = last; at !== c1; at = (await sealed.commit(at))!.parents[0]!) for (const e of await sealed.list(`${at}:pack`, { sizes: true })) since += e.size ?? 0;
     expect(since).toBeGreaterThan(0);
     least.value = since;
     const next = await w.refs.append(SPACE, { main: w.commit('after.md', 'after\n') });
@@ -464,10 +469,10 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
-  it('take the chain of a device that signed in again with a new key: made whole at once, all of it signed by that key (0433, 1004)', async () => {
+  it('take the chain of a device that signed in again with a new key: begun again at once on the base it was on, all since signed by that key (0433, 1004)', async () => {
     const w = workspace();
     const other = workspace('12'.repeat(32));
-    await w.refs.append(SPACE, { main: w.commit('plan.md', 'the plan\n') });
+    const base = await w.refs.append(SPACE, { main: w.commit('plan.md', 'the plan\n') });
     const before = await w.refs.append(SPACE, { main: w.commit('two.md', 'more\n') });
     expect(await other.refs.fetchFrom(await linkTo(w))).toBe(1);
     w.signInAgain();
@@ -475,7 +480,7 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     const refs = { main: git(w.dir, 'rev-parse', 'HEAD') };
     const again = await w.refs.append(SPACE, refs);
     expect(again).not.toBe(before);
-    expect((await (await w.refs.sealed()).commit(again!))!.parents).toEqual([]);
+    expect((await (await w.refs.sealed()).commit(again!))!.parents).toEqual([base]);
     expect(await other.refs.fetchFrom(await linkTo(w))).toBe(1);
     // Then as ever: nothing where nothing moved, and a thin pack on it where it did.
     expect(await w.refs.append(SPACE, refs)).toBeNull();
@@ -854,14 +859,16 @@ describe('sealed refs of a device that let past versions go (0868, step 7; 0756)
     b.refs.close();
   });
 
-  it('make a chain whole again by the copies already sealed here, asking no one', async () => {
+  it('make a base again by the copies already sealed here, asking no one', async () => {
     const asked: string[] = [];
-    const a = workspace(DEVICE, { copies: { value: async (wanted) => (asked.push(...wanted.map((w) => w.oid)), new Map()) } });
+    const wholeLeast = { value: WHOLE_LEAST };
+    const a = workspace(DEVICE, { wholeLeast, copies: { value: async (wanted) => (asked.push(...wanted.map((w) => w.oid)), new Map()) } });
     const { oid, tip, letGo } = await takes(a);
-    const before = await a.refs.append(SPACE, { main: tip });
+    await a.refs.append(SPACE, { main: tip });
+    const before = await a.refs.append(SPACE, { main: a.commit('long.md', `${randomBytes(4000).toString('hex')}\n`) });
     await letGo();
-    a.signInAgain();
-    const whole = await a.refs.append(SPACE, { main: tip });
+    wholeLeast.value = 0;
+    const whole = await a.refs.append(SPACE, { main: git(a.dir, 'rev-parse', 'HEAD') });
     expect(whole).not.toBeNull();
     expect(whole).not.toBe(before);
     expect(asked).toEqual([]);
@@ -1045,14 +1052,20 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
   }, 60_000);
 
   it('name the copies already sealed again in a whole pack, not sealing them again', async () => {
-    const a = workspace();
+    const wholeLeast = { value: WHOLE_LEAST };
+    const a = workspace(DEVICE, { wholeLeast });
     const first = a.commit('picture.png', randomBytes(100 * 1024));
     const c1 = (await a.refs.append(SPACE, { main: first }))!;
     const sealed = await a.refs.sealed();
     const tree = await sealed.objectAt(c1, 'large');
-    // Its state lost: the next commit is a whole pack, the copy named by the same tree.
+    // Its state lost: its chain begins again on its base, which has the picture; the next base names the copy by the same
+    // tree.
     rmSync(join(a.dir, '.git', 'kuraa', 'history', 'sealed-refs.json'));
     (a.refs as unknown as { state: unknown }).state = null;
+    const again = (await a.refs.append(SPACE, { main: a.commit('long.md', `${randomBytes(4000).toString('hex')}\n`) }))!;
+    expect((await sealed.commit(again))!.parents).toEqual([c1]);
+    expect(await sealed.objectAt(again, 'large')).toBeNull();
+    wholeLeast.value = 0;
     const second = a.commit('notes.md', 'n\n');
     const c2 = (await a.refs.append(SPACE, { main: second }))!;
     expect((await sealed.commit(c2))!.parents).toEqual([]);
@@ -1158,7 +1171,11 @@ describe('sealed refs, collected by what is kept (0956)', () => {
     await mergeFrom(bo, ada);
     await bo.refs.append(SPACE, { main: bo.commit('notes.md', 'n\n') });
     // Cy writes twice, naming Ada's chain as it was, and goes quiet: in git's collection, that kept Ada's old packs.
+    await mergeFrom(cy, ada);
     await cy.refs.append(SPACE, { main: cy.commit('cy.md', 'c\n') });
+    ada.commit('ada.md', 'a\n');
+    while (!(await (await ada.refs.sealed()).commit(await tipOf(ada, DEVICE)))!.parents.length) await ada.refs.append(SPACE, { main: ada.commit('ada.md', `${crypto.randomBytes(8).toString('hex')}\n`) });
+    await carry(ada);
     await mergeFrom(cy, ada);
     const cyLast = (await cy.refs.append(SPACE, { main: git(cy.dir, 'rev-parse', 'HEAD') }))!;
     const named = (await (await cy.refs.sealed()).commit(cyLast))!.parents[1]!;
@@ -1179,7 +1196,8 @@ describe('sealed refs, collected by what is kept (0956)', () => {
     }
     await mergeFrom(ada, bo);
     const adaLast = (await ada.refs.append(SPACE, { main: git(ada.dir, 'rev-parse', 'HEAD') }))!;
-    expect((await (await ada.refs.sealed()).commit(adaLast))!.parents).toHaveLength(2);
+    // Bo's base, the later: Ada's chain moves to it.
+    expect((await (await ada.refs.sealed()).commit(adaLast))!.parents).toEqual((await lineOf(await bo.refs.sealed(), await tipOf(bo, BO))).slice(-1));
     await mergeFrom(bo, ada);
     await bo.refs.append(SPACE, { main: git(bo.dir, 'rev-parse', 'HEAD') });
     await mergeFrom(bo, cy);
@@ -1266,5 +1284,300 @@ describe('sealed refs, collected by what is kept (0956)', () => {
     await cy.refs.read();
     expect(git(cy.dir, 'cat-file', '-t', git(bo.dir, 'rev-parse', 'HEAD'))).toBe('commit');
     for (const w of [ada, bo, cy]) w.refs.close();
+  });
+});
+
+describe('one full copy of a space, shared by its chains (0868)', () => {
+  const BO = '12'.repeat(32);
+  const CY = 'bc'.repeat(32);
+  const SERVER = '9a'.repeat(32);
+  const NEW = '78'.repeat(32);
+  type W = ReturnType<typeof workspace>;
+  const ADAS = `${SPACE}/${DEVICE}`;
+  const head = (w: W) => git(w.dir, 'rev-parse', 'HEAD');
+  const append = async (w: W) => w.refs.append(SPACE, { main: head(w) });
+  const tipOf = async (w: W, device: string) => (await w.refs.said())[`${SPACE}/${device}`]!;
+  const fetchAll = async (w: W, ...from: W[]) => {
+    for (const f of from) await w.refs.fetchFrom(await linkTo(f));
+    if (w.device !== SERVER) await w.refs.read();
+  };
+  const takeOver = (w: W, from: W) => git(w.dir, 'reset', '-q', '--hard', head(from));
+  const merge = (w: W, from: W) => git(w.dir, 'merge', '-q', '--no-edit', '--allow-unrelated-histories', head(from));
+  /** The commit a chain's line comes down to: its base. */
+  const rootOf = async (w: W, device: string) => {
+    const sealed = await w.refs.sealed();
+    let at = await tipOf(w, device);
+    for (let c = await sealed.commit(at); c!.parents.length; c = await sealed.commit(at)) at = c!.parents[0]!;
+    return at;
+  };
+  const says = async (w: W, commit: string) => (await (await w.refs.sealed()).rawCommit(commit))!.toString('latin1').split('\n\n').at(-1)!;
+  /** The commits with no parent a sealed repository holds, and the sealed copies of binary files. */
+  const holds = async (w: W) => {
+    await w.refs.collect({ graceMs: 0 });
+    const dir = join(w.dir, '.git', 'kuraa', 'history', 'sealed.git');
+    const commits = git(dir, 'cat-file', '--batch-all-objects', '--batch-check=%(objecttype) %(objectname)').split('\n').filter((l) => l.startsWith('commit ')).map((l) => l.slice(7));
+    const copies = new Set(commits.flatMap((c) => git(dir, 'ls-tree', '-r', '-d', '--name-only', c).split('\n').filter((p) => /^large\/..\/.{32}$/.test(p))));
+    return { roots: commits.filter((c) => !/^parent /m.test(git(dir, 'cat-file', 'commit', c))), copies: copies.size };
+  };
+  const close = (...of: W[]) => {
+    for (const w of of) w.refs.close();
+  };
+  const long = (n = 4000) => `${randomBytes(n).toString('hex')}\n`;
+
+  it('begin on another’s base, holding only what it has not: held once with its pictures by who carries both, read whole from there', async () => {
+    const [ada, bo, server, cy] = [workspace(), workspace(BO), workspace(SERVER, { readsNothing: true }), workspace(CY)];
+    ada.commit('picture.png', randomBytes(100 * 1024));
+    ada.commit('plan.md', long());
+    const base = (await append(ada))!;
+    expect(await says(ada, base)).toMatch(/^Kuraa-Sealed: whole\nKuraa-Sealed-Seq: 1\nKuraa-Sealed-Base: 1\n/);
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    bo.commit('notes.md', 'n\n');
+    const bos = (await append(bo))!;
+    const sealedB = await bo.refs.sealed();
+    expect((await sealedB.commit(bos))!.parents).toEqual([base]);
+    expect((await sealedB.list(bos, { recursive: true, sizes: true })).reduce((n, e) => n + (e.size ?? 0), 0)).toBeLessThan(2000);
+    // Bo alone met: his chain taken with the base under it, though no ref of Ada's is there.
+    await (await bo.refs.sealed()).deleteRef(`refs/sealed/${ADAS}`);
+    await fetchAll(server, bo);
+    expect(await server.refs.said()).toEqual({ [`${SPACE}/${BO}`]: bos });
+    await fetchAll(server, ada);
+    expect(await holds(server)).toEqual({ roots: [base], copies: 1 });
+    await fetchAll(cy, server);
+    expect(git(cy.dir, 'ls-tree', '--name-only', head(bo))).toBe('notes.md\npicture.png\nplan.md');
+    expect(git(cy.dir, 'fsck', '--full', '--no-dangling', head(bo))).toBe('');
+    // Bo's branches are his own chain's to say, never the base's as his.
+    expect(cy.taken.filter((t) => t.by === bo.signing.publicKey.toString('hex')).map((t) => t.refs)).toEqual([{ main: head(bo) }]);
+    expect([...server.said, ...cy.said].filter((m) => /not (taken|read|fetched)/.test(m))).toEqual([]);
+    close(ada, bo, server, cy);
+  });
+
+  it('settle on one of two made apart, each device moving its own chain, the other base and its copies gone', async () => {
+    const [ada, bo, server] = [workspace(), workspace(BO), workspace(SERVER, { readsNothing: true })];
+    ada.commit('picture.png', randomBytes(100 * 1024));
+    // The same history on both, as devices of a workspace just sealed: each begins before it hears the other.
+    git(bo.dir, 'fetch', '-q', ada.dir, 'main');
+    git(bo.dir, 'reset', '-q', '--hard', 'FETCH_HEAD');
+    const [a1, b1] = [(await append(ada))!, (await append(bo))!];
+    await fetchAll(server, ada, bo);
+    expect(await holds(server)).toMatchObject({ copies: 2 });
+    await fetchAll(ada, bo);
+    await fetchAll(bo, ada);
+    const [won, lost] = a1 < b1 ? [ada, bo] : [bo, ada];
+    const best = a1 < b1 ? a1 : b1;
+    expect([lost.again.count > 0, won.again.count]).toEqual([true, 0]);
+    // The one on the better base stays; the other moves, though nothing it holds moved; and neither again.
+    expect(await append(won)).toBeNull();
+    const moved = (await append(lost))!;
+    expect((await (await lost.refs.sealed()).commit(moved))!.parents).toEqual([best]);
+    expect(await append(lost)).toBeNull();
+    await fetchAll(server, ada, bo);
+    expect(await holds(server)).toEqual({ roots: [best], copies: 1 });
+    await fetchAll(won, lost);
+    expect(await append(won)).toBeNull();
+    // Its own base it was on is kept on its own device alone, till it next moves.
+    expect((await holds(lost)).roots.sort()).toEqual([a1, b1].sort());
+    close(ada, bo, server);
+  });
+
+  it('make the next as all the chains’ packs come to as much, one for all; a device away keeps the last alive until it is back', async () => {
+    const wholeLeast = { value: 20_000 };
+    const [ada, bo, cy, server] = [workspace(DEVICE, { wholeLeast }), workspace(BO, { wholeLeast }), workspace(CY, { wholeLeast }), workspace(SERVER, { readsNothing: true })];
+    ada.commit('plan.md', 'p\n');
+    const first = (await append(ada))!;
+    for (const w of [bo, cy]) {
+      await fetchAll(w, ada);
+      takeOver(w, ada);
+      w.commit(`${w.device.slice(0, 2)}.md`, long(8000));
+      await append(w);
+      await fetchAll(server, w);
+    }
+    // Neither's packs alone come to it; together, as Ada holds them, with hers they do.
+    await fetchAll(ada, bo, cy);
+    merge(ada, bo);
+    ada.commit('more.md', long(8000));
+    expect((await (await ada.refs.sealed()).commit((await append(ada))!))!.parents[0]).toBe(first);
+    ada.commit('again.md', 'a\n');
+    const next = (await append(ada))!;
+    expect(await says(ada, next)).toMatch(/\nKuraa-Sealed-Base: 2\n/);
+    // It holds what Bo wrote, merged; what Cy did, not merged there yet, it does not say it holds.
+    expect(await says(ada, next)).toContain(`Kuraa-Sealed-Holds: ${BO} `);
+    expect(await says(ada, next)).not.toContain(CY);
+    await fetchAll(server, ada);
+    await fetchAll(bo, server);
+    takeOver(bo, ada);
+    await append(bo);
+    await fetchAll(server, bo);
+    expect(await rootOf(server, BO)).toBe(next);
+    // Cy is away: the base under Cy's chain is kept, and all of it is there for a new device.
+    expect((await holds(server)).roots.sort()).toEqual([first, next].sort());
+    const fresh = workspace(NEW);
+    await fetchAll(fresh, server);
+    for (const w of [ada, bo, cy]) expect(git(fresh.dir, 'fsck', '--full', '--no-dangling', head(w))).toBe('');
+    // Back, Cy moves, bringing what the base has not.
+    await fetchAll(cy, server);
+    const cys = (await append(cy))!;
+    expect((await (await cy.refs.sealed()).commit(cys))!.parents).toEqual([next]);
+    await fetchAll(server, cy);
+    expect((await holds(server)).roots).toEqual([next]);
+    const last = workspace('66'.repeat(32));
+    await fetchAll(last, server);
+    for (const w of [ada, bo, cy]) expect(git(last.dir, 'fsck', '--full', '--no-dangling', head(w))).toBe('');
+    close(ada, bo, cy, server, fresh, last);
+  });
+
+  it('wait a moment before the next is made, writing packs meanwhile, and make none where another came first', async () => {
+    const wholeLeast = { value: 0 };
+    const [ada, bo] = [workspace(DEVICE, { wholeLeast, baseWait: { value: 60_000 } }), workspace(BO, { wholeLeast })];
+    ada.commit('plan.md', 'p\n');
+    const first = (await append(ada))!;
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    ada.commit('long.md', long());
+    await append(ada);
+    ada.commit('on.md', 'o\n');
+    await append(ada);
+    expect(await rootOf(ada, DEVICE)).toBe(first);
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    await append(bo);
+    expect(await rootOf(bo, BO)).toBe(first);
+    // The packs on it being as much, Ada's among them, Bo's next is the base, though nothing moved.
+    const made = (await append(bo))!;
+    expect(await rootOf(bo, BO)).toBe(made);
+    expect(await append(bo)).toBeNull();
+    await fetchAll(ada, bo);
+    expect((await (await ada.refs.sealed()).commit((await append(ada))!))!.parents).toEqual([made]);
+    close(ada, bo);
+  });
+
+  it('begin on none with a hole, nor take a chain on what is no base; the base of one who left still stands, on the word of who began on it', async () => {
+    const ada = workspace();
+    ada.commit('plan.md', 'p\n');
+    const first = (await append(ada))!;
+    ada.commit('more.md', 'm\n');
+    const thin = (await append(ada))!;
+    const bo = workspace(BO);
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    const bos = (await append(bo))!;
+    // Ada out, her key no one's here: a new device given Bo's chain alone reads the base she made under it.
+    keysOf.delete(DEVICE);
+    notReading.add(DEVICE);
+    const cy = workspace(CY);
+    await bo.refs.letGoOfUnread();
+    await fetchAll(cy, bo);
+    expect(await cy.refs.said()).toEqual({ [`${SPACE}/${BO}`]: bos });
+    expect(git(cy.dir, 'fsck', '--full', '--no-dangling', head(bo))).toBe('');
+    cy.commit('c.md', 'c\n');
+    expect((await (await cy.refs.sealed()).commit((await append(cy))!))!.parents).toEqual([first]);
+    // A chain said to begin on a pack that is no base: refused, by who carries it too.
+    const sealed = await bo.refs.sealed();
+    const tree = await sealed.treeAt(bos);
+    const who = `${BO} <sealed@kuraa> 0 +0000`;
+    const forged = await sealed.writeRawCommit(signCommitObject(Buffer.from(`tree ${tree}\nparent ${thin}\nauthor ${who}\ncommitter ${who}\n\nKuraa-Sealed: based\nKuraa-Sealed-Seq: 9\n`), bo.signing));
+    await sealed.setRef(`refs/sealed/${SPACE}/${BO}`, forged);
+    const server = workspace(SERVER, { readsNothing: true });
+    await fetchAll(server, bo);
+    expect(await server.refs.said()).toEqual({});
+    expect(server.said.some((m) => /not taken: /.test(m))).toBe(true);
+    close(ada, bo, cy, server);
+  });
+
+  it('let go of a chain whose signer reads the space no more once a base holds all of it, never before; said and served no more at once (step 7, part 4)', async () => {
+    const wholeLeast = { value: WHOLE_LEAST };
+    const cannotTell = { value: false };
+    const [ada, bo, server] = [workspace(), workspace(BO, { wholeLeast, cannotTell }), workspace(SERVER, { readsNothing: true })];
+    ada.commit('plan.md', 'p\n');
+    await append(ada);
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    bo.commit('notes.md', long());
+    await append(bo);
+    ada.commit('last.md', 'l\n');
+    const adas = (await append(ada))!;
+    for (const w of [bo, server]) await fetchAll(w, ada);
+    await fetchAll(server, bo);
+    // Whether she reads it not to be told: nothing changes.
+    notReading.add(DEVICE);
+    cannotTell.value = true;
+    await bo.refs.letGoOfUnread();
+    expect(await bo.refs.offered()).toHaveProperty(ADAS);
+    cannotTell.value = false;
+    for (const w of [bo, server]) {
+      await w.refs.letGoOfUnread();
+      expect(await w.refs.offered()).not.toHaveProperty(ADAS);
+      expect((await w.refs.said())[ADAS]).toBe(adas);
+    }
+    const cy = workspace(CY);
+    await fetchAll(cy, server);
+    expect(Object.keys(await cy.refs.said())).toEqual([`${SPACE}/${BO}`]);
+    // Let back in: said again, nothing sent twice; and out again.
+    notReading.delete(DEVICE);
+    await bo.refs.letGoOfUnread();
+    expect(await bo.refs.offered()).toHaveProperty(ADAS);
+    notReading.add(DEVICE);
+    // Bo makes a base without her last work, read but not merged: her chain stays, the only copy but hers.
+    wholeLeast.value = 0;
+    bo.commit('b.md', 'b\n');
+    expect(await says(bo, (await append(bo))!)).not.toContain('Holds');
+    await fetchAll(server, bo);
+    for (const w of [bo, server]) {
+      await w.refs.letGoOfUnread();
+      expect((await w.refs.said())[ADAS]).toBe(adas);
+    }
+    // Merged, and in the next: gone from both, by a server on the base's word, and collected.
+    merge(bo, ada);
+    const last = await rootOf(bo, BO);
+    for (let n = 0; (await rootOf(bo, BO)) === last; n++) {
+      expect(n).toBeLessThan(6);
+      bo.commit(`c${n}.md`, long());
+      await append(bo);
+    }
+    expect(await says(bo, await rootOf(bo, BO))).toContain(`Kuraa-Sealed-Holds: ${DEVICE} 2\n`);
+    await fetchAll(server, bo);
+    for (const w of [bo, server]) {
+      await w.refs.letGoOfUnread();
+      expect(Object.keys(await w.refs.said())).toEqual([`${SPACE}/${BO}`]);
+    }
+    await holds(server);
+    expect(await (await server.refs.sealed()).has(adas)).toBe(false);
+    // A device that still says it is not asked for it.
+    let asked = 0;
+    const older = await linkTo(ada, { says: { [ADAS]: adas } });
+    const openGit = older.openGit.bind(older);
+    older.openGit = (...a: Parameters<typeof openGit>) => (asked++, openGit(...a));
+    await bo.refs.heard(older);
+    expect(asked).toBe(0);
+    close(ada, bo, server, cy);
+  });
+
+  it('go on by packs where the next cannot be made, tried again later', async () => {
+    const wholeLeast = { value: WHOLE_LEAST };
+    const bo = workspace(BO, { wholeLeast });
+    bo.commit('plan.md', long());
+    const first = (await append(bo))!;
+    bo.commit('last.md', long());
+    await append(bo);
+    // A file missing here, its history to be mended (0826).
+    const lost = git(bo.dir, 'rev-parse', 'HEAD:last.md');
+    const kept = execFileSync('git', ['cat-file', 'blob', lost], { cwd: bo.dir });
+    bo.commit('on.md', 'o\n');
+    rmSync(join(bo.dir, '.git', 'objects', lost.slice(0, 2), lost.slice(2)));
+    wholeLeast.value = 0;
+    await append(bo);
+    expect(await rootOf(bo, BO)).toBe(first);
+    expect(bo.said.some((m) => /not made yet|does not hold the whole history/.test(m))).toBe(true);
+    execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: bo.dir, input: kept });
+    expect(await append(bo)).toBeNull();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 3600_000);
+    try {
+      const next = (await append(bo))!;
+      expect((await (await bo.refs.sealed()).commit(next))!.parents).toEqual([]);
+      expect(await bo.refs.refused()).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    close(bo);
   });
 });

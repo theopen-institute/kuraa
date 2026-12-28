@@ -23,7 +23,7 @@ describe('names seen (0292)', () => {
     const names = new NamesSeen(dir);
     expect(await names.note(new Map([['a', 'Peter Graif']]), 10)).toEqual(new Map());
     expect(await new NamesSeen(dir).note(new Map([['a', 'Peter']]), 20)).toEqual(new Map([['a', { from: 'Peter Graif', at: 20 }]]));
-    expect(JSON.parse(readFileSync(join(dir, 'names-seen.json'), 'utf8'))).toEqual({ a: { name: 'Peter', from: 'Peter Graif', at: 20 } });
-    if (process.platform !== 'win32') expect(statSync(join(dir, 'names-seen.json')).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(readFileSync(join(dir, 'shared', 'names-seen.json'), 'utf8'))).toEqual({ a: { name: 'Peter', from: 'Peter Graif', at: 20 } });
+    if (process.platform !== 'win32') expect(statSync(join(dir, 'shared', 'names-seen.json')).mode & 0o777).toBe(0o600);
   });
 });

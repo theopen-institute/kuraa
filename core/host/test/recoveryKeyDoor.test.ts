@@ -137,7 +137,7 @@ async function door(sealed: boolean, refs = false): Promise<void> {
         // The laptop's chain of the workspace's own history (0868), held the same by the server, which opens none of it.
         const chains = (d: string) => {
           try {
-            return git(join(git(d, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git'), 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/sealed/');
+            return git(join(git(d, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git'), 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/sealed/');
           } catch {
             return '';
           }
@@ -150,7 +150,7 @@ async function door(sealed: boolean, refs = false): Promise<void> {
       } else {
         const mine = () => {
           try {
-            return (JSON.parse(readFileSync(join(gitDir, 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[everyone];
+            return (JSON.parse(readFileSync(join(gitDir, 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[everyone];
           } catch {
             return undefined;
           }

@@ -23,6 +23,7 @@ import { startHost, type RunningHost } from '../../../core/host/test/kuraa-host.
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { NOTES } from './env.js';
 import { APP_PAGES, appLog, connectControl, launchTauri, step, takeRan, TAURI_APP, watchApp, type Launched } from './tauri-app.js';
+import { sayWorkspace } from '../../../core/host/test/workspaceSaid.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -43,8 +44,8 @@ function makeRepo(shared = false): string {
   git(dir, 'config', 'user.name', 'Desk Top');
   git(dir, 'config', 'user.email', 'desk@example.org');
   if (shared) {
-    git(dir, 'config', 'kuraa.workspace', randomBytes(16).toString('hex'));
-    git(dir, 'config', 'kuraa.secret', randomBytes(32).toString('hex'));
+    sayWorkspace(dir, { workspace: randomBytes(16).toString('hex') });
+    sayWorkspace(dir, { secret: randomBytes(32).toString('hex') });
   }
   writeFileSync(join(dir, 'notes.md'), NOTES);
   git(dir, 'add', '-A');
@@ -849,7 +850,7 @@ test('you on this computer: made from your name, and said in each workspace that
     await expect.poll(name, { timeout: 15_000 }).toBe('Desk Top');
     const said = () => {
       try {
-        return (JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'records.json'), 'utf8')) as { kind: string; name?: string }[]).some((r) => r.kind === 'vouch' && r.name === 'Desk Top');
+        return (JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'shared', 'records.json'), 'utf8')) as { kind: string; name?: string }[]).some((r) => r.kind === 'vouch' && r.name === 'Desk Top');
       } catch {
         return false;
       }

@@ -1,20 +1,22 @@
-// What a workspace is, kept on this device as git keeps its remotes (0028), never in the files people commit:
-// the repository's own git config, and beside it in .git/kuraa (see identity.ts for the whole of it).
+// What a workspace is, kept on this device (0028), never in the files people commit: in Kuraa's folder in the git
+// folder, in its `device` folder (1066; base/stateFolder.ts for the whole of it, identity.ts for its records), for this
+// computer's user alone (0136).
 //
-// - The workspace's id and secret, the one it was forked from, its genesis (its pin), and this device's name: git
-//   config (`kuraa.*`), for this computer's user alone (0136).
-// - This device's key pair: .git/kuraa/device.json, readable only by its owner.
-// - The devices git fetches from: remotes whose URL is `kuraa://<device key>`; links revoked or used,
-//   `kuraa.revokedlinks`. Identity makes these what the records say.
-// - The link this device joined by: .git/kuraa/joined-link.
+// - The workspace's id and secret, the one it was forked from, its genesis (its pin), this device's name, and the links
+//   revoked or used: workspace.json (workspaceFile.ts).
+// - This device's key pair: device.json. The link it joined by: joined-link.
+// - The devices git fetches from: remotes in git's own config, whose URL is `kuraa://<device key>`. Identity makes
+//   these, and the links revoked, what the records say.
 import { randomBytes } from '../base/crypto.js';
-import { chmod, readFile, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { Repository } from '../repository.js';
-import { makeFolderIn, reservedName, writeAtomic } from '../base/files.js';
+import { reservedName, writeAtomic } from '../base/files.js';
+import { inState, makeStateFolders } from '../base/stateFolder.js';
 import type { SecretPair } from '../base/keys.js';
 import { deviceKeyBeforePair, deviceKeyPair } from '../storedKeys.js';
+import { changeWorkspaceFile, readWorkspaceFile, workspaceFileIn, type WorkspaceFile } from '../base/workspaceFile.js';
 import { personFile } from './person.js';
 import { WORKSPACE_ID } from './policyOps.js';
 import { isHexKey } from './shapes.js';
@@ -84,21 +86,36 @@ export async function fileStamp(file: string): Promise<string> {
   }
 }
 
-/** The repository's own git config, and the files beside it in .git/kuraa, that say what this workspace is (Identity). */
+/** The files that say what this workspace is, and the remotes git fetches from (Identity). */
 export class WorkspaceConfig {
   /** `person`: whose device this is, by their identity's file (0479), whose key store keeps its device key (0696). */
   constructor(private readonly git: Repository, private readonly stateDir: string, private readonly person?: string) {}
 
-  async get(key: string): Promise<string | null> {
-    return (await this.config()).get(key.toLowerCase())?.at(-1) ?? null;
+  /**
+   * What the workspace's file says (workspaceFile.ts), read again only when it has changed: asked at every policy question
+   * (0831 R3: one stat of its file).
+   */
+  private async file(): Promise<WorkspaceFile> {
+    const stamp = await fileStamp(workspaceFileIn(this.stateDir));
+    if (stamp && this.fileCache?.stamp === stamp) return this.fileCache.value;
+    const value = (await readWorkspaceFile(this.stateDir)) ?? {};
+    this.fileCache = stamp ? { stamp, value } : null;
+    return value;
   }
 
-  async getAll(key: string): Promise<string[]> {
-    return [...((await this.config()).get(key.toLowerCase()) ?? [])];
+  private fileCache: { stamp: string; value: WorkspaceFile } | null = null;
+
+  /** Change what the workspace's file says: written whole, and read again after. */
+  async set(change: (v: WorkspaceFile) => void): Promise<void> {
+    try {
+      await changeWorkspaceFile(this.stateDir, change);
+    } finally {
+      this.fileCache = null;
+    }
   }
 
   /**
-   * The repository's own git config (`kuraa.*`, its remotes), read again only
+   * The repository's own git config (its remotes), read again only
    * when the file has changed (0072): asked for at every turn, as records are,
    * and each read a git process.
    */
@@ -114,7 +131,7 @@ export class WorkspaceConfig {
 
   private configCache: { stamp: string; values: Map<string, string[]> } | null = null;
 
-  /** A change to the repository's settings (a setting, a remote): what is cached of them is read again after. */
+  /** A change to the repository's remotes: what is cached of them is read again after. */
   async write(change: (git: Repository) => Promise<unknown>): Promise<unknown> {
     try {
       return await change(this.git);
@@ -123,29 +140,11 @@ export class WorkspaceConfig {
     }
   }
 
-  /**
-   * The repository's config, which holds the workspace's secret (`kuraa.secret`, and that of the one it was forked
-   * from), for this computer's user alone (0136): git makes it readable by everyone on the computer, while the records
-   * beside it never were (writePrivate). Git keeps a config's mode as it writes it again. Not on Windows, which has none.
-   */
-  async closeConfig(): Promise<void> {
-    if (process.platform === 'win32') return;
-    await chmod(join(this.stateDir, '..', 'config'), 0o600).catch(() => undefined);
-  }
-
-  /**
-   * The workspace's identity, or null if this repository is not yet a peer workspace. From one look at the config (asked
-   * at every policy question, 0831 R3: one stat of its file, not one for each setting).
-   */
+  /** The workspace's identity, or null if this repository is not yet a peer workspace. */
   async workspace(): Promise<WorkspaceIdentity | null> {
-    const config = await this.config();
-    const get = (key: string) => config.get(key)?.at(-1) ?? null;
-    const id = get('kuraa.workspace');
-    const secret = get('kuraa.secret');
-    if (!id || !secret) return null;
+    const { workspace: id, secret, forkedFrom } = await this.file();
     // One made by `kuraa fork` of before 1067 names a commit too: a workspace of its own, whose data it named by its own ID.
-    const origin = get('kuraa.forkedfrom');
-    return { id, secret, forkedFrom: origin && WORKSPACE_ID.test(origin) ? origin : null };
+    return id && secret ? { id, secret, forkedFrom: forkedFrom && WORKSPACE_ID.test(forkedFrom) ? forkedFrom : null } : null;
   }
 
   /** Make this repository a workspace of its own (the first device): a new id and secret. */
@@ -155,17 +154,19 @@ export class WorkspaceConfig {
     return ws;
   }
 
+  /** Its secret from now on; null: none, until one comes. */
+  async setSecret(secret: string | null): Promise<void> {
+    await this.set((v) => (v.secret = secret ?? undefined));
+  }
+
   /** Take on a workspace's identity (a device joining it). */
   async adopt(ws: WorkspaceIdentity): Promise<void> {
     if (!hex.test(ws.id) || !hex.test(ws.secret)) throw new Error('Not a workspace identity');
-    await this.write((g) => g.setSetting('kuraa.workspace', ws.id));
-    // For this user alone before the secret is in it (0136).
-    await this.closeConfig();
-    await this.write((g) => g.setSetting('kuraa.secret', ws.secret));
-    await this.write((g) => g.unsetSetting('kuraa.secretbefore'));
-    const forkedFrom = ws.forkedFrom;
-    if (forkedFrom) await this.write((g) => g.setSetting('kuraa.forkedfrom', forkedFrom));
-    else await this.write((g) => g.unsetSetting('kuraa.forkedfrom'));
+    await this.set((v) => {
+      v.workspace = ws.id;
+      v.secret = ws.secret;
+      v.forkedFrom = ws.forkedFrom ?? undefined;
+    });
   }
 
   /**
@@ -174,7 +175,7 @@ export class WorkspaceConfig {
    * computer as the app is told apart), or else the computer's name.
    */
   async deviceName(): Promise<string> {
-    return (await this.get('kuraa.devicename')) ?? unnamedDevice();
+    return (await this.file()).deviceName ?? unnamedDevice();
   }
 
   /**
@@ -182,7 +183,7 @@ export class WorkspaceConfig {
    * DEVICE_NAME_MAX long; where a device's name becomes a remote, it is made one there (Identity.addRemote).
    */
   async setDeviceName(name: string): Promise<void> {
-    await this.write((g) => g.setSetting('kuraa.devicename', deviceLabel(name)));
+    await this.set((v) => (v.deviceName = deviceLabel(name)));
   }
 
   /**
@@ -216,32 +217,43 @@ export class WorkspaceConfig {
 
   /** The genesis this workspace is pinned to (made since policies, or joined by a link that names it); null: one from before. */
   async pin(): Promise<string | null> {
-    return this.get('kuraa.genesis');
+    return (await this.file()).genesis ?? null;
   }
 
-  async setPin(genesis: string): Promise<void> {
-    if (!isHexKey(genesis)) throw new Error('Not a genesis');
-    await this.write((g) => g.setSetting('kuraa.genesis', genesis));
+  /** Pinned to a genesis; null: to none. */
+  async setPin(genesis: string | null): Promise<void> {
+    if (genesis !== null && !isHexKey(genesis)) throw new Error('Not a genesis');
+    await this.set((v) => (v.genesis = genesis ?? undefined));
   }
 
   /** Changes that had no effect whose lines Health no longer shows here (0937): dismissed on this device, by their IDs. */
   async dismissedClashes(): Promise<string[]> {
-    return this.getAll('kuraa.dismissedclashes');
+    return [...((await this.file()).dismissedClashes ?? [])];
   }
 
   async dismissClash(op: string): Promise<void> {
-    if (!(await this.dismissedClashes()).includes(op)) await this.write((g) => g.addSetting('kuraa.dismissedclashes', op));
+    if (!(await this.dismissedClashes()).includes(op)) await this.set((v) => (v.dismissedClashes = [...new Set([...(v.dismissedClashes ?? []), op])]));
   }
 
   /** Links that no longer let anyone in: revoked, or used (for one person). */
   async revokedLinks(): Promise<string[]> {
-    return this.getAll('kuraa.revokedlinks');
+    return [...((await this.file()).revokedLinks ?? [])];
+  }
+
+  /** A link that lets no one in from now on. */
+  async revokeLink(id: string): Promise<void> {
+    await this.set((v) => (v.revokedLinks = [...new Set([...(v.revokedLinks ?? []), id])]));
+  }
+
+  /** The links revoked let go of (a log begun again, a workspace of one's own). */
+  async forgetRevokedLinks(): Promise<void> {
+    await this.set((v) => (v.revokedLinks = undefined));
   }
 
   /** The link this device joined by, shown to devices it meets that do not know it yet. */
   async joinedLink(): Promise<string | null> {
     try {
-      return (await readFile(join(this.stateDir, 'joined-link'), 'utf8')).trim() || null;
+      return (await readFile(inState(this.stateDir, 'joined-link'), 'utf8')).trim() || null;
       // eslint-disable-next-line kuraa/read-not-absent -- only shown
     } catch {
       return null;
@@ -249,8 +261,8 @@ export class WorkspaceConfig {
   }
 
   async setJoinedLink(link: string): Promise<void> {
-    await makeFolderIn(this.stateDir);
-    await writeAtomic(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
+    await makeStateFolders(this.stateDir);
+    await writeAtomic(inState(this.stateDir, 'joined-link'), link, { mode: 0o600 });
   }
 }
 

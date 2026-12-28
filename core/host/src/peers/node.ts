@@ -151,6 +151,11 @@ export class PeerNode {
     return this.history.copyCount();
   }
 
+  /** Since when a space's key has been awaited here, to read its sealed work or to seal this device's (nodeHistory.ts). */
+  keyAwaitedSince(): Promise<number | null> {
+    return this.history.keyAwaitedSince();
+  }
+
   /**
    * Whether the workspace's own history is here sealed and waits for its key (sealed refs, 0868): no member's device has
    * sealed it for this one yet (0961).
@@ -634,6 +639,7 @@ export class PeerNode {
     // Joined by a link carrying a key to the workspace's own history (0757): tried as it starts, not only as keys or
     // members change, since a join keeps every record it was given and the device may hear nothing new for a while.
     if (!this.o.joining) void this.history.historyFromLink().catch((e: Error) => this.logUnlessClosing(e));
+    if (!this.o.joining) this.history.started();
   }
 
   /** Dial a device for a while (reach.ts, dial): as the node and the tests ask. */

@@ -18,6 +18,7 @@ import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { standardManifests } from '@kuraa-writer/own-components';
 import { ADA, BO, FAST, NOTES, PIXEL, SLOW, api, connect, deviceKeysFor, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, people, personFor, repo, signingKeyFor, signingKeys, start, swarmOf, testnet, together, until } from './peers-setup.js';
+import { workspaceSaid } from './workspaceSaid.js';
 
 describe('someone who lost their identity (0686)', () => {
   it('an admin gives a new identity of theirs their place: groups, roles, permissions and spaces; the old one out; shown as continuing it', async () => {
@@ -84,13 +85,13 @@ describe('a workspace founded again (0688, 0689)', () => {
       const p = (await c.host.peers!.node.policy()).policy;
       return p.owner === bo && p.role(cy) === 'admin' && p.role(cy, 'field') === 'member';
     }, 30_000, 'Cy’s places given back, as Cy’s copy sees it');
-    expect(git(dirC, 'config', 'kuraa.genesis')).toBe(git(b.host.dir, 'config', 'kuraa.genesis'));
+    expect(workspaceSaid(dirC, 'genesis')).toBe(workspaceSaid(b.host.dir, 'genesis'));
     // The old workspace: as it was, Bo and Cy out of it, nothing of the new one counted there.
     const old = (await a.host.peers!.node.policy()).policy;
     expect(old.owner).toBe(ada);
     expect(old.role(bo)).toBeNull();
     expect(old.role(cy)).toBeNull();
-    expect(git(a.host.dir, 'config', 'kuraa.genesis')).not.toBe(git(b.host.dir, 'config', 'kuraa.genesis'));
+    expect(workspaceSaid(a.host.dir, 'genesis')).not.toBe(workspaceSaid(b.host.dir, 'genesis'));
     // Those who stay are told of the claim, contesting whose place, and who joined it (0689, 0753).
     // Shown once the founded record is here, its signer known as Bo, and Ada's policy's owner the one it names
     // (foundedRecords): on timeout (once on CI), which of these was not so.
@@ -102,7 +103,7 @@ describe('a workspace founded again (0688, 0689)', () => {
       throw new Error(`${e.message}; Ada's records: ${said.join('; ') || 'none'}; her policy's owner ${policy.owner?.slice(0, 8)}, founded ${policy.founded}; Bo ${bo.slice(0, 8)}`);
     });
     await until(async () => !!(await a.host.peers!.people()).claims?.[0]?.joined.some((j) => j.id === cy), 15_000, 'Ada told that Cy joined it');
-    expect((await a.host.peers!.people()).claims).toEqual([expect.objectContaining({ claimant: { id: bo, name: 'Bo' }, owner: { id: ada, name: 'Ada' }, reclaims: false, fork: git(b.host.dir, 'config', 'kuraa.workspace') })]);
+    expect((await a.host.peers!.people()).claims).toEqual([expect.objectContaining({ claimant: { id: bo, name: 'Bo' }, owner: { id: ada, name: 'Ada' }, reclaims: false, fork: workspaceSaid(b.host.dir, 'workspace') })]);
     // Given back by whoever may (0689): Cy, an admin there, gives a place in a group, not an admin's (the owner's), and
     // nothing given or taken since it was founded again.
     const { policy: now } = await c.host.peers!.node.policy();
@@ -135,7 +136,7 @@ describe('a workspace founded again (0688, 0689)', () => {
       const p = (await b.host.peers!.node.policy()).policy;
       return p.owner === adaNew && p.role(bo) === 'admin';
     }, 30_000, 'Bo’s place given back under the new owner');
-    expect(git(b.host.dir, 'config', 'kuraa.genesis')).toBe(git(dirN, 'config', 'kuraa.genesis'));
+    expect(workspaceSaid(b.host.dir, 'genesis')).toBe(workspaceSaid(dirN, 'genesis'));
   }, 120_000);
 
   // 1000 A7: the owner's claim said its notice and had the node leaving before the policy refused the owner's leaving,
@@ -143,12 +144,12 @@ describe('a workspace founded again (0688, 0689)', () => {
   it('the owner’s own claim, in it, is refused before anything is said or done', async () => {
     const a = await start(repo());
     const node = a.host.peers!.node;
-    const genesis = git(a.host.dir, 'config', 'kuraa.genesis');
+    const genesis = workspaceSaid(a.host.dir, 'genesis');
     await expect(a.host.fork()).rejects.toThrow('The owner must first give the owner’s role to someone else');
     expect((await node.identity.records()).some((r) => r.kind === 'founded')).toBe(false);
     expect((node as unknown as { left: boolean }).left).toBe(false);
     expect(a.host.peers?.node).toBe(node);
-    expect(git(a.host.dir, 'config', 'kuraa.genesis')).toBe(genesis);
+    expect(workspaceSaid(a.host.dir, 'genesis')).toBe(genesis);
     // Nor leaving by itself, by the same words.
     await expect(a.host.peers!.leave()).rejects.toThrow('The owner must first give the owner’s role to someone else');
     expect((node as unknown as { left: boolean }).left).toBe(false);
@@ -586,7 +587,7 @@ describe('equal members, and forks', () => {
       // Removed on the laptop, as Account's Remove… does: the phone's key revoked by Ada's identity (in tests the
       // identity is given, so Peers.revokeOwn, which reads it from its file, is done here by hand).
       const old = signingKeyFor(dirB).publicKey.toString('hex');
-      const before = git(dirA, 'config', 'kuraa.secret');
+      const before = workspaceSaid(dirA, 'secret');
       const node = a.host.peers!.node;
       await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart());
       await node.membersChanged();
@@ -605,7 +606,7 @@ describe('equal members, and forks', () => {
     it('takes it back once it signs with a new key, and what it changes reaches the others', async () => {
       const { ada, a, b, dirA, dirB, phone, old, before } = await adaTwice();
       // Retired: its removal carried no new secret, so it finds the laptop by the one it knows.
-      expect(git(dirA, 'config', 'kuraa.secret')).toBe(before);
+      expect(workspaceSaid(dirA, 'secret')).toBe(before);
       expect(await b.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true, mayFoundAlone: false });
       expect((await a.host.peers!.status()).devices.some((d) => d.key === phone)).toBe(false);
       const again = await signInAgain(b, dirB, ada);
@@ -667,14 +668,14 @@ describe('equal members, and forks', () => {
     it('takes it back once its person’s identity vouches for a new key of its (1040)', async () => {
       const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
       // Its removal made no secret anew (1056).
-      expect(git(dirA, 'config', 'kuraa.secret')).toBe(before);
+      expect(workspaceSaid(dirA, 'secret')).toBe(before);
       await until(async () => (await b.host.peers!.status()).removed, 30_000, 'the phone to learn it was removed');
       const again = await signInAgain(b, dirB, ada);
       expect((await again.host.peers!.status()).removed).toBe(false);
       // Under its own key it reaches the laptop and shows its new key.
       await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online), 30_000, 'the laptop takes the phone back');
       expect(await a.host.peers!.node.identity.removed()).not.toContain(phone);
-      expect(git(dirB, 'config', 'kuraa.secret')).toBe(before);
+      expect(workspaceSaid(dirB, 'secret')).toBe(before);
     });
   });
 
@@ -684,7 +685,7 @@ describe('equal members, and forks', () => {
     await b.close();
     hosts.splice(hosts.indexOf(b), 1);
     // As a Kuraa before 0761 wrote it: text, its fields joined by `|`.
-    writeFileSync(join(dirB, '.git', 'kuraa', 'joined-link'), `kuraa-invite:${Buffer.from(Array.from({ length: 12 }, (_, i) => `field${i}`).join('|')).toString('base64url')}\n`);
+    writeFileSync(join(dirB, '.git', 'kuraa', 'device', 'joined-link'), `kuraa-invite:${Buffer.from(Array.from({ length: 12 }, (_, i) => `field${i}`).join('|')).toString('base64url')}\n`);
     const again = await start(dirB);
     // Each has the other online: the one with the old link said who it is, not only heard.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === bee && d.online) && (await again.host.peers!.status()).devices.some((d) => d.online), 20_000, 'each sees the other online');

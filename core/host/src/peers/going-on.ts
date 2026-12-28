@@ -1,13 +1,14 @@
 // A copy going on in a claim of ownership (0753) is let in by it first, beside what it is in now, and only then lets go
 // of that (1065). Joined where it stood, it had left the workspace before it knew whether anyone would let it in: no
 // one there, it was in neither, under an ID made anew. What it is let in with (the claim's records, its genesis and
-// secret) is taken into an empty repository in the copy's own state, `going-on/`, as this same device; `let-in` in it
+// secret) is taken into an empty repository in the copy's own state, `device/going-on/`, as this same device; `let-in` in it
 // says it is whole. From then on the copy goes on, however often it is stopped: finishGoingOn, as syncing starts.
 // A fork made here is begun the same way (1067): beside the copy, and then gone on in.
 import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from '../base/crypto.js';
 import { isThereFollowing, readIfThere, writeAtomic } from '../base/files.js';
+import { inState, makeStateFolders, stateDirIn } from '../base/stateFolder.js';
 import type { SigningKey } from '../signer.js';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
@@ -25,12 +26,12 @@ export interface GoingOnAt {
   personFile: string;
 }
 
-const asideDir = (stateDir: string): string => join(stateDir, 'going-on');
+const asideDir = (stateDir: string): string => inState(stateDir, 'going-on');
 const letInMark = (stateDir: string): string => join(asideDir(stateDir), 'let-in');
 
 const asideIdentity = (at: GoingOnAt): Identity => {
   const dir = asideDir(at.stateDir);
-  return new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'), at.personFile);
+  return new Identity(repositoryAt(dir), stateDirIn(join(dir, '.git')), at.personFile);
 };
 
 /** What the copy was let in with: the workspace as the claim has it. */
@@ -45,10 +46,10 @@ async function letInWith(at: GoingOnAt) {
 async function begunAside(at: GoingOnAt): Promise<{ dir: string; mine: Identity }> {
   const dir = asideDir(at.stateDir);
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  const state = join(dir, '.git', 'kuraa');
+  const state = stateDirIn(join(dir, '.git'));
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await repositoryAt(dir).init();
-  await mkdir(state, { recursive: true });
+  await makeStateFolders(state);
   const mine = new Identity(at.git, at.stateDir, at.personFile);
   await mine.deviceKey();
   await copyFile(deviceKeyFile(at.stateDir), deviceKeyFile(state));

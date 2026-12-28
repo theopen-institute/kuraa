@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 580 left for later, in 425 records.
+362 not decided and 582 left for later, in 427 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 198
+- [Sync, history and backups](#sync-history-and-backups): 138
+- [Identity, keys and permissions](#identity-keys-and-permissions): 200
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -1880,6 +1880,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A computer restored from a backup, or moved to a new one (found by the trial on a copy, 2026-12-26; older than this record): the logs sealed packs travel in (hypercore's, in each repository's `kuraa/pack-logs`) carry…
 - No merge and no release (the owner, 2026-12-26) until the trials have run as tests against the branch, and the owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.
 
+### [1066](1066-the-state-folder-sorted.md) What Kuraa keeps of a workspace on a device, sorted by what may be done with it
+
+*Later* ([Later](1066-the-state-folder-sorted.md#later)):
+
+- At 0.41, the carry and the reading of git's config in its place dropped.
+- A history whose folder is gone put back as a folder from the same list, not only removed.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2415,10 +2422,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The interface for handovers, restarts and forks: asking the people in a workspace before it is handed on or begun again, and letting someone on one copy see the other and join it.
 - The meeting secret after a removal: made on one copy: the copies may stop finding each other, and so stop hearing of each other.
-- Faults of every beginning, not of this one: a join not yet placed is dropped by a beginning; a change to what is sealed, not yet placed, keeps a device from ever following.
 - A handover by a link whose writer never begins again: is not picked up by the new owner's device (8).
-- The writer handed on by the owner's identity's word, placed in the chain, never over a writer merely away.
-- Tidying, handing on and claiming as one act, and devices kept in a person's own record (parts 2 and 3 of the proposal), each a record of its own.
 
 ### [1052](1052-a-persons-devices-are-the-persons-to-say.md) A person's devices are the person's to say
 
@@ -2429,7 +2433,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1052-a-persons-devices-are-the-persons-to-say.md#later)):
 
 - The person's own record as one signed list, in place of a statement for each key, so that a new device is told all its person's devices at once.
-- The writer handed on by the owner's identity's word
 - A key left behind and signed for again: out for good in the reading of who is in too, as rule 1 says.
 - The number a change names its maker's statement by (`n`, 0713): written still and read by no one; to leave the form with the next change of it.
 - With the transitions (0.41): the `owner` operation's reading, its rank in the log, a checkpoint's handovers made final, and the beginning made from one placed.
@@ -2544,6 +2547,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What a server's join, a link, a page published, or a reader's yes lost at a beginning is still only said.
 - A server that holds the workspace as it was cannot hold its claim, and answers the claim's link as if it had joined.
 - A fork's own identity (the workspace's ID and its first beginning, the same across tidyings and handovers), where it came from said in its genesis, a record of the forks known kept on both sides, and two forks held…
+
+### [1067](1067-a-fork-is-a-workspace-of-its-own.md) A fork is a workspace of its own, which says where it came from
+
+*Not decided* ([Not decided](1067-a-fork-is-a-workspace-of-its-own.md#not-decided)):
+
+- What passes between a workspace and its forks: Someone in one hears of a fork only from its notice, or a link sent to them; a fork begun by someone already out leaves no notice.
+- Whether an owner may fork: They must still give the owner's role to someone else first, as a fork leaves the workspace it came from.
+
+*Later* ([Later](1067-a-fork-is-a-workspace-of-its-own.md#later)):
+
+- The interface: the forks of a workspace shown with who is in each, going from one to another, and joining one beside the copy held as well as by moving it over.
+- Forks of the same workspace do not know of each other where one was made after the other had left.
+- Places are offered back by themselves only until a fork's log is first begun again; after that an admin gives them.
+- A backup kept by a fork and one kept by the workspace it came from share an address where both are yours.
 
 ## Hosts, hubs and servers
 

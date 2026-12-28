@@ -4,7 +4,7 @@
 // owner.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -417,7 +417,7 @@ describe('your servers (0442)', () => {
     const onServer = () => [...(s.hub.hub as unknown as { hosts: Map<string, { host: { peers?: Packs } }> }).hosts.values()].map((h) => h.host.peers).find((p) => p?.node.ws.id === onLaptop.node.ws.id);
     const everyone = (await onLaptop.node.identity.policy()).everyone;
     const storeGit = execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
-    const mine = () => (JSON.parse(readFileSync(join(storeGit, 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> }).mine[everyone];
+    const mine = () => (JSON.parse(readFileSync(join(storeGit, 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> }).mine[everyone];
     const head = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
     await until(() => {
       try {
@@ -470,7 +470,11 @@ describe('your servers (0442)', () => {
     // What is in it opened here with her recovery key (0830, step 4), the laptop that wrote it cut by the recovery: taken
     // from the server as far as it carried it, what the laptop wrote while it was hers.
     await until(async () => (await call<{ settings?: { color?: string } }>('/hub/api/you')).body.settings?.color === '#a83279', 90_000, 'Ada’s settings back on the new computer').catch((e: Error) => {
-      throw new Error(`${e.message}; it said: ${heard.filter((m) => /settings|backup key/.test(m)).slice(-12).join(' | ') || 'nothing of them'}`);
+      // What stands in the store's folder, uncommitted, and whether it still waits for its history (CI of 28 December:
+      // "1 conflict prevents checkout" as the laptop's history came, on Linux only).
+      const git = (...a: string[]) => { try { return execFileSync('git', a, { cwd: join(base, 'you'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (err) { return `(${(err as Error).message.split('\n')[0]})`; } };
+      const there = { status: git('status', '--porcelain', '--untracked-files=all', '--ignored'), head: git('rev-parse', '--short', 'HEAD'), refs: git('for-each-ref', '--format=%(refname) %(objectname:short)'), awaited: git('rev-parse', '--absolute-git-dir').startsWith('(') ? '?' : String(readdirSync(join(git('rev-parse', '--absolute-git-dir'), 'kuraa')).includes('history-awaited')) };
+      throw new Error(`${e.message}; in its store: ${JSON.stringify(there)}; it said: ${heard.filter((m) => /settings|backup key/.test(m)).slice(0, 6).join(' | ') || 'nothing of them'}`);
     });
   }, 240_000);
 

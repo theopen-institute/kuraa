@@ -2,13 +2,13 @@
 // counted. Judging is pure, so the same records read differently can only be a change in how the rules are read, as an
 // update brings: kept (`reread`) and said in Health, so that an update changing who is in is seen when it happens, not
 // found later by people missing from a workspace (0.34.0 passed over App Testing's first admits, silently).
-import { join } from 'node:path';
 import { readIfThere } from '../base/files.js';
 import { writePrivate } from '../base/keys.js';
 import { hashing } from '../base/crypto.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import { stateText } from './policyOps.js';
 import { kuraaVersion } from './versions.js';
+import { inState } from '../base/stateFolder.js';
 
 /** What a reading is kept as: the records it was read from (Identity.policy's key), the release, and what it said. */
 interface Kept {
@@ -81,11 +81,11 @@ export class Readings {
   constructor(private readonly stateDir: string) {}
 
   private get keptFile(): string {
-    return join(this.stateDir, 'policy-reading.json');
+    return inState(this.stateDir, 'policy-reading.json');
   }
 
   private get rereadFile(): string {
-    return join(this.stateDir, 'policy-reread.json');
+    return inState(this.stateDir, 'policy-reread.json');
   }
 
   /**

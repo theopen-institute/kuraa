@@ -14,6 +14,7 @@ import { DeviceBudget } from '../src/budget.js';
 import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, withFormats, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { isLoopback } from '../src/hub.js';
 import { gateFor, hostAllowed } from '../src/origins.js';
+import { sayWorkspace, workspaceSaid } from './workspaceSaid.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
@@ -424,8 +425,8 @@ describe('a hub', () => {
     h = await restart(h);
     expect(await syncing(h)).toEqual([false, false]);
     // Made shared outside the hub (kuraa invite, say): it syncs from its next start on, and the other still does not.
-    git(join(root, 'thesis'), 'config', 'kuraa.workspace', 'ab'.repeat(16));
-    git(join(root, 'thesis'), 'config', 'kuraa.secret', 'cd'.repeat(32));
+    sayWorkspace(join(root, 'thesis'), { workspace: 'ab'.repeat(16) });
+    sayWorkspace(join(root, 'thesis'), { secret: 'cd'.repeat(32) });
     h = await restart(h);
     expect(await syncing(h)).toEqual([true, false]);
   });
@@ -434,8 +435,8 @@ describe('a hub', () => {
     const root = temp('kuraa-hub-');
     let h = await hub(root);
     await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
-    git(join(root, 'thesis'), 'config', 'kuraa.workspace', 'ab'.repeat(16));
-    git(join(root, 'thesis'), 'config', 'kuraa.secret', 'cd'.repeat(32));
+    sayWorkspace(join(root, 'thesis'), { workspace: 'ab'.repeat(16) });
+    sayWorkspace(join(root, 'thesis'), { secret: 'cd'.repeat(32) });
     await h.close();
     running.splice(running.indexOf(h), 1);
     h = await hub(root, h.token);
@@ -603,8 +604,8 @@ describe('a hub', () => {
       return start(h.token);
     };
     const shared = (dir: string, n: string) => {
-      git(dir, 'config', 'kuraa.workspace', n.repeat(32));
-      git(dir, 'config', 'kuraa.secret', 'cd'.repeat(32));
+      sayWorkspace(dir, { workspace: n.repeat(32) });
+      sayWorkspace(dir, { secret: 'cd'.repeat(32) });
     };
     const device = async (h: RunningHub) => (await (await call(h, '/hub/api/device')).json()) as { name: string; chosen: boolean };
     let h = await start();
@@ -617,7 +618,7 @@ describe('a hub', () => {
     // Named: as written, its spaces tidied, and at once in the workspace that syncs.
     const named = await call(h, '/hub/api/device', { method: 'PUT', body: JSON.stringify({ name: '  Ada’s   Mac ' }) });
     expect(await named.json()).toEqual({ name: 'Ada’s Mac', chosen: true });
-    expect(git(join(root, 'thesis'), 'config', 'kuraa.devicename')).toBe('Ada’s Mac');
+    expect(workspaceSaid(join(root, 'thesis'), 'deviceName')).toBe('Ada’s Mac');
     expect(((await (await call(h, '/w/thesis/api/peers')).json()) as { device: { name: string } }).device.name).toBe('Ada’s Mac');
     // The hub's settings saved from a page that loaded them before: the name stays.
     const view = (await (await call(h, '/hub/api/settings')).json()) as { settings: Record<string, unknown> };
@@ -626,12 +627,12 @@ describe('a hub', () => {
     // A workspace shared later takes it as it opens; so does the next start.
     shared(join(root, 'diary'), 'b');
     h = await restart(h);
-    await until(() => { try { return git(join(root, 'diary'), 'config', 'kuraa.devicename') === 'Ada’s Mac'; } catch { return false; } }, 10_000, 'the name in the diary');
+    await until(() => { try { return workspaceSaid(join(root, 'diary'), 'deviceName') === 'Ada’s Mac'; } catch { return false; } }, 10_000, 'the name in the diary');
     expect(await device(h)).toEqual({ name: 'Ada’s Mac', chosen: true, release: null });
     // Renamed from a workspace's Devices: the device's, in all of them.
     expect((await call(h, '/w/diary/api/peers/name', { method: 'POST', body: JSON.stringify({ name: 'Studio' }) })).status).toBeLessThan(300);
     expect(await device(h)).toEqual({ name: 'Studio', chosen: true, release: null });
-    expect(git(join(root, 'thesis'), 'config', 'kuraa.devicename')).toBe('Studio');
+    expect(workspaceSaid(join(root, 'thesis'), 'deviceName')).toBe('Studio');
     // A name must be something.
     expect((await call(h, '/hub/api/device', { method: 'PUT', body: JSON.stringify({ name: '   ' }) })).status).toBe(400);
   });
@@ -1117,7 +1118,7 @@ describe('invite links from the app', () => {
     expect(((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { peers: boolean }[] }).workspaces[0]!.peers).toBe(true);
     // The hub's list says nothing of it: the repository does (it is shared now).
     expect(JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8'))[0]).not.toHaveProperty('peers');
-    expect(git(join(root, 'shared'), 'config', 'kuraa.workspace')).toMatch(/^[0-9a-f]+$/);
+    expect(workspaceSaid(join(root, 'shared'), 'workspace')).toMatch(/^[0-9a-f]+$/);
     // Someone joins with it, on another hub.
     const other = await hub();
     const joined = await call(other, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation: link, name: 'From a friend' }) });

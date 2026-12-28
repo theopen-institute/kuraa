@@ -6,7 +6,7 @@ changes: [0942, 0979, 1020, 1021]
 # 1050 · A change of owner is a new beginning of the log
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1051](1051-one-kind-of-beginning.md) and [1057](1057-the-reviews-of-27-december.md).
+> Changed by [1051](1051-one-kind-of-beginning.md), [1057](1057-the-reviews-of-27-december.md) and [1067](1067-a-fork-is-a-workspace-of-its-own.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-27: "Do Part 1 as decided, with the discoverability features you
@@ -100,7 +100,14 @@ said, and nothing lost; the interface below is what joins them again.
   hearing of each other.
 - **Faults of every beginning, not of this one**: a join not yet placed is dropped by a beginning; a change to what is
   sealed, not yet placed, keeps a device from ever following. To be mended for tidying too.
+  *Settled by [1059](1059-nothing-lost-at-a-beginning.md)* for the first (the device that let someone in lets them in
+  again; a server's join is only said), and by [1051](1051-one-kind-of-beginning.md) for the second (left so:
+  following would unseal what its person sealed).
 - **A handover by a link whose writer never begins again** is not picked up by the new owner's device (8).
 - **The writer handed on by the owner's identity's word**, placed in the chain, never over a writer merely away.
+  *Done in [1053](1053-the-primary-device-passed-on-by-itself.md)*, in another form: the primary device's own
+  checkpoint names the next, signed by that device's key, not the identity's. The identity's word is needed only where
+  the primary device is lost, to sign it out (or leave it behind by a recovery).
 - **Tidying, handing on and claiming as one act**, and devices kept in a person's own record (parts 2 and 3 of the
   proposal), each a record of its own.
+  *Done in [1051](1051-one-kind-of-beginning.md) and [1052](1052-a-persons-devices-are-the-persons-to-say.md).*

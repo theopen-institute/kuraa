@@ -17,6 +17,7 @@ import { initWorkspace } from '../src/workspace.js';
 import { execFileSync } from 'node:child_process';
 import syncGit from '@kuraa-writer/sync-git';
 import syncGitPackage from '@kuraa-writer/sync-git/package.json' with { type: 'json' };
+import { workspaceSaid } from './workspaceSaid.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 const dirs: string[] = [];
@@ -927,7 +928,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const there = desktop.host(copied.body.workspace.id)!;
     expect(readFileSync(join(there.dir, 'chapter.md'), 'utf8')).toContain('Written on the laptop.');
     // The same workspace, by its id and secret, and it keeps the backup, syncing with it.
-    expect(execFileSync('git', ['config', 'kuraa.workspace'], { cwd: there.dir, encoding: 'utf8' }).trim()).toBe(offered[0]!.id);
+    expect(workspaceSaid(there.dir, 'workspace')).toBe(offered[0]!.id);
     await until(async () => (await there.backups!.names()).includes(name), 30_000, 'the desktop to keep the backup');
     writeFileSync(join(there.dir, 'from-desktop.md'), 'Written on the desktop.\n');
     await until(() => atBackup('from-desktop.md').includes('Written on the desktop.'), 30_000, 'the desktop’s commit at the backup');

@@ -15,6 +15,7 @@ import serverPushMoved from './server-push-moved.js';
 import serverReportsMoved from './server-reports-moved.js';
 import settingsGenesisFromStart from './settings-genesis-from-start.js';
 import settingsLogBegunAgain from './settings-log-begun-again.js';
+import stateSorted from './state-sorted.js';
 
 /**
  * The lowest version this one carries a device from (1000 R8): a device last on a version before it, updated straight to
@@ -29,6 +30,7 @@ export const carriedFromSaid = (): string => `carries: this Kuraa carries a devi
 
 // The pin moved (genesisFromStart) before the log begins again: what is read then is read from the pin.
 export const CARRIES: readonly AnyCarry[] = [
+  stateSorted,
   settingsGenesisFromStart,
   settingsLogBegunAgain,
   deletionsApart,

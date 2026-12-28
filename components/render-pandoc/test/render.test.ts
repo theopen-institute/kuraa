@@ -149,7 +149,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(entries(epub.file!)).toContain('EPUB/text/cover.xhtml');
     // Joined by the host (0093) in the render's scratch, which is inside the workspace's .git as the
     // host keeps it, a cover beside it by the name the header gives.
-    const hostScratch = join(ws, '.git', 'kuraa', 'run', 'render', 'x');
+    const hostScratch = join(ws, '.git', 'kuraa', 'cache', 'run', 'render', 'x');
     const joined = join(hostScratch, 'in');
     mkdirSync(joined, { recursive: true });
     writeFileSync(join(joined, 'cover.png'), PIXEL);

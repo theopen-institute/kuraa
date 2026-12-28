@@ -1,10 +1,9 @@
 // What a device remembers of the others between runs (0053, 0071, 0099, 0112): where servers take TCP, relays named,
-// when each device was last seen, what each server last said of its kuraa (0293), kept in .git/kuraa/hints.json, soon after each change (once for a burst of them)
+// when each device was last seen, what each server last said of its kuraa (0293), kept in .git/kuraa/shared/hints.json, soon after each change (once for a burst of them)
 // and at closing; and what a member's hello says about reaching it. Part of a workspace's node (node.ts), which reads
 // and changes the hints themselves (data) and reaches its DHT through HintsContext.
 import { readFile } from 'node:fs/promises';
 import { writeAtomic } from '../base/files.js';
-import { join } from 'node:path';
 import type { ControlMessage } from './link.js';
 import { dhtNodeAt } from './dht.js';
 import { heardOffers, sameOffers, type OffersHeard } from './offers.js';
@@ -13,8 +12,9 @@ import { isRelayKey } from './relay.js';
 import { parseAddress } from './tcp.js';
 import { mayDialHint } from './connections.js';
 import { isHexKey } from './shapes.js';
+import { inState } from '../base/stateFolder.js';
 
-/** What a device remembers of the others between runs (.git/kuraa/hints.json): where servers take TCP, relays named, when each was last seen, what each server runs. */
+/** What a device remembers of the others between runs (.git/kuraa/shared/hints.json): where servers take TCP, relays named, when each was last seen, what each server runs. */
 export interface Hints {
   tcp: Record<string, string[]>;
   relays: string[];
@@ -64,7 +64,7 @@ export class HintsStore {
   constructor(private readonly ctx: HintsContext) {}
 
   private get hintsFile(): string {
-    return join(this.ctx.stateDir(), 'hints.json');
+    return inState(this.ctx.stateDir(), 'hints.json');
   }
 
   /** The hints kept by the last run, as they are now. */

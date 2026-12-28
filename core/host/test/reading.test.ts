@@ -3,6 +3,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { makeStateFolders } from '../src/base/stateFolder.js';
 import { describe, expect, it } from 'vitest';
 import { Policy, WORKSPACE, type Role } from '../src/peers/policy.js';
 import { firstState } from '../src/peers/policyOps.js';
@@ -11,9 +12,16 @@ import { REREAD_SHOWN_MS, Readings, rereadOf } from '../src/peers/reading.js';
 const policy = (members: [string, Role][], counted: string[]) =>
   new Policy({ groups: new Map([[WORKSPACE, new Map(members)]]), geneses: ['g'], applied: [], heads: [], owner: members[0]![0], counted: new Set(counted) });
 
+/** A workspace's state folder, made now. */
+async function state(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'reading-'));
+  await makeStateFolders(dir);
+  return dir;
+}
+
 describe('the policy as last read (0.34.2)', () => {
   it('keeps the same records read differently, and says nothing where the records changed', async () => {
-    const r = new Readings(await mkdtemp(join(tmpdir(), 'reading-')));
+    const r = new Readings(await state());
     const before = policy([['ada', 'admin'], ['bo', 'member']], ['g', 'a1']);
     expect(await r.note('k1', before, 1000)).toBeNull();
     // The same records, read the same: nothing.
@@ -30,7 +38,7 @@ describe('the policy as last read (0.34.2)', () => {
   });
 
   it('says nothing of operations that count differently where the rules come to the same (25 December)', async () => {
-    const r = new Readings(await mkdtemp(join(tmpdir(), 'reading-')));
+    const r = new Readings(await state());
     const stated = (counted: string[], owner = 'ada') =>
       new Policy({ groups: new Map([[WORKSPACE, new Map([['ada', 'admin' as Role]])]]), geneses: ['g'], applied: [], heads: [], owner: 'ada', counted: new Set(counted), state: () => firstState(owner) });
     expect(await r.note('k', stated(['g', 'sealed-1', 'sealed-2']), 1000)).toBeNull();

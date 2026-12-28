@@ -618,7 +618,7 @@ describe('what a feature keeps on this device (0125, 0417 §4: kept)', () => {
       await mine('commits').setJson({ version: 1, n: [1, 2] });
       expect(await mine('commits').json()).toEqual({ version: 1, n: [1, 2] });
       expect(await theirs('commits').json()).toBeNull();
-      expect(existsSync(join(git, 'kuraa/features/words/commits.json'))).toBe(true);
+      expect(existsSync(join(git, 'kuraa/work/features/words/commits.json'))).toBe(true);
       await mine('days/today').write('not JSON');
       expect(await mine('days/today').read()).toBe('not JSON');
       expect(await mine('days/today').json()).toBeNull();

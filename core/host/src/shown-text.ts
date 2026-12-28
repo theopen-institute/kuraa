@@ -2,7 +2,7 @@
 // (ShownType.text) and kept on this device. The format reads it; the host bounds it: files no larger than
 // MAX_BYTES, each read in at most READ_MS, one at a time (a format's reading may be heavy, and on the host's own
 // thread), what it gives cut at MAX_TEXT characters. What was read is kept by the file's content (its bytes'
-// hash, the format and its version), in .git/kuraa/text/ (never synced or committed, gone with the workspace's
+// hash, the format and its version), in .git/kuraa/cache/text/ (never synced or committed, gone with the workspace's
 // folder; the newest kept up to MAX_KEPT bytes), so a search never reads a PDF twice, nor again after a restart,
 // a rename, or a branch switched back; which content a path holds is remembered by its size and time, so a file
 // unchanged is not even hashed again. A file that could not be read is remembered as such (in memory alone where

@@ -3,7 +3,7 @@
 // them keeps that in its hints, with the branches the phone last said it has; when its own branches move (its own
 // work, or work it took in) while the phone is away and has not got them, it asks the relay to wake it, at most once
 // every 20 minutes. Woken, the phone does its round (0327) and takes the work. Never written into the workspace: the
-// token is a device's own, told to the devices it syncs with, kept in `.git/kuraa/hints.json`.
+// token is a device's own, told to the devices it syncs with, kept in `.git/kuraa/shared/hints.json`.
 import { lookup, type LookupAddress } from 'node:dns';
 import { request } from 'node:https';
 import { isIP } from 'node:net';

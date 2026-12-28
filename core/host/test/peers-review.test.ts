@@ -200,9 +200,9 @@ describe('what a device not known to be in sends', () => {
     const g = makeOp(ws.id, { t: 'genesis', state: firstState(eveId) }, [], eve.signing);
     const s = makeOp(ws.id, { t: 'perm', path: '', write: [eveId] }, [g.id], eve.signing);
     const proof = [...eve.records, policyRecord(ws.id, g, eve.device), policyRecord(ws.id, s, eve.device)];
-    const before = readFileSync(join(dir, '.git', 'kuraa', 'records.json'), 'utf8');
+    const before = readFileSync(join(dir, '.git', 'kuraa', 'shared', 'records.json'), 'utf8');
     expect(await id.proven(hex(eve.device), proof)).toEqual([]);
-    expect(readFileSync(join(dir, '.git', 'kuraa', 'records.json'), 'utf8')).toBe(before);
+    expect(readFileSync(join(dir, '.git', 'kuraa', 'shared', 'records.json'), 'utf8')).toBe(before);
     // Even taken as a member would pass them on: her genesis is not this workspace's.
     await id.takeRecords(proof);
     const p = await id.policy();

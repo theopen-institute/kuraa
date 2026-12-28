@@ -62,7 +62,7 @@ describe('the log begun again in place (1020)', () => {
     expect(await w.phone.id.sameLog({ genesis, records: await w.laptop.id.records() })).toBe(true);
     expect(await w.phone.id.sameLog({ genesis: 'ab'.repeat(32), records: [] })).toBe(false);
     // The log of before is kept beside, as signed, in a file of its own: every operation and checkpoint it held.
-    const kept = JSON.parse(readFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${pin0}.json`), 'utf8')) as { genesis: string; goesOn: string; records: { kind: string }[] };
+    const kept = JSON.parse(readFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, 'shared', LOGS_BEFORE, `${pin0}.json`), 'utf8')) as { genesis: string; goesOn: string; records: { kind: string }[] };
     expect(kept).toMatchObject({ genesis: pin0, goesOn: genesis });
     expect(kept.records.filter((r) => r.kind === 'policy').length).toBeGreaterThan(4);
     expect(kept.records.some((r) => r.kind === 'checkpoint')).toBe(true);
@@ -428,7 +428,7 @@ describe('the log begun again in place (1020)', () => {
     await w.laptop.cp.writeNow();
     expect(await w.laptop.id.pin()).toBe(pin);
     // As the carry leaves a device that held checkpoints of before (beginLogAgain): its mark.
-    writeFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, 'log-from-before'), '');
+    writeFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, 'shared', 'log-from-before'), '');
     expect(await w.laptop.id.fromBefore()).toBe(true);
     for (const d of [w.phone, w.bos, w.cys]) await w.laptop.id.metNow(d.self);
     await removeP(w.bos, w.cy);
@@ -569,7 +569,7 @@ describe('the full audit of 24 December (1020)', () => {
   it('2: a log from before protocol 34 is not begun again by itself until every device in has been met since; by hand it is', async () => {
     const w = await workspace();
     const pin = (await w.laptop.id.pin())!;
-    writeFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, 'log-from-before'), '');
+    writeFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, 'shared', 'log-from-before'), '');
     await w.laptop.id.metNow(w.phone.self);
     await w.laptop.id.metNow(w.bos.self);
     expect(await w.laptop.id.metAll()).toBe(false);
@@ -582,7 +582,7 @@ describe('the full audit of 24 December (1020)', () => {
     expect(await w.laptop.id.pin()).not.toBe(pin);
     // By hand, whoever has been met.
     const v = await workspace();
-    writeFileSync(join((v.laptop.id as unknown as { stateDir: string }).stateDir, 'log-from-before'), '');
+    writeFileSync(join((v.laptop.id as unknown as { stateDir: string }).stateDir, 'shared', 'log-from-before'), '');
     const was = await v.laptop.id.pin();
     expect(await v.laptop.cp.beginAgain()).not.toBe(was);
   });
@@ -633,7 +633,7 @@ describe('the full audit of 24 December (1020)', () => {
     expect(await w.phone.id.pin()).toBe(genesis);
     expect(await kinds(w.phone)).toEqual(after);
     expect(await roles(w.phone, w.people)).toEqual(['admin', 'admin', 'member', null]);
-    const kept = JSON.parse(readFileSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${pin}.json`), 'utf8')) as { records: { sig: string }[] };
+    const kept = JSON.parse(readFileSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, 'shared', LOGS_BEFORE, `${pin}.json`), 'utf8')) as { records: { sig: string }[] };
     expect(kept.records.length).toBeGreaterThan(8);
     // Kept once each, though let go of twice.
     expect(new Set(kept.records.map((r) => r.sig)).size).toBe(kept.records.length);
@@ -643,7 +643,7 @@ describe('the full audit of 24 December (1020)', () => {
     const w = await workspace();
     await w.laptop.id.beginInPlace(w.laptop.key as never);
     await give(w.laptop, w.phone);
-    const dir = join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE);
+    const dir = join((w.phone.id as unknown as { stateDir: string }).stateDir, 'shared', LOGS_BEFORE);
     expect(existsSync(dir)).toBe(true);
     await w.phone.id.leaveFor('ab'.repeat(32));
     expect(existsSync(dir)).toBe(false);
@@ -717,7 +717,7 @@ describe('the second full audit of 24 December (1020)', () => {
     expect(await went.goOnUnder(genesis, genesis)).toBe(false);
     expect((await went.beginnings.get()).length).toBe(noted);
     expect(await kinds(w.phone)).toEqual(held);
-    expect(existsSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${genesis}.json`))).toBe(false);
+    expect(existsSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, 'shared', LOGS_BEFORE, `${genesis}.json`))).toBe(false);
   });
 
   it('B6: a device that joined after a beginning takes the genesis of before, so one still behind that meets it alone walks forward', async () => {

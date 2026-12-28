@@ -18,6 +18,7 @@ import { failedJoins } from '../src/peers/joinReport.js';
 import { LET_IN_AGAIN } from '../src/peers/inviting.js';
 import { LinkLife } from '../src/peers/linkState.js';
 import { NOTES, SLOW, api, dirs, file, git, hosts, inviteFrom, joinWorkspace, people, personFor, repo, signingKeyFor, signingKeys, start, testnet, until } from './peers-setup.js';
+import { sayWorkspace, workspaceSaid } from './workspaceSaid.js';
 
 /** A device's link as its messages are handed to a node here, on no connection: what the node says to it kept in `said`. */
 class StandIn extends LinkLife {
@@ -102,7 +103,7 @@ describe('invite links', () => {
     const dirM = join(parent, 'notes');
     execFileSync('git', ['clone', '-q', dirA, dirM]);
     const mallory = new Identity(repositoryAt(dirM), join(dirM, '.git', 'kuraa'));
-    await mallory.adopt({ id: l.workspace.id, secret: git(dirA, 'config', 'kuraa.secret'), forkedFrom: null });
+    await mallory.adopt({ id: l.workspace.id, secret: workspaceSaid(dirA, 'secret')!, forkedFrom: null });
     await mallory.addRemote(l.issuer.key, l.issuer.name);
     await start(dirM);
     // The device joining hears from her, but does not join through her.
@@ -179,7 +180,7 @@ describe('invite links', () => {
     expect((await node.identity.devicesIn(welcome.records, ws)).has(node.myKey)).toBe(false);
     // All the device welcoming held, held by the one that joined.
     // Or a later one of what a device says of itself (its `ack`, made again as it took the join): only the latest is kept.
-    const kept = JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'records.json'), 'utf8')) as { sig: string; kind: string; by: string }[];
+    const kept = JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'shared', 'records.json'), 'utf8')) as { sig: string; kind: string; by: string }[];
     const held = new Set([...kept.map((r) => r.sig), ...kept.filter((r) => r.kind === 'ack').map((r) => `ack:${r.by}`)]);
     const welcomed = [welcome, ...parts.map((x) => x.m)].flatMap((m) => (m as { records: { sig: string; kind: string; by: string }[] }).records);
     expect(welcomed.length).toBeGreaterThan(3);
@@ -337,7 +338,7 @@ describe('invite links', () => {
     // Revoked on Ada's device: Bo's device learns it, and no one gets in by it, there or here.
     const { id } = decodeLink(link);
     await a.host.peers!.revokeLink(id);
-    await until(() => { try { return git(dirB, 'config', '--get-all', 'kuraa.revokedlinks') === id; } catch { return false; } }, 15_000, 'Bo’s device learns of the revocation');
+    await until(() => { try { return workspaceSaid(dirB, 'revokedLinks')?.join() === id; } catch { return false; } }, 15_000, 'Bo’s device learns of the revocation');
     expect((await a.host.peers!.links()).map((l) => l.state)).toEqual(['revoked']);
     await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was revoked');
     // Expired: refused before looking.
@@ -388,7 +389,7 @@ describe('what a device says to whoever connects', () => {
     const node = a.host.peers!.node;
     expect(await node.mayAsk(eve, undefined)).toBe(false);
     expect(await node.mayAsk(eve, { belongs: crypto.randomBytes(32).toString('hex'), link: 'kuraa-invite:nothing', signer: eve })).toBe(false);
-    expect(await node.mayAsk(eve, { belongs: belongsFor(git(dirA, 'config', 'kuraa.secret'), eve, device.key) })).toBe(true);
+    expect(await node.mayAsk(eve, { belongs: belongsFor(workspaceSaid(dirA, 'secret')!, eve, device.key) })).toBe(true);
   });
 
   it('lets in a device of someone given a place, whose records it has not had, by what that one shows once it has shown it knows the secret', async () => {
@@ -403,8 +404,8 @@ describe('what a device says to whoever connects', () => {
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);
     cpSync(dirA, dirB, { recursive: true });
-    rmSync(join(dirB, '.git', 'kuraa', 'device.json'));
-    git(dirB, 'config', 'kuraa.devicename', 'bee');
+    rmSync(join(dirB, '.git', 'kuraa', 'device', 'device.json'));
+    sayWorkspace(dirB, { deviceName: 'bee' });
     const again = await start(dirA);
     const b = await start(dirB);
     const boKey = (await b.host.peers!.status()).device.key;

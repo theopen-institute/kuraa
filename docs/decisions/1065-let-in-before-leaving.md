@@ -5,6 +5,10 @@ changes: [0753, 0933, 1059, 1064]
 ---
 # 1065 · Let in before leaving, and nothing lost on the way
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1067](1067-a-fork-is-a-workspace-of-its-own.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** An audit of the policy and identity code found six ways honest work, or a place in a
 workspace, was lost as a copy moved between beginnings: joining a claim, away while the log began again, or a
 server asked back. Each was shown by running or by reading; none needs a new rule. What forks still lack is another

@@ -423,6 +423,15 @@ export class NodeHistory {
     }
   }
 
+  /**
+   * Since when a space's key has been awaited here (0777): to read others' sealed work, in a pack log or a chain, or to
+   * seal this device's own, which goes to no one meanwhile (0868, step 7). The earliest; null where none is.
+   */
+  async keyAwaitedSince(): Promise<number | null> {
+    const since = [await this.sealedPacks.keyAwaitedSince(), this.sealedRefs.keyAwaitedSince(), await this.spaceKeys.keyAwaitedSince()].filter((x) => x !== null);
+    return since.length ? Math.min(...since) : null;
+  }
+
   /** A key came that may open what waited for one (a space's, or the person's own, 1041): the sealed packs and history tried again. */
   keysChanged(): void {
     this.sealedPacks.retry();
@@ -457,6 +466,16 @@ export class NodeHistory {
     void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.ctx.logUnlessClosing(e));
     this.sealedRead();
     for (const link of this.ctx.links().values()) if (link.accepted && !link.closed && !this.ctx.isOut(link.key)) this.sealedHeard(link);
+  }
+
+  /**
+   * Syncing started: this device's chains looked at once, each begun where there is none, or brought to where its
+   * branches are (0868, step 7). A device stopped before it sealed its last change, or that could not for want of a
+   * key, would otherwise seal it only at its next. Nothing is written where nothing moved.
+   */
+  started(): void {
+    if (!this.ctx.access.policy?.sealedRefs || this.ctx.listeningOut() || this.ctx.closing()) return;
+    void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.ctx.logUnlessClosing(e));
   }
 
   /** The chains of the spaces this device reads, read from where they were left (0868, step 4), where the workspace chose them. */

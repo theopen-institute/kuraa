@@ -188,7 +188,7 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Second take'));
     type Logs = { mine: Record<string, { binding: { core: string }; refs: Record<string, string>; large?: Record<string, unknown> }> };
     const logs = (): Logs => {
-      const file = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+      const file = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json');
       return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Logs) : { mine: {} };
     };
     await until(() => logs().mine[space]?.refs.main === git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`), 30_000, 'both takes in Ada’s log');
@@ -306,7 +306,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Second take'));
     type Logs = { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
     const logs = (): Logs => {
-      const file = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+      const file = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json');
       return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Logs) : { mine: {} };
     };
     await until(() => logs().mine[space]?.refs.main === git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`), 30_000, 'both takes in Ada’s log');
@@ -371,7 +371,7 @@ describe('past versions held only in another reader’s log (0756)', () => {
     type Log = { binding: { core: string }; refs: Record<string, string>; snapshots?: { at: number }[] };
     type Logs = { mine: Record<string, Log>; theirs: Record<string, { taken: number }> };
     const logsOf = (dir: string): Logs => {
-      const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+      const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json');
       return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Logs) : { mine: {}, theirs: {} };
     };
     const adaWrites = async (content: Buffer | string, what: string) => {

@@ -34,7 +34,8 @@ function workspace(): { dir: string; gitDir: string } {
   git(dir, 'add', '.');
   git(dir, 'commit', '-qm', 'two');
   mkdirSync(join(gitDir, 'kuraa', 'base'), { recursive: true });
-  writeFileSync(join(gitDir, 'kuraa', 'records.json'), JSON.stringify([{ kind: 'a' }, { kind: 'b' }, { kind: 'c' }]));
+  mkdirSync(join(gitDir, 'kuraa', 'shared'));
+  writeFileSync(join(gitDir, 'kuraa', 'shared', 'records.json'), JSON.stringify([{ kind: 'a' }, { kind: 'b' }, { kind: 'c' }]));
   writeFileSync(join(gitDir, 'kuraa', 'base', 'log'), 'z'.repeat(20000));
   return { dir, gitDir };
 }
@@ -59,10 +60,10 @@ describe('disk use', () => {
   it('counts the sealed copy of the history with the history, not the records (0895)', async () => {
     const { dir, gitDir } = workspace();
     const before = await workspaceDiskUse({ id: 'w', name: 'W', dir });
-    mkdirSync(join(gitDir, 'kuraa', 'pack-logs'), { recursive: true });
-    writeFileSync(join(gitDir, 'kuraa', 'pack-logs', 'a.pack'), 'p'.repeat(40000));
-    mkdirSync(join(gitDir, 'kuraa', 'sealed.git', 'objects'), { recursive: true });
-    writeFileSync(join(gitDir, 'kuraa', 'sealed.git', 'objects', 'b'), 's'.repeat(40000));
+    mkdirSync(join(gitDir, 'kuraa', 'history', 'pack-logs'), { recursive: true });
+    writeFileSync(join(gitDir, 'kuraa', 'history', 'pack-logs', 'a.pack'), 'p'.repeat(40000));
+    mkdirSync(join(gitDir, 'kuraa', 'history', 'sealed.git', 'objects'), { recursive: true });
+    writeFileSync(join(gitDir, 'kuraa', 'history', 'sealed.git', 'objects', 'b'), 's'.repeat(40000));
     const u = await workspaceDiskUse({ id: 'w', name: 'W', dir });
     expect(u.records!.bytes).toBe(before.records!.bytes);
     expect(u.history!.bytes - before.history!.bytes).toBeGreaterThanOrEqual(80000);

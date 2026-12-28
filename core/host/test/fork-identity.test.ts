@@ -112,7 +112,7 @@ describe('a fork, a workspace of its own (1067)', () => {
     const bos = (await letIn(adas, bo))!;
     const at = placeOf(bos.id);
     const first = await wsOf(bos);
-    const aside = join(at.stateDir, 'going-on');
+    const aside = join(at.stateDir, 'device', 'going-on');
     mkdirSync(aside, { recursive: true });
     writeFileSync(join(aside, 'half'), '');
     await finishGoingOn(at, () => undefined);

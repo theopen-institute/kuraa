@@ -250,7 +250,7 @@ describe('sealed refs, whole packs no oftener than a floor (0868, item 7; the tr
       last = next;
     }
     // The floor lowered to what the packs since come to: the next is whole.
-    const since = (JSON.parse(readFileSync(join(w.dir, '.git', 'kuraa', 'sealed-refs.json'), 'utf8')) as Record<string, { since: number }>)[SPACE]!.since;
+    const since = (JSON.parse(readFileSync(join(w.dir, '.git', 'kuraa', 'history', 'sealed-refs.json'), 'utf8')) as Record<string, { since: number }>)[SPACE]!.since;
     expect(since).toBeGreaterThan(0);
     least.value = since;
     const next = await w.refs.append(SPACE, { main: w.commit('after.md', 'after\n') });
@@ -312,7 +312,7 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
   it('refuse a fork of a chain once, saying its numbers and its first commit, and fetch that tip no more (0868, item 8)', async () => {
     const a = workspace();
     const b = workspace(OTHER);
-    const stateFile = join(a.dir, '.git', 'kuraa', 'sealed-refs.json');
+    const stateFile = join(a.dir, '.git', 'kuraa', 'history', 'sealed-refs.json');
     const c1 = await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
     const atC1 = readFileSync(stateFile);
     await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
@@ -373,17 +373,24 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     await a.refs.append(SPACE, { main: first });
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
     expect(b.refs.waitsForKey(SPACE)).toBe(false);
+    expect(b.refs.keyAwaitedSince()).toBeNull();
     // Here, all of it, but sealed for no key of this device's yet: nothing taken, and it says why.
     epochs.delete(a.epoch);
     await b.refs.read();
     expect(b.taken).toEqual([]);
     expect(b.refs.waitsForKey(SPACE)).toBe(true);
+    const since = b.refs.keyAwaitedSince();
+    expect(since).toBeGreaterThan(0);
+    // Read again, still waiting: since the first time.
+    await b.refs.read();
+    expect(b.refs.keyAwaitedSince()).toBe(since);
     expect(b.refs.waitsForKey('ee'.repeat(16))).toBe(false);
     // Its key come: read, and waiting no more.
     epochs.add(a.epoch);
     await b.refs.read();
     expect(b.taken.map((t) => t.refs.main)).toEqual([first]);
     expect(b.refs.waitsForKey(SPACE)).toBe(false);
+    expect(b.refs.keyAwaitedSince()).toBeNull();
     a.refs.close();
     b.refs.close();
   });
@@ -549,7 +556,7 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
     await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
     const kinds = (w: ReturnType<typeof workspace>) => {
-      const sealed = join(w.dir, '.git', 'kuraa', 'sealed.git');
+      const sealed = join(w.dir, '.git', 'kuraa', 'history', 'sealed.git');
       const all = git(sealed, 'cat-file', '--batch-all-objects', '--batch-check').split('\n').filter(Boolean).map((l) => l.split(' '));
       for (const [oid, type] of all) if (type === 'commit') expect(() => git(sealed, 'ls-tree', '-r', oid!)).not.toThrow();
       return all.map(([, type]) => type!);
@@ -949,7 +956,7 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
     const sealed = await a.refs.sealed();
     const tree = await sealed.objectAt(c1, 'large');
     // Its state lost: the next commit is a whole pack, the copy named by the same tree.
-    rmSync(join(a.dir, '.git', 'kuraa', 'sealed-refs.json'));
+    rmSync(join(a.dir, '.git', 'kuraa', 'history', 'sealed-refs.json'));
     (a.refs as unknown as { state: unknown }).state = null;
     const second = a.commit('notes.md', 'n\n');
     const c2 = (await a.refs.append(SPACE, { main: second }))!;
@@ -1042,7 +1049,7 @@ describe('sealed refs, collected by what is kept (0956)', () => {
   /** Whether a sealed commit is here whole: itself, its trees and every part. */
   const whole = async (sealed: Repository, commit: string) =>
     (await sealed.has(commit)) && !(await sealed.missing((await sealed.list(commit, { recursive: true })).map((e) => e.oid))).length;
-  const sealedDir = (w: W) => join(w.dir, '.git', 'kuraa', 'sealed.git');
+  const sealedDir = (w: W) => join(w.dir, '.git', 'kuraa', 'history', 'sealed.git');
 
   it('keep each chain from its tip to its whole pack, the previous whole packs, and nothing an idle chain named before; served and read again', async () => {
     const ada = workspace(DEVICE, { wholeLeast: { value: 0 } });

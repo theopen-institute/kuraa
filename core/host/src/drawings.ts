@@ -1,6 +1,6 @@
 // Blocks' drawings, kept for renders (0196, §8, step 12). A block renderer draws in the page; the page sends what it
 // drew in Kuraa's own light theme, and the host checks it again (as the page did: @kuraa-writer/drawing-check) and keeps
-// it, by the block's language and text alone, in .git/kuraa/drawings. A render puts each block that has one in place
+// it, by the block's language and text alone, in .git/kuraa/cache/drawings. A render puts each block that has one in place
 // of the block (renders.ts); one no page has drawn since it last changed is its text, the render saying so.
 //
 // Any page with the workspace's access may send one, as any may render: what it sends is checked to be data, and it

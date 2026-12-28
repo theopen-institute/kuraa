@@ -15,7 +15,7 @@
 // no key: that would make a new signing or box key in place of the device's own. It is said, and asked again next time.
 import { hashing } from './base/crypto.js';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { keyStoreHoldsXwing, systemKeyStore } from './credentials.js';
@@ -24,6 +24,8 @@ import { KEY_FORMAT, NewerData, writtenByNewer } from './base/newerData.js';
 import { IdentityNotConfirmed } from './base/errors.js';
 import { personStore } from './base/personStore.js';
 import { hold, signer, type HeldKey, type KeyKind, type SignerBackend } from './signer.js';
+import { inState, makeStateFolders } from './base/stateFolder.js';
+import { isThereAsync } from './base/files.js';
 
 /** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */
 export const storeName = (file: string, kind: string, id?: string): string => `${personStore().keyStorePlace(file)?.prefix ?? ''}${kind}${id ? `/${storeId(id)}` : ''}`;
@@ -407,11 +409,14 @@ export const ownSigningKeys = new Set<string>();
 const DEVICE: StoredPair = { kind: 'device', pair: keyFromSecret, damaged: 'refuse', lost: 'refuse', parents: false };
 
 /** Where a workspace's device key is kept, in its repository's state. */
-export const deviceKeyFile = (stateDir: string): string => join(stateDir, 'device.json');
+export const deviceKeyFile = (stateDir: string): string => inState(stateDir, 'device.json');
 
 /** A workspace's device key, made the first time it is asked for; `personFile`: whose device it is (none: files alone). */
-export const deviceKeyPair = (stateDir: string, personFile: string | null): Promise<SecretPair> =>
-  storedPair(deviceKeyFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE, () => crypto.keyPair());
+export const deviceKeyPair = async (stateDir: string, personFile: string | null): Promise<SecretPair> => {
+  // Its folder made with the rest of the state's, only where the git folder is there (0151).
+  if (!(await isThereAsync(deviceKeyFile(stateDir)))) await makeStateFolders(stateDir);
+  return storedPair(deviceKeyFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE, () => crypto.keyPair());
+};
 
 /**
  * The device's one key (1040), kept in `from` and made the first time it is asked for, taken as a workspace's where its
@@ -436,12 +441,13 @@ export async function takeDeviceKey(stateDir: string, from: string, personFile: 
     await rm(from, { force: true });
     await made();
   }
+  await makeStateFolders(stateDir);
   await createOnly(file, await readFile(from, 'utf8'), { parents: false });
 }
 
 // TRANSITION(1040, until 0.40): the key of before kept, to answer under it and to show it (peers/keyBefore.ts); from then only its file is read, to forget its secret (forgetDeviceKey).
 /** Where a workspace's device key of before the device's one is set aside (carries/device-one-key.ts, 1040). */
-export const deviceKeyBeforeFile = (stateDir: string): string => join(stateDir, 'device-before.json');
+export const deviceKeyBeforeFile = (stateDir: string): string => inState(stateDir, 'device-before.json');
 
 /** The key a workspace's folder had before it took the device's one, where it was set aside and its secret is here still; else null. */
 export const deviceKeyBeforePair = (stateDir: string, personFile: string | null): Promise<SecretPair | null> =>

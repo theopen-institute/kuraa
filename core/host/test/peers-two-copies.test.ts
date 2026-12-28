@@ -106,5 +106,6 @@ describe('a workspace that goes on as two copies (1050)', () => {
     await until(async () => (await laptop.host.peers!.status()).removed, 30_000, 'the laptop told it was signed out');
     expect(has(dirP)).toEqual(['phone.md']);
     expect(has(dirB)).toEqual(['laptop.md', 'bo.md']);
-  });
+    // Two joins, five starts and a wait on purpose: 40 to 55 s on a CI runner, so not the default minute.
+  }, 240_000 * SLOW);
 });

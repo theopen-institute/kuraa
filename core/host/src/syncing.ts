@@ -1,16 +1,13 @@
 // A workspace's syncing with its other devices, as long as it lasts (1000 S4: out of host.ts): its peer layer (peers/)
 // started, with this host's live editing across devices and its components' data on them, and what replaces it while
 // the host runs: the copy claimed as a workspace of its own, gone on elsewhere, let in anew, or started again.
-import { join } from 'node:path';
 import { HttpError } from './base/errors.js';
 import { isThereFollowing } from './base/files.js';
+import { inState, stateDirIn } from './base/stateFolder.js';
 import type { Carried } from './carries/index.js';
 import { DeviceData, type DeviceShelves } from './deviceData.js';
 import type { HostPorts } from './host-ports.js';
 import { deviceFor, loadGoingOn, loadInvite, loadJoin, loadPeers, loadRooms, type Founding, type GoingOnAt, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
-
-/** Where a copy is let in beside what it is in (peers/going-on.ts), in its state. */
-export const GOING_ON = 'going-on';
 
 /** How long a copy leaving for a claim waits for the devices of the workspace it leaves, connected until then, to be found again. */
 const FOUND_AGAIN_MS = 15_000;
@@ -56,9 +53,9 @@ export class Syncing {
       const [{ Peers }, { Rooms }] = await Promise.all([loadPeers(), loadRooms()]);
       // Let in by a claim and stopped before it went on in it (1065): finished now, before anything here is read.
       const at = await this.goingOnAt();
-      if (!this.leavingForClaim && isThereFollowing(join(at.stateDir, GOING_ON))) await (await loadGoingOn()).finishGoingOn(at, (m) => this.host.log(m), async (...a) => this.port.movedTo(...a));
+      if (!this.leavingForClaim && isThereFollowing(inState(at.stateDir, 'going-on'))) await (await loadGoingOn()).finishGoingOn(at, (m) => this.host.log(m), async (...a) => this.port.movedTo(...a));
       let rooms: RoomsAcross | null = null;
-      const peers = new Peers(this.host, options, join(await this.host.git.gitDir(), 'kuraa'), {
+      const peers = new Peers(this.host, options, stateDirIn(await this.host.git.gitDir()), {
         rooms: (node) => (rooms = new Rooms(this.port.roomsHost(), node)),
         data: (channel) => {
           const data = new DeviceData({ git: this.host.git, ...channel }, () => this.port.shelves().detach());
@@ -223,7 +220,7 @@ export class Syncing {
 
   /** Where this copy's state is, for what lets it in beside it (peers/going-on.ts). */
   private async goingOnAt(): Promise<GoingOnAt> {
-    return { git: this.host.git, stateDir: join(await this.host.git.gitDir(), 'kuraa'), personFile: this.host.keys.file };
+    return { git: this.host.git, stateDir: stateDirIn(await this.host.git.gitDir()), personFile: this.host.keys.file };
   }
 
   /**

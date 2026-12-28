@@ -32,6 +32,7 @@ import { challengesFor, letGoListFor, unaccountedFor, type LetGoItem, type Whole
 import { spaceOfRef } from '../base/spaceRefs.js';
 import { checkReached } from './objectCheck.js';
 import { saidByPeer } from './said.js';
+import { inState, stateDirIn } from '../base/stateFolder.js';
 
 export const PACK_SERVICE = 'kuraa-pack';
 /** What a pack stream says it is, beside its service (the link passes it as git's protocol, letters and digits). */
@@ -369,8 +370,8 @@ const OUTGOING_KEPT_MS = 24 * 60 * 60_000;
  * A file for a pack about to be sent, in the repository's own folder of them; any there from a process that stopped
  * midway long ago taken away.
  */
-async function outgoing(repo: Repository): Promise<string> {
-  const dir = join(await repo.gitDir(), 'kuraa', 'outgoing');
+export async function outgoing(repo: Pick<Repository, 'gitDir'>): Promise<string> {
+  const dir = inState(stateDirIn(await repo.gitDir()), 'outgoing');
   await mkdir(dir, { recursive: true });
   const old = Date.now() - OUTGOING_KEPT_MS;
   // eslint-disable-next-line kuraa/read-not-absent -- nothing removed

@@ -10,6 +10,7 @@ import type { KeptHost } from './host-start.js';
 import type { DeviceSource, Entry } from './hub-types.js';
 import type { WorkspaceHeld } from './hub-accountServer.js';
 import { type KeyEvent, loadBackupKey } from './peers/index.js';
+import { workspaceIdAt } from './base/workspaceFile.js';
 
 /** A page published from a sealed workspace, asked of its server (0757): made by a reader's server device, while one runs. */
 const SEALED_PAGE = 'This page is shown while someone who reads it is signed in to this server. Try again later.';
@@ -43,7 +44,7 @@ export class HubNodes {
       // One whose folder is gone holds nothing (0151): listed, with why, but git cannot run there, and no join waits on it.
       if (!isThereFollowing(e.dir)) continue;
       // An open one by its devices' id (0783): a copy whose settings cannot be read just now is still the one held.
-      const id = this.p.hosts.get(e.id)?.host.peers?.node.ws.id ?? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? '');
+      const id = this.p.hosts.get(e.id)?.host.peers?.node.ws.id ?? ((await workspaceIdAt(repositoryAt(e.dir))) ?? '');
       if (id === workspace) return e;
     }
     return null;

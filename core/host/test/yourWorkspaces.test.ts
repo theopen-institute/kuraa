@@ -753,7 +753,8 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(await listed(now.id)).toMatchObject({ id: now.id, secret: now.secret, forkedFrom: id, genesis: await identity().pin() });
     expect(await listed()).toMatchObject({ secret: was.secret, genesis: was.genesis });
     expect([await holders(now.id), await holders(id)]).toEqual([1, 0]);
-    expect((await laptop.you()!.backups())?.map((x) => [x.workspace, x.url]).sort()).toEqual([[id, backup.url], [now.id, backup.url]].sort());
+    // In a place of the fork's own there (1076).
+    expect((await laptop.you()!.backups())?.map((x) => [x.workspace, x.url, !!x.apart]).sort()).toEqual([[id, backup.url, false], [now.id, backup.url, true]].sort());
     expect((await identity().records()).filter((r) => r.workspace !== now.id)).toEqual([]);
   });
 

@@ -24,6 +24,7 @@
 import type { DeviceSource } from './hub-types.js';
 import { isHexKey, portableOf, type KeysKnown, type Person, type PersonKeys, type PortableWorkspace } from './peers/index.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
+import { sameAddress, shownBackup } from './sites.js';
 import { deletedSetting, holderSetting, workspaceSetting, type Kept, type StoredBackup, type StoredWorkspace, type WorkspacesChange } from './you.js';
 
 /** The keys an entry may open with: the one sealed with now first, then those before it. One key: that alone. */
@@ -455,12 +456,6 @@ export interface YourWorkspacesOptions {
   log: (m: string) => void;
 }
 
-/** A backup's address as the list shows it: the site and path, with no scheme, password or `.git`. */
-/** An address as two of one repository compare (0788): shown (no scheme, sign-in or `.git`), ssh's `user@host:path` as `host/path`, any case. */
-export const sameAddress = (url: string): string => shownBackup(url.trim().replace(/^[\w.-]+@([\w.-]+):(?!\/)/, '$1/')).replace(/\/+$/, '').toLowerCase();
-
-export const shownBackup = (url: string): string => url.replace(/^[a-z+]+:\/\/(?:[^@/]*@)?/i, '').replace(/\.git$/, '');
-
 /** The hub's side: the store kept saying what this computer holds, and what it does not offered. */
 export class YourWorkspaces {
   private noting: Promise<void> = Promise.resolve();
@@ -639,7 +634,9 @@ export class YourWorkspaces {
     const store = this.o.store();
     if (!store) return null;
     const want = sameAddress(url);
-    const found = (await this.backups(store)).find((b) => sameAddress(b.url) === want);
+    const there = (await this.backups(store)).filter((b) => sameAddress(b.url) === want);
+    // Of several there, the one whose branches are the repository's own (1076).
+    const found = there.find((b) => !b.apart) ?? there[0];
     return found ? { id: found.workspace, here: (await this.o.heldIds()).has(found.workspace) } : null;
   }
 

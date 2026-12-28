@@ -948,6 +948,11 @@ export interface StoredBackup {
   url: string;
   /** Where Kuraa made its repository (0544): which, on which site. */
   made?: MadeRepository;
+  /**
+   * Kept in a place of its own at its address, by the workspace's id (1076: syncGit.ts, `backupPlace`), as another
+   * workspace of yours was backed up there already: one it was forked from, or any other.
+   */
+  apart?: true;
 }
 
 /** An address as it may be kept and shown: no user:password@ in it. */
@@ -965,7 +970,7 @@ const backupOf = (workspace: string, name: string, v: unknown): StoredBackup | n
   if (!isObject(v) || typeof v.kind !== 'string' || typeof v.url !== 'string') return null;
   if (!BACKUP_KIND.test(v.kind) || !v.url.trim() || v.url.length > MOST_ADDRESS) return null;
   const made = madeOf(v.made);
-  return { workspace, name, kind: v.kind, url: shownUrl(v.url), ...(made ? { made } : {}) };
+  return { workspace, name, kind: v.kind, url: shownUrl(v.url), ...(made ? { made } : {}), ...(v.apart === true ? { apart: true } : {}) };
 };
 
 /** The backups your settings keep, every workspace's (those removed left out), by workspace and then name. */
@@ -985,7 +990,7 @@ export function readBackups(textOf: string): StoredBackup[] {
 export interface BackupChange {
   workspace: string;
   name: string;
-  backup: { kind: string; url: string; made?: MadeRepository } | null;
+  backup: { kind: string; url: string; made?: MadeRepository; apart?: true } | null;
 }
 
 /** The file with backups added, changed or removed, at `at`. One it does not have is not removed; one as it is, not dated again. */
@@ -997,12 +1002,16 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
     const b = c.backup && backupOf(c.workspace, c.name, c.backup);
     if (c.backup && !b) continue;
     if (!b && !e[k]) continue;
-    const value = b ? { kind: b.kind, url: b.url, ...(b.made ? { made: b.made } : {}) } : null;
+    const value = b ? { kind: b.kind, url: b.url, ...(b.made ? { made: b.made } : {}), ...(b.apart ? { apart: true } : {}) } : null;
     if (e[k] && stable(e[k].value) === stable(value)) continue;
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   }
   return stable(e);
 }
+
+/** The backups of the workspace `from` kept for its fork `to` too (1069), each in a place of the fork's own there (1076). */
+export const backupsForFork = (all: readonly StoredBackup[], from: string, to: string): BackupChange[] =>
+  all.filter((b) => b.workspace === from).map(({ name, kind, url, made }) => ({ workspace: to, name, backup: { kind, url, ...(made ? { made } : {}), apart: true } }));
 
 // ---------------------------------------------------------------------------
 // Who may write which (0673)

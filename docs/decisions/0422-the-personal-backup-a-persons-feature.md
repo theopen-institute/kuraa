@@ -5,6 +5,10 @@ changes: [0059, 0115, 0382, 0383]
 ---
 # 0422 · The personal backup, a person's feature on the core's copying
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md).
+<!-- /made -->
+
 **Status: built (2026-12-06).** Builds 0418's worked example (*Personal backup*) and the part of 0418 §9
 that is the syncs' (a sync is a destination for the workspace's history, so its kind is the core's point). Changes
 [0115](0115-a-personal-backup.md) (where a backup's address is kept), [0382](0382-a-seat-keeps-its-persons-backup.md)

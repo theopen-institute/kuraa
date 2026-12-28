@@ -99,7 +99,7 @@ gate.ts, kel.ts, the carries) found, besides:
   later is never followed. Until 0.36, follow again while the pin is a start from an old-form genesis.
 - statementFor (policyMaking.ts) takes the highest number of any vouch naming the person, where judging reads only
   those by a key ever their identity's. *Done in [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md).*
-- An admit whose statement has not come yet is judged as the bare key and refused (a clash), where it could wait.
+- An admit whose statement has not come yet is judged as the bare key and refused (a clash), where it could wait. *Settled by [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md): no admit is made.*
 - passedOver in Health beside the clashes, and in policy-replay's comparison.
 
 ## Not decided

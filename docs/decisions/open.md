@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-354 not decided and 548 left for later, in 414 records.
+354 not decided and 550 left for later, in 415 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 160
+- [Identity, keys and permissions](#identity-keys-and-permissions): 162
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2147,7 +2147,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The rest of weakness 1: one `wordOf(key)` for every place asking whether a key counts (the gate's personOf, the intake's judge, cutKeysOf, statementFor in policyMaking.ts, leavingBehind, droppedKeys), each moved to…
 - In a dispute, a key its person revoked earlier is neither in nor cut (whoOf's `once` reads no disputed identity), so its past word goes; reading it would also give it all its commits (cutKeysOf), so it waits for the…
 - The genesis-from-start carry (0915) follows the start a device held when it ran; a start of a lower ID arriving later is never followed.
-- An admit whose statement has not come yet is judged as the bare key and refused (a clash), where it could wait.
 - passedOver in Health beside the clashes, and in policy-replay's comparison.
 
 *Not decided* ([Not decided](0929-the-policy-read-checked.md#not-decided)):
@@ -2342,7 +2341,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1039-the-policy-of-protocol-34-reviewed.md#later)):
 
-- The admit carried in the join.
 - A drop of a key no one has claimed refused.
 - The taken-out mark and `effect`'s second checks removed.
 - The wiki saying that work is judged by the policy as it stands when it comes.
@@ -2445,6 +2443,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Asked from the device taking over, with the primary device answering while both are connected, so the owner need not go to the primary device.
 - The term ended with no one named (5, with several devices) made to name one too, once removing a workspace can ask which.
+
+### [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) The word that lets someone in, carried in their join
+
+*Later* ([Later](1054-the-word-that-lets-someone-in-carried-in-their-join.md#later)):
+
+- The ten minutes for which a device let in counts as in before its join has come (`admission.ts`, `letIn`).
+- A link closed one way: A link is closed by `unlink` in the policy and by a `revoke-link` record beside it.
+- One journal for a way in (1040, Later).
+- A live ask to join without an admin's device on, where there is no server: weighed as (b) in "Authority one way" and not taken, as it loosens 0711.
 
 ## Hosts, hubs and servers
 

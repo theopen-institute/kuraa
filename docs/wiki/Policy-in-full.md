@@ -16,7 +16,7 @@ at random, honest and adversarial.
 
 Each operation is signed by a person's signing key, and names the operations its maker had seen
 (its *parents*). Its ID is the hash of what it says, its parents and its signer, in this workspace.
-The exceptions are a server's own join, a server's `admit` ([0099](../decisions/0099-servers.md)), and
+The exceptions are a server's own join ([0099](../decisions/0099-servers.md)), and
 a server's `drop` of its own key ([0112](../decisions/0112-server-hardening.md)), signed by the
 server's own key, which no person vouched for (a key that signed a server's join is never a
 person's, whatever vouches for it).
@@ -26,8 +26,8 @@ person's, whatever vouches for it).
 | `genesis` | the policy as it stands when the workspace is founded (owner, groups, permissions, spaces (and, sealed, what their readers agreed to), whether it is sealed, servers, keys dropped and their cutoffs, those taken out, publications), which the policy is judged from ([0915](../decisions/0915-the-genesis-carries-its-state.md); [0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) | no one: it is the root (below), signed by its owner |
 | `grant` | someone is in a group, as admin or member | an admin of the group, or of the workspace (a new group: the workspace's admins). Making or unmaking a workspace admin, only the owner. Into a group other than the workspace, only someone in it. Never the owner made a member |
 | `revoke` | someone is out of a group (`cutoff`: the commits the remover had of the workspace's own history; `inSpaces`: those they had of the spaces', which is whose not said (one made before protocol 34 says both in `cutoff`: [1000](../decisions/1000-what-the-review-of-21-december-found.md), A1); `open`: the spaces they read of which the remover held nothing, whose readers say their cutoff, [0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)); or a server out of the workspace | an admin of the group, or the person themselves (leaving). A workspace admin, only the owner (or themselves). Never the owner. A server, only the owner |
-| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, which the join that counts uses up (taken out of the group after, the same join made again counts for nothing until someone is let in anew), by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](../decisions/0121-server-review.md)), and the link key's signature of the join's signing key. Not by a grant signed with a key dropped, or revoked by its person, before it (1012). With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
-| `admit` | a device let the holder of a signing key in by an invite link (it checked, by its own clock, that the link had not expired nor been revoked) | anyone in the workspace; or a server (0099), whose admit counts only for a link for one person (0112) |
+| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with the word of the device that let its maker in (`letIn`: that device's signing key, when by its clock, and its signature for this link and the join's signing key; [1054](../decisions/1054-the-word-that-lets-someone-in-carried-in-their-join.md)), which the join that counts uses up (taken out of the group after, the same join made again counts for nothing until someone is let in anew), given by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](../decisions/0121-server-review.md)), and the link key's signature of the join's signing key. Not by a grant signed with a key dropped, or revoked by its person, before it (1012). With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, carrying the word of the device that let it in, reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
+| `admit` | made before 1054 and read until 0.41: a device let the holder of a signing key in by an invite link, as an operation of its own before their join | anyone in the workspace; or a server (0099), for a link for one person (0112) |
 | `unlink` | an invite link lets no one in any more: into any group where an admin of the workspace made it, whatever group it names; into the group it names where an admin of that group alone did ([0931](../decisions/0931-three-holes-in-the-policys-reading-mended.md)) | an admin of the group |
 | `owner` | someone in the workspace is the owner now | the owner, by their identity's own act: its key signs the handover (the workspace, its genesis, to whom, which handover, the key making it), asked with them there as a revocation is ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)); signed by a key the identity has moved from since, it counts still, but not by one a recovery replaced, unless this device followed the handover ([1012](../decisions/1012-the-policy-reviewed-settled-work-judged-once.md)); one by a device's key alone, as made before, counts for nothing since 0.37 |
 | `sealed` | the workspace is judged by sealing's rules from now on, for good ([0073](../decisions/0073-encrypted-spaces.md), *Decided* 15) | the owner, once |
@@ -71,14 +71,13 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    need no order. A key two identities have signed for is no one's device now; what it made stands as each
    operation names its maker.
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`logOrder`), each
-   entry after what it rests on: an operation after its parents; a join after the
-   `admit` of its link and key, where held and while anything else is free to go (of joins and admits that wait for
-   each other in a ring, the join with the least ID goes first). An operation whose maker's statement for its key
+   entry after what it rests on: an operation after its parents (a join waits for nothing more: the word that let its maker in
+   is in it, 1054). An operation whose maker's statement for its key
    is not held waits for it. Of those free to go: operations by the lowest
    ID, then what takes away (`revoke`, `drop`, `unlink`), and last the notes of keys signed out or left behind,
    after all that is held. Nothing is taken away from what anyone else made beside a removal, nor from what a key signed
    beside its sign-out or its person's recovery and the primary device held before its note ([1013](../decisions/1013-one-log-read-from-the-top.md)). An operation by someone a
-   `revoke` takes out or a `grant` makes a member only (not their `admit`, nor what they made beside their own
+   `revoke` takes out or a `grant` makes a member only (not the join of someone they let in by a link, whose maker's it is, nor what they made beside their own
    leaving), or signed by a key a `drop` cuts, goes after that removal where its maker had not seen
    it. Two removals of each other's makers are a ring: the one that would be refused as the log stands there is not
    waited for; of two that would count, the lesser key's goes first
@@ -170,8 +169,8 @@ holds, in any order a checkpoint might place them in and in the one with no chec
   owner reads every space ([0110](../decisions/0110-the-owner-reads-everything.md)).
 - **Groups inside the workspace.** No one outside the workspace is in any group; no one never let in
   is in any.
-- **Only people's word.** No operation by a key that is no one's counts, but a server's own join, a
-  server's admit, and a server's drop of its own key;
+- **Only people's word.** No operation by a key that is no one's counts, but a server's own join and a server's drop of its own key (a server's word that let
+  someone in by a link for one person is in that person's join);
   nor one by someone never let in, nor one naming a parent no one holds; nor a server's join signed
   by a person's key.
 - **Servers.** A server is in no group, its key is no person's and not dropped; it may change no file,
@@ -180,8 +179,8 @@ holds, in any order a checkpoint might place them in and in the one with no chec
 - **Nothing after one is out.** Of someone out of the workspace, nothing counts after a removal of
   them in the order, but their leaving.
 - **Nothing after a key is dropped.** Nothing signed with a dropped key counts after the drop.
-- **Nothing by a link unlinked.** No join counts after an unlink of its link; none without an `admit` of
-  its signer by that link before it; and none by a grant naming no key of its link's own.
+- **Nothing by a link unlinked.** No join counts after an unlink of its link; none without the word, for
+  its signer and that link, of a device that could let them in, not used by a join before it; and none by a grant naming no key of its link's own.
 - **Clashes on record.** Every operation judged that did not count is on record as refused, with why;
   none on record as refused counted.
 
@@ -193,8 +192,8 @@ itself by its own `join` (role `server`). It reads everything in the workspace, 
 key); it may change nothing, whatever the rules say
 or where they say nothing, not even a file named for it; it is in no group (a grant naming it counts
 for nothing, and its join takes it out of any a grant before it put it in). Nothing else
-its key signs counts, but its `admit`: it lets people in by their links while every member is away
-(the link's grant, an admin's, is what lets them in; the admit says only that the link held when it
+its key signs counts, but its word that it let someone in, carried in their join: it lets people in by their links while every member is away
+(the link's grant, an admin's, is what lets them in; its word says only that the link held when it
 did), by a link for one person only (0112); and its `drop` of its own key, given up (0112). The owner takes it out as a person is taken out, a `revoke` of the workspace
 naming its key: it is out, with its cutoff on record, and may be invited back, its join by a new link
 counting again. A `drop` of its key (lost or stolen), the owner's too, is for good: no join by it
@@ -268,7 +267,7 @@ that takes away ever waits.
 
 Nothing here reads a device's clock: devices that read theirs differently would reach different
 policies. An invite link's expiry is checked by the device that lets its holder in, by its clock,
-when it does (`admit`), and a link revoked is unlinked.
+when it does (its word, in their join), and a link revoked is unlinked.
 
 Nor does a device hold a record back for its date, where the date decides nothing: an operation, a key's
 revocation, a change of an identity, a checkpoint and anything numbered are taken whenever their maker's clock

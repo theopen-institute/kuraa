@@ -52,7 +52,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | In the app, or `pnpm host` | The operation |
 | --- | --- |
 | Making a workspace | `genesis`: the policy as its founder signs it, its owner and one admin, which the policy is judged from ([0915](../decisions/0915-the-genesis-carries-its-state.md)). Every invite link carries it, so a device joins only the workspace it was invited to |
-| Someone joining by an invite link | `admit`, by the device that let them in, then their own `join` |
+| Someone joining by an invite link | their own `join`, carrying the word of the device that let them in ([1054](../decisions/1054-the-word-that-lets-someone-in-carried-in-their-join.md)) |
 | Revoking an invite link | `unlink` |
 | Making someone an admin or a member (`role`); adding to a group (`group`) | `grant` |
 | Taking someone out (`remove-person`), or leaving | `revoke`, with the commits the remover had (its *cutoff*); for each space they read of which the remover held nothing, the first device of one of its readers to take it in says that space's `cutoff` ([0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)) |
@@ -330,7 +330,8 @@ effect as it arrives and takes its place once it is placed. Going through it, ev
    over real workspaces against the last release ([Releasing](Releasing.md)).
 
 Nothing in these steps reads a clock: devices whose clocks differ would reach different policies. An invite
-link's expiry is checked once, by the device letting its holder in, which says so in its `admit`; so a `join` counts
+link's expiry is checked once, by the device letting its holder in, which gives them its signed word that it did, for
+their `join` to carry ([1054](../decisions/1054-the-word-that-lets-someone-in-carried-in-their-join.md)); so a `join` counts
 only where that device's person could have made the link (an admin of its group, the owner for one that makes admins
 or one for a server), or it is a server's, by a link for one person
 ([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)).

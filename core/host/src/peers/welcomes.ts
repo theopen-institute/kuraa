@@ -8,7 +8,7 @@ import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { MAX_RECORDS, inParts, type RecordParts } from './gossip.js';
 import { decodeLink, type InviteLink } from './invite.js';
-import { NOT_SAID_YET } from './policyMaking.js';
+import { BLOCKED_HERE, NOT_SAID_YET } from './policyMaking.js';
 import { saidByPeer } from './said.js';
 import { readRecord } from './records.js';
 import type { SigningKey } from '../signer.js';
@@ -229,7 +229,8 @@ export class Welcomes {
       await this.ctx.identity.joinPolicy(l, await this.ctx.signingKeyNow(), letIn).catch((e: Error) => {
         // Not said yet whose this device is (its identity's key not here, no vouch kept): made once it is (joinAgain).
         if (e.message === NOT_SAID_YET) this.waiting = { l, letIn };
-        else failed = e.message;
+        // Its key removed for good (BLOCKED_HERE): out, and said so below, in the words for that.
+        else if (e.message !== BLOCKED_HERE) failed = e.message;
         this.ctx.log(`peers: could not join the workspace's policy: ${e.message}`);
       });
       // Not made for any other reason (it could not be written, the link lacks its key): not in. The join ended as

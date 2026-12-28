@@ -5,6 +5,10 @@ changes: [0611, 0642, 0697, 0699, 0702, 0950]
 ---
 # 0952 · Accounts said by who can make one, what each starts with apart, and a new computer always by email
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1072](1072-one-place-for-each-answer.md).
+<!-- /made -->
+
 > Changes [0611](0611-server-held-identities.md) and [0642](0642-people-added-by-a-servers-owner.md) (accounts on, and by
 > invitation, as two boxes), [0697](0697-a-server-keeps-its-accounts-workspaces.md) (*Keep the workspaces of people with
 > accounts* among Accounts' boxes), [0699](0699-what-a-server-sets-for-its-people.md) and

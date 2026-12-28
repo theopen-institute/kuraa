@@ -5,6 +5,10 @@ changes: [0022, 0158, 0910]
 ---
 # 0946 · File names in the title's own script
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1072](1072-one-place-for-each-answer.md).
+<!-- /made -->
+
 > Changes [0022](0022-titles-and-filenames.md) (file names in ASCII) and the file names half of
 > [0158](0158-merges-and-filenames-in-any-script.md) (other scripts written in Latin letters by any-ascii); settles
 > [0910](0910-the-first-screen-loads-less.md)'s any-ascii tables, read at the start.

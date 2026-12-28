@@ -713,6 +713,35 @@ describe('pack logs let go of, their work on chains (0868, step 7, part 5)', () 
     expect(last()).toEqual({});
   }, 60_000);
 
+  it('goes from the last device to hold it, which hears of it from no one: opened and read as it is looked at', async () => {
+    const { b, at, log } = await three();
+    b.chains = chainsWith({ numbers: { [own(b)]: 1 }, holds: new Set([at]) });
+    await b.packs.close();
+    // Kuraa started again on Bo's device, linked to no other (the trial on a copy, 2026-12-28).
+    b.links = [];
+    b.packs = new SealedPacks((b.packs as unknown as { ctx: ConstructorParameters<typeof SealedPacks>[0] }).ctx);
+    await until(async () => {
+      await b.packs.letGoOfLogs();
+      return logsOf(b).length === 0;
+    }, 20_000, 'the log read here and let go of');
+    expect(kept(b).gone![log]).toMatchObject({ chain: b.key, seq: 1 });
+  }, 60_000);
+
+  it('goes from the device that wrote it by that device’s own chain under its key before, though a shelf under that key is on no chain of its key now', async () => {
+    const { a, at, log } = await three();
+    const before = 'b'.repeat(64);
+    // Its last pack carried its shelf, under its device key before (1040), which its identity knows still as its person's.
+    const state = (await (a.packs as unknown as { load(): Promise<{ mine: Record<string, { data?: Record<string, string> }> }> }).load());
+    state.mine[SPACE]!.data = { [`code/${a.key}`]: commit(a, 'shelf.json', '{}\n') };
+    a.chains = chainsWith({ numbers: { [own(a)]: 1 }, holds: new Set([at]) });
+    await look(a);
+    expect(whyOf(a)).toEqual(['a device’s data in it is not in this device’s newer copy yet']);
+    a.chains = chainsWith({ numbers: { [own(a)]: 1, [`${SPACE}/${before}`]: 6 }, holds: new Set([at]), read: { [`${SPACE}/${hex(a.signing)}`]: before } });
+    await look(a);
+    expect(logsOf(a)).toEqual([]);
+    expect(kept(a).gone![log]).toMatchObject({ chain: before, seq: 6 });
+  }, 60_000);
+
   it('leaves no folder once the last is gone and Kuraa starts again, and says none kept in Health before a week', async () => {
     const { b, at } = await three();
     await look(b);

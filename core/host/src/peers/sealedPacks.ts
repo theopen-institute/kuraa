@@ -1267,7 +1267,12 @@ export class SealedPacks {
         const b = x.binding;
         if (!b.core) continue;
         let found: Gone | string;
-        if (r.reads(me, space)) {
+        // This device's chain under its key before (1040), signed with the same key, read here as another's: it was begun with
+        // all this device had, its shelf under that key too, which no chain takes in again (as heldHere has it).
+        const before = chains.readBySigner(space, b.by);
+        const at = before ? numbers[`${space}/${before}`] : undefined;
+        if (r.reads(me, space) && before && at !== undefined) found = { binding: b, chain: before, seq: at };
+        else if (r.reads(me, space)) {
           const held = await this.holdsAll(chains, space, Object.values(x.refs), x.data ?? {});
           found = typeof held === 'string' ? held : { binding: b, chain: this.ctx.myKey(), seq: held.seq };
         } else found = byWord(b);
@@ -1310,6 +1315,9 @@ export class SealedPacks {
     const seq = device ? numbers[`${space}/${device}`] : undefined;
     if (device && seq !== undefined) return { binding: x.binding, chain: device, seq };
     if (this.keyAwaited.has(core)) return 'the key it opens with is not here yet';
+    // Not opened since Kuraa started, as no other device has said it: opened and read here, and looked at again then
+    // (read). The last device to hold a log hears of it from no one.
+    if (reads && !this.cores.has(core)) this.read(core);
     const length = Math.max(this.lengthHere(core), this.saidLengths.get(core) ?? 0);
     if ((reads && (!this.cores.has(core) || x.latest !== undefined)) || x.taken < length) return 'it is not read to its end yet';
     const git = this.ctx.git();

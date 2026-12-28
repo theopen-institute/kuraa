@@ -28,9 +28,18 @@ a workspace says was cut may be what the recovery undoes), and whether a revocat
 
 ## 2. A link's state
 
-One function giving used, revoked, expired or active from the unlinks, the uses and the expiry, the time passed in,
-for the app's list and the command line's: today the app counts a link used when someone is in by it, and
-`kuraa invites` does not.
+One function, `linkState` (`peers/inviting.ts`): used, revoked, expired or active, from what shuts links as this
+device knows (`linksShut`: used by a join that counts; revoked here or unlinked in the policy) and the link's expiry,
+the time passed in. The app's list of links and `kuraa invites` wrote it out twice, alike. Read narrower, by use and
+expiry alone, in three places, each a fault:
+
+- **A link to invite someone back in their place, still shown as sent** after it was revoked (People).
+- **A link to hand a claim back to its owner**, the same.
+- **How many links are open**, said of a workspace: counted those revoked.
+
+The links closed at a removal and the topics announced read it too. Kept apart: admission, which says why it refuses
+in words of its own and lets the one a link was used by in again ([1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md));
+and the log's own judging of a join, which reads no clock. *Built* (`link-state.test.ts`).
 
 ## 3. A join under way
 

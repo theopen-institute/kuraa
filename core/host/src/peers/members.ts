@@ -3,6 +3,7 @@
 // whole, the People view, a clash's change made again, the keys a person signs with, and a copy out of its workspace
 // starting afresh (the workspace's secret stays, made anew by no removal: 1056). Peers' (peers.ts), which answers for
 // it; an admin's operation (adminOp) is made here for the path rules too (pathRules.ts).
+import { linkState } from './inviting.js';
 import type { PeerNode } from './node.js';
 import { NamesSeen } from './namesSeen.js';
 import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
@@ -285,8 +286,8 @@ export class Members {
 
   /** The invite links this device made, and whether each still lets people in. */
   async links(): Promise<LinkInfo[]> {
-    const revoked = await this.node.identity.revokedLinks();
-    const used = await this.node.identity.usedLinks();
+    const shut = await this.node.identity.linksShut();
+    const now = Date.now();
     // Whom a link for one person let in, by name, as the policy says (where it has their join yet).
     const { policy } = await this.node.policy();
     const names = new Map([...(await this.node.identity.people()).map((p) => [p.key, p.name] as const), ...(await this.node.identity.serverNames())]);
@@ -298,7 +299,7 @@ export class Members {
         created: l.created,
         expires: l.expires,
         once: !!l.once,
-        state: used.includes(l.id) || who ? 'used' : revoked.includes(l.id) ? 'revoked' : l.expires && l.expires < Date.now() ? 'expired' : 'active',
+        state: linkState(l, shut, now),
         ...(by?.trim() ? { by } : {}),
       };
     });
@@ -448,7 +449,8 @@ export class Members {
     const continues = await continuing(this.continuityWork());
     // Links of this device's to invite someone back in their place (0738), not used or expired yet.
     const now = Date.now();
-    const backLinks = new Map((await id.links()).filter((l) => l.place && !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).map((l) => [l.place!, l.created] as const));
+    const shut = await id.linksShut();
+    const backLinks = new Map((await id.links()).filter((l) => l.place && linkState(l, shut, now) === 'active').map((l) => [l.place!, l.created] as const));
     const { claims, here } = policy.founded ? await this.founded() : { claims: [], here: null };
     const stillBefore = here ? [...new Set(here.roles.map(([, who]) => who).filter((who) => !who.startsWith('group:') && !policy.role(who)))] : [];
     const named = (id: string) => ({ id, name: known.get(id)?.name || null });
@@ -464,7 +466,7 @@ export class Members {
     const proposed = policy.founded ? await this.proposals() : { spaces: 0, places: 0 };
     // A claim made in the place of its owner, yours still, to hand back to their new identity (0862).
     const handing = !mayHandBack(policy, me, here) ? here!.owner! : null;
-    const handLink = handing ? (await id.links()).filter((l) => l.owner === handing && !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).at(-1) : undefined;
+    const handLink = handing ? (await id.links()).filter((l) => l.owner === handing && linkState(l, shut, now) === 'active').at(-1) : undefined;
     return {
       founded: policy.founded,
       changers: changers.state,
@@ -576,20 +578,20 @@ export class Members {
     const before = o.before ?? Date.now();
     const id = this.node.identity;
     const ws = await id.workspace();
-    const { policy } = await this.node.policy();
-    const shut = new Set([...(await id.revokedLinks()), ...policy.unlinked, ...(await id.usedLinks())]);
+    const shut = await id.linksShut();
     const now = Date.now();
+    const isOpen = (link: string, expires?: number | null) => linkState({ id: link, expires }, shut, now) === 'active';
     const open = new Set<string>();
     // Every link any member made (its record), and every link for anyone a join in the policy names (a link made before
     // links had records, or whose record this device lacks).
     const records = await id.records();
     for (const r of records) {
-      if (r.kind === 'link' && r.workspace === ws?.id && r.at <= before && !shut.has(r.subject) && !(r.expires && r.expires <= now)) open.add(r.subject);
+      if (r.kind === 'link' && r.workspace === ws?.id && r.at <= before && isOpen(r.subject, r.expires)) open.add(r.subject);
     }
     const at = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, r.at]));
     const theirs = new Set<string>();
     for (const [hash, e] of await id.policyEntries()) {
-      if (e.op.t !== 'join' || e.op.once || shut.has(e.op.link) || (e.op.expires && e.op.expires <= now)) continue;
+      if (e.op.t !== 'join' || e.op.once || !isOpen(e.op.link, e.op.expires)) continue;
       if ((at.get(hash) ?? Infinity) <= before) open.add(e.op.link);
       if (o.joinedBy && (await o.joinedBy(e.signer))) theirs.add(e.op.link);
     }
@@ -817,7 +819,8 @@ export class Members {
       }
     }
     const now = Date.now();
-    const links = live ? (await id.links()).filter((l) => !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).length : 0;
+    const shut = await id.linksShut();
+    const links = live ? (await id.links()).filter((l) => linkState(l, shut, now) === 'active').length : 0;
     const servers = (await id.servers()).map((sv) => ({ key: sv.key, name: serverNameOf(sv.devices.map((d) => d.name)) ?? `${sv.key.slice(0, 8)}…` }));
     const owner = live && policy.owner ? named(policy.owner) : null;
     return {

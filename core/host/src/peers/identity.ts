@@ -45,7 +45,7 @@ import { checkpointsBefore } from './checkpoints.js';
 import { followsFrom, pinIn, policyRead, possibleOwners, recordOrder, stateBegun, type SettledRecords } from './policyOrder.js';
 import { placesDevices } from './log.js';
 import { Readings, type Reread } from './reading.js';
-import { Inviting } from './inviting.js';
+import { Inviting, type LinksShut } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { WorkspaceSecret } from './workspaceSecret.js';
 import { xwingKeys } from '../boxKey.js';
@@ -2403,6 +2403,11 @@ export class Identity {
   /** Links that no longer let anyone in: revoked, or used (for one person). */
   revokedLinks(): Promise<string[]> {
     return this.settings.revokedLinks();
+  }
+
+  /** What shuts links, as this device knows (inviting.ts, linkState). */
+  linksShut(): Promise<LinksShut> {
+    return this.inviting.linksShut();
   }
 
   /** Of those, the links for one person that were used. */

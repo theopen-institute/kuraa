@@ -33,6 +33,7 @@ import { decodeLink, type LinkHints } from './invite.js';
 import { cutoffHere } from './spaceCutoffs.js';
 import { readFile } from 'node:fs/promises';
 import { joinWorkspace } from './join.js';
+import { linkState } from './inviting.js';
 import { useDht } from './dht.js';
 import { Relay, keptRelayKey } from './relay.js';
 import { sshPublicKey } from '../signing.js';
@@ -152,11 +153,12 @@ export async function peerCommand(argv: string[]): Promise<void> {
     case 'invites': {
       const { id } = await identityAt(values.dir!);
       const revoked = await id.revokedLinks();
-      const used = await id.usedLinks();
+      const shut = await id.linksShut();
       const links = await id.links();
       if (!links.length) say('This device has made no invite links.');
       for (const l of links) {
-        const state = used.includes(l.id) ? 'used' : revoked.includes(l.id) ? 'revoked' : l.expires && l.expires < Date.now() ? 'expired' : l.expires ? `until ${new Date(l.expires).toLocaleString()}` : 'no expiry';
+        const is = linkState(l, shut, Date.now());
+        const state = is !== 'active' ? is : l.expires ? `until ${new Date(l.expires).toLocaleString()}` : 'no expiry';
         say(`  ${l.id}  ${l.once ? 'one person' : 'anyone'}  made ${new Date(l.created).toLocaleString()}  ${state}`);
       }
       const others = revoked.filter((r) => !links.some((l) => l.id === r));

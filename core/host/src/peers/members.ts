@@ -110,7 +110,7 @@ export interface PeopleInfo {
    * Sealed (0073, *Decided* 15): each space read by its readers alone, servers carrying it unread; `ownerReads`, the owner
    * reads everything too, by the workspace's rule (step 5). Absent: the owner, and the servers, read everything (0110).
    */
-  sealed?: { ownerReads: boolean; sealedRefs?: boolean };
+  sealed?: { ownerReads: boolean };
   /** Not sealed (0914): its owner and its servers read everything; its owner may seal it (Seal…). */
   unsealed?: true;
   /**
@@ -486,7 +486,7 @@ export class Members {
       ...(claims.length ? { claims: claims.map((c: Claim) => ({ claimant: named(c.claimant), owner: named(c.owner), reclaims: c.reclaims, fork: c.fork, at: c.at, joined: c.joined.map(named), ...waitsFor(c) })) } : {}),
       ...(proposed.spaces || proposed.places ? { proposed } : {}),
       ...(handing ? { handBack: { owner: named(handing), ...(handLink ? { invited: handLink.created } : {}) } } : {}),
-      ...(policy.founded && policy.sealed ? { sealed: { ownerReads: policy.ownerReads, ...(policy.sealedRefs ? { sealedRefs: true } : {}) } } : {}),
+      ...(policy.founded && policy.sealed ? { sealed: { ownerReads: policy.ownerReads } } : {}),
       ...(policy.founded && !policy.sealed ? { unsealed: true as const } : {}),
       people: policy.people().map((p) => {
         const k = known.get(p.id);

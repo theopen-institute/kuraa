@@ -286,8 +286,14 @@ export const settingsStrings = {
     recordCount: message('{count, plural, one {# record} other {# records}}', 'count'),
     /** Histories kept beside a folder that is gone, of no workspace listed (1066). */
     left: message('{count, plural, one {# history} other {# histories}} without a folder: {size}', 'count', 'size'),
-    leftHint: 'A workspace’s history is kept apart from its folder, and stays when the folder is deleted or moved. It may be the last copy.',
+    leftHint: 'A workspace’s history is kept apart from its folder, and stays when the folder is deleted or moved. It may be the last copy. Put back, the folder has your files as they were in the last saved version.',
     leftWhat: message('{versions}, the last {day}', 'versions', 'day'),
+    leftPutBack: 'Put back…',
+    leftPutBackAbout: message('Put back the folder of {name}', 'name'),
+    /** Asked where the folder goes, in the page's own folder picker. */
+    leftWhere: message('Where to put “{name}” back', 'name'),
+    leftIsBack: message('“{name}” is in your list again: {folder}', 'name', 'folder'),
+    leftIsOwn: message('“{name}” is in your list again as a private copy: {folder}. It no longer syncs with the workspace it was part of.', 'name', 'folder'),
     leftRemove: 'Remove…',
     leftRemoveAbout: message('Remove the history of {name}', 'name'),
     leftAsk: message('Remove the history of “{name}”? Its folder is no longer at {folder}. If you moved the folder, open it from where it is now instead. The history goes to the Trash, or is kept for 30 days where there is none.', 'name', 'folder'),
@@ -464,8 +470,6 @@ export const settingsStrings = {
     rulesLine: message('{groups, plural, one {# group} other {# groups}}, {rules, plural, one {# rule} other {# rules}} for who changes what, {private, plural, one {# file or folder} other {# files or folders}} read by only some', 'groups', 'rules', 'private'),
     clashes: message('{count, plural, one {# change} other {# changes}} did not count, as another came first', 'count'),
     sync: 'Sync',
-    /** Its sealed work on refs of its own (0868), chosen as it was made: said experimental, as 0803's choice is. */
-    sealedRefs: 'Uses the new encrypted sync (experimental).',
     noSync: 'Only on this device.',
     connectedNow: message('{online} of {count, plural, one {# other device} other {# other devices}} connected now', 'online', 'count'),
     viaLan: message('{count} on this network', 'count'),

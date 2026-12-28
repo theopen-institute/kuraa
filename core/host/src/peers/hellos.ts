@@ -42,8 +42,8 @@ export interface HellosContext {
   sealedRefs(): boolean;
   /** Whether anything in it is sealed (0938: Policy.someSealed), as the policy said when the members last changed. */
   someSealed(): boolean;
-  /** Its sealed refs (0868, `<space>/<device key>` → commit), where the workspace chose them; else null. */
-  sealedSaid(): Promise<Record<string, string> | null>;
+  /** The sealed refs a device is said (0868, `<space>/<device key>` → commit); null where nothing is sealed. */
+  sealedSaid(device: string): Promise<Record<string, string> | null>;
   /** The spaces a device's person may read, and whether to tell it where to reach others (access.ts). */
   spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>>;
   /** Whether a device is told none of the workspace's branches (0757: a server of a sealed workspace). */
@@ -83,7 +83,7 @@ export class Hellos {
     // Its workspace, to the same (0674): to anyone else, a name that never changes would tie this workspace's devices
     // together, week after week, whatever its topics. A device of the same workspace knows it by `belongs`.
     const version = kuraaVersion();
-    const sealed = paired ? await this.ctx.sealedSaid() : null;
+    const sealed = paired ? await this.ctx.sealedSaid(link.key) : null;
     return {
       type: 'hello',
       protocol: PROTOCOL,
@@ -123,7 +123,7 @@ export class Hellos {
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
       // Nor its shelves, which it carries sealed too (0757).
       ...(paired ? { data: this.ctx.withholdsBranches(link.key) ? {} : (same?.data ?? (await this.ctx.dataRefs())) } : {}),
-      // Its sealed refs, where the workspace chose them (0868): to every device it is paired with, which carries them all.
+      // The sealed refs it holds (0868): to a device it is paired with, of the spaces whose chains that one holds.
       ...(sealed ? { sealed } : {}),
       // For members only: how to reach this device besides the DHT (a device not known yet learns
       // nothing of it): the relay it offers and whether it is on a public address, the relays named in

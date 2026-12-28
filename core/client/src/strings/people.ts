@@ -350,10 +350,6 @@ export const peopleStrings = {
     ownerReadsAbout: 'New files are yours to read at once. For files already there, their readers are asked first. Everyone is told.',
     ownerReadsOffAsk: 'Stop reading everything? You keep what you have, and from now on read only what is shared with you.',
     ownerReadsOffButton: 'Stop',
-    /** Sealed refs, switched to by the owner (0868, Tried first 6): experimental, once, for good. */
-    sealedRefsSwitch: 'Switch to the new encrypted sync (experimental)…',
-    sealedRefsAsk: 'Switch this workspace to the new encrypted sync? It is experimental and can’t be undone. Devices on older versions of Kuraa stop syncing until they update.',
-    sealedRefsButton: 'Switch',
     /** Readers asked about whom their files' audiences propose (0073, step 5). */
     asked: (n: number) => (n === 1 ? 'Can someone else read a file you read?' : `Can others read ${n} files you read?`),
     askedRow: (proposed: string, readers: string) => `${proposed.charAt(0).toUpperCase()}${proposed.slice(1)} would read it too. Now: ${readers}.`,

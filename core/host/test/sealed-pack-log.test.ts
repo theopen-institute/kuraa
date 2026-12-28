@@ -537,45 +537,6 @@ describe('a log bound to a signing key cut since (0859)', () => {
   }, 60_000);
 });
 
-describe('a sealed workspace\'s server holding a member\'s latest work (0849)', () => {
-  it('says how far it holds each log of the workspace\'s history, and a member\'s latest commit is held once its log is held to where the pack with it ends', async () => {
-    world.policy = policyWith([ada, bo], { sealed: true });
-    const a = device('ada', ada);
-    const s = device('server', null, { carrier: true });
-    await join2(a, s);
-    const first = commit(a, 'plan.md', 'first\n');
-    // Not packed yet: on its way, held by no server.
-    expect(await a.packs.packedTo('main', first)).toBeNull();
-    await moved(a);
-    const to = (await a.packs.packedTo('main', first))!;
-    expect(to.length).toBeGreaterThan(0);
-    await until(async () => ((await s.packs.heldLogs())[to.core] ?? -1) >= to.length, 20_000, 'the server holding the pack with the first commit');
-    await until(() => s.carriedTaken > 0, 5_000, 'the server saying it took work in');
-    // A member's device carries none of the workspace's history for others, and says none.
-    expect(await a.packs.heldLogs()).toEqual({});
-
-    const second = commit(a, 'plan.md', 'second\n');
-    expect(await a.packs.packedTo('main', second)).toBeNull();
-    await moved(a);
-    const next = (await a.packs.packedTo('main', second))!;
-    expect(next.core).toBe(to.core);
-    expect(next.length).toBeGreaterThan(to.length);
-    // The commit before is in the latest pack's history too: held where it is.
-    expect(await a.packs.packedTo('main', first)).toEqual(next);
-    await until(async () => ((await s.packs.heldLogs())[next.core] ?? -1) >= next.length, 20_000, 'the server holding the pack with the second commit');
-  }, 60_000);
-
-  it('says nothing of a workspace not sealed', async () => {
-    const a = device('ada', ada);
-    const s = device('server', null, { carrier: true });
-    await join2(a, s);
-    const oid = commit(a, 'plan.md', 'not sealed\n');
-    await moved(a);
-    expect(await a.packs.packedTo('main', oid)).toBeNull();
-    expect(await s.packs.heldLogs()).toEqual({});
-  }, 60_000);
-});
-
 describe('a sealed block (0073: Hypercore\'s padding, the log and index its associated data)', () => {
   it('opens only as it was sealed: where it was written, under its epoch, unchanged', async () => {
     const epoch = makeEpochKey(WS, SPACE);

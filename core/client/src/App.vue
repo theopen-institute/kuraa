@@ -1878,6 +1878,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :turn-feature="fh.turn"
       @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"
       @saved="hostSettingsSaved"
+      @listed="loadHub()"
       @editing="setEditing"
       @rename-workspace="renameWorkspace"
       @remove-workspace="chosen && removeWorkspace(chosen)"

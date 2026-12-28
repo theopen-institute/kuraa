@@ -66,6 +66,27 @@ export async function copiedFolder(dir: string, me: ThisComputer, listed: (works
 }
 
 /**
+ * How a history whose folder was gone opens again here (1068), its folder laid out: null, as it is; `device`, a device of
+ * yours anew, its key another computer's; `own`, a workspace of your own that syncs with no one, where it is on the list
+ * already in another folder, or where you, or this device, are in it no longer. One this device's own person revoked the
+ * key of alone comes back by itself (0433), so opens as it is. Not asked about, as Open a folder… asks (copiedFolder): the
+ * history is this computer's own.
+ */
+export async function putBackAs(dir: string, me: ThisComputer, listed: (workspace: string) => Promise<{ id: string; name: string } | null>): Promise<'device' | 'own' | null> {
+  const copied = await copiedFolder(dir, me, listed);
+  if (copied) return copied.kind === 'yours' ? 'device' : 'own';
+  const git = repositoryAt(dir);
+  const stateDir = await stateDirOf(git);
+  const id = new Identity(git, stateDir);
+  if (!(await id.workspace())) return null;
+  const policy = await id.policy();
+  if (!policy.founded) return null;
+  if (!me.person || policy.role(me.person) === null) return 'own';
+  const key = (await keptDeviceKey(stateDir))?.publicKey;
+  return key && (await id.removed()).includes(key) && !(await id.mayComeBackHere(me.person)) ? 'own' : null;
+}
+
+/**
  * What a copy keeps of the folder `device` (1066: base/stateFolder.ts), whose rest is only the device's whose copy this
  * was: its key, its name, the links it made and answers for, the link it joined by, a join of its own not made
  * yet, what it is to make again or was let in with, the runs it waits on. Taken away, the next host here makes its own,

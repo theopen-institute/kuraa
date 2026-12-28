@@ -5,6 +5,10 @@ changes: [0028, 0696, 0742]
 ---
 # 1066 · What Kuraa keeps of a workspace on a device, sorted by what may be done with it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1068](1068-a-history-put-back-as-a-folder.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-28), built.** What Kuraa keeps of a workspace on one device is in a `kuraa`
 folder in the workspace's git folder. It had grown to some forty files and folders side by side: records every device
 has, this device's secrets, edits not yet written, and caches. What a copy must not take, what counts as history and
@@ -68,4 +72,5 @@ what folder it was of. *Built* (`leftHistories.test.ts`).
 ## Later
 
 - At 0.41, the carry and the reading of git's config in its place dropped.
-- A history whose folder is gone put back as a folder from the same list, not only removed.
+- A history whose folder is gone put back as a folder from the same list, not only removed. *Done in
+  [1068](1068-a-history-put-back-as-a-folder.md).*

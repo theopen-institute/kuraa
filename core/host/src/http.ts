@@ -828,7 +828,7 @@ const peerRoutes: Route[] = [
   }),
   // Seal… (0914): a workspace founded unsealed by its owner's choice, sealed by their word, for good.
   sharedServed(ACCESS.seal, async (_c, peers) => {
-    await allowed(() => peers.sealOnRefs());
+    await allowed(() => peers.seal());
     return { sealed: true as const };
   }),
   // Private files sealed, in a workspace not sealed (0938): the owner's word, on or off.
@@ -836,11 +836,6 @@ const peerRoutes: Route[] = [
     const { on } = await read(body({ on: z.boolean() }));
     await allowed(() => peers.privateSealed(on));
     return { privateSealed: on };
-  }),
-  // The workspace switched to sealed refs (0868, *Tried first* 6): the owner's word, once.
-  sharedServed(ACCESS.sealedRefs, async (_c, peers) => {
-    await allowed(() => peers.switchSealedRefs());
-    return { sealedRefs: true as const };
   }),
   // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
   sharedServed(ACCESS.publications, async ({ host, query }, peers) => peers.publications(host.relPath(query(PathIn).path))),

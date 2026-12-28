@@ -133,6 +133,8 @@ export interface PeerOptions {
   unsealed?: boolean;
   /** A workspace made here founded with its sealed work on refs of its own (NodeOptions.sealedRefs, 0868). */
   sealedRefs?: boolean;
+  /** What this device seals written to pack logs, not chains: a test's (NodeOptions.packLogs). */
+  packLogs?: boolean;
   /** The workspace's branches by sealed packs alone (0757, a test's: NodeOptions.branchesSealedOnly). */
   branchesSealedOnly?: boolean;
   /** The current content alone, not the full history: past versions let go of, carrying kept (0756, 0829; NodeOptions.currentContent). */
@@ -365,7 +367,7 @@ export class Peers {
         if (this.node.withholdsBranches(link.key)) void this.holding(link).catch(() => undefined);
       }
       this.syncData(link);
-      // Its sealed refs, where the workspace chose them (0868): fetched where not as here.
+      // Its sealed refs (0868): fetched where not as here.
       this.node.sealedHeard(link);
     },
     // A space as a device's sealed packs left it (0073 step 3b): brought in, as its fetched spaces are.
@@ -548,6 +550,7 @@ export class Peers {
       ...(this.opts.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
       ...(this.opts.unsealed ? { unsealed: true } : {}),
       ...(this.opts.sealedRefs ? { sealedRefs: true } : {}),
+      ...(this.opts.packLogs ? { packLogs: true } : {}),
       ...(this.opts.currentContent !== undefined ? { currentContent: this.opts.currentContent } : {}),
       ...(this.host.device ? { pastVersionsFacts: this.host.device.pastVersions } : {}),
       ...(this.host.pastVersions ? { pastVersions: this.host.pastVersions } : {}),
@@ -698,35 +701,19 @@ export class Peers {
     const mine = head === undefined ? await this.myHead() : head;
     if (mine) this.behind.noteHead(mine);
     // A server of a sealed workspace holds no branch, and is said none (0757): it holds this device's latest work once
-    // it holds this device's log of the workspace's history to where the pack with it ends, as it says with its health
+    // it holds this device's chain of the workspace's history (0868) to where the work is, as it says with its health
     // (0849). One that has not said (a release before) is said neither to hold it nor to lack it.
     if (mine && this.node.withholdsBranches(link.key)) {
-      // Where the workspace chose sealed refs (0868, step 4): by this device's chain, as the server holds it.
-      const policy = await this.node.identity.policy();
-      if (policy.sealedRefs && policy.everyone) {
-        if (!link.heldChains) {
-          if (this.behind.forget(link.key)) this.statusChanged();
-          return null;
-        }
-        const theirs = link.heldChains.get(this.node.myKey);
-        const holdsOne = (h: { branch: string; commit: string }) => this.node.sealedHolds(policy.everyone!, h.branch, h.commit, theirs).catch(() => false);
-        const holds = await holdsOne(mine);
-        if (holds) await this.vouchSealed(link, mine);
-        return this.held(link, mine, holds, last, theirs ?? '', holdsOne);
-      }
-      const logs = link.heldLogs;
-      if (!logs) {
+      const { everyone } = await this.node.identity.policy();
+      if (!link.heldChains) {
         if (this.behind.forget(link.key)) this.statusChanged();
         return null;
       }
-      const holdsOne = async (h: { branch: string; commit: string }) => {
-        const to = await this.node.sealedPacks.packedTo(h.branch, h.commit).catch(() => null);
-        return !!to && (logs.get(to.core) ?? -1) >= to.length;
-      };
-      const to = await this.node.sealedPacks.packedTo(mine.branch, mine.commit).catch(() => null);
+      const theirs = link.heldChains.get(this.node.myKey);
+      const holdsOne = (h: { branch: string; commit: string }) => this.node.sealedHolds(everyone, h.branch, h.commit, theirs).catch(() => false);
       const holds = await holdsOne(mine);
       if (holds) await this.vouchSealed(link, mine);
-      return this.held(link, mine, holds, last, to ? `${to.core}:${logs.get(to.core) ?? -1}` : '', holdsOne);
+      return this.held(link, mine, holds, last, theirs ?? '', holdsOne);
     }
     const theirs = mine ? link.heads?.[mine.branch] : undefined;
     const holdsOne = async (h: { branch: string; commit: string }) => {
@@ -999,28 +986,28 @@ export class Peers {
 
   /**
    * How many of the refs a carrier would let go of (its spaces', its branches, what it fetched of devices') hold commits
-   * no member's sealed packs it carries are known to hold (0832): known by a device whose logs it carries having said a
-   * head, or a space's tip, that has the ref's commit in its history. A device says its branches' heads in the clear as
-   * it meets this one, and packs them in its logs as they move.
+   * no member's sealed packs it carries are known to hold (0832): known by a device whose logs it carries, or whose
+   * chain of that very space it holds (0868, step 7), having said a head, or a space's tip, that has the ref's commit in
+   * its history. A device says its branches' heads in the clear as it meets this one, and none once they are sealed: its
+   * chain of a space, begun with a whole pack only then, holds all it said of it.
    */
   private async notHeldSealed(only?: (ref: string) => boolean): Promise<number> {
     const git = this.host.git;
     const refs = [...(await git.refs(SPACES)), ...(await git.refs(PEER_SPACES)), ...(await git.refs('refs/heads/')), ...(await git.refs('refs/remotes/'))].filter((r) => !only || only(r.name));
     if (!refs.length) return 0;
     const signers = await this.node.sealedPacks.carriedSigners();
-    // And the devices whose chains it holds (0868): their sealed packs, where the workspace chose sealed refs.
-    for (const device of await this.node.sealedRefs.carriedDevices()) {
-      const signer = await this.node.identity.signingKeyOf(device).catch(() => null);
-      if (signer) signers.add(signer);
-    }
+    const chains = await this.node.sealedRefs.said();
+    const { everyone } = await this.node.identity.policy();
     for (const link of this.workspaceLinks()) this.saidClear(link);
-    const said = new Set<string>();
-    for (const [device, oids] of this.saidInClear) {
+    const carried = new Set<string>();
+    for (const device of this.saidInClear.keys()) {
       const signer = await this.node.identity.signingKeyOf(device).catch(() => null);
-      if (signer && signers.has(signer)) for (const oid of oids) said.add(oid);
+      if (signer && signers.has(signer)) carried.add(device);
     }
     let unheld = 0;
     for (const r of refs) {
+      const space = /\/([0-9a-f]{32})\/heads\//.exec(r.name)?.[1] ?? everyone;
+      const said = new Set([...this.saidInClear].flatMap(([device, oids]) => (carried.has(device) || chains[`${space}/${device}`] ? [...oids] : [])));
       let held = said.has(r.oid);
       for (const tip of said) {
         if (held) break;
@@ -1037,27 +1024,9 @@ export class Peers {
     return this.node.identity.maySeal(await this.node.signingKeyNow());
   }
 
-  /** Seal the workspace (0073, *Decided* 15): the owner's word. */
+  /** Seal the workspace (0073, *Decided* 15; Seal…, 0914): the owner's word. Each device's chains begin as it is read (nodeHistory.ts, policyRead). */
   async seal(): Promise<void> {
     await this.node.identity.seal(await this.node.signingKeyNow());
-    await this.node.membersChanged();
-  }
-
-  /**
-   * Seal… (0914): an unsealed workspace sealed by its owner's word, and its sealed work on refs of its own from the
-   * first (0868): two operations, the second the owner's switch. Pack logs are for workspaces sealed before.
-   */
-  async sealOnRefs(): Promise<void> {
-    await this.seal();
-    await this.switchSealedRefs();
-  }
-
-  /**
-   * The workspace switched to sealed refs, by its owner (0868, *Tried first* 6): the others told, and this device's
-   * access read again, which begins its chains (nodeHistory.ts, policyRead), as each other owner's word is.
-   */
-  async switchSealedRefs(): Promise<void> {
-    await this.node.identity.switchSealedRefs(await this.node.signingKeyNow());
     await this.node.membersChanged();
   }
 

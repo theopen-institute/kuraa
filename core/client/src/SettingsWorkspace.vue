@@ -107,28 +107,6 @@ async function leave() {
   }
 }
 
-/** Sealed (0073), and whether you own it: Switch to sealed refs… (0868) is the owner's, at the foot (0876). */
-const sealed = computed(() => (peers.value?.enabled ? peers.value.people?.sealed ?? null : null));
-const youOwn = computed(() => {
-  const i = peers.value?.enabled ? peers.value : null;
-  return !!me.value && !!i?.people && me.value.id === i.people.owner;
-});
-const switchingRefs = ref(false);
-const refsError = shallowRef<unknown>(null);
-async function switchSealedRefs() {
-  if (!(await askConfirm(S.rules.sealedRefsAsk, S.rules.sealedRefsButton))) return;
-  switchingRefs.value = true;
-  refsError.value = null;
-  try {
-    await props.api.switchSealedRefs();
-  } catch (e) {
-    refsError.value = e;
-  } finally {
-    switchingRefs.value = false;
-    await loadPeers();
-  }
-}
-
 /** Claimed (0753): People read again, this copy now the claim. */
 async function claimed() {
   claiming.value = false;
@@ -148,19 +126,14 @@ async function claimed() {
       <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->
       <PrivacySection :api="api" @changed="loadPeers" />
       <WorkspaceKept v-if="health" :api="api" :facts="facts" @changed="() => { void loadHealth(); void loadPeers(); }" />
-      <!-- The commands (0876): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's. Seal… is
-           Privacy's; Duplicate… is beside Rename… in the heading (0953); that sealed refs are used, WorkspaceKept's Sync. -->
-      <section v-if="mayClaim || (sealed && youOwn && !sealed.sealedRefs)" class="settings-part">
+      <!-- The command (0876): Claim ownership…, for anyone but the owner. Seal… is Privacy's; Duplicate… is beside
+           Rename… in the heading (0953). -->
+      <section v-if="mayClaim" class="settings-part">
         <!-- Claim ownership (0753): a fork, you its owner, which others join or not; its dialog says what it does. Not
              for the owner (0876), who has nothing to claim; a workspace waiting to begin again offers it in People. -->
-        <div v-if="mayClaim" class="pref-row">
+        <div class="pref-row">
           <span><button type="button" data-testid="menu-claim" @click="claiming = true">{{ S.claim.open }}</button></span>
         </div>
-        <!-- Sealed refs (0868): the owner's word, for good; here among the commands, not under Permissions (0876). -->
-        <div v-if="sealed && youOwn && !sealed.sealedRefs" class="pref-row">
-          <span><button type="button" :disabled="switchingRefs" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button></span>
-        </div>
-        <ErrorBanner v-if="refsError" :error="refsError" inline />
       </section>
       <ClaimOwnershipDialog v-if="claiming" :api="api" :workspace="workspace.name" @cancel="claiming = false" @claimed="claimed" />
       <section v-if="me || canRemove" class="settings-part settings-danger">

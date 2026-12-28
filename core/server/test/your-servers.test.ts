@@ -410,31 +410,21 @@ describe('your servers (0442)', () => {
     await until(() => !!keptNow()?.[ada.id], 30_000, 'the server to keep them as Ada’s');
     const kept = keptNow()!;
     expect(kept[ada.id]?.workspace).toBe(storeOf(laptop.you).node.ws.id);
-    // The laptop's sealed pack log of her settings, with her change in it, and its keys, carried whole by the server
+    // The laptop's chain of her settings, with her change in it, and its keys, carried by the server
     // before the laptop is lost: what a recovery has to come back to.
-    type Packs = { node: { ws: { id: string }; identity: { policy(): Promise<{ everyone: string }> }; sealedPacks: { held(core: string): Promise<{ length: number; held: number[] } | null>; carriedHeld(core: string): Promise<{ length: number; held: number[] } | null> }; spaceKeys: { records(space: string): Promise<Parameters<typeof spaceKeyRecordKey>[0][]> } } };
+    type Packs = { node: { ws: { id: string }; identity: { policy(): Promise<{ everyone: string }> }; myKey: string; sealedRefs: { said(): Promise<Record<string, string>> }; sealedHolds(space: string, branch: string, commit: string, theirs: string | undefined): Promise<boolean>; spaceKeys: { records(space: string): Promise<Parameters<typeof spaceKeyRecordKey>[0][]> } } };
     const onLaptop = storeOf(laptop.you) as unknown as Packs;
     const onServer = () => [...(s.hub.hub as unknown as { hosts: Map<string, { host: { peers?: Packs } }> }).hosts.values()].map((h) => h.host.peers).find((p) => p?.node.ws.id === onLaptop.node.ws.id);
     const everyone = (await onLaptop.node.identity.policy()).everyone;
-    const storeGit = execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
-    const mine = () => (JSON.parse(readFileSync(join(storeGit, 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> }).mine[everyone];
-    const head = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
-    await until(() => {
-      try {
-        return Object.values(mine()?.refs ?? {}).includes(head());
-      } catch {
-        return false;
-      }
-    }, 30_000, 'her change in the laptop’s pack log of her settings');
+    const inStore = (...args: string[]) => execFileSync('git', args, { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
     await until(async () => {
       const server = onServer();
-      const core = mine()!.binding.core;
-      const held = await onLaptop.node.sealedPacks.held(core);
-      const carried = server ? await server.node.sealedPacks.carriedHeld(core) : null;
-      if (!server || !held || !carried || carried.length !== held.length || carried.held.length !== held.held.length) return false;
+      if (!server) return false;
+      const theirs = (await server.node.sealedRefs.said())[`${everyone}/${onLaptop.node.myKey}`];
+      if (!(await onLaptop.node.sealedHolds(everyone, inStore('rev-parse', '--abbrev-ref', 'HEAD'), inStore('rev-parse', 'HEAD'), theirs))) return false;
       const keys = new Set((await server.node.spaceKeys.records(everyone)).map(spaceKeyRecordKey));
       return (await onLaptop.node.spaceKeys.records(everyone)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
-    }, 60_000, 'the laptop’s pack log of her settings, and its keys, carried whole by the server');
+    }, 60_000, 'the laptop’s chain of her settings, with her change and its keys, carried by the server');
 
     // Every computer of hers lost: a new one, with her recovery key alone.
     await laptop.h.close();

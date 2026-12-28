@@ -10,8 +10,8 @@
 // - Deleted (0545): said apart from the entry, which no later writer of it undoes (1000 B10).
 // - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no server device or server does: a
 //   copy of the store anywhere else (your personal backup, a server holding it) cannot read which workspaces you are
-//   in, nor find their devices. The key made anew: what opens only with a key before it is sealed again with it by each
-//   computer that holds the workspace.
+//   in, nor find their devices. Where the key your store says is another: what opens only with a key before it is sealed
+//   again with it by each computer that holds the workspace.
 // - Nothing is copied on its own: the workspace menu offers each workspace this computer does not hold, and copies
 //   one when asked (Hub.copyFrom), from the computers of yours that hold it: one connected now first, else the one
 //   heard from latest.

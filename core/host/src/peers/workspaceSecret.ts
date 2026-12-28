@@ -138,22 +138,12 @@ export class WorkspaceSecret {
     const [devices, who] = await Promise.all([this.ctx.devices(records), this.ctx.who(records)]);
     const to = new Set<string>();
     let unnamed = 0;
-    // A person one of whose devices goes out with this secret, where their key is not made without it: the device going
-    // has it, and the records do not say the key revoked until this removal is among them (a removal carried into a
-    // workspace before the statement naming the key anew sealed its secret to the key of before: the audit of 1041).
-    const had = new Set<string>();
-    for (const device of outgoing) {
-      const signing = who.signsWith.get(device);
-      const person = signing && who.personOf.get(signing)?.key;
-      if (person && !who.personKeys.get(person)?.without?.includes(signing)) had.add(person);
-    }
     for (const device of devices.in.keys()) {
       if (outgoing.has(device)) continue;
       const signing = who.signsWith.get(device);
-      // Its own where its person has named none, or theirs leaves in a key revoked since (who.ts, personKeys): the
-      // device removed may have that one, and until the person's key is named anew each device left is sealed to by its own.
+      // Its own where its person has named none (who.ts, personKeys).
       const person = signing && who.personOf.get(signing)?.key;
-      const xwing = signing && ((!sealedByOwn(who, signing) && !!person && !had.has(person) && who.personKeys.get(person)?.xwing) || who.xwings.get(signing));
+      const xwing = signing && ((!sealedByOwn(who, signing) && !!person && who.personKeys.get(person)?.xwing) || who.xwings.get(signing));
       if (xwing) to.add(xwing);
       else unnamed++;
     }

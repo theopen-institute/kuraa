@@ -103,13 +103,9 @@ const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * each key the records held say is signed out or left behind that the chain has none for yet (above).
  * `withTail` false: what is placed alone, as the chain is read (checkpoints.ts).
  *
- * One thing is taken away from what was made beside a removal (1039, finding 2): what whoever it takes out made
- * themselves. An operation by someone a `revoke` takes out or a `grant` makes a member only, or signed by a key a
- * `drop` cuts, goes after that removal where the removal's maker had not seen it. Everything anyone
- * else made beside it keeps its place, and so does what a person made beside their own leaving, and the join of
- * someone they let in by a link (1054: their word is in it). Two removals of each
- * other's makers are a ring: the one that would be refused as the log stands there (`pin`: read so far) is not waited
- * for; of two that would both count (two keys of one person), the lesser key's goes first.
+ * Nothing is taken away from what was made beside a removal, whoever made it: a rule made by someone as they were
+ * taken out stands until an admin undoes it (the rule of 1039's finding 2, which put theirs after the removal, took
+ * honest work made before a device's drop with it, and is gone: 1058). `pin`: the beginning the log is read from.
  */
 export function logOrder(records: readonly MemberRecord[], workspace: string, placed: readonly string[], withTail = true, pin?: string | null): Log {
   const mine = records.filter((r) => r.workspace === workspace);
@@ -162,7 +158,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const tail: string[] = [];
   const waits = new Map<string, string>();
   /** `rank`: which goes first of those free to go. */
-  interface Node { key: string; r: MemberRecord; rank: number; needs: number; removals?: Set<string> }
+  interface Node { key: string; r: MemberRecord; rank: number; needs: number }
   const nodes = new Map<string, Node>();
   // The operations whose every parent is held, back to the first; the rest wait for one.
   const ops = new Map([...held.values()].map((r) => [r.subject, r]));
@@ -197,36 +193,8 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const reaches = (from: string | undefined, to: string) => { for (const seen = new Set<string>(); from && !seen.has(from); from = after(from)) { if (from === to) return true; seen.add(from); } return false; };
   const beside = (id: string) => !!pin && ops.get(id)!.op?.t === 'genesis' && !reaches(pin, id) && !reaches(id, pin);
   for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`) && !beside(id)) nodes.set(`p:${id}`, { key: `p:${id}`, r: ops.get(id)!, rank: rankOf(ops.get(id)!), needs: 0 });
-  /**
-   * The operations that rest on one, through the parents held and not placed: walked once for each removal asked
-   * about.
-   */
-  let kids: Map<string, string[]> | undefined;
-  const restingOn = (on: string): Set<string> => {
-    if (!kids) {
-      kids = new Map();
-      for (const [id, r] of ops) {
-        if (done.has(`p:${id}`)) continue;
-        for (const p of r.parents ?? []) {
-          const list = kids.get(p);
-          if (list) list.push(id);
-          else kids.set(p, [id]);
-        }
-      }
-    }
-    const seen = new Set<string>();
-    for (const todo = [on]; todo.length;) {
-      for (const c of kids.get(todo.pop()!) ?? []) {
-        if (seen.has(c)) continue;
-        seen.add(c);
-        todo.push(c);
-      }
-    }
-    return seen;
-  };
   // What each rests on, of the tail.
   const next = new Map<string, Node[]>();
-  const letting = new Map<string, Node[]>();
   for (const n of nodes.values()) {
     const r = n.r;
     const on = (r.parents ?? []).map((p) => `p:${p}`);
@@ -236,96 +204,14 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       next.set(k, [...(next.get(k) ?? []), n]);
     }
   }
-  // What whoever a removal takes out made beside it: after the removal (1039, finding 2). Waited for apart, as a join
-  // from its parents: two removals of each other's makers are a ring.
-  const removals = new Set<string>();
-  // Its maker, as it says; one that names none (0918), by the one identity that ever stated its key.
-  const only = (key: string | undefined) => {
-    const by = stated.get(key ?? '');
-    return by?.size === 1 ? [...by][0] : undefined;
-  };
-  const makerOf = (r: MemberRecord) => r.person ?? only(r.signer);
-  const pastOf = (heads: readonly string[]): Set<string> => {
-    const seen = new Set<string>();
-    for (const todo = [...heads]; todo.length;) {
-      const id = todo.pop()!;
-      if (seen.has(id) || done.has(`p:${id}`)) continue;
-      seen.add(id);
-      todo.push(...(ops.get(id)?.parents ?? []));
-    }
-    return seen;
-  };
-  for (const n of [...nodes.values()]) {
-    const r = n.r;
-    const op = r.op;
-    const by = op ? makerOf(r) : undefined;
-    const person = (op?.t === 'revoke' || (op?.t === 'grant' && op.role === 'member' && op.group === 'workspace')) && op.who !== by ? op.who : undefined;
-    const key = op?.t === 'drop' && op.key !== r.signer ? op.key : undefined;
-    if (!person && !key) continue;
-    let past: Set<string> | undefined;
-    let after: Set<string> | undefined;
-    for (const o of nodes.values()) {
-      if (o === n || !(key ? o.r.signer === key : makerOf(o.r) === person)) continue;
-      // TRANSITION(1054, until 0.41): not their word that let someone in by a link, as an operation of before (the
-      // owner, 23 December: those they let in, not knowing, stay in). Since 1054 it is in the join, someone else's.
-      if (person && o.r.op?.t === 'admit') continue;
-      past ??= pastOf(r.parents ?? []);
-      if (past.has(o.r.subject)) continue;
-      // Made knowing of it: after it already.
-      if ((after ??= restingOn(r.subject)).has(o.r.subject)) continue;
-      if (o.removals?.has(n.key)) continue;
-      (o.removals ??= new Set()).add(n.key);
-      o.needs++;
-      letting.set(n.key, [...(letting.get(n.key) ?? []), o]);
-      removals.add(n.key);
-    }
-  }
-  // Whether a removal would be refused as the log stands so far: for a ring of them (below).
-  const refusedNow = (so: readonly string[]): ((key: string) => boolean) => {
-    if (!pin) return () => false;
-    const list = carry([...order, ...so.map((k) => held.get(k)!)], so.map((k) => k.slice(2)));
-    const policy = policyByLog(list, workspace, pin);
-    const who = whoOf(list, identitiesOf(list), true);
-    return (key) => {
-      const r = nodes.get(key)!.r;
-      if (!r.op || !r.signer) return false;
-      const by = personOfKey(who, r.signer);
-      return !by || policy.refuses(policyEntry(r).op, by, r.signer) !== null;
-    };
-  };
   const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || least(a.key, b.key));
   for (const n of nodes.values()) if (!n.needs) ready.push(n);
   // No ring is meant: an operation rests on operations.
   const gone = new Set<string>();
-  for (;;) {
-    for (let n = ready.pop(); n; n = ready.pop()) {
-      tail.push(n.key);
-      gone.add(n.key);
-      for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
-      for (const c of letting.get(n.key) ?? []) if (c.removals?.delete(n.key) && --c.needs === 0) ready.push(c);
-    }
-    // Nothing free, and entries that wait only for removals (a ring through them): below.
-    const all = [...nodes.values()].filter((n) => !gone.has(n.key) && !!n.removals?.size && n.needs === n.removals.size).sort((a, b) => least(a.key, b.key));
-    const stuck = all[0];
-    if (!stuck) break;
-    // A ring through removals: those that would be refused here are waited for no longer; then, if none was, the least.
-    const waited = all.flatMap((n) => [...n.removals!].filter((a) => removals.has(a) && !gone.has(a)).map((a) => [n, a] as const));
-    if (waited.length) {
-      const refused = refusedNow(tail);
-      let freed = false;
-      for (const [n, a] of waited) {
-        if (!refused(a)) continue;
-        n.removals!.delete(a);
-        if (--n.needs === 0) {
-          ready.push(n);
-          freed = true;
-        }
-      }
-      if (freed) continue;
-    }
-    stuck.removals!.clear();
-    stuck.needs = 0;
-    ready.push(stuck);
+  for (let n = ready.pop(); n; n = ready.pop()) {
+    tail.push(n.key);
+    gone.add(n.key);
+    for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
   }
   // Were there one all the same, its entries go last, in one order, not lost.
   if (tail.length < nodes.size) tail.push(...[...nodes.keys()].filter((k) => !gone.has(k)).sort());

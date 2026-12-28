@@ -38,6 +38,9 @@ export interface ReactingWork {
   /** Whether this person founded the workspace again (0688): its genesis is signed by a key of theirs. */
   foundedByMe(): Promise<boolean>;
   adminOp(op: AdminOp): Promise<void>;
+  /** This device's changes a beginning it went on under did not keep, to make again (1059: identity.ts, toMakeAgain), and those made. */
+  toMakeAgain(): Promise<AdminOp[]>;
+  madeAgain(made: number): Promise<void>;
   recognise(lost: string, next: string): Promise<unknown>;
   handBack(next: string, link?: IssuedLink): Promise<unknown>;
   /** Whether a handover made here is settled here at once (checkpointing.ts, mayPlace). */
@@ -120,6 +123,8 @@ export class Reacting {
       this.lostSaid.add(r.sig);
       await this.lost(r).catch((e: Error) => this.work.log(`peers: a device lost: ${e.message}`));
     }
+    // What this device made that a beginning it went on under did not keep (1059), made again.
+    await this.makeAgain().catch((e: Error) => this.work.log(`peers: making changes again after the record was begun again: ${e.message}`));
     // Founded again here (0688): those who have come given back their places, by the founder's devices. Anyone else's,
     // and spaces to carry over (0689), proposed in People, never done by themselves (0702, H5: accept).
     await this.giveBackPlaces(false).catch((e: Error) => this.work.log(`peers: giving back places: ${e.message}`));
@@ -132,6 +137,32 @@ export class Reacting {
       await this.work.unlinkStale(await this.work.signingKeyNow()).catch((e: Error) => this.work.log(`peers: could not unlink old invite links: ${e.message}`));
     }
     this.lastDigest = digestOf(await this.work.records());
+  }
+
+  /**
+   * This device's own changes that the log's new beginning did not keep, made again under it (1059): the primary
+   * device had not heard of them as the log was tidied or the workspace handed on. Its grants, removals and rules as
+   * they were, and a place for each person it let in by a link whose join was not kept: they were out again, told on
+   * two devices, and their work refused. Each tried once, where it still changes something and this person still
+   * may; what is not made stays said as not kept (Identity.begunSaid).
+   */
+  private async makeAgain(): Promise<void> {
+    if (this.work.joining()) return;
+    const ops = await this.work.toMakeAgain();
+    if (!ops.length) return;
+    let made = 0;
+    for (const op of ops) {
+      const { policy } = await this.work.policy();
+      // Said already by the beginning, or by one made again before it: nothing to make.
+      const moot = op.t === 'grant' ? policy.role(op.who, op.group) === op.role : op.t === 'revoke' ? policy.role(op.who, op.group) === null : false;
+      if (moot) {
+        made++;
+        continue;
+      }
+      await this.work.adminOp(op).then(() => made++, (e: Error) => this.work.log(`peers: a change made before the record was begun again could not be made again: ${e.message}`));
+    }
+    await this.work.madeAgain(made);
+    if (made) await this.work.membersChanged();
   }
 
   /**

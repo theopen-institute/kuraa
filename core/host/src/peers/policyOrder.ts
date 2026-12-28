@@ -252,6 +252,7 @@ export function possibleOwners(records: readonly MemberRecord[], workspace: stri
     if (r.subject === pin) {
       const op = policyEntry(r).op;
       if (op.t === 'genesis') owners.add(op.state.owner);
+    // TRANSITION(1052, until 0.41): handovers made as operations, in a log of before; then the pinned genesis's owner alone.
     } else if (r.op?.t === 'owner') handovers.push(r);
   }
   for (let grew = owners.size > 0; grew;) {

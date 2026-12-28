@@ -134,7 +134,7 @@ export interface GossipContext {
   helloFor(link: PeerLink, same: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string; refsSeq: number }): Promise<ControlMessage>;
   /** The members changed (NodeEvents.members). */
   members(): void;
-  /** A device said it holds the records this one holds (0670: nodeMembership.ts, confirmHeld), or holds none that this one lacks. */
+  /** A device said it holds the records this one holds, or holds none that this one lacks (nodeMembership.ts, compared). */
   sameRecords(link: PeerLink): Promise<void>;
 }
 
@@ -423,8 +423,8 @@ export class Gossip {
     for (const l of this.ctx.links().values()) {
       if (!l.accepted) continue;
       // Not sent back the records it brought; but told, by a new hello, which this device holds now: else it would know
-      // only the digest of before, and never see that both hold the same (0670: a device held back there would stay
-      // held, node.ts confirmHeld). Holding the same, it asks nothing more; lacking some, it asks for them (want).
+      // only the digest of before, and never see that both hold the same. Holding the same, it asks nothing more;
+      // lacking some, it asks for them (want).
       if (l.hello?.workspace === this.ctx.workspace()) this.sendRecords(l, l === except ? mine : fresh);
       l.send(await this.ctx.helloFor(l, same));
     }

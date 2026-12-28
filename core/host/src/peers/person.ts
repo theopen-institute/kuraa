@@ -24,7 +24,7 @@ import { backupXwingHere, backupXwingOf, keepBackupXwing, nameBackupXwing, type 
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
-import { ownPersonKeyNamed, personKeyAnew, personKeyNamedHere, personKeyToName } from './personKey.js';
+import { ownPersonKeyNamed, personKeyNamedHere, personKeyToName } from './personKey.js';
 import { keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from '../base/keys.js';
 import { absent, readIfThere, renameOver, writeAtomic } from '../base/files.js';
@@ -349,7 +349,7 @@ export async function keepOwnVouch(v: Vouched, file = personFile()): Promise<boo
 
 /**
  * Whether the identity kept in the key store has yet to name its person's own key (1041): after the update, or after a
- * removal that did not finish. It signs only in an act its person confirms, so the app asks for one (Settings › You:
+ * recovery. It signs only in an act its person confirms, so the app asks for one (Settings › You:
  * Confirm…); until then each device of theirs is sealed to by its own key.
  */
 async function keyToConfirm(p: Person, file: string): Promise<boolean> {
@@ -617,14 +617,12 @@ function readRecoveryKey(line: string): { id: string; name: string; key: SecretP
 }
 
 /**
- * The identity's keys up to the event that committed to the recovery key `recovery` (its public half, hex), that event's
- * own included: its keys when the recovery key was made, before anyone could have taken one it replaces (0708). The log
- * names that point itself, the first event to say the key's hash as `next` (0761), so the line need not carry the log.
+ * Whether the identity's log commits to the recovery key `recovery` (its public half, hex): an event of it says the
+ * key's hash as `next` (0761), so the line need not carry the log.
  */
-export function keysWhenMade(events: readonly KeyEvent[], recovery: string): string[] {
+function namesRecoveryKey(events: readonly KeyEvent[], recovery: string): boolean {
   const digest = nextDigest(recovery);
-  const at = events.findIndex((e) => e.next === digest);
-  return at < 0 ? [] : events.slice(0, at + 1).map((e) => e.key);
+  return events.some((e) => e.next === digest);
 }
 
 /**
@@ -805,10 +803,9 @@ export const RECOVERY_UNKNOWN = 'This device does not know this identity key yet
  * A recovery key's identity and log, judged with every event of it `heard` (the workspaces', 0702 principle 4) and this
  * device's: refused where nothing here knows the identity (0761), where its log commits to no such key, and where a
  * rotation known anywhere revealed it already (0702, H2), as it would rotate a second time at a place it rotated once, a
- * dispute nothing settles. Its key, its identity's log as it is now, whose it is, and its keys when the recovery key was
- * made (`made`, keysWhenMade).
+ * dispute nothing settles. Its key, its identity's log as it is now, and whose it is.
  */
-export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = [], file = personFile()): Promise<{ id: string; name: string; key: SecretPair; state: IdentityState; now: Person | null; made: string[] }> {
+export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = [], file = personFile()): Promise<{ id: string; name: string; key: SecretPair; state: IdentityState; now: Person | null }> {
   const { id, name, key, events } = readRecoveryKey(line);
   const now = await readPerson(file);
   const all = [...events, ...heard, ...(now?.id === id ? now.events : [])];
@@ -818,9 +815,8 @@ export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = 
   if (!goesOn && all.some((e) => e.t === 'rot' && e.id === id && e.key === pub)) throw new Error('This recovery key was already used. Use the one you saved after that.');
   const state = resolve(all, id);
   if (!state) throw new Error(RECOVERY_UNKNOWN);
-  const made = keysWhenMade(state.events, pub);
-  if (!made.length) throw new Error('Your identity’s log, as this device knows it, names no such recovery key: it may be damaged, or newer than what this device has heard');
-  return { id, name, key, state, now, made };
+  if (!namesRecoveryKey(state.events, pub)) throw new Error('Your identity’s log, as this device knows it, names no such recovery key: it may be damaged, or newer than what this device has heard');
+  return { id, name, key, state, now };
 }
 
 /**
@@ -1039,11 +1035,9 @@ export interface PersonInfo {
    * `keyHere` (0454): where this device keeps the identity's key (the key store, its file, memory until the host stops),
    * or null: nowhere; where it is here, it is here alone (0702: the holder keeps it alone, never copied).
    * `nameToSay`: renamed while its key is in the key store, the new name not yet said by it (0578: Say it).
-   * `movedWithout`: when a move of the identity from this device's key, which this device never made, was seen (0702,
-   * M6): its key kept, until the person stops the move (holder.ts, stopMove) or recovers the identity.
    * `backupXwing`: 'asked' where its backup key's X-Wing half is not yet named (0806, step 4), the recovery key wanted once.
    */
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; keyToConfirm?: true; keyToSignIn?: true; movedWithout?: number; backupXwing?: 'asked' } | null;
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; keyToConfirm?: true; keyToSignIn?: true; backupXwing?: 'asked' } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a server device, 0174), and when
@@ -1108,30 +1102,12 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(!removed && (await keyToConfirm(p, file)) ? { keyToConfirm: true as const } : {}), ...(!removed && (await keyToSignIn(p, file)) ? { keyToSignIn: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(!removed && (await keyToConfirm(p, file)) ? { keyToConfirm: true as const } : {}), ...(!removed && (await keyToSignIn(p, file)) ? { keyToSignIn: true as const } : {}), ...((await backupXwingAsked(p, file)) ? { backupXwing: 'asked' as const } : {}) },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
     ...(identityHome(file) === 'memory' ? { keysInFiles: true as const } : {}),
     ...(!removed && (await xwingUnnamed(p, signing, file)) ? { xwingUnnamed: true as const } : {}),
   };
-}
-
-/** A move from this device's key it never made, seen in a workspace and not followed (holder.ts): until it is stopped, or a recovery. */
-export function movedWithoutFile(person = personFile()): string {
-  return join(dirname(person), 'moved-without.json');
-}
-
-/** When a move this device never made was seen (ms), and the key it went to; null: none. */
-export async function movedWithout(file = personFile()): Promise<{ seen: number; to: string } | null> {
-  // eslint-disable-next-line kuraa/read-not-absent -- only when it was seen
-  const v = await readFile(movedWithoutFile(file), 'utf8').then((t) => JSON.parse(t) as { seen?: unknown; to?: unknown }, () => null);
-  return v && typeof v.seen === 'number' && typeof v.to === 'string' ? { seen: v.seen, to: v.to } : null;
-}
-
-/** A move this device never made, as personInfo says it: only while this device still holds the identity. */
-async function movedWithoutSeen(p: Person, file: string): Promise<{ movedWithout?: number }> {
-  const m = holdsIdentity(p) ? await movedWithout(file) : null;
-  return m ? { movedWithout: m.seen } : {};
 }
 
 /** Said where an identity's line is pasted (0702): retired, as its key is never copied. */
@@ -1167,23 +1143,16 @@ export async function ownRevocation(file = personFile()): Promise<Revoked | null
  * Revoke one of this person's signing keys (a lost computer's): what it signs
  * stops counting as theirs on each device as the revocation reaches it; what a
  * device already has stays theirs. Their identity's signature, kept here; each
- * workspace says so as it next syncs.
+ * workspace says so as it next syncs. Their own key and their settings' key stay as they are (1058): the device
+ * removed keeps its copy of each as of then.
  */
-export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean; settingsKey?: boolean } = {}): Promise<void> {
+export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
   if (!isHexKey(key)) throw new Error('Not a key');
   const p = await readPerson(file);
   if (!p) throw new Error('Only your identity key can revoke your keys, and it is not on this computer');
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in closes the links it may hold.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
-  // Your settings' key asked anew with the revocation (`settingsKey`: the device may be in someone else's hands), kept
-  // here until your store has it (settingsRing.ts, 0660). Asked only once all that follows a removal was done (the
-  // audit of 27 December), one that stopped before left the key as it was, and the device, listed no more, could not
-  // be removed again.
-  if (o.settingsKey) await (await import('../settingsRing.js')).keepAnew([key], file);
-  // Your own key made anew (1041, decision 6), as the device removed had it: sealed to the devices left, in each
-  // workspace, and what is sealed for you sealed to it from then on.
-  await personKeyAnew(p, file);
 }
 
 /**

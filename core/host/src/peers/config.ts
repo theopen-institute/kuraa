@@ -8,11 +8,11 @@
 //   `kuraa.revokedlinks`. Identity makes these what the records say.
 // - The link this device joined by: .git/kuraa/joined-link.
 import { randomBytes } from '../base/crypto.js';
-import { chmod, readFile, rm, stat } from 'node:fs/promises';
+import { chmod, readFile, stat } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { Repository } from '../repository.js';
-import { makeFolderIn, readIfThere, reservedName, writeAtomic } from '../base/files.js';
+import { makeFolderIn, reservedName, writeAtomic } from '../base/files.js';
 import type { SecretPair } from '../base/keys.js';
 import { deviceKeyBeforePair, deviceKeyPair } from '../storedKeys.js';
 import { personFile } from './person.js';
@@ -272,34 +272,6 @@ export class WorkspaceConfig {
   async setJoinedLink(link: string): Promise<void> {
     await makeFolderIn(this.stateDir);
     await writeAtomic(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
-  }
-
-  /**
-   * The devices that let this one in and are not yet shown by another to be in still (0670): nothing of this device's
-   * own is given them meanwhile. Kept across the join's node and the host's.
-   */
-  async heldBack(): Promise<string[]> {
-    // None held back only where there is no list: one that cannot be read is thrown (0832), as taking it for none would
-    // give this device's own, and a sealed space's keys, to devices not yet shown to be in.
-    const file = join(this.stateDir, 'held-back.json');
-    const text = await readIfThere(file);
-    if (text === null) return [];
-    let v: unknown;
-    try {
-      v = JSON.parse(text);
-    } catch (e) {
-      throw new Error(`The devices held back (${file}) could not be read (${(e as Error).message}): look at it, or move it aside`, { cause: e });
-    }
-    if (!Array.isArray(v)) throw new Error(`The devices held back (${file}) are not a list: look at it, or move it aside`);
-    return v.filter((k): k is string => isHexKey(k));
-  }
-
-  async setHeldBack(keys: string[]): Promise<void> {
-    const file = join(this.stateDir, 'held-back.json');
-    if (!keys.length) return void (await rm(file, { force: true }));
-    await makeFolderIn(this.stateDir);
-    // Whole or not at all (0818): one cut short reads as none held back, and this device's own would be given them.
-    await writeAtomic(file, JSON.stringify(keys), { mode: 0o600 });
   }
 }
 

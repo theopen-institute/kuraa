@@ -6,14 +6,10 @@
 // that is not there is none. One that cannot be read (its permissions, the disk), or that is not a ring, is said so and
 // left as it is, and nothing is written over it: a new key in its place would lose what only the old ones open, for
 // good where this computer is your only one.
-//
-// Beside it, a small file of this computer's: a new key asked for after a lost device, until your store has the request
-// (`settings-key-anew.json`, 0660).
 import { hashing, randomBytes } from './base/crypto.js';
-import { readFile, rm } from 'node:fs/promises';
-import { inTurn, readIfThere, writeAtomic } from './base/files.js';
+import { readFile } from 'node:fs/promises';
+import { inTurn, writeAtomic } from './base/files.js';
 import { dirname, join } from 'node:path';
-import { writePrivate } from './base/keys.js';
 import { personFile } from './peers/index.js';
 import { digestOf, goesInStore, keepInStore, outOfStore, secretInStore, storeName } from './storedKeys.js';
 import { systemKeyStore } from './credentials.js';
@@ -173,7 +169,7 @@ export async function ensureSealKey(person = personFile()): Promise<Buffer> {
   return Buffer.from(r.current!, 'hex');
 }
 
-/** A new settings key, sealed with from now on; the one before kept, to open what is not yet sealed again (0454). */
+/** A new settings key, sealed with from now on; the one before kept, to open what is not yet sealed again (0454). A test's: no removal and no recovery makes one (1058). */
 export async function newSealKey(person = personFile()): Promise<Buffer> {
   const r = await changeRing(person, (now) => ({ current: randomBytes(32).toString('hex'), before: [...(now.current ? [now.current] : []), ...now.before] }));
   return Buffer.from(r.current!, 'hex');
@@ -187,46 +183,4 @@ export async function keepSealKey(text: string, person = personFile()): Promise<
   if (!KEY_TEXT.test(text)) return false;
   await changeRing(person, (now) => (now.current === text ? null : { current: text, before: [...(now.current ? [now.current] : []), ...now.before.filter((k) => k !== text)] }));
   return true;
-}
-
-// A new key asked for, until it is made (0660) ------------------------------------------------------------------------
-
-/** Where this computer keeps a new key it was asked for, until your store has the request. */
-export const anewFile = (person = personFile()) => join(dirname(person), 'settings-key-anew.json');
-
-/** The request kept here: the keys of the devices removed (none for a recovery), and when it was asked. */
-export interface AnewAsked {
-  except: string[];
-  at: number;
-}
-
-const HEX_KEY = /^[0-9a-f]{64}$/;
-
-/** The request kept here, or null where there is none (or what is there is not one: it is asked again, never guessed). */
-export async function readAnew(person = personFile()): Promise<AnewAsked | null> {
-  // None only where none is kept (0832): one that cannot be read now is thrown, never written over by the next.
-  const text = await readIfThere(anewFile(person));
-  if (!text) return null;
-  try {
-    const v = JSON.parse(text) as { except?: unknown; at?: unknown };
-    const except = Array.isArray(v.except) ? v.except.filter((k): k is string => typeof k === 'string' && HEX_KEY.test(k)) : [];
-    return typeof v.at === 'number' && Number.isSafeInteger(v.at) ? { except, at: v.at } : null;
-  } catch {
-    return null;
-  }
-}
-
-/** A new key asked for here, together with one asked before and not yet in your store. */
-export async function keepAnew(except: readonly string[], person = personFile(), at = Date.now()): Promise<AnewAsked> {
-  const before = await readAnew(person);
-  const asked: AnewAsked = { except: [...new Set([...(before?.except ?? []), ...except])].sort(), at: Math.max(at, before?.at ?? 0) };
-  await writePrivate(anewFile(person), `${JSON.stringify(asked)}\n`);
-  return asked;
-}
-
-/** The request let go of, once your store has it (`at`: only that one, not one asked meanwhile). */
-export async function forgetAnew(person = personFile(), at?: number): Promise<void> {
-  const now = await readAnew(person);
-  if (now && at !== undefined && now.at !== at) return;
-  await rm(anewFile(person), { force: true });
 }

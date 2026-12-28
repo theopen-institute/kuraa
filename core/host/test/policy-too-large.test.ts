@@ -1,18 +1,9 @@
 // A history of permissions far larger than people make (0136; 1020): worked out in one pass, however the operations
-// were made, side by side or one after another, with no share of it counted for anyone; and a device that holds more
-// than a workspace makes between two beginnings of its log takes only the owner's and the admins' (HELD_MOST).
-import { afterEach, describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+// were made, side by side or one after another, with no share of it counted for anyone.
+import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { Identity } from '../src/peers/identity.js';
-import { HELD_MOST, signRecord } from '../src/peers/records.js';
-import { identityId, incept } from '../src/peers/kel.js';
 import { makeOp, type PolicyEntry, firstState } from '../src/peers/policyOps.js';
 import { evaluate } from './policyOf.js';
-import { repositoryAt } from '../src/repositoryAt.js';
 
 const WS = 'ab'.repeat(16);
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
@@ -58,47 +49,4 @@ describe('a policy of very many operations', () => {
     expect(policy.judged).toHaveLength(1 + 6000 + 1);
     expect(policy.role(bo.id)).toBeNull();
   });
-});
-
-describe('a device that holds more operations than a workspace makes between two beginnings of its log', () => {
-  const dirs: string[] = [];
-  afterEach(() => {
-    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-  });
-
-  it('takes no more of others’, says why, and still takes the owner’s', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kuraa-too-large-'));
-    dirs.push(dir);
-    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
-    // A workspace this device made, Ada its owner.
-    const ws = await id.found();
-    const key = crypto.keyPair();
-    const recovery = crypto.keyPair();
-    const icp = incept(key, recovery);
-    const myKey = crypto.keyPair();
-    await id.signsWith(myKey);
-    await id.vouch({ name: 'Ada', ...key, id: identityId(icp), events: [icp] }, myKey, { box: 'cd'.repeat(32) });
-    await id.ensureGenesis(identityId(icp), myKey, true);
-    const had = await id.policy();
-    const kept = (await id.records()).length;
-    const head = had.heads[0]!;
-    const device = crypto.keyPair();
-    const record = (e: PolicyEntry) => signRecord({ kind: 'policy', workspace: ws.id, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, device);
-
-    // Someone floods the workspace with operations, signed by a key that is no one's, and a device passes them on.
-    const flood = many(ws.id, HELD_MOST + 50, head, crypto.keyPair(), 'sides').map(record);
-    const held = (await id.records()).filter((r) => r.kind === 'policy').length;
-    expect(await id.takeRecords(flood)).toHaveLength(HELD_MOST - held);
-    expect(id.tooLarge).toMatch(/takes only the owner's and the admins'/);
-    expect((await id.records()).length).toBe(kept + HELD_MOST - held);
-    // The policy stands as it stood: none of theirs counts, nor is a head.
-    expect((await id.policy()).heads).toEqual(had.heads);
-    // Offered again (every device passes on what it has): no more of them taken.
-    expect(await id.takeRecords(flood)).toEqual([]);
-    // The owner's is taken as ever.
-    const honest = admit(ws.id, 9999, [head], myKey);
-    expect((await id.takeRecords([record(honest)])).map((r) => r.subject)).toEqual([honest.id]);
-    expect((await id.policy()).heads).toEqual([honest.id]);
-  }, 120_000);
 });

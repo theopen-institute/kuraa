@@ -352,7 +352,6 @@ export async function peerCommand(argv: string[]): Promise<void> {
           forgetRevoked: keys.forgetRevoked,
           // No host runs here: each copy starts again as it next opens, signing with the new key.
           restart: async () => undefined,
-          settingsKeyAnew: async () => undefined,
           serversTold: async () => undefined,
           accountLeft: async () => undefined,
           // Opened by the app as it recovers (0806, step 0): no host runs here to hold this workspace's keys open.

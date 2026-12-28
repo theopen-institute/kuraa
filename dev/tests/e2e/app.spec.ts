@@ -294,7 +294,7 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await expect(dialog.getByTestId('remove-device-error')).toHaveText('That recovery key is someone else’s.');
   expect(calls.map((c) => c.path)).toEqual(['/recover/preview']);
 
-  // Hers: the other devices listed, kept; the old laptop unticked, doubted too.
+  // Hers: the other devices listed, kept; the old laptop unticked.
   await dialog.getByTestId('remove-device-key').fill('kuraa-recovery:ada');
   await expect(dialog.getByTestId('remove-device-keep:Ada’s iPad').locator('input')).toBeChecked();
   await dialog.getByTestId('remove-device-keep:Old laptop').locator('input').uncheck();
@@ -369,51 +369,6 @@ test('a recovery key on this device only waits in the window: pressed, its Save 
   await expect(page.getByTestId('person-recovery')).toHaveCount(0);
   await page.getByTestId('settings-close').click();
   await expect(sign).toHaveCount(0);
-});
-
-test('a device lost or stolen: devices your identity vouched for by a key this device never knew unticked, and said (0708)', async ({ page }) => {
-  const id = 'a'.repeat(64);
-  const IPHONE = '1'.repeat(64), LAPTOP = '3'.repeat(64);
-  const identity = { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'here' };
-  const keys = [
-    { key: 'f'.repeat(64), thisComputer: true },
-    { key: IPHONE, thisComputer: false, names: ['Ada’s iPhone'] },
-    { key: LAPTOP, thisComputer: false, names: ['Old laptop'] },
-  ];
-  const calls: { path: string; body: unknown }[] = [];
-  await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
-    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/person/, '');
-    const body = route.request().method() === 'POST' && route.request().postData() ? route.request().postDataJSON() as unknown : null;
-    if (path === '') return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
-    if (route.request().method() === 'POST') calls.push({ path, body });
-    if (path === '/recovery') return route.fulfill({ json: { line: 'kuraa-recovery:here' } });
-    // The laptop counts, but no identity key known here vouched for it: not suggested.
-    if (path === '/recover/preview') return route.fulfill({ json: { id, name: 'Ada Lovelace', keys: keys.map((k) => k.key), suggested: [] } });
-    return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
-  });
-  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
-  await openYourSettings(page);
-  await page.getByTestId('settings-tab-you').click();
-  await page.getByTestId('device:Ada’s iPhone').click();
-  await page.getByTestId('remove-device:Ada’s iPhone').click();
-  const dialog = page.getByTestId('remove-device-dialog');
-  await dialog.getByTestId('remove-device-elsewhere').check();
-  const laptop = dialog.getByTestId('remove-device-keep:Old laptop').locator('input');
-  await expect(laptop).toBeChecked();
-  // The first confirm only unticks it and says why: nothing done yet.
-  await dialog.getByTestId('remove-device-confirm').click();
-  await expect(dialog.getByTestId('remove-device-unticked')).toContainText('Old laptop');
-  await expect(laptop).not.toBeChecked();
-  expect(calls).toEqual([{ path: '/recover/preview', body: { line: 'kuraa-recovery:here' } }]);
-  // Hers after all: ticked again, and kept.
-  await laptop.check();
-  await dialog.getByTestId('remove-device-confirm').click();
-  await expect(page.getByTestId('remove-device-recovered')).toBeVisible();
-  expect(calls.slice(1)).toEqual([
-    { path: '/recover/preview', body: { line: 'kuraa-recovery:here' } },
-    { path: '/revoke', body: { key: IPHONE, elsewhere: true } },
-    { path: '/recover', body: { line: 'kuraa-recovery:here', keep: [LAPTOP], undo: [] } },
-  ]);
 });
 
 test('a device lost or stolen that never held your identity: removed, with no recovery (0473, W2)', async ({ page }) => {

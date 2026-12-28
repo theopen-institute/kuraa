@@ -287,38 +287,17 @@ describe('the log in one order (1013)', () => {
     }
   });
 
-  it('someone taken out gains nothing by taking out whoever did it: their rule beside the removal comes after it, whatever the keys (1039, finding 2)', () => {
-    for (let i = 0; i < 12; i++) {
-      const w = workspace();
-      const toBo = w.op(admin(w.bo), w.laptop);
-      // Apart, each on what both had seen: Ada takes Bo out; Bo says only he may change any file, then takes Ada out.
-      const out = record(makeOp(WS, { t: 'revoke', group: WORKSPACE, who: w.bo.id }, [toBo.subject], w.phone, { person: w.ada.id, n: 1 }));
-      const rule = makeOp(WS, { t: 'perm', path: '', write: [w.bo.id] }, [toBo.subject], w.bos, { person: w.bo.id, n: 1 });
-      const back = record(makeOp(WS, { t: 'revoke', group: WORKSPACE, who: w.ada.id }, [rule.id], w.bos, { person: w.bo.id, n: 1 }));
-      const records = [...w.start, toBo, out, record(rule), back];
-      const log = logOrder(shuffled(records), WS, [], true, w.pin);
-      expect(new Set(log.tail).size).toBe(log.tail.length);
-      expect(log.settles).toBe(log.tail.length);
-      expect(log.tail.indexOf(logKey(out))).toBeLessThan(log.tail.indexOf(`p:${rule.id}`));
-      const p = policyByLog(log.order, WS, w.pin);
-      expect(p.groups.get(WORKSPACE)!.has(w.bo.id)).toBe(false);
-      expect(p.mayWrite(w.ada.id, 'notes.md')).toBe(true);
-      expect(logOrder(shuffled(records), WS, [], true, w.pin).tail).toEqual(log.tail);
-    }
-  });
-
-  it('what a dropped key signed beside its drop comes after it, and counts for nothing; what its dropper had seen stands (1039, finding 2)', () => {
+  it('what a dropped key signed beside its drop keeps its place, as anything made not knowing of a removal (1058)', () => {
     for (let i = 0; i < 6; i++) {
       const w = workspace();
       const toBo = w.op(member(w.bo), w.phone);
-      // Ada's laptop drops her phone, having seen Bo let in; whoever holds the phone lets Cy in beside it.
+      // Ada's laptop drops her phone, having seen Bo let in; the phone, not knowing, lets Cy in beside it.
       const drop = record(makeOp(WS, { t: 'drop', key: hex(w.phone) }, [toBo.subject], w.laptop, { person: w.ada.id, n: 1 }));
       const toCy = record(makeOp(WS, member(w.cy), [toBo.subject], w.phone, { person: w.ada.id, n: 1 }));
       const log = logOrder(shuffled([...w.start, toBo, drop, toCy]), WS, [], true, w.pin);
-      expect(log.tail.indexOf(logKey(toBo))).toBeLessThan(log.tail.indexOf(logKey(drop)));
-      expect(log.tail.indexOf(logKey(drop))).toBeLessThan(log.tail.indexOf(logKey(toCy)));
+      expect(log.tail.indexOf(logKey(toCy))).toBeLessThan(log.tail.indexOf(logKey(drop)));
       expect(isIn(log.order, w.pin, w.bo)).toBe(true);
-      expect(isIn(log.order, w.pin, w.cy)).toBe(false);
+      expect(isIn(log.order, w.pin, w.cy)).toBe(true);
     }
   });
 

@@ -164,12 +164,10 @@ export const xwingStatementText = (key: string, person: string, xwing: string, n
  * the identity's key, to which what is sealed for them is sealed once; numbered (`n`, as a statement's, 0713: under the
  * identity's latest key the higher counts). Nothing is sealed to a key no such statement names.
  *
- * `without`: the signing keys of theirs revoked, which this key is made without (sorted; none, no field): it is never
- * sealed to one of them, whatever a workspace's records say yet, and a statement that leaves out a key a workspace
- * knows revoked for the person names no key there (the reviews of 1041: the order records came in let a device removed
- * be sealed the key made anew, or what was sealed after its removal). And a key still theirs that runs on a server (a
- * server keeping the identity lists its own device for them): never sealed their own key, and sealed to by its own
- * (who.ts, sealedByOwn). So a key listed is not thereby a device removed: the revocation says that.
+ * `without`: signing keys of theirs this key is never sealed to (sorted; none, no field): a key that runs on a server
+ * (a server keeping the identity lists its own device for them), sealed to by its own (who.ts, sealedByOwn). A
+ * statement made before 1058 lists the keys revoked until then as well; a key listed is not thereby a device removed:
+ * the revocation says that.
  */
 export const personKeyText = (person: string, xwing: string, n: number, without: readonly string[] = []) =>
   signedText('kuraa-person-key', person, xwing, String(n), ...(without.length ? [without.join(',')] : []));
@@ -224,12 +222,6 @@ export const settingsKeyNowText = (id: string, by: string, at: number) => signed
  * to which box of theirs, which key (its id), and what it sealed, so that what a computer opens is a computer of yours'.
  */
 export const sealedForText = (to: string, box: string, id: string, sealed: string) => signedText('kuraa-sealed-for', to, box, id, sealed);
-
-/**
- * What a computer's signing key signs to ask your computers for a new settings key (0660): the keys of the devices
- * removed (none for a recovery), the signing key asking, and when, so that no one but a computer of yours asks it so.
- */
-export const settingsKeyAnewText = (except: readonly string[], by: string, at: number) => signedText('kuraa-settings-key-anew', signedList(except), by, at);
 
 /**
  * What a computer's signing key signs for a sealed setting it writes (0661): the setting's name (`credential:<name>`,

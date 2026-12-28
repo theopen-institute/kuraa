@@ -6,7 +6,7 @@ changes: [1020, 1050]
 # 1051 · One kind of beginning
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md).
+> Changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md) and [1059](1059-nothing-lost-at-a-beginning.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-27: "pass it to part 3"); its one step was built with part 3 (1052, step 3).** Part 2 of the proposal *Authority one way*, as it stands after

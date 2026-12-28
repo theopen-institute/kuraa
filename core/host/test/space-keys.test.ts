@@ -70,8 +70,8 @@ interface Device {
   owns: BoxPair[] | null;
   ring: SpaceKeyring;
   links: FakeLink[];
-  /** Devices this one holds back (0670): told nothing until they are shown in. */
-  held: Set<string>;
+  /** Whether it reads itself as out and listens (nodeMembership.ts, listenOut): no device told anything until it is in again. */
+  listeningOut: boolean;
 }
 
 /** What every device knows of the workspace: one policy and one set of devices, changed by the test; whether it is sealed. */
@@ -129,7 +129,7 @@ async function settle() {
 function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carries?: boolean; owns?: BoxPair[] } = {}): Device {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-space-keys-'));
   dirs.push(dir);
-  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing === false ? null : xwingMake(), carries: !!o.carries, owns: o.owns ?? null, links: [] as FakeLink[], held: new Set<string>(), withheld: new Map<string, Set<string>>() } as unknown as Device;
+  const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing === false ? null : xwingMake(), carries: !!o.carries, owns: o.owns ?? null, links: [] as FakeLink[], listeningOut: false, withheld: new Map<string, Set<string>>() } as unknown as Device;
   const identity = {
     policy: async () => world.policy, sealing: async () => sealing(),
     // Whom this device seals nothing of a space (1039), as its identity keeps them.
@@ -146,8 +146,8 @@ function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carr
     workspace: () => WS,
     identity,
     personOfDevice: (k) => world.devices.find((x) => hex(x.signing) === k)?.of?.id ?? null,
-    links: () => d.links.filter((l) => !d.held.has(l.key)) as unknown as PeerLink[],
-    heldBack: (k) => d.held.has(k),
+    links: () => (d.listeningOut ? [] : d.links) as unknown as PeerLink[],
+    listeningOut: () => d.listeningOut,
     signingKeyNow: async () => d.signing,
     box: async () => d.box,
     xwing: async () => d.xwing,
@@ -236,14 +236,14 @@ describe('a space’s keys', () => {
     expect((await laptop.ring.records()).length).toBe(held);
   });
 
-  it('give a device held back nothing (0670): no lockbox said or answered, until it is shown in', async () => {
+  it('give no device anything while listening as out: no lockbox said or answered, until it is in again', async () => {
     world.devices = [];
     world.sealed = true;
     world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
     const phone = device(ada);
     const bos = device(bo);
-    // Bo's device let Ada's phone in by a link it did not make: held back there.
-    phone.held.add(hex(bos.signing));
+    // Ada's phone reads itself as out, and listens.
+    phone.listeningOut = true;
     await join2(phone, bos);
     const made = await phone.ring.prepare(SPACE);
     expect(made).not.toBeNull();
@@ -253,8 +253,8 @@ describe('a space’s keys', () => {
     await bos.ring.say(bos.links[0] as unknown as PeerLink);
     await settle();
     expect(await bos.ring.open(SPACE, made!.epoch)).toBeNull();
-    // Shown in: what the phone holds is said, and Bo's device opens the key.
-    phone.held.clear();
+    // In again: what the phone holds is said, and Bo's device opens the key.
+    phone.listeningOut = false;
     await phone.ring.say(phone.links[0] as unknown as PeerLink);
     await settle();
     expect(await bos.ring.open(SPACE, made!.epoch)).toEqual(made!.key);

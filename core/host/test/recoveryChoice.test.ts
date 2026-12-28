@@ -1,28 +1,27 @@
-// Which keys a recovery keeps (0708): only those it is told to, by default those vouched for by an identity key known to
-// be the person's; never every key the workspaces know, which may hold whoever had the identity's key's own.
+// Which keys a recovery keeps (0708): only those it is told to, by default every key that counts for the identity now,
+// a device added after the identity moved among them; one vouched for once and counting no more is offered, not kept.
 import { describe, expect, it } from 'vitest';
 import { chooseKeys, keysToKeep } from '../src/recoveryChoice.js';
 
-const [phone, laptop, theirs, gone] = ['aa', 'bb', 'cc', 'dd'].map((c) => c.repeat(32)) as [string, string, string, string];
-const [k0, stolen] = ['11', '22'].map((c) => c.repeat(32)) as [string, string];
+const [phone, laptop, tablet, gone] = ['aa', 'bb', 'cc', 'dd'].map((c) => c.repeat(32)) as [string, string, string, string];
+const [k0, k1] = ['11', '22'].map((c) => c.repeat(32)) as [string, string];
 
 describe('a recovery’s choice of keys', () => {
-  // The identity's first key (k0) vouched for the phone and laptop; whoever took it moved it to `stolen` and vouched
-  // for a key of their own; the laptop was revoked by it.
+  // The identity's first key (k0) vouched for the phone and laptop; moved to k1, it vouched for the tablet. The laptop
+  // counts no more (a move did not keep it), and `gone` was revoked.
   const choice = chooseKeys({
-    counting: [phone, theirs],
-    vouches: [{ key: phone, by: k0 }, { key: laptop, by: k0 }, { key: theirs, by: stolen }, { key: gone, by: k0 }],
-    trusted: new Set([k0]),
+    counting: [phone, tablet],
+    vouches: [{ key: phone, by: k0 }, { key: laptop, by: k0 }, { key: tablet, by: k1 }, { key: gone, by: k0 }],
     revoked: [gone],
   });
 
-  it('offers every key vouched for along the log, and suggests only those a known key vouched for that count now', () => {
-    expect(choice.keys.sort()).toEqual([phone, laptop, theirs].sort());
-    expect(choice.suggested).toEqual([phone]);
+  it('offers every key vouched for along the log, and suggests every one that counts now, whichever key vouched for it', () => {
+    expect(choice.keys.sort()).toEqual([phone, laptop, tablet].sort());
+    expect(choice.suggested.sort()).toEqual([phone, tablet].sort());
   });
 
-  it('keeps those suggested where nothing is asked, never every key offered', () => {
-    expect(keysToKeep(choice)).toEqual([phone]);
+  it('keeps those suggested where nothing is asked, never one that counts no more', () => {
+    expect(keysToKeep(choice).sort()).toEqual([phone, tablet].sort());
   });
 
   it('keeps those asked for among those offered, and none that is not', () => {

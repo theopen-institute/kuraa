@@ -44,8 +44,8 @@ export interface HistoryContext {
   isOut(device: string): boolean;
   /** The devices out of the workspace (nodeMembership.ts, removedKeys). */
   removed(): Iterable<string>;
-  /** Whether a device that let this one in is held back (0670: nodeMembership.ts, heldBack). */
-  heldBack(device: string): boolean;
+  /** Whether this device reads itself as out and listens still (nodeMembership.ts, listenOut): it gives no device anything meanwhile. */
+  listeningOut(): boolean;
   can(device: string, cap: Capability): boolean;
   /** Whether this device reads no space: a server of a sealed workspace (nodeMembership.ts, readsNoSpace). */
   readsNoSpace(): boolean;
@@ -123,8 +123,8 @@ export class NodeHistory {
       closing: () => ctx.closing(),
       links: () => ctx.links(),
       myKey: () => ctx.myKey(),
-      // Nor to a device held back (0670): it fetches nothing of this one's until another shows it in still.
-      isOut: (device) => ctx.isOut(device) || ctx.heldBack(device),
+      // Nor to any device while this one reads itself as out and listens: none fetches of it until it is in again.
+      isOut: (device) => ctx.isOut(device) || ctx.listeningOut(),
       can: (device, cap) => ctx.can(device, cap),
       hintsFrom: (device) => access.hintsFrom(device),
       hiddenRefs: (device) => access.hiddenRefs(device),
@@ -167,10 +167,10 @@ export class NodeHistory {
       workspace: () => ctx.ws().id,
       identity: ctx.identity,
       personOfDevice: (device) => access.personOfDevice(device),
-      // Not a device held back (0670), as the pack logs: no lockbox of this device's made or passed on to it until
-      // another shows it in (sayKeys says them then).
-      links: () => [...ctx.links().values()].filter((l) => !ctx.heldBack(l.key)),
-      heldBack: (device) => ctx.heldBack(device),
+      // None while this device reads itself as out and listens, as the pack logs: no lockbox of its own made or passed
+      // on until it is in again (sayKeys says them then).
+      links: () => (ctx.listeningOut() ? [] : [...ctx.links().values()]),
+      listeningOut: () => ctx.listeningOut(),
       signingKeyNow: () => ctx.signingKeyNow(),
       box: () => boxKeys(o().keys.file),
       xwing: () => xwingKeys(o().keys.file),
@@ -238,9 +238,9 @@ export class NodeHistory {
       identity: ctx.identity,
       keyring: this.spaceKeys,
       personOfDevice: (device) => access.personOfDevice(device),
-      // Not a device held back (0670): nothing of this device's own, sealed or not, until another shows it in.
-      links: () => [...ctx.links().values()].filter((l) => l.accepted && !l.closed && !ctx.heldBack(l.key)),
-      heldBack: (device) => ctx.heldBack(device),
+      // None while this device reads itself as out and listens: nothing of its own, sealed or not, until it is in again.
+      links: () => (ctx.listeningOut() ? [] : [...ctx.links().values()].filter((l) => l.accepted && !l.closed)),
+      listeningOut: () => ctx.listeningOut(),
       signingKeyNow: () => ctx.signingKeyNow(),
       closing: () => ctx.closing(),
       log: (m) => ctx.log(m),
@@ -464,11 +464,11 @@ export class NodeHistory {
   }
 
   /**
-   * Say a device's space keys and pack logs (0073): none to a device held back (0670), whose work could carry this
-   * device's to it unseen by plain git's hold (transfer.ts); said once another device shows it in (confirmHeld).
+   * Say a device's space keys and pack logs (0073): none while this device reads itself as out and listens; said once
+   * it is in again (nodeMembership.ts, backIn).
    */
   sayKeys(link: PeerLink): void {
-    if (this.ctx.heldBack(link.key)) return;
+    if (this.ctx.listeningOut()) return;
     void this.spaceKeys.say(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
     void this.sealedPacks.say(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
   }
@@ -490,8 +490,8 @@ export class NodeHistory {
     void this.sealedPacks.spacesMoved().catch((e: Error) => this.ctx.logUnlessClosing(e));
     for (const link of this.ctx.links().values()) {
       if (this.ctx.isOut(link.key)) continue;
-      // Held back (0670): told once another device shows it in still (confirmHeld).
-      if (this.ctx.heldBack(link.key)) {
+      // This device reads itself as out and listens: told once it is in again (nodeMembership.ts, backIn).
+      if (this.ctx.listeningOut()) {
         this.refsUnsaid.add(link);
         continue;
       }
@@ -506,7 +506,7 @@ export class NodeHistory {
     this.ctx.wakePhones(heads, here);
   }
 
-  /** A device held back shown in still (nodeMembership.ts, confirmHeld): told where this device's branches are now. */
+  /** This device in again after listening as out (nodeMembership.ts, backIn): a device told where its branches are now. */
   refsAgain(link: PeerLink): void {
     this.refsUnsaid.add(link);
     void this.refsMissed(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
@@ -558,7 +558,7 @@ export class NodeHistory {
    */
   async sealedMoved(): Promise<void> {
     for (const link of this.ctx.links().values()) {
-      if (!link.accepted || link.closed || this.ctx.isOut(link.key) || this.ctx.heldBack(link.key)) continue;
+      if (!link.accepted || link.closed || this.ctx.isOut(link.key) || this.ctx.listeningOut()) continue;
       this.refsUnsaid.add(link);
       await this.refsMissed(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
     }

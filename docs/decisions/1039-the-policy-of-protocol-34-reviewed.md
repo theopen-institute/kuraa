@@ -5,6 +5,10 @@ changes: [1013, 1020]
 ---
 # 1039 · The policy of protocol 34 reviewed: three faults shown, and what the gate loses
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1058](1058-what-only-fraud-asked-for-taken-out.md).
+<!-- /made -->
+
 **Status: a review's findings and the mends it proposes (2026-12-26). Steps 2, 3 and 4 are built and merged (2026-12-26); finding 1 and the smaller ones are neither decided nor built.** **Held by the owner the same day, but for step 2: not finished, to be taken up again.** Asked
 for by the owner after the refactor of [1013](1013-one-log-read-from-the-top.md) and
 [1020](1020-the-log-begun-again-in-place.md): a fresh reading of the policy as `main` has it (0c8ca78f2), against one
@@ -262,7 +266,7 @@ Steps 2, 3 and 4 built; 1 and 5 not.
 - Whether a device out by an order not placed yet goes on listening (finding 3), and for how long. *Settled here,
   step 2: ten minutes, when it takes the removal and at each start.*
 - Whether "the owner reads everything" binds a space's maker, or its words change.
-- Whether, with finding 2's rule, the writer is still wanted.
+- Whether, with finding 2's rule, the writer is still wanted. *Dropped: finding 2's rule is taken out ([1058](1058-what-only-fraud-asked-for-taken-out.md)).*
 
 ## Later
 

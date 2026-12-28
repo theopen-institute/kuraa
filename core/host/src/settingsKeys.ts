@@ -4,11 +4,12 @@
 // (X25519), signed by its signing key; any computer that has the key seals it to every box of a signing key your
 // identity vouched for, held by no server, so the key reaches each without the identity's key.
 //
-// - Made anew (`anew`) when a device of yours is removed as lost or stolen, and in a recovery: sealed to each device
-//   kept, not to the one removed; what was sealed with the key before is sealed again, by each computer that opens it
-//   (the old key is kept on each, to open it until then). The device removed keeps what it could already read.
-// - Two computers making one at once: the store's says which (the later), and the other takes it once it is sealed to
-//   it, sealing again what it sealed with its own.
+// - It stays: no removal and no recovery makes it anew (1058), so a device of yours removed keeps the key as it had it.
+//   One is made where your store says none yet, and by a device recovered with nothing that could not take the one
+//   said with your backup key in time (takeWithBackup): it has no other way to a key.
+// - Where the store says another key than this computer's (two made one at once; a Kuraa from before made one anew
+//   after a removal), the store's says which (the later), and the other takes it once it is sealed to it, sealing
+//   again what it sealed with its own; the old key is kept on each (the ring), to open what it sealed until then.
 // - A computer whose box the store has none of yet, or that no computer has sealed the key to yet (its signing key not
 //   yet known to any workspace here as yours), waits: each computer seals as your settings change.
 //
@@ -23,18 +24,12 @@
 // - What is sealed to a computer is signed by the computer that sealed it, with the box it was sealed to: opened only
 //   where that computer is this one or yours, and sealed again where it was sealed to a box no longer the computer's.
 // - A key this computer replaced is never taken again: where the store names one, this computer says its own, later.
-//   So no one, not even a computer of yours whose key is behind, brings back a key a lost device had.
+//   So a computer of yours whose key is behind brings no key back.
 //
-// The key to seal with, and a new one asked for (0660):
+// The key to seal with (0660):
 // - Which key anything is sealed with now is this class's to say (`sealKeyNow`): the key the store says, where this
 //   computer has it; a first key, made here, only where the store says none yet; else none, and nothing is sealed
 //   until the key is sealed to this computer (a key of its own would be one the others cannot open).
-// - A new key asked for (a device of yours removed as lost or stolen, a recovery) is kept: in a file here until your
-//   store is open (`settings-key-anew.json`), then in the store (`settings-key-anew`), signed by the computer asking, or
-//   unsigned where a server device asks (a browser's removal there). It is made in turn with the store's other changes, by any
-//   computer of yours that has the store open, and asked again until it is made: done once the key said now is said
-//   after it. A server device's is taken only where each device it names is known here to be yours no longer, so a server device can ask
-//   for nothing a removal did not.
 //
 // Sealed to your backup too (0806, step 1): to your backup key's X-Wing half, where it is named (backupXwing.ts), as the
 // key said now changes, by any computer of yours that has it, signed as what is sealed to a computer is
@@ -42,11 +37,11 @@
 // to it by any but a computer of yours.
 import crypto from 'hypercore-crypto';
 import { randomBytes } from './base/crypto.js';
-import { boxText, sealedForText, settingsKeyAnewText, settingsKeyNowText } from '@kuraa-writer/kernel/signed';
+import { boxText, sealedForText, settingsKeyNowText } from '@kuraa-writer/kernel/signed';
 import { boxKeys, openSealedTo, sealToKey, xwingKeys } from './boxKey.js';
 import { xwingWord } from './peers/index.js';
-import { ensureSealKey, forgetAnew, keepAnew, keepSealKey, keyId, readAnew, readSealKey, sealKeys } from './settingsRing.js';
-import type { AnewEntry, BoxSaid, KeysChange, SealedFor, StoredKeys } from './you.js';
+import { ensureSealKey, keepSealKey, keyId, readSealKey, sealKeys } from './settingsRing.js';
+import type { BoxSaid, KeysChange, SealedFor, StoredKeys } from './you.js';
 import { signHex, type SigningKey } from './signer.js';
 
 /** What a computer's signing key signs to say its box key is where to seal to it. */
@@ -54,9 +49,6 @@ export const boxMessage = (box: string) => Buffer.from(boxText(box));
 
 /** What a computer's signing key signs to say which settings key is sealed with now (0655). */
 export const keyNowMessage = (id: string, by: string, at: number) => Buffer.from(settingsKeyNowText(id, by, at));
-
-/** What a computer's signing key signs to ask your computers for a new settings key (0660). */
-export const anewMessage = (except: readonly string[], by: string, at: number) => Buffer.from(settingsKeyAnewText(except, by, at));
 
 /** What a computer's signing key signs for the settings key it sealed to another's box (0655). */
 export const sealedForMessage = (to: string, box: string, id: string, sealed: string) => Buffer.from(sealedForText(to, box, id, sealed));
@@ -98,21 +90,6 @@ interface Seals {
    * it, else the one it says, as a computer of yours that knew it named sealed it (one whose view here is behind takes it).
    */
   accept: ReadonlyMap<string, string>;
-}
-
-/**
- * Whether a request for a new key (0660) is still to be made, and may be: not yet done (the key said now is said after
- * it, by a computer of yours), and asked by this computer or one of yours, or, unsigned (a server device's), naming only devices
- * known here to be yours no longer (`cut`).
- */
-export function anewToMake(stored: StoredKeys, me: string, mine: Set<string> | null, cut: ReadonlySet<string>): AnewEntry | null {
-  const a = stored.anew;
-  // No key said now (none yet, or taken away): none to replace, and no telling whether it was answered. The computer
-  // that asked keeps asking until it sees it answered.
-  if (!a || !stored.current) return null;
-  if (currentSaid(stored.current, me, mine) && stored.current.at > a.at) return null;
-  if (a.by && a.sig) return ours(a.by, me, mine) && verify(anewMessage(a.except, a.by, a.at), a.sig, a.by) ? a : null;
-  return a.except.length > 0 && a.except.every((k) => cut.has(k)) ? a : null;
 }
 
 /** What `settings-key-backup` is signed as (sealedForMessage's `to`): your backup, no computer. */
@@ -165,7 +142,8 @@ export interface SettingsKeysOptions {
   xwings?: () => Promise<ReadonlyMap<string, string> | null>;
   /**
    * The signing keys known here to have been yours and to be yours no longer, or never yours to seal to: held by a
-   * server (a server device's), cut, revoked (0660: a server device's request for a new key is taken only for these). None: an empty set.
+   * server (a server device's), cut, revoked (0661: a key said by one of them is written over; 0806: what one of them
+   * sealed to your backup while yours is taken). None: an empty set.
    */
   cut?: () => Promise<Set<string>>;
   /**
@@ -187,11 +165,7 @@ export class SettingsKeys {
   private running: Promise<void> = Promise.resolve();
   private again = false;
   private busy = false;
-  /** The id of the last key this computer made anew (anew's answer). */
-  private made: string | null = null;
-  /** A key made anew and kept in the ring, your store not yet written with it (makeAnew): sealed again at the next try. */
-  private making: Buffer | null = null;
-  /** A sync that failed (a new key half made, the store not written), tried again (0660). */
+  /** A sync that failed (the store not written), tried again (0660). */
   private retry: ReturnType<typeof setTimeout> | undefined;
   /** Your backup key's X-Wing half after a recovery here (recoveredWith), and until when it is held. */
   private recovered: { pair: { publicKey: Buffer; secretKey: Buffer }; until: number } | null = null;
@@ -260,39 +234,16 @@ export class SettingsKeys {
 
   private async syncNow(): Promise<void> {
     const store = this.o.store();
-    let stored = await store?.keys();
+    const stored = await store?.keys();
     if (!store || !stored) return;
     const signing = await this.o.signing();
     const me = signing.publicKey.toString('hex');
     const mine = await this.o.mine();
     // Recovered on a device that had nothing (0806, step 3): the key said now taken with your backup key's X-Wing half,
-    // before any made anew, so what was sealed with it before still opens here. Waited for while your store, or your
-    // workspaces saying whose the computer that sealed it was, are still on their way.
-    if (!(await this.takeWithBackup(stored, mine))) return;
-    // A new key asked for here (0660): kept here until it is seen answered (the key said now said after it, by a
-    // computer of yours); meanwhile in the store, beside one asked there and not yet made, written again where it is
-    // not there (taken away); then made in turn, here or by another computer of yours.
-    const here = await readAnew(this.o.person);
-    if (here) {
-      const now = stored.current;
-      const a = stored.anew;
-      if (now && currentSaid(now, me, mine) && now.at > here.at) await forgetAnew(this.o.person, here.at);
-      else if (!(a && a.by === me && a.at >= here.at && here.except.every((k) => a.except.includes(k)))) {
-        const there = anewToMake(stored, me, mine, new Set());
-        const except = [...new Set([...here.except, ...(there?.except ?? [])])].sort();
-        const at = Math.max(Date.now(), here.at, stored.anewAt + 1);
-        await store.changeKeys({ anew: { except, at, by: me, sig: signHex('device', signing, anewMessage(except, me, at)) } });
-        // Kept here as the store has it, to be seen answered.
-        await keepAnew(except, this.o.person, at);
-        stored = (await store.keys()) ?? stored;
-      }
-    }
+    // so what was sealed with it opens here. Waited for while your store, or your workspaces saying whose the computer
+    // that sealed it was, are still on their way.
+    if (!(await this.takeWithBackup(store, stored, signing, mine))) return;
     const cut = (await this.o.cut?.()) ?? new Set<string>();
-    const asked = anewToMake(stored, me, mine, cut);
-    if (asked) {
-      this.made = await this.makeAnew(store, stored, asked.except, signing, mine);
-      return;
-    }
     const box = await boxKeys(this.o.person);
     const boxHex = box.publicKey.toString('hex');
     const change: KeysChange = {};
@@ -347,8 +298,7 @@ export class SettingsKeys {
   private keyNow(key: Buffer, signing: SigningKey, stored: StoredKeys): NonNullable<KeysChange['current']> {
     const id = keyId(key);
     const by = signing.publicKey.toString('hex');
-    // After a request for a new key too (0660), so that the key made for it is seen to answer it.
-    const at = Math.max(Date.now(), stored.currentAt + 1, (stored.anew?.at ?? 0) + 1);
+    const at = Math.max(Date.now(), stored.currentAt + 1);
     return { id, by, at, sig: signHex('device', signing, keyNowMessage(id, by, at)) };
   }
 
@@ -369,8 +319,8 @@ export class SettingsKeys {
 
   /**
    * Your backup key's X-Wing half, in hand after a recovery on a device that held nothing of yours (0806, step 3), until
-   * the key your store says now is taken with it (takeWithBackup) or `ms` has passed: the old key, opened here, lets
-   * what was sealed with it be read before a new one is made (a recovery makes it anew, 0454).
+   * the key your store says now is taken with it (takeWithBackup) or `ms` has passed: the key, opened here, opens what
+   * is sealed with it, and this device seals with it from then on.
    */
   recoveredWith(backup: { publicKey: Buffer; secretKey: Buffer }, ms = BACKUP_HELD_MS): void {
     this.dropBackup();
@@ -386,15 +336,27 @@ export class SettingsKeys {
   /**
    * The key said now taken with the backup key's half held (recoveredWith), where one is held: true to go on with the
    * sync, false to wait (tried again in a minute, and as the store or your workspaces change). Taken only where a
-   * computer that is, or was, yours sealed it there: your workspaces say which those are.
+   * computer that is, or was, yours sealed it there: your workspaces say which those are. Not taken in time, this
+   * device makes a key and says it, where it has not the one said: the one case of a new key beside a first one, as a
+   * device recovered with nothing may be your only one, and with no key it would seal nothing for good. Another
+   * device of yours takes it as it is sealed to it, and keeps the one before.
    */
-  private async takeWithBackup(stored: StoredKeys, mine: Set<string> | null): Promise<boolean> {
+  private async takeWithBackup(store: KeyStore, stored: StoredKeys, signing: SigningKey, mine: Set<string> | null): Promise<boolean> {
     const r = this.recovered;
     if (!r) return true;
     if (Date.now() > r.until) {
-      this.o.log(`your settings' key: not taken with your backup key in time; a new one is made, and what was sealed before stays shut here`);
       this.dropBackup();
-      return true;
+      const said = stored.current?.id;
+      if (!said || (await sealKeys(this.o.person)).some((k) => keyId(k) === said)) return true;
+      const key = randomBytes(32);
+      // Kept here before the store says it, so this computer never lacks the key it said.
+      await keepSealKey(key.toString('hex'), this.o.person);
+      await store.changeKeys({ current: this.keyNow(key, signing, stored) });
+      this.o.log(`your settings' key: not taken with your backup key in time; one made here (${keyId(key)}), and what was sealed before stays shut on this device`);
+      await this.o.changed().catch((e: Error) => this.o.log(`your settings' key: sealing again: ${e.message}`));
+      // Again, with the store as it is now: sealed to this computer, your others and your backup.
+      this.again = true;
+      return false;
     }
     const id = stored.current?.id;
     // Nothing said yet: your store still on its way.
@@ -482,24 +444,10 @@ export class SettingsKeys {
    * Each box of a computer of yours but this one, as that computer's signing key signed it, and only where your
    * identity's statement for that computer names it (0708: `stated`).
    */
-  private boxesOf(stored: StoredKeys, mine: Set<string>, stated: ReadonlyMap<string, ReadonlySet<string>> | null, me: string, except: ReadonlySet<string> = new Set()): [string, string][] {
+  private boxesOf(stored: StoredKeys, mine: Set<string>, stated: ReadonlyMap<string, ReadonlySet<string>> | null, me: string): [string, string][] {
     return Object.entries(stored.boxes)
-      .filter(([sig, b]) => sig !== me && !except.has(sig) && mine.has(sig) && !!stated?.get(sig)?.has(b.box) && verify(boxMessage(b.box), b.proof, sig))
+      .filter(([sig, b]) => sig !== me && mine.has(sig) && !!stated?.get(sig)?.has(b.box) && verify(boxMessage(b.box), b.proof, sig))
       .map(([sig, b]) => [sig, b.box]);
-  }
-
-  /**
-   * A new key (0454): a device of yours removed as lost or stolen (`except`, its signing keys), or a recovery. Sealed to
-   * each computer of yours but those; what this computer opens sealed again with it. Kept first (0660: a file here, then
-   * your store), so it is made however soon this process stops, and asked again until it is: in turn with the store's
-   * other changes, here or by another computer of yours. The new key's id where it was made here now; else null (your
-   * store not open here: made as it opens).
-   */
-  async anew(except: readonly string[] = []): Promise<string | null> {
-    await keepAnew(except, this.o.person);
-    this.made = null;
-    await this.sync();
-    return this.made;
   }
 
   /**
@@ -515,44 +463,5 @@ export class SettingsKeys {
       proof: now?.box === box ? now.proof : signHex('device', signing, boxMessage(box)),
       ...(xwing !== null ? { xwing, xwingProof: now?.xwing === xwing && now.xwingProof ? now.xwingProof : xwingWord(signing, xwing) } : {}),
     };
-  }
-
-  private async makeAnew(store: KeyStore, stored: StoredKeys, except: readonly string[], signing: SigningKey, mineNow: Set<string> | null): Promise<string> {
-    const me = signing.publicKey.toString('hex');
-    // Made in memory, and kept in the ring only once it is sealed (the security audit of 2026-12-20, CK-1): a sealing
-    // that fails leaves the ring as it was, rather than turning it at each try until the key your store says falls out
-    // of it. One kept here by a try whose store change failed is the one sealed again, while it is the ring's now.
-    const now = await readSealKey(this.o.person);
-    const key = this.making && now?.equals(this.making) ? this.making : randomBytes(32);
-    const id = keyId(key);
-    const mine = mineNow ?? new Set<string>();
-    const sealedFor: Record<string, Required<SealedFor> | null> = {};
-    // Every copy sealed with the key before taken away: the one removed has it, and the rest have this one.
-    for (const sig of Object.keys(stored.sealedFor)) sealedFor[sig] = null;
-    const said = (await this.boxSaid(signing))!;
-    const box = said.box;
-    // To each X-Wing key named alone, as sealedFor seals (0871): a computer whose X-Wing key is not named, or that says
-    // none (a Kuraa from before, or its entry replayed so), is sealed nothing now, and sealed to once it is named.
-    const seals = await this.seals(stored, mine, me, box, said.xwing);
-    const mineTo = seals.to.get(me);
-    if (mineTo) sealedFor[me] = this.sealedEntry(me, mineTo, key, signing);
-    for (const [sig] of this.boxesOf(stored, mine, await this.o.stated(), me, new Set(except))) {
-      const t = seals.to.get(sig);
-      if (t) sealedFor[sig] = this.sealedEntry(sig, t, key, signing);
-      else this.o.log(`your settings' key: the new one not sealed to ${sig.slice(0, 8)} until your identity names its X-Wing key`);
-    }
-    // And the boxes of the devices removed (0660): no computer seals to them again, whatever its list of yours says.
-    const boxes: Record<string, BoxSaid | null> = { [me]: said };
-    for (const sig of except) if (sig !== me && stored.boxes[sig]) boxes[sig] = null;
-    // And to your backup's X-Wing half (0806); where it is not named, what was sealed there with the key before taken away.
-    const backup = (await this.backupEntry({ ...stored, backup: null }, key, signing, mine)) ?? (stored.backup ? null : undefined);
-    // Kept here before the store says it, so this computer never lacks the key it said.
-    await keepSealKey(key.toString('hex'), this.o.person);
-    this.making = key;
-    await store.changeKeys({ current: this.keyNow(key, signing, stored), sealedFor, boxes, ...(backup !== undefined ? { backup } : {}) });
-    this.o.log(`your settings' key: made anew (${id}), sealed to ${Object.values(sealedFor).filter(Boolean).length} computer${Object.values(sealedFor).filter(Boolean).length === 1 ? '' : 's'} of yours`);
-    this.making = null;
-    await this.o.changed().catch((e: Error) => this.o.log(`your settings' key: sealing again: ${e.message}`));
-    return id;
   }
 }

@@ -509,7 +509,7 @@ export async function bring(holder: Device, device: Device): Promise<string> {
   return (await device.get('/hub/api/workspaces')).body.workspaces[0].id as string;
 }
 
-/** A device of the holder's person signed in, then removed as lost, and gone: every secret of theirs is made anew. */
+/** A device of the holder's person signed in, then removed as lost, and gone: no key of theirs is made anew for it (1056, 1058). */
 export async function addedAndRemoved(world: World, holder: Device, name: string): Promise<number> {
   const p = await world.device(name).start();
   await bring(holder, p);

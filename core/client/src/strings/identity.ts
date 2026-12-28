@@ -63,14 +63,11 @@ export const identityStrings = {
     keepHereInstead: 'Keep your identity key on this device…',
     keepHereAbout: 'Type these words on the device that has your identity key, under Move your identity key….',
     keptHereNow: 'Your identity key is on this device now.',
-    movedWithout: 'Someone else may have moved your identity key. Stop the move, then recover it with your recovery key.',
-    stopMove: 'Stop the move',
-    moveStopped: 'The move is stopped. Now recover your identity key with your recovery key.',
     // 0578: renamed while the identity's key is in the system's key store, which Kuraa reads only when you confirm it is you.
     nameToSay: (name: string) => `Confirm it is you, and your workspaces show ${quote(name)}.`,
     sayName: 'Confirm…',
     nameSaid: 'Your new name shows as your workspaces sync.',
-    // 1041: your own key still to be named by your identity, kept in the key store: after an update, or a device removed.
+    // 1041: your own key still to be named by your identity, kept in the key store: after an update, or a recovery.
     keyToConfirm: 'Confirm it is you to finish updating your devices.',
     keyToSignIn: 'Sign in again to finish updating your devices.',
     keyConfirmed: 'Done. Your other devices follow as they sync.',
@@ -169,7 +166,6 @@ export const identityStrings = {
     recoverKeyLabel: 'Your recovery key',
     recoverNoKey: (name: string) => `Without your recovery key, ${name} is blocked only until whoever has it signs in as you again.`,
     keepAsk: 'Untick any other device you doubt.',
-    notSuggested: (names: string[]) => `${list(names)} ${names.length > 1 ? 'are' : 'is'} unticked, as whoever has the lost device may have added ${names.length > 1 ? 'them' : 'it'}. Tick any that are yours.`,
     blockRecover: (name: string) => `Block ${name} and recover my identity key`,
     blockOnly: (name: string) => `Block ${name} only`,
     /** A lost device that never held your identity (0473, W2): removing it is enough. */
@@ -400,7 +396,7 @@ export const identityStrings = {
     recoverPlaceholder: 'kuraa-recovery:…',
     recoverLabel: 'Your recovery key',
     recoverCheck: 'Next',
-    recoverWhose: (name: string) => `This recovers ${name}’s identity key. Tick the devices that are still yours. Recent ones start unticked.`,
+    recoverWhose: (name: string) => `This recovers ${name}’s identity key. Untick any device that is no longer yours.`,
     vouchedOn: (date: string) => `added ${date}`,
     recoverNoKeys: 'Only this device will be yours. Add your other devices again afterwards.',
     /** Keys the identity's key revoked, offered back (0454): whoever had that key may have done it. */

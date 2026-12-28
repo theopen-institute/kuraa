@@ -12,7 +12,6 @@ import { createPerson, identityKeyOf, readPerson, recoverPerson, recoveryLine, r
 import { backupHalvesHere, keepBackupHalf, namePersonKey, offerPersonKey, ownPersonKeyNamed, personKeyFor, personKeyForAccount, personKeyHere, personKeyNamedHere, personKeyOf, personKeyPlace, personKeysHere, readPersonKeyStatement, recoverPersonKey, sealPersonKey, takePersonKey } from '../src/peers/personKey.js';
 import { nameXwing } from '../src/peers/xwingNamed.js';
 import { readRecord, revokeKeyMessage, sign, signRecord } from '../src/peers/records.js';
-import { noteRevokedSeen, revokedFile } from '../src/peers/revoked.js';
 import { identitiesOf, sealedByOwn, whoOf } from '../src/peers/who.js';
 import { xwingKeys } from '../src/boxKey.js';
 import { xwingMake } from '../src/signerCore.js';
@@ -89,27 +88,32 @@ describe('a person’s own sealing key (1041)', () => {
     expect(await takePersonKey(sealPersonKey(pair, hex(phone)), other, named.xwing, c)).toBe(false);
   });
 
-  it('is made anew as a device is removed, the one before kept for what was sealed to it; a recovery opens it with the backup key’s half (decision 6)', async () => {
+  it('stays as a device is removed (1058); one a Kuraa from before made anew is followed, the one before kept; a recovery opens it with the backup key’s half', async () => {
     const [a, b] = [home(), home()];
     const ada = await createPerson('Ada', a);
-    const first = (await ownPersonKeyNamed(ada, resolve(ada.events, ada.id), null, a))!;
+    const state = resolve(ada.events, ada.id);
+    const first = (await ownPersonKeyNamed(ada, state, null, a))!;
     const was = (await personKeyHere(a))!;
-    // Removing a device of hers (person.ts, revokeKey): a new key, named past the first, the first kept beside it.
+    // Removing a device of hers (person.ts, revokeKey): her key stays, and nothing is named again.
     const removed = hex(crypto.keyPair());
     await revokeKey(removed, a);
-    const second = (await personKeyNamedHere(ada.id, a))!;
-    expect(second.xwing).not.toBe(first.xwing);
-    // Made without the key removed, under the identity's signature: read only as signed.
+    expect(await personKeyNamedHere(ada.id, a)).toEqual(first);
+    expect(await ownPersonKeyNamed(ada, state, first, a)).toEqual(first);
+    expect((await personKeysHere(a)).map(hex)).toEqual([first.xwing]);
+    // A Kuraa from before made one anew at a removal, naming it without the key removed: read only as signed, and the
+    // one to go by.
+    const made = xwingMake();
+    const second = namePersonKey(ada, hex(made), first.n, [removed]);
     expect(second.without).toEqual([removed]);
     expect(readPersonKeyStatement({ ...second, without: undefined })).toBeNull();
     expect(readPersonKeyStatement({ ...second, without: [hex(crypto.keyPair())] })).toBeNull();
     expect(second.n).toBeGreaterThan(first.n);
-    expect(personKeyOf(resolve(ada.events, ada.id), [first, second])).toEqual(second);
-    expect((await personKeysHere(a)).map(hex)).toEqual([second.xwing, first.xwing]);
-    // Another device of hers takes the new one, sealed to it; one it had before is kept there too.
+    expect(personKeyOf(state, [first, second])).toEqual(second);
+    // Another device of hers takes the new one, sealed to it; the one it had before is kept there too, and opens
+    // what was sealed to it.
     const phone = await xwingKeys(b);
     expect(await takePersonKey(sealPersonKey(was, hex(phone)), phone, first.xwing, b)).toBe(true);
-    expect(await takePersonKey(sealPersonKey((await personKeyHere(a))!, hex(phone)), phone, second.xwing, b)).toBe(true);
+    expect(await takePersonKey(sealPersonKey(made, hex(phone)), phone, second.xwing, b)).toBe(true);
     expect((await personKeysHere(b)).map(hex)).toEqual([second.xwing, first.xwing]);
     // With no device left: what a workspace has of her key sealed to her backup key's half opens with it, and is kept
     // as a key of before; anything else is not.
@@ -133,29 +137,34 @@ describe('a person’s own sealing key (1041)', () => {
     expect(await recoverPersonKey(sealed, personKeyFor(first.xwing, hex(backup)), kept!, d)).toBe(true);
   });
 
-  it('is owed anew where it leaves in a key known revoked, and named before it is kept as the person’s (the fifth review)', async () => {
+  it('is named once by two namings at once; a recovery names the key the device has, and makes one only where it has none', async () => {
+    // Two workspaces starting together with none named (the sixth review): one key is made, named once, and it is
+    // the one this device has; each naming took its turn, the second finding the first's statement kept.
     const a = home();
     const ada = await createPerson('Ada', a);
+    const line = (await recoveryLine(a))!;
     const state = resolve(ada.events, ada.id);
-    const first = (await ownPersonKeyNamed(ada, state, null, a))!;
-    // A key a workspace knows revoked that the statement leaves in (revoked while another device held the identity, or
-    // a removal stopped before its key was named): a key is owed, and made at the next naming, without it.
-    const seen = hex(crypto.keyPair());
-    expect(await noteRevokedSeen([{ key: seen }], revokedFile(a))).toBe(true);
-    expect(await noteRevokedSeen([{ key: seen }], revokedFile(a))).toBe(false);
-    const second = (await ownPersonKeyNamed(ada, state, first, a))!;
-    expect(second.xwing).not.toBe(first.xwing);
-    expect(second.without).toEqual([seen]);
-    expect((await personKeysHere(a)).map(hex)).toEqual([second.xwing, first.xwing]);
-    expect(await ownPersonKeyNamed(ada, state, second, a)).toEqual(second);
-    // Two workspaces starting together with a key owed (the sixth review): one key is made, named once, and it is
-    // the one this device has; each naming took its turn, the second finding the first's statement kept.
-    await noteRevokedSeen([{ key: hex(crypto.keyPair()) }], revokedFile(a));
-    const [x, y] = await Promise.all([ownPersonKeyNamed(ada, state, second, a), ownPersonKeyNamed(ada, state, second, a)]);
+    const [x, y] = await Promise.all([ownPersonKeyNamed(ada, state, null, a), ownPersonKeyNamed(ada, state, null, a)]);
     expect(y).toEqual(x);
-    expect(x!.xwing).not.toBe(second.xwing);
     expect(await personKeyNamedHere(ada.id, a)).toEqual(x);
     expect(hex((await personKeyHere(a))!)).toBe(x!.xwing);
+    // Recovered on this device, which has her key: the statement of before counts no more, and the same key is named
+    // again under the identity's key now (1058: no new one, so nothing has to reach her other devices again).
+    const recovered = await recoverPerson(line, [], a, [], ada.events);
+    const after = resolve(recovered.events, recovered.id);
+    expect(personKeyOf(after, [x!])).toBeNull();
+    const again = (await ownPersonKeyNamed(recovered, after, x, a))!;
+    expect(again.xwing).toBe(x!.xwing);
+    expect(again.personKey).toBe(hex(recovered));
+    expect(again.n).toBeGreaterThan(x!.n);
+    expect(personKeyOf(after, [x!, again])).toEqual(again);
+    expect((await personKeysHere(a)).map(hex)).toEqual([x!.xwing]);
+    // On a device that has none of her keys (recovered with nothing left), one is made: the one of before comes
+    // later, with her workspaces' records, and is kept beside it.
+    const c = home();
+    const fresh = (await ownPersonKeyNamed(recovered, after, x, c))!;
+    expect(fresh.xwing).not.toBe(x!.xwing);
+    expect(hex((await personKeyHere(c))!)).toBe(fresh.xwing);
     // A statement that names a key this device made to be named, and had not yet kept as the person's (stopped between
     // the two): found among those offered, and kept.
     const b = home();
@@ -167,7 +176,7 @@ describe('a person’s own sealing key (1041)', () => {
     expect(hex((await personKeyHere(b))!)).toBe(offered.offer);
   });
 
-  it('names no key in a workspace that knows revoked a key it leaves in, and is sealed to no key it is made without', async () => {
+  it('names her key in a workspace whichever of her devices was removed since (1058), and is sealed to no key it is made without', async () => {
     const ada = await createPerson('Ada', home());
     const a = await start(repo(), { person: ada });
     const id = a.host.peers!.node.identity;
@@ -177,20 +186,18 @@ describe('a person’s own sealing key (1041)', () => {
     const who = (list: typeof records) => whoOf(list, identitiesOf(list));
     const named = who(records).personKeys.get(ada.id)!;
     expect(await id.passPersonKey(ada.id, named.xwing, () => 'c2VhbGVk')).toBe(0);
-    // The same records with her own device's key revoked by her identity, the statement as it was: it names no key
-    // (the device removed may have it), the key is owed, and the workspace's secret goes to each device's own key.
+    // The same records with a device's key of hers revoked by her identity, the statement as it was: it names her key
+    // still.
     const revoked = signRecord({ kind: 'revoke-key', workspace: records[0]!.workspace, subject: me, person: ada.id, personKey: hex(ada), proof: sign(revokeKeyMessage(me), identityKeyOf(ada), 'identity') }, crypto.keyPair());
     const after = who([...records, revoked]);
-    expect(after.personKeys.has(ada.id)).toBe(false);
-    expect(after.personKeyOwes.get(ada.id)).toEqual([me]);
-    // A statement made without it names her key again.
+    expect(after.personKeys.get(ada.id)?.xwing).toBe(named.xwing);
+    // A later statement, as a Kuraa from before made one without the key removed, is the one to go by.
     const anew = namePersonKey(ada, hex(xwingMake()), named.n, [me]);
     const said = signRecord({ kind: 'person-key', workspace: records[0]!.workspace, subject: ada.id, person: ada.id, personKey: anew.personKey, proof: anew.proof, xwing: anew.xwing, n: anew.n, without: anew.without }, crypto.keyPair());
     expect(readRecord(JSON.parse(JSON.stringify(said)))?.without).toEqual([me]);
     expect(readRecord({ ...said, without: undefined })).toBeNull();
     const then = who([...records, revoked, said]);
     expect(then.personKeys.get(ada.id)?.xwing).toBe(anew.xwing);
-    expect(then.personKeyOwes.has(ada.id)).toBe(false);
     // A key of hers still hers that the statement is made without (a server keeping her identity lists its own device
     // so: decision 3) is sealed to by its own key, by this one signed fact, and never her own key.
     expect(sealedByOwn(who(records), me)).toBe(false);
@@ -202,22 +209,17 @@ describe('a person’s own sealing key (1041)', () => {
     expect(sealedByOwn(w, me)).toBe(true);
   });
 
-  it('keeps the revocations a workspace showed with their proofs, for a server to be shown, and the key of before first', async () => {
+  it('is named by a server keeping the identity without the server’s own device, and never anew for a device removed', async () => {
     const a = home();
     const ada = await createPerson('Ada', a);
-    const gone = hex(crypto.keyPair());
-    const proof = sign(revokeKeyMessage(gone), identityKeyOf(ada), 'identity');
-    // Seen plain first (as kept before the proofs were), then with its proof: kept with it, and offered so.
-    expect(await noteRevokedSeen([{ key: gone }], revokedFile(a))).toBe(true);
-    expect((await offerPersonKey(ada.id, a)).revoked).toBeUndefined();
-    expect(await noteRevokedSeen([{ key: gone, proof, by: hex(ada) }], revokedFile(a))).toBe(true);
-    expect(await noteRevokedSeen([{ key: gone, proof, by: hex(ada) }], revokedFile(a))).toBe(false);
-    expect((await offerPersonKey(ada.id, a)).revoked).toEqual([{ key: gone, proof, by: hex(ada) }]);
-    expect(personKeyForAccount(ada, undefined, await offerPersonKey(ada.id, a))?.without).toEqual([gone]);
+    // What a device says as it signs in: the statement it has and a key offered, nothing of the keys revoked.
+    await revokeKey(hex(crypto.keyPair()), a);
+    expect(Object.keys(await offerPersonKey(ada.id, a))).toEqual(['offer']);
     // The server's own device for her: every statement it names is made without it, one named before that left it in
     // replaced by the key offered.
     const serverDevice = hex(crypto.keyPair());
     const first = personKeyForAccount(ada, undefined, { offer: hex(xwingMake()) })!;
+    expect(first.without).toBeUndefined();
     const offer = hex(xwingMake());
     const second = personKeyForAccount(ada, first, { offer }, [serverDevice])!;
     expect(second).toMatchObject({ xwing: offer, without: [serverDevice] });

@@ -38,8 +38,8 @@ describe('someone taken out while, apart, they let others in', () => {
   });
 });
 
-describe('someone taken out who, apart, makes rules of their own (1039, finding 2)', () => {
-  it('what they made beside their removal comes after it, and counts for nothing: before the writer places it, and after', async () => {
+describe('someone taken out who, apart, makes rules of their own (1058, changing 1039’s finding 2)', () => {
+  it('what they made beside their removal keeps its place, as anyone’s made not knowing of it: it stands until an admin undoes it', async () => {
     const ada = someone('Ada'), bo = someone('Bo'), cy = someone('Cy');
     const laptop = await found(ada);
     const phone = await another(laptop, 'phone');
@@ -55,16 +55,20 @@ describe('someone taken out who, apart, makes rules of their own (1039, finding 
     await bos.id.adminOp({ t: 'perm', path: '', write: [bo.id] } as never, bos.key as never);
     await give(bos, cys);
     const may = async (d: Dev, p: P) => (await d.id.policy()).mayWrite(p.id, 'notes.md');
-    expect(await role(cys, bo)).toBeNull();
-    expect([await may(cys, cy), await may(cys, ada)]).toEqual([true, true]);
-    // The writer hears both and places them: the removal first.
+    // The writer hears both and places them: Bo is out, and the rule stands, on every device alike.
     await give(cys, laptop);
     await laptop.cp.writeNow();
     expect((await laptop.id.settled()).tail).toEqual([]);
-    expect(await role(laptop, bo)).toBeNull();
-    expect([await may(laptop, cy), await may(laptop, ada)]).toEqual([true, true]);
     await give(laptop, cys);
-    expect([await may(cys, cy), await may(cys, ada)]).toEqual([true, true]);
+    for (const d of [laptop, cys]) {
+      expect(await role(d, bo)).toBeNull();
+      expect(await may(d, cy)).toBe(false);
+    }
+    // Ada undoes it.
+    await laptop.id.adminOp({ t: 'perm', path: '', write: [ada.id, cy.id].sort() } as never, laptop.key as never);
+    await laptop.cp.writeNow();
+    await meet(laptop, cys);
+    expect([await may(cys, cy), await may(laptop, cy)]).toEqual([true, true]);
   });
 });
 

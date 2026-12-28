@@ -91,13 +91,12 @@ others the same way ([1041](../decisions/1041-a-persons-key-and-three-acts.md)).
 workspace before it has a copy of it, and a removed one is out of all of them. No one removes one device from one
 workspace only.
 
-**Removing a device of yours makes your own key anew, without it.** The statement naming the new key lists your
-revoked keys under your identity's signature: no device seals the key to one of them, and a workspace that knows a
-key of yours revoked which your statement leaves in takes the statement to name no key, and seals to each of your
-remaining devices by its own key until a statement without it arrives. So the order in which the removal and the new
-statement reach a workspace gives the removed device nothing. A lost device reaches every workspace of its person's
-until its removal reaches that workspace: at once where the removing device has it open, elsewhere when any device of
-theirs that has heard of the removal is next on with it.
+**Removing a device of yours leaves your own key as it is** ([1058](../decisions/1058-what-only-fraud-asked-for-taken-out.md)). The device removed is turned away
+by every device that has heard of its removal, and keeps its copy of your key as of then. What is sealed for you
+afterwards is sealed to the same key. A key a Kuraa from before made anew at a removal is followed, and the one
+before kept for what was sealed to it. A lost device reaches every workspace of its person's until its removal
+reaches that workspace: at once where the removing device has it open, elsewhere when any device of theirs that has
+heard of the removal is next on with it.
 
 **Before any hello, a device says whether it holds a workspace only to who may ask.** Two devices have one
 connection, and each asks on it for the workspaces it wants, by a tag made from the workspace's ID and both keys. A
@@ -238,15 +237,14 @@ names the signing key it is said with and carries that key's signature
   beginning is a copy with a primary device of its own, and neither places the other
   ([1057](../decisions/1057-the-reviews-of-27-december.md)). A handover by a device's key alone, as made before, counts for nothing since
   0.37.
-- **What is not placed yet: nothing taken away from what was made beside it, but what whoever is taken out made
-  themselves** (1013, 1039). Each change comes after its parents; one whose maker's statement for its key is not here yet waits for it. Of
+- **What is not placed yet: nothing taken away from what was made beside it** (1013, 1058). Each change comes after its parents; one whose maker's statement for its key is not here yet waits for it. Of
   those free to go, the changes go first; then what takes away (someone taken out, a device dropped, a link
   closed); last the notes of keys signed out. So someone
   let in by a link by an admin who was being taken out at that moment, before the writer had placed it, stays in.
-  One thing is taken away ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2): a change by
-  someone a removal takes out (or makes a member only), or signed by a device dropped, that the removal's maker had
-  not seen, comes after the removal, and counts or not as it would made after it: a rule made by an admin being taken
-  out does not stand. What anyone else made beside it keeps its place, and so does what a key made beside its
+  So does a change by whoever was being taken out, or by a device being dropped: made not knowing, it keeps its
+  place, and a rule so made stands until an admin undoes it
+  ([1058](../decisions/1058-what-only-fraud-asked-for-taken-out.md); a rule that put theirs after the removal
+  took honest work with it, and whoever does it on purpose is answered by a fork). What anyone made beside a removal keeps its place, and so does what a key made beside its
   sign-out and the primary device held before it noted the key, undone by a new change if it should not. Once the
   primary device has noted a key, nothing that key makes after counts. A key is noted though a change waits for
   something that has not come (1057): only where a checkpoint the chain rests on names a record not held is nothing
@@ -407,16 +405,16 @@ it and lets go of the operations, checkpoints and invitation links of before, ke
 that a device away across several walks forward through them; no one joins again. The log let go of is kept beside
 on each device, as signed, in `logs-before/` in the workspace's state there: for the record, read by nothing, and
 deleted when the device leaves the workspace. A
-device that holds the log to its end works the state out itself first, and follows only where it is the state said
-(Health says where it is not); none follows a beginning less sealed than the policy it holds. Where two of the owner's devices each began again apart, every device ends under the
-same one of the two. The writer does this by itself once the log holds 5,000
-operations (and once for a log from before protocol 34, when it has met every device in the workspace since the
-update), and the owner by hand (Settings › Workspace, How it is kept: *Tidy the record of changes…*) after taking out whoever flooded it;
+device that holds the log to its end works the state out itself first; where the state said is another, it follows
+all the same and Health says so for a week ([1059](../decisions/1059-nothing-lost-at-a-beginning.md)); none follows a beginning less sealed than the policy it holds.
+What a device had made that the beginning did not keep (the primary device had not heard of it: someone let in by a
+link, a role, a rule) it makes again by itself under the new beginning, where its person still may. Where two of the owner's devices each began again apart, every device ends under the
+same one of the two. The owner does this by hand (Settings › Workspace, How it is kept: *Tidy the record of changes…*), and the
+primary device by itself once only, for a log from before protocol 34, when it has met every device in the workspace
+since the update; no log is tidied by itself for its size (1058);
 nothing changes for anyone, but that invitation links not used yet stop working. There is no going back to an
 earlier state: what is to be undone is undone by a change. Because of it no one's share of the log is counted:
-there is no limit on how many operations a person makes. A device that holds 20,000 under one genesis takes only
-the owner's and the admins' after, and what a checkpoint places, so whoever floods it can be taken out and the log
-begun again.
+there is no limit on how many operations a person makes.
 
 The version of the protocol devices speak to each other, which each says in its hello, is another thing.
 

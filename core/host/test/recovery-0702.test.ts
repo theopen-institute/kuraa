@@ -82,7 +82,6 @@ describe('recovery as one procedure (0702, step 1)', () => {
       recoverPerson: keys.recoverPerson,
       forgetRevoked: keys.forgetRevoked,
       restart: async () => undefined,
-      settingsKeyAnew: async () => undefined,
       serversTold: async () => undefined,
       accountLeft: async () => undefined,
       spacesReopened: async (backups) => {
@@ -182,7 +181,7 @@ describe('a recovery key of fixed length (0761)', () => {
     process.env.KURAA_PERSON = before;
   });
 
-  it('stays the same length however the log grows, and trusts the keys up to the event that committed to it', async () => {
+  it('stays the same length however the log grows, and is judged with the log as it is now', async () => {
     const made = await createPerson('Ada', a);
     const line = (await recoveryLine(a))!;
     // A move after it (the identity on to another key): the line is the same, the log longer.
@@ -190,8 +189,6 @@ describe('a recovery key of fixed length (0761)', () => {
     expect(line.length).toBe('kuraa-recovery:'.length + Math.ceil(((65 + 'Ada'.length) * 4) / 3));
     const judged = await recoveryJudged(line, moved, join(dir(), 'person.json'));
     expect(judged.state.events).toHaveLength(2);
-    // Trusted: the keys when it was made (the first event, which committed to it), not the move's after.
-    expect(judged.made).toEqual([made.events[0]!.key]);
   });
 
   it('refuses a key its identity’s log names nowhere', async () => {

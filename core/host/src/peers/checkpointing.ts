@@ -90,6 +90,8 @@ export interface Settling {
   missed?: true;
   /** The owner's device began the log again from a state this device works out otherwise, and this device does not follow (1020). */
   differs?: true;
+  /** It began the log again from a state this device worked out otherwise, and this device follows it all the same (1059): said for a week. */
+  disagreed?: true;
 }
 
 export interface CheckpointingContext {
@@ -103,8 +105,6 @@ export interface CheckpointingContext {
   /** A checkpoint written here: the devices connected told of it, as of any record made here (node.ts, membersChanged). */
   told: () => Promise<void>;
   log: (message: string) => void;
-  /** How many operations the log holds when this device, its writer, tidies it (1020); TIDIED_AT where not said (a test says fewer). */
-  tidiedAt?: number;
 }
 
 export class Checkpointing {
@@ -226,7 +226,7 @@ export class Checkpointing {
       if (this.closed || !this.ctx.mayWrite()) throw new Error('This device could not do that now. Try again once it has finished syncing.');
       const pin = await this.ctx.identity.pin();
       await this.writeNext(true);
-      // Begun again already by that (the log had grown): not a second time.
+      // Begun again already by that (a log from before): not a second time.
       const now = await this.ctx.identity.pin();
       if (now && now !== pin) return now;
       const genesis = await this.ctx.identity.beginInPlace(await this.ctx.signing());
@@ -259,13 +259,11 @@ export class Checkpointing {
     if (!this.ctx.mayWrite()) return null;
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     if (!key) return null;
-    // Tidied (1020): the writer, with nothing left to place and nothing waited for, begins the log again by itself once
-    // it has grown, or once where it is a log from before protocol 34 (Identity.fromBefore); every device goes on under
-    // the new genesis as it reads it, and nothing changes for anyone.
-    // With nothing left that may be placed: what waits for a record no one holds (a maker with no claim held, a parent
-    // never sent) may never be, and would stop every tidying (the full audit, 3). A log from before only once every
-    // device in has been met since (Identity.metAll): what one still on the version before made is placed first.
-    if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.settles && ((await this.ctx.identity.grown(this.ctx.tidiedAt)) || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll())))) {
+    // A log from before protocol 34 (Identity.fromBefore) is begun again once by its writer, by itself, with nothing
+    // left that may be placed and nothing waited for, and only once every device in has been met since
+    // (Identity.metAll): what one still on the version before made is placed first. Every device goes on under the new
+    // genesis as it reads it. No log is tidied by itself for its size (1058): the owner tidies it (beginAgain).
+    if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.settles && (await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll())) {
       await this.ctx.identity.beginInPlace(await this.ctx.signing());
       await this.ctx.told();
       return null;
@@ -344,7 +342,7 @@ export class Checkpointing {
       return next;
     }
     // What came while it was written: the next after another wait. Or the log to tidy, with all of it placed now.
-    if ((await this.ctx.identity.settled()).settles || (await this.ctx.identity.grown(this.ctx.tidiedAt)) || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll()))) this.changed();
+    if ((await this.ctx.identity.settled()).settles || ((await this.ctx.identity.fromBefore()) && (await this.ctx.identity.metAll()))) this.changed();
     return next;
   }
 

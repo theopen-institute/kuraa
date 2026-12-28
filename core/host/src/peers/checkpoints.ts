@@ -157,6 +157,7 @@ export interface Chain {
  * Whether an operation placed could change who may write the next checkpoint (the policy judged again after it:
  * readChain): who owns the workspace, or a key dropped (0931).
  */
+// TRANSITION(1052, until 0.41): a handover as an operation (`owner`) among them, read for a log of before.
 const changesWriter = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r).op.t === 'genesis' || r.op?.t === 'owner' || r.op?.t === 'drop');
 
 /** Whether an operation placed drops the writer's key. */
@@ -265,6 +266,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     // The same policy after it as before, unless it places what could change who owns the workspace (changesWriter).
     if (step.c && !next.records.some(changesWriter)) next.after = step.after;
     // The handovers it places that count at its end (0942): each ends its writer's term.
+    // TRANSITION(1052, until 0.41): a handover made as an operation, in a log of before: since 1050 the owner is fixed for a log.
     const handovers = placed.filter((r) => r.kind === 'policy' && r.op?.t === 'owner');
     if (handovers.length) {
       const counted = judged(next).counted;

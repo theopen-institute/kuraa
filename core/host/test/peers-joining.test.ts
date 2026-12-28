@@ -471,26 +471,25 @@ describe('a first history from a member, judged from the link’s tip (0970)', (
     expect(file(dirC)).toBe(NOTES);
   }, 240_000 * SLOW);
 
-  it('a member’s history that does not hold the tip is not taken at the join, nor brought in after, until it holds it; then it comes in', async () => {
+  it('a member’s history that does not hold the tip is taken at the join all the same, as it is the workspace’s (1060); the rest comes in after', async () => {
     const { b, dirB } = await boAlone();
     const before = head(dirB);
     const tip = commitOnBo(dirB, 'bo.md', '# Bo\n', 'Bo adds his own');
     const link = await b.host.peers!.inviteLink({ hours: 1, once: true });
     expect(decodeLink(link).tip).toBe(tip);
-    // Bo's device back before it: its history no longer holds what the link's maker had.
+    // Bo's device back before it (restored from a backup, say): its history no longer holds what the link's maker had.
     git(dirB, 'reset', '-q', '--hard', before);
     const dirC = await joinBy(link);
-    expect(git(dirC, 'for-each-ref', 'refs/remotes/')).toBe('');
-    expect(hasHead(dirC)).toBe(false);
-    // Its host goes on: Bo's history, without the tip, not brought in.
+    expect(hasHead(dirC)).toBe(true);
+    expect(holds(dirC, before)).toBe(true);
+    expect(file(dirC)).toBe(NOTES);
+    // Bo's device at the tip again: the rest comes in.
     const c = await goOn(dirC);
-    expect(hasHead(dirC)).toBe(false);
-    // Bo's device at the tip again: its history holds it, and comes in.
     git(dirB, 'reset', '-q', '--hard', tip);
     await until(async () => {
       await b.host.syncNow();
       await c.host.syncNow();
-      return hasHead(dirC) && holds(dirC, tip);
+      return holds(dirC, tip) && existsSync(join(dirC, 'bo.md'));
     }, 30_000 * SLOW, 'the history holding the tip brought in');
     expect(readFileSync(join(dirC, 'bo.md'), 'utf8')).toBe('# Bo\n');
     expect(file(dirC)).toBe(NOTES);

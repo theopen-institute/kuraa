@@ -172,12 +172,6 @@ export class HubPerson {
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
     lostKey: (r) => this.lostKey(r),
-    // Kept until made (0660); on a server device, which has no key, asked of your computers in your settings.
-    settingsKeyAnew: async (except) => {
-      const keys = this.p.settingsKeys();
-      if (keys) await keys.anew(except);
-      else await this.p.you()?.askKeyAnew(except);
-    },
     comeBack: () => this.comeBack(),
     // In every workspace here (0806, step 0): your settings' store seals with your settings key, not by spaces.
     spacesReopened: async (backups) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.reopenWith(backups).catch((e: Error) => {
@@ -438,8 +432,8 @@ export class HubPerson {
 
   /**
    * A key revoked as lost or stolen, said in one of the workspaces here (0454): said in each of them, where this device
-   * is that person's, and each one's secret made anew where a device signs with the key. Your settings' key is made
-   * anew by the device that removed it (settingsKeyAnew), not by each that hears of it.
+   * is that person's, and the links it may hold closed there. Neither a workspace's secret (1056) nor your settings'
+   * key (1058) is made anew for it.
    */
   private lostSaid = new Set<string>();
   private async lostKey(r: MemberRecord): Promise<void> {
@@ -689,7 +683,7 @@ export class HubPerson {
           await this.personChanged();
         },
         // Their settings' store is kept here, and its key was deleted with their keys: taken with their backup key
-        // before one is made anew (Recovering.backupsHeld; the audit of 27 December).
+        // (Recovering.backupsHeld; the audit of 27 December).
         backupsHeld: (pairs) => this.holdBackups(pairs, true),
       }, { line, ...(o.keep ? { keep: o.keep } : {}), undo: o.undo ?? [], as: { id: away.id, name: away.name }, besides: away.revoked.map((r) => r.key) });
     } catch (e) {

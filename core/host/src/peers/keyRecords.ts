@@ -255,18 +255,6 @@ export class KeyRecords {
     return (await this.ctx.records()).filter((r) => r.kind === 'person-key-for' && r.person === person && r.subject === to && r.of === of).map((r) => r.sealed!);
   }
 
-  /** The keys of `person`'s their identity revoked that the statement this workspace has for them leaves in (who.ts, personKeyOwes). */
-  async personKeyOwes(person: string): Promise<{ key: string; proof?: string; by?: string }[]> {
-    if (!(await this.ctx.workspace())) return [];
-    const list = await this.ctx.records();
-    const owed = (await this.ctx.who(list)).personKeyOwes.get(person) ?? [];
-    // Each with its identity's word, as a record here has it: what a server keeping the identity is shown (revoked.ts).
-    return owed.map((key) => {
-      const r = list.find((x) => x.kind === 'revoke-key' && x.subject === key && x.person === person && x.personKey !== key && x.proof);
-      return r ? { key, proof: r.proof!, by: r.personKey! } : { key };
-    });
-  }
-
   /**
    * A person's own sealing key (`xwing`, the one this workspace has named for them) sealed, by a device of theirs that
    * has it (`seal`), to each device of theirs here that this workspace has it sealed to not yet (1041): to the X-Wing key
@@ -287,8 +275,7 @@ export class KeyRecords {
     const to: [string, string][] = [];
     for (const [key, p] of w.personOf) {
       const x = w.xwings.get(key);
-      // Never to a key the statement is made without, whatever the records here say of it yet (its revocation may come later).
-      if (p.key === person && x && !sealedByOwn(w, key) && !named.without?.includes(key)) to.push([key, x]);
+      if (p.key === person && x && !sealedByOwn(w, key)) to.push([key, x]);
     }
     const backup = await this.ctx.backupXwingOf(person);
     if (backup) to.push([person, backup]);

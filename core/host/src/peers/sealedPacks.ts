@@ -298,10 +298,10 @@ export interface SealedPacksContext {
   readonly identity: Identity;
   readonly keyring: SpaceKeyring;
   personOfDevice(device: string): string | null;
-  /** The devices let in, none held back (0670). */
+  /** The devices let in: none while this device reads itself as out and listens. */
   links(): Iterable<PeerLink>;
-  /** A device that let this one in, held back until another shows it in (0670): its logs neither said nor carried meanwhile. */
-  heldBack(device: string): boolean;
+  /** Whether this device reads itself as out and listens still (nodeMembership.ts, listenOut): its logs neither said nor carried meanwhile. */
+  listeningOut(): boolean;
   signingKeyNow(): Promise<SigningKey>;
   closing(): boolean;
   log(m: string): void;
@@ -593,7 +593,7 @@ export class SealedPacks {
 
   /** Carry the logs over a link let in (Corestore's replication on the link members already have), once the store is open. */
   carry(link: PeerLink): void {
-    if (!this.store || this.carried.has(link) || link.closed || !link.accepted || this.ctx.heldBack(link.key)) return;
+    if (!this.store || this.carried.has(link) || link.closed || !link.accepted || this.ctx.listeningOut()) return;
     this.carried.add(link);
     try {
       carryOn(link.conn, this.store);
@@ -934,7 +934,7 @@ export class SealedPacks {
 
   /** Say to a device let in the logs of each space its person reads (this device's and others' it knows). */
   async say(link: PeerLink): Promise<void> {
-    if (!link.accepted || link.closed || this.ctx.heldBack(link.key)) return;
+    if (!link.accepted || link.closed || this.ctx.listeningOut()) return;
     const state = await this.load();
     const r = await this.readers();
     const person = this.ctx.personOfDevice(link.key);
@@ -1770,7 +1770,7 @@ export class SealedPacks {
     if (this.carriedCameTimer) clearTimeout(this.carriedCameTimer);
     // Others' logs being read let go of first, their blocks asked for no longer waited for: a block waits for a device
     // that holds it as long as its get's timeout (30 s), an update as long as UPDATE_WAIT, and the device that held it
-    // may just have gone (a stop held up 30 s and more, then the next device's too: 0670's test, its devices stopped one
+    // may just have gone (a stop held up 30 s and more, then the next device's too: a test's devices stopped one
     // after another, on CI and here). Their reads end with them (readLog).
     const reading = [...this.cores.values()];
     this.cores.clear();

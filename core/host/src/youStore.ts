@@ -733,27 +733,6 @@ export class YouKeeper {
     return { credentials: Object.keys(readSealed(text).sealed), servers: readServers(text) };
   }
 
-  /**
-   * On a server device (0660): a new settings key asked of your computers, as a device of yours was removed here (a browser's
-   * removal). Unsigned, as a server device has no key of yours: a computer makes it only where each device it names is yours no
-   * longer there. Beside one asked before and not yet made.
-   */
-  async askKeyAnew(except: readonly string[]): Promise<void> {
-    const r = this.running;
-    if (!r || !this.o.serverDevice) return;
-    const named = except.filter(isHexKey);
-    if (!named.length) return;
-    await r.host.serial(async (turn) => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await this.textToChange(file);
-      const k = readKeys(before);
-      const was = k.anew && !(k.current && k.current.at > k.anew.at) ? k.anew.except : [];
-      const at = Math.max(Date.now(), (k.anew?.at ?? 0) + 1);
-      this.byItself.count('key-asked');
-      await this.commitFile(r, turn, changeKeys(before, { anew: { except: [...new Set([...was, ...named])], at } }, at), 'Ask your computers for a new settings key');
-    });
-  }
-
   /** The settings key's entries (0454): which is sealed with now, each computer's box key, the key sealed to each. */
   async keys(): Promise<StoredKeys | null> {
     if (!this.running || this.o.serverDevice) return null;

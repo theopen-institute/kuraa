@@ -14,18 +14,15 @@ import { backupNamed } from './backupKey.js';
 import { backupHalvesHere, keepPersonKeyNamed, ownPersonKeyNamed, personKeyHere, personKeyLater, personKeyNamedHere, personKeyPlace, recoverPersonKey, sealPersonKey, takeOffered, takePersonKey, type PersonKeyStatement } from './personKey.js';
 import { resolve } from './kel.js';
 import type { Identity } from './identity.js';
-import { adoptLog, movedWithout, newerLog } from './holder.js';
+import { adoptLog, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
 import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, readPerson, signingFile, signingKey, type Person, type PersonKeys, type Vouched } from './person.js';
-import { noteRevokedSeen, revokedFile, revokedKeys } from './revoked.js';
+import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
 import type { TipsApart } from './tips.js';
 import { signHex, type SigningKey } from '../signer.js';
 import { XWING_PUBLIC } from '../signerCore.js';
-
-/** A move of the identity from the key this device holds, which it never made (0702, M6): not followed. */
-const MOVED_WITHOUT = 'peers: your identity was moved from this device’s key by a move this device never made: its key kept here, the move not followed; stop it, or recover your identity (Settings › You)';
 
 /** What this device's person and signing reach of the node they are part of (node.ts builds it): each read when asked. */
 export interface SelfContext {
@@ -145,16 +142,12 @@ export class Self {
     const file = this.file();
     const state = resolve(person.events, person.id);
     let kept = await personKeyNamedHere(person.id, file);
-    const revoked = this.ctx.revokedFile() ?? revokedFile(file);
-    // The keys of theirs this workspace knows revoked that the statement here leaves in: kept, for the key to be named
-    // anew without them (personKey.ts: now where the identity's key is in hand, else in the holder's next act).
-    await noteRevokedSeen(await this.ctx.identity.personKeyOwes(person.id), revoked);
     const found = await this.ctx.identity.personKeySaid(person.id);
     if (state && found && found.proof !== kept?.proof && personKeyPlace(state, found.personKey) >= 0 && (!kept || personKeyLater(state, found, kept))) {
       await keepPersonKeyNamed(found, file);
       kept = found;
     }
-    if (identityInHand(person)) return ownPersonKeyNamed(person, state, kept, file, revoked);
+    if (identityInHand(person)) return ownPersonKeyNamed(person, state, kept, file);
     return kept && personKeyPlace(state, kept.personKey) >= 0 ? kept : null;
   }
 
@@ -165,7 +158,7 @@ export class Self {
   waits = false;
   /**
    * Whether this person's own key is still to be named here (1041): their identity has named none that counts in this
-   * workspace (not yet since the update, or a device of theirs was removed and the key made without it has not come).
+   * workspace (not yet since the update, or since a recovery).
    * `here`: this device keeps their identity in its key store, and names it once they confirm it is them; `elsewhere`:
    * the device, or the server, that keeps it does. Meanwhile each device of theirs is sealed to by its own key.
    */
@@ -199,7 +192,7 @@ export class Self {
     const mine = person && !named ? (await this.signingKeyNow()).publicKey.toString('hex') : null;
     this.owed = person && mine && (await this.ctx.identity.personIdOf(mine)) === person.id && !(await this.ctx.identity.sealedByOwn(mine)) && !identityInHand(person) ? (person.inStore ? 'here' : (await this.atServer()) ? 'server' : 'elsewhere') : null;
     if (!person || !named) {
-      // No statement counts (any more): nothing is waited for from another device; a key owed is said by `owed`.
+      // No statement counts (any more): nothing is waited for from another device; a key still to be named is said by `owed`.
       this.waits = false;
       return false;
     }
@@ -353,10 +346,7 @@ export class Self {
     // Judged with the log here as one (0702, M4), never by length: one a recovery made beside a move taken here counts.
     if (!there || there.disputed || !newerLog(person.events, there.events, person.id)) return false;
     const adopted = await adoptLog(there.events, this.file());
-    if (!adopted) {
-      if (await movedWithout(this.file())) this.ctx.log(MOVED_WITHOUT);
-      return false;
-    }
+    if (!adopted) return false;
     this.personRead = null;
     this.ctx.log(adopted.publicKey.equals(person.publicKey)
       ? 'peers: your identity’s log, as another device of yours said it, taken in here'
@@ -435,7 +425,7 @@ export class Self {
         this.saidFor = null;
         return this.syncPerson();
       }
-      this.ctx.log((await movedWithout(this.file())) ? MOVED_WITHOUT : `peers: your identity’s log in this workspace does not go on from the one kept here: sign in on this device again`);
+      this.ctx.log('peers: your identity’s log in this workspace does not go on from the one kept here: sign in on this device again');
     } else if (person) {
       // Vouched for once, by the identity's key: where this device has not its secret half in hand (0454: beside `pnpm
       // dev`; or pasted when needed), one vouched before stands, and one not yet waits for the device that has it. Where

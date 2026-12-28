@@ -184,8 +184,8 @@ export class WorkElsewhere {
     const out: (OfferingDevice & { rank: number })[] = [];
     const names = await id.deviceNames();
     for (const m of await id.devicesToMeet()) {
-      // Nor a device held back (0670: node.ts, heldBack): a run or a render would hand it the document.
-      if (m.key === this.node.myKey || this.node.heldBack(m.key)) continue;
+      // Nor any while this device reads itself as out and listens (node.ts, listeningOut): a run or a render would hand it the document.
+      if (m.key === this.node.myKey || this.node.listeningOut()) continue;
       const heard = this.offersOf(m.key);
       if (!heard || !test(heard.offers)) continue;
       const server = await id.isServerDevice(m.key);

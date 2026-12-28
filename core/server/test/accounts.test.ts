@@ -275,11 +275,13 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const tablet = await device();
     const r3 = await x.a.signIn({ grant: await granted(x, other.account, 'sign-in'), device: { ...tablet.said('Tablet'), personKey: { named: r.personKey } } });
     expect(r3.personKey).toBeUndefined();
-    // The phone removed (decision 6): the server names anew the key the laptop offers with the act, numbered past the
-    // first, and the laptop keeps it as the person's, the one before beside it.
+    // The phone removed: the server signs the removal, and names no key (1058); the one named stays the person's.
     const removal = { kind: 'revoke' as const, key: phone.said('Phone').signing, name: 'Phone', lost: true };
-    const anew = await offerPersonKey(null, laptop.file);
-    const gone = await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal, personKey: { offer: anew.offer } });
+    const gone = await x.a.act({ grant: await granted(x, account, 'act', account.person, removal), act: removal });
+    expect(gone.revoked).toMatchObject({ key: removal.key, lost: true });
+    expect(Object.keys(gone)).toEqual(['revoked']);
+    expect(readFileSync(x.file, 'utf8')).toContain(offered.offer!);
+    expect((await personKeysHere(laptop.file)).map((k) => k.publicKey.toString('hex'))).toEqual([offered.offer]);
     // The server's own device for the person, stated as what it is (decision 3), and one kept from before that said
     // none stated anew: sealed to by its own keys, never the person's own.
     const own = { key: 'cd'.repeat(32), box: 'ce'.repeat(32) };
@@ -290,11 +292,6 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const { keyName: _none, ...before } = stated.vouched;
     expect((await x.a.vouchServerDevice(account, unlockedNow, async () => own, before)).vouched.n).toBeGreaterThan(stated.vouched.n!);
     expect((await x.a.vouchServerDevice(account, unlockedNow, async () => own, stated.vouched)).vouched.n).toBe(stated.vouched.n);
-    // Made without the key removed: sealed to it by no one, whatever a workspace's records say of it yet.
-    expect(gone.personKey).toMatchObject({ person: account.person, xwing: anew.offer, without: [removal.key] });
-    expect(gone.personKey!.n).toBeGreaterThan(r.personKey!.n);
-    expect(await keepPersonKeyAnswered(gone.personKey, person.events, laptop.file)).toBe(true);
-    expect((await personKeysHere(laptop.file)).map((k) => k.publicKey.toString('hex'))).toEqual([anew.offer, offered.offer]);
     // An answer lost on the way (the fifth review): the device offers another key as it asks again, the server answers
     // with the one it named, and the device still has that one, kept until an answer settled it.
     const tablet2 = await device();
@@ -309,9 +306,6 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const cy = await keepVouched(answered.vouched, tablet2.asked, tablet2.file);
     expect(await keepPersonKeyAnswered(answered.personKey, cy.events, tablet2.file)).toBe(true);
     expect((await personKeyHere(tablet2.file))!.publicKey.toString('hex')).toBe(lost.offer);
-    // With nothing offered the key stays as it is.
-    const removal2 = { ...removal, key: 'cd'.repeat(32) };
-    expect((await x.a.act({ grant: await granted(x, account, 'act', account.person, removal2), act: removal2 })).personKey).toBeUndefined();
   });
 
   it('adds a passkey from a device of its person’s, or by mail always (0952); lists them for a device, and removes one by an act (0702, M2)', async () => {
@@ -682,7 +676,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const { code } = await x.a.approveMoveIn(ask.id, proof, ...withPrf(key));
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
     expect(start.email).toBe('ada@example.org');
-    const offer = await moveOffer(mine, start.key, [own.publicKey], holder);
+    const offer = moveOffer(mine, start.key, [own.publicKey]);
     const { event } = await x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } });
     const after = await movedAway(event, start.key, holder);
     expect(after.secretKey).toBeNull();
@@ -771,7 +765,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const key = passkey();
     const { code } = await x.a.approveMoveIn(ask.id, (await prove(x, 'ada@example.org')).proof, ...withPrf(key));
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
-    const body = { id: start.id, offer: await moveOffer(mine, start.key, [own.publicKey], holder), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } };
+    const body = { id: start.id, offer: moveOffer(mine, start.key, [own.publicKey]), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } };
     // The disk full, say, as the account is written: the device is not answered, and keeps its key.
     const save = vi.spyOn(x.a as unknown as { save(): Promise<void> }, 'save').mockRejectedValueOnce(new Error('ENOSPC: no space left on device'));
     await expect(x.a.moveInFinish(body)).rejects.toThrow('ENOSPC');
@@ -793,7 +787,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const key = passkey();
     const { code } = await x.a.approveMoveIn(ask.id, (await prove(x, 'ada@example.org')).proof, ...withPrf(key));
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
-    const { event } = await x.a.moveInFinish({ id: start.id, offer: await moveOffer(mine, start.key, [own.publicKey], holder), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } });
+    const { event } = await x.a.moveInFinish({ id: start.id, offer: moveOffer(mine, start.key, [own.publicKey]), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } });
     await movedAway(event, start.key, holder);
     const account = (await x.a.byCredential(key.id))!.account;
     const back = keysToTakeBack();

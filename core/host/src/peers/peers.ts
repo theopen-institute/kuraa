@@ -325,10 +325,9 @@ export class Peers {
       this.elsewhere.devices();
       this.statusChanged();
     },
-    // Held back (0670) until now: the sessions this device is in were not said to it (rooms' linksFor), so it would not
-    // see this one in them, nor reach a holder through it (sessions.test: a device that had only the holder and one it
-    // held back went on in a fork of its own once cut from the holder).
-    heldIn: (link) => this.rooms?.connected(link),
+    // This device listened as out until now: the sessions it is in were not said to the device (rooms' linksFor), so it
+    // would not see this one in them, nor reach a holder through it.
+    backIn: (link) => this.rooms?.connected(link),
     closed: (link) => {
       if (this.opts.sayConnections && link.accepted) this.host.log(`peers: ${this.said(link)} gone`);
       this.rooms?.disconnected(link);
@@ -786,8 +785,9 @@ export class Peers {
 
   /** The devices connected of this workspace, accepted. */
   private workspaceLinks(): PeerLink[] {
-    // Not a device held back (0670: node.ts, heldBack): nothing of this device's is sent it, its device data neither.
-    return [...this.node.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.node.ws.id && !this.node.heldBack(l.key));
+    // None while this device reads itself as out and listens (node.ts, listeningOut): nothing of its own is sent, its device data neither.
+    if (this.node.listeningOut()) return [];
+    return [...this.node.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.node.ws.id);
   }
 
   syncAll(): Promise<string> {

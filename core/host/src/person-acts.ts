@@ -6,7 +6,6 @@ import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
 import type { Recovering } from './recovery.js';
 import { callAccount, forgetAccount, readAccount } from './serverAccount.js';
-import { keepAnew } from './settingsRing.js';
 import { loadHolder, loadPerson, type AskedKey, type KeptSaid } from './peers/index.js';
 
 // You on this computer (peers/person.ts, 0035), where the one running the host uses it
@@ -37,10 +36,6 @@ export const hostPerson = async (host: PersonHere) => {
 };
 /** What workspaces know of this identity's keys (0433): every workspace on a hub, else this one (PersonScope). */
 export const keysSeen = (host: PersonHere, id: string) => host.person.keysSeen(id);
-/** Your settings key made anew (0454: a device removed as lost or stolen, or a recovery), where a hub keeps your store. */
-export const settingsKeyAnew = async (host: PersonHere, except: string[]) => {
-  await host.person.settingsKeyAnew(except).catch((e: Error) => host.log(`your settings' key: ${e.message}`));
-};
 /** The signing keys workspaces know to be this identity's: every workspace on a hub, else this one (PersonScope). */
 const knownKeys = (host: PersonHere, id: string): Promise<string[]> => host.person.knownKeys(id);
 /**
@@ -102,8 +97,6 @@ export const recoveringHere = async (host: PersonHere): Promise<Recovering> => {
       await host.person.comeBack();
       await personChanged(host);
     },
-    settingsKeyAnew: (except) => settingsKeyAnew(host, except),
-    settingsKeyAsked: (except) => keepAnew(except, host.keys.file),
     serversTold: () => host.person.recovered(),
     accountLeft: () => serverLeft(host),
     spacesReopened: (backups) => host.person.spacesReopened(backups),

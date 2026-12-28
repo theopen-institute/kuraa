@@ -76,12 +76,9 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    is not held waits for it. Of those free to go: operations by the lowest
    ID, then what takes away (`revoke`, `drop`, `unlink`), and last the notes of keys signed out or left behind,
    after all that is held. Nothing is taken away from what anyone else made beside a removal, nor from what a key signed
-   beside its sign-out or its person's recovery and the primary device held before its note ([1013](../decisions/1013-one-log-read-from-the-top.md)). An operation by someone a
-   `revoke` takes out or a `grant` makes a member only (not the join of someone they let in by a link, whose maker's it is, nor what they made beside their own
-   leaving), or signed by a key a `drop` cuts, goes after that removal where its maker had not seen
-   it. Two removals of each other's makers are a ring: the one that would be refused as the log stands there is not
-   waited for; of two that would count, the lesser key's goes first
-   ([1039](../decisions/1039-the-policy-of-protocol-34-reviewed.md), finding 2). A workspace's secret made anew by a
+   beside its sign-out or its person's recovery and the primary device held before its note ([1013](../decisions/1013-one-log-read-from-the-top.md)). So too what whoever a removal takes out made beside it, not
+   knowing: it keeps its place, and a rule so made stands until an admin undoes it
+   ([1058](../decisions/1058-what-only-fraud-asked-for-taken-out.md), changing 1039's finding 2). A workspace's secret made anew by a
    removal of before ([0916](../decisions/0916-the-removal-carries-the-secret.md); none is since [1056](../decisions/1056-a-workspaces-secret-that-stays.md)) rides in
    the removal that counts last in this order; a sign-out's stands where its key was noted, and after everything until it is.
 3. **Each judged by all before it.** Going through that order, each operation is judged against the

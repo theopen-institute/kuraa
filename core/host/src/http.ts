@@ -25,7 +25,7 @@ import { body, checked, given, opaque, passOver, personOf } from './input.js';
 import { readFileFields, writeFileFields } from './file-fields.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
-import { personChanged, settingsKeyAnew } from './person-acts.js';
+import { personChanged } from './person-acts.js';
 import { hostGate, sharedPeers, type HostGate } from './host-gates.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type CoreAnswer, type Route as RouteOf, type Served } from './http-core.js';
@@ -681,26 +681,22 @@ const peerRoutes: Route[] = [
   }),
 
   // Removing a device: permanent, passed on to every device; it keeps its copy.
-  // `secret` (0433), for one's own device whose key is revoked: false, it may come back by signing in again on it; else
-  // (it may be in someone else's hands) your settings' key is made anew. The workspace's secret stays either way (1056).
+  // One's own device, its key revoked: it may come back by signing in again on it (0433). The workspace's secret (1056)
+  // and your settings' key (1058) stay. `secret`: read no more, as a page from before sends it.
   // `closeLinks` (0676): every invite link still open closed too, not only the one it joined by.
   served(PEERS.removeDevice, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
-    const { secret, closeLinks } = await read(body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
+    const { closeLinks } = await read(body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
     let key: string | null;
     try {
-      ({ key } = await peers.removeDevice(params.key, { secret: secret !== false, closeLinks: closeLinks === true }));
+      ({ key } = await peers.removeDevice(params.key, { closeLinks: closeLinks === true }));
     } catch (e) {
       // Another copy on this computer (0138): said as it is.
       if (e instanceof HttpError) throw e;
       throw new HttpError(e instanceof NotAllowed ? 403 : 404, (e as Error).message, e);
     }
-    // One's own key revoked: said in your other workspaces too, and
-    // what your devices share sealed with a key it does not have (0454).
-    if (key) {
-      await personChanged(host);
-      if (secret !== false) await settingsKeyAnew(host, [key]);
-    }
+    // One's own key revoked: said in your other workspaces too.
+    if (key) await personChanged(host);
     return { ok: true, revoked: true };
   }),
 

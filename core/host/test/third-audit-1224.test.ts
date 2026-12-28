@@ -87,7 +87,7 @@ describe('the third full audit of 24 December', () => {
     expect(greater).toBe(1);
   }, 120_000);
 
-  it('C: a member\u2019s beginnings, made by the dozen, count toward the tidying and are gone with it', async () => {
+  it('C: a member\u2019s beginnings, made by the dozen, are gone with the next tidying', async () => {
     const [ada, bo] = [someone('Ada'), someone('Bo')];
     const laptop = await found(ada);
     await laptop.cp.writeNow();
@@ -101,11 +101,9 @@ describe('the third full audit of 24 December', () => {
     await all([laptop, bos]);
     const held = await policies(laptop);
     expect(held).toBeGreaterThan(12);
-    expect(await laptop.id.grown(12)).toBe(true);
-    // The laptop's writing, tidying a log of twelve or more: what is held placed, then begun again.
-    const cp = new Checkpointing({ identity: laptop.id, self: () => laptop.self, signing: async () => laptop.key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined, tidiedAt: 12 });
-    await cp.writeNow();
-    await cp.writeNow();
+    // The owner tidies the log: what is held placed, then begun again.
+    const cp = new Checkpointing({ identity: laptop.id, self: () => laptop.self, signing: async () => laptop.key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined });
+    await cp.beginAgain();
     const genesis = (await laptop.id.pin())!;
     expect(genesis).not.toBe(pin);
     await all([laptop, bos]);

@@ -12,6 +12,7 @@ import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '..
 import { countsNow, gate, mayChange, mayChangeHere, policyWaits, type GateContext } from '../src/peers/gate.js';
 import { Integrator } from '../src/integrate.js';
 import { firstCopyRefused } from '../src/peers/join.js';
+import { linkMessage } from '../src/peers/invite.js';
 import { Bringing } from '../src/peers/bringing.js';
 import { POLICY_WAIT_MS } from '../src/peers/policyWaiting.js';
 import { PeerNode, STILL_ARRIVING } from '../src/peers/node.js';
@@ -365,6 +366,37 @@ describe('the gate, step 4', () => {
     }
   });
 
+  it('says a refusal made after a wait was given up as resting on what is not here, and judges it again once that comes (1058)', async () => {
+    const r = repo();
+    // Bo's change to a file he and Ada alone may change, signed, while this device has not his join yet: the records
+    // say whose the key is, the policy not.
+    const early = await commit(r, 'notes.md', '# Notes\n\nBo’s, before his join came here.\n', bo.key);
+    const p = policy({ t: 'perm', path: 'notes.md', write: [ada.id, bo.id].sort() });
+    // The same without his join: the genesis and the rule alone.
+    const first = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], ada.key);
+    const rule0 = makeOp(WS, { t: 'perm', path: 'notes.md', write: [ada.id, bo.id].sort() }, [first.id], ada.key);
+    const notYet = { ...p, policy: evaluate([first, rule0], { workspace: WS, pin: first.id, personOf: p.personOf }), known: new Set([first.id, rule0.id]) };
+    expect(notYet.policy.role(bo.id)).toBeNull();
+    // Waited for no longer (no waitForPerson: as after the ten minutes): refused, and said as resting on what is not here.
+    expect((await gate(r.git, r.base, early, notYet)).refused).toEqual([{ commit: early, path: 'notes.md', by: null, unsure: true }]);
+    expect(await countsNow(r.git, early, 'notes.md', notYet)).toBe('unsure');
+    // His join comes: it counts.
+    expect(await countsNow(r.git, early, 'notes.md', p)).toBe('counts');
+
+    // And a change made under a rule this device has not: an admin let Bo change notes.md, which only Ada might.
+    const before = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
+    const after = policy({ t: 'perm', path: 'notes.md', write: [ada.id] }, { t: 'perm', path: 'notes.md', write: [ada.id, bo.id].sort() });
+    const rule = [...after.known].find((id) => !before.known.has(id))!;
+    writeFileSync(join(r.dir, 'notes.md'), '# Notes\n\nBo’s line.\n\nAnd another.\n');
+    const under = await commitSigned(r.git, ['notes.md'], `Change notes.md\n\nKuraa-Workspace: ${WS}\nKuraa-Policy: ${after.policy.heads.join(' ')}\n`, bo.key);
+    expect(after.policy.heads).toEqual([rule]);
+    // Given up on after the hour (known, though not held): judged by the rules here, refused, and said so.
+    const givenUp = { ...before, known: new Set([...before.known, rule]), held: before.known, workspace: WS };
+    expect((await gate(r.git, early, under, givenUp)).refused).toEqual([{ commit: under, path: 'notes.md', by: 'Bo', unsure: true }]);
+    expect(await countsNow(r.git, under, 'notes.md', { ...before, held: before.known, workspace: WS })).toBe('unsure');
+    expect(await countsNow(r.git, under, 'notes.md', { ...after, held: after.known, workspace: WS })).toBe('counts');
+  });
+
   it('puts back what someone removed made before their cutoff, refused after the hour, once the cutoff’s commit comes (1039)', async () => {
     // Bo's work before he was taken out: one change, then another on top, which the removal names as what still counts.
     const all = repo();
@@ -508,6 +540,26 @@ describe('the gate, step 4', () => {
     // All the workspace's own the removal names is here: settled either way, whatever it names of spaces.
     expect(await offered([r.base], [absent])).toBe('free.md as a change no one who may made');
     expect(await offered([bos], [absent])).toBeNull();
+  });
+
+  it('takes a member’s first copy that is behind what the link’s maker had, judged whole; a server’s is not taken (1060)', async () => {
+    // The copy a device offers: the base alone. The link's maker had a commit after it, which the copy does not hold.
+    const r = repo();
+    const issuer = crypto.keyPair();
+    const tip = 'ee'.repeat(20);
+    const said = { workspace: { id: WS, forkedFrom: null }, id: 'ab'.repeat(8), expires: 0, once: true, issuer: { key: hex(issuer) }, topic: 'cd'.repeat(32), tip };
+    const link = { ...said, signature: crypto.sign(linkMessage(WS, said.id, 0, true, hex(issuer), said.topic, tip), issuer.secretKey).toString('hex') } as unknown as Parameters<typeof firstCopyRefused>[4];
+    const offered = (rules: PolicyOp[], server: boolean) => {
+      const p = policy(...rules);
+      const identity = { records: async () => [], policy: async () => p.policy, people: async () => [{ key: ada.id, keys: [hex(ada.key)], name: 'Ada' }, { key: bo.id, keys: [hex(bo.key)], name: 'Bo' }], whoIs: async () => bo.id, everServers: async () => new Set(), cutKeys: async () => new Map() };
+      return firstCopyRefused(r.git, { identity, ws: { id: WS, forkedFrom: null } } as unknown as Parameters<typeof firstCopyRefused>[1], r.base, 'bo', link, { server });
+    };
+    // Bo's device, behind: its copy is his, and taken where he may have made it.
+    expect(await offered([], false)).toBeNull();
+    // Not where it holds a file he may not change, as he left it: judged whole, that is his.
+    expect(await offered([{ t: 'perm', path: 'notes.md', write: [ada.id] }], false)).toBe('notes.md as a change no one who may made');
+    // A server's, from before what the link's maker had: not taken, as before.
+    expect(await offered([], true)).toMatch(/does not hold what the link/);
   });
 
   it('makes merges again: one holding a change of its own is judged as that change; an honest one, or one that kept a side, is not', async () => {

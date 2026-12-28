@@ -12,13 +12,12 @@ import { PERSON, type CoreRoute } from '@kuraa-writer/core-routes';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
-import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysRemoved, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
+import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysRemoved, keysSeen, personChanged, personKeys, recoveringHere, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
-import { isPairCode, loadPersonKey } from './peers/index.js';
+import { isPairCode } from './peers/index.js';
 import { recoverIdentity } from './recovery.js';
 import { recoveryChoice } from './recoveryChoice.js';
 import { boxKeys } from './sealing.js';
-import { keepAnew } from './settingsRing.js';
 import { accountAct, handYouAgain, readAccount, tellDeviceGone } from './serverAccount.js';
 import { signer } from './signer.js';
 import { forServerDevice } from './you-source.js';
@@ -102,7 +101,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     await askByWords(host, res, typed, 'move', {
       read: (line) => keys.readMoveRequest(line),
-      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(await keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing]))), { t: 'move', name: r.name, key: r.key }),
+      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing]))), { t: 'move', name: r.name, key: r.key }),
       finish: async (to, last) => {
         if (last === undefined) throw new HttpError(400, wrongPlace('device', 'move'));
         await keysDo(async () => void (await keys.movedAway((JSON.parse(last) as { event?: unknown }).event, to.key)));
@@ -148,18 +147,6 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
       }),
     };
   }),
-  // A move of your identity this device never made, from the key it holds (0702, M6): stopped by a move of its own at
-  // the same place, a dispute, so the one who took the key acts as no one until you recover it with your recovery key.
-  gated(PERSON.stopMove, async ({ host }) => {
-    const before = await hostPerson(host);
-    if (!before.identity?.movedWithout) throw new HttpError(404, 'No move of your identity was made without this device');
-    const keys = await personKeys(host);
-    const keep = await keysKept(host, before.identity.id);
-    await keys.identityAct('stop a move of your identity this device never made', () => keysDo(async () => void (await keys.stopMove(keep))));
-    await personChanged(host);
-    host.log('a move of your identity this device never made, stopped by one of its own: in dispute until it is recovered (0702)');
-    return { person: await hostPerson(host) };
-  }),
   gated(PERSON.revoke, async ({ host, req, body: read }) => {
     const { key, elsewhere } = await read(body({ key: given('key'), elsewhere: z.boolean().optional() }));
     const keys = await personKeys(host);
@@ -168,25 +155,15 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     // passkey on its page, which names the device; its key never lent.
     if (held && !keys.holdsIdentity(held) && (await readAccount(host.keys.file))) {
       const name = (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0] ?? null;
-      // With a key of yours made here for the server to name anew (1041, decision 6): the device removed had the one before.
-      const own = await loadPersonKey();
-      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true }, async () => {
-        // And the revocations this device can show (its own, and those its workspaces had), for the key to be named without those too.
-        const { offer, revoked } = await own.offerPersonKey(null, host.keys.file);
-        return { offer, ...(revoked ? { revoked } : {}) };
-      });
+      const r = await accountAct(req.headers, host.keys.file, { kind: 'revoke', key, name, lost: elsewhere === true });
       if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
       await keysDo(async () => keys.keepRevoked(r.revoked!));
-      // Your settings' key asked anew with the revocation, as where this device signs it (person.ts, revokeKey).
-      if (elsewhere) await keepAnew([key], host.keys.file);
-      await own.keepPersonKeyAnswered(r.personKey, held.events, host.keys.file);
     } else {
       // The device as your workspaces name it, for the dialog (0743, step 5), its key with it.
       const name = (held && (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0]) || 'a device of yours';
       await keys.identityAct('remove a device from yours', () => keysDo(async () => {
-        // If it may be in someone else's hands (0433), your settings' key asked anew with the revocation (the audit of
-        // 27 December): made below, or as your store next syncs where this stops before.
-        await keys.revokeKey(key, { lost: elsewhere === true, settingsKey: elsewhere === true });
+        // If it may be in someone else's hands (0433), said with the revocation: the links it may hold are closed.
+        await keys.revokeKey(key, { lost: elsewhere === true });
         // The server keeping your identity told too (0611), by the key in hand for this act.
         const p = await keys.readPerson();
         if (p) await tellDeviceGone(host.keys.file, p.id, key, await keys.identityKey(p), (m) => host.log(m));
@@ -195,9 +172,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     // Said in each workspace it is in; then, if it may be in someone else's hands (0433):
     await personChanged(host);
     if (elsewhere) {
-      // What your other devices share, sealed with a key it does not have (0454; 0453, M2).
-      await settingsKeyAnew(host, [key]);
-      // And the server keeping your identity handed your settings as they are now, for the devices that sign in after (0702, M11).
+      // The server keeping your identity handed your settings as they are now, for the devices that sign in after (0702, M11).
       await handYouAgain({ personFile: host.keys.file, source: () => youSource(host).then((y) => y ?? null), signing: () => keys.signingKey(), log: (m) => host.log(m) });
     }
     return { person: await hostPerson(host) };
@@ -260,8 +235,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
   }),
   // Whose a recovery key is, and the keys to choose from to stay theirs (0702, H3; 0708: recoveryChoice.ts): every key
   // the identity's keys vouched for along its log, as the workspaces have it, each with the key that vouched and when;
-  // suggested only those that count now and were vouched for by a key known to be the identity's (as this device
-  // followed it, or as the recovery key's own log has it), as whoever had the key may have vouched for their own.
+  // suggested every one of them that counts as theirs now, wherever the recovery is made.
   // Refused first where the log gathered shows the recovery key used (H2).
   gated(PERSON.recoverPreview, async ({ host, body: read }) => {
     const { line } = await read(LineIn);
@@ -272,8 +246,8 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     return shown;
   }),
   // Recovering your identity with its recovery key (0753: recovery.ts, the same at every door). `keep`: the keys to keep
-  // as yours, among those offered (preview); none given, those suggested (0708: never every key offered, which may hold
-  // whoever had the identity's key's own). `undo`: keys the identity's replaced key revoked, kept as yours again (0454).
+  // as yours, among those offered (preview); none given, those suggested (0708: those that count now, never one offered that
+  // counts no more). `undo`: keys the identity's replaced key revoked, kept as yours again (0454).
   // On a device removed from your workspaces (0433), it is how this one signs in again with the recovery key.
   gated(PERSON.recover, async ({ host, body: read }) => {
     const before = await hostPerson(host);

@@ -37,11 +37,6 @@ export interface PersonInfo {
     /** The same where a server keeps your identity: it names the key as this device signs in again (your passkey). */
     keyToSignIn?: boolean;
     /**
-     * When a move of your identity from this device's key, which this device never made, was seen (0702, M6): its key
-     * is kept here and the move not followed, until you stop it (`stopMove`) or recover your identity.
-     */
-    movedWithout?: number;
-    /**
      * Your backup key has no X-Wing half named yet (0806, step 4), from before it was: asked for your recovery key once,
      * so that a new device opens your sealed spaces from what your servers keep.
      */
@@ -139,8 +134,6 @@ export const PERSON = {
   answer: coreRoute({ method: 'POST', path: '/api/person/asking', body: wire<{ asking: string; yes: boolean }>(), reply: wire<{ key: string; name: string; person?: PersonInfo } | { declined: true }>() }),
   /** The credentials kept here, by component and account (0454): never the credential itself. */
   credentials: coreRoute({ method: 'GET', path: '/api/person/credentials', reply: wire<{ credentials: LostCredential[] }>() }),
-  /** A move of your identity this device never made, stopped by a move of its own at the same place (0702, M6). */
-  stopMove: coreRoute({ method: 'POST', path: '/api/person/stop-move', reply: AFTER }),
   /** A device of yours removed; `elsewhere`, it may be in someone else's hands (0433). */
   revoke: coreRoute({ method: 'POST', path: '/api/person/revoke', body: wire<{ key: string; elsewhere?: boolean }>(), reply: AFTER }),
   /** What one of your keys is among your devices (0550), named by your identity here: in how many workspaces it was said. */

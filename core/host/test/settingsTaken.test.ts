@@ -70,15 +70,14 @@ describe('your settings, taken by your computers only from you (0673)', () => {
     expect(readYou(entriesText(taken(added, taken(signed).kept).entries)).name).toBe('Ada');
   });
 
-  it('takes what a server device says of itself: its browsers’ box keys, the workspaces it holds, a new key asked for', () => {
+  it('takes what a server device says of itself: its browsers’ box keys, the workspaces it holds', () => {
     let t = onComputer('', { name: 'Ada' }, 1000);
     // POST /hub/api/you/box, signed by the browser's present key; POST /hub/api/yours/noted, sealed by the browser.
     const box = crypto.keyPair();
-    t = changeKeys(t, { boxes: { [hex(browser)]: { box: hex(box), proof: crypto.sign(boxMessage(hex(box)), browser.secretKey).toString('hex') } }, anew: { except: [hex(removed)], at: 3000 } }, 3000);
+    t = changeKeys(t, { boxes: { [hex(browser)]: { box: hex(box), proof: crypto.sign(boxMessage(hex(box)), browser.secretKey).toString('hex') } } }, 3000);
     t = changeWorkspaces(t, { workspaces: { [WS]: 'v2.sealed.by.browser' }, holders: [{ id: WS, key: hex(serverDevice), sealed: 'v2.device.name.x' }] }, 3000);
     const got = entriesText(taken(t).entries);
     expect(readEntries(got)[`box:${hex(browser)}`]).toBeDefined();
-    expect(readEntries(got)['settings-key-anew']).toBeDefined();
     expect(readWorkspaces(got)).toEqual({ [WS]: { sealed: 'v2.sealed.by.browser', at: 3000, holders: [{ key: hex(serverDevice), sealed: 'v2.device.name.x', at: 3000 }] } });
     // But none taken out by it: neither a workspace (you out of it) nor a holder.
     const signedHere = entriesText(signChanged('', changeWorkspaces('', { workspaces: { [WS]: 'v2.sealed.by.laptop' }, holders: [{ id: WS, key: hex(laptop), sealed: 'v2.laptop.name.x' }] }, 2000), laptop));

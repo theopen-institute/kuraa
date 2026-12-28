@@ -1409,8 +1409,8 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Join the claim of ownership an invite link is for (0688, 0753), leaving the old workspace (syncing.ts). */
-  goOnIn(invitation: string): Promise<void> {
-    return this.syncing.goOnIn(invitation);
+  goOnIn(invitation: string, o: { timeoutMs?: number } = {}): Promise<void> {
+    return this.syncing.goOnIn(invitation, o);
   }
 
   /** Join by an invite link in this copy (0883), nothing left (syncing.ts). */

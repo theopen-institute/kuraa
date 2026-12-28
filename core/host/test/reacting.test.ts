@@ -42,6 +42,7 @@ function fake(o: { me?: string | null; policy?: Policy; here?: Places | null; fo
     here: async () => o.here ?? null,
     foundedByMe: async () => o.foundedByMe ?? false,
     adminOp: async (op) => void did.ops.push(op),
+    makeSpace: async (op) => void did.ops.push(op),
     toMakeAgain: async () => again.splice(0),
     madeAgain: async (made) => void did.again.push(made),
     recognise: async (lost, next) => void did.recognised.push([lost, next]),
@@ -150,6 +151,15 @@ describe('the reactions in one place (0919)', () => {
     const g = fake({ here, foundedByMe: true });
     await new Reacting(g.work).changed();
     expect(g.did.ops).toEqual([{ t: 'grant', group: 'editors', who: bo, role: 'member' }]);
+  });
+
+  it('makes no rule again for a space that is not known here: no one could read what it names (1065)', async () => {
+    const f = fake();
+    const r = new Reacting(f.work);
+    f.again.push({ t: 'perm', path: 'diary/', read: [ada], space: 'ab'.repeat(16) }, { t: 'space', id: 'cd'.repeat(16), audience: [ada] });
+    await r.changed();
+    expect(f.did.ops).toEqual([{ t: 'space', id: 'cd'.repeat(16), audience: [ada] }]);
+    expect(f.did.again).toEqual([1]);
   });
 
   it('makes again, once, the changes of this device’s that the record’s new beginning did not keep, but those it already says (1059)', async () => {

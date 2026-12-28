@@ -276,7 +276,7 @@ export class Hub implements HubServed, HubParts {
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
       root: () => this.root, you: () => this.you, yours: () => this.yours, pastVersions: () => this.device.pastVersionsSetting,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
-      add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id) => this.remove(id), peerOptions: () => this.peerOptions(),
+      add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id, r) => this.remove(id, r), peerOptions: () => this.peerOptions(),
       deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace), deviceKeyOut: (workspace) => this.deviceKeyOut(workspace),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, relays: async () => (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [], openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
     });

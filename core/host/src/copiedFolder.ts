@@ -64,10 +64,11 @@ export async function copiedFolder(dir: string, me: ThisComputer, listed: (works
 /**
  * What only the device whose copy this was keeps, in its repository's state: its key; its own log in the policy's base
  * (0504: a writer named by that key's `signs`, which two copies writing to would fork); the invite links it made and
- * answers for; the link it joined by; the devices an older version held back (held-back.json, read no longer); and the runs it waits on. Taken away, the next host
+ * answers for; the link it joined by, and a join of its own not made yet; what it is to make again, or was let in with; the
+ * devices an older version held back (held-back.json, read no longer); and the runs it waits on. Taken away, the next host
  * here makes its own, as a copy from a backup does (0445).
  */
-const DEVICE_FILES = ['device.json', 'links.json', 'joined-link', 'held-back.json', 'waiting-runs.json'];
+const DEVICE_FILES = ['device.json', 'links.json', 'joined-link', 'held-back.json', 'waiting-runs.json', 'join-waiting.json', 'made-again.json', 'going-on'];
 
 /**
  * The workspace's own, besides, which a workspace of one's own lets go of: its records of who is in it, their order,

@@ -34,6 +34,8 @@ export type { OfferEnd, OpaqueRunner, PairKind, PairOffer, PairOptions } from '.
 export type { ApartDevice, DeviceInfo, PeerOptions, Peers, PeersStatus } from './peers.js';
 export { LINE_RETIRED, backupXwingNameable, backupsOfLine, createPerson, deleteKeys, homePersonFile, identityAct, identityUnderApp, keysOut, keysTogether, kuraaHome, nameBackupXwingHere, personFile, personHere, readPerson, readRecoveryLine, recoveryKeyOf, severalPeople, signingFile, signingKey, statementNumber, vouchedHere, whileIdentityHeld, type KeysKnown, type Person, type Vouched } from './person.js';
 export { PersonKeys, deviceFor, personOf } from './personKeys.js';
+export { LINK_ENDED_HERE } from './policyMaking.js';
+export type { GoingOnAt } from './going-on.js';
 export { WORKSPACE, hashedPath, type Publication } from './policy.js';
 export type { SignedEntry } from './policyOps.js';
 export type { SettledRecords } from './policyOrder.js';
@@ -61,6 +63,7 @@ export { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './yo
 export const loadApprovals = () => import('./approvals.js');
 export const loadBackupKey = () => import('./backupKey.js');
 export const loadHolder = () => import('./holder.js');
+export const loadGoingOn = () => import('./going-on.js');
 export const loadInvite = () => import('./invite.js');
 export const loadJoin = () => import('./join.js');
 export const loadMeeting = () => import('./meeting.js');

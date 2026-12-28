@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 577 left for later, in 424 records.
+360 not decided and 580 left for later, in 425 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 195
+- [Identity, keys and permissions](#identity-keys-and-permissions): 198
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2490,7 +2490,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1059-nothing-lost-at-a-beginning.md#later)):
 
 - A device that cannot tell a beginning's maker is the primary device (`missed`: it was away while the role changed) still joins again by a link.
-- What a server's join, a link or a space's change lost at a beginning is still only said.
 
 ### [1061](1061-out-without-a-word-said.md) Out, or back in, without a word: said
 
@@ -2536,6 +2535,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A third answer, not known: a device no key of the identity's now vouches for is neither in nor out, and is told nothing on its own page.
 - Admission asking the policy whether the join it is about to allow would be refused, so who may join is written once: it changes the path every join takes.
 - `identity.ts` in parts (beginning again, handovers, the checks on a beginning), once the forms read until 0.41 are gone.
+
+### [1065](1065-let-in-before-leaving.md) Let in before leaving, and nothing lost on the way
+
+*Later* ([Later](1065-let-in-before-leaving.md#later)):
+
+- A beginning not heard of here is still asked about in a claim's words before the copy is let in, though nothing is left if it proves the same workspace.
+- What a server's join, a link, a page published, or a reader's yes lost at a beginning is still only said.
+- A server that holds the workspace as it was cannot hold its claim, and answers the claim's link as if it had joined.
+- A fork's own identity (the workspace's ID and its first beginning, the same across tidyings and handovers), where it came from said in its genesis, a record of the forks known kept on both sides, and two forks held…
 
 ## Hosts, hubs and servers
 

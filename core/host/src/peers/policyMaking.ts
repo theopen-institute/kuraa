@@ -49,6 +49,9 @@ export type HandoverGiver = (ask: HandoverAsk) => Promise<HandoverWord>;
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 export const NO_POLICY = 'This workspace has no policy yet';
 
+/** A link for the workspace this copy is in, made before its record was last begun again (1020, 1065). */
+export const LINK_ENDED_HERE = 'You are already in this workspace. This invite link has ended: ask for a new one if you still need it.';
+
 /** Said where the owner is to be made a member, taken out, or to leave (0070). */
 export const OWNER_STAYS = 'The owner must first give the owner’s role to someone else';
 

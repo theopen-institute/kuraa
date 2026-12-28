@@ -1204,8 +1204,8 @@ export class Peers {
     return this.members.mayGoOnIn(link);
   }
 
-  leaveFor(genesis: string): Promise<void> {
-    return this.members.leaveFor(genesis);
+  linkGenesis(genesis: string): Promise<'here' | 'ended' | 'begun' | 'other'> {
+    return this.members.linkGenesis(genesis);
   }
 
   leave(): Promise<void> {

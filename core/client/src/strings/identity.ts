@@ -561,7 +561,7 @@ export const identityStrings = {
     name: 'Name',
     namePlaceholder: 'Its domain or computer name',
     nameAbout: 'Its name in Your servers, and in its pairing words',
-    keepRemovedDays: 'Days to keep a workspace it was taken out of',
+    keepRemovedDays: 'Days to keep a workspace it was removed from',
     autoUpdate: 'Update automatically',
     autoUpdateAbout: 'Install each new release as it comes out',
     reports: 'Collect error logs and crash reports from users',

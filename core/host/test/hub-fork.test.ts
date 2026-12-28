@@ -128,6 +128,7 @@ describe('a link for a fork of a workspace held here', () => {
     const both = await listed(a);
     expect(both).toHaveLength(2);
     const made = both.find((w) => w.id !== 'field')!;
+    await until(() => !!a.hub.hostOf(made.id) && !!a.hub.hostOf('field'), 20_000, 'both open');
     expect(await idOf(a, made.id)).toBe(fork);
     await until(() => existsSync(join(made.path, 'note.md')), 30_000, 'the claim’s files at Ada’s');
     // The copy she had is as it was, she its owner; and she is in Bo's.

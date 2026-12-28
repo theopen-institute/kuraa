@@ -342,11 +342,11 @@ export const settingsStrings = {
     dispute: 'This workspace has two histories that disagree about who owns it. Every device follows the same one. If it is the wrong one, the owner can claim the workspace again.',
     /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
     disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
-    tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. The owner can take out whoever sent them, then tidy the record of changes in People.',
+    tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. The owner can remove whoever sent them, then tidy the record of changes in People.',
     /** 1020: changes made on this device were not kept as the record was tidied; this device cannot follow. */
     notKept: message('{n, plural, one {# change} other {# changes}} you made to who is in this workspace on this device may not have been kept. Check People, and make {n, plural, one {it} other {them}} again if {n, plural, one {it is} other {they are}} missing.', 'n'),
     /** 1047: people this device knew taken out, in again as the record was restated from a device that had not heard. */
-    backIn: message('{names} {n, plural, one {was} other {were}} taken out of this workspace, and {n, plural, one {is} other {are}} in it again: its record of who is in it was restated from a device that had not heard. Take them out again in People if they should not be in.', 'names', 'n'),
+    backIn: message('{names} {n, plural, one {was} other {were}} removed from this workspace, and {n, plural, one {is} other {are}} in it again: its record of who is in it was restated from a device that had not heard. Remove them again in People if they should not be in.', 'names', 'n'),
     someone: 'Someone',
     /** 1048: on the primary device; a device of the owner's, since signed out, restated the record, and changes were confirmed under that. */
     otherCopy: message('{how, select, handed {This workspace was handed on, and some devices went on without hearing of it. It now continues as two copies: this one, and one owned by {names}.} other {This workspace now continues as two copies: this one, and one owned by {names}.}} What is changed in one, in its files or in who is in it, does not reach the other.', 'names', 'how'),
@@ -432,7 +432,7 @@ export const settingsStrings = {
     kinds: {
       vouch: 'Devices said to be someone’s',
       signs: 'Keys the devices sign with',
-      'revoke-key': 'Devices taken out',
+      'revoke-key': 'Devices removed',
       'key-event': 'Changes to people’s identity keys',
       policy: 'Changes to people and permissions',
       checkpoint: 'Checkpoints of the order',

@@ -620,29 +620,100 @@ describe('the gate, step 4', () => {
     }
   });
 
-  // The fault 1043's fifth part names (a restriction says no line), shown: not mended here, as its mend is a change of
-  // form (the restriction saying what its maker held). `fails`: it turns as the fault is mended, and is to be made a
-  // plain test then.
-  it.fails('keeps on every device a change taken before its maker was restricted, a device that was off then too', async () => {
+  // A restriction says what its maker held (1055): what is in that history stands as it was there.
+  it('keeps on every device a change taken before its maker was restricted, a device that was off then too', async () => {
     const r = repo();
     const before: GateContext = policy();
-    const after: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id] });
-    // Bo changes the notes while he may. Ada's device takes the change; then Ada keeps the notes to herself.
+    // Bo changes the notes while he may. Ada's device takes the change; then Ada keeps the notes to herself, her device
+    // saying what it held.
     const bos = await commit(r, 'notes.md', '# Notes\n\nBo’s tide.\n', bo.key);
     expect((await gate(r.git, r.base, bos, before)).refused).toEqual([]);
+    const after: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id], cutoff: [bos], inSpaces: [] });
+    // What Bo changes after it, not knowing, is refused, as before.
+    const late = await commit(r, 'notes.md', '# Notes\n\nBo’s tide, and more.\n', bo.key);
+    expect((await gate(r.git, bos, late, after)).refused.map((x) => [x.path, x.commit])).toEqual([['notes.md', late]]);
     run(r.dir, 'checkout', '-q', '-b', 'off', r.base);
     const h = await startHost({ dir: r.dir });
     try {
-      // A device that was off all the while hears of both at once: Bo's change is refused there, and kept out.
+      // A device that was off all the while hears of both at once: Bo's change, taken before, is taken there too.
       h.host.gate = (x, y) => gate(h.host.git, x, y, after);
+      expect((await gate(r.git, r.base, bos, after)).refused).toEqual([]);
       const onTheOne = await h.host.merge(r.base, bos);
-      expect(run(r.dir, 'show', `${onTheOne.commit}:notes.md`)).toBe('# Notes\n\nThe tide was out.');
-      // Ada's device, which holds Bo's change, brings that merge in: the change it had taken stays.
-      const onAdas = await h.host.merge(bos, onTheOne.commit);
-      expect(run(r.dir, 'show', `${onAdas.commit}:notes.md`)).toBe('# Notes\n\nBo’s tide.');
+      expect(run(r.dir, 'show', `${onTheOne.commit}:notes.md`)).toBe('# Notes\n\nBo’s tide.');
+      // And what came after it is kept out there as everywhere.
+      const withLate = await h.host.merge(onTheOne.commit, late);
+      expect(run(r.dir, 'show', `${withLate.commit}:notes.md`)).toBe('# Notes\n\nBo’s tide.');
     } finally {
       await h.close();
     }
+  });
+
+  it('a change refused before a later restriction stays refused though that restriction’s maker held the merge that kept it out', async () => {
+    const r = repo();
+    const first: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id], cutoff: [r.base], inSpaces: [] });
+    // Bo, kept from the notes, changes them all the same; Ada's device keeps the change out as it merges.
+    const bos = await commit(r, 'notes.md', '# Notes\n\nBo’s tide.\n', bo.key);
+    expect((await gate(r.git, r.base, bos, first)).refused.map((x) => x.path)).toEqual(['notes.md']);
+    const h = await startHost({ dir: r.dir });
+    try {
+      h.host.gate = (x, y) => gate(h.host.git, x, y, first);
+      const kept = await h.host.merge(r.base, bos);
+      expect(run(r.dir, 'show', `${kept.commit}:notes.md`)).toBe('# Notes\n\nThe tide was out.');
+      // A second restriction, of another file, whose maker held that merge: Bo's change is in its history, and the
+      // merge that kept it out is too. A device that was off takes the history as it stands there.
+      const second: GateContext = policy({ t: 'perm', path: 'notes.md', write: [ada.id], cutoff: [r.base], inSpaces: [] }, { t: 'perm', path: 'other.md', write: [ada.id], cutoff: [kept.commit], inSpaces: [] });
+      h.host.gate = (x, y) => gate(h.host.git, x, y, second);
+      const off = await h.host.merge(r.base, kept.commit);
+      expect(run(r.dir, 'show', `${off.commit}:notes.md`)).toBe('# Notes\n\nThe tide was out.');
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('reads no line of a group admin’s, and keeps someone’s own file theirs within a workspace admin’s (1055)', async () => {
+    const r = repo();
+    // Bo, an admin of a group and not of the workspace, takes Ada out of it, his device saying what it held: the
+    // operation counts and its commits are not read, as he could name a history of his own making.
+    const made = 'c'.repeat(40);
+    const entries: PolicyEntry[] = [];
+    const personOf = (k: string) => [ada, bo].find((p) => hex(p.key) === k)?.id ?? null;
+    const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+    const add = (op: PolicyOp, by: typeof ada) => entries.push(makeOp(WS, op, op.t === 'genesis' ? [] : evaluate(entries, ctx()).heads, by.key));
+    add({ t: 'genesis', state: firstState(ada.id) }, ada);
+    add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, ada);
+    add({ t: 'grant', group: 'editors', who: bo.id, role: 'admin' }, ada);
+    add({ t: 'grant', group: 'editors', who: ada.id, role: 'member' }, ada);
+    add({ t: 'revoke', group: 'editors', who: ada.id, cutoff: [made], inSpaces: [] }, bo);
+    const groups = evaluate(entries, ctx());
+    expect(groups.role(ada.id, 'editors')).toBeNull();
+    expect(groups.stands.commits).toEqual([]);
+    // Ada writes a file that is Bo's own; her device then restricts another file, holding that commit. It is refused
+    // all the same: whose a person's own file is, is not the admins' to say.
+    const own = `notes.md.files/@${bo.id}.jsonld`;
+    mkdirSync(join(r.dir, 'notes.md.files'));
+    const adas = await commit(r, own, '{}\n', ada.key);
+    const plain = (await gate(r.git, r.base, adas, policy())).refused.map((x) => x.path);
+    const within = policy({ t: 'perm', path: 'other.md', write: [ada.id], cutoff: [adas], inSpaces: [] });
+    expect(within.policy.stands.commits).toEqual([adas]);
+    expect((await gate(r.git, r.base, adas, within)).refused.map((x) => x.path)).toEqual(plain);
+    expect(plain).toEqual([own]);
+    // And a beginning carries what stands: the state it says, read again, has the same commits.
+    const state = within.policy.state!('e'.repeat(64));
+    expect(state.stands).toEqual([adas]);
+    const begun = makeOp(WS, { t: 'genesis', state }, [], ada.key);
+    expect(evaluate([begun], { workspace: WS, pin: begun.id, personOf }).stands.commits).toEqual([adas]);
+  });
+
+  it('waits for a commit a restriction’s maker held that is not here, where it would refuse', async () => {
+    const r = repo();
+    const absent = 'ab'.repeat(20);
+    const bos = await commit(r, 'notes.md', '# Notes\n\nBo’s tide.\n', bo.key);
+    const after: GateContext = { ...policy({ t: 'perm', path: 'notes.md', write: [ada.id], cutoff: [absent], inSpaces: [] }), waitForCommit: () => true };
+    const g = await gate(r.git, r.base, bos, after);
+    expect(g.refused).toEqual([]);
+    expect(g.waitFor).toEqual([`commit:${absent}`]);
+    // Waited for no longer: refused by what is here.
+    expect((await gate(r.git, r.base, bos, { ...after, waitForCommit: () => false })).refused.map((x) => x.path)).toEqual(['notes.md']);
   });
 
   it('keeps a refused change out though it comes merged with an allowed change to the same file, whichever parent is first (0136)', async () => {

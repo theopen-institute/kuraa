@@ -14,7 +14,7 @@ import { JsonStore } from '../json-store.js';
 import type { WorkspaceIdentity } from './config.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
 import { WORKSPACE, type Policy } from './policy.js';
-import { boundGrantMessage, isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
+import { boundGrantMessage, isGroupName, letInMessage, type JoinRole, type LetIn, type PolicyOp } from './policyOps.js';
 import type { HandoverGiver } from './policyMaking.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
@@ -51,15 +51,15 @@ export const POLICY_AWAITED = 'it is still waiting for the workspace’s policy:
  */
 export const SERVER_ONE_PERSON = 'a server lets people in only by a link for one person';
 
-/** What a device removed is turned away with: a join turned away so joins as a new device (hub-joins.ts, 1040). */
-export const REMOVED = 'this device was removed from the workspace';
-
 /**
- * What a device says to one joining by a link when it could not say in the policy that it let it in (1000 A7: a policy
- * operation held back, the signer gone, a disk refusing): nothing used up, nobody let in. Not a refusal of the link: the
- * joining device waits, and is let in as it connects again (join.ts).
+ * What a device says to one joining by a link when it could not give its word that it let it in (1000 A7; 1054: the
+ * signer gone): nobody let in. Not a refusal of the link: the joining device waits, and is let in as it connects again
+ * (join.ts).
  */
 export const LET_IN_AGAIN = 'it could not be let in just now: it may ask again';
+
+/** What a device removed is turned away with: a join turned away so joins as a new device (hub-joins.ts, 1040). */
+export const REMOVED = 'this device was removed from the workspace';
 
 /** What making and keeping invite links reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface InvitingContext {
@@ -226,15 +226,23 @@ export class Inviting {
   }
 
   /**
-   * Joined by a link that puts its holder in a group: say so in the policy,
-   * with the link's grant (once: done already, it is not done again).
+   * Joined by a link that puts its holder in a group: say so in the policy, with the link's grant and the word of the
+   * device that let this one in (`letIn`, 1054: the join counts by it). Once: where a join of this key's by the link
+   * is made and its maker is in the group by it (or a server, one), or one with the same word is made already, it is
+   * not made again; where one was made and they are not in, it is, with the word given now.
    */
-  async joinPolicy(l: InviteLink, key: KeyPair): Promise<void> {
+  async joinPolicy(l: InviteLink, key: KeyPair, letIn?: LetIn): Promise<void> {
     const g = l.grant;
     if (!g || !(await this.ctx.workspace())) return;
     const records = await this.ctx.records();
     const signer = key.publicKey.toString('hex');
-    if (records.some((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.link === l.id && r.signer === signer)) return;
+    const made = records.filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.link === l.id && r.signer === signer);
+    if (made.length) {
+      if (!letIn || made.some((r) => r.op?.t === 'join' && r.op.letIn?.sig === letIn.sig)) return;
+      const policy = await this.ctx.policy(records);
+      const person = (await this.ctx.who(records)).personOf.get(signer)?.key;
+      if (made.some((r) => policy.counted.has(r.subject)) && (g.role === 'server' ? policy.isServer(signer) : !!person && policy.role(person, g.group) !== null)) return;
+    }
     // A link of its own key (0121): its key's word that this signing key is its holder's.
     const proof = g.linkKey ? linkProofFor(l, signer) : null;
     if (g.linkKey && !proof) throw new Error('This invite link is missing its key: ask for a new one');
@@ -242,6 +250,7 @@ export class Inviting {
       t: 'join', group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key,
       ...(g.linkKey && proof ? { linkKey: g.linkKey, linkProof: proof } : {}),
       ...(g.linkKey && g.role === 'server' ? { reads: 'all' as const } : {}),
+      ...(letIn ? { letIn } : {}),
     }, key, g.role === 'server' ? {} : { named: true });
   }
 
@@ -301,57 +310,42 @@ export class Inviting {
   }
 
   /**
-   * Say in the policy that this device let someone in by a link (policy.ts,
-   * admit): it checked the link, so a join by its grant counts for them.
-   * `signer`: the key their join is signed with.
+   * This device's word that it let the holder of `signer` in by a link (1054): it checked the link, by its own clock,
+   * and their join carries the word, counts by it where this device's person could have made the link (0711), and
+   * uses it up.
+   * Null where the workspace has no policy to say it in.
    */
-  async admit(link: string, signer: string, key: KeyPair): Promise<void> {
-    if (!isHexKey(signer) || !(await this.ctx.pin()) || !(await this.ctx.policy()).founded) return;
-    await this.ctx.makePolicy({ t: 'admit', link, key: signer }, key);
-  }
-
-  /**
-   * Whether a device has said in the policy that it let the holder of `signer` in by the link (admit): a join by it
-   * counts only after one (0711), and uses it up. Read where a device in already joins by a link (0883, hearing.ts): let in by it
-   * before (a server's join tried again, 0099), nothing is said again.
-   */
-  async letInBy(link: string, signer: string): Promise<boolean> {
-    const records = (await this.ctx.records()).filter((r) => r.kind === 'policy');
-    // One that counts: anyone can make one that does not (the third full audit: it kept a device that may from saying so).
-    const counted = (await this.ctx.policy()).counted;
-    if (!records.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer && counted.has(r.subject))) return false;
-    // Not where a join by it has counted since: that used the word up (judging.ts, join), and the next needs one anew.
-    return !records.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && counted.has(r.subject));
+  async letInWord(link: string, signer: string, key: KeyPair): Promise<LetIn | null> {
+    const ws = await this.ctx.workspace();
+    const pin = await this.ctx.pin();
+    if (!ws || !isHexKey(signer) || !pin || !(await this.ctx.policy()).founded) return null;
+    const at = Date.now();
+    return { by: key.publicKey.toString('hex'), at, sig: signHex('device', key, letInMessage(ws.id, pin, link, signer, at)) };
   }
 
   /**
    * Whether a link for one person, used, was used by the holder of `signer`, who may be let in by it again (1040): a
-   * join stopped midway (the app closed, the phone put away) left its folder half made and the link used, for good.
-   * A device said in the policy that it let that key in by it (admit, in a record that counts); no one revoked the
-   * link on purpose; the key was not cut or dropped; and where its join has counted, its person is in still. It lets
-   * no one else in: who holds the link and that key is shown as at the first time (admission.ts, checkByLink).
+   * join stopped midway (the app closed, the phone put away) left its folder half made. The join that used it, as the
+   * policy counts it, is theirs (or a server's own, 0099) and they are in still; no one revoked the link on purpose;
+   * the key was not cut or dropped. It lets no one else in: who holds the link and that key is shown as at the first
+   * time (admission.ts, checkByLink).
    */
   async usedBy(link: string, signer: string): Promise<boolean> {
     const records = await this.ctx.records();
     const policy = await this.ctx.policy();
-    const policies = records.filter((r) => r.kind === 'policy');
-    if (!policies.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer && policy.counted.has(r.subject))) return false;
+    const by = policy.usedBy.get(link);
+    if (by === undefined) return false;
     if (records.some((r) => r.kind === 'revoke-link' && r.subject === link && r.name !== 'used')) return false;
     if (policy.out.keys.has(signer) || (await this.ctx.cutKeys()).has(signer)) return false;
-    const joined = policies.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && policy.counted.has(r.subject));
-    if (!joined) return true;
-    const person = (await this.ctx.who(records)).personOf.get(signer);
-    return !!person && !!policy.role(person.key);
+    const person = (await this.ctx.who(records)).personOf.get(signer)?.key;
+    return person ? by === person && !!policy.role(person) : by === signer && policy.isServer(signer);
   }
 
-  /** A link for one person has let them in: on record, so no device lets anyone else in by it. */
-  async useLink(id: string): Promise<void> {
-    await this.ctx.decide('revoke-link', id, { name: 'used' });
-  }
-
-  /** Of those, the links for one person that were used. */
+  /** The links for one person that were used: a join by each counts (1054). */
   async usedLinks(): Promise<string[]> {
-    return (await this.ctx.records()).filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject);
+    // TRANSITION(1054, until 0.41): and those a device of before kept as used, on record, as it let someone in.
+    const before = (await this.ctx.records()).filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject);
+    return [...new Set([...before, ...(await this.ctx.policy()).usedBy.keys()])];
   }
 
   /**
@@ -363,7 +357,7 @@ export class Inviting {
    */
   async linkTopics(now = Date.now()): Promise<{ topics: string[]; next: number }> {
     const ws = await this.ctx.workspace();
-    const revoked = new Set([...(await this.ctx.revokedLinks()), ...(await this.ctx.policy()).unlinked]);
+    const revoked = new Set([...(await this.ctx.revokedLinks()), ...(await this.ctx.policy()).unlinked, ...(await this.ctx.policy()).usedBy.keys()]);
     const topics = new Set<string>();
     let next = 0;
     // Made by a person's device in the workspace (0099: not a server's, which makes none), the latest 32: every member

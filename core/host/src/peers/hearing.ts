@@ -16,11 +16,12 @@ import { MAX_PROOF } from './identity.js';
 import { belongs } from './topics.js';
 import { wasShown } from './keyBefore.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
-import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, type ControlMessage, type PeerLink } from './link.js';
+import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, type ControlMessage, type PeerLink, type RefusalCode } from './link.js';
 import type { Awaited } from './linkState.js';
 import { saidByPeer } from './said.js';
-import { REMOVED } from './inviting.js';
+import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, POLICY_AWAITED, REMOVED, SERVER_ONE_PERSON } from './inviting.js';
 import type { SigningKey } from '../signer.js';
+import type { LetIn } from './policyOps.js';
 
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
 const MAX_VERSIONS = 256;
@@ -47,8 +48,16 @@ export function byeHeardHere(reason: string): string {
   return reason;
 }
 
-/** Whether a turning away says the two run Kuraas that do not sync, as it went or as heard here: mended by an update, not for good. */
-export const saysOlder = (reason: string): boolean => [THEY_ARE_OLDER, I_AM_OLDER].some((r) => reason === r || reason === byeHeardHere(r));
+/** The code of a reason this device turns another away with: from its own words, as it sends them (bye). */
+function codeOf(reason: string): RefusalCode | undefined {
+  if (reason === THEY_ARE_OLDER || reason === I_AM_OLDER) return 'older';
+  if (reason.includes(NOT_MINE_TO_LET_IN)) return 'others';
+  if (reason.includes(SERVER_ONE_PERSON)) return 'server-one';
+  if (reason.includes(LET_IN_AGAIN)) return 'again';
+  if (reason.includes(POLICY_AWAITED)) return 'awaited';
+  if (reason.includes(REMOVED)) return 'removed';
+  return undefined;
+}
 
 /**
  * The most hellos taken from a device not let in yet (0225: a stranger's tens of thousands, each heard, in the moment
@@ -92,7 +101,7 @@ export interface HearingContext {
   /** Signed records taken (node.ts, takeRecords). */
   takeRecords(link: PeerLink, records: unknown[]): Promise<void>;
   /** A device let in by a link, welcomed (welcomes.ts). */
-  welcome(link: PeerLink): Promise<void>;
+  welcome(link: PeerLink, letIn?: LetIn | null): Promise<void>;
   /** The removed devices read again (node.ts, refresh). */
   refresh(): Promise<void>;
   membersChanged(except?: PeerLink): Promise<void>;
@@ -172,7 +181,8 @@ export class Hearing {
 
   /** Told to go, and why, and closed in a moment: told nothing more (prove), and nothing more taken from it (inbox.ts). */
   private bye(link: PeerLink, reason: string): void {
-    link.send({ type: 'bye', reason });
+    const code = codeOf(reason);
+    link.send({ type: 'bye', reason, ...(code ? { code } : {}) });
     link.turnedAway();
     setTimeout(() => link.close(), 100);
   }
@@ -416,9 +426,9 @@ export class Hearing {
    * A device in already, joining again by a link: a server whose join got as far as its join, then stopped, tried
    * again as the same device (0099); or a device of someone in the workspace joining by a link into a group (0883:
    * every link for someone who may change is one, 0729), its copy going on in place (hub-joins.ts). Welcomed as one
-   * let in is, so its join goes on, rather than waiting for ever; and where no device has let its holder in by the
-   * link yet, let in here first, the link checked, as a stranger's is (admit), else its join would count for nothing
-   * (notLetIn); not by a device that may not (0711), which leaves it to one that may, as for a stranger. Only one
+   * let in is, so its join goes on, rather than waiting for ever; with this device's word that it let its holder in by
+   * the link, the link checked, as a stranger's is (1054), else its join would count for nothing (notLetIn); not by a
+   * device that may not (0711), which leaves it to one that may, as for a stranger. Only one
    * joining anew, which knows no secret yet (belongs): a member showing the link it came in by (joinedProof) is
    * welcomed as before. Whether it was: not one turned away.
    */
@@ -429,7 +439,9 @@ export class Hearing {
         this.turnAway(link, h, again.why);
         return false;
       }
-      if (!again.before) this.ctx.log(`peers: let ${member.name} (${link.key.slice(0, 8)}…), in already, in by invite link ${again.l.id}${again.l.once ? ', now used' : ''}`);
+      this.ctx.log(`peers: let ${member.name} (${link.key.slice(0, 8)}…), in already, in by invite link ${again.l.id}`);
+      await this.ctx.welcome(link, again.letIn);
+      return true;
     }
     await this.ctx.welcome(link);
     return true;
@@ -443,8 +455,9 @@ export class Hearing {
     const recently = this.ctx.admission.letIn.get(link.key);
     if (!recently || recently.until <= Date.now() || this.ctx.isOut(link.key)) return undefined;
     // Still joining (it shows the link and its signing key, and knows no secret yet): its welcome went to the
-    // connection it had, replaced meanwhile, so it is welcomed on this one, or it would wait for it in vain (0225).
-    if (h.link !== undefined && h.signer !== undefined && !link.belongs) await this.ctx.welcome(link);
+    // connection it had, replaced meanwhile, so it is let in by its link again on this one, the link checked as at
+    // first (byLink: nothing was used up), or it would wait for its welcome in vain (0225).
+    if (h.link !== undefined && h.signer !== undefined && !link.belongs) return undefined;
     return { key: link.key, name: recently.name };
   }
 
@@ -455,10 +468,10 @@ export class Hearing {
       this.turnAway(link, h, admitted.why);
       return undefined;
     }
-    const { l, name } = admitted;
+    const { l, name, letIn } = admitted;
     await this.ctx.refresh();
-    this.ctx.log(`peers: paired with ${name} (${link.key.slice(0, 8)}…), by invite link ${l.id}${l.once ? ', now used' : ''}`);
-    await this.ctx.welcome(link);
+    this.ctx.log(`peers: paired with ${name} (${link.key.slice(0, 8)}…), by invite link ${l.id}`);
+    await this.ctx.welcome(link, letIn);
     // Not waited for, and so caught: it may still be going when this device closes (its folder gone, say).
     void this.ctx.membersChanged(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
     return { key: link.key, name };

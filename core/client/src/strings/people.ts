@@ -343,7 +343,7 @@ export const peopleStrings = {
     addTo: 'Add',
     member: 'member',
     admin: 'admin',
-    takeOut: 'Take out',
+    takeOut: 'Remove',
     /** How the workspace is read (0073, step 5): said first under Permissions. */
     /** The owner's box (0876): short; what it does is its tip's. */
     ownerReads: 'Owner can read everything',

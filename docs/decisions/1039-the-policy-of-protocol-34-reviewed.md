@@ -266,7 +266,7 @@ Steps 2, 3 and 4 built; 1 and 5 not.
 
 ## Later
 
-- The admit carried in the join.
+- The admit carried in the join. *Done in [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md).*
 - A drop of a key no one has claimed refused.
 - The taken-out mark and `effect`'s second checks removed.
 - The wiki saying that work is judged by the policy as it stands when it comes.

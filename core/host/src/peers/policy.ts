@@ -166,6 +166,8 @@ export interface PolicyParts {
    * operation's ID). A device of a reader holding one says it (spaceCutoffs.ts).
    */
   cutoffsOwed?: { of: string; space: string }[];
+  /** What the makers of restrictions held (1055): judging.ts, `stands`. */
+  stands?: { commits: string[]; inSpaces: string[] };
   /**
    * Spaces (step 5): ID → who may read it, and who made it; in a sealed workspace, `agreed`, the audience its readers
    * last agreed to, where it is not the audience itself (0073, step 2b).
@@ -223,6 +225,12 @@ export class Policy {
   readonly out: Cuts;
   /** The spaces removals left to their readers that no reader has said a cutoff of yet (0959): PolicyParts.cutoffsOwed. */
   readonly cutoffsOwed: { of: string; space: string }[];
+  /**
+   * What the makers of restrictions held (1055), admins of the workspace's, all together: the commits of the
+   * workspace's own history, and the spaces' tips. What is in their history stands as it is there, whatever the rules
+   * say now of who may change what (gate.ts, stood).
+   */
+  readonly stands: { commits: string[]; inSpaces: string[] };
   readonly spaces: Map<string, SpaceEntry>;
   readonly owner: string | null;
   readonly judged: string[];
@@ -288,6 +296,7 @@ export class Policy {
     this.clashes = p.clashes ?? [];
     this.out = p.out ?? noCuts();
     this.cutoffsOwed = p.cutoffsOwed ?? [];
+    this.stands = p.stands ?? { commits: [], inSpaces: [] };
     this.spaces = p.spaces ?? new Map();
     this.owner = p.owner ?? null;
     this.judged = p.judged ?? [];

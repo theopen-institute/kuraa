@@ -27,8 +27,8 @@ import type { PastVersionsSetting } from './letGo.js';
 import { createOnly, keyJson, type SecretPair } from '../base/keys.js';
 import { gate, restsOnAbsent, type GateContext } from './gate.js';
 import { Identity } from './identity.js';
-import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, POLICY_AWAITED, REMOVED, SERVER_ONE_PERSON } from './inviting.js';
-import { saysOlder } from './hearing.js';
+import { REMOVED } from './inviting.js';
+import type { RefusalCode } from './link.js';
 import { syncGitOf, type TokensAt } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
@@ -236,22 +236,22 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       clearTimeout(refusal);
       reject(e);
     });
-    node.events.refused = (link, reason) => {
+    node.events.refused = (link, reason, code) => {
       report.saw(`${link.remote ?? `${link.key.slice(0, 8)}…`} turned it away: ${reason}`);
       if (done || refusal) return;
       // Not a refusal of the link (0711): a device of someone who may invite people may still come, so wait on.
-      if (reason.includes(NOT_MINE_TO_LET_IN)) {
+      if (code === 'others') {
         onlyOthers = true;
         return;
       }
       // Nor a server's, turning away a link for anyone (0112): a device of a person in it may let this one in by it.
-      if (reason.includes(SERVER_ONE_PERSON)) {
+      if (code === 'server-one') {
         onlyServers = true;
         return;
       }
       // Nor one that could not let it in just now (1000 A7): nothing was used up, and it lets this one in as it connects
       // again (Hyperswarm connects again by itself), so wait on.
-      if (reason.includes(LET_IN_AGAIN)) {
+      if (code === 'again') {
         askAgain = true;
         return;
       }
@@ -260,12 +260,12 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       // device's key is the same in every workspace (1040), so someone taken out of this one who shares another with
       // it could say so too, and the join was given up for good on their word. Another device's refusal ends this try,
       // and the join is gone on with.
-      const lasting = link.key === l.issuer.key && refusalLasts(reason);
+      const lasting = link.key === l.issuer.key && refusalLasts(code);
       refusal = setTimeout(() => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        reject(new LinkRefused(`Could not join: ${why}`, { lasting, removed: why.includes(REMOVED), byMaker: link.key === l.issuer.key }));
+        reject(new LinkRefused(`Could not join: ${why}`, { lasting, removed: code === 'removed', byMaker: link.key === l.issuer.key }));
       }, 8000);
     };
     // Out even with its join (0099): said at once, as why.
@@ -780,7 +780,7 @@ const COPY_MS = 120_000;
  * refused (used, revoked, expired, its maker out). Not where the device could not say yet (its policy not here), nor
  * where the two run Kuraas that do not sync, which an update mends: a join cut short is gone on with through those.
  */
-export const refusalLasts = (reason: string): boolean => !reason.includes(POLICY_AWAITED) && !saysOlder(reason);
+export const refusalLasts = (code: RefusalCode | undefined): boolean => code !== 'awaited' && code !== 'older';
 
 /** None of the devices a copy could come from answered in time (copyFromDevice): not one that refused. */
 export class Unreached extends Error {

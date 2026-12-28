@@ -7,7 +7,7 @@ import type { Repository } from '../repository.js';
 import type { DeviceFor } from './personKeys.js';
 import type { WakeAddress } from './wake.js';
 import type { MemberRecord } from './records.js';
-import type { ControlMessage, DataFrame, PeerLink } from './link.js';
+import type { ControlMessage, DataFrame, PeerLink, RefusalCode } from './link.js';
 import type { PastVersionsFacts, PastVersionsSetting } from './letGo.js';
 import type { JoinReport } from './joinReport.js';
 
@@ -177,7 +177,8 @@ export interface NodeEvents {
   /** A key revoked as lost or stolen (0454), the record taken from another device. */
   lost?(r: MemberRecord): void;
   /** A device turned this one away, saying why. */
-  refused?(link: PeerLink, reason: string): void;
+  /** Turned away by a device: why, as said here, and its code where it said one (link.ts, RefusalCode). */
+  refused?(link: PeerLink, reason: string, code?: RefusalCode): void;
   /** Joining, this device is out of the workspace even with its own join counted: why (0099). */
   out?(why: string): void;
   /** A device does not hold these policy operations, asked for as its commits name them (gate.ts). */

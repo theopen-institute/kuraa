@@ -6,7 +6,7 @@ changes: [0073, 0778, 0916, 0938, 1029, 1030, 1040]
 # 1041 · A person's key, and three acts: a device joins a person, a person or a server joins a workspace
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md).
+> Changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md) and [1056](1056-a-workspaces-secret-that-stays-traced.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-26), as relayed from the review of 1040; written for the owner to read before

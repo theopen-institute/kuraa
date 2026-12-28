@@ -492,7 +492,7 @@ export class PeerNode {
       letGo: (link) => this.membership.letGo(link),
       prove: (link, h) => this.hellos.prove(link, h),
       takeRecords: (link, records) => this.takeRecords(link, records),
-      welcome: (link) => this.welcomes.welcome(link),
+      welcome: (link, letIn) => this.welcomes.welcome(link, letIn),
       refresh: () => this.refresh(),
       membersChanged: (except) => this.membersChanged(except),
       signingKeyNow: () => this.signingKeyNow(),

@@ -43,7 +43,7 @@ describe('the log begun again in place (1020)', () => {
     const before = await roles(w.laptop, w.people);
     expect(before).toEqual(['admin', 'admin', 'member', null]);
     const secrets = await Promise.all(w.devices.map(async (d) => (await d.id.workspace())!.secret));
-    expect((await kinds(w.laptop)).policy).toBeGreaterThan(8);
+    expect((await kinds(w.laptop)).policy).toBeGreaterThan(5);
     const pin0 = (await w.laptop.id.pin())!;
     const listed = { genesis: pin0, records: await w.phone.id.records() };
     const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
@@ -55,7 +55,7 @@ describe('the log begun again in place (1020)', () => {
     // The log of before is kept beside, as signed, in a file of its own: every operation and checkpoint it held.
     const kept = JSON.parse(readFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${pin0}.json`), 'utf8')) as { genesis: string; goesOn: string; records: { kind: string }[] };
     expect(kept).toMatchObject({ genesis: pin0, goesOn: genesis });
-    expect(kept.records.filter((r) => r.kind === 'policy').length).toBeGreaterThan(7);
+    expect(kept.records.filter((r) => r.kind === 'policy').length).toBeGreaterThan(4);
     expect(kept.records.some((r) => r.kind === 'checkpoint')).toBe(true);
     // The laptop holds its genesis and the one before (kept for a device away across several), and no checkpoint of before.
     expect(await kinds(w.laptop)).toMatchObject({ policy: 2 });
@@ -132,8 +132,8 @@ describe('the log begun again in place (1020)', () => {
     const w = await workspace();
     const was = (await w.laptop.id.pin())!;
     const before = await roles(w.laptop, w.people);
-    // The laptop's writing, tidying a log of eight operations or more.
-    const cp = new Checkpointing({ identity: w.laptop.id, self: () => w.laptop.self, signing: async () => w.laptop.key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined, tidiedAt: 8 });
+    // The laptop's writing, tidying a log of six operations or more.
+    const cp = new Checkpointing({ identity: w.laptop.id, self: () => w.laptop.self, signing: async () => w.laptop.key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined, tidiedAt: 6 });
     // Something not placed yet: placed first, the log left as it is; tidied at the next look.
     await removeP(w.bos, w.cy);
     await meet(w.bos, w.laptop);

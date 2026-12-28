@@ -236,6 +236,8 @@ export class NodeHistory {
       again: () => this.spacesMoved(),
       moved: () => {
         void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e));
+        // A chain moved, or came: it may hold what a pack log here does (step 7, part 5).
+        this.sealedPacks.look();
         // A chain held here grew, as a carried log does (0832): a server keeping plain history asks again whether the
         // sealed packs it carries hold it now (the trial, 2026-12-18).
         ctx.events().carriedGrew?.();
@@ -344,6 +346,20 @@ export class NodeHistory {
       const here = r.device === this.ctx.myKey();
       return { name: here ? this.ctx.name() : (names.get(r.device) ?? `${r.device.slice(0, 8)}…`), here, why: r.why, at: r.at };
     });
+  }
+
+  /** The pack logs kept still, for Health (0868, step 7): whose, by the member's name, each once, and why (SealedPacks.logsKept). */
+  async logsKept(): Promise<{ name: string; why: string }[]> {
+    const kept = await this.sealedPacks.logsKept();
+    if (!kept.length) return [];
+    const names = new Map((await this.ctx.identity.members()).map((m) => [m.key, m.name]));
+    const out = new Map<string, string>();
+    for (const { by, why } of kept) {
+      const device = (await this.ctx.identity.devicesSigningWith(by))[0];
+      const name = device === this.ctx.myKey() ? this.ctx.name() : ((device && names.get(device)) ?? `${by.slice(0, 8)}…`);
+      if (!out.has(name)) out.set(name, why);
+    }
+    return [...out].map(([name, why]) => ({ name, why }));
   }
 
   /**
@@ -530,7 +546,9 @@ export class NodeHistory {
    * key, would otherwise seal it only at its next. Nothing is written where nothing moved.
    */
   started(): void {
-    if (this.chains() && !this.ctx.listeningOut() && !this.ctx.closing()) this.spacesMoved();
+    if (!this.chains() || this.ctx.listeningOut() || this.ctx.closing()) return;
+    this.spacesMoved();
+    this.sealedPacks.look();
   }
 
   /** The chains of the spaces this device reads, read from where they were left (0868, step 4). */

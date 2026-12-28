@@ -216,6 +216,11 @@ export class PeerNode {
     return this.history.sealedRefused();
   }
 
+  /** The pack logs kept still, not known to be on a chain (0868, step 7), for Health (nodeHistory.ts). */
+  logsKept(): Promise<{ name: string; why: string }[]> {
+    return this.history.logsKept();
+  }
+
   /** What another device of the workspace offers to do (0368), live or as it last said (saying.ts, offersOf). */
   offersOf(key: string): { offers: Offer[]; at: number; live: boolean } | null {
     return this.saying.offersOf(key);

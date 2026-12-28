@@ -18,8 +18,8 @@ changes: [0073, 0756, 0757, 0769, 0859]
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
 built (the switch with it), but for step 3's letting go of a chain no longer read (built in step 7, part 4); step 5 built, but for fetching back a
 let-go version; step 6 built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
-**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first three parts built and merged; its fourth built, with one full copy of a space shared by its chains
-(*One full copy for a space, shared*).
+**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first four parts built and merged, the fourth with one full copy of a space shared by its
+chains (*One full copy for a space, shared*); its fifth built.
 
 ## Why
 
@@ -543,9 +543,27 @@ others; step 7 ends the trial.
       A person leaves a space by leaving the workspace, or a group it is read by; a file given other readers goes to another
       space, and its old one's chains stay. A space no one left can open stays too, on servers and all, until someone takes
       it out by hand (the owner, 2026-12-28); nothing in the app does that yet. *Built.*
-   5. **Carried over**, a carry of its own: what the logs here hold and this device has not read, taken in; its own
-      chain written; then its logs deleted, only once both are done. A server, which reads none, deletes a log once a
-      chain it holds is said by a member to hold that log's work, and says in Health which it still keeps.
+   5. **The logs let go of**, each only once its work is on a chain, never by the clock. No log is written any more, and every
+      device that may link (36) writes chains, so none grows. So:
+      - a device that reads a log's space sees so by itself: it has read the log to its end, and each branch and shelf the
+        log left the space at is held by this device's own chain. Or the log's own device has a chain, read here, which
+        began with all it had. It then deletes the log, notes that it did and which chain holds it, and says so to the
+        devices it meets (`held` in the `pack-logs` message: the log, the chain, its number, how far the log was read);
+      - one that does not read the space, as a server, goes by such a word, from a device whose person reads it, once it
+        holds that chain as far as the word says, and has no more of the log than the word covers;
+      - one of its own is let go of the same way, by its own chain, and with it those it wrote under keys it has no more;
+      - a log that holds a past version still to be had back (part 3) waits for it;
+      - a log said again is not taken back, but where it is said to be longer than it was: then it is read on from there;
+      - a log whose signer reads its space no more is no longer let go of after a week by those who carry it: as a chain
+        (part 4), it goes once its work is held;
+      - the shelves of a device that has no chain, one away since before chains, are in no chain but would keep its log for
+        good. Each reader's chain now carries those a log left here, until that device has a chain or is out. A shelf of
+        one who is out counts for nothing, here or in what a base says it holds (*One full copy*): no device keeps it;
+      - the logs' folder is deleted as Kuraa next starts once the last is gone;
+      - what stays is said in Health, whose and why, a week after the device first looked. On a server, in its own.
+
+      Not one of the carries (0754), which run as a workspace opens and say in Health at once what they could not: this waits
+      on what other devices hold, so it is looked at as chains, logs and words come. *Built.*
    6. **Tried** on a copy of the owner's state (`dev/scripts/trial-on-copy/`), then on the owner's Mac, iPhone and
       server.
    7. **Taken out**: `sealedPacks.ts` but for what chains use of it (taking a pack in, and when a space moved), the
@@ -621,8 +639,9 @@ A carrier still opens nothing. It takes a chain begun on a base only once that b
   whose every branch, as its maker read it, is reached by what the base holds. The chain of someone who reads the space no
   more goes once a base made by someone who reads it now says so (step 7, part 4). It costs little until then, being mostly
   thin packs.
-- **A chain with its device's own shelves in it is never said held**, so in the everyone-space the chain of someone who left
-  mostly stays: its shelves are in no one else's branches. Its thin packs stay with it, and the base it began on.
+- **The shelves of someone who left count for nothing** in what a base says it holds, as no device keeps them once their
+  device is out. As first built they counted, so in the everyone-space the chain of someone who left never went (changed in
+  part 5).
 
 ### What it costs
 
@@ -681,6 +700,11 @@ and the move of chains already there to their first base, which are the trial's 
   computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole
   workspace, unable to check signatures, readers judging all as they take it in.
+- Whether damage to a device's sealed repository is looked for, and how it is mended. Nothing looks now: devices compare
+  their chains by the last commit's id, so one whose files are damaged in place takes nothing again, and a new device can't
+  have the whole from it until the next base. Proposed (2026-12-28): each device checks what it keeps now and then, asks
+  another for what is damaged, and makes a new base from its plain history where none has it, before part 7 takes the logs'
+  code out.
 
 ## Later
 

@@ -620,8 +620,11 @@ export type ControlMessage =
    * hash, `have`; `reply`: answering the other's, not answered again), or the records where the other's differ.
    */
   | { type: 'space-keys'; have?: Record<string, string>; records?: unknown[]; reply?: boolean }
-  /** Pack logs (0073, sealedPacks.ts), only to a device whose person reads the space: each bound to its device by its signed word. */
-  | { type: 'pack-logs'; logs: unknown[] };
+  /**
+   * Pack logs (0073, sealedPacks.ts), only to a device whose person reads the space: each bound to its device by its signed
+   * word. `held` (0868, step 7): those this device let go of, each with the chain that holds its work.
+   */
+  | { type: 'pack-logs'; logs: unknown[]; held?: unknown[] };
 
 /** A ref's name as git allows one: no control characters, spaces or what git refuses. */
 const refName = z.string().refine((name) => !!name && name.length <= 1000 && !name.includes('..') && !name.startsWith('-') && !name.startsWith('/') && !name.endsWith('/')

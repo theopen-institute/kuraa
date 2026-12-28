@@ -95,7 +95,7 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     const w = workspace();
     // Stopped after the damaged file was taken out, before its copy was written: the copy kept beside the history.
     rmSync(w.object);
-    const mending = join(w.dir, '.git', 'kuraa', 'mending');
+    const mending = join(w.dir, '.git', 'kuraa', 'history', 'mending');
     mkdirSync(mending, { recursive: true });
     writeFileSync(join(mending, w.blob), w.bytes);
     const { h, asked } = host(w.dir, null);
@@ -221,7 +221,7 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     const object = join(w.dir, '.git', 'objects', first.slice(0, 2), first.slice(2));
     const raw = execFileSync('git', ['cat-file', 'commit', first], { cwd: w.dir });
     rmSync(object);
-    const mending = join(w.dir, '.git', 'kuraa', 'mending');
+    const mending = join(w.dir, '.git', 'kuraa', 'history', 'mending');
     mkdirSync(mending, { recursive: true });
     writeFileSync(join(mending, `${first}.commit`), raw);
     const { h } = host(w.dir, null);

@@ -78,7 +78,7 @@ const open = async (h: RunningHub, ...ids: string[]) => {
   }
 };
 const dirOf = (h: RunningHub, id: string) => (peers(h, id).node as unknown as { o: { dir: string } }).o.dir;
-const before = (dir: string) => join(execFileSync('git', ['-C', dir, 'rev-parse', '--absolute-git-dir'], { encoding: 'utf8' }).trim(), 'kuraa', 'device-before.json');
+const before = (dir: string) => join(execFileSync('git', ['-C', dir, 'rev-parse', '--absolute-git-dir'], { encoding: 'utf8' }).trim(), 'kuraa', 'device', 'device-before.json');
 const listed = async (h: RunningHub, id: string) => (await peers(h, id).status()).devices.filter((d) => !d.server).map((d) => `${d.person}:${d.key.slice(0, 8)}`);
 
 describe('the folders of before, brought under the device’s one key (1040)', () => {

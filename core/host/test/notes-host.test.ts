@@ -114,7 +114,7 @@ describe('the notes host (0601)', () => {
     expect(existsSync(join(kuraaDir, 'tides.md'))).toBe(false);
     await until(() => !existsSync(join(notesDir, 'tides.md')), 20_000, 'the note gone from the app’s folder');
     // The notes app has no Trash: kept beside its history, by the day it was put away.
-    const kept = join(git(notesDir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'deleted-kept');
+    const kept = join(git(notesDir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'work', 'deleted-kept');
     await until(() => existsSync(kept) && readdirSync(kept).length > 0, 10_000, 'kept');
     const [folder] = readdirSync(kept);
     expect(folder).toMatch(/^Notes \(deleted on another device\) \(deleted \d{4}-\d{2}-\d{2}\)/);
@@ -159,8 +159,8 @@ describe('the notes host (0601)', () => {
     await initWorkspace(notesDir, 'Notes', { kind: NOTES });
     // As a version before 1013 left it: a checkpoint that says no state, read by no device, among its records.
     const state = join(git(notesDir, 'rev-parse', '--absolute-git-dir'), 'kuraa');
-    mkdirSync(state, { recursive: true });
-    const file = join(state, 'records.json');
+    mkdirSync(join(state, 'shared'), { recursive: true });
+    const file = join(state, 'shared', 'records.json');
     const held = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as unknown[]) : [];
     writeFileSync(file, JSON.stringify([...held, signRecord({ kind: 'checkpoint', workspace: 'ab'.repeat(16), subject: 'a1'.repeat(32), placed: [`p:${'cd'.repeat(32)}`] }, crypto.keyPair())]));
     const checkpoints = () => (JSON.parse(readFileSync(file, 'utf8')) as { kind: string }[]).filter((r) => r.kind === 'checkpoint').length;

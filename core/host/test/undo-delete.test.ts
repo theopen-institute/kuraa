@@ -96,7 +96,7 @@ describe('a delete undone', () => {
     expect((await restore(undo)).status).toBe(410);
     expect(there('novel/b.md')).toBe(false);
     // What git never had is not lost: kept by Kuraa a while, where the device gives no Trash.
-    const kept = join(dir, '.git', 'kuraa', 'deleted-kept');
+    const kept = join(dir, '.git', 'kuraa', 'work', 'deleted-kept');
     const [folder] = readdirSync(kept);
     expect(folder).toMatch(/^novel \(deleted \d{4}-\d{2}-\d{2}\)$/);
     expect(readFileSync(join(kept, folder!, 'novel', 'scratch.log'), 'utf8')).toBe('mine alone\n');

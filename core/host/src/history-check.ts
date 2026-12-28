@@ -19,6 +19,7 @@ import { indexIds, packsIn } from './housekeeping.js';
 import { checkReached, type LetGoItem, unaccountedFor, unreadableOf, type WholeCopies } from './peers/index.js';
 import { SPACES } from './base/spaceRefs.js';
 import type { Repository } from './repository.js';
+import { inState, stateDirIn } from './base/stateFolder.js';
 
 /** How long between full checks, every file read: a week. */
 export const FULL_EVERY_MS = 7 * 24 * 60 * 60_000;
@@ -43,7 +44,7 @@ export interface HistoryCheckHost {
 }
 
 /** Where the last check's outcome is kept, beside the history. */
-const checkedFile = async (git: HistoryCheckHost['git']) => join(await git.gitDir(), 'kuraa', 'history-checked.json');
+const checkedFile = async (git: HistoryCheckHost['git']) => inState(stateDirIn(await git.gitDir()), 'history-checked.json');
 
 /** The last check, as kept; null where none was. */
 export async function lastChecked(git: HistoryCheckHost['git']): Promise<HistoryChecked | null> {
@@ -158,7 +159,7 @@ export async function checkHistory(h: HistoryCheckHost, o: { full: boolean }): P
  * Where the copies of damaged files are kept while they are mended (0832): on the disk before the damaged one is taken
  * out, so that a stop between the two leaves the copy here, never only on another device.
  */
-const mendingFolder = async (git: HistoryCheckHost['git']) => join(await git.gitDir(), 'kuraa', 'mending');
+const mendingFolder = async (git: HistoryCheckHost['git']) => inState(stateDirIn(await git.gitDir()), 'mending');
 
 /** A copy kept while it was mended, as its id says (null: none, or not the bytes of that id). */
 async function keptCopy(git: HistoryCheckHost['git'], id: string): Promise<Buffer | null> {

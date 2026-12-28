@@ -24,6 +24,7 @@ import { absent } from './base/files.js';
 import { formRead, runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/index.js';
+import { inState } from './base/stateFolder.js';
 
 export interface RunOptions {
   /** Engines to turn on, by id: ['r']. None: running is off. */
@@ -380,7 +381,7 @@ export class RunEnvironment {
       environment,
       environmentOptions: this.o.options?.options?.[environment.id],
       workspace: this.o.root,
-      files: join(this.o.stateDir, 'run', 'engines', engine.id),
+      files: inState(this.o.stateDir, 'run', 'engines', engine.id),
       dataDir: join(this.dataDir, 'engines', engine.id),
       workspaceKey: this.workspaceKey,
       policy: this.policy(config),

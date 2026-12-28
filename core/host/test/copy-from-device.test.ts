@@ -1,5 +1,5 @@
 // A copy from a device (copyFromDevice): how long it waits to be let in is not how long it has to fetch (0445).
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,7 +26,7 @@ vi.mock('../src/peers/node.js', () => ({
   },
 }));
 vi.mock('../src/repositoryAt.js', () => ({
-  repositoryAt: (dir: string) => ({ init: async () => {}, setSetting: async () => {}, gitDir: async () => join(dir, '.git'), checkoutBranch: async () => {} }),
+  repositoryAt: (dir: string) => ({ init: async () => void mkdirSync(join(dir, '.git'), { recursive: true }), setSetting: async () => {}, gitDir: async () => join(dir, '.git'), checkoutBranch: async () => {} }),
 }));
 
 const { copyFromDevice } = await import('../src/peers/join.js');
@@ -60,7 +60,7 @@ describe('a copy from a device (0445)', () => {
       servers: { sealedToo: true, list: [{ key: device.key, name: 'The server', tcp: ['203.0.113.5:4100', 'not an address'] }] },
     });
     // Where the copy's node dials as it starts (connections.ts, dialKnown): the server's address, as said; none made up.
-    const hints = JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'hints.json'), 'utf8')) as { tcp: Record<string, string[]> };
+    const hints = JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'shared', 'hints.json'), 'utf8')) as { tcp: Record<string, string[]> };
     expect(hints.tcp).toEqual({ [device.key]: ['203.0.113.5:4100'] });
   });
 });

@@ -63,6 +63,7 @@ import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubReports } from './hub-reports.js';
 import { DiskUseReader } from './diskUse.js';
+import { LeftHistories } from './leftHistories.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
@@ -110,6 +111,8 @@ import { StaticFiles } from './static-files.js';
 import { OnceCodes } from './once-codes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import type { Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
+import { stateDirOf } from './stateDir.js';
+import { workspaceAt, workspaceIdAt } from './base/workspaceFile.js';
 
 export type { AppHubOptions, Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubCommonOptions, HubList, HubOptions, HubWorkspace, JoinStatus, ServerDeviceHubOptions, ServerGiven, ServerHub, ServerHubOptions, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
@@ -136,9 +139,8 @@ const BACKUP_SHARE_MS = 8000;
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 export async function shared(dir: string): Promise<boolean> {
-  const git = repositoryAt(dir);
-  const has = async (key: string) => (await git.setting(key)) !== null;
-  return (await has('kuraa.workspace')) && (await has('kuraa.secret'));
+  const { id, secret } = await workspaceAt(repositoryAt(dir));
+  return id !== null && secret !== null;
 }
 
 /** Why the owner's features are off on a hub listening on the network, in plain words. */
@@ -990,7 +992,13 @@ export class Hub implements HubServed, HubParts {
   }
 
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
-  readonly diskReader = new DiskUseReader({ root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry) });
+  /** Histories here whose folder is gone, for Settings › Host (1066): listed, and each put away as its owner asks. */
+  readonly leftHistories = new LeftHistories({
+    repositories: () => this.repositories,
+    entries: () => this.table.entries(),
+    putAway: (dir) => this.serial(() => putAway(dir, { trash: this.platform.get('trash'), kept: keptFolderOf(this.registry), log: (m) => this.log(m) })),
+  });
+  readonly diskReader = new DiskUseReader({ left: () => (this.profile.keepsHistoryApart ? this.leftHistories.list() : Promise.resolve([])), root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry) });
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
@@ -1269,7 +1277,7 @@ export class Hub implements HubServed, HubParts {
   private async readOwnIds(): Promise<void> {
     await Promise.all(this.table.entries().map(async (e) => {
       const open = this.hosts.get(e.id)?.host.peers?.node.ws.id;
-      const id = open ?? (isThereFollowing(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null);
+      const id = open ?? (isThereFollowing(e.dir) ? await workspaceIdAt(repositoryAt(e.dir)) : null);
       this.table.noteOwnId(e.id, id);
     }));
   }
@@ -1691,7 +1699,7 @@ export class Hub implements HubServed, HubParts {
     await this.opened();
     for (const e of [...this.table.entries()]) {
       // eslint-disable-next-line kuraa/read-not-absent -- passed over: nothing put away for it
-      if (!existsSync(e.dir) || (await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) !== workspace) continue;
+      if (!existsSync(e.dir) || (await workspaceIdAt(repositoryAt(e.dir))) !== workspace) continue;
       if (this.hosts.has(e.id)) {
         const why = await this.whyNotDelete(e.id).catch((err: Error) => err.message);
         if (why) return void this.log(`[${e.id}] deleted on another computer of yours, but kept here: ${why}`);
@@ -1777,7 +1785,7 @@ export class Hub implements HubServed, HubParts {
   async leave(o: SwitchOptions = {}): Promise<Left> {
     await this.services.stopWake();
     const away = o.deleteKeys ? await this.person.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
-    const deviceKeys = o.deleteKeys ? await Promise.all(this.table.entries().map((e) => repositoryAt(e.dir).gitDir().then((g) => join(g, 'kuraa'), () => null))) : [];
+    const deviceKeys = o.deleteKeys ? await Promise.all(this.table.entries().map((e) => stateDirOf(repositoryAt(e.dir)).catch(() => null))) : [];
     // Theirs alone (0479): the others signed in on this device keep their own.
     await this.services.clearNotifications();
     // The parts for them told (0629: the system's search stops giving, and forgets what it gave), a while at most.

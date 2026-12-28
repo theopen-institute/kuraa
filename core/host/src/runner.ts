@@ -5,7 +5,7 @@
 // each document and engine it opens a session in the environment, runs requests
 // one at a time, broadcasts each run's progress and outputs to everyone with the
 // document open, and caches the latest output of each chunk in
-// .git/kuraa/outputs (never in the document).
+// .git/kuraa/work/outputs (never in the document).
 //
 // Runner is the face of its parts (0831 R10b), each a module of its own: where code runs and on what terms
 // (run-environment.ts, which says who decides what), the tools (run-tools.ts), the engines' packages

@@ -1,9 +1,10 @@
 // What a device offers to do (0368): read from what another device says, bounded; remembered between runs; this
 // host's own, from what it can do now; and who could do what this device cannot, in words.
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { STATE_FOLDERS } from '../src/base/stateFolder.js';
 import { heardOffers, readOffers as readBy, sameOffers } from '../src/peers/offers.js';
 import { HintsStore } from '../src/peers/hints.js';
 import { ago, chunkHolding, whoCould } from '../src/offers.js';
@@ -63,6 +64,7 @@ describe('offers another device says', () => {
 describe('offers remembered', () => {
   it('are kept between runs, with when, and read back bounded', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-offers-'));
+    for (const f of STATE_FOLDERS) mkdirSync(join(dir, f));
     try {
       const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => false, dialThisComputer: () => false });
       await store.read();
@@ -73,7 +75,7 @@ describe('offers remembered', () => {
       await again.read();
       expect(again.data.offers[KEY]).toEqual({ offers: [runsR], at });
       // What the file says is taken as a device's word would be: a key that is none, and offers that name no kind, left out.
-      writeFileSync(join(dir, 'hints.json'), JSON.stringify({ offers: { 'not a key': { offers: [runsR], at: 1 }, [KEY]: { offers: [{ of: 'nonsense' }, rendersMd], at: 2 } } }));
+      writeFileSync(join(dir, 'shared', 'hints.json'), JSON.stringify({ offers: { 'not a key': { offers: [runsR], at: 1 }, [KEY]: { offers: [{ of: 'nonsense' }, rendersMd], at: 2 } } }));
       await again.read();
       expect(again.data.offers).toEqual({ [KEY]: { offers: [rendersMd], at: 2 } });
     } finally {

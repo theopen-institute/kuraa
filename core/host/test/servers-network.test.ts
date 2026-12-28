@@ -161,7 +161,7 @@ const spacesIn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)'
 
 /** The chains a copy's sealed repository holds (0868), `<space>/<device> <commit>`, one a line. */
 const chainsIn = (dir: string) => {
-  const sealed = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git');
+  const sealed = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git');
   return existsSync(sealed) ? git(sealed, 'for-each-ref', '--format=%(refname:lstrip=2) %(objectname)', 'refs/sealed/') : '';
 };
 
@@ -217,7 +217,7 @@ describe('a server in a workspace (0099)', () => {
       // Read as it may be being written: a part written is read again at the next poll.
       const hints = (): { servers?: Record<string, { protocol: number; updatesItself: boolean }> } => {
         try {
-          return JSON.parse(read(join(dirA, '.git', 'kuraa'), 'hints.json') ?? '{}') as { servers?: Record<string, { protocol: number; updatesItself: boolean }> };
+          return JSON.parse(read(join(dirA, '.git', 'kuraa', 'shared'), 'hints.json') ?? '{}') as { servers?: Record<string, { protocol: number; updatesItself: boolean }> };
         } catch {
           return {};
         }
@@ -318,7 +318,7 @@ describe('a server in a workspace (0099)', () => {
     await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null && git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/') === '', 30_000, 'the space let go of on the server');
     const packLogs = (dir: string) => {
       try {
-        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
+        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
       } catch {
         return { mine: {}, theirs: {} };
       }
@@ -354,7 +354,7 @@ describe('a server in a workspace (0099)', () => {
     expect(read(dirS, 'plan.md')).toBeNull();
     // Nothing of it in the clear where the server keeps it.
     const holds = (dir: string, needle: string): boolean => readdirSync(dir).some((n) => (statSync(join(dir, n)).isDirectory() ? holds(join(dir, n), needle) : readFileSync(join(dir, n)).includes(needle)));
-    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs'), 'Bo brings cake')).toBe(false);
+    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs'), 'Bo brings cake')).toBe(false);
 
     // Bo goes away; Cy comes back, and has it from the server alone, which still holds no space.
     await stop(b);
@@ -404,7 +404,7 @@ describe('a server in a workspace (0099)', () => {
 
     const packLogs = (dir: string) => {
       try {
-        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }>; carried?: Record<string, { binding: { space: string } }> };
+        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }>; carried?: Record<string, { binding: { space: string } }> };
       } catch {
         return { mine: {}, theirs: {} };
       }
@@ -429,7 +429,7 @@ describe('a server in a workspace (0099)', () => {
     expect(Object.values(packLogs(dirS).carried ?? {}).every((x) => x.binding.space === space)).toBe(true);
     expect(spacesIn(dirS)).toBe('');
     const holds = (dir: string, needle: string): boolean => readdirSync(dir).some((n) => (statSync(join(dir, n)).isDirectory() ? holds(join(dir, n), needle) : readFileSync(join(dir, n)).includes(needle)));
-    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs'), 'Bo brings cake')).toBe(false);
+    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs'), 'Bo brings cake')).toBe(false);
 
     // Bo goes away; Cy comes back, and has it from the server's sealed packs alone.
     await stop(b);
@@ -464,7 +464,7 @@ describe('a server in a workspace (0099)', () => {
     await until(() => !holdsObject(dirS, first), 30_000, 'the server’s plain objects let go of');
     const packLogs = (dir: string) => {
       try {
-        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
+        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
       } catch {
         return { mine: {}, theirs: {} };
       }
@@ -491,7 +491,7 @@ describe('a server in a workspace (0099)', () => {
     expect(branchesOn(dirS)).toBe('');
     expect(read(dirS, 'a.md')).toBeNull();
     const holds = (dir: string, needle: string): boolean => readdirSync(dir).some((n) => (statSync(join(dir, n)).isDirectory() ? holds(join(dir, n), needle) : readFileSync(join(dir, n)).includes(needle)));
-    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs'), 'heron came back')).toBe(false);
+    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs'), 'heron came back')).toBe(false);
 
     // Ada goes away; Bo has worked apart meanwhile. He comes back, takes her work from the server's packs, and merges.
     await stop(a);
@@ -544,7 +544,7 @@ describe('a server in a workspace (0099)', () => {
     expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo.id, cy.id] }) })).status).toBe(200);
     await until(() => !!read(dirC, 'plan.md')?.includes('Friday'), 30_000, 'the plan on Cy’s device');
     const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spacesIn(dirB))![1]!;
-    const packLogs = (dir: string) => JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
+    const packLogs = (dir: string) => JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
     const bosLog = () => packLogs(dirB).mine[space]!;
     await until(() => !!packLogs(dirB).mine[space], 20_000, 'Bo’s pack log of the space');
     const core = bosLog().binding.core;
@@ -831,9 +831,9 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
     await a.host.peers!.seal();
     await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
-    await until(() => read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/pack-logs.json') !== null, 20_000, 'Ada’s pack logs');
+    await until(() => read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/history/pack-logs.json') !== null, 20_000, 'Ada’s pack logs');
     const everyone = (await a.host.peers!.node.identity.policy()).everyone;
-    const adaCore = () => (JSON.parse(read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/pack-logs.json') ?? '{}') as { mine?: Record<string, { binding: { core: string } }> }).mine?.[everyone]?.binding.core;
+    const adaCore = () => (JSON.parse(read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/history/pack-logs.json') ?? '{}') as { mine?: Record<string, { binding: { core: string } }> }).mine?.[everyone]?.binding.core;
     await until(() => !!adaCore(), 20_000, 'Ada’s log of the workspace’s history');
 
     // Her link carries a key to the workspace's own history, sealed for which the server keeps a lockbox it cannot open.

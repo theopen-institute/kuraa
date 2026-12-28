@@ -151,7 +151,7 @@ how the policy is read (`core/host/src/peers/`: who.ts, judging.ts, policyOrder.
 both and says where they differ, exiting 1: the owner, who is in, in what role, which operations count, how many
 checkpoints the chain holds and how many records wait to be placed. A difference
 is one the release means, said in its notes, or a bug. A server's or a phone's workspace: copy its `config` and
-`kuraa/records.json` into a folder of their own, and name the folder.
+`kuraa/shared/records.json` into a folder of their own, and name the folder.
 
 **A component on its own** ([0944](../decisions/0944-components-released-on-their-own.md)). A component of Kuraa's
 own can go out between the app's releases. Its version is set in its `package.json` with the change that needs it, and

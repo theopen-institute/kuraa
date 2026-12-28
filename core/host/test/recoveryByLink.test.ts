@@ -173,7 +173,7 @@ describe('a recovery pulled by a link (0828)', () => {
     const gitDir = git(dirA, 'rev-parse', '--absolute-git-dir');
     const mine = () => {
       try {
-        return (JSON.parse(readFileSync(join(gitDir, 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[space];
+        return (JSON.parse(readFileSync(join(gitDir, 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[space];
       } catch {
         return undefined;
       }

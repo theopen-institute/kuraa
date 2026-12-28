@@ -2,7 +2,7 @@
 // 0062-outputs-as-they-happen.md).
 //
 // Outputs are never written into a document (0011), and each device caches the
-// latest run of each chunk in .git/kuraa/outputs (the core's runner). To let the
+// latest run of each chunk in .git/kuraa/work/outputs (the core's runner). To let the
 // other devices see them, each device publishes its cache on this component's
 // shelf of its device data (WorkspaceContext.deviceData, 0319:
 // `refs/kuraa/data/code/<device key>`, signed, no parent, the newest of each

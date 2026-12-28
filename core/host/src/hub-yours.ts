@@ -18,6 +18,7 @@ import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
 import { signHex } from './signer.js';
+import { workspaceIdAt } from './base/workspaceFile.js';
 
 /** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
 const YOURS_REACH_MS = 15_000;
@@ -210,7 +211,7 @@ export class HubYours {
 
   /** Where else each workspace on this hub's list is (1025), by its id here; none said of one that does not sync. */
   private async where(): Promise<Record<string, string[]> | null> {
-    const ids = await Promise.all(this.p.entries().map(async (e) => [e.id, isThereFollowing(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null] as const));
+    const ids = await Promise.all(this.p.entries().map(async (e) => [e.id, isThereFollowing(e.dir) ? await workspaceIdAt(repositoryAt(e.dir)) : null] as const));
     const held = ids.filter((x): x is readonly [string, string] => !!x[1]);
     const where = await this.p.yours()?.where(held.map(([, id]) => id));
     if (!where) return null;
@@ -225,7 +226,7 @@ export class HubYours {
 
   /** The workspaces this hub holds, by their own ids (shared or not). */
   async heldWorkspaceIds(): Promise<Set<string>> {
-    const ids = await Promise.all(this.p.entries().map((e) => (isThereFollowing(e.dir) ? repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null)));
+    const ids = await Promise.all(this.p.entries().map((e) => (isThereFollowing(e.dir) ? workspaceIdAt(repositoryAt(e.dir)) : null)));
     return new Set(ids.filter((id): id is string => !!id));
   }
 

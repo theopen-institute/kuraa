@@ -88,8 +88,8 @@ describe('a copy waiting for its history (0846)', () => {
     const state = () => readGitState(gitDir, (p) => join(dir, p), () => true);
     // A folder with no commit yet, not made to wait: written in, as ever (a folder opened).
     expect(pausedBecause(await state())).toBeNull();
-    mkdirSync(join(gitDir, 'kuraa'), { recursive: true });
-    writeFileSync(join(gitDir, 'kuraa', HISTORY_AWAITED), '');
+    mkdirSync(join(gitDir, 'kuraa', 'history'), { recursive: true });
+    writeFileSync(join(gitDir, 'kuraa', 'history', HISTORY_AWAITED), '');
     const waiting = await state();
     expect(waiting.awaiting).toBe(true);
     expect(pausedBecause(waiting)).toMatch(/still being copied/);

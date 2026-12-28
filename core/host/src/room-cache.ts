@@ -1,4 +1,4 @@
-// The room cache (in git's folder: kuraa/rooms): what the host keeps of its rooms for when it next starts. Edits not yet
+// The room cache (in git's folder: kuraa/work/rooms): what the host keeps of its rooms for when it next starts. Edits not yet
 // written to a file (Unsaved, and as they come: the rooms' journals, 0809), and notes that a room's file was written
 // and not yet committed (markWritten, 0136).
 import { hashing } from './base/crypto.js';

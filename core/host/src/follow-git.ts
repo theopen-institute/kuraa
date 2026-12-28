@@ -3,7 +3,7 @@
 // workspace requires of a Kuraa written where this host may write more. And a commit made outside the app on the branch
 // checked out, told of (0613 M2), as one made in it is: to the other devices, the backups, the hub.
 import { mkdir, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { readIfThere, setAsideUnreadable, writeAtomic } from './base/files.js';
 import { pausedBecause, type GitState } from './git-state.js';
@@ -12,6 +12,7 @@ import type { RoomRecord, RoomTable } from './room-records.js';
 import type { Turn } from './base/serial.js';
 import type { SpaceFile } from './spaces.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
+import { inState, stateDirIn } from './base/stateFolder.js';
 
 /** What following git is given of the host's own: whether it is stopping, its rooms and relay, and a file's room on a branch. */
 export interface FollowGitPort {
@@ -26,7 +27,7 @@ export interface FollowGitPort {
 }
 
 /**
- * A switch of the spaces' files from one branch to another under way (`kuraa/spaces-laying-out.json`, 0832): the branches
+ * A switch of the spaces' files from one branch to another under way (`kuraa/work/spaces-laying-out.json`, 0832): the branches
  * their files may be of, each switch cut short adding its own.
  */
 interface LayingOut {
@@ -226,7 +227,7 @@ export class FollowGit {
    * rooms keep beside them (0082), which they commit from the folder: laid out after (layOutSpaces).
    *
    * The files written before the spaces are said to be laid out for `to` (0832), a mark kept meanwhile
-   * (`kuraa/spaces-laying-out.json`): a switch cut short is finished at the next start, where a file as either of its
+   * (`kuraa/work/spaces-laying-out.json`): a switch cut short is finished at the next start, where a file as either of its
    * branches has it is the switch's own, never an edit made here, committed onto a branch it was not changed on.
    */
   private async switchSpaces(turn: Turn, from: string | null, to: string | null): Promise<Set<string>> {
@@ -309,7 +310,7 @@ export class FollowGit {
 
   /** Where the spaces' files are said to be being laid out from one branch to another (0832). */
   private async layingOutFile(): Promise<string> {
-    return join(await this.host.git.gitDir(), 'kuraa', 'spaces-laying-out.json');
+    return inState(stateDirIn(await this.host.git.gitDir()), 'spaces-laying-out.json');
   }
 
   /**

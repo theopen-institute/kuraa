@@ -107,9 +107,9 @@ describe('rendering documents', () => {
     expect(html).toContain('Just now: The tide was out.');
     expect(html).toMatch(/paper \S+notes.md html \[in fake, cwd \/scratch, workspace read-only, network false\]/);
 
-    // Kept under .git/kuraa/renders, never in the working tree; and kept across a restart.
+    // Kept under .git/kuraa/cache/renders, never in the working tree; and kept across a restart.
     expect(git(dir, 'status', '--porcelain', '--untracked-files=all')).not.toContain('html');
-    expect(readdirSync(join(dir, '.git', 'kuraa', 'renders')).length).toBe(1);
+    expect(readdirSync(join(dir, '.git', 'kuraa', 'cache', 'renders')).length).toBe(1);
     await running!.close();
     running = await startHost({ dir, port: 0, run: PAPER_ON });
     expect(((await (await api('/api/renders?path=notes.md')).json()) as RenderInfo).renders[0]).toMatchObject({ format: 'html', state: 'done' });

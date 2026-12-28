@@ -905,6 +905,10 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       expect(await reads(n), what).toEqual(await reads(p));
       expect(listed(nd), what).toEqual(listed(pd));
     }
+    // What another program set since is taken away too.
+    git(nd, 'config', 'kuraa.elsewhere', 'x');
+    await n.unsetSetting('kuraa.elsewhere', { all: true });
+    expect(listed(nd)).toEqual(listed(pd));
     // One value of several: neither sets it.
     await n.addSetting('kuraa.two', 'a');
     await n.addSetting('kuraa.two', 'b');
@@ -1033,7 +1037,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const begun = (await n.refs('refs/remotes/copy/')).map((x) => ({ name: x.name, oid: x.oid }));
     git(nd, 'fetch', '-q', nb, '+refs/heads/*:refs/remotes/copy/*');
     expect(git(nd, 'for-each-ref', '--format=%(refname)', 'refs/remotes/copy/odd')).toBe('refs/remotes/copy/odd');
-    const note = join(nd, '.git', 'kuraa', `fetch-checking-${createHash('sha1').update('copy\0refs/remotes/copy/').digest('hex').slice(0, 16)}.json`);
+    const note = join(nd, '.git', 'kuraa', 'history', 'fetch-checking', `${createHash('sha1').update('copy\0refs/remotes/copy/').digest('hex').slice(0, 16)}.json`);
     mkdirSync(join(note, '..'), { recursive: true });
     writeFileSync(note, JSON.stringify(begun));
     const after = await n.fetch('copy', spec);
@@ -1071,7 +1075,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       opened.push(n);
       await n.addRemote('site', `${site.url}/notes.git`);
       const spec = ['+refs/heads/*:refs/remotes/site/*'];
-      const note = join(dir, '.git', 'kuraa', `fetch-checking-${createHash('sha1').update('site\0refs/remotes/site/').digest('hex').slice(0, 16)}.json`);
+      const note = join(dir, '.git', 'kuraa', 'history', 'fetch-checking', `${createHash('sha1').update('site\0refs/remotes/site/').digest('hex').slice(0, 16)}.json`);
       // Its time up while the site holds its answer: said to have failed, and no longer waited for; libgit2's call goes on.
       const first = await n.fetch('site', spec, { timeoutMs: 1000 });
       expect(first.ok).toBe(false);

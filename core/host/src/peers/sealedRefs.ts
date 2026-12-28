@@ -1,6 +1,6 @@
 // Sealed refs, the write side (0868, step 2): in a workspace that chose them, each device's sealed packs of a space are a
 // chain of signed commits on a ref of its own, `refs/sealed/<space>/<device key>`, in a bare repository kept for them
-// alone, `kuraa/sealed.git` in the workspace's git folder. Nothing in it names an object of the history people read, nor
+// alone, `kuraa/history/sealed.git` in the workspace's git folder. Nothing in it names an object of the history people read, nor
 // the other way round, so each is collected, packed and counted on its own (item 1).
 //
 // A sealed commit (item 3) is a commit as git writes it: its tree an `envelope` (the branches, the commits its pack builds
@@ -72,12 +72,13 @@ import { signCommitObject } from '../signing.js';
 import { openBlock, sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
 import { checkReached } from './objectCheck.js';
-import { frame, NO_ANSWER, Reader, type PackSource } from './packs.js';
+import { frame, NO_ANSWER, Reader, type PackSource, outgoing } from './packs.js';
 import type { PeerLink } from './link.js';
 import { CARRY_MOST } from './sealedPacks.js';
 import type { CopyProgress } from './copyProgress.js';
 import { saidByPeer } from './said.js';
 import { PerDevice } from './perDevice.js';
+import { inState } from '../base/stateFolder.js';
 
 /** Each device's chain of a space: `<space>/<device key>`. */
 export const SEALED_REFS = 'refs/sealed/';
@@ -334,7 +335,7 @@ export class SealedRefs {
   constructor(private readonly ctx: SealedRefsContext) {}
 
   private get file(): string {
-    return join(this.ctx.stateDir(), 'sealed-refs.json');
+    return inState(this.ctx.stateDir(), 'sealed-refs.json');
   }
 
   /** The sealed repository, made bare where it is not yet (item 1). */
@@ -342,7 +343,7 @@ export class SealedRefs {
     if (this.repo) return this.repo;
     if (this.closed) throw new Error('the sealed repository is closed');
     this.opening ??= (async () => {
-      const dir = join(this.ctx.stateDir(), SEALED_REPOSITORY);
+      const dir = inState(this.ctx.stateDir(), SEALED_REPOSITORY);
       await mkdir(dir, { recursive: true });
       const repo = repositoryAt(dir);
       await repo.init(undefined, { bare: true });
@@ -437,7 +438,7 @@ export class SealedRefs {
         [large, copies] = [{}, []];
       }
       // The pack read from its file a part at a time (1000 S3), as a plain pack is sent: never whole in memory.
-      const tmp = join(this.ctx.stateDir(), `sealed-ref-${randomBytes(6).toString('hex')}.pack`);
+      const tmp = await outgoing(git);
       const parts: { name: string; oid: string }[] = [];
       let bytes: number;
       try {
@@ -512,7 +513,7 @@ export class SealedRefs {
   private copies: Copies | null = null;
 
   private get copiesFile(): string {
-    return join(this.ctx.stateDir(), 'sealed-copies.json');
+    return inState(this.ctx.stateDir(), 'sealed-copies.json');
   }
 
   private async loadCopies(): Promise<Copies> {
@@ -587,7 +588,7 @@ export class SealedRefs {
   private refusedState: Refused | null = null;
 
   private get refusedFile(): string {
-    return join(this.ctx.stateDir(), 'sealed-refused.json');
+    return inState(this.ctx.stateDir(), 'sealed-refused.json');
   }
 
   private async loadRefused(): Promise<Refused> {
@@ -1111,7 +1112,7 @@ export class SealedRefs {
   }
 
   private get readFile(): string {
-    return join(this.ctx.stateDir(), 'sealed-read.json');
+    return inState(this.ctx.stateDir(), 'sealed-read.json');
   }
 
   private async loadRead(): Promise<Read> {
@@ -1454,7 +1455,7 @@ export class SealedRefs {
   }
 
   private get collectedFile(): string {
-    return join(this.ctx.stateDir(), 'sealed-collected.json');
+    return inState(this.ctx.stateDir(), 'sealed-collected.json');
   }
 
   private collectTimer: ReturnType<typeof setTimeout> | null = null;

@@ -910,7 +910,7 @@ const STATEMENT_PREFIX = 'statement:';
 /**
  * Each personal backup of a workspace is a setting of its own, `backup:<workspace id>/<name>`: its kind (the feature
  * that describes it and its kind there, `sync-git.git`) and its address, or null once it was removed. By the
- * workspace's own id (`kuraa.workspace`), the same on each of your computers, so that each keeps the same backups;
+ * workspace's own id, the same on each of your computers, so that each keeps the same backups;
  * apart, so that two computers adding one at once both keep theirs. Not sealed: a server device reads them (0382, 0384). An
  * address never carries a password: its site's token is a credential.
  */

@@ -33,6 +33,7 @@ const dirs: string[] = [];
 const running: { close(): Promise<void> }[] = [];
 const log = process.env.PEER_LOG ? (m: string) => console.log(m) : undefined;
 
+const before = process.env.KURAA_PERSON;
 beforeAll(async () => {
   testnet = await createTestnet(3);
 });
@@ -42,7 +43,8 @@ afterAll(async () => {
 afterEach(async () => {
   for (const r of running.splice(0).reverse()) await r.close().catch(() => undefined);
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-  delete process.env.KURAA_PERSON;
+  // The tests' own again, never none: a server started after would write in this computer's real ~/.kuraa.
+  process.env.KURAA_PERSON = before;
 });
 
 const tmp = (name: string) => {
@@ -504,8 +506,8 @@ describe('a server’s web side (0170)', () => {
     // it, asked for that block in vain (REQUEST_TIMEOUT, every 30 seconds) until the test's limit ran out.
     const everyone = everyoneSpace(a.host.peers!.node.ws.id);
     const heads = { [space]: `refs/spaces/${space}/heads/main`, [everyone]: 'refs/heads/main' };
-    const packLogs = () => JSON.parse(readFileSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
-    await until(() => existsSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json')) && Object.entries(heads).every(([sp, ref]) => packLogs().mine[sp]?.refs.main === git(a.host.dir, 'rev-parse', ref)), 20_000, 'Ada’s changes in her pack logs of the space and of the workspace’s own history');
+    const packLogs = () => JSON.parse(readFileSync(join(a.host.dir, '.git', 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
+    await until(() => existsSync(join(a.host.dir, '.git', 'kuraa', 'history', 'pack-logs.json')) && Object.entries(heads).every(([sp, ref]) => packLogs().mine[sp]?.refs.main === git(a.host.dir, 'rev-parse', ref)), 20_000, 'Ada’s changes in her pack logs of the space and of the workspace’s own history');
     const carrier = [...(s.hub.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.values()][0]!;
     await until(async () => {
       for (const sp of Object.keys(heads)) {

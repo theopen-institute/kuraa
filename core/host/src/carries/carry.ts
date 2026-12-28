@@ -10,6 +10,7 @@
 // `node dev/scripts/transitions.mjs` lists and `--check` holds to the carry's own.
 import type { HostPorts } from '../host-ports.js';
 import type { Person } from '../peers/index.js';
+import type { Repository } from '../repository.js';
 import type { Kept } from '../you.js';
 
 /**
@@ -26,10 +27,12 @@ import type { Kept } from '../you.js';
  *   in the workspaces after, not waited for: the act may hold a workspace's turn (its serial), which saying a record
  *   waits for (as hub-person.ts's nameXwings does, 0755). No carry has this scope now (1000 R8): it is kept, run in
  *   each act and finding nothing, for the next change to the device's state that only your identity can sign.
+ * - `folder`: in a workspace's git folder, as it is opened, before anything reads what Kuraa keeps there, and waited for
+ *   (stateDir.ts runs it itself, not run.ts: what fails is why the workspace does not open).
  * - `server`: in a server's own folder (its data), as it starts, before its own components' parts are made (1001), and
  *   as its command line reads that folder (`kuraa server reports`): what a server's own process keeps, no person's.
  */
-export type Scope = 'device' | 'workspace' | 'settings' | 'holder' | 'server';
+export type Scope = 'device' | 'folder' | 'workspace' | 'settings' | 'holder' | 'server';
 
 interface Place {
   /** A line in the log, of this place (the runner says what it carried; a carry says more where it must). */
@@ -53,6 +56,12 @@ export interface DeviceContext extends Place {
    * under a key of its own since; and the folders that hold a workspace of theirs here, their settings' store among them.
    */
   oneKey?: { file: string; out: readonly string[]; folders: readonly string[] };
+}
+
+/** A workspace's git folder, about to be opened. */
+export interface FolderContext {
+  git: Pick<Repository, 'gitDir' | 'ownSettings' | 'setSetting' | 'unsetSetting'>;
+  log: (m: string) => void;
 }
 
 /** A workspace open, its host started. */
@@ -96,6 +105,7 @@ export interface ServerDataContext extends Place {
 export interface Contexts {
   server: ServerDataContext;
   device: DeviceContext;
+  folder: FolderContext;
   workspace: WorkspaceContext;
   settings: SettingsContext;
   holder: HolderContext;

@@ -15,6 +15,7 @@ import { absent, exists, present, readBytesIfThere, unportablePath, writeAtomic 
 import type { HostPorts } from './host-ports.js';
 import { readOutput } from './renders.js';
 import { imageAsKept } from './image-check.js';
+import { inState, stateDirIn } from './base/stateFolder.js';
 
 
 /** The files the app makes. */
@@ -286,7 +287,7 @@ export class FileMaking {
     const ext = extname(name).toLowerCase();
     const renderer = this.host.runner.converterFor(ext);
     if (!renderer?.convert) return { ok: false, message: `${basename(name)}: nothing here converts ${ext || 'files of this kind'}.` };
-    const scratch = join(await this.host.git.gitDir(), 'kuraa', 'run', 'convert', randomBytes(8).toString('hex'));
+    const scratch = inState(stateDirIn(await this.host.git.gitDir()), 'run', 'convert', randomBytes(8).toString('hex'));
     await mkdir(scratch, { recursive: true });
     try {
       const input = join(scratch, `in${ext}`);

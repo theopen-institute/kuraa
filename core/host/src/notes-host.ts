@@ -38,6 +38,8 @@ import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
 import { coreKnows, isNotesWorkspace, NOTES, WORKSPACE_KINDS } from './workspaceFormat.js';
 import { parametersOf, readWorkspaceInfo } from './workspace.js';
+import { inState, makeStateFolders, stateDirIn } from './base/stateFolder.js';
+import { stateDirOf } from './stateDir.js';
 
 export interface NotesHostOptions {
   /** The notes' folder: a git working tree, a notes workspace. */
@@ -132,10 +134,10 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
 
   /** Notes another device deletes, kept here a while, never removed outright (0822, 0823). */
   private readonly deletedElsewhere = new IncomingDeletions({
-    dir: () => join(this.gitDirPath || join(this.dir, '.git'), 'kuraa', 'deleted-elsewhere'),
+    dir: () => inState(stateDirIn(this.gitDirPath || join(this.dir, '.git')), 'deleted-elsewhere'),
     resolve: (p) => this.resolvePath(p, { link: 'self' }),
     away: async (folder) => {
-      const kept = join(this.gitDirPath || join(this.dir, '.git'), 'kuraa', 'deleted-kept');
+      const kept = inState(stateDirIn(this.gitDirPath || join(this.dir, '.git')), 'deleted-kept');
       await sweepKept(kept, { log: (m) => this.log(m) });
       return putAway(folder, { trash: null, kept, log: (m) => this.log(m) });
     },
@@ -201,10 +203,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     const { reads } = parametersOf(WORKSPACE_KINDS[NOTES]?.parameters, (await readWorkspaceInfo(this.dir)).parameters);
     this.registry.readAs(reads);
     this.mergeSignature = mergeSignature(this.o.types, this.registry.readsInForce());
-    await mkdir(join(this.gitDirPath, 'kuraa'), { recursive: true });
+    const stateDir = await stateDirOf(this.git, (m) => this.log(m));
+    await makeStateFolders(stateDir);
     await this.spaces.refresh(await this.branchName());
     const { Peers } = await loadPeers();
-    const peers = new Peers(this, this.o.peers, join(this.gitDirPath, 'kuraa'));
+    const peers = new Peers(this, this.o.peers, stateDir);
     try {
       await peers.start();
     } catch (e) {

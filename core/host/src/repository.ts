@@ -436,6 +436,8 @@ export interface Repository {
    * said: a fetch writes each as it comes, before a ref names it). Never in the history people read.
    */
   keepOnly(keep: string[], o?: { graceMs?: number }): Promise<KeptOnly>;
+  /** Every object in its folder, loose or in a pack its index lists, whether it can be read or not (peers/sealedDamage.ts). */
+  objectIds(): Promise<string[]>;
   /**
    * A pack's objects (`ids`, as its index lists them) stored here each as its own (loose), as git's fetch keeps a small
    * one (quarantine.ts): the pack is in `from`, a quarantine of this repository's.

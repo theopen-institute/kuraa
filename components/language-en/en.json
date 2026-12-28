@@ -714,6 +714,7 @@
       "health.rereadOut": "{names} now out",
       "health.rereadPeople": "Since Kuraa was updated ({at}), this device reads who is in this workspace differently from the same changes: {change}. If that looks wrong, tell the owner.",
       "health.rereadRole": "{names} in another role",
+      "health.sealedDamaged": "This device’s encrypted copy of work from {names} is damaged (found {at}). It is replaced once a device with a good copy connects.",
       "health.sealedNotWritten": "This device could not send its history at {at}: a part was missing ({why}). Your files are fine, but your changes are not reaching anyone until its history is repaired. Kuraa tries again with each change, and tries to mend the history each day.",
       "health.sealedRefused": "{name}’s device sent its history with a part missing ({why}, at {at}), so this device stopped taking it in. Your files here are fine; {name}’s device has to repair its history before it can send it again.",
       "health.see": "See People",

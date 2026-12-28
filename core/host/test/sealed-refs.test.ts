@@ -3,7 +3,7 @@
 // pack again once they come to as much, the previous whole pack kept on sealed-before.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,7 +41,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][]; copies?: { value: FetchVersions | null }; cannotTell?: { value: boolean }; baseWait?: { value: number } } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][]; copies?: { value: FetchVersions | null }; cannotTell?: { value: boolean }; baseWait?: { value: number }; mendWait?: { value: number } } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -62,6 +62,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
   epochs.add(epoch);
   const said: string[] = [];
   const again = { count: 0 };
+  const asked = { count: 0 };
   // What it took in of others' chains, in order: each pack into its own history, as SealedPacks.takeIn takes it.
   const taken: { by: string; space: string; refs: Record<string, string> }[] = [];
   const refs = new SealedRefs({
@@ -86,6 +87,8 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     ...(o.copies ? { wholeCopies: () => (o.copies!.value ? { get: o.copies!.value, prove: async () => new Map() } : null) } : {}),
     open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
     baseWait: () => o.baseWait?.value ?? 0,
+    askAll: () => void (asked.count += 1),
+    ...(o.mendWait ? { mendWait: () => o.mendWait!.value } : {}),
     takeIn: async (by, space, envelope, pack, how) => {
       // The pieces it came in, each as it came (1000 S3).
       const pieces: Buffer[] = [];
@@ -95,7 +98,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
       if (!how?.objectsOnly) taken.push({ by, space, refs: envelope.refs });
     },
   });
-  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken, again };
+  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken, again, asked };
 }
 
 /**
@@ -1581,5 +1584,211 @@ describe('one full copy of a space, shared by its chains (0868)', () => {
       vi.restoreAllMocks();
     }
     close(bo);
+  });
+
+  // —— Damage looked for, and mended ——
+
+  const sealedDir = (w: W) => join(w.dir, '.git', 'kuraa', 'history', 'sealed.git');
+  /** Objects of a device's sealed repository damaged where they lie, loose or in a pack: a byte in the middle of each another. */
+  const spoil = (w: W, ...oids: string[]) => {
+    const dir = sealedDir(w);
+    const flip = (file: string, at: number) => {
+      const bytes = readFileSync(file);
+      bytes[at]! ^= 0xff;
+      chmodSync(file, 0o644);
+      writeFileSync(file, bytes);
+    };
+    const packs = join(dir, 'objects', 'pack');
+    // Each found before any is damaged: a damaged pack is not listed.
+    const inPacks = readdirSync(packs).filter((f) => f.endsWith('.idx')).flatMap((idx) =>
+      git(dir, 'verify-pack', '-v', join(packs, idx)).split('\n').map((l) => ({ pack: join(packs, idx.replace(/idx$/, 'pack')), at: l.split(/\s+/) })));
+    for (const at of oids.map((oid) => {
+      const loose = join(dir, 'objects', oid.slice(0, 2), oid.slice(2));
+      if (existsSync(loose)) return { file: loose, byte: Math.floor(readFileSync(loose).length / 2) };
+      const { pack, at: [, , , size, offset] } = inPacks.find((l) => l.at[0] === oid)!;
+      return { file: pack, byte: Number(offset) + Math.floor(Number(size) / 2) };
+    })) flip(at.file, at.byte);
+  };
+  /** Opened again, as Kuraa next starts: nothing it read before kept in memory. */
+  const reopened = async (w: W) => (await w.refs.sealed()).letGo!();
+  const partOf = (w: W, commit: string) => git(sealedDir(w), 'rev-parse', `${commit}:pack/0001`);
+  const lacking = (w: W, name: string) => (JSON.parse(readFileSync(join(w.dir, '.git', 'kuraa', 'history', 'sealed-damaged.json'), 'utf8')) as Record<string, { lacks: string[] }>)[name]?.lacks;
+
+  it.each([['as they came', false], ['packed', true]])('find a damaged object, %s, take out it alone, and have it from another device; said and served no more until then', async (_how, packed) => {
+    const [ada, server] = [workspace(), workspace(SERVER, { readsNothing: true })];
+    ada.commit('photo.bin', randomBytes(100_000));
+    const base = (await append(ada))!;
+    ada.commit('notes.md', long());
+    const tip = (await append(ada))!;
+    await fetchAll(server, ada);
+    if (packed) await holds(server);
+    const sealed = await server.refs.sealed();
+    const all = (await sealed.objectIds()).sort();
+    const photo = git(sealedDir(server), 'ls-tree', '-r', base).split('\n').find((l) => l.includes('large/'))!.split(/\s/)[2]!;
+    const tree = git(sealedDir(server), 'rev-parse', `${base}:pack`);
+    // Each kind a chain needs: a pack's part, a picture's, a tree, a commit in the middle, and the last commit.
+    for (const hurt of [[partOf(server, base)], [photo], [tree], [base], [tip], [partOf(server, tip), photo, base]]) {
+      spoil(server, ...hurt);
+      await reopened(server);
+      const asked = server.asked.count;
+      await server.refs.check({ full: true });
+      expect((await sealed.objectIds()).sort()).toEqual(all.filter((id) => !hurt.includes(id)));
+      expect(lacking(server, ADAS)!.length).toBeGreaterThan(0);
+      expect(await server.refs.said()).toEqual({});
+      expect(server.asked.count).toBe(asked + 1);
+      const cy = workspace(CY);
+      await fetchAll(cy, server);
+      expect(await cy.refs.said()).toEqual({});
+      // Ada's chain, where it was, brings what is missing.
+      await server.refs.heard(await linkTo(ada));
+      expect(await server.refs.said()).toEqual({ [ADAS]: tip });
+      expect(lacking(server, ADAS)).toBeUndefined();
+      await fetchAll(cy, server);
+      expect(git(cy.dir, 'fsck', '--full', '--no-dangling', head(ada))).toBe('');
+      expect((await sealed.objectIds()).sort()).toEqual(all);
+      close(cy);
+    }
+    // Nothing wrong: nothing said, nothing asked.
+    const asked = server.asked.count;
+    await server.refs.check({ full: true });
+    expect(server.asked.count).toBe(asked);
+    close(ada, server);
+  }, 60_000);
+
+  it('find an object gone by looking alone, and ask a device that has not got it once only for what it says', async () => {
+    const [ada, bo, server] = [workspace(), workspace(BO), workspace(SERVER, { readsNothing: true })];
+    ada.commit('plan.md', long());
+    const tip = (await append(ada))!;
+    for (const w of [bo, server]) await fetchAll(w, ada);
+    const part = partOf(ada, tip);
+    for (const w of [bo, server]) rmSync(join(sealedDir(w), 'objects', part.slice(0, 2), part.slice(2)));
+    await server.refs.check({ full: false });
+    expect(lacking(server, ADAS)).toEqual([part]);
+    // Bo, not looked over yet, says her chain still, and cannot give the part.
+    let opened = 0;
+    const link = await linkTo(bo, { says: { [ADAS]: tip } });
+    const openGit = link.openGit.bind(link);
+    link.openGit = (...a: Parameters<typeof openGit>) => (opened++, openGit(...a));
+    await server.refs.heard(link);
+    await server.refs.heard(link);
+    expect(opened).toBe(1);
+    expect(await server.refs.said()).toEqual({});
+    await server.refs.heard(await linkTo(ada));
+    expect(await server.refs.said()).toEqual({ [ADAS]: tip });
+    // Kept as Kuraa next starts: the one it is said of is not said until mended.
+    rmSync(join(sealedDir(server), 'objects', part.slice(0, 2), part.slice(2)));
+    await server.refs.check({ full: false });
+    close(ada, bo, server);
+  });
+
+  it('begin this device’s chain again from its own history where no device has what it lacks for a while, its last commit lost too; the others take it', async () => {
+    for (const lost of ['the base’s part', 'the last commit', 'the last’s part'] as const) {
+      const mendWait = { value: 60_000 };
+      const [ada, server] = [workspace(DEVICE, { mendWait }), workspace(SERVER, { readsNothing: true })];
+      ada.commit('plan.md', long());
+      const base = (await append(ada))!;
+      ada.commit('notes.md', long());
+      const tip = (await append(ada))!;
+      await fetchAll(server, ada);
+      spoil(ada, lost === 'the last commit' ? tip : partOf(ada, lost === 'the base’s part' ? base : tip));
+      await reopened(ada);
+      await ada.refs.check({ full: true });
+      expect(await ada.refs.said()).toEqual({});
+      expect(await append(ada)).toBeNull();
+      expect(await ada.refs.unmended()).toEqual([]);
+      mendWait.value = 0;
+      expect(await ada.refs.unmended()).toHaveLength(1);
+      const next = (await append(ada))!;
+      expect(await ada.refs.said()).toEqual({ [ADAS]: next });
+      expect(await ada.refs.unmended()).toEqual([]);
+      // On the base where that is sound, and still known by a chain on it; else a full copy of its own.
+      expect(await rootOf(ada, DEVICE)).toBe(lost === 'the last’s part' ? base : next);
+      // Newer than what was lost, so a device that holds that takes it; and it goes on from there.
+      await fetchAll(server, ada);
+      expect(await server.refs.said()).toEqual({ [ADAS]: next });
+      ada.commit('more.md', 'm\n');
+      const more = (await append(ada))!;
+      expect((await (await ada.refs.sealed()).commit(more))!.parents[0]).toBe(next);
+      await fetchAll(server, ada);
+      const cy = workspace(CY);
+      await fetchAll(cy, server);
+      expect(git(cy.dir, 'fsck', '--full', '--no-dangling', head(ada))).toBe('');
+      close(ada, server, cy);
+    }
+  });
+
+  it('make a base once in place of another’s damaged chain no device mends, where all of it was read here; say one not read for Health', async () => {
+    const mendWait = { value: 60_000 };
+    const [ada, bo] = [workspace(), workspace(BO, { mendWait })];
+    ada.commit('plan.md', long());
+    const base = (await append(ada))!;
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    ada.commit('notes.md', long());
+    const thin = (await append(ada))!;
+    await fetchAll(bo, ada);
+    merge(bo, ada);
+    await append(bo);
+    // Ada's device is away for good: her thin pack is on Bo's alone, and his builds on it.
+    spoil(bo, partOf(bo, thin));
+    await reopened(bo);
+    await bo.refs.check({ full: true });
+    expect(await append(bo)).toBeNull();
+    expect(await rootOf(bo, BO)).toBe(base);
+    mendWait.value = 0;
+    const made = (await append(bo))!;
+    expect(await says(bo, made)).toContain(`Kuraa-Sealed-Holds: ${DEVICE} 2\n`);
+    expect(await bo.refs.unmended()).toEqual([]);
+    expect(await append(bo)).toBeNull();
+    const cy = workspace(CY);
+    await fetchAll(cy, bo);
+    expect(git(cy.dir, 'fsck', '--full', '--no-dangling', head(bo))).toBe('');
+    // One whose last pack was never read here: no base would hold it, so none is made for it; said until she is back.
+    ada.commit('last.md', long());
+    const last = (await append(ada))!;
+    await bo.refs.heard(await linkTo(ada));
+    const before = await tipOf(bo, BO);
+    await bo.refs.fetchFrom(await linkTo(ada));
+    if ((await bo.refs.said())[ADAS]) {
+      const unread = workspace(NEW, { mendWait });
+      epochs.clear();
+      await unread.refs.fetchFrom(await linkTo(ada));
+      spoil(unread, partOf(unread, last));
+      await reopened(unread);
+      await unread.refs.check({ full: true });
+      expect(await unread.refs.unmended()).toEqual([{ space: SPACE, device: DEVICE, at: expect.any(Number) as number }]);
+      close(unread);
+    }
+    expect(await tipOf(bo, BO)).toBe(before);
+    close(ada, bo, cy);
+  });
+
+  it('let go of no chain on the word of a damaged base', async () => {
+    const wholeLeast = { value: WHOLE_LEAST };
+    const [ada, bo, server] = [workspace(), workspace(BO, { wholeLeast }), workspace(SERVER, { readsNothing: true })];
+    ada.commit('plan.md', 'p\n');
+    await append(ada);
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    await append(bo);
+    wholeLeast.value = 0;
+    bo.commit('b.md', long());
+    await append(bo);
+    const made = (await append(bo)) ?? (await tipOf(bo, BO));
+    expect(await says(bo, await rootOf(bo, BO))).toContain(`Kuraa-Sealed-Holds: ${DEVICE}`);
+    await fetchAll(server, ada, bo);
+    const part = partOf(server, await rootOf(server, BO));
+    spoil(server, part);
+    await reopened(server);
+    await server.refs.check({ full: true });
+    notReading.add(DEVICE);
+    await server.refs.letGoOfUnread();
+    expect(git(sealedDir(server), 'for-each-ref', '--format=%(refname)')).toContain(`refs/sealed/${ADAS}`);
+    // Mended: her chain goes on its word.
+    await server.refs.heard(await linkTo(bo));
+    expect(await tipOf(server, BO)).toBe(made);
+    await server.refs.letGoOfUnread();
+    expect(git(sealedDir(server), 'for-each-ref', '--format=%(refname)')).not.toContain(`refs/sealed/${ADAS}`);
+    close(ada, bo, server);
   });
 });

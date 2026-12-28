@@ -83,7 +83,7 @@ const WHERE = {
   checkoutBranch: 'folder', fastForward: 'folder', commitAll: 'folder',
   fetch: 'folder', push: 'folder',
   writePack: 'long', writePackLeaving: 'long', binaryFiles: 'long', quarantine: 'long', takePack: 'long', unpack: 'long', tidy: 'long',
-  dropVersions: 'long', keepOnly: 'long', zip: 'long',
+  dropVersions: 'long', keepOnly: 'long', objectIds: 'long', zip: 'long',
 } as const satisfies Record<keyof Repository, 'here' | 'folder' | 'long'>;
 /** Where `key` is done; null where the contract has no such member (`then`, `toJSON` and the like). */
 const whereOf = (key: PropertyKey) => (typeof key === 'string' && Object.hasOwn(WHERE, key) ? WHERE[key as keyof Repository] : null);

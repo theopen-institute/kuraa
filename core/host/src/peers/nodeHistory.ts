@@ -255,6 +255,7 @@ export class NodeHistory {
         this.transfer.carriedTaken();
         ctx.events().carriedTaken?.();
       },
+      askAll: () => this.sealedAsked(),
     });
     this.sealedPacks = new SealedPacks({
       stateDir: () => o().stateDir,
@@ -346,6 +347,19 @@ export class NodeHistory {
       const here = r.device === this.ctx.myKey();
       return { name: here ? this.ctx.name() : (names.get(r.device) ?? `${r.device.slice(0, 8)}…`), here, why: r.why, at: r.at };
     });
+  }
+
+  /** The damaged sealed copies no device has mended for a while, for Health (0868): whose, by the member's name, each once, since when. */
+  async sealedDamaged(): Promise<{ name: string; at: number }[]> {
+    const damaged = await this.chains()?.unmended() ?? [];
+    if (!damaged.length) return [];
+    const names = new Map((await this.ctx.identity.members()).map((m) => [m.key, m.name]));
+    const out = new Map<string, number>();
+    for (const { device, at } of damaged) {
+      const name = device === this.ctx.myKey() ? this.ctx.name() : (names.get(device) ?? `${device.slice(0, 8)}…`);
+      out.set(name, Math.min(at, out.get(name) ?? Infinity));
+    }
+    return [...out].map(([name, at]) => ({ name, at }));
   }
 
   /** The pack logs kept still, for Health (0868, step 7): whose, by the member's name, each once, and why (SealedPacks.logsKept). */
@@ -537,7 +551,7 @@ export class NodeHistory {
     this.sealedRead();
     // Said now: a chain written before this device's access was read was said to no one.
     void this.sealedMoved().catch((e: Error) => this.ctx.logUnlessClosing(e));
-    for (const link of this.ctx.links().values()) if (link.accepted && !link.closed && !this.ctx.isOut(link.key)) this.sealedHeard(link);
+    this.sealedAsked();
   }
 
   /**
@@ -672,6 +686,16 @@ export class NodeHistory {
   sealedHeard(link: PeerLink): void {
     if (!link.sealed) return;
     void this.chains()?.heard(link).catch((e: Error) => this.ctx.logUnlessClosing(e));
+  }
+
+  /** Every device let in heard again, as it last said its sealed refs: asked for what is not here. */
+  private sealedAsked(): void {
+    for (const link of this.ctx.links().values()) if (link.accepted && !link.closed && !this.ctx.isOut(link.key)) this.sealedHeard(link);
+  }
+
+  /** The sealed copies kept here looked over for damage (0868): each object looked for, and in `full`, read (SealedRefs.check). */
+  async checkSealed(o: { full: boolean }): Promise<void> {
+    await this.chains()?.check(o);
   }
 
   /** The node closing: past versions no longer kept nor fetched by it, nor what it offers of them followed. */

@@ -134,6 +134,9 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   // Another's (0995 step 6): only that device's work does not arrive, delayed, its person to have it repaired; this
   // device's own, failing, as its work reaches no one.
   for (const r of f.counted?.sealedRefused ?? []) out.push(r.here ? { level: 'failing', text: S.health.sealedNotWritten(at(r.at), r.why) } : { level: 'delayed', text: S.health.sealedRefused(r.name, at(r.at), r.why) });
+  // Sealed copies damaged here, that no device has mended yet (0868).
+  const damaged = f.counted?.sealedDamaged;
+  if (damaged?.length) out.push({ level: 'delayed', text: S.health.sealedDamaged(damaged.map((d) => d.name).join(', '), at(Math.min(...damaged.map((d) => d.at)))) });
   // Older sealed copies not known to be in a newer one (0868, step 7): kept, not lost.
   const kept = f.counted?.logsKept;
   if (kept?.length) out.push({ level: 'delayed', text: S.health.logsKept(kept.map((k) => k.name).join(', '), kept[0]!.why) });

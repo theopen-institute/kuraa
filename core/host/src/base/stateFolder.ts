@@ -22,7 +22,7 @@ const CONTENTS = {
   ],
   device: ['workspace.json', 'device.json', 'device-before.json', 'space-keys.json', 'links.json', 'joined-link', 'join-waiting.json', 'made-again.json', 'going-on', 'waiting-runs.json'],
   history: [
-    'pack-logs', 'pack-logs.json', 'sealed.git', 'sealed-refs.json', 'sealed-copies.json', 'sealed-refused.json', 'sealed-read.json', 'sealed-collected.json',
+    'pack-logs', 'pack-logs.json', 'sealed.git', 'sealed-refs.json', 'sealed-copies.json', 'sealed-refused.json', 'sealed-read.json', 'sealed-collected.json', 'sealed-damaged.json',
     'let-go.json', 'opened.json', 'history-awaited', 'fetch-checking', 'mending', 'returned.json', 'allowed_signers',
   ],
   work: ['rooms', 'features', 'outputs', 'deleted', 'deleted-elsewhere', 'deleted-kept', 'spaces-laying-out.json'],

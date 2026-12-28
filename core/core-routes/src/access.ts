@@ -102,6 +102,11 @@ export interface WorkspaceHealthInfo {
    */
   sealedRefused?: { name: string; here: boolean; why: string; at: number }[];
   /**
+   * Damaged sealed copies on this device that no other has mended for a while (0868): whose (the member's name), since
+   * when. None from a host before.
+   */
+  sealedDamaged?: { name: string; at: number }[];
+  /**
    * Older sealed copies (pack logs) this device keeps still, a week after it first looked to let them go, as none is known
    * to be in a newer one (0868, step 7): whose (the member's name), why. None from a host before.
    */

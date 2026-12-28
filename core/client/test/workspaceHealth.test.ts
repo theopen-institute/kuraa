@@ -190,6 +190,13 @@ describe('a workspace’s health', () => {
     expect(fromServersLines(facts())).toEqual([]);
   });
 
+  it('says damaged sealed copies not mended yet, once for all, since the first (0868)', () => {
+    const sealedDamaged = [{ name: 'Bo', at: NOW }, { name: 'Cy', at: NOW - 60_000 }];
+    const lines = healthLines(facts({ counted: { ...counted(), sealedDamaged } }), NOW);
+    expect(lines.map((l) => l.level)).toEqual(['delayed']);
+    expect(lines[0]!.text).toMatch(/^This device’s encrypted copy of work from Bo, Cy is damaged \(found .+\)\. It is replaced once a device with a good copy connects\.$/);
+  });
+
   it('says older sealed copies kept until a newer one holds them, once for all (0868, step 7)', () => {
     const logsKept = [{ name: 'Bo', why: 'it is not read to its end yet' }, { name: 'Cy', why: 'another' }];
     const lines = healthLines(facts({ counted: { ...counted(), logsKept } }), NOW);

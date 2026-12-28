@@ -1714,10 +1714,14 @@ export class Host implements HostPorts, HostServed {
 
   /** Check this device's history now, mending what can be (0826): in full where a week has gone by, else lightly. */
   async checkHistoryNow(o: { full?: boolean } = {}): Promise<HistoryChecked> {
-    return checkHistory(
+    const full = o.full ?? (await fullDue(this.git));
+    const checked = await checkHistory(
       { git: this.git, wholeCopies: () => this.peers?.node.wholeCopySource() ?? null, turn: (fn) => this.serial(fn), log: (m) => this.log(m) },
-      { full: o.full ?? (await fullDue(this.git)) },
+      { full },
     );
+    // The sealed copies it keeps of it too, others' among them (0868).
+    await this.peers?.node.checkSealed({ full }).catch((e: Error) => this.log(`could not check this device's sealed copies: ${e.message}`));
+    return checked;
   }
 
   private historyTimer: NodeJS.Timeout | null = null;

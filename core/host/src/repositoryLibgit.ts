@@ -33,7 +33,7 @@ import { collectSoon } from './collect.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
 import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
-import { dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseIds, PACK_LIMIT, packedAgain, packsIn, packsWithoutIndex, prunePacked } from './housekeeping.js';
+import { allIds, dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseIds, PACK_LIMIT, packedAgain, packsIn, packsWithoutIndex, prunePacked } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -1696,6 +1696,10 @@ export class LibgitRepository implements Repository {
     // Opened again where packs were taken away or written: libgit2 keeps the packs it found open.
     if (done.packsRemoved || done.packed) this.reopen();
     return done;
+  }
+
+  async objectIds(): Promise<string[]> {
+    return allIds(join(await this.gitDir(), 'objects'));
   }
 
   async dropVersions(ids: string[]): Promise<number> {

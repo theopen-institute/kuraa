@@ -562,7 +562,10 @@ others; step 7 ends the trial.
       - the shelves of a device that has no chain, one away since before chains, are in no chain but would keep its log for
         good. Each reader's chain now carries those a log left here, until that device has a chain or is out. A shelf of
         one who is out counts for nothing, here or in what a base says it holds (*One full copy*): no device keeps it;
-      - the logs' folder is deleted as Kuraa next starts once the last is gone;
+      - the logs' folder is deleted as Kuraa next starts once the last is gone: only where what is kept of the logs
+        (`pack-logs.json`) was read and lists none. Set aside as unreadable, or not there, it was taken for none listed,
+        and the folder went with every log in it, a carrier's among them (the audit of 28 December). It stays then, and
+        the log says so;
       - what stays is said in Health, whose and why, a week after the device first looked. On a server, in its own.
 
       Not one of the carries (0754), which run as a workspace opens and say in Health at once what they could not: this waits

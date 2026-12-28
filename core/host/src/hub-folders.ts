@@ -395,8 +395,8 @@ export class HubFolders {
   async fork(id: string, without: readonly string[] = []): Promise<HubWorkspace> {
     const { e, host } = this.toCopy(id);
     const { peers } = host;
-    if (!peers) throw new HttpError(409, 'Turn syncing on to fork this workspace, or duplicate it');
-    if (!(await peers.node.policy()).policy.founded) throw new HttpError(409, `${e.name} is shared with no one yet: duplicate it instead`);
+    if (!peers) throw new HttpError(409, 'Turn syncing on to keep everyone’s place in the copy');
+    if (!(await peers.node.policy()).policy.founded) throw new HttpError(409, `Who is in ${e.name} is not known here yet: copy it without keeping everyone’s place`);
     const f = await peers.founding({ beside: true });
     const by = await peers.forking();
     return this.copiedBeside(e, host, async (to) => {

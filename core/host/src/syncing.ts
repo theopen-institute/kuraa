@@ -119,7 +119,7 @@ export class Syncing {
     // What this device let go of brought back while the workspace's whole copies are still linked (1071). As many as can
     // be: a claim is often made because no one there answers, so it is not refused for want of them.
     const { lacking } = await madeWhole(this.host.git, this.host.dir, (said) => this.host.log(said));
-    if (lacking) this.host.log(`past versions: ${lacking} let go of on this device could not be fetched before the claim`);
+    if (lacking.size) this.host.log(`past versions: ${lacking.size} let go of on this device could not be fetched before the claim`);
     const f = await peers.founding(o);
     const { beginForkAside } = await loadGoingOn();
     await beginForkAside(await this.goingOnAt(), f, await peers.forking());

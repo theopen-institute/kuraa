@@ -38,8 +38,9 @@ opens it as this computer's own copy where you are in that workspace, else as a 
 no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). **Duplicate…**, beside Rename workspace… in
 Workspace settings on a computer of your own ([0953](../decisions/0953-a-testers-reports-of-20-december.md)), does this in one step: it copies the open workspace's folder beside it (as
 *name* copy), with its files and its history, and opens the copy as a workspace of your own. Past versions of large files this device
-doesn't keep are fetched first; where they can't be, nothing is copied and Kuraa says so
-([1071](../decisions/1071-a-copy-made-with-its-whole-history.md)). Tick **End-to-end encrypted (experimental)** there, or
+doesn't keep are fetched first; where they can't be, Kuraa names the files and asks whether to copy without those versions
+([1071](../decisions/1071-a-copy-made-with-its-whole-history.md), [1074](../decisions/1074-a-workspaces-separate-copies-shown.md)). Where others are in the workspace, tick **Keep everyone’s
+place in the copy** for one they can be invited to, with the permissions they had; the two then list each other under People. Tick **End-to-end encrypted (experimental)** there, or
 under Make a copy…, for a copy that is end-to-end encrypted
 ([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md); *Working together*). A workspace Kuraa makes, joins or copies
 keeps its git folder (its history, settings and what this computer keeps for it) beside its folder rather than in it,

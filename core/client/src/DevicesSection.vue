@@ -11,7 +11,6 @@
 // policy yet, everyone has the same say (0038), there are no people to list,
 // and the computers are listed instead.
 import { computed, ref } from 'vue';
-import { browserStorage } from '@kuraa-writer/page-kit';
 import type { HostApi, HubApi, YourServer } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { time } from './labels.js';
@@ -20,12 +19,13 @@ import { useAction } from './actions.js';
 import { S } from './strings.js';
 import AddServerDialog from './AddServerDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
-import { claimWords, joinedWords } from './claims.js';
+import { claimWords, joinedWords, useDismissed } from './claims.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FormerServers from './FormerServers.vue';
 import HandBackOwner from './HandBackOwner.vue';
 import HelpTip from './HelpTip.vue';
 import MemberRow from './MemberRow.vue';
+import WorkspaceCopies from './WorkspaceCopies.vue';
 import { deviceState, deviceSync, isAdmin, label, onServer, managesServers, members, networkSaid, NO_CONTACT_MS, others, type Info, type Who, unsettledOf } from './peopleView.js';
 
 const props = defineProps<{
@@ -39,8 +39,9 @@ const props = defineProps<{
 /**
  * `you`: Settings › You, to sign in again on a device removed from another of yours (0433). `rejoin`: Add a workspace…
  * opened to join this one again by a new invite link (0730), where this device was removed or waits for a link.
+ * `switch`: another workspace of this device's opened, by its id on the hub (1074).
  */
-const emit = defineEmits<{ invite: []; open: [who: Who]; removal: [op: string]; you: []; rejoin: [] }>();
+const emit = defineEmits<{ invite: []; open: [who: Who]; removal: [op: string]; you: []; rejoin: []; switch: [id: string] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
 const { info, load } = usePeers(() => props.api);
 // Busy while something is done, what went wrong said, the people read again after (actions.ts).
@@ -85,26 +86,14 @@ async function claimed() {
 }
 
 /**
- * The claims of ownership made here (0753), each shown until you join one or dismiss it, then folded under Claims of
- * ownership. Dismissed in this browser, for you (0173), by the claim's genesis: what you have read, not what the workspace keeps.
+ * The claims of ownership made here (0753), each shown until you dismiss it, here or over the page (claims.ts); all of
+ * them stay in the list of the workspace's copies beneath (WorkspaceCopies).
  */
-const DISMISSED = 'kuraa.claimsDismissed';
-const dismissed = ref<string[]>((() => {
-  try {
-    return JSON.parse(browserStorage().local.get(DISMISSED) ?? '[]') as string[];
-  } catch {
-    return [];
-  }
-})());
-function dismiss(genesis: string) {
-  dismissed.value = [...new Set([...dismissed.value, genesis])];
-  browserStorage().local.set(DISMISSED, JSON.stringify(dismissed.value));
-}
+const { isDismissed, dismiss } = useDismissed();
 const peopleHere = computed(() => (info.value?.enabled ? info.value.people : undefined));
 const you = computed(() => peopleHere.value?.people.find((p) => p.you)?.id ?? null);
 const claims = computed(() => peopleHere.value?.claims ?? []);
-const shownClaims = computed(() => claims.value.filter((c) => !dismissed.value.includes(c.fork)));
-const foldedClaims = computed(() => claims.value.filter((c) => dismissed.value.includes(c.fork)));
+const shownClaims = computed(() => claims.value.filter((c) => !isDismissed(c.fork)));
 
 /** Why changes to who is in have not settled, in words, where that is to be said (peopleView.ts, unsettledOf). */
 const unsettled = (i: Info): string | null => {
@@ -260,13 +249,8 @@ const noContact = (i: Info) =>
         </li>
       </ul>
     </details>
-    <!-- Claims of ownership dismissed (0753): folded, beneath. -->
-    <details v-if="foldedClaims.length" class="menu-details removals-details" data-testid="claims-folded">
-      <summary>{{ S.claim.folded(foldedClaims.length) }}</summary>
-      <ul class="removals-list">
-        <li v-for="c in foldedClaims" :key="c.fork" class="menu-facts">{{ claimWords(c) }} {{ joinedWords(c, you) }}</li>
-      </ul>
-    </details>
+    <!-- The workspace's separate copies (1074): folded, beneath; nothing where there are none. -->
+    <WorkspaceCopies :info="info" :hub="hub" :hub-workspace="hubWorkspace ?? null" @open="(id) => emit('switch', id)" />
     <!-- What went wrong, at the foot of the last section shown. -->
     <ErrorBanner v-if="error && !hasServers(info)" :error="error" inline />
   </section>

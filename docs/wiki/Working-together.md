@@ -231,7 +231,7 @@ in the workspace already, the same section gives it the place there and then (*A
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts another from it, a workspace of its own that says which
 one it came from ([1069](../decisions/1069-a-fork-is-a-workspace-of-its-own.md)), with the
 claimant its owner and its files, history, permissions and spaces as their copy has them; their copy leaves the workspace for good,
-and everyone else stays where they are unless they choose to join. A computer or a server may hold both. A workspace can also be forked beside itself, by its owner too: a second folder, a copy of the first, is begun as the fork, and nobody leaves anything. People in both pass on to each that the other exists, who made it and when, and nothing more ([1070](../decisions/1070-forks-made-beside-and-known-of.md)); neither has a button in the app yet. **Claim ownership…**, in Workspace settings, is for
+and everyone else stays where they are unless they choose to join. A computer or a server may hold both. A workspace can also be forked beside itself, by its owner too: a second folder, a copy of the first, is begun as the fork, and nobody leaves anything. People in both pass on to each that the other exists, who made it and when, and nothing more ([1070](../decisions/1070-forks-made-beside-and-known-of.md)). **Duplicate…** makes one, with *Keep everyone’s place in the copy* ticked. At the foot of People, *Separate copies of this workspace* lists those known here, and opens those on this device; there is nothing there where there are none. A claim of ownership is also said over the page, until dismissed, to everyone who has the workspace open ([1074](../decisions/1074-a-workspaces-separate-copies-shown.md)). **Claim ownership…**, in Workspace settings, is for
 anyone with a copy but the owner, still in it (who gives the owner's role to someone else first), and takes them through it in steps: what a claim is (with who owns the workspace and when their
 devices were last seen, who else is in it, and any claims made already); whether they are its owner under a new
 identity (they **reclaim** it: wherever a permission or space named the owner, it names them) or not (their claim
@@ -251,8 +251,8 @@ the workspace it was in, so one no one lets in stays where it was ([1065](../dec
 places are given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
 admin there who may give each, as they accept it under People (**Accept…**), admins by the owner. The claimant's People
 says who is still in the workspace before, to send links to. Those who stay see each claim under People, by whom, in
-whose place, and who has joined it, until they join one or **Dismiss** it (then it is folded under *Claims of
-ownership*); several claims are several offers, none of them *the* workspace. A claim stays sealed if the workspace
+whose place, and who has joined it, until they join one or **Dismiss** it (it stays in *Separate copies of
+this workspace*); several claims are several offers, none of them *the* workspace. A claim stays sealed if the workspace
 was: a sealed space opens to its new owner once one of its readers who joins agrees
 ([0740](../decisions/0740-lost-identity-tidied.md)), and each reader's notice says which of their spaces wait for them. Someone else who lost their identity is invited back by an admin
 (**Invite back in their place…** on their page, which then says while the link is unused). Spaces the admin could not change are proposed under People to their maker or the owner, carried over as they

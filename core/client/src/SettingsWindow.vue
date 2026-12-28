@@ -466,6 +466,7 @@ function onEscape() {
             :workspace="workspace"
             :can-remove="canRemoveWorkspace"
             @you="section = 'you'"
+            @switch="chooseWorkspace"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @delete="thenClose(() => emit('deleteWorkspace'))"
             @invite="thenClose(() => emit('invite'))"

@@ -632,7 +632,8 @@ describe('pack logs let go of, their work on chains (0868, step 7, part 5)', () 
     a.packs.sayAll();
     await settle();
     await until(() => refOr(b.dir, sealedRef(a)) === later, 20_000, 'the rest of it taken in');
-    expect(kept(b).theirs![log]!.taken).toBeGreaterThan(length);
+    // Said read a moment after its branch is set.
+    await until(() => kept(b).theirs![log]!.taken > length, 20_000, 'the log said read past where it was');
     await look(b);
     expect(logsOf(b)).toEqual([log]);
     b.chains.holds.add(later);

@@ -864,9 +864,11 @@ export class Bringing {
     if (mine === 'unknown' || theirs === 'unknown') return true;
     if (mine === 'no' || theirs === 'no') return false;
     const link = [...this.node.links.values()].find((l) => l.key === device && l.accepted && !l.closed && l.hello?.workspace === this.node.ws.id) ?? null;
-    const from: From = { key: device, name: `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link, packs: true, again: () => void this.bringSealed(by, space) };
+    const own = device === this.node.myKey;
+    const from: From = { key: device, name: own ? 'this device’s own sealed packs' : `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link, packs: true, again: () => void this.bringSealed(by, space) };
     // Its device out, it merges nothing more: never waited for to merge this one's work (0830).
-    const forwardOnly = !out && this.takesMergesOf(device);
+    // Nor waited for where it is this one: its own work of before a backup of it was put back, read back (0868, item 8).
+    const forwardOnly = !out && !own && this.takesMergesOf(device);
     let retry = false;
     const prefix = `${SEALED_SPACES}${by}/${space}/heads/`;
     // The workspace's own history, sealed as a space (0757): its packs brought into the workspace's branches, as a

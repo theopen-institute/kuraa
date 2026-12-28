@@ -2,7 +2,8 @@
 // opened and taken in as a pack log's packs were, and brought into the space; no pack log is
 // written there.
 import { describe, expect, it } from 'vitest';
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { NodeHistory } from '../src/peers/nodeHistory.js';
 import { makeEpoch } from '../src/peers/spaceKeys.js';
@@ -142,6 +143,40 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     writeFileSync(join(dirB, 'notes.md'), `${readFileSync(join(dirB, 'notes.md'), 'utf8')}\nBo was here.\n`);
     await b2.host.serial((turn) => b2.host.commitPaths(turn, ['notes.md'], 'Bo'));
     await until(() => readFileSync(join(dirA, 'notes.md'), 'utf8').includes('Bo was here'), 30_000, 'Bo’s change on Ada’s device');
+  }, 150_000);
+
+  it('give a device brought back from a backup its own later work, which only another that can’t read it has, before it writes there again (item 8)', async () => {
+    const refs = { net: { spacesSealedOnly: true } };
+    const { a, dirA, dirB } = await pair(refs, refs);
+    const ada = (await a.host.peers!.node.me())!.id;
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada] }) })).status).toBe(200);
+    const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    const chain = a.host.peers!.node.sealedRefs.refOf(spaceRef.split('/')[2]!);
+    const tip = (dir: string) => refOr(join(stateOf(dir), 'sealed.git'), chain);
+    await until(() => !!tip(dirA) && tip(dirB) === tip(dirA), 30_000, 'Ada’s chain of her own space on Bo’s device');
+    await a.close();
+    const backup = mkdtempSync(join(tmpdir(), 'kuraa-backup-'));
+    cpSync(dirA, backup, { recursive: true });
+    const write = async (h: Awaited<ReturnType<typeof start>>, line: string) => {
+      writeFileSync(join(dirA, 'plan.md'), `${readFileSync(join(dirA, 'plan.md'), 'utf8')}\n${line}\n`);
+      await h.host.serial((turn) => h.host.commitPaths(turn, ['plan.md'], line));
+    };
+    const a2 = await start(dirA, refs);
+    const was = tip(dirA);
+    await write(a2, 'Bo knows nothing.');
+    await until(() => tip(dirA) !== was && tip(dirB) === tip(dirA), 30_000, 'what she wrote since on Bo’s device');
+    await a2.close();
+    // Her folder put back as it was.
+    rmSync(dirA, { recursive: true, force: true });
+    cpSync(backup, dirA, { recursive: true });
+    rmSync(backup, { recursive: true, force: true });
+    const a3 = await start(dirA, refs);
+    await write(a3, 'Written once it was put back.');
+    const plan = () => readFileSync(join(dirA, 'plan.md'), 'utf8');
+    await until(() => plan().includes('Bo knows nothing.') && plan().includes('Written once it was put back.'), 45_000, 'what she had written since, in her folder with what she writes now');
+    await until(() => git(dirA, 'show', `${spaceRef}:plan.md`).includes('Bo knows nothing.') && tip(dirB) === tip(dirA), 30_000, 'her chain begun again on Bo’s device too');
+    expect(existsSync(join(dirB, 'plan.md'))).toBe(false);
   }, 150_000);
 
   it('mend a sealed copy damaged on one device from the other, with nothing asked', async () => {

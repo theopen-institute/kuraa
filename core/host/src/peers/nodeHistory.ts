@@ -136,6 +136,7 @@ export class NodeHistory {
       },
       spacesSealedOnly: () => !!o().spacesSealedOnly,
       sealed: () => this.sealedPacks,
+      versionHere: (oid) => this.sealedRefs.versionHere(oid),
       heldChains: async () => {
         const everyone = access.policy?.sealed ? access.policy.everyone : null;
         return everyone ? this.sealedRefs.chainsOf(everyone) : {};

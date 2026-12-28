@@ -6,7 +6,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, LetGoList, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, PastVersionsFacts, pastVersionsHealth, PastVersionsKeeping, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/peers/letGo.js';
+import { audit, fetchBack, fetchingFirst, KEPT_OPENED_MS, letGoFile, LetGoList, letGoListFor, letGoRound, NotOnDevice, openedFile, openedListFor, PastVersionsFacts, pastVersionsHealth, PastVersionsKeeping, PastVersionsSetting, proofOf, type FetchVersions, type LetGoItem, type WholeCopies } from '../src/peers/letGo.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import type { Repository } from '../src/repository.js';
 import { whenLetGo } from '../src/heldFiles.js';
@@ -399,6 +399,56 @@ describe('a round of letting go', () => {
     } finally {
       keeping.close();
     }
+  });
+
+  it('fetches back what it let go of through the host’s own repository, which says it has them (fetchingFirst)', async () => {
+    const h = history();
+    const [p1, fig1] = [h.id(`${h.c1}:paper.pdf`), h.id(`${h.f1}:figure.png`)];
+    expect((await letGoRound(h.inner, h.copies, { minBytes: 1000 })).versions).toBe(2);
+    const repo = fetchingFirst(h.inner, () => h.copies.get);
+    expect(await repo.has(p1)).toBe(true);
+    expect(await fetchBack(repo, h.copies)).toEqual({ back: 2, lacking: 0 });
+    expect(here(h.dir, p1)).toBe(true);
+    expect(here(h.dir, fig1)).toBe(true);
+    expect(existsSync(letGoFile(join(h.dir, '.git')))).toBe(false);
+  });
+
+  it('has back at its next round what it let go of on a carrier’s word, whatever the setting, and lets it go again only on a whole copy’s (0868, step 7)', async () => {
+    const h = history();
+    const [p1, fig1] = [h.id(`${h.c1}:paper.pdf`), h.id(`${h.f1}:figure.png`)];
+    const list = letGoListFor(join(h.dir, '.git'));
+    const sealed = { log: 'a'.repeat(64), at: 0, entry: [0, 1] as [number, number] };
+    const onCarriersWord = async () => {
+      await letGoRound(h.inner, h.copies, { minBytes: 1000 });
+      await list.add(new Map([[fig1, { ...(await list.get(fig1))!, sealed, challenges: [{ word: 'b'.repeat(64), proof: 'c'.repeat(64) }] }]]));
+    };
+    const round = async (copies: WholeCopies, fetched: boolean) => {
+      const facts = new PastVersionsFacts();
+      const keeping = new PastVersionsKeeping({ repo: () => h.inner, copies: () => copies, log: () => undefined, setting: () => new PastVersionsSetting(fetched), facts: () => facts });
+      await keeping.round();
+      keeping.close();
+      return facts;
+    };
+    await onCarriersWord();
+    // Its challenge, about blocks, asked of no one; with carriers alone in reach it is had back, and what a whole copy
+    // proved is neither asked for nor fetched.
+    h.asked.length = 0;
+    await round({ ...h.copies, carriersOnly: true }, true);
+    expect(here(h.dir, fig1)).toBe(true);
+    expect((await list.entries()).map(([oid]) => oid)).toEqual([p1]);
+    expect(h.asked).toEqual([]);
+
+    // No room on the disk: left let go of, and said.
+    await onCarriersWord();
+    expect(here(h.dir, fig1)).toBe(false);
+    const gitDir = await h.inner.gitDir();
+    expect((await round({ ...h.copies, carriersOnly: true, room: async () => 1000 }, true)).lacking(gitDir)).toMatchObject({ versions: 1 });
+    expect(await list.get(fig1)).toMatchObject({ sealed });
+
+    // A device that keeps past versions has all of them back.
+    await round(h.copies, false);
+    expect(here(h.dir, fig1) && here(h.dir, p1)).toBe(true);
+    expect(existsSync(letGoFile(gitDir))).toBe(false);
   });
 
   it('lets nothing go where the whole copy answers a challenge wrongly', async () => {

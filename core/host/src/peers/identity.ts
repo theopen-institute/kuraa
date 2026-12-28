@@ -78,9 +78,14 @@ export interface Beginning {
   /** When this device went on from it (ms), and how many changes made here were not counted by then, and so not kept. */
   left?: number;
   mine?: number;
+  /** The beginning gone on under said another state than this device worked out, and was followed all the same (1059): said, begunSaid. */
+  disagreed?: true;
   /** Whom this device knew out of the workspace as it went on, and the beginning gone on under has in (1047): said, begunSaid. */
   back?: string[];
 }
+
+/** A change of this device's to make again under a beginning that did not keep it (1059): an admin's operation. */
+export type AgainOp = Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>;
 
 /** How long a device says that changes of its own were not kept as the log began again (begunSaid): a week. */
 const BEGUN_SAID_MS = 7 * 24 * 60 * 60_000;
@@ -873,11 +878,6 @@ export class Identity {
     return sealedByOwn(await this.who(await this.records()), key);
   }
 
-  /** The keys of `person`'s revoked that their statement here leaves in (keyRecords.ts). */
-  personKeyOwes(person: string): Promise<{ key: string; proof?: string; by?: string }[]> {
-    return this.keyRecords.personKeyOwes(person);
-  }
-
   /** A person's own sealing key sealed to each device of theirs here that lacks it (1041: keyRecords.ts). */
   passPersonKey(person: string, xwing: string, seal: (to: string) => string): Promise<number> {
     return this.keyRecords.passPersonKey(person, xwing, seal);
@@ -1055,7 +1055,9 @@ export class Identity {
   }
 
   /** The devices this one has compared records with while its log is one from before protocol 34 (metAll): kept here alone. */
-  // TRANSITION(1020, until 0.38): from then a log from before is begun again whoever has been met.
+  // TRANSITION(1020, until 0.41): from then a log from before is begun again whoever has been met. With the logs of
+  // 1052 and 1054 (fromBefore), which are read until then: let go sooner, the changes of a device not updated yet,
+  // not placed, would be dropped by the tidying (1058).
   private readonly metSince = new JsonStore<string[]>(() => join(this.stateDir, MET_SINCE), {
     private: true,
     makeFolder: false,
@@ -1239,6 +1241,33 @@ export class Identity {
   });
 
   /**
+   * The changes this device made that a beginning it went on under did not keep (goOnUnder), to make again under it
+   * (1059): its own grants, removals and rules, and a place in the workspace for each person it let in by a link whose
+   * join was not kept. Made by Reacting as the policy next changes, once; kept here alone until then.
+   */
+  private readonly again = new JsonStore<{ under: string; ops: AgainOp[] } | null>(() => join(this.stateDir, 'made-again.json'), {
+    private: true,
+    makeFolder: false,
+    read: (text) => {
+      const v = text ? (JSON.parse(text) as { under?: unknown; ops?: unknown } | null) : null;
+      return v && typeof v.under === 'string' && Array.isArray(v.ops) ? { under: v.under, ops: v.ops as AgainOp[] } : null;
+    },
+  });
+
+  /** What to make again under the beginning this device is pinned to (1059); none where it has gone on since. */
+  async toMakeAgain(): Promise<AgainOp[]> {
+    const kept = await this.again.get().catch(() => null);
+    return kept && kept.under === (await this.pin()) ? kept.ops : [];
+  }
+
+  /** Those made again, `made` of them: tried once, and that many fewer said as not kept (begunSaid). */
+  async madeAgain(made: number): Promise<void> {
+    const pin = await this.pin();
+    await this.again.change(() => null);
+    if (made) await this.beginnings.change((now) => now.map((b) => (b.under === pin && b.mine ? { ...b, mine: Math.max(0, b.mine - made) } : b)));
+  }
+
+  /**
    * Whether what is said of this workspace elsewhere (your list: 1029) is of the log kept here: by the same genesis, or
    * one goes on from the other or both from one before (1020), as the genesis records held here and said there tell.
    * Not where one of the two was claimed (0753, forkUnder): the same id, and another workspace since.
@@ -1281,7 +1310,7 @@ export class Identity {
    * while the writer changed, or holds that key's removal already): it joins again by a link. `differs`: the writer signed one whose state is not what this device works out from the log it
    * holds (differs), which it does not follow.
    */
-  async begunSaid(now = Date.now()): Promise<{ begun?: { at: number; mine: number }; back?: string[]; missed?: true; differs?: true }> {
+  async begunSaid(now = Date.now()): Promise<{ begun?: { at: number; mine: number }; back?: string[]; missed?: true; differs?: true; disagreed?: true }> {
     const ws = await this.workspace();
     const pin = await this.pin();
     if (!ws || !pin) return {};
@@ -1310,7 +1339,7 @@ export class Identity {
           if (op.t === 'genesis' && !placed.has(`p:${r.subject}`) && w.personOf.get(r.signer ?? '')?.key === op.state.owner) missed = true;
           continue;
         }
-        if (await this.differs(r, read)) differs = true;
+        if ((await this.differs(r, read)) === true) differs = true;
         else missed = true;
       }
     }
@@ -1326,7 +1355,9 @@ export class Identity {
     const knewOut = here ? [...new Set(all.filter((b) => b.left !== undefined && now - b.left < BEGUN_SAID_MS).flatMap((b) => b.back ?? []))] : [];
     const policy = knewOut.length ? await this.policy() : null;
     const back = knewOut.filter((p) => !!policy?.role(p)).sort();
-    return { ...(back.length ? { back } : {}), ...(mine ? { begun: { at: Math.max(...lately.map((b) => b.left!)), mine } } : {}), ...(differs ? { differs: true as const } : missed ? { missed: true as const } : {}) };
+    // A beginning followed within the week though it said another state than this device worked out (1059).
+    const disagreed = here && all.some((b) => !!b.disagreed && b.left !== undefined && now - b.left < BEGUN_SAID_MS);
+    return { ...(back.length ? { back } : {}), ...(mine ? { begun: { at: Math.max(...lately.map((b) => b.left!)), mine } } : {}), ...(differs ? { differs: true as const } : missed ? { missed: true as const } : {}), ...(disagreed ? { disagreed: true as const } : {}) };
   }
 
   /**
@@ -1561,6 +1592,7 @@ export class Identity {
       const next = [...policies.filter(beside).sort(least), ...policies.filter((r) => goesOnFrom(r) === pin).sort(least)];
       if (!next.length) return went;
       let by: MemberRecord | undefined;
+      let disagreed = false;
       const differs: string[] = [];
       for (const r of next) {
         // Whose the workspace is under it (1050): the owner's here, unless it carries the owner's identity's word for
@@ -1578,17 +1610,23 @@ export class Identity {
         // had not heard stayed under the first, with no one who could confirm a change).
         const unheard = !!word && !beside(r) && !read.chain.length && r.signer === word.signer && personOfKey(who, r.signer!) === owner;
         if (!(owners(r.signer!) || taken || unheard || (!beside(r) && !!read.chain.length && r.signer === read.writer))) continue;
-        // Not one whose state this device works out otherwise from the log it holds (differs): said, begunSaid.
-        if (await this.differs(r, read, word)) {
+        // Not one that is no beginning to this device (differs: it says not where it stood, is less sealed, stands
+        // earlier in the chain, or hands on by a word that does not fit): said, begunSaid. One whose state alone is
+        // not what this device works out is followed, and said (1059): as a checkpoint whose state differs is
+        // (checkpoints.ts, disagrees). A device that stayed behind brought in no one's work from then on, and only
+        // Health said so; whoever restates the record falsely on the owner's device is answered by a fork.
+        const d = await this.differs(r, read, word);
+        if (d === true) {
           differs.push(r.subject);
           continue;
         }
         by = r;
+        disagreed = d === 'state';
         break;
       }
       if (!by) return went;
       // Only from the genesis all this was read under (another run may have moved on meanwhile): else read again.
-      if (!(await this.goOnUnder(by.subject, pin, differs))) continue;
+      if (!(await this.goOnUnder(by.subject, pin, differs, disagreed))) continue;
       this.log?.(`peers: the workspace's log was begun again by its owner's device: this device goes on under ${by.subject.slice(0, 8)}`);
       went = true;
     }
@@ -1598,9 +1636,10 @@ export class Identity {
    * Whether the state a genesis that goes on from the pinned one says is the state this device works out (1020), where
    * it holds what the genesis says it stood at (`at`): the chain's last checkpoint, or the pinned genesis. Not said
    * to differ where it does not (a device behind), or holds that checkpoint and not yet all it places: it has only
-   * the writer's word, as a device that joins has its link's.
+   * the writer's word, as a device that joins has its link's. `'state'`: it is well made and stands where it should,
+   * and says another state than this device works out.
    */
-  private async differs(r: MemberRecord, read: SettledRecords, word: HandedWord | null = null): Promise<boolean> {
+  private async differs(r: MemberRecord, read: SettledRecords, word: HandedWord | null = null): Promise<boolean | 'state'> {
     const ws = await this.workspace();
     const pin = await this.pin();
     const op = policyEntry(r).op;
@@ -1625,7 +1664,9 @@ export class Identity {
     if (word && (word.n !== (stood.handed ?? 0) + 1 || (!!word.link && policyRead(read, ws.id, pin).usedBy.get(word.link) !== word.who))) return true;
     const mine = word ? handedOn(stood, word.who) : stood;
     const plain = ({ at: _at, ...state }: GenesisState) => stateText(state);
-    return plain(mine) !== plain(op.state);
+    // The state alone, at the chain's end, by the device that may begin it again: this device and the owner's read
+    // the same log otherwise, as two versions might. Followed all the same, and said (goOnIfBegun; 1059).
+    return plain(mine) !== plain(op.state) ? 'state' : false;
   }
 
   /**
@@ -1633,7 +1674,7 @@ export class Identity {
    * genesis pinned, then all that does not follow from it let go of (leaveBefore). Who signs with which key, and the
    * secret, stay. Not where the pin is no longer `from` (it has moved since the caller read it): false.
    */
-  private async goOnUnder(genesis: string, from: string, differed: string[] = []): Promise<boolean> {
+  private async goOnUnder(genesis: string, from: string, differed: string[] = [], disagreed = false): Promise<boolean> {
     const ws = await this.workspace();
     if (!ws) return false;
     return this.serial(async () => {
@@ -1655,9 +1696,20 @@ export class Identity {
         const beside = goesOnFrom(next) !== pin;
         // Its own, and the join of someone it let in by a link (1054: its word is in their join, and it is the one to let them in again).
         const signer = await this.signingKeyOf(self);
-        const mine = (beside ? ours.filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis') : (await this.settled()).tail)
-          .filter((r) => r.kind === 'policy' && r.subject !== genesis && (r.by === self || (!!signer && r.op?.t === 'join' && r.op.letIn?.by === signer))).length;
-        await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, under: genesis, began: was.at, left: Date.now(), ...(mine ? { mine } : {}), ...(differed.length ? { differed } : {}) }]));
+        const lost = (beside ? ours.filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis') : (await this.settled()).tail)
+          .filter((r) => r.kind === 'policy' && r.subject !== genesis && (r.by === self || (!!signer && r.op?.t === 'join' && r.op.letIn?.by === signer)));
+        const mine = lost.length;
+        // To make again under the beginning gone on under, where they still may be (1059; toMakeAgain): in the order made.
+        const ops = lost.flatMap((r): AgainOp[] => {
+          const op = r.op;
+          if (op?.t === 'grant' || op?.t === 'revoke' || op?.t === 'perm') return r.by === self ? [op] : [];
+          if (op?.t !== 'join' || op.role === 'server' || !r.person) return [];
+          // In the workspace, and in the group the link was for.
+          const role = op.role === 'admin' ? 'admin' as const : 'member' as const;
+          return op.group === WORKSPACE ? [{ t: 'grant', group: WORKSPACE, who: r.person, role }] : [{ t: 'grant', group: WORKSPACE, who: r.person, role: 'member' }, { t: 'grant', group: op.group, who: r.person, role }];
+        });
+        await this.again.change(() => (ops.length ? { under: genesis, ops } : null));
+        await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, under: genesis, began: was.at, left: Date.now(), ...(mine ? { mine } : {}), ...(differed.length ? { differed } : {}), ...(disagreed ? { disagreed: true as const } : {}) }]));
       }
       // What this device kept beside the records of the log of before; then the pin, and the records themselves. Cut
       // short anywhere, it is done again or finished as the device starts (goOnIfBegun): each step may run twice.

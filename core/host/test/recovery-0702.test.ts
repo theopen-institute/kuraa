@@ -82,7 +82,6 @@ describe('recovery as one procedure (0702, step 1)', () => {
       recoverPerson: keys.recoverPerson,
       forgetRevoked: keys.forgetRevoked,
       restart: async () => undefined,
-      settingsKeyAnew: async () => undefined,
       serversTold: async () => undefined,
       accountLeft: async () => undefined,
       spacesReopened: async (backups) => {

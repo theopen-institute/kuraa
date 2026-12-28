@@ -91,13 +91,12 @@ others the same way ([1041](../decisions/1041-a-persons-key-and-three-acts.md)).
 workspace before it has a copy of it, and a removed one is out of all of them. No one removes one device from one
 workspace only.
 
-**Removing a device of yours makes your own key anew, without it.** The statement naming the new key lists your
-revoked keys under your identity's signature: no device seals the key to one of them, and a workspace that knows a
-key of yours revoked which your statement leaves in takes the statement to name no key, and seals to each of your
-remaining devices by its own key until a statement without it arrives. So the order in which the removal and the new
-statement reach a workspace gives the removed device nothing. A lost device reaches every workspace of its person's
-until its removal reaches that workspace: at once where the removing device has it open, elsewhere when any device of
-theirs that has heard of the removal is next on with it.
+**Removing a device of yours leaves your own key as it is** ([1058](../decisions/1058-what-only-fraud-asked-for-taken-out.md)). The device removed is turned away
+by every device that has heard of its removal, and keeps its copy of your key as of then. What is sealed for you
+afterwards is sealed to the same key. A key a Kuraa from before made anew at a removal is followed, and the one
+before kept for what was sealed to it. A lost device reaches every workspace of its person's until its removal
+reaches that workspace: at once where the removing device has it open, elsewhere when any device of theirs that has
+heard of the removal is next on with it.
 
 **Before any hello, a device says whether it holds a workspace only to who may ask.** Two devices have one
 connection, and each asks on it for the workspaces it wants, by a tag made from the workspace's ID and both keys. A
@@ -406,8 +405,10 @@ it and lets go of the operations, checkpoints and invitation links of before, ke
 that a device away across several walks forward through them; no one joins again. The log let go of is kept beside
 on each device, as signed, in `logs-before/` in the workspace's state there: for the record, read by nothing, and
 deleted when the device leaves the workspace. A
-device that holds the log to its end works the state out itself first, and follows only where it is the state said
-(Health says where it is not); none follows a beginning less sealed than the policy it holds. Where two of the owner's devices each began again apart, every device ends under the
+device that holds the log to its end works the state out itself first; where the state said is another, it follows
+all the same and Health says so for a week ([1059](../decisions/1059-nothing-lost-at-a-beginning.md)); none follows a beginning less sealed than the policy it holds.
+What a device had made that the beginning did not keep (the primary device had not heard of it: someone let in by a
+link, a role, a rule) it makes again by itself under the new beginning, where its person still may. Where two of the owner's devices each began again apart, every device ends under the
 same one of the two. The owner does this by hand (Settings › Workspace, How it is kept: *Tidy the record of changes…*), and the
 primary device by itself once only, for a log from before protocol 34, when it has met every device in the workspace
 since the update; no log is tidied by itself for its size (1058);

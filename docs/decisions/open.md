@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-356 not decided and 559 left for later, in 418 records.
+355 not decided and 566 left for later, in 420 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 173
+- [Identity, keys and permissions](#identity-keys-and-permissions): 179
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2310,7 +2310,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1020-the-log-begun-again-in-place.md#later)):
 
 - The limits on the records of who people are (peopleQuota.ts), looked at as the shares were: which are met by use over years.
-- A device's own changes not kept, made again by itself: where they still may be.
 
 ### [1021](1021-the-writer-is-the-device-its-owner-says.md) The writer is the device its owner says
 
@@ -2337,7 +2336,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a beginning of the log needs the owner there to sign it (finding 1), which ends tidying by itself at 5,000 operations and makes it a thing the owner is asked for.
 - Whether "the owner reads everything" binds a space's maker, or its words change.
-- Whether, with finding 2's rule, the writer is still wanted.
 
 *Later* ([Later](1039-the-policy-of-protocol-34-reviewed.md#later)):
 
@@ -2481,6 +2479,24 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Other files a sign-out leaves (`move-in.json`, `moves-made.json`, `moved-without.json`, `settings-taken.json`, `backup-xwing.json`): read which hold secrets.
 - An appointment over a signed-out primary device is read by the records a device holds (`checkpoints.ts`): two devices holding different records can read it differently until they meet.
 - The architecture the third review asks for: facts the log rests on that only grow; one function for "was this ever this identity's key" (`keysEver` is used by the log; `handedBy`, `who.ts` and `workspaceSecret.ts`…
+
+### [1058](1058-what-only-fraud-asked-for-taken-out.md) What only fraud asked for, taken out
+
+*Later* ([Later](1058-what-only-fraud-asked-for-taken-out.md#later)):
+
+- One placed change whose maker's statement is not held stops the reading of the log there.
+- "This device of mine is out" is kept in several places still; "this link lets no one in" in four; a join under way in three files.
+- The two ways settings are signed (0661, 0673) made one; the "signed since" times, which gate nothing, removed.
+- The box key, to which nothing is sealed since 0871, still made and stored; a statement as a device told by it.
+- A term ended with no one named folded into passing the role on (1053's Later).
+- Old forms read with no marker, or past theirs: `node dev/scripts/transitions.mjs --due`.
+
+### [1059](1059-nothing-lost-at-a-beginning.md) Nothing lost at a beginning
+
+*Later* ([Later](1059-nothing-lost-at-a-beginning.md#later)):
+
+- A device that cannot tell a beginning's maker is the primary device (`missed`: it was away while the role changed) still joins again by a link.
+- What a server's join, a link or a space's change lost at a beginning is still only said.
 
 ## Hosts, hubs and servers
 

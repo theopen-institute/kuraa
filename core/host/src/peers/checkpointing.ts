@@ -90,6 +90,8 @@ export interface Settling {
   missed?: true;
   /** The owner's device began the log again from a state this device works out otherwise, and this device does not follow (1020). */
   differs?: true;
+  /** It began the log again from a state this device worked out otherwise, and this device follows it all the same (1059): said for a week. */
+  disagreed?: true;
 }
 
 export interface CheckpointingContext {

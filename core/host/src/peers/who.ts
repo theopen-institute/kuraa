@@ -8,7 +8,7 @@ import type { Policy } from './policy.js';
 import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { withCutoff, type Cut } from './cuts.js';
 import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
-import { personKeyLeavesOut, personKeyOf, type PersonKeyStatement } from './personKey.js';
+import { personKeyOf, type PersonKeyStatement } from './personKey.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
 export function recordsKey(list: MemberRecord[]): string {
@@ -52,12 +52,6 @@ export interface Who {
    * personKeyOf), by the identity's ID; where it named one.
    */
   personKeys: Map<string, PersonKeyStatement>;
-  /**
-   * For each person, the keys of theirs their identity revoked that their statement leaves in (all of them, where they
-   * have none): its key is named no key here (not in `personKeys`: the device removed may have it), and their
-   * identity's holder names one anew, without them (self.ts).
-   */
-  personKeyOwes: Map<string, string[]>;
 }
 
 /**
@@ -216,10 +210,6 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     return (all ? latestOf(all) : v).name ?? '';
   };
   const personOf = new Map<string, { key: string; name: string }>();
-  // The keys a person's identity revoked, whichever of them this workspace has a statement for (not a browser's own
-  // word for itself): what their own key must be made without.
-  const revokedOf = new Map<string, string[]>();
-  for (const r of revocations) if (r.personKey !== r.subject && r.person && !revokedOf.get(r.person)?.includes(r.subject)) add(revokedOf, r.person, r.subject);
   const keyNames = new Map<string, { name: string; server: string | null }>();
   const boxes = new Map<string, string>();
   const xwings = new Map<string, string>();
@@ -259,15 +249,13 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
   // Each person's own sealing key (1041), as their identity's key now, or one it moved from since its last recovery, named it.
   const personKeySaid = new Map<string, PersonKeyStatement[]>();
   for (const r of list) if (r.kind === 'person-key') add(personKeySaid, r.subject, { person: r.subject, personKey: r.personKey!, xwing: r.xwing!, n: r.n!, ...(r.without ? { without: r.without } : {}), proof: r.proof! });
+  // It stays the person's key whichever of their devices are removed since (1058).
   const personKeys = new Map<string, PersonKeyStatement>();
-  const personKeyOwes = new Map<string, string[]>();
   for (const [person, said] of personKeySaid) {
     const s = personKeyOf(ids.get(person), said);
-    if (s && personKeyLeavesOut(s, revokedOf.get(person) ?? [])) personKeys.set(person, s);
-    else if (s) personKeyOwes.set(person, revokedOf.get(person)!.filter((k) => !s.without?.includes(k)));
+    if (s) personKeys.set(person, s);
   }
-  for (const [person, keys] of revokedOf) if (!personKeySaid.has(person) || !personKeyOf(ids.get(person), personKeySaid.get(person)!)) personKeyOwes.set(person, keys);
-  return { signsWith, names, personOf, cut, keyNames, boxes, xwings, movedTo, personKeys, personKeyOwes };
+  return { signsWith, names, personOf, cut, keyNames, boxes, xwings, movedTo, personKeys };
 }
 
 /**

@@ -153,7 +153,7 @@ export interface MemberRecord {
   device?: string;
   /** signs: that device's own word for the binding (its key's signature: bindingDeviceMessage), with `device`. */
   deviceProof?: string;
-  /** person-key: the signing keys of theirs revoked that the key is made without, as the identity signed them (sorted). */
+  /** person-key: the signing keys of theirs the key is never sealed to, as the identity signed them (sorted; personKey.ts). */
   without?: string[];
   /** checkpoint (0903; its ID the subject): the checkpoint it follows (its ID); none, the first. */
   previous?: string;
@@ -222,7 +222,7 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const sealed = r.sealed !== undefined ? ['sealed', r.of ?? '', r.sealed] : [];
   // The device a binding is of, said by another (1041), likewise.
   const device = r.device !== undefined ? ['device', r.device, r.deviceProof ?? ''] : [];
-  // The keys a person's own key is made without (1041), likewise.
+  // The keys a person's own key is never sealed to (1041), likewise.
   const without = r.without !== undefined ? ['without', signedList(r.without)] : [];
   return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret, ...under, ...sealed, ...device, ...without));
 }

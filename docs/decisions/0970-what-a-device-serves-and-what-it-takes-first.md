@@ -6,7 +6,7 @@ changes: [0066, 0099, 0400, 0417, 0615, 0677, 0807, 0846]
 # 0970 · What a device serves, and what it takes first
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0977](0977-this-computer-not-dialled-at-another-devices-word.md).
+> Changed by [0977](0977-this-computer-not-dialled-at-another-devices-word.md) and [1060](1060-a-members-first-copy-behind-the-link-taken.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-20) after the security audit of that day; its findings PT-1 (found again as

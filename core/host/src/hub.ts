@@ -635,7 +635,7 @@ export class Hub implements HubServed, HubParts {
           // Opened, or changed: it says again what this computer holds, where it does not (0376); a workspace made before
           // then, open before your settings were, syncing first (0588).
           void this.syncAllMadeBefore().then(() => this.yours?.note());
-          // Your settings key (0454): taken where another computer of yours made it anew, sealed to any of yours lacking it.
+          // Your settings key (0454): taken where the store says one this computer has not, sealed to any of yours lacking it.
           void this.settingsKeys?.sync();
           // What is in it from before 0661 and 0673 signed again by this computer, as it is; what it took kept (0673).
           void this.you.signAgain().catch((e: Error) => this.log(`your settings: what is sealed in them not signed again: ${e.message}`));

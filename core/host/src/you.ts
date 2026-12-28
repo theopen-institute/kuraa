@@ -775,11 +775,11 @@ export function changeSettingsAllSigned(textOf: string, said: { since: number; b
 const KEY_NOW = 'settings-key';
 const KEY_FOR_PREFIX = 'settings-key-for:';
 const BOX_PREFIX = 'box:';
+// TRANSITION(1058, until 0.41): a request for a new settings key, as a Kuraa from before wrote one in your store; read
+// no more, and named here only so that it is taken for no setting of yours (settingKind).
 const KEY_ANEW = 'settings-key-anew';
 const KEY_BACKUP = 'settings-key-backup';
 const KEY_ID = /^[0-9a-f]{16}$/;
-/** The most devices one request for a new key names (0660). */
-const ANEW_MOST = 64;
 
 /** The settings key's entries, as kept. */
 export interface StoredKeys {
@@ -798,13 +798,6 @@ export interface StoredKeys {
    * before reads the box alone.
    */
   boxes: Record<string, BoxSaid>;
-  /**
-   * A new key asked for (0660): the keys of the devices removed, when, and where a computer of yours asked it, its
-   * signing key and signature (settingsKeyAnewText); a server device asks unsigned. Done once the key now is said after it.
-   */
-  anew: AnewEntry | null;
-  /** When `settings-key-anew` is dated, whatever it holds (0 where there is none): a request written again is dated after it. */
-  anewAt: number;
   /** The key sealed to your backup key's X-Wing half (0806, step 1), signed by the computer that sealed it; null where none. */
   backup: Required<SealedFor> | null;
 }
@@ -831,14 +824,6 @@ const boxSaid = (v: { box: string; proof: string; xwing?: unknown; xwingProof?: 
   ...(typeof v.xwing === 'string' && XWING_KEY.test(v.xwing) && isSignature(v.xwingProof) ? { xwing: v.xwing, xwingProof: v.xwingProof } : {}),
 });
 
-/** A request for a new settings key, as kept (0660). */
-export interface AnewEntry {
-  except: string[];
-  at: number;
-  by?: string;
-  sig?: string;
-}
-
 /**
  * The settings key sealed to one computer: its id and what was sealed; since 0655 the box it was sealed to, and the
  * signing key that sealed it with its signature (sealedForText). One from before has none of these three. Since 0755 the
@@ -856,7 +841,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 /** The settings key's entries your store holds. */
 export function readKeys(textOf: string): StoredKeys {
-  const out: StoredKeys = { current: null, currentAt: 0, sealedFor: {}, boxes: {}, anew: null, anewAt: 0, backup: null };
+  const out: StoredKeys = { current: null, currentAt: 0, sealedFor: {}, boxes: {}, backup: null };
   for (const [k, x] of Object.entries(entries(textOf))) {
     const v = x.value;
     if (k === KEY_NOW) {
@@ -874,11 +859,6 @@ export function readKeys(textOf: string): StoredKeys {
       if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= MOST_SEALED_KEY && typeof v.box === 'string' && XWING_KEY.test(v.box) && isHexKey(v.by) && isSignature(v.sig)) {
         out.backup = { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig };
       }
-    } else if (k === KEY_ANEW) {
-      out.anewAt = x.at;
-      if (isObj(v) && Array.isArray(v.except) && v.except.length <= ANEW_MOST && v.except.every(isHexKey)) {
-        out.anew = { except: v.except as string[], at: x.at, ...(isHexKey(v.by) && isSignature(v.sig) ? { by: v.by, sig: v.sig } : {}) };
-      }
     }
   }
   return out;
@@ -890,8 +870,6 @@ export interface KeysChange {
   current?: { id: string; by: string; at: number; sig: string };
   sealedFor?: Record<string, Required<SealedFor> | null>;
   boxes?: Record<string, BoxSaid | null>;
-  /** A new key asked for (0660), dated by `at` as it is signed (or, from a server device, unsigned): kept only where that is after what the file has. */
-  anew?: AnewEntry;
   /** The key sealed to your backup key's X-Wing half (0806), or, as null, taken away. */
   backup?: Required<SealedFor> | null;
 }
@@ -912,10 +890,6 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
   for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? boxSaid(v) : null);
   const b = change.backup;
   if (b !== undefined) set(KEY_BACKUP, b && KEY_ID.test(b.id) && XWING_KEY.test(b.box) && isHexKey(b.by) && isSignature(b.sig) ? { id: b.id, sealed: b.sealed, box: b.box, by: b.by, sig: b.sig } : null);
-  const a = change.anew;
-  if (a && a.except.length <= ANEW_MOST && a.except.every(isHexKey) && Number.isSafeInteger(a.at) && a.at > (e[KEY_ANEW]?.at ?? 0)) {
-    e[KEY_ANEW] = { value: { except: [...a.except].sort(), ...(a.by && a.sig && isHexKey(a.by) && isSignature(a.sig) ? { by: a.by, sig: a.sig } : {}) }, at: a.at };
-  }
   return stable(e);
 }
 

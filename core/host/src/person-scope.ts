@@ -39,8 +39,6 @@ export interface PersonScope {
   recovered(): Promise<void>;
   /** A key revoked as lost or stolen, as a workspace's record says (0454): said in each workspace (Peers.lostHere). */
   lostKey(r: MemberRecord): Promise<void>;
-  /** Your settings key made anew (0454), sealed to each computer of yours but `except` (their signing keys). */
-  settingsKeyAnew(except: string[]): Promise<void>;
   /** Every workspace's syncing started again, as this device now signs (0433: signed in again, Host.comeBack). */
   comeBack(): Promise<void>;
   /** What is sealed for you opened with your backup key after a recovery (0806, 1041: PeerNode.reopenWith): in how many workspaces. */
@@ -122,7 +120,6 @@ export function hostScope(host: OneHost): PersonScope {
     nameKey: async (...a) => Number(!!(await host.peers?.node.identity.nameKey(...a))),
     recovered: async () => undefined,
     lostKey: async (r) => void (await host.peers?.lostHere(r)),
-    settingsKeyAnew: async () => undefined,
     comeBack: () => host.comeBack(),
     spacesReopened: async (backups) => (host.peers ? host.peers.node.reopenWith(backups) : 0),
     youSource: async () => null,

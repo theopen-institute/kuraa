@@ -87,6 +87,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     else if (copies.length) out.push({ level: 'failing', text: S.health.otherCopy([...new Set(copies.map((c) => p.people?.people.find((x) => x.id === c.owner)?.name ?? S.health.someone))].join(', '), copies.some((c) => c.handed) ? 'handed' : 'other'), where: 'people' });
     else if (s?.differs) out.push({ level: 'failing', text: S.health.beginningDiffers, where: 'people' });
     else if (s?.missed) out.push({ level: 'failing', text: S.health.missed, where: 'people' });
+    if (s?.disagreed) out.push({ level: 'delayed', text: S.health.beginningDisagreed, where: 'people' });
     if (s?.begun?.mine) out.push({ level: 'delayed', text: S.health.notKept(s.begun.mine), where: 'people' });
     // People this device knew out, in again since the record began again (1047): by name, for whoever may take them out.
     if (s?.back?.length) out.push({ level: 'failing', text: S.health.backIn(s.back.map((id) => p.people?.people.find((x) => x.id === id)?.name ?? S.health.someone).join(', '), s.back.length), where: 'people' });

@@ -59,6 +59,11 @@
   ([1056](../decisions/1056-a-workspaces-secret-that-stays.md)). They are let in nowhere and read nothing, and can still find the workspace's devices on the network, those
   added since too, be told by one whose device it is (its name, its person's name), and ask a device whether it
   holds the workspace still. To be rid of them wholly, the workspace is begun anew as a copy of its own.
+- A device of yours that you removed keeps its copy of your own key and of your settings key as of its removal: no
+  removal makes either anew ([1058](../decisions/1058-what-only-fraud-asked-for-taken-out.md)). It is turned away by your
+  devices and servers, so it is given nothing new. If whoever holds it gets hold of what is sealed for you some other
+  way (a copy of a workspace's folder, of your settings), it opens it, also what was sealed after the removal. If
+  that matters, change the credentials your devices share where each was made, and begin the workspace anew.
 - Whoever runs part of the public directory devices meet through (the DHT), or watches it, sees a workspace's devices
   under a name made from its secret that changes each week, each under its own key, which stays
   ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md)), and their internet addresses. They learn nothing of what is in a workspace, what it is called, or who the people are, nor its ID, which a

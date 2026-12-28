@@ -5,9 +5,9 @@
 //
 // One act: the keys to keep worked out from the log gathered first (recoveryChoice.ts), those asked for among those
 // offered, else those suggested; the identity rotated to its recovery key and on to a key made here (recoverPerson);
-// what was taken back forgotten as revoked; each copy started again as this device signs now; then your settings' key
-// made anew sealed to none of the keys let go of, your servers told, and a server account that kept the identity, worth
-// nothing now, deleted.
+// what was taken back forgotten as revoked; each copy started again as this device signs now; then your servers told,
+// and a server account that kept the identity, worth nothing now, deleted. Your settings' key stays (1058): a device
+// that has it not takes the one your store says with your backup key (backupsHeld).
 import { backupsOfLine, identityAct, readRecoveryLine } from './peers/person.js';
 import type { BoxPair } from './peers/spaceKeys.js';
 import { keysToKeep, recoveryChoice, type RecoveryChoiceFrom } from './recoveryChoice.js';
@@ -23,19 +23,11 @@ export interface Recovering {
   forgetRevoked(keys: string[]): Promise<unknown>;
   /** In the same act, after the rotation: each copy started again as this device signs now, and whatever follows you. */
   restart(): Promise<void>;
-  /** Your settings' key made anew, sealed to none of `except` (0454). */
-  settingsKeyAnew(except: string[]): Promise<void>;
   /**
-   * The request for that key kept on this device as soon as the identity is recovered, before anything is started
-   * again (the audit of 27 December): a recovery that stopped after is not run again (its recovery key is used), and
-   * the key would never be made anew. None where nothing keeps one (a test's).
-   */
-  settingsKeyAsked?(except: string[]): Promise<unknown>;
-  /**
-   * Your backup key's halves, made again from the recovery key, held by who recovers before that request is kept (the
-   * audit of 27 December): the settings key your store says now is taken with them first (SettingsKeys.recoveredWith),
-   * where this device has it not (signed in again after its keys were deleted here), so what was sealed with it
-   * opens; made anew before, the key of before and its copy for your backup were gone, and your settings shut for good.
+   * Your backup key's halves, made again from the recovery key, held by who recovers as soon as the identity is
+   * recovered, before anything is started again (the audit of 27 December): the settings key your store says now is
+   * taken with them (SettingsKeys.recoveredWith), where this device has it not (signed in again after its keys were
+   * deleted here), so what is sealed with it opens, and this device seals with it.
    */
   backupsHeld?(backups: BackupKeys[]): void;
   /** Each server of yours told the log now, so it refuses the key replaced (0454). */
@@ -90,15 +82,12 @@ export async function recoverIdentity(r: Recovering, ask: RecoveryAsk): Promise<
     const undo = [...(ask.undo ?? [])].filter((k) => !besides.has(k));
     await r.recoverPerson(line, kept, undo, choice.heard);
     if (undo.length) await r.forgetRevoked(undo);
-    // The backup key held, then the request for a new settings key kept, before anything that may stop (backupsHeld,
-    // settingsKeyAsked): whatever of your settings syncs from here on finds both.
+    // The backup key held before anything that may stop (backupsHeld): whatever of your settings syncs from here on
+    // finds it.
     r.backupsHeld?.(backupsOfLine(line));
-    await r.settingsKeyAsked?.([...new Set([...dropped, ...besides])]);
     // This computer's signing key was made anew (0453, H1): each copy started again, saying it as it starts.
     await r.restart();
   });
-  // Your settings' key made anew: a device that may be in someone else's hands had it (0454).
-  await r.settingsKeyAnew([...new Set([...dropped, ...besides])]).catch((e: Error) => r.log(`your settings' key: ${e.message}`));
   void r.serversTold().catch((e: Error) => r.log(`your servers: ${e.message}`));
   await r.accountLeft().catch((e: Error) => r.log(`your account: ${e.message}`));
   // Your sealed spaces opened with your backup key: the lockboxes for devices let go of, or whose keys are gone, open

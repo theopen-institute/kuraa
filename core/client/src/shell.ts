@@ -208,7 +208,7 @@ export interface PersonShell {
   move(words: string): Promise<DeviceAsking | string>;
   /**
    * Remove one of your devices by revoking its signing key (0433); `elsewhere`: it may be in someone else's hands, so
-   * the links it holds are closed and your settings' key is made anew (1056: no workspace's secret is). An error message, or null.
+   * the links it holds are closed (no workspace's secret, 1056, and no key of yours, 1058, is made anew). An error message, or null.
    */
   revoke(key: string, elsewhere?: boolean): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */

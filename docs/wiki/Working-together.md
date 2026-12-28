@@ -323,7 +323,7 @@ yours lists it the same; a browser approved before that is named so by the devic
 opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)), unless its key is in the system's key
 store, which is read only for something you do (0578). Renamed in Settings › You, your workspaces show the new name
 once your identity signs it: **Confirm…** beside *Confirm it is you, and your workspaces show* the new name, or the next thing you do
-with your identity. After an update that changes how your devices are sealed to, or after you remove a device, the
+with your identity. After an update that changes how your devices are sealed to, or after a recovery, the
 same device may ask once, *Confirm it is you to finish updating your devices*: it names your own key, to which what is
 shared with you is sealed once for all your devices; until you do, the sync light says what waits, and nothing is lost.
 Where a server keeps your identity, each device says *Sign in again to finish updating your devices* instead, with
@@ -339,7 +339,7 @@ Settings › You and in each workspace's People (You says so wherever any worksp
 identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). What you wrote
 on it and it had not sent yet is put back too, on every device ([1005](../decisions/1005-unsent-work-put-back-by-a-device-signed-in-again.md)). Ticking **This device is lost or stolen**, in
-red, also closes the invite links it holds, in every workspace it is in ([1056](../decisions/1056-a-workspaces-secret-that-stays.md): a workspace's secret is no longer made anew for it). The
+red, also closes the invite links it holds, in every workspace it is in. No key is made anew for it: a workspace's secret stays ([1056](../decisions/1056-a-workspaces-secret-that-stays.md)), and so do your own key and your settings key ([1058](../decisions/1058-what-only-fraud-asked-for-taken-out.md)). The
 servers it was paired with stay on your list: after a theft, look through **Settings › You › Your servers** for one you do not know. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at

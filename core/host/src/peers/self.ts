@@ -17,7 +17,7 @@ import type { Identity } from './identity.js';
 import { adoptLog, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
 import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, readPerson, signingFile, signingKey, type Person, type PersonKeys, type Vouched } from './person.js';
-import { noteRevokedSeen, revokedFile, revokedKeys } from './revoked.js';
+import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
 import type { TipsApart } from './tips.js';
@@ -142,16 +142,12 @@ export class Self {
     const file = this.file();
     const state = resolve(person.events, person.id);
     let kept = await personKeyNamedHere(person.id, file);
-    const revoked = this.ctx.revokedFile() ?? revokedFile(file);
-    // The keys of theirs this workspace knows revoked that the statement here leaves in: kept, for the key to be named
-    // anew without them (personKey.ts: now where the identity's key is in hand, else in the holder's next act).
-    await noteRevokedSeen(await this.ctx.identity.personKeyOwes(person.id), revoked);
     const found = await this.ctx.identity.personKeySaid(person.id);
     if (state && found && found.proof !== kept?.proof && personKeyPlace(state, found.personKey) >= 0 && (!kept || personKeyLater(state, found, kept))) {
       await keepPersonKeyNamed(found, file);
       kept = found;
     }
-    if (identityInHand(person)) return ownPersonKeyNamed(person, state, kept, file, revoked);
+    if (identityInHand(person)) return ownPersonKeyNamed(person, state, kept, file);
     return kept && personKeyPlace(state, kept.personKey) >= 0 ? kept : null;
   }
 
@@ -162,7 +158,7 @@ export class Self {
   waits = false;
   /**
    * Whether this person's own key is still to be named here (1041): their identity has named none that counts in this
-   * workspace (not yet since the update, or a device of theirs was removed and the key made without it has not come).
+   * workspace (not yet since the update, or since a recovery).
    * `here`: this device keeps their identity in its key store, and names it once they confirm it is them; `elsewhere`:
    * the device, or the server, that keeps it does. Meanwhile each device of theirs is sealed to by its own key.
    */
@@ -196,7 +192,7 @@ export class Self {
     const mine = person && !named ? (await this.signingKeyNow()).publicKey.toString('hex') : null;
     this.owed = person && mine && (await this.ctx.identity.personIdOf(mine)) === person.id && !(await this.ctx.identity.sealedByOwn(mine)) && !identityInHand(person) ? (person.inStore ? 'here' : (await this.atServer()) ? 'server' : 'elsewhere') : null;
     if (!person || !named) {
-      // No statement counts (any more): nothing is waited for from another device; a key owed is said by `owed`.
+      // No statement counts (any more): nothing is waited for from another device; a key still to be named is said by `owed`.
       this.waits = false;
       return false;
     }

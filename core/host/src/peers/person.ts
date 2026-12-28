@@ -24,7 +24,7 @@ import { backupXwingHere, backupXwingOf, keepBackupXwing, nameBackupXwing, type 
 import { readVouched } from './approvals.js';
 import { boxKeys, xwingKeys } from '../boxKey.js';
 import { keepXwingNamed, nameXwing, xwingNamedHere, xwingWord } from './xwingNamed.js';
-import { ownPersonKeyNamed, personKeyAnew, personKeyNamedHere, personKeyToName } from './personKey.js';
+import { ownPersonKeyNamed, personKeyNamedHere, personKeyToName } from './personKey.js';
 import { keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair, type SecretPair } from '../base/keys.js';
 import { absent, readIfThere, renameOver, writeAtomic } from '../base/files.js';
@@ -349,7 +349,7 @@ export async function keepOwnVouch(v: Vouched, file = personFile()): Promise<boo
 
 /**
  * Whether the identity kept in the key store has yet to name its person's own key (1041): after the update, or after a
- * removal that did not finish. It signs only in an act its person confirms, so the app asks for one (Settings › You:
+ * recovery. It signs only in an act its person confirms, so the app asks for one (Settings › You:
  * Confirm…); until then each device of theirs is sealed to by its own key.
  */
 async function keyToConfirm(p: Person, file: string): Promise<boolean> {
@@ -1143,23 +1143,16 @@ export async function ownRevocation(file = personFile()): Promise<Revoked | null
  * Revoke one of this person's signing keys (a lost computer's): what it signs
  * stops counting as theirs on each device as the revocation reaches it; what a
  * device already has stays theirs. Their identity's signature, kept here; each
- * workspace says so as it next syncs.
+ * workspace says so as it next syncs. Their own key and their settings' key stay as they are (1058): the device
+ * removed keeps its copy of each as of then.
  */
-export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean; settingsKey?: boolean } = {}): Promise<void> {
+export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
   if (!isHexKey(key)) throw new Error('Not a key');
   const p = await readPerson(file);
   if (!p) throw new Error('Only your identity key can revoke your keys, and it is not on this computer');
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in closes the links it may hold.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
-  // Your settings' key asked anew with the revocation (`settingsKey`: the device may be in someone else's hands), kept
-  // here until your store has it (settingsRing.ts, 0660). Asked only once all that follows a removal was done (the
-  // audit of 27 December), one that stopped before left the key as it was, and the device, listed no more, could not
-  // be removed again.
-  if (o.settingsKey) await (await import('../settingsRing.js')).keepAnew([key], file);
-  // Your own key made anew (1041, decision 6), as the device removed had it: sealed to the devices left, in each
-  // workspace, and what is sealed for you sealed to it from then on.
-  await personKeyAnew(p, file);
 }
 
 /**

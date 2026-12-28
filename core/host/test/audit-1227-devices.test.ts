@@ -1,6 +1,6 @@
 // The audit of 27 December, a person's devices: one left behind by a recovery added back with the words, a removal
-// made again after a recovery undid it, the backup key held before your settings' key is made anew, that key asked
-// anew with the revocation, and the answer to a device's request deleted with the keys.
+// made again after a recovery undid it, the backup key held before anything is started again (your settings' key is
+// made anew no more: 1058), and the answer to a device's request deleted with the keys.
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,7 +14,6 @@ import { PersonKeys } from '../src/peers/personKeys.js';
 import { signHex } from '../src/signer.js';
 import { keptToSay, keysRemoved, recoveringHere } from '../src/person-acts.js';
 import { recoverIdentity, type Recovering } from '../src/recovery.js';
-import { readAnew } from '../src/settingsRing.js';
 import type { PersonHere } from '../src/person-scope.js';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'kuraa-audit-1227-devices-'));
@@ -32,7 +31,6 @@ const hostOf = (file: string, said: { cut?: string[]; removed?: boolean } = {}):
     removedHere: async () => said.removed === true,
     comeBack: async () => undefined,
     personChanged: async () => undefined,
-    settingsKeyAnew: async () => undefined,
     recovered: async () => undefined,
     spacesReopened: async () => 0,
   },
@@ -101,7 +99,7 @@ describe('a person’s devices (the audit of 27 December)', () => {
     expect((await revokedKeys(file)).find((r) => r.key === key)?.proof).toBe('bb'.repeat(64));
   });
 
-  it('C, D: a recovery holds the backup key, then keeps the request for a new settings key, before anything is started again or the key made anew', async () => {
+  it('C: a recovery holds the backup key before anything is started again, and asks for no new settings key (1058)', async () => {
     const made = await createPerson('Ada', a);
     const line = (await recoveryLine(a))!;
     const left = hex();
@@ -112,26 +110,21 @@ describe('a person’s devices (the audit of 27 December)', () => {
       from: { ...here.from, scope: { identityLog: async () => made.events, knownKeys: async () => [], keysSeen: async () => ({ keys: [], cut: [] }), vouchesOf: async () => [] } },
       backupsHeld: (pairs) => void order.push(`backups ${pairs.length}`),
       restart: async () => {
-        order.push(`restart, asked ${JSON.stringify((await readAnew(a))?.except ?? null)}`);
+        order.push('restart');
         // Stopped here (the app closed as its copies start again).
         throw new Error('stopped');
       },
-      settingsKeyAnew: async () => void order.push('anew'),
     };
     await expect(recoverIdentity(r, { line, besides: [left] })).rejects.toThrow('stopped');
-    expect(order).toEqual(['backups 2', `restart, asked ${JSON.stringify([left])}`]);
-    // Kept for when your store is next open (settingsKeys.ts reads it), though the recovery stopped.
-    expect((await readAnew(a))?.except).toEqual([left]);
+    expect(order).toEqual(['backups 2', 'restart']);
+    expect(existsSync(join(dirname(a), 'settings-key-anew.json'))).toBe(false);
   });
 
-  it('D: a device removed as lost has the request for a new settings key kept with its revocation, whatever follows fails', async () => {
+  it('D: a device removed as lost is revoked as lost, and no new settings key is asked for (1058)', async () => {
     const p = await createPerson('Ada', a);
-    const key = hex();
-    await revokeKey(key, a);
-    expect(await readAnew(a)).toBeNull();
     const lost = hex();
-    await revokeKey(lost, a, { lost: true, settingsKey: true });
-    expect((await readAnew(a))?.except).toEqual([lost]);
+    await revokeKey(lost, a, { lost: true });
+    expect(existsSync(join(dirname(a), 'settings-key-anew.json'))).toBe(false);
     expect((await revokedKeys(revokedFile(a))).find((r) => r.key === lost)).toEqual({ key: lost, proof: signHex('identity', identityKeyOf(p), revokeKeyMessage(lost)), by: p.publicKey.toString('hex'), lost: true });
   });
 

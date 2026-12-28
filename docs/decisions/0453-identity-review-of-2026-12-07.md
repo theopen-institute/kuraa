@@ -4,6 +4,10 @@ area: people
 ---
 # 0453 · The identity review of 2026-12-07: what was found, and the fixes
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1058](1058-what-only-fraud-asked-for-taken-out.md).
+<!-- /made -->
+
 Interprets [0035](0035-identities-and-signing-keys.md), [0066](0066-permissions-without-a-centre.md),
 [0170](0170-signing-in-to-a-server-from-a-browser.md), [0174](0174-keys-a-server-holds-change-no-one.md),
 [0402](0402-signing-out-of-a-device.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md),

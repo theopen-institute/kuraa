@@ -5,6 +5,10 @@ changes: [0454, 0576]
 ---
 # 0660 · The settings key kept
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1058](1058-what-only-fraud-asked-for-taken-out.md).
+<!-- /made -->
+
 > Amends [0454](0454-one-place-holds-your-identity.md)'s settings key (made where a computer has none; made anew when
 > a device of yours is lost) and [0576](0576-this-devices-keys-in-the-key-store.md)'s ring in the key store.
 

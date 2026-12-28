@@ -76,7 +76,9 @@ describe('a reader a beginning named, on a real host (1042)', () => {
     // are connected, under one genesis, and to both she reads the space. Hers is still given nothing of it.
     const a2 = await start(dirA);
     const adas = a2.host.peers!.node;
-    expect(await (adas.identity as unknown as { goOnUnder(genesis: string, from: string): Promise<boolean> }).goOnUnder(forged, pin)).toBe(true);
+    // (By itself since 1059, as only the state differs; by hand here where it had not yet.)
+    await (adas.identity as unknown as { goOnUnder(genesis: string, from: string): Promise<boolean> }).goOnUnder(forged, pin);
+    expect(await adas.identity.pin()).toBe(forged);
     await adas.membersChanged();
     expect((await policyOf(a2)).audienceReaders(space).has(ada)).toBe(true);
     await until(async () => (await b2.host.peers!.status()).devices.some((d) => d.key === adasDevice && d.online), 60_000, 'the two devices connected');

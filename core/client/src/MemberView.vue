@@ -93,7 +93,7 @@ async function removeOwn(elsewhere: boolean): Promise<string | null> {
   if (!d) return null;
   try {
     // Lost or stolen (`elsewhere`): every invite link still open closed too (0676); retired, only the one it joined by.
-    await props.api.removeDevice(d.key, elsewhere, elsewhere);
+    await props.api.removeDevice(d.key, elsewhere);
     note.value = elsewhere ? S.account.removedElsewhere(d.name) : S.account.removed(d.name);
     return null;
   } catch (e) {

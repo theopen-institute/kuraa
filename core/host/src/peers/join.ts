@@ -364,11 +364,12 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
         // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
         const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l, { server: fromServer });
-        // A member's copy judged so too (0970), as theirs: one refused, or from before what the link's maker had, is not
-        // taken, and the join goes on, from another device or with none (0846), its history then judged as it comes.
+        // A member's copy judged so too (0970), as theirs: one refused is not taken, and the join goes on, from another
+        // device or with none (0846), its history then judged as it comes. One from before what the link's maker had
+        // is judged whole (1060).
         if (!fromServer && why) {
           for (const { name } of await git.refs(`refs/remotes/${remote}/`)) await git.deleteRef(name, { mayFail: true });
-          return `the copy ${from} offered ${why === STALE ? 'is from before what the link’s maker had' : why}: not taken`;
+          return `the copy ${from} offered ${why}: not taken`;
         }
         if (fromServer) {
           // A server of a sealed workspace still holding the plain history it had before the workspace was sealed
@@ -504,7 +505,8 @@ export async function copyFromAny<T extends { from: string }>(next: (ms: number)
 
 /**
  * Why a first copy a device offered is not to be taken (0099; a member's since 0970), or null: judged as work coming in
- * from that device (what no one known signed is its person's; a server's, refused), its files at the tip holding a
+ * from that device (what no one known signed is its person's; a server's, refused), from what the link's maker had
+ * (a member's that does not hold that: whole, 1060), its files at the tip holding a
  * change refused (one kept out since, by a merge, holds nothing of it); or naming policy it did not send. A join waits
  * for no commit (1000, A1): work of someone taken out that only a commit the copy lacks could show to be from before
  * is not taken from this device either, as it may be from after, but said as such: the copy may be taken once it comes.
@@ -515,7 +517,11 @@ export async function firstCopyRefused(git: Repository, node: Pick<PeerNode, 'id
   // link that says none (from before links said their tip): a server's copy not taken; a member's judged whole.
   const vouched = !!link.tip && linkSigned(link);
   if (!vouched && o.server) return 'no history its link’s maker vouched for (the link is from before servers let people in: ask for a new one)';
-  if (vouched && !(await git.isAncestor(link.tip!, tip))) return STALE;
+  // A copy that does not hold that commit: a server's is not taken; a member's device is only behind the link's
+  // maker, as any device may be, and its copy is judged whole, as theirs (1060: refused outright, the joiner started
+  // with nothing where one device was on).
+  const behind = vouched && !(await git.isAncestor(link.tip!, tip));
+  if (behind && o.server) return STALE;
   const id = node.identity;
   const records = await id.records();
   const policy = await id.policy(records);
@@ -529,7 +535,7 @@ export async function firstCopyRefused(git: Repository, node: Pick<PeerNode, 'id
   // Each commit counted as its signer's only where it was made in this workspace (0975: the gate's madeHere), by the
   // operations here: every one is this workspace's (its records are), whole or not yet.
   const ws = node.ws;
-  const base = vouched ? link.tip! : null;
+  const base = vouched && !behind ? link.tip! : null;
   const ctx: GateContext = { policy, known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, servers: await id.everServers(records), cutKeys: await id.cutKeys(), from, personOf: (k) => byKey.get(k) ?? null, nameOf: (p) => names.get(p) ?? null };
   const g = await gate(git, base, head, ctx);
   if (g.waitFor.length) return 'commits naming policy it did not send';

@@ -12,6 +12,7 @@ import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '..
 import { countsNow, gate, mayChange, mayChangeHere, policyWaits, type GateContext } from '../src/peers/gate.js';
 import { Integrator } from '../src/integrate.js';
 import { firstCopyRefused } from '../src/peers/join.js';
+import { linkMessage } from '../src/peers/invite.js';
 import { Bringing } from '../src/peers/bringing.js';
 import { POLICY_WAIT_MS } from '../src/peers/policyWaiting.js';
 import { PeerNode, STILL_ARRIVING } from '../src/peers/node.js';
@@ -539,6 +540,26 @@ describe('the gate, step 4', () => {
     // All the workspace's own the removal names is here: settled either way, whatever it names of spaces.
     expect(await offered([r.base], [absent])).toBe('free.md as a change no one who may made');
     expect(await offered([bos], [absent])).toBeNull();
+  });
+
+  it('takes a member’s first copy that is behind what the link’s maker had, judged whole; a server’s is not taken (1060)', async () => {
+    // The copy a device offers: the base alone. The link's maker had a commit after it, which the copy does not hold.
+    const r = repo();
+    const issuer = crypto.keyPair();
+    const tip = 'ee'.repeat(20);
+    const said = { workspace: { id: WS, forkedFrom: null }, id: 'ab'.repeat(8), expires: 0, once: true, issuer: { key: hex(issuer) }, topic: 'cd'.repeat(32), tip };
+    const link = { ...said, signature: crypto.sign(linkMessage(WS, said.id, 0, true, hex(issuer), said.topic, tip), issuer.secretKey).toString('hex') } as unknown as Parameters<typeof firstCopyRefused>[4];
+    const offered = (rules: PolicyOp[], server: boolean) => {
+      const p = policy(...rules);
+      const identity = { records: async () => [], policy: async () => p.policy, people: async () => [{ key: ada.id, keys: [hex(ada.key)], name: 'Ada' }, { key: bo.id, keys: [hex(bo.key)], name: 'Bo' }], whoIs: async () => bo.id, everServers: async () => new Set(), cutKeys: async () => new Map() };
+      return firstCopyRefused(r.git, { identity, ws: { id: WS, forkedFrom: null } } as unknown as Parameters<typeof firstCopyRefused>[1], r.base, 'bo', link, { server });
+    };
+    // Bo's device, behind: its copy is his, and taken where he may have made it.
+    expect(await offered([], false)).toBeNull();
+    // Not where it holds a file he may not change, as he left it: judged whole, that is his.
+    expect(await offered([{ t: 'perm', path: 'notes.md', write: [ada.id] }], false)).toBe('notes.md as a change no one who may made');
+    // A server's, from before what the link's maker had: not taken, as before.
+    expect(await offered([], true)).toMatch(/does not hold what the link/);
   });
 
   it('makes merges again: one holding a change of its own is judged as that change; an honest one, or one that kept a side, is not', async () => {

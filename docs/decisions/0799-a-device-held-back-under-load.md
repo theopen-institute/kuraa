@@ -5,6 +5,10 @@ changes: [0670, 0778]
 ---
 # 0799 · A device held back, under load: given nothing by any way, and let go of however the records came
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1058](1058-what-only-fraud-asked-for-taken-out.md).
+<!-- /made -->
+
 **Status: 0778's open question (*0670 under load*), asked for by the owner ("Do #1", 2026-12-15); built.**
 
 ## Why

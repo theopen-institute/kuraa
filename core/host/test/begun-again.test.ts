@@ -150,28 +150,24 @@ describe('the log begun again in place (1020)', () => {
     }
   });
 
-  it('a beginning whose state is not what the log makes is followed by no device that holds the log, and said (the audit of 24 December)', async () => {
+  it('a beginning whose state is not what this device works out from the log is followed all the same, and said for a week (1059, changing the audit of 24 December)', async () => {
     const w = await workspace();
     const pin = (await w.laptop.id.pin())!;
     const read = await w.laptop.id.settled();
     const good = (await w.laptop.id.policy()).state!(pin);
-    // The writer's changed app says Dee, taken out, is an admin, at the chain's end.
+    // The owner's device reads the log otherwise (another version, say): Dee, taken out, an admin, at the chain's end.
     const groups = good.groups.map(([g, list]) => [g, g === 'workspace' ? [...list, [w.dee.id, 'admin'] as [string, 'admin']].sort((a, b) => (a[0] < b[0] ? -1 : 1)) : list]) as typeof good.groups;
     const making = (w.laptop.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making;
-    const forged = await making.makePolicy({ t: 'genesis', state: { ...good, groups, at: read.chain.at(-1)!.id } }, w.laptop.key);
+    const other = await making.makePolicy({ t: 'genesis', state: { ...good, groups, at: read.chain.at(-1)!.id } }, w.laptop.key);
     await all(w.devices);
-    for (const d of w.devices) {
-      expect(await d.id.pin(), d.label).toBe(pin);
-      expect(await role(d, w.dee), d.label).toBeNull();
-      expect((await d.id.begunSaid()).differs, d.label).toBe(true);
-    }
-    expect((await w.bos.id.records()).some((r) => r.subject === forged)).toBe(true);
-    // The true one beside it (the other placed first, as any operation, and counting for nothing) is followed, and nothing more is said.
-    const genesis = await w.laptop.cp.beginAgain();
-    await all(w.devices);
-    for (const d of w.devices) {
-      expect(await d.id.pin(), d.label).toBe(genesis);
-      expect((await d.id.begunSaid()).differs, d.label).toBeUndefined();
+    // Every device goes on under it, as one: none stays behind, bringing in no one's work.
+    for (const d of [w.phone, w.bos, w.cys]) {
+      expect(await d.id.pin(), d.label).toBe(other);
+      expect(await role(d, w.dee), d.label).toBe('admin');
+      const said = await d.id.begunSaid();
+      expect(said.disagreed, d.label).toBe(true);
+      expect(said.differs, d.label).toBeUndefined();
+      expect((await d.id.begunSaid(Date.now() + 8 * 24 * 3600_000)).disagreed, d.label).toBeUndefined();
     }
   });
 
@@ -241,6 +237,35 @@ describe('the log begun again in place (1020)', () => {
     expect((await w.laptop.id.begunSaid()).begun).toBeUndefined();
   });
 
+  it('someone let in on a device the primary device had not heard from as it tidied is in again: the device that let them in makes their place again, and its own changes (1059)', async () => {
+    const w = await workspace();
+    const eve = someone('Eve');
+    // Ada's phone, away from the laptop, lets Eve in by a link and makes Cy an admin; the laptop tidies the record.
+    const eves = (await letIn(w.phone, eve))!;
+    await grant(w.phone, w.cy, 'admin');
+    expect(await role(w.phone, eve)).toBe('member');
+    const genesis = await w.laptop.cp.beginAgain();
+    await meet(w.laptop, w.phone);
+    expect(await w.phone.id.pin()).toBe(genesis);
+    expect(await role(w.phone, eve)).toBeNull();
+    expect((await w.phone.id.begunSaid()).begun?.mine).toBe(2);
+    // What the phone is to make again, as the policy next changes (Reacting.makeAgain): made as an admin's operations.
+    const again = await w.phone.id.toMakeAgain();
+    expect(again).toEqual([{ t: 'grant', group: 'workspace', who: eve.id, role: 'member' }, { t: 'grant', group: 'workspace', who: w.cy.id, role: 'admin' }]);
+    for (const op of again) await w.phone.id.adminOp(op, w.phone.key as never);
+    await w.phone.id.madeAgain(again.length);
+    expect(await w.phone.id.toMakeAgain()).toEqual([]);
+    expect((await w.phone.id.begunSaid()).begun).toBeUndefined();
+    await all([...w.devices, eves]);
+    await w.laptop.cp.writeNow();
+    await all([...w.devices, eves]);
+    for (const d of [w.laptop, w.phone, w.bos, eves]) {
+      expect(await d.id.pin(), d.label).toBe(genesis);
+      expect(await role(d, eve), d.label).toBe('member');
+      expect(await role(d, w.cy), d.label).toBe('admin');
+    }
+  });
+
   it('a reader\u2019s change the writer left unplaced as it began again counts for nothing after, and is said on the device that made it', async () => {
     const w = await workspace();
     const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
@@ -287,16 +312,20 @@ describe('the log begun again in place (1020)', () => {
     const making = (w.laptop.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making;
     const forged = await making.makePolicy({ t: 'genesis', state: { ...good, spaces, at: read.chain.at(-1)!.id } }, w.laptop.key);
     const record = (await w.laptop.id.records()).filter((r) => r.subject === forged);
-    // Bo's device, which holds the log, does not follow it. Cy's, behind, has only the writer's word, and does.
+    // Bo's device, which holds the log, follows it and says it reads otherwise (1059). Cy's, behind, has only the
+    // writer's word, and follows.
     await w.bos.id.takeRecords(JSON.parse(JSON.stringify(record)));
-    expect(await w.bos.id.pin()).toBe(pin);
+    expect(await w.bos.id.pin()).toBe(forged);
+    expect(pin).not.toBe(forged);
+    expect((await w.bos.id.begunSaid()).disagreed).toBe(true);
     await w.cys.id.takeRecords(JSON.parse(JSON.stringify(record)));
     expect(await w.cys.id.pin()).toBe(forged);
     // To its policy Ada reads the space, agreed to. The device gives her nothing of it all the same.
     expect((await w.cys.id.policy()).audienceReaders(space).has(w.ada.id)).toBe(true);
     expect((await w.cys.id.policy()).proposed(space).size).toBe(0);
     expect([...((await w.cys.id.withheldReaders()).get(space) ?? [])]).toEqual([w.ada.id]);
-    expect((await w.bos.id.withheldReaders()).size).toBe(0);
+    // So does Bo's, which followed knowing she did not read it.
+    expect([...((await w.bos.id.withheldReaders()).get(space) ?? [])]).toEqual([w.ada.id]);
     // Until Cy agrees, on that device.
     await w.cys.id.agree(space, w.cys.key as never);
     expect((await w.cys.id.withheldReaders()).size).toBe(0);

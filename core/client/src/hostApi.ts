@@ -428,10 +428,9 @@ export class HostApi {
   /** Take a server out of the workspace, for good (0099): the owner's. */
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */
   removeServer(key: string, forGood = false) { return this.call(PEERS.removeServer, { params: { key }, query: forGood ? { 'for-good': '1' } : {} }); }
-  /** A device removed from the workspace; one of your own (0433): `secret`, it may be in someone else's hands, so your settings' key is made anew (1056: no workspace's secret is). */
-  removeDevice(key: string, secret?: boolean, closeLinks?: boolean) {
-    const said = { ...(secret === undefined ? {} : { secret }), ...(closeLinks ? { closeLinks } : {}) };
-    return this.call(PEERS.removeDevice, { params: { key }, body: Object.keys(said).length ? said : undefined });
+  /** A device removed from the workspace; one of your own (0433). `closeLinks`: it may be in someone else's hands, so every invite link still open is closed too (0676). */
+  removeDevice(key: string, closeLinks?: boolean) {
+    return this.call(PEERS.removeDevice, { params: { key }, body: closeLinks ? { closeLinks } : undefined });
   }
   renameDevice(name: string) { return this.call(PEERS.rename, { body: { name } }); }
   /**

@@ -24,7 +24,8 @@ function policyOf(groups: [string, string, 'admin' | 'member'][], owner = ada): 
 function fake(o: { me?: string | null; policy?: Policy; here?: Places | null; foundedByMe?: boolean; cut?: string[]; signedHere?: boolean } = {}) {
   const records: MemberRecord[] = [];
   const links: IssuedLink[] = [];
-  const did = { unlink: 0, revoke: [] as { subject: string; admin: boolean }[], closed: [] as number[], recognised: [] as [string, string][], done: [] as string[], ops: [] as unknown[], changed: 0 };
+  const did = { unlink: 0, revoke: [] as { subject: string; admin: boolean }[], closed: [] as number[], recognised: [] as [string, string][], done: [] as string[], ops: [] as unknown[], changed: 0, again: [] as number[] };
+  const again: Awaited<ReturnType<ReactingWork['toMakeAgain']>> = [];
   const policy = o.policy ?? policyOf([[WORKSPACE, ada, 'admin'], [WORKSPACE, bo, 'member']]);
   const work: ReactingWork = {
     closing: () => false,
@@ -41,6 +42,8 @@ function fake(o: { me?: string | null; policy?: Policy; here?: Places | null; fo
     here: async () => o.here ?? null,
     foundedByMe: async () => o.foundedByMe ?? false,
     adminOp: async (op) => void did.ops.push(op),
+    toMakeAgain: async () => again.splice(0),
+    madeAgain: async (made) => void did.again.push(made),
     recognise: async (lost, next) => void did.recognised.push([lost, next]),
     handBack: async () => undefined,
     mayPlace: async () => true,
@@ -54,7 +57,7 @@ function fake(o: { me?: string | null; policy?: Policy; here?: Places | null; fo
     membersChanged: async () => void did.changed++,
     log: () => undefined,
   };
-  return { work, records, links, did, policy };
+  return { work, records, links, did, policy, again };
 }
 
 const lostRecord = (subject: string, person: string, sig: string): MemberRecord => ({ kind: 'revoke-key', workspace: 'w', subject, by: key('d'), at: 1000, sig, person, personKey: key('e'), proof: key('f'), lost: true }) as unknown as MemberRecord;
@@ -147,6 +150,19 @@ describe('the reactions in one place (0919)', () => {
     const g = fake({ here, foundedByMe: true });
     await new Reacting(g.work).changed();
     expect(g.did.ops).toEqual([{ t: 'grant', group: 'editors', who: bo, role: 'member' }]);
+  });
+
+  it('makes again, once, the changes of this device’s that the record’s new beginning did not keep, but those it already says (1059)', async () => {
+    const f = fake();
+    // Cy let in by this device's link, a rule, and Bo a member: Bo is one already.
+    f.again.push({ t: 'grant', group: WORKSPACE, who: cy, role: 'member' }, { t: 'perm', path: 'notes.md', write: [ada] }, { t: 'grant', group: WORKSPACE, who: bo, role: 'member' });
+    const r = new Reacting(f.work);
+    await r.changed();
+    expect(f.did.ops).toEqual([{ t: 'grant', group: WORKSPACE, who: cy, role: 'member' }, { t: 'perm', path: 'notes.md', write: [ada] }]);
+    expect(f.did.again).toEqual([3]);
+    f.records.push(lostRecord(key('9'), cy, 's9'));
+    await r.changed();
+    expect(f.did.ops).toHaveLength(2);
   });
 
   it('unlinks revoked links at each change, and nothing as a link expires with no change (the audit of 24 December)', async () => {

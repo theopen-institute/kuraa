@@ -47,7 +47,7 @@ export class PersonKeys {
   readonly forgetRevoked = (keys: string[]) => forgetRevoked(keys, revokedFile(this.file));
   readonly keepRevoked = (entry: Revoked) => keepRevoked(entry, revokedFile(this.file));
   readonly ownRevocation = () => ownRevocation(this.file);
-  readonly revokeKey = (key: string, o: { lost?: boolean; settingsKey?: boolean } = {}) => revokeKey(key, this.file, o);
+  readonly revokeKey = (key: string, o: { lost?: boolean } = {}) => revokeKey(key, this.file, o);
   readonly handoverWord = (ask: Parameters<typeof handoverWord>[0], given?: Person | null) => handoverWord(ask, this.file, given);
   readonly vouchedHere = () => vouchedHere(this.file);
   readonly requestKey = () => requestKey(this.file);

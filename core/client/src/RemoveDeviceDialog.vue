@@ -2,8 +2,8 @@
 // Removing one of your devices (decision 0433): the one dialog for it, from Settings › You › Your devices and from
 // your own device in a workspace's People. It names the device and when it was last seen, says what follows (it stops
 // syncing all your workspaces, keeps its copies, and comes back by signing in again on it), asks plainly where it was
-// in use within the hour, and offers, in red, "This device is lost or stolen…", which gives each workspace a new
-// secret. The button says the device's name.
+// in use within the hour, and offers, in red, "It is lost or stolen", which closes the invite links it may hold. The
+// button says the device's name.
 //
 // Lost or stolen, where your identity is on this device (0435): the device still holds your identity, so it is
 // recovered at once, in the same dialog: the recovery key used where it is still here, else pasted (checked to be

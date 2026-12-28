@@ -374,7 +374,7 @@ export class Peers {
     // A space as a device's sealed packs left it (0073 step 3b): brought in, as its fetched spaces are.
     sealed: (by, space) => void this.sync.bringSealed(by, space),
     // A server of a sealed workspace (0073, step 4): every space it held let go of.
-    carrying: () => void this.dropSpaces(),
+    carrying: () => this.dropSpacesAgain(),
     // A server of a workspace not sealed (0938): the spaces sealed on their own it held let go of.
     carryingSome: () => void this.dropSealedSpaces(),
     // A log it carries grew, where it kept plain history its carried packs were not known to hold (0832): asked again, as
@@ -764,12 +764,23 @@ export class Peers {
     return { holdsMine: holds, behindSince: this.behind.since.get(link.key) ?? null };
   }
 
-  syncFrom(link: PeerLink): Promise<void> {
-    return this.sync.syncFrom(link);
+  async syncFrom(link: PeerLink): Promise<void> {
+    await this.sync.syncFrom(link);
+    await this.dropFetched();
   }
 
-  syncData(link: PeerLink): Promise<void> {
-    return this.sync.syncData(link);
+  async syncData(link: PeerLink): Promise<void> {
+    await this.sync.syncData(link);
+    await this.dropFetched();
+  }
+
+  /**
+   * On a server of a sealed workspace, what a fetch begun before it was sealed left here after its plain history was let
+   * go of, let go of too (dropSpaces): nothing else would ask again, and it was kept readable until the server restarted.
+   */
+  private async dropFetched(): Promise<void> {
+    if (this.closed || !this.node.withholdsBranches(this.node.myKey)) return;
+    if ((await this.host.git.refs().catch(() => [])).length) this.dropSpacesAgain();
   }
 
   /** The devices connected of this workspace, accepted. */
@@ -911,12 +922,10 @@ export class Peers {
       // And of the workspace's own history (0757), which it carries as the everyone-space's packs.
       const b = await this.host.serial((turn) => this.host.dropBranches(turn));
       if (b) this.host.log(`peers: the workspace is sealed, so this server let go of its ${b === 1 ? 'branch' : `${b} branches`} and their files: it carries the workspace's history sealed now`);
-      // And of their objects, which nothing here reaches then: once each run, and after letting go of more.
-      if (n || b || !this.emptied) {
-        this.emptied = true;
-        const o = await this.host.serial((turn) => this.host.dropUnreached(turn));
-        if (o) this.host.log(`peers: the workspace is sealed, so this server let go of ${o} objects of its plain history that nothing here reaches`);
-      }
+      // And of their objects, which nothing here reaches then. Looked at each time, with none left to let go of too: a
+      // ref that came meanwhile (a fetch under way, syncFrom) keeps them all until the next time.
+      const o = await this.host.serial((turn) => this.host.dropUnreached(turn));
+      if (o) this.host.log(`peers: the workspace is sealed, so this server let go of ${o} objects of its plain history that nothing here reaches`);
     } catch (e) {
       this.host.log(`peers: could not let go of the spaces held here: ${(e as Error).message}`);
     }
@@ -952,9 +961,6 @@ export class Peers {
 
   /** As toldUnheld, for the spaces sealed on their own (dropSealedSpaces). */
   private toldUnheldSome = 0;
-
-  /** Whether this run has let go of the objects nothing here reaches (dropUnreached): once, and after each let-go. */
-  private emptied = false;
 
   /**
    * What each device last said of its branches and spaces in the clear (0832): a member of a sealed workspace says this

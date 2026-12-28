@@ -284,6 +284,9 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
 
     const copies = versionSourceFor(dirA);
     expect(copies).not.toBeNull();
+    // Not while a ref here has it still: Bo's branch as Ada's device last heard it, where the chapter may be yet.
+    const showing = () => git(dirA, 'for-each-ref', '--format=%(refname)').split('\n').filter((r) => git(dirA, 'ls-tree', '-r', r).includes(version));
+    await until(() => showing().length === 0, 20_000, 'Ada’s device told that Bo’s has the chapter gone');
     expect(await letGoRound(a.host.git, copies!, { minBytes: 1000 })).toEqual({ versions: 1, bytes: chapter.length });
     expect(here(dirA, version)).toBe(false);
     // Ada's device says it let a version go (`letGo`, 0773): her Health counts it at once, Bo's device once she says it

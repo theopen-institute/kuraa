@@ -2,7 +2,7 @@
 // open is left only once the next is chosen, and an answer that comes after another was chosen does nothing to it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef, watch } from 'vue';
-import { HostApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from '../src/api.js';
+import { ApiError, HostApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from '../src/api.js';
 import { HubApi } from '../src/hubApi.js';
 import type { Settings } from '../src/settings.js';
 import { useRenames } from '../src/renames.js';
@@ -12,11 +12,12 @@ import { useWorkspaceActions } from '../src/workspaceActions.js';
 import { useWorkspaces } from '../src/workspaces.js';
 
 /** The questions the page asks, answered as each test says. */
-const asked = vi.hoisted(() => ({ text: null as null | ((said: string | null) => void), choice: 'ok' as 'ok' | 'other' | null, sure: true, said: [] as string[] }));
+const asked = vi.hoisted(() => ({ text: null as null | ((said: string | null) => void), choice: 'ok' as 'ok' | 'other' | null, sure: true, said: [] as string[], boxes: [] as string[], ticked: null as number | null }));
 vi.mock('../src/ask.js', () => ({
   askText: () => new Promise<string | null>((resolve) => (asked.text = resolve)),
   askConfirm: (m: string) => (asked.said.push(m), Promise.resolve(asked.sure)),
   askConfirmChecked: () => Promise.resolve({ yes: true, checked: false }),
+  askConfirmOneOf: (_: string, _ok: string, boxes: string[]) => ((asked.boxes = boxes), Promise.resolve({ yes: true, ticked: asked.ticked })),
   askChoice: (m: string) => (asked.said.push(m), Promise.resolve(asked.choice)),
   askChoiceChecked: () => Promise.resolve({ chose: 'ok', checked: false }),
   askTell: () => Promise.resolve(),
@@ -223,5 +224,73 @@ describe('a rename answered once another workspace is open (1000 C1)', () => {
     await renaming;
     expect(followed).toEqual([]);
     expect(kept).toEqual(['old']);
+  });
+});
+
+describe('Duplicate… (0914, 1070, 1074)', () => {
+  beforeEach(() => {
+    asked.said = [];
+    asked.boxes = [];
+    asked.ticked = null;
+    asked.sure = true;
+  });
+  afterEach(() => {
+    asked.ticked = null;
+    asked.sure = true;
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** The workspace duplicated, with others in it or not; what the hub was asked. */
+  async function duplicating(others: boolean, refusal?: ApiError) {
+    const win = await aWindow();
+    const people = [{ id: 'ada', you: true }, ...(others ? [{ id: 'bo' }] : [])];
+    vi.spyOn(HostApi.prototype, 'peers').mockResolvedValue({ enabled: true, people: { founded: true, people } } as never);
+    win.answer([OLD, NEW]);
+    const answer = (without: string[] = []) => (refusal && !without.length ? Promise.reject(refusal) : Promise.resolve(NEW));
+    const duplicate = vi.spyOn(HubApi.prototype, 'duplicate').mockImplementation((_id, _sealed, without) => answer(without));
+    const fork = vi.spyOn(HubApi.prototype, 'forkBeside').mockImplementation((_id, without) => answer(without));
+    await win.actions.duplicateWorkspace('old');
+    return { win, duplicate, fork };
+  }
+
+  it('of one you are alone in: no places to keep; its one box, a sealed copy', async () => {
+    asked.ticked = 0;
+    const { win, duplicate, fork } = await duplicating(false);
+    expect(asked.boxes).toEqual([S.openFolder.sealedBox]);
+    expect(duplicate.mock.calls).toEqual([['old', true, []]]);
+    expect(fork).not.toHaveBeenCalled();
+    expect(win.w.chosen.value).toBe('new');
+  });
+
+  it('of a shared one, everyone’s place kept: a fork made beside it; else a copy of your own', async () => {
+    asked.ticked = 0;
+    const kept = await duplicating(true);
+    expect(asked.boxes).toEqual([S.menu.duplicatePlaces, S.openFolder.sealedBox]);
+    expect(kept.fork.mock.calls).toEqual([['old', []]]);
+    expect(kept.duplicate).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    for (const [ticked, sealed] of [[null, false], [1, true]] as const) {
+      asked.ticked = ticked;
+      const own = await duplicating(true);
+      expect(own.duplicate.mock.calls).toEqual([['old', sealed, []]]);
+      expect(own.fork).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('refused for past versions no device can give: made without them once asked, naming their files; not where answered no', async () => {
+    const refusal = new ApiError(409, 'It would lack two.', { error: 'It would lack two.', lacking: ['a.pdf', 'b.mov'] });
+    const { duplicate, win } = await duplicating(false, refusal);
+    expect(asked.said).toEqual([S.menu.copyWithoutAsk('It would lack two.', ['a.pdf', 'b.mov'])]);
+    expect(asked.said[0]).toContain('a.pdf and b.mov');
+    expect(duplicate.mock.calls).toEqual([['old', false, []], ['old', false, ['a.pdf', 'b.mov']]]);
+    expect(win.w.chosen.value).toBe('new');
+    vi.restoreAllMocks();
+    asked.sure = false;
+    const no = await duplicating(false, refusal);
+    expect(no.duplicate).toHaveBeenCalledTimes(1);
+    expect(no.win.w.chosen.value).toBe('old');
+    expect(no.win.error.value).toBeNull();
   });
 });

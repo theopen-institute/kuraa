@@ -13,8 +13,11 @@ interface AskOptions {
   value?: string;
   ok?: string;
   danger?: boolean;
-  /** A box to tick under a yes/no question ("Don't ask again"): its label. Answered yes, `'checked'` where ticked. */
-  check?: string;
+  /**
+   * A box to tick under a yes/no question ("Don't ask again"): its label. Answered yes, `'checked'` where ticked. Several:
+   * one of them at most (one ticked, the others can't be), the second ticked `'checked1'`, and so on.
+   */
+  check?: string | string[];
   /** Only told, nothing asked: OK alone, no Cancel. */
   tell?: boolean;
   /** A second answer, between Cancel and the first (answered: `'other'`). */
@@ -47,15 +50,25 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
       input.spellcheck = false;
       label.append(input);
     }
-    let check: HTMLInputElement | null = null;
-    const checkRow = document.createElement('label');
-    if (opts.check !== undefined && input === null) {
-      checkRow.className = 'pref-check';
-      check = document.createElement('input');
+    const checks: HTMLInputElement[] = [];
+    const checkRows = (opts.check === undefined || input !== null ? [] : [opts.check].flat()).map((words, i) => {
+      const row = document.createElement('label');
+      row.className = 'pref-check';
+      const check = document.createElement('input');
       check.type = 'checkbox';
-      check.dataset.testid = 'ask-check';
-      checkRow.append(check, ` ${opts.check}`);
-    }
+      check.dataset.testid = i ? `ask-check-${i}` : 'ask-check';
+      check.addEventListener('change', () => {
+        for (const c of checks) if (c !== check) c.disabled = check.checked;
+      });
+      checks.push(check);
+      row.append(check, ` ${words}`);
+      return row;
+    });
+    /** Which box is ticked, as it is answered: '' where none is. */
+    const ticked = () => {
+      const i = checks.findIndex((c) => c.checked);
+      return i < 0 ? '' : `checked${i || ''}`;
+    };
 
     const actions = document.createElement('div');
     actions.className = 'modal-actions';
@@ -74,7 +87,7 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
     }
     if (opts.tell) actions.append(ok);
     else actions.append(cancel, ...(other ? [other] : []), ok);
-    form.append(label, ...(check ? [checkRow] : []), actions);
+    form.append(label, ...checkRows, actions);
     dialog.append(form);
 
     let release = () => {};
@@ -85,10 +98,10 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
     };
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      close(input ? input.value : check?.checked ? 'checked' : '');
+      close(input ? input.value : ticked());
     });
     cancel.addEventListener('click', () => close(null));
-    other?.addEventListener('click', () => close(check?.checked ? OTHER_CHECKED : OTHER));
+    other?.addEventListener('click', () => close(ticked() ? OTHER_CHECKED : OTHER));
     dialog.addEventListener('mousedown', (e) => {
       if (e.target === dialog) close(null);
     });
@@ -114,6 +127,12 @@ export function askText(message: string, value = '', ok?: string): Promise<strin
 export async function askConfirmChecked(message: string, ok: string, check: string, danger = false): Promise<{ yes: boolean; checked: boolean }> {
   const said = await open(message, { ok, check, danger });
   return { yes: said !== null, checked: said === 'checked' };
+}
+
+/** Ask a yes/no question with boxes to tick beneath, one of them at most: whether yes, and which was ticked (null: none). */
+export async function askConfirmOneOf(message: string, ok: string, boxes: string[]): Promise<{ yes: boolean; ticked: number | null }> {
+  const said = await open(message, { ok, check: boxes });
+  return { yes: said !== null, ticked: said?.startsWith('checked') ? Number(said.slice('checked'.length)) : null };
 }
 
 /** Say why something cannot be done (0484): OK alone. Resolves once it is closed. */

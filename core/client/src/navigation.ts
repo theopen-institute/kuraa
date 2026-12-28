@@ -8,6 +8,7 @@ import type { Json } from '@kuraa-writer/feature-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import { ApiError, type BackupsInfo, type HostApi, type PeersInfo } from './api.js';
 import type { HistoryWait } from '@kuraa-writer/core-routes';
+import { copiesNews } from './claims.js';
 import type { RoomStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
 import { healthOf, syncStateOf, troubleOf } from './syncTrouble.js';
@@ -250,6 +251,7 @@ export function linkFrom(answers: LinkAnswers): WorkspaceLink {
       heldDeletions: held?.held ?? [],
       deletedElsewhere: elsewhere?.notices ?? [],
       historyProblem: history?.checked?.problem ?? null,
+      copies: copiesNews(peers),
     };
   } catch {
     return { reachable: false, devices: null, online: null, state: null, trouble: [], health: null };

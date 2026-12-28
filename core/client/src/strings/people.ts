@@ -458,6 +458,22 @@ export const peopleStrings = {
     inviteAgain: (who: string) => `${who} can come back if invited again.`,
   }, 'people'),
   /**
+   * The workspace's separate copies (1074): its forks (1069), each a workspace of its own, and the one they were made of.
+   * Folded in People; and what is said over the page of a claim of ownership, or of a workspace that goes on as two.
+   */
+  copies: messages('core', {
+    title: (count: number) => `Separate copies of this workspace (${count})`,
+    /** This workspace is itself one: by whom, and when. */
+    thisOne: (who: string, when: string) => `${who} started this copy on ${when}.`,
+    thisOneYours: (when: string) => `You started this copy on ${when}.`,
+    original: 'The original',
+    startedBy: (who: string, when: string) => `Started by ${who} on ${when}`,
+    startedByYou: (when: string) => `Started by you on ${when}`,
+    open: 'Open',
+    ask: 'To join a copy that isn’t on this device, ask someone in it for an invite link.',
+    see: 'See People',
+  }, 'copies'),
+  /**
    * Claiming ownership (0753): a fork of the workspace, you its owner, which others join or not. Its dialog of steps,
    * and the notices of claims made: a reclaim (the claimant says they are the owner, under a new identity) or a
    * contest (in the owner's place), each with who joined.
@@ -507,7 +523,6 @@ export const peopleStrings = {
     youJoined: 'You moved over to it.',
     several: (count: number) => `${count} claims of ownership:`,
     join: 'To move over to a claim, ask whoever made it for an invite link. To stay, do nothing.',
-    folded: (count: number) => (count === 1 ? 'Claims of ownership (1)' : `Claims of ownership (${count})`),
     someone: 'Someone',
     waitsForYou: (paths: string[]) => `${list(paths)} ${paths.length === 1 ? 'comes' : 'come'} along only if you move over, as no one there can read ${paths.length === 1 ? 'it' : 'them'}.`,
     /** A claim made in the place of an owner who lost every device, handed back to their new identity (0862). */

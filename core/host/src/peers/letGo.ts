@@ -838,12 +838,12 @@ export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only
 
 /**
  * Every version let go of brought back, before the history goes where no whole copy of it is (1071: a duplicate, or a
- * fork). `dir`: the workspace's folder, by which its node's whole copies are found. How many are lacking still, and
- * whether for want of room on the disk; what kept them away goes to `log`.
+ * fork). `dir`: the workspace's folder, by which its node's whole copies are found. Those lacking still, by their ID,
+ * each with its file's path, and whether for want of room on the disk; what kept them away goes to `log`.
  */
-export async function madeWhole(repo: Repository, dir: string, log: (said: string) => void): Promise<{ lacking: number; noRoom: boolean }> {
+export async function madeWhole(repo: Repository, dir: string, log: (said: string) => void): Promise<{ lacking: Map<string, string>; noRoom: boolean }> {
   const list = letGoListFor(await repo.gitDir());
-  if (!(await list.size())) return { lacking: 0, noRoom: false };
+  if (!(await list.size())) return { lacking: new Map(), noRoom: false };
   const copies = versionSourceFor(dir);
   if (copies) {
     const { back } = await fetchBack(repo, copies).catch((e: Error) => (log(`past versions: ${e.message}`), { back: 0 }));
@@ -852,7 +852,7 @@ export async function madeWhole(repo: Repository, dir: string, log: (said: strin
   const left = await list.entries();
   // What the next batch would take (fetchBack), which it stops at where there is no room for it.
   const bytes = Math.max(left[0]?.[1].size ?? 0, Math.min(BACK_BYTES, left.reduce((n, [, item]) => n + item.size, 0)));
-  return { lacking: left.length, noRoom: !!copies?.room && bytes > (await copies.room()) };
+  return { lacking: new Map(left.map(([oid, item]) => [oid, item.path])), noRoom: !!copies?.room && bytes > (await copies.room()) };
 }
 
 /**

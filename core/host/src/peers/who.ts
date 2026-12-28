@@ -439,26 +439,3 @@ export function parentsFirst(order: readonly MemberRecord[], workspace: string):
   }
   return left.size ? [...out, ...order.filter((r) => left.has(r))] : out;
 }
-
-/**
- * The statements on record (0702, 0713), by a key ever their identity's, each person's (`of`); and the highest number
- * held of each person's for a key (`numbers`, by person and key), as an operation names the one it was made under or
- * an earlier (0918): a later statement of the same key by the same person replaces it in the store (recordStore.ts,
- * saidLater), so the one named may be gone, and a higher number than any held is a statement not yet here. An identity
- * in dispute too: its log stops before the fork, so what was said under it still is, and whether its key is still the
- * person's is whoOf's to say (0712, 3.3); 0.34.0 and 0.34.1 left a disputed person's numbered operations no one's.
- * A statement from before 0713 has no number: an operation can name none of it, but it states its key as a device all
- * the same, so a recovery leaving that key behind ends its word there (log.ts, policyByLog), not from the start.
- */
-export function statementsOn(list: readonly MemberRecord[], ids: Map<string, IdentityState>): { numbers: Map<string, number> } {
-  const numbers = new Map<string, number>();
-  for (const r of list) {
-    if (r.kind !== 'vouch' || r.box === undefined) continue;
-    const state = ids.get(r.person!);
-    if (!state || !state.events.some((e) => e.key === r.personKey)) continue;
-    if (r.n === undefined) continue;
-    const k = `${r.person}\0${r.subject}`;
-    numbers.set(k, Math.max(numbers.get(k) ?? 0, r.n));
-  }
-  return { numbers };
-}

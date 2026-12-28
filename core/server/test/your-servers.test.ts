@@ -439,11 +439,16 @@ describe('your servers (0442)', () => {
     // Every computer of hers lost: a new one, with her recovery key alone.
     await laptop.h.close();
     const base = tmp('new');
+    const heard: string[] = [];
     const fresh = await startHub({
       defaultRoot: join(base, 'workspaces'), registry: join(base, 'workspaces.json'), you: { dir: join(base, 'you') }, deviceName: 'New', personFile: join(base, 'kuraa', 'person.json'),
       hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 } },
       peers: { bootstrap: testnet.bootstrap as never, lan: false },
-      log: process.env.PEER_LOG ? (m) => console.log(`[New] ${m}`) : () => undefined,
+      // Kept, to say with a failure below what the new computer did about your settings' key (CI of 28 December).
+      log: (m) => {
+        heard.push(m);
+        if (process.env.PEER_LOG) console.log(`[New] ${m}`);
+      },
     });
     running.push(fresh);
     const call = async <T>(path: string, body?: unknown): Promise<{ status: number; body: T }> => {
@@ -464,7 +469,9 @@ describe('your servers (0442)', () => {
     }, 60_000, 'Ada’s settings’ store copied from the server');
     // What is in it opened here with her recovery key (0830, step 4), the laptop that wrote it cut by the recovery: taken
     // from the server as far as it carried it, what the laptop wrote while it was hers.
-    await until(async () => (await call<{ settings?: { color?: string } }>('/hub/api/you')).body.settings?.color === '#a83279', 90_000, 'Ada’s settings back on the new computer');
+    await until(async () => (await call<{ settings?: { color?: string } }>('/hub/api/you')).body.settings?.color === '#a83279', 90_000, 'Ada’s settings back on the new computer').catch((e: Error) => {
+      throw new Error(`${e.message}; it said: ${heard.filter((m) => /settings|backup key/.test(m)).slice(-12).join(' | ') || 'nothing of them'}`);
+    });
   }, 240_000);
 
   it('takes a server out of Ada’s settings as she removes it, and one off her list as she asks; each deletes its copy at once (0963)', async () => {

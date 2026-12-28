@@ -90,7 +90,7 @@ describe('a device welcomed as it joins', () => {
     const ticket = await laptop.id.createLink(null, true, undefined, { key: laptop.key as never });
     const said = { out: [] as string[], welcomed: 0, closed: 0 };
     const ctx = {
-      identity: { joinPolicy, removed: async () => [] as string[] },
+      identity: { joinPolicy, removed: async () => [] as string[], setJoinWaiting: async () => undefined, joinWaiting: async () => null },
       ws: () => ({ id: 'w', secret: 's', forkedFrom: null }),
       joining: () => true,
       ticket: () => ticket,

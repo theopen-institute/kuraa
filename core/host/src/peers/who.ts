@@ -126,6 +126,22 @@ export function revocationsCounting(list: MemberRecord[], ids: Map<string, Ident
   });
 }
 
+/**
+ * The revocations a later recovery outweighed (1061): each by an earlier key of its person's identity, of a key the
+ * recovery listed as still theirs (kel.ts, revocationCounts: the rotation is the later word). A removal the device
+ * recovering had not heard of is among them: undone, and to be said to its person, who may remove the device again.
+ */
+export function revocationsPassed(list: MemberRecord[], ids: Map<string, IdentityState>): MemberRecord[] {
+  const counting = new Set(revocationsCounting(list, ids));
+  return list.filter((r) => {
+    if (r.kind !== 'revoke-key' || r.personKey === r.subject || counting.has(r)) return false;
+    const state = ids.get(r.person!);
+    if (!state || state.disputed) return false;
+    const at = state.events.findIndex((e) => e.key === r.personKey);
+    return at >= 0 && state.events.slice(at + 1).some((e) => e.t !== 'icp' && e.keep.includes(r.subject));
+  });
+}
+
 /** The identities that claim each signing key: those a vouch for it on record names. */
 export function claimants(list: readonly MemberRecord[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();

@@ -87,6 +87,7 @@ export const identityStrings = {
     thisDevice: 'this device',
     unnamed: (key: string) => `A device of yours (${key})`,
     seen: (ago: string) => `seen ${ago}`,
+    removedBefore: 'removed on another device before your recovery',
     serverDevice: 'browser on a server',
     remove: 'Remove…',
     /** A device's own view (0767), opened from its row: its signing key's first digits, in full when pointed at. */

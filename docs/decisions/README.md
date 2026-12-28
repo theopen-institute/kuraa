@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 156 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 199 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 200 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 72 records
@@ -754,7 +754,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0435](0435-one-add-a-device.md) | One Add a device…, and a lost device said plainly | done; changed by [0454](0454-one-place-holds-your-identity.md), [0708](0708-four-holes-in-the-identity-closed.md) |
 | [0440](0440-credentials-on-all-your-computers-by-default.md) | Credentials on all your computers by default | done; changed by [0665](0665-the-keys-small-fixes.md) |
 | [0453](0453-identity-review-of-2026-12-07.md) | The identity review of 2026-12-07: what was found, and the fixes | done; changed by [1058](1058-what-only-fraud-asked-for-taken-out.md) |
-| [0454](0454-one-place-holds-your-identity.md) | One place holds your identity; every other device is vouched for | done; changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md), [0702](0702-one-holder-and-devices.md), [0708](0708-four-holes-in-the-identity-closed.md), [0748](0748-pairing-words-found-when-typed.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0767](0767-your-devices-each-a-view.md), [0772](0772-your-identity-says-where-it-is-kept.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0916](0916-the-removal-carries-the-secret.md), [0919](0919-the-reactions-in-one-place.md), [1035](1035-reconnect-answered-before-syncing-starts-again.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1058](1058-what-only-fraud-asked-for-taken-out.md) |
+| [0454](0454-one-place-holds-your-identity.md) | One place holds your identity; every other device is vouched for | done; changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md), [0702](0702-one-holder-and-devices.md), [0708](0708-four-holes-in-the-identity-closed.md), [0748](0748-pairing-words-found-when-typed.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0767](0767-your-devices-each-a-view.md), [0772](0772-your-identity-says-where-it-is-kept.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0916](0916-the-removal-carries-the-secret.md), [0919](0919-the-reactions-in-one-place.md), [1035](1035-reconnect-answered-before-syncing-starts-again.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1058](1058-what-only-fraud-asked-for-taken-out.md), [1061](1061-out-without-a-word-said.md) |
 | [0455](0455-your-identity-in-a-server-vault.md) | Your identity in a server's vault, which cannot open it | replaced by [0643](0643-passkeys-not-passwords.md) |
 | [0473](0473-the-second-identity-review.md) | The second identity review (2026-12-07): what 0454 left open, and the fixes | done; changed by [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0916](0916-the-removal-carries-the-secret.md) |
 | [0479](0479-several-people-signed-in-at-once.md) | Several people signed in at once on one device | done; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0715](0715-the-computers-login-is-the-boundary-between-people.md), [0719](0719-a-person-made-with-their-file.md), [1002](1002-a-testers-reports-of-21-december.md) |
@@ -853,7 +853,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) | A server you sign in to is trusted as your device; what it changes is shown; X25519 sealing goes at 0.33 | done; changed by [0871](0871-nothing-sealed-to-a-box-key.md), [0924](0924-every-health-line-said-plainly.md), [0948](0948-sign-in-by-situation.md) |
 | [0871](0871-nothing-sealed-to-a-box-key.md) | Nothing sealed to a box key, now: X-Wing alone, and devices signed in with an account name theirs | done |
 | [0876](0876-the-invite-and-move-pages-say-less.md) | The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed | done; changed by [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md), [0930](0930-fewer-words-everywhere.md), [0953](0953-a-testers-reports-of-20-december.md) |
-| [0883](0883-a-device-in-already-let-in-by-a-link.md) | A device in already, let in by a link | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
+| [0883](0883-a-device-in-already-let-in-by-a-link.md) | A device in already, let in by a link | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md), [1061](1061-out-without-a-word-said.md) |
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | withdrawn |
 | [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) | Policy named before a fresh start is not waited for | done; changed by [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | done; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
@@ -913,10 +913,11 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) | The word that lets someone in, carried in their join | done; changed by [1057](1057-the-reviews-of-27-december.md) |
 | [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md) | What an admin had taken stands when they restrict | done |
 | [1056](1056-a-workspaces-secret-that-stays.md) | A workspace's secret that stays | done |
-| [1057](1057-the-reviews-of-27-december.md) | The reviews of 27 December | done |
+| [1057](1057-the-reviews-of-27-december.md) | The reviews of 27 December | done; changed by [1061](1061-out-without-a-word-said.md) |
 | [1058](1058-what-only-fraud-asked-for-taken-out.md) | What only fraud asked for, taken out | done |
 | [1059](1059-nothing-lost-at-a-beginning.md) | Nothing lost at a beginning | done |
 | [1060](1060-a-members-first-copy-behind-the-link-taken.md) | A member's first copy, behind the link, taken | done |
+| [1061](1061-out-without-a-word-said.md) | Out, or back in, without a word: said | done |
 
 ## Hosts, hubs and servers
 

@@ -165,6 +165,7 @@ const noContact = (i: Info) =>
       <p class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removedComeBack }}</p>
       <div class="menu-actions"><button type="button" class="primary" data-testid="come-back" @click="emit('you')">{{ S.devices.comeBack }}</button></div>
     </template>
+    <p v-else-if="info.joinRefused" class="menu-facts warn" role="status" data-testid="join-refused">{{ info.joinRefused === 'used' ? S.devices.joinUsed : S.devices.joinRefused }}</p>
     <p v-else-if="info.removed" class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removed }}</p>
     <template v-if="info.removed && info.mayFoundAlone">
       <p class="menu-facts" data-testid="found-alone-about">{{ S.devices.foundAloneAbout }}</p>

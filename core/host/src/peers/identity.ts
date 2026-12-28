@@ -37,7 +37,7 @@ import type { Person, Vouched } from './person.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
-import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, recordsKey, revocationsCounting, sealedByOwn, whoOf, type DevicesInOut, type Who } from './who.js';
+import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, recordsKey, revocationsCounting, revocationsPassed, sealedByOwn, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
 import type { Refusals } from './clashes.js';
@@ -562,6 +562,22 @@ export class Identity {
   }
 
   /**
+   * Why this device's own join did not count (1061), where none of its joins does and it is not in: it was welcomed,
+   * and the policy then refused the join where it fell in the order (a link for one person used by another first).
+   * Null where it is in, or made no join that was refused. Such a device is neither in nor removed: said as out, with
+   * the reason, and joined again by a new link (0883).
+   */
+  async joinRefusedHere(): Promise<Refusal | null> {
+    const self = (await this.deviceKey()).publicKey.toString('hex');
+    if ((await this.devices()).in.has(self)) return null;
+    const joins = (await this.records()).filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.by === self);
+    if (!joins.length) return null;
+    const policy = await this.policy();
+    if (joins.some((r) => policy.counted.has(r.subject))) return null;
+    return policy.clashes.find((c) => joins.some((r) => r.subject === c.lost))?.refused ?? null;
+  }
+
+  /**
    * Devices out only because their own person revoked the key they sign with (0433; who.ts, devicesFrom): never
    * accepted as they are, never sent the secret, but not turned away before their hello either, where they may
    * show a new key their person vouched for (proven).
@@ -697,9 +713,10 @@ export class Identity {
   /**
    * A person's signing keys as this workspace knows them (0433: your devices in Account): each key that is theirs now
    * with the devices that sign with it and their names, and whether it is stated as a device of theirs (0702); and their
-   * keys revoked or left behind (cut), whose devices are out.
+   * keys revoked or left behind (cut), whose devices are out; and those a recovery kept though an earlier key of theirs
+   * had removed them (passed, 1061).
    */
-  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
+  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[]; passed: string[] }> {
     const list = await this.records();
     const w = (await this.who(list));
     const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }>();
@@ -718,7 +735,9 @@ export class Identity {
     // Revoked, by which of the identity's keys (0454: a recovery undoes what the key it replaces revoked, where asked).
     const named = (k: string) => [...new Set([...w.signsWith].filter(([, s]) => s === k).map(([d]) => w.names.get(d) ?? '').filter(Boolean))];
     const revoked = revocationsCounting(list, this.identities(list)).filter((r) => r.person === person && r.personKey !== r.subject).map((r) => ({ key: r.subject, by: r.personKey!, names: named(r.subject) }));
-    return { keys: [...keys.values()], cut, revoked };
+    // Removed by an earlier key of theirs, and kept by a recovery since (1061): theirs still, and said so.
+    const passed = [...new Set(revocationsPassed(list, this.identities(list)).filter((r) => r.person === person && keys.get(r.subject)?.stated).map((r) => r.subject))];
+    return { keys: [...keys.values()], cut, revoked, passed };
   }
 
   /**

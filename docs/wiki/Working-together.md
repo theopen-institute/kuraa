@@ -147,7 +147,7 @@ a removal from someone who is not an admin. Whoever makes a workspace is its fir
 owner. An invite link puts whoever joins
 by it in as a member, or as an admin (`--admin`, or the checkbox in the app), and in the app as one who
 changes things or only reads (above); it is for one person
-(the first device it lets in uses it up) or for anyone who has it, and lasts a day, a week
+(the first device it lets in uses it up; a second let in at the same moment is told its link was used first, and joins again by a new one: [1061](../decisions/1061-out-without-a-word-said.md)) or for anyone who has it, and lasts a day, a week
 (`--hours`) or forever (`--forever`), unless revoked (`pnpm host revoke-invite <id>`; `pnpm host
 invites` lists them). A running device of someone who could have made the link lets its holder in: an admin of the
 workspace (of the group, for a group's link), the owner for a link that makes admins, or the workspace's server for a
@@ -337,7 +337,7 @@ there once: its copies sign with its one key, and removing any would remove the 
 ([1004](../decisions/1004-a-device-listed-once-and-told-it-was-removed.md)). A device removed this way says so in
 Settings › You and in each workspace's People (You says so wherever any workspace does, 1004), and **Sign in again** there (words shown there and typed on the device holding your
 identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
-gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). What you wrote
+gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). A device you removed, and that a recovery made on another device before it had heard kept as yours, is in again: its row says *removed on another device before your recovery*, and **Remove…** there removes it again ([1061](../decisions/1061-out-without-a-word-said.md)). What you wrote
 on it and it had not sent yet is put back too, on every device ([1005](../decisions/1005-unsent-work-put-back-by-a-device-signed-in-again.md)). Ticking **This device is lost or stolen**, in
 red, also closes the invite links it holds, in every workspace it is in. No key is made anew for it: a workspace's secret stays ([1056](../decisions/1056-a-workspaces-secret-that-stays.md)), and so do your own key and your settings key ([1058](../decisions/1058-what-only-fraud-asked-for-taken-out.md)). The
 servers it was paired with stay on your list: after a theft, look through **Settings › You › Your servers** for one you do not know. A device that

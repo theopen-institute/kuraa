@@ -28,7 +28,7 @@ import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
-import { aboutOf, genesisHeld, policyEntry, readRecord, sealedSlot, signRecord, statementNumber, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { aboutOf, genesisHeld, handedHolds, policyEntry, readRecord, sealedSlot, signRecord, statementNumber, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
 import { boundGrantMessage, byIdentity, genesisStateHolds, handedOn, handoverMessage, linkProofMessage, stateText, type GenesisState, type HandedWord, type JoinRole, type LetIn, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
@@ -1397,23 +1397,28 @@ export class Identity {
 
   /**
    * Noted as records come (takeRecords): a checkpoint of this workspace not taken, by a device of whoever owned it
-   * under the genesis of before, written after this device went on under the genesis it is pinned to. The log of before is written still:
-   * some devices stayed under it. By the clocks of two devices, so for saying only (linesBeside), never for a rule.
+   * under the genesis of before, that follows the checkpoint the pinned genesis says the log of before ended at (its
+   * state's `at`; the first of that log, where it had none). The log of before is written still: some devices stayed
+   * under it. By what the checkpoint follows, not by two devices' clocks (the reviews of 27 December: a primary
+   * device's clock a little ahead said a second copy after an ordinary tidying).
    */
   private async noteWrittenBefore(offered: readonly MemberRecord[]): Promise<void> {
     const ws = await this.workspace();
     const pin = await this.pin();
     if (!ws || !pin) return;
-    const left = (await this.beginnings.get().catch(() => [])).find((b) => b.under === pin)?.left;
-    if (left === undefined) return;
-    const late = offered.filter((r) => r.kind === 'checkpoint' && r.workspace === ws.id && r.at > left);
-    if (!late.length) return;
+    if (!offered.some((r) => r.kind === 'checkpoint' && r.workspace === ws.id)) return;
     const records = await this.records();
     const held = new Set(records.filter((r) => r.kind === 'checkpoint').map((r) => r.subject));
     // By a device of whoever owned the workspace under the genesis this one goes on from: only theirs writes its log.
     const at = records.find((r) => r.kind === 'policy' && r.subject === pin);
     const from = at ? goesOnFrom(at) : undefined;
-    const before = from ? records.find((r) => r.kind === 'policy' && r.subject === from) : undefined;
+    if (!at || !from) return;
+    const begun = policyEntry(at).op;
+    const end = begun.t === 'genesis' && 'state' in begun ? begun.state.at : undefined;
+    const follows = (r: MemberRecord) => (end && end !== from ? r.previous === end : !r.previous && !!r.placed?.includes(`p:${from}`));
+    const late = offered.filter((r) => r.kind === 'checkpoint' && r.workspace === ws.id && follows(r) && !!readRecord(r));
+    if (!late.length) return;
+    const before = records.find((r) => r.kind === 'policy' && r.subject === from);
     const op = before ? policyEntry(before).op : undefined;
     const owner = op?.t === 'genesis' ? op.state.owner : undefined;
     const w = await this.who(records);
@@ -1438,13 +1443,16 @@ export class Identity {
     const stateOf = (id: string) => { const r = gen.get(id); const op = r ? policyEntry(r).op : undefined; return op?.t === 'genesis' ? op : undefined; };
     const line = new Set<string>();
     for (let g: string | undefined = pin; g && !line.has(g); g = stateOf(g)?.state.after) line.add(g);
-    const { ownerKeys } = await this.managers(records);
-    const off = [...gen.keys()].filter((id) => !line.has(id) && (ownerKeys.has(gen.get(id)!.signer!) || !!stateOf(id)?.handed));
+    const { ownerKeys, ownerIdKeys } = await this.managers(records);
+    const given = await this.givenUp(records, ws.id, pin);
+    const off = [...gen.keys()].filter((id) => !line.has(id) && !given.has(id) && (ownerKeys.has(gen.get(id)!.signer!) || handedHolds(gen.get(id)!, ownerIdKeys)));
     const parents = new Set(off.map((id) => stateOf(id)?.state.after));
     const out: { genesis?: string; owner: string | null; handed?: true; before?: true }[] = off.filter((id) => !parents.has(id)).sort().map((id) => ({ genesis: id, owner: stateOf(id)?.state.owner ?? null, ...(stateOf(id)?.handed ? { handed: true as const } : {}) }));
+    // Said still after this device's line was tidied since (the reviews of 27 December: the side that took a
+    // handover stopped saying the other once it tidied, and no longer held its work apart).
     const written = await this.writtenBefore.get().catch(() => null);
-    const from = stateOf(pin)?.state.after;
-    if (written?.under === pin && from) out.push({ owner: stateOf(from)?.state.owner ?? null, before: true });
+    const from = written && line.has(written.under) ? stateOf(written.under)?.state.after : undefined;
+    if (from) out.push({ owner: stateOf(from)?.state.owner ?? null, before: true });
     return out;
   }
 
@@ -1464,7 +1472,43 @@ export class Identity {
       const op = gen.get(g);
       g = op?.t === 'genesis' ? op.state.after : undefined;
     }
-    return new Set([...gen.keys()].filter((id) => !line.has(id)));
+    const given = await this.givenUp(await this.records(), ws.id, pin);
+    return new Set([...gen.keys()].filter((id) => !line.has(id) && !given.has(id)));
+  }
+
+  /**
+   * The beginnings held, off this device's line, that no device goes on under (the reviews of 27 December): made for
+   * this line's owner, handing nothing on, by a key that was the owner's and is theirs no more, and going on from a
+   * beginning this line has gone on from since by one of its own (or from one given up so). Every device under such a
+   * one crosses to this line as it hears (goOnIfBegun, 1048), so it is no copy of the workspace, and what was written
+   * under it is this workspace's. Not one that goes on from the pinned genesis itself: its devices stay under it until
+   * the log is begun again here (begunBeside).
+   */
+  private async givenUp(records: MemberRecord[], workspace: string, pin: string): Promise<Set<string>> {
+    const gen = new Map(records.filter((r) => r.kind === 'policy' && r.workspace === workspace && r.op?.t === 'genesis' && !!r.signer).map((r) => [r.subject, r]));
+    const line = new Set<string>();
+    for (let g: string | undefined = pin; g && !line.has(g); g = gen.get(g) ? goesOnFrom(gen.get(g)!) ?? undefined : undefined) line.add(g);
+    if (gen.size <= line.size) return new Set();
+    const pinned = gen.get(pin);
+    const pinnedOp = pinned ? policyEntry(pinned).op : undefined;
+    const owner = pinnedOp?.t === 'genesis' && 'state' in pinnedOp ? pinnedOp.state.owner : null;
+    if (!owner) return new Set();
+    const w = await this.who(records);
+    const out = new Set<string>();
+    for (let more = true; more;) {
+      more = false;
+      for (const [id, r] of gen) {
+        if (line.has(id) || out.has(id)) continue;
+        const op = policyEntry(r).op;
+        if (op.t !== 'genesis' || !('state' in op) || op.handed || op.state.owner !== owner) continue;
+        if (personOfKey(w, r.signer!) !== owner || w.personOf.get(r.signer!)?.key === owner) continue;
+        const from = goesOnFrom(r);
+        if (!from || from === pin || !(line.has(from) || out.has(from))) continue;
+        out.add(id);
+        more = true;
+      }
+    }
+    return out;
   }
 
   /** The signing key the pinned genesis was made with: its device goes on as the writer under it (checkpointing.ts). */
@@ -1543,7 +1587,13 @@ export class Identity {
         // was made with the key of the chain's writer as this device reads it, so not by a device that has gone on
         // by itself since (it stays, with what it settled, and the other line is said: linesBeside).
         const taken = !!word && !beside(r) && !!read.chain.length && word.signer === read.writer;
-        if (!(owners(r.signer!) || taken || (!beside(r) && !!read.chain.length && r.signer === read.writer))) continue;
+        // A handover's beginning by the device its word names, a key that was the giver's and is theirs no more (signed
+        // out since), where this device holds no checkpoint under its own beginning: no device has gone on by itself
+        // that it knows of, and a sign-out since does not undo a handover, as a recovery does not (the reviews of 27
+        // December: handed on twice, the second giver's device signed out before the others heard, the devices that
+        // had not heard stayed under the first, with no one who could confirm a change).
+        const unheard = !!word && !beside(r) && !read.chain.length && r.signer === word.signer && personOfKey(who, r.signer!) === owner;
+        if (!(owners(r.signer!) || taken || unheard || (!beside(r) && !!read.chain.length && r.signer === read.writer))) continue;
         // Not one whose state this device works out otherwise from the log it holds (differs): said, begunSaid.
         if (await this.differs(r, read, word)) {
           differs.push(r.subject);
@@ -1659,14 +1709,14 @@ export class Identity {
     const records = await this.records();
     const follows = followsFrom(records, ws.id, pin);
     if (!follows.from) return;
-    const { ownerKeys } = await this.managers(records);
+    const { ownerKeys, ownerIdKeys } = await this.managers(records);
     const gone = (r: MemberRecord): boolean => {
       if (r.workspace !== ws.id) return false;
       if (r.kind === 'checkpoint') return !follows.checkpoints.has(r.subject);
       if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under !== pin;
       if (r.kind !== 'policy') return false;
       const op = policyEntry(r).op;
-      return op.t === 'genesis' ? !genesisHeld(r.subject, op.state.after, { pin, ...follows }, ownerKeys.has(r.signer ?? '') || !!op.handed) : !follows.ops.has(r.subject);
+      return op.t === 'genesis' ? !genesisHeld(r.subject, op.state.after, { pin, ...follows }, ownerKeys.has(r.signer ?? '') || handedHolds(r, ownerIdKeys)) : !follows.ops.has(r.subject);
     };
     const past = records.filter(gone);
     if (!past.length) return;
@@ -1817,7 +1867,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string>; trusted: Set<string>; ownerKeys: Set<string> }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string>; trusted: Set<string>; ownerKeys: Set<string>; ownerIdKeys: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -1848,7 +1898,10 @@ export class Identity {
     const trusted = new Set([...w.personOf].filter(([, p]) => policy.isAdmin(p.key)).map(([key]) => key));
     // The keys that are or were theirs: whose beginning of the log beside the pinned one is held (records.ts, genesisHeld).
     const ownerKeys = new Set([...[...w.personOf].filter(([, p]) => owners.has(p.key)).map(([key]) => key), ...[...w.cut].filter(([, c]) => !!c.person && owners.has(c.person)).map(([key]) => key)]);
-    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted, ownerKeys, ...this.sealable(records, w) };
+    // The keys their identities have or had: what a handover's word is signed with (records.ts, handedHolds).
+    const ids = this.identities(records);
+    const ownerIdKeys = new Set([...owners].flatMap((o) => [...(ids.get(o)?.events ?? []), ...(ids.get(o)?.contested ?? [])].map((e) => e.key)));
+    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted, ownerKeys, ownerIdKeys, ...this.sealable(records, w) };
   }
 
   /** What may be sealed here, and by whom not (records.ts, Standing.sealedFor and servers). */

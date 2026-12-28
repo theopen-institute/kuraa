@@ -356,7 +356,7 @@ export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: reado
   const settles = read.settles ?? read.tail.length;
   if (!appoints && (read.waitingFor || (!settles && !read.notes?.length))) return null;
   const last = read.chain.length ? read.chain[read.chain.length - 1]! : null;
-  const placed = [...read.tail.slice(0, settles).map(logKey), ...(settles === read.tail.length ? read.notes ?? [] : [])];
+  const placed = [...read.tail.slice(0, settles).map(logKey), ...(read.notes ?? [])];
   return { previous: last?.id ?? null, placed, state: read.stateAfter?.(placed) ?? NO_STATE, ...(appoints ? { appoints: { n: (read.appointed ?? 0) + (read.appointed && read.writer === appoints ? 0 : 1), key: appoints } } : {}) };
 }
 

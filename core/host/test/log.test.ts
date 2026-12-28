@@ -266,8 +266,9 @@ describe('the log in one order (1013)', () => {
     const log = logOrder([...w.start, toCy], WS, []);
     expect(log.waitsFor).toBe(toBo.subject);
     expect(log.tail.slice(0, log.settles)).not.toContain(`p:${toCy.subject}`);
-    // Nor is a key noted while something waits: the note goes after all that is held.
-    expect(logOrder([...w.start, toCy, revoke(w.phone, w.ada)], WS, []).tail.some((k) => k.startsWith('o:'))).toBe(false);
+    // A key is noted all the same (the reviews of 27 December: one change that waited for good stopped every sign-out
+    // from being noted): after all that may be placed.
+    expect(logOrder([...w.start, toCy, revoke(w.phone, w.ada)], WS, []).tail.filter((k) => k.startsWith('o:'))).toEqual([note(w.phone)]);
   });
 
   it('what a signed-out key made beside its signing out stands, to be undone by a new entry (the owner, 23 December)', () => {

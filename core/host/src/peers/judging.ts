@@ -21,6 +21,12 @@ export interface PolicyContext {
    */
   personOf(signingKey: string, e: PolicyEntry): string | null;
   /**
+   * Every identity that ever stated a key, where more than one did (the audit of 27 December): asked of a key an
+   * operation names (a link's granter, the device that let someone in), so that a second identity's claim on it,
+   * which only whoever holds the key can make, does not undo everyone that key let in.
+   */
+  personsOf?(key: string, e: PolicyEntry): string[] | undefined;
+  /**
    * Whether a signing key's word had ended before operation `e` in the log, by its person (revoked, or left behind by
    * a change of their identity): it signs nothing that counts from there on, and no link it granted lets anyone in
    * (1012), as none by a key dropped does. None: no key's word ends (a test's context).
@@ -409,7 +415,7 @@ function letInOf(e: PolicyEntry, word: LetIn, s: State, env: Pick<Env, 'ctx'>): 
   if (op.t !== 'join') return [];
   if (s.wordsUsed.has(word.sig) || s.dropped.has(word.by) || env.ctx.ended?.(word.by, e)) return [];
   if (!verifyHex(word.by, letInMessage(env.ctx.workspace, env.ctx.pin, op.link, e.signer, word.at), word.sig)) return [];
-  return [env.ctx.personOf(word.by, e) ?? word.by];
+  return env.ctx.personsOf?.(word.by, e) ?? [env.ctx.personOf(word.by, e) ?? word.by];
 }
 
 function grantOf(e: PolicyEntry, env: Pick<Env, 'ctx'>): boolean {
@@ -488,7 +494,10 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // could make a new link anyway are taken at their word.
       if (!letInBy.some((a) =>
         s.servers.has(a) ? op.once : op.role === 'server' ? now.isOwner(a) : op.group === WORKSPACE && op.role === 'admin' ? now.mayAssignAdmins(a) : now.isAdmin(a, op.group))) return 'notLetIn';
-      const granter = env.ctx.personOf(op.granter, e);
+      // Of several identities that state the granter's key, the one that could have made the link.
+      const could = (a: string) => (op.role === 'server' ? now.isOwner(a) : op.group === WORKSPACE && op.role === 'admin' ? now.mayAssignAdmins(a) : now.isAdmin(a, op.group));
+      const claim = env.ctx.personsOf?.(op.granter, e);
+      const granter = claim?.find(could) ?? claim?.[0] ?? env.ctx.personOf(op.granter, e);
       const used = op.once && s.usedLinks.has(op.link);
       // A server (0099): by the owner's link for one server, let in by a device in the workspace, signed by a key no
       // one's (made by the key itself: by), not one already.

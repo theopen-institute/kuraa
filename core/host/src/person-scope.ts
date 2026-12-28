@@ -5,15 +5,8 @@
 // are given one, on a workspace's host or on the hub with none open (PersonHere), never a host made up for them.
 import type { PortOptions } from './host-ports.js';
 import type { HostFeatures } from './features.js';
-import type { BoxPair, KeyEvent, KeyNaming, KeysKnown, MemberRecord, PersonKeys } from './peers/index.js';
+import type { BoxPair, KeyEvent, KeyNaming, KeysKnown, MemberRecord, PersonKeys, YouSource } from './peers/index.js';
 import { Pairings } from './pairings.js';
-
-/** Your settings' workspace, as a line or a device of yours hands it on (0205), with the key it is sealed with (0206). */
-export interface YouSource {
-  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
-  from: { key: string; name: string; tcp?: string };
-  seal?: string;
-}
 
 export interface PersonScope {
   /** Pairing words standing for this person (0171, 0473 W4): offers made, and devices' requests waiting for their answer. */

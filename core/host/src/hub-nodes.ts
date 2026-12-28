@@ -9,7 +9,7 @@ import { publishedPage, type PublishedPage } from './publications.js';
 import type { KeptHost } from './host-start.js';
 import type { DeviceSource, Entry } from './hub-types.js';
 import type { WorkspaceHeld } from './hub-accountServer.js';
-import { type KeyEvent, loadBackupKey } from './peers/index.js';
+import { type KeyEvent, loadBackupKey, portableFrom } from './peers/index.js';
 import { workspaceIdAt } from './base/workspaceFile.js';
 
 /** A page published from a sealed workspace, asked of its server (0757): made by a reader's server device, while one runs. */
@@ -326,10 +326,10 @@ export class HubNodes {
   async sourceOf(e: Entry): Promise<DeviceSource | null> {
     const h = this.p.hosts.get(e.id);
     const node = h?.host.peers?.node;
-    const ws = node && (await node.identity.workspace());
-    if (!h || !node || !ws?.secret) return null;
+    const workspace = h && node ? await portableFrom(node.identity, (await h.host.branchName()) ?? 'HEAD') : null;
+    if (!node || !workspace) return null;
     return {
-      workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.host.branchName()) ?? 'HEAD', records: await node.identity.records() },
+      workspace,
       // Dialled over TCP on this computer where it takes connections so, else found as any device is (the DHT).
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
       name: e.name,

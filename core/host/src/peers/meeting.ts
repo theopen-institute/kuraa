@@ -34,6 +34,7 @@ import { backupXwingOf } from './backupXwing.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { readEvent, resolve, type KeyEvent } from './kel.js';
 import { isHexKey } from './shapes.js';
+import { portableOf, type PortableWorkspace } from './portable.js';
 
 export const MEETING_PROTOCOL = 'kuraa-meet/1';
 /** What the answer is sealed for (signerCore.ts, OpenedFor). */
@@ -77,7 +78,7 @@ const askMessage = (hash: Buffer, backup: string) => Buffer.concat([Buffer.from(
 
 /** A workspace as a device of it gives it to be copied (the hub's DeviceSource): what a copy is made by, and from whom. */
 export interface MetSource {
-  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  workspace: PortableWorkspace;
   from: { key: string; name: string };
 }
 
@@ -226,14 +227,6 @@ export async function listenAtMeeting(o: MeetingListenOptions): Promise<MeetingP
   };
 }
 
-const isString = (v: unknown): v is string => typeof v === 'string';
-
-/** What a copy is made by, of the right shape (as yourWorkspaces.ts reads an entry). */
-const isWorkspace = (w: unknown): w is MetSource['workspace'] => {
-  const x = w as Record<string, unknown> | null;
-  return !!x && isString(x.id) && isString(x.secret) && isString(x.branch) && (x.forkedFrom === null || isString(x.forkedFrom)) && (x.genesis === null || isString(x.genesis)) && Array.isArray(x.records);
-};
-
 const isDevice = (v: unknown): v is { key: string; name: string } => {
   const d = v as { key?: unknown; name?: unknown } | null;
   return !!d && isHexKey(d.key) && typeof d.name === 'string' && d.name.length <= 500;
@@ -254,14 +247,16 @@ export function readMet(v: unknown, id: string, backup: string): Met | null {
   if (!Array.isArray(x.workspaces) || x.workspaces.length > MAX_WORKSPACES) return null;
   const workspaces: MetWorkspace[] = [];
   for (const w of x.workspaces as Partial<MetWorkspace>[]) {
-    if (!w || !isWorkspace(w.workspace) || !isDevice(w.from) || typeof w.name !== 'string' || w.name.length > 500) return null;
-    workspaces.push({ workspace: w.workspace!, from: { key: w.from.key, name: w.from.name }, name: w.name });
+    const workspace = portableOf(w?.workspace);
+    if (!w || !workspace || !isDevice(w.from) || typeof w.name !== 'string' || w.name.length > 500) return null;
+    workspaces.push({ workspace, from: { key: w.from.key, name: w.from.name }, name: w.name });
   }
   let you: Met['you'] = null;
   if (x.you != null) {
     const y = x.you as Partial<MetSource>;
-    if (!isWorkspace(y.workspace) || !isDevice(y.from)) return null;
-    you = { workspace: y.workspace!, from: { key: y.from.key, name: y.from.name } };
+    const workspace = portableOf(y.workspace);
+    if (!workspace || !isDevice(y.from)) return null;
+    you = { workspace, from: { key: y.from.key, name: y.from.name } };
   }
   const s = x.server as { key?: unknown; name?: unknown } | null;
   if (!isDevice(s) || s.name.length > 200) return null;

@@ -22,7 +22,7 @@
 // - A server device of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
 //   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
 import type { DeviceSource } from './hub-types.js';
-import { isHexKey, type KeysKnown, type Person, type PersonKeys } from './peers/index.js';
+import { isHexKey, portableOf, type KeysKnown, type Person, type PersonKeys, type PortableWorkspace } from './peers/index.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { deletedSetting, holderSetting, workspaceSetting, type Kept, type StoredBackup, type StoredWorkspace, type WorkspacesChange } from './you.js';
 
@@ -32,7 +32,7 @@ const ring = (k: Keys): readonly Buffer[] => (Buffer.isBuffer(k) ? [k] : k);
 
 /** A workspace's entry, as sealed: what a copy is made by, and its name. */
 export interface YourWorkspace {
-  workspace: DeviceSource['workspace'];
+  workspace: PortableWorkspace;
   name: string;
   /**
    * The servers that hold it, as its records say (0789): a copy comes from one where none of your computers answers.
@@ -120,10 +120,11 @@ export function readServerDeviceOffered(v: unknown): ServerDeviceOffered[] | nul
 export function readServerDeviceEntry(v: unknown, id: string): ServerDeviceEntry | null {
   if (!v || typeof v !== 'object') return null;
   const { src, also } = v as { src?: { workspace?: unknown; from?: unknown; name?: unknown }; also?: unknown };
-  if (!src || !isYourWorkspace({ workspace: src.workspace, name: src.name }) || (src.workspace as { id: string }).id !== id) return null;
+  const workspace = portableOf(src?.workspace);
+  if (!src || !workspace || workspace.id !== id || !isString(src.name)) return null;
   if (!isDevice(src.from) || !Array.isArray(also) || also.length > 100 || !also.every(isDevice)) return null;
   return {
-    src: { workspace: src.workspace as DeviceSource['workspace'], from: { key: src.from.key, name: src.from.name }, name: src.name as string },
+    src: { workspace, from: { key: src.from.key, name: src.from.name }, name: src.name },
     also: also.map((d) => ({ key: d.key, name: d.name })),
   };
 }
@@ -157,17 +158,14 @@ export interface ComputersKnown {
 }
 
 const isString = (v: unknown): v is string => typeof v === 'string';
-function isYourWorkspace(v: unknown): v is YourWorkspace {
-  if (!v || typeof v !== 'object') return false;
-  const { workspace: w, name } = v as { workspace?: Record<string, unknown>; name?: unknown };
-  return isString(name) && !!w && isString(w.id) && isString(w.secret) && isString(w.branch) && (w.forkedFrom === null || isString(w.forkedFrom)) && (w.genesis === null || isString(w.genesis)) && Array.isArray(w.records);
-}
 
 /** An entry opened, and whether by the key sealed with now; null where it is marked out or opens with none of the keys. */
 function openedBy(keys: Keys, id: string, s: StoredWorkspace | undefined): { entry: YourWorkspace; now: boolean } | null {
   if (!s?.sealed) return null;
   const o = unsealAny(ring(keys), s.sealed, workspaceSetting(id));
-  return o && isYourWorkspace(o.value) && o.value.workspace.id === id ? { entry: o.value, now: o.by === 0 } : null;
+  const entry = o?.value as Partial<YourWorkspace> | null | undefined;
+  const workspace = portableOf(entry?.workspace);
+  return entry && isString(entry.name) && workspace?.id === id ? { entry: { ...entry, name: entry.name, workspace }, now: o!.by === 0 } : null;
 }
 /** The entry of a workspace of yours, opened; null too where it was deleted, whatever its entry says (1000 B10). */
 const opened = (keys: Keys, id: string, s: StoredWorkspace | undefined): YourWorkspace | null => (isDeleted(keys, id, s) ? null : (openedBy(keys, id, s)?.entry ?? null));

@@ -3,20 +3,21 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createPerson, readPerson, signingFile, signingKey, vouchFor, type YouGiven } from '../src/peers/person.js';
+import { createPerson, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import type { YouSource } from '../src/peers/index.js';
 import { requestKey } from '../src/peers/holder.js';
 import { answerLeft, takeAnswer, type AnswerKept } from '../src/vouchAnswer.js';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'kuraa-vouch-answer-'));
 const signingOf = async (file: string) => (await signingKey(signingFile(file))).publicKey.toString('hex');
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v)) as unknown;
-const YOU: YouGiven = { workspace: { id: 'ab'.repeat(16), secret: 'cd'.repeat(32), forkedFrom: null, genesis: null, branch: 'main', records: [] }, from: { key: 'ef'.repeat(32), name: 'Laptop' } };
+const YOU: YouSource = { workspace: { id: 'ab'.repeat(16), secret: 'cd'.repeat(32), forkedFrom: null, genesis: null, branch: 'main', records: [] }, from: { key: 'ef'.repeat(32), name: 'Laptop' } };
 
 describe('an answer to a device’s request, saved before it is kept (1040)', () => {
   const before = process.env.KURAA_PERSON;
   let a = '';
   let b = '';
-  let handed: { you: YouGiven; person: string }[] = [];
+  let handed: { you: YouSource; person: string }[] = [];
   let taken = 0;
   const kept: AnswerKept = {
     handed: async (you, person) => void handed.push({ you, person }),

@@ -22,7 +22,7 @@ export { failedJoins } from './joinReport.js';
 export { eventHash, incept, moveBody, moveText, readEvent, resolve, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './kel.js';
 export { edSigner, isP256, lowS, p256Signer, verifyBy, verifyHex, type Signer } from './keyKinds.js';
 export type { KeyNaming } from './keyRecords.js';
-export { PastVersionsFacts, PastVersionsSetting, letGoListFor, openedListFor, pastVersionsHealth, unaccountedFor, type LetGoItem, type PastVersionsHealth, type WholeCopies } from './letGo.js';
+export { PastVersionsFacts, PastVersionsSetting, letGoListFor, madeWhole, openedListFor, pastVersionsHealth, unaccountedFor, type LetGoItem, type PastVersionsHealth, type WholeCopies } from './letGo.js';
 export { PROTOCOL } from './link.js';
 export { askMeetingAt, askMeetingPoint, meetKeyAt, together, type MeetingAnswer, type MeetingPoint, type Met, type MetAt } from './meeting.js';
 export type { ClaimShown, LinkInfo } from './members.js';

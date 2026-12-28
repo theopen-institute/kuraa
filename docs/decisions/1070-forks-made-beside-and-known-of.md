@@ -5,6 +5,10 @@ changes: [0753, 1069]
 ---
 # 1070 · A fork made beside the workspace, and forks known of each other
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1071](1071-a-copy-made-with-its-whole-history.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** A fork has been a workspace of its own since
 [1069](1069-a-fork-is-a-workspace-of-its-own.md), which left two things open. An owner could not fork without giving
 the owner's role away first, because whoever forks leaves. And a workspace and its forks did not know of each other,

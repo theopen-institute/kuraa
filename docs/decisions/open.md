@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-358 not decided and 581 left for later, in 428 records.
+359 not decided and 581 left for later, in 429 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 197
+- [Identity, keys and permissions](#identity-keys-and-permissions): 198
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2558,6 +2558,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The interface: forking a workspace, its forks shown, and going between them.
 - Asking, from a fork that is shown and not held here, to be let into it.
 - Bringing work from a fork back into the workspace it was made of, or the other way.
+
+### [1071](1071-a-copy-made-with-its-whole-history.md) A copy made with its whole history
+
+*Not decided* ([Not decided](1071-a-copy-made-with-its-whole-history.md#not-decided)):
+
+- Copying all the same, where the versions are nowhere any more: a device that kept them gone for good.
 
 ## Hosts, hubs and servers
 

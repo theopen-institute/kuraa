@@ -6,11 +6,11 @@
 import { randomBytes } from '../base/crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Refusal, type Role } from './policy.js';
-import { firstState, handoverMessage, spaceIdFor, makeOp, type GenesisState, type HandedWord, type MakerStatement, type PolicyOp } from './policyOps.js';
+import { firstState, handoverMessage, spaceIdFor, makeOp, type GenesisState, type HandedWord, type Maker, type PolicyOp } from './policyOps.js';
 import { NotAllowed } from '../base/errors.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
-import { statementsOn, type Who } from './who.js';
+import type { Who } from './who.js';
 import { keyNow, type IdentityState } from './kel.js';
 import { verifyHex } from './keyKinds.js';
 
@@ -98,7 +98,7 @@ export class PolicyMaking {
 
   /**
    * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads;
-   * naming its maker's statement for the key (0918), where the workspace has one.
+   * naming its maker (0918), where the workspace says whose the key is.
    */
   async makePolicy(op: PolicyOp, key: KeyPair, o: { mustCount?: boolean; parents?: string[]; named?: boolean } = {}): Promise<string> {
     const ws = await this.ctx.workspace();
@@ -107,12 +107,12 @@ export class PolicyMaking {
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
     if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     const parents = o.parents ?? policy?.heads ?? [];
-    const by = await this.statementFor(key.publicKey.toString('hex'));
+    const by = await this.makerFor(key.publicKey.toString('hex'));
     // `named`: not made where it would name no one (a person's join, inviting.ts): settled before its maker's
     // statement came, it was no one's for good (the audit of 24 December); naming it, it waits for it (0918).
     if (o.named && !by) throw new Error(NOT_SAID_YET);
     const e = makeOp(ws.id, op, parents, key, by);
-    const record = { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(by ? { person: by.person, n: by.n } : {}) };
+    const record = { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...by };
     // `mustCount`: what a person asked for is tried first (0937), and not made where it would not count.
     if (o.mustCount) {
       const tried = await this.ctx.tryPolicy(e.id, record);
@@ -131,19 +131,12 @@ export class PolicyMaking {
   }
 
   /**
-   * The statement an operation signed with `key` names as its maker's (0918): the person whose the key is, as the
-   * records say, and the highest-numbered statement of theirs for it as a device (0713); undefined where the key is no
-   * one's here yet: the operation then names none, and counts as no one's (1052).
+   * The maker an operation signed with `key` names (0918): the person whose the key is, as the records say; undefined
+   * where the key is no one's here yet: the operation then names none, and counts as no one's (1052).
    */
-  async statementFor(key: string): Promise<MakerStatement | undefined> {
-    const list = await this.ctx.records();
-    const person = (await this.ctx.who(list)).personOf.get(key)?.key;
-    if (!person) return undefined;
-    // Of those by a key ever the person's identity's, as judging reads them (who.ts, statementsOn): one by any other key
-    // (0939, a second claim) is a statement judging never reads, so an operation naming it would count for nothing.
-    // The number is read by no one since 1052 (an operation is its maker's by the person it names): 1 where their
-    // statement has none (from before 0713), so that what such a device makes says whose it is too.
-    return { person, n: statementsOn(list, this.ctx.identities(list)).numbers.get(`${person}\0${key}`) ?? 1 };
+  async makerFor(key: string): Promise<Maker | undefined> {
+    const person = (await this.ctx.who(await this.ctx.records())).personOf.get(key)?.key;
+    return person ? { person } : undefined;
   }
 
 

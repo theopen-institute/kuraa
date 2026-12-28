@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 360 not decided and 577 left for later, in 426 records.
+360 not decided and 578 left for later, in 427 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -2433,7 +2434,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The person's own record as one signed list, in place of a statement for each key, so that a new device is told all its person's devices at once.
 - A key left behind and signed for again: out for good in the reading of who is in too, as rule 1 says.
-- The number a change names its maker's statement by (`n`, 0713): written still and read by no one; to leave the form with the next change of it.
 - With the transitions (0.41): the `owner` operation's reading, its rank in the log, a checkpoint's handovers made final, and the beginning made from one placed.
 
 ### [1053](1053-the-primary-device-passed-on-by-itself.md) The primary device passed on by itself
@@ -2546,6 +2546,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What a server's join, a link, a page published, or a reader's yes lost at a beginning is still only said.
 - A server that holds the workspace as it was cannot hold its claim, and answers the claim's link as if it had joined.
 - A fork's own identity (the workspace's ID and its first beginning, the same across tidyings and handovers), where it came from said in its genesis, a record of the forks known kept on both sides, and two forks held…
+
+### [1067](1067-a-change-names-its-person-alone.md) A change names its person alone
+
+*Later* ([Later](1067-a-change-names-its-person-alone.md#later)):
+
+- The number read no more (`TRANSITION(1067, until 0.41)`).
 
 ## Hosts, hubs and servers
 

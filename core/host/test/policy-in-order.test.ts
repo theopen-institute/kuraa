@@ -3,10 +3,10 @@
 // primary device's note (log.test.ts, own-devices.test.ts).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { revokeKeyMessage, sign, signRecord, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { readRecord, revokeKeyMessage, sign, signRecord, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { entrySigned, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { identitiesOf, whoOf } from '../src/peers/who.js';
 import { policyByLog as policyInOrder } from '../src/peers/log.js';
 import { PolicyMaking, type PolicyMakingContext } from '../src/peers/policyMaking.js';
@@ -67,7 +67,7 @@ describe('the policy in one order (0504, 0918)', () => {
     expect(policyInOrder([...known, ...h.records], WS, h.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
   });
 
-  it('an operation naming its maker’s statement (0918) counts by a statement of its person’s before it, and not with none on record, nor by another person’s', () => {
+  it('an operation made before 1067, naming its maker’s statement by number (0918), counts by a statement of its person’s before it, and not with none on record, nor by another person’s', () => {
     const statement = (p: Person, key: Key, n: number) => signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'X', proof: 'ab'.repeat(64), keyProof: 'cd'.repeat(64), box: 'cd'.repeat(32), n }, relay);
     const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
     const admin = makeOp(WS, { t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, [genesis.id], laptop);
@@ -86,17 +86,40 @@ describe('the policy in one order (0504, 0918)', () => {
     expect(has([statement(ada, boKey, 7)])).toBe(false);
   });
 
-  it('an operation made here names a statement judging reads: none by a key never its person’s (0939, 0.35.2)', async () => {
+  it('an operation names its person and no number of a statement (1067), and counts by any statement of theirs for its key', () => {
+    const statement = (p: Person, n: number) => signRecord({ kind: 'vouch', workspace: WS, subject: hex(boKey), person: p.id, personKey: hex(p.key), name: 'X', proof: 'ab'.repeat(64), keyProof: 'cd'.repeat(64), box: 'cd'.repeat(32), n }, relay);
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop, { person: ada.id });
+    const admin = makeOp(WS, { t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, [genesis.id], laptop, { person: ada.id });
+    const op = makeOp(WS, member(cy), [admin.id], boKey, { person: bo.id });
+    expect(op).not.toHaveProperty('n');
+    // As a device takes it from another: read, its signature good, and as it was said.
+    const taken = readRecord(JSON.parse(JSON.stringify(record(op))));
+    expect(taken).toMatchObject({ subject: op.id, person: bo.id });
+    const base = [...known.filter((r) => !(r.kind === 'vouch' && r.subject === hex(boKey))), record(genesis), record(admin)];
+    const has = (rs: MemberRecord[]) => policyInOrder([...base, ...rs, taken!], WS, genesis.id).groups.get(WORKSPACE)!.has(cy.id);
+    expect(has([statement(bo, 7)])).toBe(true);
+    expect(has([])).toBe(false);
+    expect(has([statement(ada, 7)])).toBe(false);
+    // The number is in the signature of one that has it: neither taken off, nor put on, nor there with no person.
+    const before = makeOp(WS, member(cy), [admin.id], boKey, { person: bo.id, n: 7 });
+    expect(entrySigned(WS, before)).toBe(true);
+    expect(entrySigned(WS, op)).toBe(true);
+    const { n: _n, ...without } = before;
+    const { person: _person, ...alone } = before;
+    for (const changed of [without, alone, { ...before, n: 8 }, { ...op, n: 7 }, { ...op, person: ada.id }]) expect(entrySigned(WS, changed)).toBe(false);
+  });
+
+  it('an operation made here names its person as judging reads them: not by a statement of a key never its person’s (0939, 0.35.2)', async () => {
     // Bo's statement for his key, and one naming him for it with a higher number, by a key never his identity's (only
-    // whoever holds his device's key could make it): the operation names his own, which judging counts it by.
+    // whoever holds his device's key could make it): the operation names him, and judging counts it by his own.
     const stranger = crypto.keyPair();
     const statement = (by: Key, n: number) => signRecord({ kind: 'vouch', workspace: WS, subject: hex(boKey), person: bo.id, personKey: hex(by), name: 'Bo', proof: 'ab'.repeat(64), keyProof: 'cd'.repeat(64), box: 'cd'.repeat(32), n }, relay);
     const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
     const admin = makeOp(WS, { t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, [genesis.id], laptop);
     const list = [...known.filter((r) => !(r.kind === 'vouch' && r.subject === hex(boKey))), statement(bo.key, 3), statement(stranger, 8), record(genesis), record(admin)];
     const making = new PolicyMaking({ records: async () => list, who: async (l: MemberRecord[]) => whoOf(l, identitiesOf(l)), identities: identitiesOf } as unknown as PolicyMakingContext);
-    const by = await making.statementFor(hex(boKey));
-    expect(by).toEqual({ person: bo.id, n: 3 });
+    const by = await making.makerFor(hex(boKey));
+    expect(by).toEqual({ person: bo.id });
     const op = makeOp(WS, member(cy), [admin.id], boKey, by);
     expect(policyInOrder([...list, record(op)], WS, genesis.id).groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
   });

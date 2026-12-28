@@ -850,7 +850,7 @@ export class Members {
     if (!person || !ws) throw new NotAllowed('This computer has no identity');
     const key = await this.node.signingKeyNow();
     const signer = key.publicKey.toString('hex');
-    await this.sayFounded(ws.id, genesisOf(ws.id, f.state, signer, await id.makerStatement(signer)), f, key);
+    await this.sayFounded(ws.id, genesisOf(ws.id, f.state, signer, await id.makerFor(signer)), f, key);
   }
 
   private async sayFounded(workspace: string, genesis: string, f: Founding, key: KeyPair): Promise<void> {
@@ -910,7 +910,7 @@ export class Members {
     const key = await this.node.signingKeyNow();
     const id = this.node.identity;
     const signer = key.publicKey.toString('hex');
-    const foreseen = genesisOf((await id.workspace())!.id, f.state, signer, await id.makerStatement(signer));
+    const foreseen = genesisOf((await id.workspace())!.id, f.state, signer, await id.makerFor(signer));
     const genesis = await id.forkUnder(person.id, key, f.state);
     // Signed by another key than foreseen (a key a server holds: made by the present one), said again as it is.
     const ws = (await id.workspace())!.id;

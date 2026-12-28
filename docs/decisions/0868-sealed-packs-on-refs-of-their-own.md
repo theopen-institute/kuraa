@@ -590,7 +590,12 @@ others; step 7 ends the trial.
       next starts (`carries/copies-unsealed-data.ts`), where the workspace they are of is on the device too, and none is
       of a space of the duplicate's own. Elsewhere they stay. *Built.*
 
-      *To do: the owner's devices.*
+      *On the owner's Mac* (2026-12-28, a build of `main`, over 0.38.0's state): all eight workspaces open within about
+      ten seconds; nothing damaged, refused or lost, every branch holding all it had and every document as it was. In
+      the first half minute 30 pack logs went (four of them the settings') and two stayed, those of the copy's trial that hold work nothing merges
+      (*Not decided*), and the duplicate's 132 MB went. *Done.*
+
+      *To do: the owner's server and iPhone.*
    7. **Taken out**: `sealedPacks.ts` but for what chains use of it (taking a pack in, and when a space moved), the
       `pack-logs` message, the switch and its words, Corestore and RocksDB.
 

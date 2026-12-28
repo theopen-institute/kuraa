@@ -1,11 +1,11 @@
 ---
-status: in progress
+status: done
 area: people
 changes: [1057]
 ---
 # 1064 · One answer each: a key of yours that is out, a link's state, a join under way
 
-**Status: in progress (2026-12-28).** An audit of the policy and identity code (28 December) found three questions
+**Status: done (2026-12-28).** An audit of the policy and identity code (28 December) found three questions
 each answered in several places, not always alike; several of the faults [1057](1057-the-reviews-of-27-december.md)
 mended were one copy answering narrower than another. Each gets one answer, in a merge of its own. Before the copies
 are replaced, where they differ today is listed: a difference is a fault, or a reason to keep two questions apart.
@@ -43,11 +43,17 @@ and the log's own judging of a join, which reads no clock. *Built* (`link-state.
 
 ## 3. A join under way
 
-One kept record of a join and how far it has got, which a restart goes on from: a join waiting for its person's
-statement is kept in memory only, and a restart loses it (1057, *Later*).
+A device welcomed before it has said whose it is cannot make its join yet, and makes it once it has. The link and
+the word that let it in were kept in memory only: after a restart the device had the workspace's secret and its
+history, and was in no one's People, with nothing to make the join from. They are kept on disk now
+(`join-waiting.json`, beside the workspace's other state on the device) until the join is made or refused for
+another reason, and a restart goes on from there. *Built* (`Identity.joinWaiting`, `Welcomes.joinAgain`;
+`join-waiting.test.ts`).
 
 ## Later
 
+- One kept record of a join and how far it has got, read by every way in: the hub's notes of a join it started
+  (`hub-joins.ts`) and the node's own are still apart.
 - A third answer, *not known*: a device no key of the identity's now vouches for is neither in nor out, and is told
   nothing on its own page.
 - Admission asking the policy whether the join it is about to allow would be refused, so who may join is written

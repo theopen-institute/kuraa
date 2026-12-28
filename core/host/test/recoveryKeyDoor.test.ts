@@ -67,31 +67,28 @@ function repo(): string {
   return dir;
 }
 
-async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, name: string, sealed = false, file?: string, refs = false): Promise<RunningHost> {
+async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, name: string, sealed = false, file?: string): Promise<RunningHost> {
   // Her person file given where it is not the one this process keeps: what is kept beside it (her backup key's X-Wing half) said from it.
-  const h = await startHost({ dir, timings: FAST, invites: {}, ...(file ? { keys: new PersonKeys(file) } : {}), peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...(sealed ? (refs ? { sealedRefs: true } : {}) : { unsealed: true }) }, log: log(name) ?? (() => undefined) });
+  const h = await startHost({ dir, timings: FAST, invites: {}, ...(file ? { keys: new PersonKeys(file) } : {}), peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...(sealed ? {} : { unsealed: true }) }, log: log(name) ?? (() => undefined) });
   hosts.push(h);
   return h;
 }
 
 describe('the welcome’s "I have my recovery key" (0806, step 3)', () => {
   it('finds Ada’s server with her recovery key alone, recovers her identity from it, and copies her workspace from it', () => door(false), 120_000);
-  // Sealed (0830, step 4): the server carries her laptop's pack log and reads none of it; the recovery cuts the laptop's
-  // key, and what it wrote while hers is still taken from the server and brought in.
-  it('in a sealed workspace, copies it from her server, which reads none of it, what her lost laptop wrote brought in', () => door(true), 180_000);
-  // On sealed refs (0868), as every sealed workspace is since 0914: the server carries her laptop's chain, signed by the
-  // key the recovery cuts, and her new device, a reader, takes it as hers once (1018).
-  it('in a sealed workspace on sealed refs, the same: her lost laptop’s chain taken from her server, though its key is cut', () => door(true, true), 180_000);
+  // Sealed (0830, step 4): the server carries her laptop's chain (0868), signed by the key the recovery cuts, and reads
+  // none of it; her new device, a reader, takes it as hers once (1018), and what it wrote while hers is brought in.
+  it('in a sealed workspace, copies it from her server, which reads none of it, what her lost laptop wrote brought in from its chain, though its key is cut', () => door(true), 180_000);
 });
 
-async function door(sealed: boolean, refs = false): Promise<void> {
+async function door(sealed: boolean): Promise<void> {
   {
     // Ada, her workspace, and a server in it.
     const adaFile = join(tmp('person'), 'person.json');
     const ada = await createPerson('Ada', adaFile);
     const line = (await recoveryLine(adaFile))!;
     const dirA = repo();
-    const a = await start(dirA, ada, crypto.keyPair(), 'ada', sealed, adaFile, refs);
+    const a = await start(dirA, ada, crypto.keyPair(), 'ada', sealed, adaFile);
     const link = await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' });
     const serverKey = crypto.keyPair();
     const dirS = join(tmp('srv'), 'notes');
@@ -126,45 +123,24 @@ async function door(sealed: boolean, refs = false): Promise<void> {
     await until(async () => !!(await node.identity.sealing()).people.get(ada.id)?.backupXwing, 20_000, 'her backup key’s X-Wing half named on the server');
 
     if (sealed) {
-      // Her laptop's pack log of the workspace's own history, and its keys, carried whole by the server, which holds no
+      // Her laptop's chain of the workspace's own history, and its keys, carried by the server, which holds no
       // branch of it; then the laptop lost.
       // Her backup key's X-Wing half named in the workspace, so the lockboxes the server keeps open with her recovery key.
       await until(async () => !!(await a.host.peers!.node.identity.sealing()).people.get(ada.id)?.backupXwing, 20_000, 'her backup key’s X-Wing half named in the workspace');
       const everyone = (await a.host.peers!.node.identity.policy()).everyone;
-      const gitDir = git(dirA, 'rev-parse', '--absolute-git-dir');
-      if (refs) {
-        expect((await a.host.peers!.node.identity.policy()).sealedRefs).toBe(true);
-        // The laptop's chain of the workspace's own history (0868), held the same by the server, which opens none of it.
-        const chains = (d: string) => {
-          try {
-            return git(join(git(d, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git'), 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/sealed/');
-          } catch {
-            return '';
-          }
-        };
-        await until(() => !!chains(dirA) && chains(dirA) === chains(dirS), 30_000, 'the chain carried by the server');
-        await until(async () => {
-          const keys = new Set((await node.spaceKeys.records(everyone)).map(spaceKeyRecordKey));
-          return (await a.host.peers!.node.spaceKeys.records(everyone)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
-        }, 30_000, 'its keys carried by the server');
-      } else {
-        const mine = () => {
-          try {
-            return (JSON.parse(readFileSync(join(gitDir, 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[everyone];
-          } catch {
-            return undefined;
-          }
-        };
-        await until(() => !!mine(), 20_000, 'the laptop’s pack log of the workspace');
-        await until(async () => {
-          const core = mine()!.binding.core;
-          const held = await a.host.peers!.node.sealedPacks.held(core);
-          const carried = await node.sealedPacks.carriedHeld(core);
-          if (!held || !carried || carried.length !== held.length || carried.held.length !== held.held.length) return false;
-          const keys = new Set((await node.spaceKeys.records(everyone)).map(spaceKeyRecordKey));
-          return (await a.host.peers!.node.spaceKeys.records(everyone)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
-        }, 30_000, 'the laptop’s pack log and its keys carried whole by the server');
-      }
+      // The laptop's chain of the workspace's own history (0868), held the same by the server, which opens none of it.
+      const chains = (d: string) => {
+        try {
+          return git(join(git(d, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git'), 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/sealed/');
+        } catch {
+          return '';
+        }
+      };
+      await until(() => !!chains(dirA) && chains(dirA) === chains(dirS), 30_000, 'the chain carried by the server');
+      await until(async () => {
+        const keys = new Set((await node.spaceKeys.records(everyone)).map(spaceKeyRecordKey));
+        return (await a.host.peers!.node.spaceKeys.records(everyone)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
+      }, 30_000, 'its keys carried by the server');
       // Her own key sealed to her backup key's half (1041), carried by the server: what her recovery key opens there.
       await until(async () => (await node.identity.records()).some((r) => r.kind === 'person-key-for' && r.person === ada.id && r.subject === ada.id), 20_000, 'her own key sealed to her backup key’s half, on the server');
       expect(git(dirS, 'for-each-ref', 'refs/heads')).toBe('');

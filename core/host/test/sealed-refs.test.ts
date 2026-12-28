@@ -16,6 +16,7 @@ import type { Repository } from '../src/repository.js';
 import type { PeerLink } from '../src/peers/link.js';
 import { duplexPair } from 'node:stream';
 import { CopyProgress } from '../src/peers/copyProgress.js';
+import { letGoListFor, type FetchVersions } from '../src/peers/letGo.js';
 
 const WS = 'ab'.repeat(16);
 const SPACE = 'cd'.repeat(16);
@@ -40,7 +41,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][] } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][]; copies?: { value: FetchVersions | null } } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -79,6 +80,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     ...(o.wholeLeast !== undefined ? { wholeLeast: () => o.wholeLeast!.value } : {}),
     readsHere: () => !o.readsNothing,
     ...(o.progress ? { progress: () => o.progress!.value } : {}),
+    ...(o.copies ? { wholeCopies: () => (o.copies!.value ? { get: o.copies!.value, prove: async () => new Map() } : null) } : {}),
     open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
     takeIn: async (by, space, envelope, pack) => {
       // The pieces it came in, each as it came (1000 S3).
@@ -124,7 +126,7 @@ const piecesTaken = (takes: number[][]) => (r: Repository): Repository => {
 };
 
 /** A link to `from`, as the taking device sees it: its sealed refs as said, and its sealed repository served on a stream. */
-async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; got?: { bytes: number } } = {}): Promise<PeerLink> {
+async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; got?: { bytes: number }; gives?: (space: string) => boolean } = {}): Promise<PeerLink> {
   return {
     key: from.device,
     sealed: await from.refs.said(),
@@ -146,7 +148,7 @@ async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; g
         if (room > 0) near.write(c.subarray(0, room));
         if (room < c.length) setImmediate(() => asking.destroy());
       });
-      void from.refs.serve(serving);
+      void from.refs.serve(serving, o.gives ?? (() => true));
       return asking;
     },
   } as unknown as PeerLink;
@@ -685,17 +687,6 @@ describe('sealed refs, a chain said behind what is held (0868, item 8; the trial
 describe('sealed refs, read (0868, step 4)', () => {
   const OTHER = '56'.repeat(32);
 
-  it('count the devices whose chains are held, this one’s own aside, as the sealed packs carried (0832; the trial, 2026-12-18)', async () => {
-    const a = workspace();
-    const b = workspace(OTHER);
-    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
-    expect(await a.refs.carriedDevices()).toEqual(new Set());
-    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
-    expect(await b.refs.carriedDevices()).toEqual(new Set([DEVICE]));
-    a.refs.close();
-    b.refs.close();
-  });
-
   it('read another device’s chain of a space it reads: each pack opened and taken in, in order, from where it was left', async () => {
     const a = workspace();
     const b = workspace(OTHER);
@@ -774,6 +765,110 @@ describe('sealed refs, read (0868, step 4)', () => {
     await c.refs.read();
     expect(c.taken).toHaveLength(1);
     for (const w of [a, b, c]) w.refs.close();
+  });
+});
+
+describe('sealed refs of a workspace sealed in part (0868, step 7; 0938)', () => {
+  it('serve a device the chains of the spaces it holds alone: of another, no ref, commit nor size', async () => {
+    const a = workspace();
+    const b = workspace('56'.repeat(32));
+    const other = '12'.repeat(16);
+    const plan = a.commit('plan.md', 'p\n');
+    await a.refs.append(SPACE, { main: plan });
+    const hidden = (await a.refs.append(other, { main: a.commit('diary.md', 'd\n') }))!;
+    // Even where it was said the other's ref, and says it has its commit.
+    expect(await b.refs.fetchFrom(await linkTo(a, { gives: (space) => space === SPACE }))).toBe(1);
+    expect(Object.keys(await b.refs.said())).toEqual([`${SPACE}/${DEVICE}`]);
+    expect(await (await b.refs.sealed()).has(hidden)).toBe(false);
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    expect(Object.keys(await b.refs.said()).sort()).toEqual([`${SPACE}/${DEVICE}`, `${other}/${DEVICE}`].sort());
+    a.refs.close();
+    b.refs.close();
+  });
+});
+
+describe('sealed refs of a device that let past versions go (0868, step 7; 0756)', () => {
+  const OTHER = '56'.repeat(32);
+  /** Two takes of a photo, the first let go of: its id and bytes, the tip, and the first taken out of the history. */
+  const takes = async (w: ReturnType<typeof workspace>) => {
+    const first = randomBytes(100 * 1024);
+    const made = w.commit('photo.bin', first);
+    const oid = git(w.dir, 'rev-parse', `${made}:photo.bin`);
+    const tip = w.commit('photo.bin', randomBytes(100 * 1024));
+    const letGo = async () => {
+      const repo = repositoryAt(w.dir);
+      await letGoListFor(await repo.gitDir()).add(new Map([[oid, { type: 'blob' as const, size: first.length, space: SPACE, commit: made, path: 'photo.bin' }]]));
+      expect(await repo.dropVersions([oid])).toBe(1);
+    };
+    return { first, oid, tip, letGo };
+  };
+  /** Whether an object is in a history itself: `has` counts a version let go of as had. */
+  const has = async (dir: string, oid: string) => !(await repositoryAt(dir).missing([oid])).length;
+
+  it('begin a chain once each is had from another device, sealed without being written into its history again; another reads all of it', async () => {
+    const copies: { value: FetchVersions | null } = { value: null };
+    const a = workspace(DEVICE, { copies });
+    const b = workspace(OTHER);
+    const { first, oid, tip, letGo } = await takes(a);
+    await letGo();
+    // No whole copy to be had: nothing written, said in Health, and waiting.
+    expect(await a.refs.append(SPACE, { main: tip })).toBeNull();
+    expect([a.refs.lacks, (await a.refs.refused()).length]).toEqual([true, 1]);
+    // One that gives other bytes for it: no better.
+    copies.value = async () => new Map([[oid, randomBytes(64)]]);
+    expect(await a.refs.append(SPACE, { main: tip })).toBeNull();
+    copies.value = async (wanted) => new Map(wanted.map((w) => [w.oid, first]));
+    expect(await a.refs.append(SPACE, { main: tip })).not.toBeNull();
+    expect([a.refs.lacks, (await a.refs.refused()).length]).toEqual([false, 0]);
+    expect(await has(a.dir, oid)).toBe(false);
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect((await repositoryAt(b.dir).read(oid)).equals(first)).toBe(true);
+    expect(await has(b.dir, tip)).toBe(true);
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('take in another’s whole pack that holds one, by the copy it brings: asked of no one, and left let go of', async () => {
+    const asked: string[] = [];
+    const a = workspace();
+    const b = workspace(OTHER, { copies: { value: async (wanted) => (asked.push(...wanted.map((w) => w.oid)), new Map()) } });
+    const { first, oid, tip } = await takes(a);
+    await a.refs.append(SPACE, { main: tip });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(await has(b.dir, oid)).toBe(true);
+    // Its past version let go of there; then a's chain made whole again.
+    const repo = repositoryAt(b.dir);
+    await letGoListFor(await repo.gitDir()).add(new Map([[oid, { type: 'blob' as const, size: first.length, space: SPACE, commit: tip, path: 'photo.bin' }]]));
+    await repo.dropVersions([oid]);
+    expect(await has(b.dir, oid)).toBe(false);
+    a.signInAgain();
+    await a.refs.append(SPACE, { main: tip });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken).toHaveLength(2);
+    expect(await b.refs.refused()).toEqual([]);
+    expect([asked, await has(b.dir, oid)]).toEqual([[], false]);
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('make a chain whole again by the copies already sealed here, asking no one', async () => {
+    const asked: string[] = [];
+    const a = workspace(DEVICE, { copies: { value: async (wanted) => (asked.push(...wanted.map((w) => w.oid)), new Map()) } });
+    const { oid, tip, letGo } = await takes(a);
+    const before = await a.refs.append(SPACE, { main: tip });
+    await letGo();
+    a.signInAgain();
+    const whole = await a.refs.append(SPACE, { main: tip });
+    expect(whole).not.toBeNull();
+    expect(whole).not.toBe(before);
+    expect(asked).toEqual([]);
+    const said = JSON.parse((await opened(await a.refs.sealed(), whole!, 'envelope', a.epoch)).toString('utf8')) as RefEnvelope;
+    expect(said.kind).toBe('whole');
+    expect(Object.keys(said.large ?? {})).toContain(oid);
+    a.refs.close();
   });
 });
 

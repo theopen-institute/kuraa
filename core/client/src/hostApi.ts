@@ -384,7 +384,6 @@ export class HostApi {
   setOwnerReads(on: boolean) { return this.call(ACCESS.ownerReads, { body: { on } }); }
   /** Private files sealed in a workspace not sealed (0938), or new ones no longer: the owner's. */
   setPrivateSealed(on: boolean) { return this.call(ACCESS.privateSealed, { body: { on } }); }
-  switchSealedRefs() { return this.call(ACCESS.sealedRefs); }
   /** Seal an unsealed workspace (0914): the owner's, for good. */
   seal() { return this.call(ACCESS.seal); }
   setRule(path: string, by: string[]) { return this.call(ACCESS.setRule, { body: { path, by } }); }

@@ -166,27 +166,17 @@ describe('a recovery pulled by a link (0828)', () => {
     expect(space).toBeTruthy();
     await until(() => git(dirA, 'ls-tree', '--name-only', 'HEAD').split('\n').includes('later.md'), 20_000, 'later.md on the branch');
 
-    // Carried by Bo's device, sealed: the laptop's pack log of her space, and its lockboxes, sealed to her backup key's
+    // Carried by Bo's device, sealed: the laptop's chain of her space, and its lockboxes, sealed to her backup key's
     // X-Wing half (named first, 0806 step 4). The workspace's own history Bo reads, so his branch holds the laptop's last.
     await until(async () => !!(await a.host.peers!.node.identity.sealing()).people.get(ada.id)?.backupXwing, 20_000, 'her backup key’s X-Wing half named in the workspace');
     const boHost = () => bo.hub.hub.hostOf(joined.body.workspace.id)!.host;
-    const gitDir = git(dirA, 'rev-parse', '--absolute-git-dir');
-    const mine = () => {
-      try {
-        return (JSON.parse(readFileSync(join(gitDir, 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[space];
-      } catch {
-        return undefined;
-      }
-    };
-    await until(() => !!mine(), 20_000, 'the laptop’s pack log of her space');
     await until(async () => {
-      const core = mine()!.binding.core;
-      const held = await a.host.peers!.node.sealedPacks.held(core);
-      const carried = await boHost().peers!.node.sealedPacks.carriedHeld(core).catch(() => null);
-      if (!held || !carried || carried.length !== held.length || carried.held.length !== held.held.length) return false;
-      const keys = new Set((await boHost().peers!.node.spaceKeys.records(space)).map(spaceKeyRecordKey));
-      return (await a.host.peers!.node.spaceKeys.records(space)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
-    }, 30_000, 'the laptop’s pack log of her space and its keys carried whole by Bo’s device');
+      const [laptop, carrier] = [a.host.peers!.node, boHost().peers!.node];
+      const theirs = (await carrier.sealedRefs.said())[`${space}/${laptop.myKey}`];
+      if (!(await laptop.sealedHolds(space, 'main', git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`), theirs))) return false;
+      const keys = new Set((await carrier.spaceKeys.records(space)).map(spaceKeyRecordKey));
+      return (await laptop.spaceKeys.records(space)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
+    }, 30_000, 'the laptop’s chain of her space and its keys carried by Bo’s device');
     // Bo reads none of her diary: on his branch, and in his copy, once the commit that moved it into her space has come
     // (it was committed with later.md first, before its audience was set, so later.md alone can come before the move).
     await until(() => {

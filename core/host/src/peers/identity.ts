@@ -2254,11 +2254,6 @@ export class Identity {
     return this.making.maySeal(key);
   }
 
-  /** The workspace switched to sealed refs (0868, *Tried first* 6): PolicyMaking.switchSealedRefs. */
-  switchSealedRefs(key: KeyPair): Promise<void> {
-    return this.making.switchSealedRefs(key);
-  }
-
   /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): PolicyMaking.ownerReads. */
   ownerReads(on: boolean, key: KeyPair): Promise<void> {
     return this.making.ownerReads(on, key);

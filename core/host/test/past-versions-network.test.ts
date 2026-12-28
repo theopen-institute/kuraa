@@ -81,7 +81,7 @@ const here = (dir: string, oid: string) => {
   }
 };
 
-async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, net: { spacesSealedOnly?: boolean; unsealed?: boolean } = {}): Promise<RunningHost> {
+async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, net: { spacesSealedOnly?: boolean; packLogs?: boolean; unsealed?: boolean } = {}): Promise<RunningHost> {
   // PEER_LOG=1: what each device does, said by the last letters of its folder.
   const shown = process.env.PEER_LOG ? (m: string) => console.log(`[${dir.slice(-12)}] ${m}`) : undefined;
   const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, ...net }, ...(shown ? { log: shown } : {}) });
@@ -152,6 +152,8 @@ describe('past versions let go of, with a server as the whole copy (0756)', () =
 
 describe('past versions let go of in a sealed workspace, its server a carrier (0756, step 8)', () => {
   it('lets a version of a space go once the server proves it holds the blocks of Ada’s log that hold it, and reads it from them', async () => {
+    // By pack logs, as devices wrote them until 0868's step 7.
+    const byLogs = { packLogs: true };
     const ada = await createPerson('Ada', join(tmp('person'), 'person.json'));
     const dirA = tmp('ada');
     git(dirA, 'init', '-q', '-b', 'main');
@@ -160,11 +162,11 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     writeFileSync(join(dirA, 'notes.md'), '# Notes\n');
     git(dirA, 'add', '-A');
     git(dirA, 'commit', '-q', '-m', 'Initial');
-    const a = await start(dirA, ada, crypto.keyPair());
+    const a = await start(dirA, ada, crypto.keyPair(), byLogs);
     const serverKey = crypto.keyPair();
     const dirS = join(tmp('srv'), 'notes');
     await joinWorkspace({ dir: dirS, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), name: 'srv', person: null, signing: serverKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
-    const s = await start(dirS, null, serverKey);
+    const s = await start(dirS, null, serverKey, byLogs);
     const sk = serverKey.publicKey.toString('hex');
     await until(async () => (await a.host.peers!.people()).servers.some((x) => x.key === sk), 20_000, 'the server in Ada’s policy');
     await a.host.peers!.seal();
@@ -238,7 +240,7 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
 });
 
 /** Ada's workspace, begun on her computer, and Bo's computer in it (no server): each of full history (0073 step 6). */
-async function adaAndBo() {
+async function adaAndBo(logs: { packLogs?: boolean } = {}) {
   const ada = await createPerson('Ada', join(tmp('person'), 'person.json'));
   const dirA = tmp('ada');
   git(dirA, 'init', '-q', '-b', 'main');
@@ -247,12 +249,12 @@ async function adaAndBo() {
   writeFileSync(join(dirA, 'notes.md'), '# Notes\n');
   git(dirA, 'add', '-A');
   git(dirA, 'commit', '-q', '-m', 'Initial');
-  const a = await start(dirA, ada, crypto.keyPair());
+  const a = await start(dirA, ada, crypto.keyPair(), logs);
   const bo = await createPerson('Bo', join(tmp('person'), 'person.json'));
   const boKey = crypto.keyPair();
   const dirB = join(tmp('bo'), 'notes');
   await joinWorkspace({ dir: dirB, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: 'bee', person: bo, signing: boKey, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
-  const b = await start(dirB, bo, boKey);
+  const b = await start(dirB, bo, boKey, logs);
   await until(async () => (await a.host.peers!.people()).people.length === 2, 20_000, 'Bo in, on Ada’s device');
   return { a, b, dirA, dirB };
 }
@@ -286,7 +288,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
   }, 120_000);
 
   it('in a sealed workspace with no server, lets a version of Ada’s own space go once Bo’s computer, which carries her log, proves its blocks', async () => {
-    const { a, b, dirA } = await adaAndBo();
+    const { a, b, dirA } = await adaAndBo({ packLogs: true });
     await a.host.peers!.seal();
     await until(async () => !!(await b.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s device');
     const me = (await a.host.peers!.node.me())!.id;
@@ -329,7 +331,7 @@ describe('past versions held only in another reader’s log (0756)', () => {
   it('lets a version Ada made before Bo read her space go from his device once the server proves the blocks of her log that hold it, follows it into her next snapshot, and reads it back', async () => {
     // Spaces passed on in sealed logs alone: Bo's device has the photo's from Ada's log, and its first pack builds on
     // hers (0757), so what she made before is held in her log alone.
-    const sealedOnly = { spacesSealedOnly: true };
+    const sealedOnly = { spacesSealedOnly: true, packLogs: true };
     const ada = await createPerson('Ada', join(tmp('person'), 'person.json'));
     const dirA = tmp('ada');
     git(dirA, 'init', '-q', '-b', 'main');

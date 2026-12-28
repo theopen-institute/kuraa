@@ -1,0 +1,46 @@
+Kuraa-Release: v0.39.0
+
+End-to-end encrypted workspaces take less room and mend themselves, a workspace and a separate copy of it can be kept side by side, and a workspace's record of who is in it no longer depends on which device heard what first.
+
+## Update every device
+
+**Devices on 0.38 and devices on this version can't sync with each other.** Update every device, Kuraa Notes too, to keep syncing. Servers that update themselves do so within hours. What you write on a device not yet updated stays on it, and syncs once it is.
+
+- **There is no going back to 0.38 on the same data.** This version keeps what it knows of each workspace in a new order, which 0.38 can't read. On a computer, 0.38 then opens nothing and asks to be updated. **On an iPhone, don't install 0.38 again from TestFlight**: it isn't stopped there, and could take your workspaces for ones shared with no one.
+- **Open each workspace you own once on its primary device** (**Settings › Workspace › How it is kept** says which it is). It brings the workspace's record to the new form, and the others follow by themselves.
+- **If you joined a workspace just before updating** and it doesn't let you in, join again with the link.
+- **If you run a server**, take `--no-device-backups`, `--no-device-credentials` and `--accounts-email-passkeys` out of its command line, if they are there. It doesn't start on this version with them, and goes back to 0.38.
+
+## New
+
+- **Separate copies of a workspace** (1069, 1070, 1074, 1075). A copy others can be invited to is now a workspace of its own, which knows where it came from. **Duplicate…** has a new box, *Keep everyone's place in the copy, for when you invite them to it*. **People** lists the separate copies there are and who is in each. If someone claims ownership of a workspace, you can join theirs and choose **Keep both**.
+- **Each copy has a backup of its own** (1077). Kuraa makes one where it made the original's, or asks you for an address. One address holds one workspace.
+- **A workspace whose folder is gone can be put back** (1066, 1068). **Settings › Host** lists the histories left on this device with no folder. **Put back…** makes one a folder again, whole, and opens it.
+- **Damage to encrypted copies is found and mended** (0868). Each device looks over what it keeps every day, and reads all of it once a week. What is damaged is fetched again from another device.
+- **The primary device can be changed from the primary device itself** (1053), under **How it is kept**, without both devices being online at once.
+
+## Changed
+
+- **Encrypted workspaces take less room** (0868). Devices share one full copy of an encrypted space's history, where each made its own before. The older form is deleted by itself, once all of its work is in the new one.
+- **A duplicate of an encrypted workspace no longer brings along the original's encrypted data** (0868), which it never used. Duplicates made before are cleaned as Kuraa starts.
+- **A workspace handed to someone else can't be handed back by accident** (1050). If some devices never heard of the handover, both copies are kept, and each says so.
+- **Signing a device out no longer undoes what it did before** (1052). What it did counts up to the sign-out, and not after.
+- **What someone wrote before you restricted them stays** (1055), if your device already had it.
+- **Removing someone no longer changes the workspace's secret** (1056), so a device that was off for a long time can still find the others. Someone removed reads nothing, but can still see which devices are online and whose they are. To shut someone out wholly, go on in a new copy of the workspace.
+- **A copy is made with its whole history** (1071). Past versions of large files kept only on other devices are fetched first. If they can't be, Kuraa names the files and asks whether to copy without them.
+
+## Fixed
+
+- **A server or a device could stop taking encrypted work** after a sync was cut short (1043).
+- **An encrypted space could wait for a key no one could open** (0868). A new one is now made.
+- **A primary device left behind when a device signed in again** held up changes to who is in a workspace (1044). It is said, and ended in one step.
+- **Someone removed could come back in without a word** when a workspace's record began again (1047, 1061). Every device that knew them removed now says so.
+- **A join, or a change, could be lost** when the record began again, or the workspace changed owner (1059, 1065).
+- **A new member could start with an empty workspace** when the only device online was a little behind (1060).
+- **Copy recovery key** copies after a slow check that it is you, and says why where it can't.
+- **0.38 came to some computers without its new signing program**, so workspaces said *Not signed* (1049). This version updates the whole app.
+- **Recovery keys from before 0.31 go on working**, for good (1073).
+
+## Kuraa Notes
+
+- Update Kuraa Notes with your other devices: it syncs only with devices on this version.

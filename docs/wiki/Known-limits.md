@@ -56,8 +56,7 @@
   made at once to flood a workspace's policy can still fill it, as one member no longer can
   ([0702](../decisions/0702-one-holder-and-devices.md)).
 - Whoever runs part of the public directory devices meet through (the DHT), or watches it, sees a workspace's devices
-  under a name and keys made from its secret that change each week, and their internet addresses: an address seen
-  week after week can still tie a device's keys together. A server is under the same key always, as people find it by
-  it. They learn nothing of what is in a workspace, what it is called, or who the people are, nor its ID, which a
+  under a name made from its secret that changes each week, each under its own key, which stays
+  ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md)), and their internet addresses. They learn nothing of what is in a workspace, what it is called, or who the people are, nor its ID, which a
   device tells only its own ([0050](../decisions/0050-networking-review.md), [0136](../decisions/0136-what-a-review-of-the-whole-application-found.md),
   [0674](../decisions/0674-a-hello-names-its-workspace-only-to-its-own.md), [0677](../decisions/0677-a-device-key-of-the-week.md)).

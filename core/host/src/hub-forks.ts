@@ -88,7 +88,11 @@ export class HubForks {
     }
     const here = async (workspace: string) => {
       const e = await this.p.nodes.heldWorkspace(workspace);
-      return e ? { id: e.id, name: e.name } : null;
+      if (!e) return null;
+      // Who is in it (1075), as People lists them: read from its own host, on this device alone.
+      const people = (await this.p.hosts.get(e.id)?.host.peers?.people().catch(() => null))?.people;
+      const isIn = people && [...people].sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')).map((p) => ({ id: p.id, name: p.name || null }));
+      return { id: e.id, name: e.name, ...(isIn?.length ? { people: isIn } : {}) };
     };
     const forks: ForksShown['forks'] = [];
     for (const f of await peers.forksKnown()) forks.push({ id: f.fork, from: f.from, by: { id: f.by, name: names.get(f.by) ?? null }, at: f.at, here: await here(f.fork) });

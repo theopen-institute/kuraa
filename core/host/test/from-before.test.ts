@@ -130,7 +130,7 @@ describe('a workspace from before 0915, carried', () => {
     expect(state.perms).toEqual([['chapters/', { write: [bo.id] }]]);
     // Named by Bo's statement for the key (0918), as Members foresees it.
     const signer = boKey.publicKey.toString('hex');
-    const foreseen = genesisOf(ws.id, state, signer, await id.makerStatement(signer));
+    const foreseen = genesisOf(ws.id, state, signer, await id.makerFor(signer));
     const fresh = await id.forkUnder(bo.id, boKey, state);
     expect(fresh).toBe(foreseen);
     expect(await id.pin()).toBe(fresh);

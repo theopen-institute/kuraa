@@ -30,7 +30,7 @@ import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
 import { aboutOf, genesisHeld, handedHolds, policyEntry, readRecord, sealedSlot, signRecord, statementNumber, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
-import { boundGrantMessage, byIdentity, genesisStateHolds, handedOn, handoverMessage, linkProofMessage, stateText, type GenesisState, type HandedWord, type JoinRole, type LetIn, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
+import { boundGrantMessage, byIdentity, genesisStateHolds, handedOn, handoverMessage, linkProofMessage, stateText, type GenesisState, type HandedWord, type JoinRole, type LetIn, type PolicyEntry, type PolicyOp, type Maker } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import { verifyHex } from './keyKinds.js';
 import type { Person, Vouched } from './person.js';
@@ -2116,9 +2116,9 @@ export class Identity {
     return this.making.makePolicy(op, key);
   }
 
-  /** The statement an operation signed with `key` names as its maker's (0918: policyMaking.ts); undefined where none. */
-  makerStatement(key: string): Promise<MakerStatement | undefined> {
-    return this.making.statementFor(key);
+  /** The maker an operation signed with `key` names (0918: policyMaking.ts); undefined where none. */
+  makerFor(key: string): Promise<Maker | undefined> {
+    return this.making.makerFor(key);
   }
 
   /** Say what one of a person's keys is among their devices (0550: keyRecords.ts); whether it was said. */

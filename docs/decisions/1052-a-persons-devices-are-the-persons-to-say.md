@@ -6,7 +6,7 @@ changes: [0708, 0713, 1013, 1041, 1051]
 # 1052 · A person's devices are the person's to say
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1057](1057-the-reviews-of-27-december.md).
+> Changed by [1057](1057-the-reviews-of-27-december.md) and [1067](1067-a-change-names-its-person-alone.md).
 <!-- /made -->
 
 **Status: built (2026-12-27), in four steps (below), after a trial on set and random histories.** Part 3 of the proposal
@@ -175,6 +175,6 @@ primary device had not confirmed counted, which took away what was made without 
   in its own checkpoint, signed by its own key.
 - **A key left behind and signed for again**: out for good in the reading of who is in too, as rule 1 says.
 - **The number a change names its maker's statement by** (`n`, 0713): written still and read by no one; to leave
-  the form with the next change of it.
+  the form with the next change of it. *Done in [1067](1067-a-change-names-its-person-alone.md).*
 - **With the transitions (0.41)**: the `owner` operation's reading, its rank in the log, a checkpoint's handovers
   made final, and the beginning made from one placed.

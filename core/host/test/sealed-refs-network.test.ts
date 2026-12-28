@@ -2,7 +2,7 @@
 // opened and taken in as a pack log's packs were, and brought into the space; no pack log is
 // written there.
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NodeHistory } from '../src/peers/nodeHistory.js';
 import { makeEpoch } from '../src/peers/spaceKeys.js';
@@ -143,4 +143,25 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     await b2.host.serial((turn) => b2.host.commitPaths(turn, ['notes.md'], 'Bo'));
     await until(() => readFileSync(join(dirA, 'notes.md'), 'utf8').includes('Bo was here'), 30_000, 'Bo’s change on Ada’s device');
   }, 150_000);
+
+  it('mend a sealed copy damaged on one device from the other, with nothing asked', async () => {
+    const refs = { net: { spacesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(refs, refs);
+    const everyone = (await a.host.peers!.node.identity.policy()).everyone!;
+    const both = (dir: string) => new Set(chainsOf(dir).filter((c) => c.startsWith(`${everyone}/`)).map((c) => c.split('/')[1])).size === 2;
+    await until(() => both(dirA) && both(dirB), 30_000, 'both devices’ chains on both');
+    const { sealedRefs } = b.host.peers!.node;
+    // A part of Ada's chain cut short on Bo's device, as a disk's fault may leave it.
+    const sealed = join(stateOf(dirB), 'sealed.git');
+    const hers = a.host.peers!.node.sealedRefs.refOf(everyone);
+    const part = git(sealed, 'rev-parse', `${hers}:pack/0001`);
+    const file = join(sealed, 'objects', part.slice(0, 2), part.slice(2));
+    chmodSync(file, 0o644);
+    writeFileSync(file, readFileSync(file).subarray(0, 40));
+    await b.host.checkHistoryNow({ full: true });
+    // Taken out, so both chains, which begin on the one full copy, are held no more, until she gives it again.
+    await until(async () => Object.keys(await sealedRefs.said()).length === 2, 30_000, 'both chains whole on Bo’s device again');
+    expect(git(sealed, 'cat-file', '-t', part)).toBe('blob');
+    expect(git(sealed, 'fsck', '--full', '--no-dangling', '--connectivity-only', hers)).toBe('');
+  }, 90_000);
 });

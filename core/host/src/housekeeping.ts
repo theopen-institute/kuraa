@@ -104,6 +104,11 @@ function written(objects: string, name: string | null): Pack | null {
  * gathered into one once there are more than `packLimit` (all but the largest, and those kept). Null where
  * nothing was due.
  */
+/** Every object in this folder, loose or in a pack its index lists, whether it can be read or not. */
+export function allIds(objects: string): string[] {
+  return [...new Set([...looseIds(objects), ...packsIn(objects).flatMap((p) => indexIds(join(objects, 'pack', `${p.name}.idx`)))])];
+}
+
 export function gather(o: Gathering): Gathered | null {
   const looseLimit = o.looseLimit ?? LOOSE_LIMIT;
   const packLimit = o.packLimit ?? PACK_LIMIT;

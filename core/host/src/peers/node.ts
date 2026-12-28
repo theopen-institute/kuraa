@@ -216,6 +216,16 @@ export class PeerNode {
     return this.history.sealedRefused();
   }
 
+  /** The damaged sealed copies no device has mended for a while (0868), for Health (nodeHistory.ts). */
+  sealedDamaged(): Promise<{ name: string; at: number }[]> {
+    return this.history.sealedDamaged();
+  }
+
+  /** The sealed copies kept here looked over for damage (0868; nodeHistory.ts), as the history is (0826). */
+  checkSealed(o: { full: boolean }): Promise<void> {
+    return this.history.checkSealed(o);
+  }
+
   /** The pack logs kept still, not known to be on a chain (0868, step 7), for Health (nodeHistory.ts). */
   logsKept(): Promise<{ name: string; why: string }[]> {
     return this.history.logsKept();

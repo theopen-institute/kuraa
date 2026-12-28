@@ -690,6 +690,32 @@ and the move of chains already there to their first base, which are the trial's 
 - A chain let go of on a reader's word that it holds it, not after a week.
 - A space no one left can open is kept until someone takes it out by hand.
 
+## Damage looked for, and mended
+
+The owner's (2026-12-28), before the logs' code is taken out (step 7, part 7). Devices compare their chains by the last
+commit's id, which says nothing of whether the bytes under it can still be read. So a chain damaged on a disk took nothing
+again, and no one was told; and a new device could not have the whole from it. *Built.*
+
+1. **Looked for** as the history people read is (0826), at the same times: each day, and a minute after Kuraa starts, that
+   every object a chain needs is there; once a week, each object read, too, and checked against its id. And soon after a
+   device could not read something it was asked for.
+2. **A damaged object is taken out**, it alone, so that it is one not there, which everything else already knows how to
+   treat. A damaged previous full copy (`sealed-before`) is let go of, as it is a spare.
+3. **A chain that lacks something is as one not held**: not said to other devices, not served, not said to be had. So the
+   next device met that has it gives what is missing, by the same fetch that brings a new chain, and nothing else. A
+   device that has given all it has of it is not asked again for the same. No device is asked to do anything new, so
+   `PROTOCOL` stays as it is.
+4. **Where no device has mended it for an hour**, one that reads the space seals the work again from its own history: its
+   own chain begun again, on the space's full copy where that is sound, else as a new one; and in place of another's
+   chain, a new full copy that says it holds it, where all of that chain was read here. The hour is only so that a full copy
+   is not made for what a device about to connect would bring; nothing is deleted by it.
+5. **A server mends by fetching alone**, as it opens nothing: from a member's device that has the chain, or by the new
+   full copy one makes.
+6. **No chain or log is let go of on the word of a damaged copy** (step 7, parts 4 and 5).
+7. **Said in Health** only where still not mended after the hour, and no sound full copy holds the work.
+
+What it cannot mend: work whose only copy anywhere was the damaged one, never read by a device that reads the space.
+
 ## Not decided
 
 - Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to
@@ -700,11 +726,7 @@ and the move of chains already there to their first base, which are the trial's 
   computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole
   workspace, unable to check signatures, readers judging all as they take it in.
-- Whether damage to a device's sealed repository is looked for, and how it is mended. Nothing looks now: devices compare
-  their chains by the last commit's id, so one whose files are damaged in place takes nothing again, and a new device can't
-  have the whole from it until the next base. Proposed (2026-12-28): each device checks what it keeps now and then, asks
-  another for what is damaged, and makes a new base from its plain history where none has it, before part 7 takes the logs'
-  code out.
+- Whether damage to a device's sealed repository is looked for, and how it is mended. *Settled below: Damage looked for, and mended.*
 
 ## Later
 

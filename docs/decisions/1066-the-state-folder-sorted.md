@@ -53,6 +53,11 @@ An older Kuraa would find no records there and take the workspace for one that d
 nothing: the change is named in `~/.kuraa/format.json` (0644), and an older Kuraa on the computer says to update. And a
 workspace open in an older Kuraa is not sorted under it: it is said to be open there.
 
+On a phone the name was never written (found on the owner's iPhone, 2026-12-28): it was looked for in `~/.kuraa`, and a
+phone's data is in its app's own folder. A device's Kuraa folder is now asked in one place for each device
+(`kuraaHome`): the app's own folder in a phone's app, `~/.kuraa` on a computer. The name is written there at the next
+start, data sorted before then included.
+
 ## 4. What older versions left
 
 Cleared by the same carry, by name: the policy's base and its order (`base/`, `base-order.json`), which nothing has read since

@@ -12,11 +12,13 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 
 /**
- * This device's own Kuraa folder (`~/.kuraa`; KURAA_PERSON's folder in development and the tests): its list of people
- * and each one's folder (0402, 0705), what the DHT and relays keep, the format of what is in it (0644).
+ * This device's own Kuraa folder (`~/.kuraa`; in a phone's app, the app's own, KURAA_APP_DIR; KURAA_PERSON's folder in
+ * development and the tests): its list of people and each one's folder (0402, 0705), what the DHT and relays keep, the
+ * format of what is in it (0644).
  */
 export function kuraaHome(): string {
-  return process.env.KURAA_PERSON ? dirname(process.env.KURAA_PERSON) : join(homedir(), '.kuraa');
+  if (process.env.KURAA_PERSON) return dirname(process.env.KURAA_PERSON);
+  return process.env.KURAA_APP_DIR || join(homedir(), '.kuraa');
 }
 
 const PERSON_FOLDER = /^[0-9a-f]{16}$/;

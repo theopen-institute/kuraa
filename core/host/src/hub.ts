@@ -992,11 +992,14 @@ export class Hub implements HubServed, HubParts {
   }
 
   /** What the workspaces here take on the disk (0742), for Settings › Host. */
-  /** Histories here whose folder is gone, for Settings › Host (1066): listed, and each put away as its owner asks. */
+  /** Histories here whose folder is gone, for Settings › Host (1066): listed, and each put back as a folder (1068) or put away as its owner asks. */
   readonly leftHistories = new LeftHistories({
     repositories: () => this.repositories,
     entries: () => this.table.entries(),
     putAway: (dir) => this.serial(() => putAway(dir, { trash: this.platform.get('trash'), kept: keptFolderOf(this.registry), log: (m) => this.log(m) })),
+    root: () => this.root,
+    open: (dir) => this.places.openPutBack(dir),
+    log: (m) => this.log(m),
   });
   readonly diskReader = new DiskUseReader({ left: () => (this.profile.keepsHistoryApart ? this.leftHistories.list() : Promise.resolve([])), root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry) });
 

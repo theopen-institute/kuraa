@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 578 left for later, in 426 records.
+360 not decided and 577 left for later, in 426 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 138
+- [Sync, history and backups](#sync-history-and-backups): 137
 - [Identity, keys and permissions](#identity-keys-and-permissions): 194
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1885,7 +1885,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1066-the-state-folder-sorted.md#later)):
 
 - At 0.41, the carry and the reading of git's config in its place dropped.
-- A history whose folder is gone put back as a folder from the same list, not only removed.
 
 ## Identity, keys and permissions
 

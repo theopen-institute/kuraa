@@ -112,7 +112,7 @@ export interface HubParts {
   readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
   readonly diskReader: Pick<DiskUseReader, 'read'>;
-  readonly leftHistories: Pick<LeftHistories, 'remove'>;
+  readonly leftHistories: Pick<LeftHistories, 'remove' | 'putBack'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
   readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'folders' | 'found' | 'takeBack' | 'move'>;
   /** Joining and copying (hub-joins.ts): a workspace joined by a link, or copied from a repository, and how a join goes. */
@@ -357,6 +357,11 @@ const deviceRoutes: HubRoute[] = [
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
   served(HUB_DEVICE.disk, 'owner', async ({ parts }) => parts.diskReader.read()),
   served(HUB_DEVICE.removeHistory, 'owner', async ({ parts, body: read }) => ({ left: await parts.leftHistories.remove((await read(z.object({ id: z.string() }, { error: 'The history to remove (id)' }))).id) })),
+  served(HUB_DEVICE.putBackHistory, ['owner', 'add'], async ({ parts, own, body: read }) => {
+    const b = await read(z.object({ id: z.string(), into: z.string().optional() }, { error: 'The history to put back (id), and the folder to put it in (into)' }));
+    const back = await parts.leftHistories.putBack(b.id, b.into);
+    return withStatus(201, { ...back, workspace: own.shown(back.workspace) });
+  }),
   served(HUB_DEVICE.setSaving, 'owner', async ({ parts, body: read }) => parts.device.setSaveChoices(await read(z.unknown()))),
   // Past versions of large files (0756): kept here or fetched when opened, the owner's, as the folders are.
   served(HUB_DEVICE.pastVersions, 'owner', async ({ parts }) => parts.device.pastVersions()),

@@ -4,7 +4,7 @@
 // each with a count, the whole, and what is free on the disk; and what is kept of workspaces deleted or taken off where
 // there is no Trash (a phone: 0900). Read from the disk as Settings opens (it may take a
 // moment for many files), the owner's alone, as the folders are (0047). Under it, the histories whose folder is gone and
-// which no workspace listed has (1065), each removed only as its owner asks.
+// which no workspace listed has (1066), each removed only as its owner asks.
 import { computed, shallowRef, watch } from 'vue';
 import { askConfirm } from './ask.js';
 import type { DiskTaken, DiskUse, HubApi, LeftHistory } from './hubApi.js';

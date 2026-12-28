@@ -245,8 +245,9 @@ owner, then gives it back by **Claimed for Ada?** › **Invite Ada back as its o
 People for as long as the claim is theirs: a link for one person, sent once they are sure who it is, whose holder takes
 the places the owner had and the owner's role as they join, the claimant staying an admin
 ([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)). The others open an invite link from the
-claimant and choose **Move my copy over** (with what the claim says, and *Move your copy over to Ana's new beginning of it?*): their copy goes on in it, their
-places given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
+claimant and choose **Move my copy over** (with what the claim says, and *Move your copy over to Ana's new beginning of it?*): their copy is let in there first, and only then leaves
+the workspace it was in, so one no one lets in stays where it was ([1065](../decisions/1065-let-in-before-leaving.md)); their
+places are given back ([0688](../decisions/0688-a-workspace-founded-again.md)): by the claimant's computer, or by any other
 admin there who may give each, as they accept it under People (**Accept…**), admins by the owner. The claimant's People
 says who is still in the workspace before, to send links to. Those who stay see each claim under People, by whom, in
 whose place, and who has joined it, until they join one or **Dismiss** it (then it is folded under *Claims of

@@ -32,7 +32,7 @@ export type PolicyOp =
   /**
    * The first operation (0066), and what the policy is judged from (0915): the workspace's policy as its founder signs
    * it, its owner the state's, from which every device judges what follows by one set of rules (0712). A device pins
-   * it (`genesis` in workspace.json, 1065), and every invite link names it: nothing else counts.
+   * it (`genesis` in workspace.json, 1066), and every invite link names it: nothing else counts.
    */
   /** `secret` (1020): where it goes on from another (`state.after`), the workspace's secret as it is, sealed to every device in. */
   | { t: 'genesis'; state: GenesisState; secret?: SealedSecret; handed?: HandedWord }

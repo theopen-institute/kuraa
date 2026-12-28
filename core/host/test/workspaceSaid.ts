@@ -1,4 +1,4 @@
-// What a workspace's file says (src/base/workspaceFile.ts, 1065), for the tests to look at, or to set up: by its folder.
+// What a workspace's file says (src/base/workspaceFile.ts, 1066), for the tests to look at, or to set up: by its folder.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';

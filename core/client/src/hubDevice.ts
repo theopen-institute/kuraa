@@ -49,7 +49,7 @@ export class HubDevice {
     }
   }
 
-  /** A history whose folder is gone put away (1065): those left. */
+  /** A history whose folder is gone put away (1066): those left. */
   async removeHistory(id: string): Promise<LeftHistory[]> {
     return (await this.hub.call(HUB_DEVICE.removeHistory, { body: { id } })).left;
   }

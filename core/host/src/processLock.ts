@@ -168,7 +168,7 @@ export async function holdShared(file: string, refused: (heldBy: number) => Erro
 export async function holdFolder(gitDir: string): Promise<() => Promise<void>> {
   if (process.env.KURAA_SHARE_FOLDERS === '1') return async () => undefined;
   await mkdir(stateDirIn(gitDir), { recursive: true });
-  // At the top of Kuraa's folder, not in one of those it is sorted into (1065): a Kuraa from before holds it by the same file.
+  // At the top of Kuraa's folder, not in one of those it is sorted into (1066): a Kuraa from before holds it by the same file.
   const file = join(stateDirIn(gitDir), 'host.lock');
   // Its lock there, and not this process's: the Kuraa that last held the folder did not close (killed, or the computer
   // went down). Only then may git's index lock be one it left. Every close lets go of it, on Node and on Bare alike

@@ -40,13 +40,13 @@ export interface DiskUse {
    * `Deleted workspaces`, kept thirty days (putAway.ts, 0545); null where there is none (0900).
    */
   kept: Taken | null;
-  /** Histories whose folder is gone, kept for no workspace listed (1065: leftHistories.ts). */
+  /** Histories whose folder is gone, kept for no workspace listed (1066: leftHistories.ts). */
   left: LeftHistory[];
   /** The disk new workspaces go to: bytes free on it and its size (null where the system does not say). */
   disk: { free: number; size: number } | null;
 }
 
-/** The folder Kuraa keeps in a git folder: its records, and what this device keeps of its own (0700, 1065). */
+/** The folder Kuraa keeps in a git folder: its records, and what this device keeps of its own (0700, 1066). */
 const KURAA = 'kuraa';
 /**
  * What is in it of the history itself: its sealed copy, the packs sealed for others (0073) and, since 0868, the sealed

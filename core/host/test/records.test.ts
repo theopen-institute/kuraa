@@ -1035,7 +1035,7 @@ describe('a device and its records', () => {
     });
   });
 
-  // 0136, 1065: the secret is in a file of its own, never in the repository's config, which git makes readable by everyone.
+  // 0136, 1066: the secret is in a file of its own, never in the repository's config, which git makes readable by everyone.
   it.skipIf(process.platform === 'win32')('keeps the file that holds its secret from other users of the computer: made, at its start, written again, forked', async () => {
     const { dir, id } = repo();
     const fileOf = (d: string) => join(d, '.git', 'kuraa', 'device', 'workspace.json');

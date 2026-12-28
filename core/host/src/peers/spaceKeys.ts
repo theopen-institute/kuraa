@@ -219,6 +219,11 @@ export class SpaceKeys {
     return new Set(this.lockboxes.filter((l) => l.epoch === epoch && this.counts(l.by)).map((l) => l.for));
   }
 
+  /** Whether no lockbox of an epoch is held here, by anyone: as far as this device knows, sealed for no one (0868, step 7). */
+  sealedForNone(epoch: string): boolean {
+    return !this.lockboxes.some((l) => l.epoch === epoch);
+  }
+
   /**
    * An epoch's key, opened with any of `boxes`: from a lockbox of it, or from a later epoch's record that seals it
    * (whose key is opened so in turn). Null where none opens it.

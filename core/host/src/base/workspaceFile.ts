@@ -1,4 +1,4 @@
-// What a workspace is on this device (docs/decisions/1065-the-state-folder-sorted.md): its id and secret, where its log
+// What a workspace is on this device (docs/decisions/1066-the-state-folder-sorted.md): its id and secret, where its log
 // begins, what it was forked from, this device's name in it; in `device/workspace.json` of its state, readable by this
 // computer's user alone. In git's own config (`kuraa.*`) until 0.39, moved from there by carries/state-sorted.ts.
 import { join } from 'node:path';
@@ -69,7 +69,7 @@ export async function workspaceAt(git: Settings): Promise<{ id: string | null; s
   const gitDir = await git.gitDir().catch(() => null);
   const v = gitDir && (await readWorkspaceFile(stateDirIn(gitDir)).catch((e) => absent(e, null)));
   if (v) return { id: v.workspace ?? null, secret: v.secret ?? null };
-  // TRANSITION(1065, until 0.41): one not opened since is as it was, in git's config.
+  // TRANSITION(1066, until 0.41): one not opened since is as it was, in git's config.
   return { id: await git.setting('kuraa.workspace'), secret: await git.setting('kuraa.secret') };
 }
 
@@ -79,6 +79,6 @@ export const workspaceIdAt = (git: Settings): Promise<string | null> => workspac
 /** Whether the workspace a repository holds was joined by an invite link, which only a device that joined by one keeps. */
 export async function joinedByLink(git: Pick<Settings, 'gitDir'>): Promise<boolean> {
   const stateDir = stateDirIn(await git.gitDir());
-  // TRANSITION(1065, until 0.41): or, not opened since, kept as it was, at the top of Kuraa's folder.
+  // TRANSITION(1066, until 0.41): or, not opened since, kept as it was, at the top of Kuraa's folder.
   return (await isThereAsync(inState(stateDir, 'joined-link'))) || isThereAsync(join(stateDir, 'joined-link'));
 }

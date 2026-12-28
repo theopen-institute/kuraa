@@ -66,10 +66,11 @@ export async function copiedFolder(dir: string, me: ThisComputer, listed: (works
 }
 
 /**
- * What a copy keeps of the folder `device` (1065: base/stateFolder.ts), whose rest is only the device's whose copy this
- * was: its key, its name, the links it made and answers for, the link it joined by, the runs it waits on. Taken away,
- * the next host here makes its own, as a copy from a backup does (0445). Kept: the keys its sealed history opens with,
- * which may be nowhere else. So a file added there is let go of unless it is named here.
+ * What a copy keeps of the folder `device` (1066: base/stateFolder.ts), whose rest is only the device's whose copy this
+ * was: its key, its name, the links it made and answers for, the link it joined by, a join of its own not made
+ * yet, what it is to make again or was let in with, the runs it waits on. Taken away, the next host here makes its own,
+ * as a copy from a backup does (0445). Kept: the keys its sealed history opens with, which may be nowhere else. So a
+ * file added there is let go of unless it is named here.
  */
 const KEPT_OF_DEVICE: readonly StateName[] = ['space-keys.json'];
 

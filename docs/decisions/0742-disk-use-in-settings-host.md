@@ -6,7 +6,7 @@ changes: []
 # 0742 · Disk use in Settings › Host
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md) and [1065](1065-the-state-folder-sorted.md).
+> Changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md) and [1066](1066-the-state-folder-sorted.md).
 <!-- /made -->
 
 **Status: built.** Asked by the owner (2026-12-14): *"a panel in the host settings for local disk storage. It should show

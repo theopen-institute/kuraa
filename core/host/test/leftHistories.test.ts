@@ -1,4 +1,4 @@
-// Histories whose folder is gone (1065; leftHistories.ts): said with what they were of and what they hold; not one whose
+// Histories whose folder is gone (1066; leftHistories.ts): said with what they were of and what they hold; not one whose
 // folder is there, that a workspace listed has, on a disk not connected, or open elsewhere; put away only as asked.
 import { afterAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';

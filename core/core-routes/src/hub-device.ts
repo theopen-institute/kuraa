@@ -23,7 +23,7 @@ export interface WorkspaceDiskUse {
   records: (DiskTaken & { records: number | null }) | null;
 }
 
-/** A history kept beside its folder (0700) whose folder is gone, and which no workspace listed has (1065). */
+/** A history kept beside its folder (0700) whose folder is gone, and which no workspace listed has (1066). */
 export interface LeftHistory extends DiskTaken {
   id: string;
   /** The folder it was of: its name, and where it was. */
@@ -39,7 +39,7 @@ export interface DiskUse {
   workspaces: WorkspaceDiskUse[];
   /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0900). */
   kept?: DiskTaken | null;
-  /** Histories whose folder is gone (1065). */
+  /** Histories whose folder is gone (1066). */
   left?: LeftHistory[];
   disk: { free: number; size: number } | null;
 }
@@ -99,7 +99,7 @@ export const HUB_DEVICE = {
   setSaving: coreRoute({ method: 'PUT', path: '/hub/api/saving', body: wire<Partial<SaveChoices>>(), reply: wire<SaveChoices>() }),
   /** What the workspaces here take on the disk (0742): the owner's, as their folders are (0047). */
   disk: coreRoute({ method: 'GET', path: '/hub/api/disk', reply: wire<DiskUse>() }),
-  /** A history whose folder is gone put away (1065): to the Trash, else kept thirty days; those left. 409 where something has it. */
+  /** A history whose folder is gone put away (1066): to the Trash, else kept thirty days; those left. 409 where something has it. */
   removeHistory: coreRoute({ method: 'POST', path: '/hub/api/disk/remove-history', body: wire<{ id: string }>(), reply: wire<{ left: LeftHistory[] }>() }),
   /** Past versions of large files here (0756). */
   pastVersions: coreRoute({ method: 'GET', path: '/hub/api/past-versions', reply: wire<PastVersions>() }),

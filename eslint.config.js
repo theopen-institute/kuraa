@@ -28,7 +28,7 @@ const SECRET_KEY_USE = [
 const PEERS_TAKE_STILL = [
   // The signer, the host's (0743): signing, opening, and the keys it holds.
   'signer', 'signerCore', 'signerActs', 'signing', 'xeddsa', 'boxKey', 'storedKeys',
-  // The command line's (cli.ts), which opens a workspace itself: its state sorted as it does (1065; goes with it).
+  // The command line's (cli.ts), which opens a workspace itself: its state sorted as it does (1066; goes with it).
   'stateDir',
   // The rest, each to be given or moved.
   'repository', 'selfWrites', 'merging', 'repositoryAt', 'syncGit', 'json-store', 'slowSteps', 'pack-index', 'run-messages', 'cli-help', 'cli-topics', 'recovery',

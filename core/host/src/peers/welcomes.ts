@@ -8,6 +8,7 @@ import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { MAX_RECORDS, inParts, type RecordParts } from './gossip.js';
 import { decodeLink } from './invite.js';
+import { LINK_KEYLESS } from './inviting.js';
 import { BLOCKED_HERE, NOT_SAID_YET } from './policyMaking.js';
 import { saidByPeer } from './said.js';
 import { readRecord } from './records.js';
@@ -70,10 +71,25 @@ export class Welcomes {
     // Kept on disk (Identity.joinWaiting; 1064): a restart goes on with it.
     const w = await this.ctx.identity.joinWaiting();
     if (!w) return false;
+    const letGo = async (why: string): Promise<false> => {
+      this.ctx.log(`peers: the join that waited can never be made, and is let go of: ${why}`);
+      await this.ctx.identity.setJoinWaiting(null);
+      return false;
+    };
+    let link: ReturnType<typeof decodeLink>;
     try {
-      await this.ctx.identity.joinPolicy(decodeLink(w.link), await this.ctx.signingKeyNow(), w.letIn);
+      link = decodeLink(w.link);
     } catch (e) {
-      if ((e as Error).message !== NOT_SAID_YET) await this.ctx.identity.setJoinWaiting(null);
+      return letGo((e as Error).message);
+    }
+    try {
+      await this.ctx.identity.joinPolicy(link, await this.ctx.signingKeyNow(), w.letIn);
+    } catch (e) {
+      const why = (e as Error).message;
+      // Let go of only where it can never be made (1065): the link without its key, or this device's key out for good.
+      // Anything else (the disk full, the key store not answering) passes, and it waits.
+      if (why === LINK_KEYLESS || why === BLOCKED_HERE) return letGo(why);
+      if (why !== NOT_SAID_YET) this.ctx.log(`peers: the join that waits could not be made just now, and is tried again: ${why}`);
       return false;
     }
     await this.ctx.identity.setJoinWaiting(null);

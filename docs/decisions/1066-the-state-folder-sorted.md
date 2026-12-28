@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0028, 0696, 0742]
 ---
-# 1065 · What Kuraa keeps of a workspace on a device, sorted by what may be done with it
+# 1066 · What Kuraa keeps of a workspace on a device, sorted by what may be done with it
 
 **Status: asked for by the owner (2026-12-28), built.** What Kuraa keeps of a workspace on one device is in a `kuraa`
 folder in the workspace's git folder. It had grown to some forty files and folders side by side: records every device

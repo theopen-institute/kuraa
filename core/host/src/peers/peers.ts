@@ -232,7 +232,8 @@ export interface PeersStatus {
   noContactSince: number | null;
   /**
    * Since when (ms since 1970) some work of a space this device's person reads has waited here for its key (0777): sealed
-   * while this device was away, to a key only another reader's device passes on. Null where none waits.
+   * while this device was away, to a key only another reader's device passes on; or its own work there has waited to be
+   * sealed for want of it (0868, step 7). Null where none waits.
    */
   keyAwaitedSince: number | null;
   /** This device waits for its person's own key (1041: self.ts), which another device of theirs, on once, or their recovery key gives it; what is sealed for them opens then. */
@@ -1204,8 +1205,8 @@ export class Peers {
     return this.members.mayGoOnIn(link);
   }
 
-  leaveFor(genesis: string): Promise<void> {
-    return this.members.leaveFor(genesis);
+  linkGenesis(genesis: string): Promise<'here' | 'ended' | 'begun' | 'other'> {
+    return this.members.linkGenesis(genesis);
   }
 
   leave(): Promise<void> {
@@ -1305,7 +1306,7 @@ export class Peers {
       mayComeBack: removed && (await this.mayComeBack()),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
-      keyAwaitedSince: await this.node.sealedPacks.keyAwaitedSince(),
+      keyAwaitedSince: await this.node.keyAwaitedSince(),
       ownKeyAwaited: this.node.ownKeyAwaited(),
       ownKeyOwed: this.node.ownKeyOwed(),
       policyWaits: this.sync.policyWaits().map((w) => ({ what: w.what, from: devices.find((d) => d.key === w.from)?.name ?? 'another device', since: w.since })),

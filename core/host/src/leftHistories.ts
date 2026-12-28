@@ -1,4 +1,4 @@
-// Histories whose folder is gone (docs/decisions/1065-the-state-folder-sorted.md): a workspace's git folder is kept
+// Histories whose folder is gone (docs/decisions/1066-the-state-folder-sorted.md): a workspace's git folder is kept
 // beside its folder (0700), and stays when that folder is deleted or moved outside Kuraa and nothing lists it any more.
 // Settings › Host lists them, and each goes only as its owner asks: to the Trash, else kept thirty days (putAway.ts), as
 // it may be the last copy of what was in it. Never one a listed workspace has (its own way back is Find it…, 0700), nor

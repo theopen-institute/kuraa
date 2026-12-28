@@ -1095,13 +1095,20 @@ export class SealedRefs {
   /**
    * Chains here whose next commit waits for its epoch's key (`<space>/<device>`): sealed for this device by no member's
    * device yet (the App Testing server's log, 2026-12-20). Its bytes may all have come; it opens only once the key does.
+   * Each since when.
    */
-  private readonly keyless = new Set<string>();
+  private readonly keyless = new Map<string, number>();
 
   /** Whether some chain of a space is here and waits for its key to be read (keyless). */
   waitsForKey(space: string): boolean {
-    for (const name of this.keyless) if (name.startsWith(`${space}/`)) return true;
+    for (const name of this.keyless.keys()) if (name.startsWith(`${space}/`)) return true;
     return false;
+  }
+
+  /** Since when some chain of a space read here has waited for its key (0777, as a pack log's): the earliest; null where none does. */
+  keyAwaitedSince(): number | null {
+    const since = [...this.keyless].filter(([name]) => this.ctx.readsHere(name.slice(0, name.indexOf('/')))).map(([, at]) => at);
+    return since.length ? Math.min(...since) : null;
   }
 
   private get readFile(): string {
@@ -1233,7 +1240,7 @@ export class SealedRefs {
         if (!blob) return null;
         const key = await this.ctx.open(space, blob.epoch);
         if (!key) {
-          this.keyless.add(name);
+          if (!this.keyless.has(name)) this.keyless.set(name, Date.now());
           return 'wait';
         }
         const body = Buffer.from(blob.body);

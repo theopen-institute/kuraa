@@ -284,7 +284,7 @@ export const settingsStrings = {
     files: message('{count, plural, one {# file} other {# files}}', 'count'),
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
     recordCount: message('{count, plural, one {# record} other {# records}}', 'count'),
-    /** Histories kept beside a folder that is gone, of no workspace listed (1065). */
+    /** Histories kept beside a folder that is gone, of no workspace listed (1066). */
     left: message('{count, plural, one {# history} other {# histories}} without a folder: {size}', 'count', 'size'),
     leftHint: 'A workspace’s history is kept apart from its folder, and stays when the folder is deleted or moved. It may be the last copy.',
     leftWhat: message('{versions}, the last {day}', 'versions', 'day'),

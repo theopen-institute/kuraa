@@ -1,5 +1,5 @@
 // What a workspace is, kept on this device (0028), never in the files people commit: in Kuraa's folder in the git
-// folder, in its `device` folder (1065; base/stateFolder.ts for the whole of it, identity.ts for its records), for this
+// folder, in its `device` folder (1066; base/stateFolder.ts for the whole of it, identity.ts for its records), for this
 // computer's user alone (0136).
 //
 // - The workspace's id and secret, the one it was forked from, its genesis (its pin), this device's name, and the links

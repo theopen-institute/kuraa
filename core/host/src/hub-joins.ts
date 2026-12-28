@@ -8,7 +8,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { HttpError, LinkRefused } from './base/errors.js';
 import { hashing } from './base/crypto.js';
 import { readIfThere, writeAtomic } from './base/files.js';
-import { type ClaimShown, decodeLink, deviceFor, isPairCode, type OpaqueRunner, type PastVersionsSetting, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom } from './peers/index.js';
+import { LINK_ENDED_HERE, type ClaimShown, decodeLink, deviceFor, isPairCode, type OpaqueRunner, type PastVersionsSetting, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom } from './peers/index.js';
 import { redeemed } from './pairing-routes.js';
 import { joinWorkspace, copyFromDevice, type KeptHost } from './host-start.js';
 import { cleanName, readWorkspaceName } from './workspace.js';
@@ -128,7 +128,7 @@ export interface HubJoinsPort {
   /** A workspace's row once it has opened, outside the list's turn (Hub.whenOpen, 0831 R10d). */
   whenOpen(id: string): Promise<HubWorkspace>;
   /** A workspace taken off the list (Hub.remove), in a turn of its own once it is not opening. */
-  remove(id: string): Promise<unknown>;
+  remove(id: string, o?: { putAway?: boolean }): Promise<unknown>;
   peerOptions(): PeerOptions;
   /** The device's setting for past versions (0756), the hub's: a node joining or copying follows it from the first fetch. */
   pastVersions(): PastVersionsSetting;
@@ -387,8 +387,13 @@ export class HubJoins {
           const here = await this.p.nodes.heldWorkspace(workspace);
           const peers = here ? this.p.table.hostOf(here.id)?.host.peers : undefined;
           const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
-          if (here && peers && !out && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
-            if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant ? await peers.claimOf(link.grant).catch(() => null) : null);
+          const why = here && peers && !out ? await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null }) : undefined;
+          // Made before the workspace's record was last begun again (1065): it lets no one in any more, and was taken for a claim's.
+          if (why === LINK_ENDED_HERE) throw new HttpError(409, why);
+          if (here && peers && why === null) {
+            // Of the same workspace, its record begun again and not followed here (1020): nothing to leave, so not asked.
+            const begun = !!link.grant?.genesis && (await peers.linkGenesis(link.grant.genesis)) === 'begun';
+            if (!goOn && !begun) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant ? await peers.claimOf(link.grant).catch(() => null) : null);
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }
@@ -407,10 +412,10 @@ export class HubJoins {
           // one connection and neither be linked.
           if (here && peers && out) await peers.node.close().catch((e: Error) => this.p.log(`[${here.id}] its copy out of the workspace not closed before joining again: ${e.message}`));
         }
-        // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
-        // joined again: as the same device (deviceKeyFor) where that one is not out, as a join cut short; as a new one
-        // where it is (0933), as every member's firewall refuses the device out before its hello, as a removed copy's
-        // on a computer (0730).
+        // A server holding the workspace already (0099): in it, that one; taken out since, or not open here, joined again,
+        // and the old copy put away once it is in: as the same device (deviceKeyFor) where that one is not out, as a join
+        // cut short; as a new one where it is (0933), as every member's firewall refuses the device out before its
+        // hello, as a removed copy's on a computer (0730).
         if (this.p.profile.isServer) {
           await this.p.opened();
           const held = await this.p.nodes.heldWorkspace(workspace);
@@ -419,11 +424,13 @@ export class HubJoins {
             const { policy, me } = peers ? await peers.node.policy() : { policy: null, me: null };
             if (policy?.isServer(me)) return { held: this.p.list().find((w) => w.id === held.id)! };
             const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
-            this.p.log(`[${held.id}] held, but no longer in: joined again${out ? ', as a new device (its device here is out)' : ''}`);
-            await this.p.table.closeHost(held.id).catch(() => undefined);
-            await this.p.table.drop(held.id);
-            await rm(held.dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
+            this.p.log(`[${held.id}] held, ${peers ? 'but no longer in' : 'but not open here'}: joined again${out ? ', as a new device (its device here is out)' : ''}`);
+            // On the list until the new one is in, then put away, its folder kept a while (1065): it may hold work no
+            // other device has, and where it could not be opened, whether the server is in it was never known. Closed
+            // first, or the two would ask for one workspace on one connection.
+            await peers?.node.close().catch((e: Error) => this.p.log(`[${held.id}] its copy not closed before joining again: ${e.message}`));
             if (out) await this.p.o.forgetDeviceKey?.(workspace);
+            old = held;
           }
         }
         const id = this.p.freeId('Shared workspace');
@@ -435,9 +442,11 @@ export class HubJoins {
       if ('goOn' in prep) {
         try {
           tell({ step: 'letting-in', slowNetwork: false });
-          await this.hostAgain(prep.goOn).goOnIn(invitation);
+          await this.hostAgain(prep.goOn).goOnIn(invitation, { ...(this.p.o.joinPace?.lookMs ? { timeoutMs: this.p.o.joinPace.lookMs } : {}) });
           await this.openedAgain(prep.workspace);
           return this.p.list().find((w) => w.id === prep.goOn.id)!;
+        } catch (err) {
+          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
         } finally {
           this.joiningWorkspaces.delete(prep.workspace);
         }
@@ -505,9 +514,10 @@ export class HubJoins {
         });
         // Opened after the list's turn (0831 R10d): a slow one holds no other change meanwhile.
         const added = await this.p.whenOpen(id);
-        // The copy it was joined again for, out of the workspace (0730): off the list once the new one is open, its folder as it is.
+        // The copy it was joined again for, out of the workspace (0730): off the list once the new one is open, its folder
+        // as it is; a server's, which no one there looks after, kept thirty days (putAway.ts).
         if (old && this.p.table.entries().includes(old)) {
-          await this.p.remove(old.id).catch((e: Error) => this.p.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
+          await this.p.remove(old.id, { putAway: this.p.profile.isServer }).catch((e: Error) => this.p.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
         }
         return added;
       } finally {

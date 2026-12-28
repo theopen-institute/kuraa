@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOGS_BEFORE, NOT_ALL_PLACED, NOT_THE_WRITER } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
+import { Reacting, type ReactingWork } from '../src/peers/reacting.js';
 
 afterEach(clean);
 
@@ -16,6 +17,14 @@ const kinds = async (d: Dev) => {
   for (const r of await d.id.records()) out[r.kind] = (out[r.kind] ?? 0) + 1;
   return out;
 };
+/** What a device is to make again, made as the policy next changes (Reacting.makeAgain). */
+const makeAgain = (d: Dev) => new Reacting({
+  joining: () => false, closing: () => false, log: () => undefined, membersChanged: async () => undefined,
+  policy: async () => ({ policy: await d.id.policy(), me: d.p.id }),
+  toMakeAgain: () => d.id.toMakeAgain(), madeAgain: (made: number) => d.id.madeAgain(made),
+  adminOp: (op: never) => d.id.adminOp(op, d.key as never),
+  makeSpace: (op: { id: string; audience: string[]; nonce?: string }) => d.id.makeSpace(op.id, op.audience, d.key as never, op.nonce),
+} as unknown as ReactingWork)['makeAgain']();
 const roles = async (d: Dev, people: P[]) => Promise.all(people.map((p) => role(d, p)));
 const all = async (devices: Dev[]) => { for (let i = 0; i < 3; i++) for (const a of devices) for (const b of devices) await meet(a, b); };
 
@@ -252,8 +261,7 @@ describe('the log begun again in place (1020)', () => {
     // What the phone is to make again, as the policy next changes (Reacting.makeAgain): made as an admin's operations.
     const again = await w.phone.id.toMakeAgain();
     expect(again).toEqual([{ t: 'grant', group: 'workspace', who: eve.id, role: 'member' }, { t: 'grant', group: 'workspace', who: w.cy.id, role: 'admin' }]);
-    for (const op of again) await w.phone.id.adminOp(op, w.phone.key as never);
-    await w.phone.id.madeAgain(again.length);
+    await makeAgain(w.phone);
     expect(await w.phone.id.toMakeAgain()).toEqual([]);
     expect((await w.phone.id.begunSaid()).begun).toBeUndefined();
     await all([...w.devices, eves]);
@@ -264,6 +272,53 @@ describe('the log begun again in place (1020)', () => {
       expect(await role(d, eve), d.label).toBe('member');
       expect(await role(d, w.cy), d.label).toBe('admin');
     }
+  });
+
+  it('away across two beginnings, a device makes again what it lost at the first, and what it lost at each is said until it has (1065)', async () => {
+    const w = await workspace();
+    const eve = someone('Eve');
+    const eves = (await letIn(w.phone, eve))!;
+    await w.laptop.cp.beginAgain();
+    const genesis = await w.laptop.cp.beginAgain();
+    await meet(w.laptop, w.phone);
+    expect(await w.phone.id.pin()).toBe(genesis);
+    expect(await role(w.phone, eve)).toBeNull();
+    expect((await w.phone.id.begunSaid()).begun?.mine).toBe(1);
+    await makeAgain(w.phone);
+    expect((await w.phone.id.begunSaid()).begun).toBeUndefined();
+    await all([...w.devices, eves]);
+    for (const d of [w.laptop, w.phone, w.bos, eves]) expect(await role(d, eve), d.label).toBe('member');
+  });
+
+  it('a private folder made while the record was begun again is made again with its readers, before its rule, and its readers as last said (1065)', async () => {
+    const w = await workspace();
+    const space = await w.bos.id.newSpace([w.bo.id, w.cy.id], w.bos.key as never);
+    await w.bos.id.adminOp({ t: 'perm', path: 'diary/', read: [w.bo.id, w.cy.id].sort(), space }, w.bos.key as never);
+    await w.bos.id.makeSpace(space, [w.bo.id], w.bos.key as never);
+    await w.laptop.cp.beginAgain();
+    await meet(w.laptop, w.bos);
+    expect((await w.bos.id.policy()).mayRead(w.bo.id, space)).toBe(false);
+    await makeAgain(w.bos);
+    await all(w.devices);
+    for (const d of w.devices) {
+      const policy = await d.id.policy();
+      expect(policy.mayRead(w.bo.id, space), d.label).toBe(true);
+      expect(policy.mayRead(w.cy.id, space), d.label).toBe(false);
+      expect(policy.readFor('diary/monday.md')?.space, d.label).toBe(space);
+    }
+  });
+
+  it('tells a link from before the record was begun again from one of another workspace by its ID (1065)', async () => {
+    const w = await workspace();
+    const was = (await w.laptop.id.pin())!;
+    expect(await w.bos.id.genesisStands(was)).toBe('here');
+    const genesis = await w.laptop.cp.beginAgain();
+    // Not heard of yet: told apart once let in by it.
+    expect(await w.bos.id.genesisStands(genesis)).toBe('other');
+    await w.laptop.cp.beginAgain();
+    await all(w.devices);
+    for (const g of [was, genesis]) expect(await w.bos.id.genesisStands(g)).toBe('ended');
+    expect(await w.bos.id.genesisStands('ab'.repeat(32))).toBe('other');
   });
 
   it('a reader\u2019s change the writer left unplaced as it began again counts for nothing after, and is said on the device that made it', async () => {

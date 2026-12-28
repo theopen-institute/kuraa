@@ -35,7 +35,7 @@ this page is the inventory.
   [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md) is beside the folder, in
   `~/.kuraa/repositories/<name>.git/`, not in it: a copied, zipped or shared workspace folder carries no key. A coder's
   repository opened as a workspace keeps its `.git` where it is. It is sorted by what each file is for
-  ([1065](../decisions/1065-the-state-folder-sorted.md)): `shared/`, who is in the workspace, as its devices tell one
+  ([1066](../decisions/1066-the-state-folder-sorted.md)): `shared/`, who is in the workspace, as its devices tell one
   another; `device/`, this device's own, its key and the workspace's secret among it, which no copy of the folder keeps;
   `history/`, what is kept of the history beside git's own; `work/`, what nothing makes again (edits not yet written,
   what was deleted, results of runs); and `cache/`, safe to delete while the workspace is closed.
@@ -119,6 +119,8 @@ new one from any of them ([0755](../decisions/0755-sealed-to-devices-against-a-q
 own key is named later is sealed the latest keys then by any reader's device, not only from the next change
 ([0777](../decisions/0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), 1041). Work whose key has not reached a
 device after ten minutes is said by the sync light: its key comes from another reader's device, once one is online.
+So is a device's own work in a space whose key has not reached it, which goes to no one until it does; a latest key
+found sealed for no one is not waited for, and a new one made ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md), step 7).
 Someone who stops reading a space opens nothing written in it after, and what their devices write in it after is
 not taken in. What a carrier sees of a space it does not read: that it exists and who reads it (the workspace's policy
 says so), which devices write it, how much each writes and when, and when its key changes; never a file, a branch's

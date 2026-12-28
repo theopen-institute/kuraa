@@ -1,4 +1,4 @@
-// What Kuraa keeps in a workspace's git folder sorted (1065; carries/state-sorted.ts): a folder as a version before 0.39
+// What Kuraa keeps in a workspace's git folder sorted (1066; carries/state-sorted.ts): a folder as a version before 0.39
 // left it, sorted as it is first opened, and again with nothing to do; cut short on the way; found with one written by
 // an older version since; and never under another Kuraa that has it open.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -76,7 +76,7 @@ const WHERE = {
 };
 const found = (state: string) => Object.fromEntries(STATE_FOLDERS.map((f) => [f, readdirSync(join(state, f)).sort()]));
 
-describe('what Kuraa keeps in a workspace’s git folder (1065)', () => {
+describe('what Kuraa keeps in a workspace’s git folder (1066)', () => {
   it('is sorted as it is first opened, the workspace’s id and secret out of git’s config; what nothing reads goes, what is not known stays; twice, nothing done', async () => {
     const { dir, state, git } = before();
     const repo = repositoryAt(dir);
@@ -85,7 +85,7 @@ describe('what Kuraa keeps in a workspace’s git folder (1065)', () => {
     expect(await joinedByLink(repo)).toBe(true);
     const said: string[] = [];
     expect(await stateDirOf(repo, (m) => said.push(m))).toBe(state);
-    expect(said).toEqual([expect.stringMatching(/^carried \(1065, state-sorted\)/)]);
+    expect(said).toEqual([expect.stringMatching(/^carried \(1066, state-sorted\)/)]);
     expect(found(state)).toEqual(WHERE);
     expect(readdirSync(state).sort()).toEqual(['cache', 'device', 'history', 'mine.txt', 'shared', 'work']);
     expect(readFileSync(inState(state, 'rooms', 'unsaved.bin'), 'utf8')).toBe('rooms/unsaved.bin');

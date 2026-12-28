@@ -373,17 +373,24 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     await a.refs.append(SPACE, { main: first });
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
     expect(b.refs.waitsForKey(SPACE)).toBe(false);
+    expect(b.refs.keyAwaitedSince()).toBeNull();
     // Here, all of it, but sealed for no key of this device's yet: nothing taken, and it says why.
     epochs.delete(a.epoch);
     await b.refs.read();
     expect(b.taken).toEqual([]);
     expect(b.refs.waitsForKey(SPACE)).toBe(true);
+    const since = b.refs.keyAwaitedSince();
+    expect(since).toBeGreaterThan(0);
+    // Read again, still waiting: since the first time.
+    await b.refs.read();
+    expect(b.refs.keyAwaitedSince()).toBe(since);
     expect(b.refs.waitsForKey('ee'.repeat(16))).toBe(false);
     // Its key come: read, and waiting no more.
     epochs.add(a.epoch);
     await b.refs.read();
     expect(b.taken.map((t) => t.refs.main)).toEqual([first]);
     expect(b.refs.waitsForKey(SPACE)).toBe(false);
+    expect(b.refs.keyAwaitedSince()).toBeNull();
     a.refs.close();
     b.refs.close();
   });

@@ -60,8 +60,8 @@ export const CORE_DATA_FORMAT: Readonly<Record<string, string>> = {
   // A device's keys in the system's key store, their files naming them (0576): a Kuraa from before reads no key.
   'keys-in-store': '0576',
   // What Kuraa keeps in each workspace's git folder sorted into folders, and its id and secret out of git's config
-  // (1065): one from before would take a workspace for one shared with no one, and begin it anew.
-  'state-sorted': '1065',
+  // (1066): one from before would take a workspace for one shared with no one, and begin it anew.
+  'state-sorted': '1066',
 };
 
 /**

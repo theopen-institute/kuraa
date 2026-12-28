@@ -1,4 +1,4 @@
-// TRANSITION(1065, until 0.41): Kuraa's folder in a workspace's git folder, all in one heap before 0.39, sorted; and what the workspace is taken out of git's config.
+// TRANSITION(1066, until 0.41): Kuraa's folder in a workspace's git folder, all in one heap before 0.39, sorted; and what the workspace is taken out of git's config.
 //
 // Run as a workspace is first opened (stateDir.ts), before anything reads it, and waited for: by its host as it has
 // taken the folder (holdFolder), by the command line, by a look at a copied folder. Each thing is renamed into its
@@ -94,7 +94,7 @@ const needed = async ({ git }: FolderContext): Promise<boolean> => {
 
 export default carry({
   id: 'state-sorted',
-  record: '1065',
+  record: '1066',
   version: '0.39.0',
   until: '0.41',
   scope: 'folder',

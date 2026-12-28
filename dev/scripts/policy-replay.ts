@@ -51,7 +51,7 @@ function sourceOf(ref: string): { src: string; drop: () => void } {
   return { src: join(dir, 'core/host/src'), drop: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-/** A workspace's records, in its git dir: sorted (1065), or as before it. */
+/** A workspace's records, in its git dir: sorted (1066), or as before it. */
 const recordsIn = (dir: string) => ['kuraa/shared/records.json', 'kuraa/records.json'].map((f) => join(dir, f)).find((f) => existsSync(f)) ?? null;
 
 /** The workspaces: their git dirs, each with its records. */
@@ -67,7 +67,7 @@ function workspaces(paths: string[]): string[] {
   return out.filter((d) => (recordsIn(d) ? statSync(recordsIn(d)!).size : 0) > 2);
 }
 
-/** What the workspace is, by its file (1065), or git's config as before it. */
+/** What the workspace is, by its file (1066), or git's config as before it. */
 const said = (dir: string, key: 'workspace' | 'genesis') => {
   const file = join(dir, 'kuraa/device/workspace.json');
   if (existsSync(file)) return (JSON.parse(readFileSync(file, 'utf8')) as Record<string, string | undefined>)[key] ?? null;

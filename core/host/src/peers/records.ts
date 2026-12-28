@@ -36,7 +36,7 @@
 // Attestations (attest: email checks by a verifier) are no longer taken since
 // 0078: one from an older device is refused, as any record of no known kind.
 //
-// The remotes in git's config, and the links revoked in workspace.json (1065),
+// The remotes in git's config, and the links revoked in workspace.json (1066),
 // are what the records taken say, applied.
 import { hashing } from '../base/crypto.js';
 import crypto from 'hypercore-crypto';

@@ -1,4 +1,4 @@
-// Where each thing Kuraa keeps in a workspace's git folder is (docs/decisions/1065-the-state-folder-sorted.md): in its
+// Where each thing Kuraa keeps in a workspace's git folder is (docs/decisions/1066-the-state-folder-sorted.md): in its
 // `kuraa` folder there, sorted by what may be done with it. In the sync core's leaf (src/base, 0792 R2).
 //
 //   kuraa/
@@ -17,10 +17,10 @@ import { makeFolderIn } from './files.js';
 /** What is in each folder: files, and folders of their own. */
 const CONTENTS = {
   shared: [
-    'records.json', 'logs-before', 'log-from-before', 'met-since.json', 'beginnings.json', 'made-again.json', 'written-before.json',
+    'records.json', 'logs-before', 'log-from-before', 'met-since.json', 'beginnings.json', 'written-before.json',
     'readers-withheld.json', 'readers-before.json', 'policy-reading.json', 'policy-reread.json', 'names-seen.json', 'hints.json',
   ],
-  device: ['workspace.json', 'device.json', 'device-before.json', 'space-keys.json', 'links.json', 'joined-link', 'join-waiting.json', 'waiting-runs.json'],
+  device: ['workspace.json', 'device.json', 'device-before.json', 'space-keys.json', 'links.json', 'joined-link', 'join-waiting.json', 'made-again.json', 'going-on', 'waiting-runs.json'],
   history: [
     'pack-logs', 'pack-logs.json', 'sealed.git', 'sealed-refs.json', 'sealed-copies.json', 'sealed-refused.json', 'sealed-read.json', 'sealed-collected.json',
     'let-go.json', 'opened.json', 'history-awaited', 'fetch-checking', 'mending', 'returned.json', 'allowed_signers',

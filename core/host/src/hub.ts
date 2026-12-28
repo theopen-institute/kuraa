@@ -66,7 +66,7 @@ import { LeftHistories } from './leftHistories.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
-import { backupKindOn, type YouSettings } from './you.js';
+import { backupKindOn, backupsForFork, type YouSettings } from './you.js';
 import { knownFeatures } from './feature-shape.js';
 import type { FeatureSettings, PersonChoices } from '@kuraa-writer/feature-kit';
 import { HubPass } from './hub-pass.js';
@@ -1708,13 +1708,13 @@ export class Hub implements HubServed, HubParts {
 
   /**
    * A copy here gone on in the fork `to` of the workspace `from` (1069): your backups of the one kept for the other too,
-   * or the fork would be in none, with nothing said; and this device (`device`) taken off the one on your list, where
+   * or the fork would be in none, with nothing said, each in a place of its own there (1076); and this device (`device`) taken off the one on your list, where
    * your other computers would look for it. The backups of `from` stay as they are: a computer of yours may hold it still.
    */
   private async movedTo(from: string, to: string, device: string): Promise<void> {
     try {
-      const kept = ((await this.you?.backups()) ?? []).filter((b) => b.workspace === from);
-      if (kept.length) await this.you!.changeBackups(kept.map(({ name, kind, url, made }) => ({ workspace: to, name, backup: { kind, url, ...(made ? { made } : {}) } })), 'Keep the backups of a workspace for its fork');
+      const kept = backupsForFork((await this.you?.backups()) ?? [], from, to);
+      if (kept.length) await this.you!.changeBackups(kept, 'Keep the backups of a workspace for its fork');
     } catch (e) {
       this.log(`the backups of ${from.slice(0, 8)}… are not kept for its fork ${to.slice(0, 8)}…: ${(e as Error).message}. Add them again in Settings`);
     }

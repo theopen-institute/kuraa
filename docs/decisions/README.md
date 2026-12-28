@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 158 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 212 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 213 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 72 records
@@ -603,8 +603,8 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0404](0404-status-lists-freed-at-once.md) | libgit2's status lists freed at once | done |
 | [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |
 | [0421](0421-one-object-database-per-repository.md) | One object database per repository opened | done |
-| [0422](0422-the-personal-backup-a-persons-feature.md) | The personal backup, a person's feature on the core's copying | done |
-| [0445](0445-a-workspace-copied-from-its-backup.md) | A workspace copied from its backup | done; changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md), [0788](0788-a-workspace-from-a-repository.md), [0789](0789-one-of-your-workspaces-from-its-server.md) |
+| [0422](0422-the-personal-backup-a-persons-feature.md) | The personal backup, a person's feature on the core's copying | done; changed by [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) |
+| [0445](0445-a-workspace-copied-from-its-backup.md) | A workspace copied from its backup | done; changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md), [0788](0788-a-workspace-from-a-repository.md), [0789](0789-one-of-your-workspaces-from-its-server.md), [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) |
 | [0461](0461-your-workspaces-say-how-far-heard.md) | Your workspaces offered where one is added, saying how far this device has heard | done; changed by [0480](0480-offline-said-by-an-icon.md), [0763](0763-settings-says-your-other-devices-only-with-one-to-copy.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
 | [0464](0464-offered-from-devices-still-about.md) | Your workspaces offered from the devices still about, said as a copy from them | done; changed by [0496](0496-yours-offered-by-name.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) |
 | [0466](0466-a-backup-made-with-the-workspace.md) | A backup made with the workspace: a repository on GitHub for each new one | done; changed by [0534](0534-adding-a-workspace-says-how-it-goes.md), [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md) |
@@ -612,7 +612,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0496](0496-yours-offered-by-name.md) | Your workspaces elsewhere offered by name | done; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
 | [0518](0518-a-join-copied-from-another.md) | A join copied from another device, and the words' handover said | done; changed by [0846](0846-a-copy-holds-the-workspaces-history.md) |
 | [0534](0534-adding-a-workspace-says-how-it-goes.md) | Adding a workspace says how it goes | done; changed by [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) |
-| [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md) | A repository Kuraa made, deleted with its backup where you tick it | done |
+| [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md) | A repository Kuraa made, deleted with its backup where you tick it | done; changed by [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) |
 | [0551](0551-a-device-says-when-it-last-synced.md) | A device says when it last synced | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md), [0896](0896-behind-since-the-oldest-work-it-lacks.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md) |
 | [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) | A workspace not ready, greyed with a sync icon | done; changed by [0917](0917-the-other-workspaces-ready-as-they-open.md) |
 | [0588](0588-workspaces-made-before-0376-sync-too.md) | Workspaces made before 0376 sync too | done |
@@ -925,13 +925,14 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1064](1064-one-answer-each.md) | One answer each: a key of yours that is out, a link's state, a join under way | done; changed by [1065](1065-let-in-before-leaving.md) |
 | [1065](1065-let-in-before-leaving.md) | Let in before leaving, and nothing lost on the way | done; changed by [1069](1069-a-fork-is-a-workspace-of-its-own.md) |
 | [1067](1067-a-change-names-its-person-alone.md) | A change names its person alone | done |
-| [1069](1069-a-fork-is-a-workspace-of-its-own.md) | A fork is a workspace of its own, which says where it came from | done; changed by [1070](1070-forks-made-beside-and-known-of.md) |
+| [1069](1069-a-fork-is-a-workspace-of-its-own.md) | A fork is a workspace of its own, which says where it came from | done; changed by [1070](1070-forks-made-beside-and-known-of.md), [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) |
 | [1070](1070-forks-made-beside-and-known-of.md) | A fork made beside the workspace, and forks known of each other | done; changed by [1071](1071-a-copy-made-with-its-whole-history.md), [1074](1074-a-workspaces-separate-copies-shown.md) |
 | [1071](1071-a-copy-made-with-its-whole-history.md) | A copy made with its whole history | done; changed by [1074](1074-a-workspaces-separate-copies-shown.md) |
 | [1072](1072-one-place-for-each-answer.md) | One place for each answer in the policy and identity code | done; changed by [1073](1073-an-old-recovery-key-read-for-good.md) |
 | [1073](1073-an-old-recovery-key-read-for-good.md) | An old recovery key is read for good | done |
 | [1074](1074-a-workspaces-separate-copies-shown.md) | A workspace's separate copies shown | done; changed by [1075](1075-a-claim-joined-beside-the-copy-here.md) |
 | [1075](1075-a-claim-joined-beside-the-copy-here.md) | A claim joined beside the copy here, and who is in each | done |
+| [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) | A fork backed up in a place of its own | done |
 
 ## Hosts, hubs and servers
 

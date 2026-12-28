@@ -63,3 +63,9 @@ export function siteOf(url: string): string | null {
 
 /** A site as a person reads it: its port with a colon again. */
 export const shownSite = (site: string): string => site.replace(/_(\d+)$/, ':$1');
+
+/** A backup's address as the list shows it: the site and path, with no scheme, password or `.git`. */
+export const shownBackup = (url: string): string => url.replace(/^[a-z+]+:\/\/(?:[^@/]*@)?/i, '').replace(/\.git$/, '');
+
+/** An address as two of one repository compare (0788): shown (no scheme, sign-in or `.git`), ssh's `user@host:path` as `host/path`, any case. */
+export const sameAddress = (url: string): string => shownBackup(url.trim().replace(/^[\w.-]+@([\w.-]+):(?!\/)/, '$1/')).replace(/\/+$/, '').toLowerCase();

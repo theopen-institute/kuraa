@@ -13,6 +13,9 @@
 // - A backup is a copy of the device (0757, *What it decides* 7): the spaces its person reads go on it as the branches
 //   do, plain (`refs/spaces/<id>/…`), fetched back and brought in as the branches are. Before, they went only sealed
 //   (0073, step 4c: each device's pack logs of them), which its other devices still take in from a backup holding them.
+// - An address keeps one workspace's branches as its own. Another workspace of the person's backed up there too (the one
+//   it was forked from, or any other) has a place of its own, by its id (1076: syncGit.ts, `backupPlace`): fetched from
+//   and pushed to by it alone, so that neither takes in the other's work as theirs.
 //
 // The repository's git config is a cache of the settings: each backup has a remote, the one already at its address or
 // one made for it (marked `remote.<name>.kuraaonline`, and taken away with it). Network calls run outside the host's
@@ -21,8 +24,8 @@
 import type { GitSite } from '@kuraa-writer/host-kit';
 import { BACKUP_NAME, shownUrl, type BackupChange, type MadeRepository, type StoredBackup } from './you.js';
 import { deletableOn, deleteMade } from './backupMaking.js';
-import { oddAddress } from './sites.js';
-import { serverDeviceAddressRefused, type SyncGit } from './syncGit.js';
+import { oddAddress, sameAddress } from './sites.js';
+import { addBackupRemote, backupBranches, backupPlace, remoteIsFor, serverDeviceAddressRefused, type SyncGit } from './syncGit.js';
 import { errorKind, type ErrorKind } from './error-kinds.js';
 
 /** Your settings, as far as backups go (the hub's YouKeeper). */
@@ -119,7 +122,7 @@ export function backupName(url: string): string {
 const PACKS_SPEC = (remote: string) => `+refs/kuraa/packs/*:refs/kuraa/backup-packs/${remote}/*`;
 /** A backup's spaces, plain (0757): fetched here apart from this device's own, then brought in (integrate.ts). */
 export const BACKUP_SPACES = (remote: string) => `refs/kuraa/backup-spaces/${remote}/`;
-const SPACES_SPEC = (remote: string) => `+refs/spaces/*:${BACKUP_SPACES(remote)}*`;
+const SPACES_SPEC = (b: StoredBackup, remote: string) => `+${backupPlace(b)}spaces/*:${BACKUP_SPACES(remote)}*`;
 
 /** How long one fetch or push may take. */
 const NETWORK_MS = 10 * 60_000;
@@ -133,7 +136,15 @@ interface Target {
   backup: StoredBackup;
   kind: OfferedKind;
   remote: string;
+  /** Another workspace of the person's is backed up at its address too (1076). */
+  shared: boolean;
 }
+
+/** Another workspace's backup at the address `url`, of those your settings keep; none, where only `workspace`'s are there. */
+const othersAt = (all: readonly StoredBackup[], workspace: string, url: string): boolean => {
+  const at = sameAddress(url);
+  return all.some((b) => b.workspace !== workspace && sameAddress(b.url) === at);
+};
 
 export class Backups {
   private readonly status = new Map<string, { lastSync: string | null; error: string | null; busy: boolean; failingSince?: number; failures?: number }>();
@@ -141,6 +152,8 @@ export class Backups {
   private readonly running = new Map<string, Promise<string | null>>();
   /** The backups as last read, by name; made again as the settings change. */
   private targets: Promise<Map<string, Target>> | null = null;
+  /** The remote each backup was copied through as they were last read: another's now, how it stood no longer counts. */
+  private remoteWas = new Map<string, string>();
   private timer: NodeJS.Timeout | undefined;
   private closed = false;
   /** The app is away (a phone's, in the background: 0984): nothing started by a save or by the clock until it is back. */
@@ -166,16 +179,26 @@ export class Backups {
       .then(([was, now]) => {
         // The first read (as the host starts): what was committed while it was away pushed, a while after, as after a save.
         if (!was) return now.size ? this.changed() : undefined;
-        for (const name of now.keys()) if (!was.has(name)) void this.sync(name).catch(() => undefined);
+        for (const [name, t] of now) if (was.get(name)?.remote !== t.remote) void this.sync(name).catch(() => undefined);
       })
       .catch((e: Error) => this.o.log(`backups: ${e.message}`));
   }
 
-  private current(): Promise<Map<string, Target>> {
-    return (this.targets ??= this.read().catch((e: Error) => {
+  private async current(): Promise<Map<string, Target>> {
+    const reading = (this.targets ??= this.read().catch((e: Error) => {
       this.targets = null;
       throw e;
     }));
+    const now = await reading;
+    if (await this.ours([...now.values()][0])) return now;
+    // Gone on in a fork since they were read (1069): the fork's are read instead, not the workspace's before.
+    if (this.targets === reading) this.targets = null;
+    return this.current();
+  }
+
+  /** Whether a backup is of the workspace this copy is in now, not of one it left for a fork (1069). */
+  private async ours(t: Target | undefined): Promise<boolean> {
+    return !t || t.backup.workspace === (await this.o.workspaceId());
   }
 
   /**
@@ -201,46 +224,49 @@ export class Backups {
     const out = new Map<string, Target>();
     const store = this.o.store();
     const id = store && (await this.o.workspaceId());
-    const kept = id ? ((await store!.backups()) ?? []).filter((b) => b.workspace === id) : [];
+    const all = id ? ((await store!.backups()) ?? []) : [];
+    const kept = all.filter((b) => b.workspace === id);
     const kinds = new Map((await this.o.kinds()).map((k) => [k.key, k]));
     const remotes = await this.remotes();
-    const urls = new Set(kept.map((b) => b.url));
     for (const b of kept) {
       const kind = kinds.get(b.kind);
       if (!kind) continue;
       // A server device's (0382): only those at an https address on the internet; one at SSH or a folder is the person's computers' alone.
       if (this.o.serverDevice && serverDeviceAddressRefused(b.url)) continue;
-      let remote = [...remotes].find(([, url]) => shownUrl(url) === b.url)?.[0];
+      let remote = [...remotes].find(([, r]) => shownUrl(r.url) === b.url && remoteIsFor(b, r.fetches))?.[0];
       if (!remote) {
         remote = b.name;
         for (let i = 2; remotes.has(remote); i++) remote = `${b.name}-${i}`;
-        await this.o.git.addRemote(remote, b.url);
-        await this.o.git.setSetting(`remote.${remote}.kuraaonline`, 'true');
-        remotes.set(remote, b.url);
+        await addBackupRemote(this.o.git, remote, b);
+        remotes.set(remote, { url: b.url, fetches: b.apart ? [backupBranches(b, remote)] : [] });
       }
-      out.set(b.name, { backup: b, kind, remote });
+      out.set(b.name, { backup: b, kind, remote, shared: othersAt(all, b.workspace, b.url) });
     }
     // Remotes made for a backup the settings no longer keep: taken away, as the backup was (on another computer, say).
     // One of a kind not offered here now (its feature off for the person) stays, for when it is on again. Only where
     // the settings were read: a host that cannot read them leaves the remotes as they are.
     if (id) {
       const used = new Set([...out.values()].map((t) => t.remote));
-      for (const [name, url] of remotes) {
-        if (used.has(name) || urls.has(shownUrl(url))) continue;
+      for (const [name, r] of remotes) {
+        if (used.has(name) || kept.some((b) => b.url === shownUrl(r.url) && remoteIsFor(b, r.fetches))) continue;
         if ((await this.o.git.setting(`remote.${name}.kuraaonline`)) === 'true') await this.o.git.removeRemote(name).catch(() => undefined);
       }
     }
-    for (const name of [...this.status.keys()]) if (!out.has(name)) this.status.delete(name);
+    for (const name of [...this.status.keys()]) if (!out.has(name) || out.get(name)!.remote !== this.remoteWas.get(name)) this.status.delete(name);
+    this.remoteWas = new Map([...out].map(([name, t]) => [name, t.remote]));
     return out;
   }
 
-  private async remotes(): Promise<Map<string, string>> {
-    const out = new Map<string, string>();
-    for (const [key, url] of await this.o.git.settingsMatching('^remote\\..*\\.url$')) {
-      const m = /^remote\.(.+)\.url$/.exec(key);
-      if (m) out.set(m[1]!, url.trim());
+  /** The repository's remotes: each one's address, and what it fetches (whose place there it is for: `remoteIsFor`). */
+  private async remotes(): Promise<Map<string, { url: string; fetches: string[] }>> {
+    const urls = new Map<string, string>();
+    const fetches = new Map<string, string[]>();
+    for (const [key, value] of await this.o.git.settingsMatching('^remote\\..*\\.(url|fetch)$')) {
+      const m = /^remote\.(.+)\.(url|fetch)$/.exec(key);
+      if (m?.[2] === 'url') urls.set(m[1]!, value.trim());
+      else if (m) fetches.set(m[1]!, [...(fetches.get(m[1]!) ?? []), value.trim()]);
     }
-    return out;
+    return new Map([...urls].map(([name, url]) => [name, { url, fetches: fetches.get(name) ?? [] }]));
   }
 
   /** The workspace's own id; where it has none, syncing turned on to give it one. */
@@ -267,7 +293,8 @@ export class Backups {
     return Promise.all([...targets.values()].map(async (t) => {
       const s = this.status.get(t.backup.name) ?? { lastSync: null, error: null, busy: false };
       const kind = s.error ? errorKind(s.error) : null;
-      const site = this.o.siteToken ? deletableOn(t.kind.kind, t.backup.made) : null;
+      // Not where another workspace of theirs is backed up there too (1076): that one's would go with it.
+      const site = this.o.siteToken && !t.shared ? deletableOn(t.kind.kind, t.backup.made) : null;
       return {
         name: t.backup.name,
         kind: t.kind.key,
@@ -298,7 +325,8 @@ export class Backups {
   /**
    * Add a backup of a kind: an address, or the name of a remote that has one. Kept in the person's settings for this
    * workspace (so each of their computers keeps it), synced with at once. Its name. `made`: its repository was made by
-   * Kuraa, as the workspace was (0466), and which it is on its site (0544).
+   * Kuraa, as the workspace was (0466), and which it is on its site (0544). Where another workspace of theirs is backed
+   * up there already, in a place of its own (1076).
    */
   async add(kind: string, target: string, made?: MadeRepository): Promise<string> {
     const store = this.o.store();
@@ -310,7 +338,7 @@ export class Backups {
     const device = 'That is a device of this workspace. Devices sync with each other already.';
     if (t.startsWith('kuraa://')) throw new Error(device);
     const remotes = await this.remotes();
-    const url = remotes.get(t) ?? t;
+    const url = remotes.get(t)?.url ?? t;
     if (url.startsWith('kuraa://')) throw new Error(device);
     // An address that could be read two ways (0968): a token chosen for one site, sent to another.
     if (oddAddress(url)) throw new Error(`${url} is not a git repository’s address. Paste one like https://github.com/you/notes`);
@@ -329,7 +357,7 @@ export class Backups {
     const base = remotes.has(t) && BACKUP_NAME.test(t) ? t : backupName(url);
     let name = base;
     for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
-    await store.changeBackups([{ workspace: id, name, backup: { kind, url, ...(made ? { made } : {}) } }], `Keep a backup of this workspace at ${shownUrl(url)}`);
+    await store.changeBackups([{ workspace: id, name, backup: { kind, url, ...(made ? { made } : {}), ...(othersAt(kept, id, url) ? { apart: true } : {}) } }], `Keep a backup of this workspace at ${shownUrl(url)}`);
     this.targets = null;
     void this.sync(name).catch(() => undefined);
     return name;
@@ -350,6 +378,7 @@ export class Backups {
     if (options.repository) {
       const made = t.backup.made;
       const siteToken = this.o.siteToken;
+      if (othersAt((await store.backups()) ?? [], id, t.backup.url)) throw new RepositoryNotDeleted(`Nothing was deleted. Another workspace of yours is backed up at ${t.backup.url} too.`);
       if (!made || !siteToken || !deletableOn(t.kind.kind, made)) throw new RepositoryNotDeleted(`Nothing was deleted. Kuraa did not make the repository at ${t.backup.url}, or can’t delete it from here.`);
       try {
         await deleteMade({ feature: t.kind.feature, kind: t.kind.kind, made, url: t.backup.url, signIn: siteToken, log: (m) => this.o.log(`backup ${name}: ${m}`) });
@@ -533,19 +562,22 @@ export class Backups {
     try {
       let said = '';
       // The sealed pack logs a backup holds from before (0073, step 4c): taken from it, beside the branches and spaces.
-      const packs = this.o.packs?.() ?? null;
+      const packs = t.backup.apart ? null : (this.o.packs?.() ?? null);
       for (let i = 0; i < TRIES; i++) {
         if (fetchFirst || i > 0) {
-          const f = await this.o.git.fetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`, SPACES_SPEC(remote), ...(packs ? [PACKS_SPEC(remote)] : [])], this.network());
+          const f = await this.o.git.fetch(remote, [backupBranches(t.backup, remote), SPACES_SPEC(t.backup, remote), ...(packs ? [PACKS_SPEC(remote)] : [])], this.network());
           if (!f.ok) return fail(gitSays(f));
+          if (!(await this.ours(t))) return null;
           said = await this.o.bringIn(remote);
           if (packs) await packs.take(remote).catch((e: Error) => this.o.log(`backup ${name}: its sealed pack logs not taken: ${e.message}`));
         }
         // Which commits the branches are at, and the spaces its person reads (0757: plain, as on this device), read in
         // turn with commits and merges; the push itself holds up no saving.
-        const [heads, spaces] = await this.o.serial(async () => [await this.o.git.refs('refs/heads/'), await this.o.git.refs('refs/spaces/')]);
-        if (!heads.length) return null;
-        const specs = [...heads, ...spaces].map((r) => `${r.oid}:${r.name}`);
+        // In the workspace the backup is of still (1069): what a fork writes is not for the backup of the one it left.
+        const [heads, spaces, ours] = await this.o.serial(async () => [await this.o.git.refs('refs/heads/'), await this.o.git.refs('refs/spaces/'), await this.ours(t)] as const);
+        if (!ours || !heads.length) return null;
+        const place = backupPlace(t.backup);
+        const specs = [...heads, ...spaces].map((r) => `${r.oid}:${place}${r.name.slice('refs/'.length)}`);
         const p = await this.o.git.push(remote, specs, this.network());
         const rejected = p.out.split('\n').filter((l) => l.startsWith('!'));
         if (p.ok && !rejected.length) {

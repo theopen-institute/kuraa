@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 579 left for later, in 428 records.
+360 not decided and 579 left for later, in 429 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -2550,7 +2550,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1069-a-fork-is-a-workspace-of-its-own.md#later)):
 
 - Places are offered back by themselves only until a fork's log is first begun again; after that an admin gives them.
-- A backup kept by a fork and one kept by the workspace it came from share an address where both are yours.
 
 ### [1070](1070-forks-made-beside-and-known-of.md) A fork made beside the workspace, and forks known of each other
 
@@ -2558,6 +2557,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Asking, from a fork that is shown and not held here, to be let into it.
 - Bringing work from a fork back into the workspace it was made of, or the other way.
+
+### [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) A fork backed up in a place of its own
+
+*Later* ([Later](1076-a-fork-backed-up-in-a-place-of-its-own.md#later)):
+
+- An address emptied of its backup in Kuraa still holds what was there.
 
 ## Hosts, hubs and servers
 

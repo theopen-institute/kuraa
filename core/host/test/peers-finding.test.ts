@@ -9,7 +9,7 @@ import crypto from 'hypercore-crypto';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { type RunningHost } from './kuraa-host.js';
 import { Identity } from '../src/peers/identity.js';
-import { decodeLink, secretHashOf } from '../src/peers/invite.js';
+import { decodeLink } from '../src/peers/invite.js';
 import { topicsFor } from '../src/peers/topics.js';
 import { NOTES, SLOW, api, dirs, file, git, head, hosts, inviteFrom, joinWorkspace, pair, personFor, repo, signingKeys, start, swarmOf, testnet, until } from './peers-setup.js';
 
@@ -87,7 +87,7 @@ describe('finding each other, and what it costs (0050)', () => {
     expect(on()).not.toContain(expired.topic);
   });
 
-  it('make the secret anew when someone is taken out: the members get it, the device out does not', async () => {
+  it('keep the workspace’s secret when someone is taken out (1056): the removal says none, and the members meet where they did', async () => {
     const { a, b, dirA, dirB } = await pair();
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
     dirs.push(parent);
@@ -96,36 +96,37 @@ describe('finding each other, and what it costs (0050)', () => {
     const c = await start(dirC);
     await until(async () => (await c.host.peers!.status()).devices.filter((d) => d.online).length === 2, 15_000, 'cee online with both');
     const old = git(dirA, 'config', 'kuraa.secret');
+    const before = (h: RunningHost) => [...(h.host.peers!.node as unknown as { transport: { discoveries: Map<string, unknown> } }).transport.discoveries.keys()].sort().join();
+    const topicsBefore = before(a);
     await a.host.peers!.removePerson((await c.host.peers!.node.me())!.id);
-    const now = git(dirA, 'config', 'kuraa.secret');
-    expect(now).not.toBe(old);
-    await until(() => git(dirB, 'config', 'kuraa.secret') === now, 15_000, 'Bo’s device has the new secret');
-    // Cee learned it was removed, and nothing of the new secret.
+    // Cee learned it was removed; the secret is as it was on every device, and the removal says none.
     await until(() => !existsSync(join(dirC, '.git', 'kuraa', 'peer.json')), 15_000, 'cee told it was removed');
-    expect(git(dirC, 'config', 'kuraa.secret')).toBe(old);
-    expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(now);
-    // And Bo's device finds Ada's by the new secret's topics.
+    for (const dir of [dirA, dirB]) expect(git(dir, 'config', 'kuraa.secret')).toBe(old);
+    const removal = (await a.host.peers!.node.identity.records()).find((r) => r.kind === 'policy' && r.op?.t === 'revoke');
+    expect(removal?.op?.t === 'revoke' && removal.op.secret).toBeUndefined();
+    expect(before(a)).toBe(topicsBefore);
+    const now = old;
+    // And Bo's device is where Ada's is, on the same topics.
     const topics = (h: RunningHost) => [...(h.host.peers!.node as unknown as { transport: { discoveries: Map<string, { client: boolean }> } }).transport.discoveries].filter(([, t]) => t.client).map(([k]) => k).sort();
-    await until(() => topics(b).join() === topics(a).join(), 5000, 'Bo’s device on the new topics');
+    await until(() => topics(b).join() === topics(a).join(), 5000, 'Bo’s device on the same topics');
     expect(topics(a)).toEqual(topicsFor(now).map((t) => t.toString('hex')).sort());
   });
 
-  it('are on the DHT under their own keys, whatever the secret is: a device that missed a new one is found, let in and handed it (1040)', async () => {
+  it('are on the DHT under their own keys, and go on syncing after someone is taken out (1040, 1056)', async () => {
     const { a, b, dirA, dirB } = await pair({ net: { lan: false } }, { net: { lan: false } });
     const under = (h: RunningHost) => (swarmOf(h) as { keyPair: { publicKey: Buffer } }).keyPair.publicKey.toString('hex');
     const secret = git(dirA, 'config', 'kuraa.secret');
     expect(under(a)).toBe(a.host.peers!.node.myKey);
     expect(under(b)).toBe(b.host.peers!.node.myKey);
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === b.host.peers!.node.myKey && d.online), 20_000, 'Bo’s device online on Ada’s, by its device key');
-    // Cy joins and is taken out: the removal carries a new secret (0916), sealed to Ada's device and Bo's.
+    // Cy joins and is taken out: the secret stays.
     const cy = await createPerson('Cy', join(mkdtempSync(join(tmpdir(), 'kuraa-people-')), 'cy', 'person.json'));
     const dirC = join(mkdtempSync(join(tmpdir(), 'kuraa-peer-c-')), 'notes');
     await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: cy });
     await a.host.peers!.removePerson(cy.id);
-    const now = git(dirA, 'config', 'kuraa.secret');
-    expect(now).not.toBe(secret);
-    await until(() => git(dirB, 'config', 'kuraa.secret') === now, 15_000, 'Bo’s device has the new secret');
-    // Under the same keys still: nothing of the network is made again for a new secret.
+    expect(git(dirA, 'config', 'kuraa.secret')).toBe(secret);
+    expect(git(dirB, 'config', 'kuraa.secret')).toBe(secret);
+    // Under the same keys still.
     expect(under(a)).toBe(a.host.peers!.node.myKey);
     expect(under(b)).toBe(b.host.peers!.node.myKey);
     await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
@@ -423,7 +424,7 @@ describe('the policy settled by checkpoints (0903)', () => {
     await until(async () => (await sameChain(idB, idC)) && (await owner(c)) === bo.id && (await role(c, ada.id)) === 'member', 20_000, 'the device that joined reads the chain, the owner and Ada’s role as the others do');
   });
 
-  it('which secret counts is which removal counts (0916): the removal carries it, sealed to the devices still in, which open it, and a device out never has it', async () => {
+  it('a removal carries no secret (1056): the devices still in go on with the one they have', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
@@ -448,16 +449,14 @@ describe('the policy settled by checkpoints (0903)', () => {
     const secretOf = async (id: Identity) => (await id.workspace())!.secret;
     const before = await secretOf(idA);
     expect(await secretOf(idB)).toBe(before);
-    // Ada takes Cy out: the removal carries the secret anew, sealed to the X-Wing keys of Ada's device and Bo's; the
-    // record holds its hash, never the secret.
+    // Ada takes Cy out: the removal says no secret, and no record holds the one there is.
     await a.host.peers!.removePerson(cy.id);
-    const made = await secretOf(idA);
-    expect(made).not.toBe(before);
     const removal = (await idA.records()).find((r) => r.kind === 'policy' && r.op?.t === 'revoke')!;
-    expect(removal.op!.t === 'revoke' && removal.op.secret?.hash).toBe(secretHashOf(made));
-    expect(JSON.stringify(await idA.records())).not.toContain(made);
-    await until(async () => (await secretOf(idB)) === made, 15_000, 'Bo’s device on the secret the removal carries');
-    // Cy's device, out, never had it.
-    expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(made);
+    expect(removal.op!.t === 'revoke' && removal.op.secret).toBeUndefined();
+    await until(async () => (await idB.removed()).length > 0, 15_000, 'Cy’s removal on Bo’s device');
+    expect(await secretOf(idA)).toBe(before);
+    expect(await secretOf(idB)).toBe(before);
+    expect(JSON.stringify(await idA.records())).not.toContain(before);
+    expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(before);
   }, 120_000);
 });

@@ -271,7 +271,7 @@ export class NodeTransport {
     if (this.ctx.closing()) return false;
     this.tunnels.register();
     // The device's swarm on the process's DHT node (deviceSwarm.ts), under this device's own key (1040), whatever the
-    // workspace's secret is: a device that missed a new secret, or every one since it was last here, is found and finds
+    // workspace's secret is: a device that missed a secret made anew (by a build before 1056) is found and finds
     // the others all the same, as a server always was (0677). One swarm for the key: where several workspaces are under
     // it, they share it and its connections.
     const dhtOptions = { port: this.o.dhtPort, ephemeral: this.o.serveDht === false ? (true as const) : undefined };

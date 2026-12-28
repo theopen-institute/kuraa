@@ -186,13 +186,12 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
         if (p) await tellDeviceGone(host.keys.file, p.id, key, await keys.identityKey(p), (m) => host.log(m));
       }), { t: 'remove', name, key });
     }
-    // Said in each workspace it is in, the revocation carrying the workspace's secret anew (0916), so it can no longer
-    // find the others; then, if it may be in someone else's hands (0433):
+    // Said in each workspace it is in; then, if it may be in someone else's hands (0433):
     await personChanged(host);
     if (elsewhere) {
       // What your other devices share, sealed with a key it does not have (0454; 0453, M2).
       await settingsKeyAnew(host, [key]);
-      // And the server keeping your identity given the new secret, for the devices that sign in after (0702, M11).
+      // And the server keeping your identity handed your settings as they are now, for the devices that sign in after (0702, M11).
       await handYouAgain({ personFile: host.keys.file, source: () => youSource(host).then((y) => y ?? null), signing: () => keys.signingKey(), log: (m) => host.log(m) });
     }
     return { person: await hostPerson(host) };

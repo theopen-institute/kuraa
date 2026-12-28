@@ -243,7 +243,7 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       group: 'People and rules',
       summary: 'Take someone out of the workspace, with their devices',
       usage: ['remove-person <person> [--dir <folder>]'],
-      about: ['Their devices are out with them, and the workspace takes a new secret so those devices can no longer find it. Other devices learn of it when they next meet this one.'],
+      about: ['Their devices are out with them. Other devices learn of it when they next meet this one.'],
       options: [{ flags: [DIR] }],
       see: ['people'],
     },

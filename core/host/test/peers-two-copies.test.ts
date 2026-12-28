@@ -64,7 +64,7 @@ describe('a workspace that goes on as two copies (1050)', () => {
     phone = await start(dirP, { person: ada });
     const old = signingKeyFor(dirA).publicKey.toString('hex');
     const node = phone.host.peers!.node;
-    await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart(), { secret: false });
+    await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart());
     await node.membersChanged();
     await until(() => node.orderHere(true), 20_000, 'the phone made the primary device');
     await phone.host.peers!.setRole(bo.id, 'admin');

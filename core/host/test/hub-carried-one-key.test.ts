@@ -195,7 +195,7 @@ describe('the folders of before, brought under the device’s one key (1040)', (
     expect(keyOf(a, 'field')).toBe((JSON.parse(readFileSync(ada.keyFile, 'utf8')) as { publicKey: string }).publicKey);
   }, 120_000);
 
-  it('lets a device in that was carried while it was behind a secret made anew, by its key of before', async () => {
+  it('lets a device in that was carried having missed a removal, by its key of before', async () => {
     const people = temp('kuraa-carry-people-');
     const ada = device(await createPerson('Ada', join(people, 'ada', 'person.json')));
     const bo = device(await createPerson('Bo', join(people, 'bo', 'person.json')));
@@ -215,17 +215,13 @@ describe('the folders of before, brought under the device’s one key (1040)', (
     await until(() => existsSync(join(bos, 'one.md')), 30_000, 'the first file on Bo’s device');
     await until(async () => (await peers(a, 'field').status()).devices.some((d) => d.person === 'Cy'), 30_000, 'Cy in, for Ada');
 
-    // Bo's device off as Cy is taken out: it misses the secret made anew.
+    // Bo's device off as Cy is taken out.
     await stop(b);
-    const secret = () => execFileSync('git', ['-C', dirOf(a, 'field'), 'config', 'kuraa.secret'], { encoding: 'utf8' }).trim();
-    const was = secret();
     await peers(a, 'field').removePerson(cy.person.id);
-    await until(() => secret() !== was, 30_000, 'the workspace’s secret made anew');
     await write(a, 'field', 'after.md');
     await stop(a);
 
-    // Both carried as they start again: Bo's device, unknown under its new key and without the secret, is heard as the
-    // device it was, let in, and handed the secret.
+    // Both carried as they start again: Bo's device, unknown under its new key, is heard as the device it was and let in.
     a = await hub(ada, true);
     b = await hub(bo, true);
     await open(a, 'field');

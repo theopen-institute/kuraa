@@ -1170,7 +1170,7 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
   const p = await readPerson(file);
   if (!p) throw new Error('Only your identity key can revoke your keys, and it is not on this computer');
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
-  // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
+  // Lost or stolen (0454): said with the revocation, so every workspace the device was in closes the links it may hold.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
   // Your own key made anew (1041, decision 6), as the device removed had it: sealed to the devices left, in each
   // workspace, and what is sealed for you sealed to it from then on.

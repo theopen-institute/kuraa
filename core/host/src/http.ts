@@ -695,7 +695,7 @@ const peerRoutes: Route[] = [
       if (e instanceof HttpError) throw e;
       throw new HttpError(e instanceof NotAllowed ? 403 : 404, (e as Error).message, e);
     }
-    // One's own key revoked: said in your other workspaces too (each revocation carrying their secret anew, 0916), and
+    // One's own key revoked: said in your other workspaces too, and
     // what your devices share sealed with a key it does not have (0454).
     if (key) {
       await personChanged(host);

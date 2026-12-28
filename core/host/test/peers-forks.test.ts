@@ -569,10 +569,9 @@ describe('equal members, and forks', () => {
   describe('a device of yours removed, signing in again (0433)', () => {
     /**
      * Ada on two computers in one workspace: her laptop (the first) and her phone, each with a signing key of its own; the
-     * phone removed on the laptop, `retired` (0433: it may come back) or as one that may be in someone else's hands,
-     * whose removal carries the workspace's secret anew (0916).
+     * phone removed on the laptop. The workspace's secret stays (1056).
      */
-    async function adaTwice(o: { retired?: boolean } = {}) {
+    async function adaTwice() {
       const home = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
       dirs.push(home);
       const ada = await createPerson('Ada', join(home, 'ada', 'person.json'));
@@ -590,7 +589,7 @@ describe('equal members, and forks', () => {
       const old = signingKeyFor(dirB).publicKey.toString('hex');
       const before = git(dirA, 'config', 'kuraa.secret');
       const node = a.host.peers!.node;
-      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart(), { secret: !o.retired });
+      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart());
       await node.membersChanged();
       await until(async () => (await b.host.peers!.status()).removed, 20_000, 'the phone takes its removal');
       return { ada, a, b, dirA, dirB, phone, old, before };
@@ -605,7 +604,7 @@ describe('equal members, and forks', () => {
     }
 
     it('takes it back once it signs with a new key, and what it changes reaches the others', async () => {
-      const { ada, a, b, dirA, dirB, phone, old, before } = await adaTwice({ retired: true });
+      const { ada, a, b, dirA, dirB, phone, old, before } = await adaTwice();
       // Retired: its removal carried no new secret, so it finds the laptop by the one it knows.
       expect(git(dirA, 'config', 'kuraa.secret')).toBe(before);
       expect(await b.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true, mayFoundAlone: false });
@@ -622,7 +621,7 @@ describe('equal members, and forks', () => {
     });
 
     it('puts back what it wrote and had not sent before it was signed in again, on every device, with what the others changed (1005)', async () => {
-      const { ada, a, b, dirA, dirB } = await adaTwice({ retired: true });
+      const { ada, a, b, dirA, dirB } = await adaTwice();
       // Written on the phone, never sent: a new document, and a change to one both have, which the laptop changes elsewhere.
       const post = (h: RunningHost, path: string, content: string) => api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
       const both = readdirSync(dirB).filter((f) => f.endsWith('.md'))[0]!;
@@ -648,7 +647,7 @@ describe('equal members, and forks', () => {
     });
 
     it('still says what its key is, started again while out: You is told it was removed (the iPhone of 21 December)', async () => {
-      const { ada, b, dirB, old } = await adaTwice({ retired: true });
+      const { ada, b, dirB, old } = await adaTwice();
       // Started again with the key revoked: it finds itself out as it starts, and syncs with no one.
       await b.close();
       hosts.splice(hosts.indexOf(b), 1);
@@ -666,19 +665,17 @@ describe('equal members, and forks', () => {
     // secret it knew and found no one, and came back only by Reconnect… (1025), which gave it the secret from your
     // list. What lets it back is its person's identity vouching for a new key of its, which whoever holds a device
     // removed cannot have; the secret was no second lock, only the reason it was not found.
-    it('takes it back once its person’s identity vouches for a new key of its, though the workspace has a new secret meanwhile (1040)', async () => {
+    it('takes it back once its person’s identity vouches for a new key of its (1040)', async () => {
       const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
-      // Its removal carried the workspace's secret anew (0916), sealed to no key of its.
-      const now = git(dirA, 'config', 'kuraa.secret');
-      expect(now).not.toBe(before);
-      // It is told it was removed, though it knows only the secret of before.
+      // Its removal made no secret anew (1056).
+      expect(git(dirA, 'config', 'kuraa.secret')).toBe(before);
       await until(async () => (await b.host.peers!.status()).removed, 30_000, 'the phone to learn it was removed');
       const again = await signInAgain(b, dirB, ada);
       expect((await again.host.peers!.status()).removed).toBe(false);
-      // Under its own key it reaches the laptop, shows its new key, and is handed the secret.
+      // Under its own key it reaches the laptop and shows its new key.
       await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online), 30_000, 'the laptop takes the phone back');
       expect(await a.host.peers!.node.identity.removed()).not.toContain(phone);
-      await until(() => git(dirB, 'config', 'kuraa.secret') === now, 20_000, 'the phone has the new secret');
+      expect(git(dirB, 'config', 'kuraa.secret')).toBe(before);
     });
   });
 

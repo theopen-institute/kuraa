@@ -57,7 +57,7 @@ export async function meet(a: Dev, b: Dev) {
   await give(a, b); await give(b, a);
 }
 export const role = async (d: Dev, p: P) => (await d.id.policy()).role(p.id);
-export const revokeBy = (d: Dev, key: Key) => d.id.revokeKey(d.p.id, hex(d.p.key), hex(key), sign(revokeKeyMessage(hex(key)), d.p.key as never, 'identity'), [], { secret: false });
+export const revokeBy = (d: Dev, key: Key) => d.id.revokeKey(d.p.id, hex(d.p.key), hex(key), sign(revokeKeyMessage(hex(key)), d.p.key as never, 'identity'), []);
 export async function recover(d: Dev, keep: Key[]) {
   const next = crypto.keyPair();
   d.p.events.push(rotate(d.p.events, d.p.recovery, next, keep.map(hex)));

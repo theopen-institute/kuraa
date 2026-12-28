@@ -77,8 +77,8 @@ Who may make which is the table in [Policy in full](Policy-in-full.md#operations
 workspace keeps about itself: people's identities and their key changes (`key-event`,
 [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing key is whose (`vouch`, `revoke-key`,
 `signs`), invite links (`link`, `revoke-link`), the checkpoints of the order (`checkpoint`), and how much of the policy
-a device holds (`ack`). The workspace's secret travels inside the operation or record that takes someone out, sealed once
-for each person still in, to their own key ([0916](../decisions/0916-the-removal-carries-the-secret.md), [1041](../decisions/1041-a-persons-key-and-three-acts.md); `person-key`, `person-key-for` and `secret-for` are that key named, passed to their devices, and the secret sealed to a key named later). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
+a device holds (`ack`). The workspace's secret is in none of them: it stays as it is ([1056](../decisions/1056-a-workspaces-secret-that-stays.md); one a removal of before
+carries, and `secret-for`, are read still). `person-key` and `person-key-for` are a person's own key named and passed to their devices ([1041](../decisions/1041-a-persons-key-and-three-acts.md)). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
 `remove`, `base`) are no longer read ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
 device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
@@ -114,8 +114,8 @@ from no ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-
 3. **Each record judged as it comes.** A record signed through and through by its maker (a policy
    operation, an identity's event, a vouch) is taken from whoever passed it on: no device can forge one.
    An invite link is taken only from a device already in. From a stranger, only the records
-   that show it is in. The removal that takes a device out carries the workspace's new secret sealed to every
-   person still in (to their own key, which the device taken out is not given again), so it cannot find the others again, nor read what they write. One message carries only so many records, and a
+   that show it is in. A device taken out is let in by none and sent nothing; it keeps the workspace's secret, which
+   stays ([1056](../decisions/1056-a-workspaces-secret-that-stays.md)), so it can still find where the others meet, and reads nothing they write. One message carries only so many records, and a
    device asking again and again is answered in batches: no member can make the others do unbounded work.
 4. **Taken, then acted on.** Once the members change, the device connects to those now in, tells and lets go
    of those now out, and says its new hash to the rest. A device that learns it is itself out first tells the
@@ -137,10 +137,9 @@ sign-outs (`revoke-key`) and the changes of their identity (`key-event`) travel 
 are no entry of its log. One thing of a device is placed: the primary device, hearing a key is signed out (or left
 behind by a recovery or a move), **notes** it in its next checkpoint (`o:` and the key), after all it holds. What
 that key made and was placed before the note stands; what comes after is passed over, on every device, holding the
-sign-out or not. The primary device is believed on which came first. Which secret counts is which removal counts:
-the last removal in the order that counts carries it
-([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a secret made before someone was taken out never
-counts over one made after, and no clock decides. A removal is one from the workspace (not from a group, which
+sign-out or not. The primary device is believed on which came first. No removal makes the workspace's secret anew ([1056](../decisions/1056-a-workspaces-secret-that-stays.md)); where
+removals of before did, which secret counts is which removal counts: the last in the order that counts carries it
+([0916](../decisions/0916-the-removal-carries-the-secret.md)). A removal is one from the workspace (not from a group, which
 anyone may leave), a dropped key, or a key's sign-out that counts, of a key its person's devices signed with,
 passed on by another device of theirs or an admin's
 ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)); a sign-out stands

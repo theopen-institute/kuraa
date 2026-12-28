@@ -49,7 +49,6 @@ import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { WorkspaceSecret } from './workspaceSecret.js';
 import { xwingKeys } from '../boxKey.js';
-import type { SealedSecret } from './policyOps.js';
 import { TIDIED_AT } from './judging.js';
 import { JsonStore } from '../json-store.js';
 import { Remotes } from './remotes.js';
@@ -223,7 +222,6 @@ export class Identity {
       xwing: () => xwingKeys(this.person),
       deviceKey: () => this.deviceKey(),
       personKeys: async () => (this.person ? personKeysHere(this.person) : []),
-      decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       log: (m) => this.log?.(m),
     });
     this.remoteSet = new Remotes({
@@ -278,7 +276,6 @@ export class Identity {
       identities: (list) => this.identities(list),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       tryPolicy: (subject, extra) => this.tryPolicy(subject, extra),
-      sealedSecret: (outgoing) => this.secret.sealed(outgoing),
     });
     this.keyRecords = new KeyRecords({
       workspace: () => this.workspace(),
@@ -290,7 +287,6 @@ export class Identity {
       oneKey: () => this.oneKey,
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       who: (list) => this.who(list),
-      sealedSecret: (outgoing) => this.secret.sealed(outgoing),
       backupXwingOf: async (person) => (await this.sealing()).people.get(person)?.backupXwing ?? null,
     });
   }
@@ -490,15 +486,9 @@ export class Identity {
     return this.secret.secretMatches(list, workspace, secret, link, fromServer);
   }
 
-  /** The secret the removal of `outgoing` devices carries (0916: workspaceSecret.ts); null where none goes out. */
-  sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null> {
-    return this.secret.sealed(outgoing);
-  }
-
-  /** The secret that counts opened here where it can be now, and sealed to each person's key named since its removal was made (1041, 2a: workspaceSecret.ts). */
-  async passSecret(): Promise<number> {
-    await this.secret.applySecret();
-    return this.secret.pass();
+  /** The secret a removal of before made anew, opened here where it can be now (workspaceSecret.ts; 1056: read still). */
+  openSecret(): Promise<void> {
+    return this.secret.applySecret();
   }
 
   /** Whether the secret held here is the one the last counted removal carries (workspaceSecret.ts); false where none carries one. */
@@ -901,24 +891,14 @@ export class Identity {
 
   /**
    * Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an
-   * admin's device (0708). The revocation carries the workspace's secret anew (0916), unless `secret` is false, or the
-   * key's device was retired here (retire).
+   * admin's device (0708).
    */
-  revokeKey(person: string, personKey: string, key: string, proof: string, had: string[] | TipsApart = [], o: { lost?: boolean; admin?: boolean; secret?: boolean } = {}): Promise<void> {
-    return this.keyRecords.revokeKey(person, personKey, key, proof, had, { ...o, secret: o.secret ?? !this.retired.has(key) });
+  revokeKey(person: string, personKey: string, key: string, proof: string, had: string[] | TipsApart = [], o: { lost?: boolean; admin?: boolean } = {}): Promise<void> {
+    return this.keyRecords.revokeKey(person, personKey, key, proof, had, o);
   }
-
-  /** Signing keys of devices retired here (0433: removed with `secret: false`): their revocation carries no new secret, so each may come back by signing in again. */
-  private readonly retired = new Set<string>();
 
   /** Whether this folder is under its device's one key (1040: node.ts says so as it starts): its binding names the device, for the person's other devices to carry (1041). */
   oneKey = false;
-
-  /** A device retired (0433): the revocation of `key`, the key it signs with, carries no new secret when this workspace passes it on (revokeKey). */
-  retire(key: string, retired = true): void {
-    if (retired) this.retired.add(key);
-    else this.retired.delete(key);
-  }
 
   /**
    * Signing keys whose word no longer counts here (dropped, revoked by their person, or no longer theirs since their

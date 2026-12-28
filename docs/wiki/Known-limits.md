@@ -55,6 +55,10 @@
   it made and meets no other device of the workspace, and takes what they write, until they meet one. Many identities
   made at once to flood a workspace's policy can still fill it, as one member no longer can
   ([0702](../decisions/0702-one-holder-and-devices.md)).
+- Someone removed from a workspace, or holding a device of it that was lost, still knows its secret, which stays
+  ([1056](../decisions/1056-a-workspaces-secret-that-stays.md)). They are let in nowhere and read nothing, and can still find the workspace's devices on the network, those
+  added since too, be told by one whose device it is (its name, its person's name), and ask a device whether it
+  holds the workspace still. To be rid of them wholly, the workspace is begun anew as a copy of its own.
 - Whoever runs part of the public directory devices meet through (the DHT), or watches it, sees a workspace's devices
   under a name made from its secret that changes each week, each under its own key, which stays
   ([1040](../decisions/1040-joining-leaving-and-coming-back-on-one-set-of-rules.md)), and their internet addresses. They learn nothing of what is in a workspace, what it is called, or who the people are, nor its ID, which a

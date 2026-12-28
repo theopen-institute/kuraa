@@ -1,14 +1,14 @@
 ---
-status: proposed
+status: done
 area: people
 changes: [0916, 1040, 1041]
 ---
-# 1056 · A workspace's secret that stays, traced before it is built
+# 1056 · A workspace's secret that stays
 
-**Status: proposed (2026-12-27). Nothing built.** The part of "Authority one way" on the workspace's secret (one made
-with the workspace, never made anew at a removal), whose record asked for a trace first: what the secret does on the
-local network and for tunnels, and what carries it. The trace is here, with what it changes in the proposal. It is the
-owner's to decide, as it found one thing the proposal said that is only partly true.
+**Status: done (2026-12-27).** The part of "Authority one way" on the workspace's secret (never made anew at a
+removal), whose record asked for a trace first: what the secret does on the local network and for tunnels, and what
+carries it. The trace is here, with what it changed in the proposal: it found one thing the proposal said that is
+only partly true (what someone removed gains), which the owner weighed and took (2026-12-27).
 
 ## What the secret does today
 
@@ -52,7 +52,7 @@ for devices and people who come later. With a secret that stays, someone removed
 Not gained: being let in, anything written, a tunnel, a place on the local network's sync, or standing in for a
 member to someone joining. A device lost is the same case.
 
-## Proposed, as the trace leaves it
+## Decided
 
 1. **No new secret at a removal, a sign-out or a dropped key.** The fields stay in the operations' form (they are
    in what is signed and in the ID), and say nothing.
@@ -63,29 +63,35 @@ member to someone joining. A device lost is the same case.
 3. **A claim of ownership still makes one** (the same workspace's ID, two workspaces from then on): it is part of
    what keeps them apart.
 4. **`secret-for` is made no more**; read while 2 lasts.
-5. **A device not known says who it is first.** Before a device answers `belongs` from a key it does not know with
-   its name and proof, that key shows a proof or a link. It closes gain 2 and leaves 1 and 3. Not designed: two
-   devices of a workspace that do not know each other (a copy made from your list of workspaces) meet this way
-   today, and one of them must show first.
-6. **Your settings' key sealed to your own key**, once, as the proposal has it: not traced here.
+5. **The gains are taken as a known limit** (the owner: a fair price for a device that was off never losing the
+   others; fraud is answered by a fork, and someone removed has every device's lasting key of before in any case).
+   Said in the wiki's Known limits. To be rid of someone wholly, the workspace is begun anew.
 
-## What the owner is asked
+## Steps
 
-Whether gains 1 to 3 are a fair price for a device that was off never losing the others (by the rule that fraud is
-answered by a fork, and that someone removed has every device's lasting key of before in any case), and whether 5 is
-wanted with it or the change is made without.
+- No secret drawn or sealed at a removal, a dropped key or a sign-out; no `secret-for` made; a device retired
+  (signed out with no new secret) is no case of its own (`workspaceSecret.ts`, `policyMaking.ts`, `keyRecords.ts`,
+  `identity.ts`, `members.ts`). Built.
+- A beginning says the secret only where a removal of before made one anew and this device holds it. Built.
+- What is read still marked `TRANSITION(1056, until 0.41)`. Built.
+- The tests of making anew turned to say none is made; those of reading make an old removal by hand. Built.
+- The wiki: Policy, Policy in full, Keys and codes, Working together, Known limits. The pages said someone out could
+  not read what is written because of the secret, which no code did. Built.
 
-## What it would touch
+## What it costs
 
-About ten test files are of making anew or carrying (`secret-order.test.ts` whole; parts of `records.test.ts`,
-`peers-finding.test.ts`, `peers-forks.test.ts`, `yourWorkspaces.test.ts`, `youStore.test.ts`,
-`hub-carried-one-key.test.ts`, the server's `accounts.test.ts`, the trial `behind.test.ts`, `app.spec.ts`); the
-wiki's Policy, Keys and codes and Working together pages say that someone out cannot find the workspace or read what
-is written because of the secret, the second of which no code does today. `Known-limits.md` said a device's
+- The gains above, for good.
+- A device of an earlier build of protocol 36 makes a secret anew still, and every device follows it, as before.
+- Ticking **This device is lost or stolen** no longer moves where its workspaces' devices meet: it closes the links
+  the device holds and makes your settings' key anew, as before. `Known-limits.md` said a device's
 key on the network changes weekly, which it has not since
 [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md): mended with this record.
 
-## Not decided
+## Later
 
-- Whether the secret stays (above).
-- Whether a device not known says who it is first (5), and which of two that do not know each other does.
+- **A device not known says who it is first.** Before a device answers `belongs` from a key it does not know with
+  its name and proof, that key shows a proof or a link. It would close gain 2 and leave 1 and 3. Not designed: two
+  devices of a workspace that do not know each other (a copy made from your list of workspaces) meet this way
+  today, and one of them must show first.
+- Your settings' key sealed to your own key, once, as the proposal has it: not traced.
+- What reads a removal's secret of before, dropped at 0.41 with its marker; the fields stay in the operations' form.

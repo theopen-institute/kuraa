@@ -6,7 +6,7 @@
 import { randomBytes } from '../base/crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Refusal, type Role } from './policy.js';
-import { firstState, handoverMessage, spaceIdFor, makeOp, type GenesisState, type HandedWord, type MakerStatement, type PolicyOp, type SealedSecret } from './policyOps.js';
+import { firstState, handoverMessage, spaceIdFor, makeOp, type GenesisState, type HandedWord, type MakerStatement, type PolicyOp } from './policyOps.js';
 import { NotAllowed } from '../base/errors.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
@@ -66,10 +66,8 @@ export interface PolicyMakingContext {
   /** Whether an operation would count, judged with the rest, without keeping it (0937: Identity.tryPolicy). */
   tryPolicy(subject: string, extra: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string; person?: string; n?: number }): Promise<{ counts: boolean; refused?: Refusal }>;
   /** The secret the removal of `outgoing` devices carries (0916, workspaceSecret.ts); null where none goes out. */
-  sealedSecret(outgoing: ReadonlySet<string>): Promise<SealedSecret | null>;
 }
 
-type Removal = Extract<PolicyOp, { t: 'revoke' | 'drop' }>;
 
 /**
  * A removal's cutoff as a device makes it (0066, 0959: spaceCutoffs.ts, cutoffHere): the commits it has, the spaces' tips
@@ -145,18 +143,6 @@ export class PolicyMaking {
     return { person, n: statementsOn(list, this.ctx.identities(list)).numbers.get(`${person}\0${key}`) ?? 1 };
   }
 
-  /**
-   * A removal with the secret it carries (0916): the devices it takes out (a person's, a server's, those signing with
-   * the key dropped), and the secret made anew sealed to every other device in; as it is where none goes out.
-   */
-  private async withSecret<O extends Removal>(op: O): Promise<O> {
-    if (op.t === 'revoke' && op.group !== WORKSPACE) return op;
-    const who = await this.ctx.who(await this.ctx.records());
-    const goes = (key: string) => (op.t === 'drop' ? key === op.key : key === op.who || who.personOf.get(key)?.key === op.who);
-    const outgoing = new Set([...who.signsWith].filter(([, key]) => goes(key)).map(([device]) => device));
-    const secret = await this.ctx.sealedSecret(outgoing);
-    return secret ? { ...op, secret } : op;
-  }
 
   /**
    * A change to the policy that only an admin may make (`group`'s, or the
@@ -175,7 +161,7 @@ export class PolicyMaking {
     if (why === 'notAdmin' || why === 'notIn') {
       throw new NotAllowed(op.t === 'perm' ? 'Only an admin can change who can change what' : op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
     }
-    const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key, { mustCount: true });
+    const id = await this.makePolicy(op, key, { mustCount: true });
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
   }
 
@@ -238,8 +224,8 @@ export class PolicyMaking {
     if (was.t === 'genesis' || was.t === 'start' || was.t === 'admit') throw new Error('That change is not one to make again');
     // A removal made again carries a secret of its own (0916), never the one it lost with.
     const again: PolicyOp = was.t === 'join' ? { t: 'grant', group: was.group, who: by ?? '', role: was.role as Role }
-      : was.t === 'revoke' ? await this.withSecret({ t: 'revoke', group: was.group, who: was.who, ...sortedTips(tips), ...opened })
-        : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, ...sortedTips(tips), ...opened })
+      : was.t === 'revoke' ? { t: 'revoke' as const, group: was.group, who: was.who, ...sortedTips(tips), ...opened }
+        : was.t === 'drop' ? { t: 'drop' as const, key: was.key, ...sortedTips(tips), ...opened }
           : was;
     if (again.t === 'grant' && !again.who) throw new Error('Whose that change was is not known here');
     const made = await this.makePolicy(again, key, { mustCount: true });
@@ -388,6 +374,6 @@ export class PolicyMaking {
   async dropKey(target: string, cut: Cutoff | string[], key: KeyPair): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const c: Cutoff = Array.isArray(cut) ? { cutoff: cut } : cut;
-    await this.makeOr(await this.withSecret({ t: 'drop', key: target, ...sortedTips(c), ...(c.open?.length ? { open: c.open } : {}) }), key, new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.'));
+    await this.makeOr({ t: 'drop', key: target, ...sortedTips(c), ...(c.open?.length ? { open: c.open } : {}) }, key, new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.'));
   }
 }

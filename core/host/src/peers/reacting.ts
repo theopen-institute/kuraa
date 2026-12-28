@@ -183,7 +183,7 @@ export class Reacting {
 
   /**
    * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
-   * be the only one of theirs in this workspace), carrying the secret anew where a device signs with it (0916), or as
+   * be the only one of theirs in this workspace), or as
    * an admin's where a device here signs with it (0708); and, for a revocation that counts (0473 L4: not one by a key
    * its identity replaced, nor of a key never theirs), every link still open closed (0676): whoever has the device
    * may hold any link, or know its topic.

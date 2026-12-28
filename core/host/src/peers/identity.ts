@@ -2,27 +2,27 @@
 // with: all kept on the device, never in the files people commit, as git keeps
 // its remotes (see docs/decisions/0028-peers.md).
 //
-// - The workspace's id and secret, and this device's name: git config (`kuraa.*`).
-// - This device's key pair: .git/kuraa/device.json, readable only by its owner.
+// - The workspace's id and secret, and this device's name:
+//   .git/kuraa/device/workspace.json (base/workspaceFile.ts, 1065).
+// - This device's key pair: .git/kuraa/device/device.json, readable only by its owner.
 // - The devices in the workspace (0072): those that sign with a key a person
 //   vouched for, whose person the policy has in it, the key neither dropped nor
 //   revoked; and those that sign with a key the policy has as a server (0099). Each is a git remote whose URL is `kuraa://<device key>`, so
 //   `git fetch laptop` works and their branches are `laptop/main`; the remotes
 //   follow the records (syncRemotes).
-// - Invite links this device made: .git/kuraa/links.json; revoked or used ones,
-//   `kuraa.revokedlinks` (shared with the other devices, as removals are). The
-//   link this device joined by: .git/kuraa/joined-link.
-// - Every record, signed by the device that made it: .git/kuraa/records.json
-//   (records.ts). The config above is what the records this device took say, applied.
+// - Invite links this device made: .git/kuraa/device/links.json; revoked or used ones,
+//   `revokedLinks` in workspace.json (shared with the other devices, as removals are). The
+//   link this device joined by: .git/kuraa/device/joined-link.
+// - Every record, signed by the device that made it: .git/kuraa/shared/records.json
+//   (records.ts). The file and the remotes above are what the records this device took say, applied.
 import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
 import { personKeyFor, personKeysHere, type PersonKeyStatement } from './personKey.js';
 import { lockboxFor } from './spaceKeys.js';
 import { hashing } from '../base/crypto.js';
-import { mkdir, rm } from 'node:fs/promises';
-import { isThereAsync, readIfThere } from '../base/files.js';
+import { rm } from 'node:fs/promises';
+import { isThereAsync, readIfThere, makeFolderIn } from '../base/files.js';
 import { writePrivate } from '../base/keys.js';
-import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
@@ -56,6 +56,7 @@ import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor, type HandoverGive
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
 import type { TipsApart } from './tips.js';
+import { inState, makeStateFolders } from '../base/stateFolder.js';
 
 
 /** At most this many records prove a device to be in (Identity.proof). */
@@ -1011,8 +1012,7 @@ export class Identity {
    */
   async leaveFor(genesis: string): Promise<void> {
     await this.letGoOfPolicy();
-    await this.settings.write((g) => g.unsetSetting('kuraa.secret'));
-    await this.settings.write((g) => g.unsetSetting('kuraa.secretbefore'));
+    await this.settings.setSecret(null);
     await this.setPin(genesis);
   }
 
@@ -1045,7 +1045,7 @@ export class Identity {
       await this.store.writeRecords(records.filter((r) => !(r.kind === 'checkpoint' && before.has(`${r.subject}\0${r.by}`))));
       this.agreed.clear();
       // A log from before protocol 34: its writer begins it again once all of it is placed (fromBefore).
-      await writePrivate(join(this.stateDir, LOG_FROM_BEFORE), '');
+      await writePrivate(inState(this.stateDir, LOG_FROM_BEFORE), '');
       return before.size;
     });
   }
@@ -1072,7 +1072,7 @@ export class Identity {
     if (admits.size && [...read.begun, ...read.keys].some((k) => admits.has(k))) return true;
     const genesis = records.find((r) => r.subject === pin);
     if (!genesis || goesOnFrom(genesis)) return false;
-    if (await isThereAsync(join(this.stateDir, LOG_FROM_BEFORE))) return true;
+    if (await isThereAsync(inState(this.stateDir, LOG_FROM_BEFORE))) return true;
     return records.some((r) => !!r.op && (r.op.t === 'start' || (r.op.t === 'genesis' && !('state' in r.op))));
   }
 
@@ -1080,7 +1080,7 @@ export class Identity {
   // TRANSITION(1020, until 0.41): from then a log from before is begun again whoever has been met. With the logs of
   // 1052 and 1054 (fromBefore), which are read until then: let go sooner, the changes of a device not updated yet,
   // not placed, would be dropped by the tidying (1058).
-  private readonly metSince = new JsonStore<string[]>(() => join(this.stateDir, MET_SINCE), {
+  private readonly metSince = new JsonStore<string[]>(() => inState(this.stateDir, MET_SINCE), {
     private: true,
     makeFolder: false,
     read: (text) => {
@@ -1173,7 +1173,7 @@ export class Identity {
    * device seals nothing of the space and serves none of it (spaceKeyring.ts, access.ts), until a reader it knew has
    * sealed them its latest key, or its own person agrees (letRead).
    */
-  private readonly withheld = new JsonStore<Record<string, string[]>>(() => join(this.stateDir, 'readers-withheld.json'), {
+  private readonly withheld = new JsonStore<Record<string, string[]>>(() => inState(this.stateDir, 'readers-withheld.json'), {
     private: true,
     makeFolder: false,
     read: (text) => {
@@ -1188,7 +1188,7 @@ export class Identity {
    * the beginning is pinned and until those it names besides are withheld from (withholdNamed): stopped between the
    * pin and that note, the device went on under the beginning withholding from no one, the policy of before gone.
    */
-  private readonly readBefore = new JsonStore<{ genesis: string; read: Record<string, string[]>; out?: string[] } | null>(() => join(this.stateDir, 'readers-before.json'), {
+  private readonly readBefore = new JsonStore<{ genesis: string; read: Record<string, string[]>; out?: string[] } | null>(() => inState(this.stateDir, 'readers-before.json'), {
     private: true,
     makeFolder: false,
     read: (text) => {
@@ -1252,7 +1252,7 @@ export class Identity {
   }
 
   /** The beginnings of the log this device has gone on from (1020), and what it lost at each: kept here alone, for what it says after (begunSaid). */
-  private readonly beginnings = new JsonStore<Beginning[]>(() => join(this.stateDir, 'beginnings.json'), {
+  private readonly beginnings = new JsonStore<Beginning[]>(() => inState(this.stateDir, 'beginnings.json'), {
     private: true,
     makeFolder: false,
     read: (text) => {
@@ -1267,7 +1267,7 @@ export class Identity {
    * (1059): its own grants, removals and rules, and a place in the workspace for each person it let in by a link whose
    * join was not kept. Made by Reacting as the policy next changes, once; kept here alone until then.
    */
-  private readonly again = new JsonStore<{ under: string; ops: AgainOp[] } | null>(() => join(this.stateDir, 'made-again.json'), {
+  private readonly again = new JsonStore<{ under: string; ops: AgainOp[] } | null>(() => inState(this.stateDir, 'made-again.json'), {
     private: true,
     makeFolder: false,
     read: (text) => {
@@ -1281,7 +1281,7 @@ export class Identity {
    * and the word that let it in, kept until the join is made or refused for another reason (1064, step 3). In memory
    * alone, a restart lost it: the device had the workspace's secret and its history, and was in no one's People.
    */
-  private readonly waitingJoin = new JsonStore<JoinWaiting | null>(() => join(this.stateDir, 'join-waiting.json'), {
+  private readonly waitingJoin = new JsonStore<JoinWaiting | null>(() => inState(this.stateDir, 'join-waiting.json'), {
     private: true,
     makeFolder: false,
     read: (text) => {
@@ -1464,7 +1464,7 @@ export class Identity {
   }
 
   /** The log this device went on from still written since (linesBeside): when it was last seen so, kept here alone. */
-  private readonly writtenBefore = new JsonStore<{ under: string; seen: number } | null>(() => join(this.stateDir, 'written-before.json'), {
+  private readonly writtenBefore = new JsonStore<{ under: string; seen: number } | null>(() => inState(this.stateDir, 'written-before.json'), {
     private: true,
     makeFolder: false,
     read: (text) => {
@@ -1763,11 +1763,11 @@ export class Identity {
       // short anywhere, it is done again or finished as the device starts (goOnIfBegun): each step may run twice.
       // Who read each sealed space until now, noted before the pin (readBefore): what withholdNamed goes by.
       await this.readBefore.change(() => ({ genesis, read: Object.fromEntries([...read].map(([space, people]) => [space, [...people].sort()])), out: [...held.out.people.keys()].sort() }));
-      await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
+      await this.settings.forgetRevokedLinks();
       await this.forgetChain();
       await rm(this.inviting.linksFile, { force: true });
-      await rm(join(this.stateDir, LOG_FROM_BEFORE), { force: true });
-      await rm(join(this.stateDir, MET_SINCE), { force: true });
+      await rm(inState(this.stateDir, LOG_FROM_BEFORE), { force: true });
+      await rm(inState(this.stateDir, MET_SINCE), { force: true });
       await this.setPin(genesis);
       await this.leaveBefore();
       this.unapplied = true;
@@ -1804,7 +1804,7 @@ export class Identity {
     };
     const past = records.filter(gone);
     if (!past.length) return;
-    const file = join(this.stateDir, LOGS_BEFORE, `${follows.from}.json`);
+    const file = inState(this.stateDir, LOGS_BEFORE, `${follows.from}.json`);
     // Added to what a move cut short, or the greater of two beginnings left, wrote there before.
     let had: MemberRecord[] = [];
     try {
@@ -1814,7 +1814,8 @@ export class Identity {
       // Not whole: written again.
     }
     const sigs = new Set(had.map((r) => r.sig));
-    await mkdir(join(this.stateDir, LOGS_BEFORE), { recursive: true });
+    await makeStateFolders(this.stateDir);
+    await makeFolderIn(inState(this.stateDir, LOGS_BEFORE));
     await writePrivate(file, JSON.stringify({ workspace: ws.id, genesis: follows.from, goesOn: pin, left: Date.now(), records: [...had, ...past.filter((r) => !sigs.has(r.sig))] }));
     await this.store.writeRecords(records.filter((r) => !gone(r)));
     this.unapplied = true;
@@ -1829,21 +1830,21 @@ export class Identity {
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
       await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
-      await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
-      await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
+      await this.settings.forgetRevokedLinks();
+      await this.settings.setPin(null);
       await this.forgetChain();
       await rm(this.inviting.linksFile, { force: true });
-      await rm(join(this.stateDir, 'beginnings.json'), { force: true });
+      await rm(inState(this.stateDir, 'beginnings.json'), { force: true });
       // The logs of before kept beside (goOnUnder) go with the workspace they were of (the owner, 24 December).
-      await rm(join(this.stateDir, LOGS_BEFORE), { recursive: true, force: true });
-      await rm(join(this.stateDir, LOG_FROM_BEFORE), { force: true });
-      await rm(join(this.stateDir, MET_SINCE), { force: true });
+      await rm(inState(this.stateDir, LOGS_BEFORE), { recursive: true, force: true });
+      await rm(inState(this.stateDir, LOG_FROM_BEFORE), { force: true });
+      await rm(inState(this.stateDir, MET_SINCE), { force: true });
     });
   }
 
   /**
    * The workspace begun again here, this person its owner (fork): a new genesis carrying `state`, and a secret of its
-   * own in the config (0916: no record carries it; whoever joins by a link is handed it). Its genesis.
+   * own in its file (0916: no record carries it; whoever joins by a link is handed it). Its genesis.
    */
   private async beginAgain(person: string, key: KeyPair, state: GenesisState): Promise<string> {
     await this.letGoOfPolicy();
@@ -2276,13 +2277,11 @@ export class Identity {
     const list = await this.records();
     const ws = await this.workspace();
     if (!ws) return;
-    // A workspace from before 0136: its config, which holds the secret, was readable by everyone on the computer.
-    await this.settings.closeConfig();
     const mine = list.filter((r) => r.workspace === ws.id);
     await this.remoteSet.syncRemotesNow();
     const revoked = new Set(await this.revokedLinks());
     for (const r of mine) if (r.kind === 'revoke-link' && !revoked.has(r.subject)) {
-      await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
+      await this.settings.revokeLink(r.subject);
       revoked.add(r.subject);
     }
     await this.secret.applySecret();
@@ -2309,7 +2308,7 @@ export class Identity {
 
   /** Apply a record taken. */
   private async apply(r: MemberRecord, o: { secretLater?: boolean } = {}): Promise<void> {
-    if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
+    if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.revokeLink(r.subject);
     // A removal, which carries the secret (0916), a checkpoint, which orders them, or who is out, and so whose counts (0136);
     // `secretLater`: once for all the records being taken.
     if (!o.secretLater && (r.kind === 'checkpoint' || r.kind === 'secret-for' || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();

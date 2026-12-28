@@ -1,10 +1,10 @@
 // The names this device has seen each person of a workspace go by (0292), kept beside its records
-// (.git/kuraa/names-seen.json): when one changes, what it was and when this device first saw the new one, for People to
+// (.git/kuraa/shared/names-seen.json): when one changes, what it was and when this device first saw the new one, for People to
 // say "formerly …" a while. Only what this device saw: a workspace keeps only the latest name each key was vouched for
 // with, so once every computer of theirs has said the new one, the old is nowhere on record. A device that never saw
 // the old name says nothing of it, as its people were never misled by it.
-import { join } from 'node:path';
-import { makeFolderIn, readIfThere } from '../base/files.js';
+import { readIfThere } from '../base/files.js';
+import { inState, makeStateFolders } from '../base/stateFolder.js';
 import { writePrivate } from '../base/keys.js';
 
 /** A person's name as this device saw it: now, and, where it changed, what it was and when this device first saw it so. */
@@ -44,7 +44,7 @@ export class NamesSeen {
   constructor(private readonly stateDir: string) {}
 
   private get file(): string {
-    return join(this.stateDir, 'names-seen.json');
+    return inState(this.stateDir, 'names-seen.json');
   }
 
   private async read(): Promise<Record<string, SeenName>> {
@@ -65,7 +65,7 @@ export class NamesSeen {
     const done = this.queue.then(async () => {
       const { seen, changed } = noteNames(await this.read(), now, at);
       if (changed) {
-        await makeFolderIn(this.stateDir);
+        await makeStateFolders(this.stateDir);
         await writePrivate(this.file, JSON.stringify(seen, null, 1));
       }
       const out = new Map<string, { from: string; at: number }>();

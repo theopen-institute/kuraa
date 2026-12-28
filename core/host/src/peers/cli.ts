@@ -24,7 +24,7 @@
 // and passed on (records.ts), and every other device takes it.
 import { parseOrExplain } from '../cli-help.js';
 import { hostTopics } from '../cli-topics.js';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { Identity } from './identity.js';
@@ -47,6 +47,8 @@ import { recoverIdentity } from '../recovery.js';
 import { boxKeys } from '../boxKey.js';
 import { isHexKey } from './shapes.js';
 import { readSecretFile, seenOnCommandLine } from '../base/secretGiven.js';
+import { inState, stateDirIn } from '../base/stateFolder.js';
+import { stateDirOf } from '../stateDir.js';
 
 /** Commands, and other names they go by. */
 const ALIASES: Record<string, string> = { link: 'invite', links: 'invites', 'revoke-link': 'revoke-invite', backup: 'online' };
@@ -58,7 +60,7 @@ async function storedHints(dir: string, id: Identity, relays: string[]): Promise
   const git = repositoryAt(resolve(dir));
   let h: { tcp?: Record<string, string[]>; relays?: string[] } = {};
   try {
-    h = JSON.parse(await readFile(join(await git.gitDir(), 'kuraa', 'hints.json'), 'utf8')) as typeof h;
+    h = JSON.parse(await readFile(inState(stateDirIn(await git.gitDir()), 'hints.json'), 'utf8')) as typeof h;
     // eslint-disable-next-line kuraa/read-not-absent -- invite hints only
   } catch { /* none yet */ }
   const members = new Set((await id.members()).map((m) => m.key));
@@ -96,7 +98,7 @@ async function personNamed(id: Identity, name: string): Promise<string> {
 async function identityAt(dir: string): Promise<{ git: Repository; id: Identity }> {
   const git = repositoryAt(resolve(dir));
   if (!(await git.isRepo())) throw new Error(`Not a git repository: ${resolve(dir)}`);
-  return { git, id: new Identity(git, join(await git.gitDir(), 'kuraa')) };
+  return { git, id: new Identity(git, await stateDirOf(git)) };
 }
 
 /** A peer command, as typed. */

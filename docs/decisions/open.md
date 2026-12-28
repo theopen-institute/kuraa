@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 577 left for later, in 424 records.
+360 not decided and 579 left for later, in 425 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 136
+- [Sync, history and backups](#sync-history-and-backups): 138
 - [Identity, keys and permissions](#identity-keys-and-permissions): 195
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1879,6 +1879,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The trial on a copy of real state: `dev/scripts/trial-on-copy/` (its README says how the copy is made and kept apart, and how the Keychain is asked).
 - A computer restored from a backup, or moved to a new one (found by the trial on a copy, 2026-12-26; older than this record): the logs sealed packs travel in (hypercore's, in each repository's `kuraa/pack-logs`) carry…
 - No merge and no release (the owner, 2026-12-26) until the trials have run as tests against the branch, and the owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.
+
+### [1065](1065-the-state-folder-sorted.md) What Kuraa keeps of a workspace on a device, sorted by what may be done with it
+
+*Later* ([Later](1065-the-state-folder-sorted.md#later)):
+
+- At 0.41, the carry and the reading of git's config in its place dropped.
+- A history whose folder is gone put back as a folder from the same list, not only removed.
 
 ## Identity, keys and permissions
 

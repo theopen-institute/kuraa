@@ -398,7 +398,7 @@ describe('a server, run from its folder (0099)', () => {
     git(w.path, 'update-ref', '-d', branch);
     await server(data);
     expect((await listServer(data)).map((x) => x.id)).toEqual([w.id]);
-    expect(existsSync(join(w.path, '.git', 'kuraa', 'joined-link'))).toBe(true);
+    expect(existsSync(join(w.path, '.git', 'kuraa', 'device', 'joined-link'))).toBe(true);
     expect(existsSync(join(data, 'workspaces', '.set-aside'))).toBe(false);
   });
 
@@ -460,12 +460,12 @@ describe('a server, run from its folder (0099)', () => {
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in');
     await s.close();
     running.splice(running.indexOf(s), 1);
-    // A second copy listed, which cannot open (its sync's state a file, its repository and settings kept), listed
+    // A second copy listed, which cannot open (its records' folder a file, its repository and what workspace it is kept), listed
     // first, as the older.
     const second = join(data, 'workspaces', 'shared-workspace-9');
     execFileSync('cp', ['-R', w.path, second]);
-    rmSync(join(second, '.git', 'kuraa'), { recursive: true, force: true });
-    writeFileSync(join(second, '.git', 'kuraa'), '');
+    rmSync(join(second, '.git', 'kuraa', 'shared'), { recursive: true, force: true });
+    writeFileSync(join(second, '.git', 'kuraa', 'shared'), '');
     const list = join(data, 'workspaces', '.kuraa-workspaces.json');
     const entries = JSON.parse(readFileSync(list, 'utf8')) as { id: string; dir: string }[];
     writeFileSync(list, JSON.stringify([{ ...entries[0], id: 'shared-workspace-9', dir: second }, ...entries]));

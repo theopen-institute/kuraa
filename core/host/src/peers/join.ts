@@ -13,7 +13,7 @@
 // workspace's host to go on with (PeerNode.becomeMember) rather than connect to
 // every device anew. Steps are told to `progress` as they happen.
 import { mkdir, readdir } from 'node:fs/promises';
-import { takeDeviceKey } from '../storedKeys.js';
+import { takeDeviceKey, deviceKeyFile } from '../storedKeys.js';
 import { writeAtomic } from '../base/files.js';
 import { awaitHistory } from '../base/historyAwaited.js';
 import { join, resolve } from 'node:path';
@@ -35,6 +35,7 @@ import type { Login } from '../repository.js';
 import { parseAddress } from './tcp.js';
 import { unreached } from './pair-diagnosis.js';
 import { JoinReport, keepFailedJoin } from './joinReport.js';
+import { inState, makeStateFolders, stateDirIn } from '../base/stateFolder.js';
 
 /** Whom the device joining is for (DeviceFor): their keys, and what is given in place of reading them (a test's, a server device's). */
 export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
@@ -173,9 +174,10 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       git = repositoryAt(dir);
     }
   }
-  const stateDir = join(await git.gitDir(), 'kuraa');
-  if (o.deviceKey && !o.inPlace) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
-  else if (o.deviceKeyFrom && !o.inPlace) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null));
+  const stateDir = stateDirIn(await git.gitDir());
+  await makeStateFolders(stateDir);
+  if (o.deviceKey && !o.inPlace) await createOnly(deviceKeyFile(stateDir), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom && !o.inPlace) await takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null);
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
   // devices it names; the secret comes with the welcome.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
@@ -645,9 +647,10 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     await o.apart(dir);
     git = repositoryAt(dir);
   }
-  const stateDir = join(await git.gitDir(), 'kuraa');
-  if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
-  else if (o.deviceKeyFrom) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null));
+  const stateDir = stateDirIn(await git.gitDir());
+  await makeStateFolders(stateDir);
+  if (o.deviceKey) await createOnly(deviceKeyFile(stateDir), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom) await takeDeviceKey(stateDir, o.deviceKeyFrom!, o.keys?.file ?? null);
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
     ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
@@ -679,14 +682,13 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   for (const d of candidates) await node.identity.addRemote(d.key, d.name);
   if (!o.servers) await node.identity.takeRecords(records);
   // Where the device copied from takes connections: dialled there, whatever the DHT says.
-  await mkdir(stateDir, { recursive: true });
   // Its servers too, where the entry says (0789): a phone on a mobile network may not find them by the DHT in time.
   const tcp: Record<string, string[]> = {};
   for (const d of candidates) {
     const at = (Array.isArray(d.tcp) ? d.tcp : d.tcp ? [d.tcp] : []).filter((a) => parseAddress(a)).slice(0, 4);
     if (at.length) tcp[d.key] = at;
   }
-  if (Object.keys(tcp).length) await writeAtomic(join(stateDir, 'hints.json'), JSON.stringify({ tcp, relays: [], seen: {} }), { mode: 0o600 });
+  if (Object.keys(tcp).length) await writeAtomic(inState(stateDir, 'hints.json'), JSON.stringify({ tcp, relays: [], seen: {} }), { mode: 0o600 });
   const names = candidates.map((d) => d.name).join(' or ');
   const asking = o.servers ? { servers: names } : {};
   let said = '';
@@ -849,9 +851,10 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
     await o.apart(dir);
     git = repositoryAt(dir);
   }
-  const stateDir = join(await git.gitDir(), 'kuraa');
-  if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
-  else if (o.deviceKeyFrom) await mkdir(stateDir, { recursive: true }).then(() => takeDeviceKey(stateDir, o.deviceKeyFrom!, o.personFile ?? null));
+  const stateDir = stateDirIn(await git.gitDir());
+  await makeStateFolders(stateDir);
+  if (o.deviceKey) await createOnly(deviceKeyFile(stateDir), keyJson(o.deviceKey));
+  else if (o.deviceKeyFrom) await takeDeviceKey(stateDir, o.deviceKeyFrom!, o.personFile ?? null);
   const identity = new Identity(git, stateDir);
   const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;
   await identity.adopt({ id, secret, forkedFrom });

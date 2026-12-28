@@ -90,6 +90,8 @@ import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-k
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
 import type { Backups, BackupStore } from './backups.js';
 import { BackupsKept } from './backups-kept.js';
+import { inState, makeStateFolders, stateDirIn } from './base/stateFolder.js';
+import { stateDirOf } from './stateDir.js';
 
 /** When this device's history is first checked after the host starts, and how often after (0826). */
 const HISTORY_FIRST_MS = 60_000;
@@ -392,12 +394,12 @@ export class Host implements HostPorts, HostServed {
   changes: ChangeFeed | null = null;
   private cacheDir = '';
   /** What a delete took away, held a while so it can be undone (0397), beside the room cache. */
-  readonly deleted = new DeletedFiles(() => join(this.cacheDir, '..', 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m), async (folder) => {
+  readonly deleted = new DeletedFiles(() => inState(stateDirIn(this.gitDirPath), 'deleted'), (p) => this.resolvePath(p, { link: 'self' }), (m) => this.log(m), async (folder) => {
     await this.putAwayFolder(folder);
   });
   /** What another device's work deletes, put away here, never removed outright (0822). */
   readonly deletedElsewhere = new IncomingDeletions({
-    dir: () => join(this.cacheDir, '..', 'deleted-elsewhere'),
+    dir: () => inState(stateDirIn(this.gitDirPath), 'deleted-elsewhere'),
     resolve: (p) => this.resolvePath(p, { link: 'self' }),
     away: (folder) => this.putAwayFolder(folder),
     name: () => this.name,
@@ -406,14 +408,14 @@ export class Host implements HostPorts, HostServed {
 
   /** A folder of what was deleted put away: to the system's Trash where the device gives one, else kept here a while (0809), as a deleted workspace is. */
   private async putAwayFolder(folder: string): Promise<Awaited<ReturnType<typeof putAway>>> {
-    const kept = join(this.cacheDir, '..', 'deleted-kept');
+    const kept = inState(stateDirIn(this.gitDirPath), 'deleted-kept');
     await sweepKept(kept, { log: (m) => this.log(m) });
     const went = await putAway(folder, { trash: this.options.trash?.() ?? null, kept, log: (m) => this.log(m) });
     if ('kept' in went) this.log(`what was deleted is kept ${KEPT_DAYS} days as ${went.kept}`);
     return went;
   }
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
-  readonly shownTexts = new ShownTexts({ dir: async () => join(await this.git.gitDir(), 'kuraa', 'text'), log: (m) => this.log(m) });
+  readonly shownTexts = new ShownTexts({ dir: async () => inState(stateDirIn(await this.git.gitDir()), 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
   private readonly factsCache = new Map<string, FileFacts>();
   /** The workspace's files, as the file list shows them (file-list.ts). */
@@ -646,7 +648,10 @@ export class Host implements HostPorts, HostServed {
     // Before anything is read by its type or merged: the files the workspace has read by a given type (0888).
     this.takeReads();
     this.paths.realDir = realpathSync(this.dir);
-    this.cacheDir = join(this.gitDirPath, 'kuraa', 'rooms');
+    steps.begin('its state');
+    const stateDir = await stateDirOf(this.git, (m) => this.log(m));
+    await makeStateFolders(stateDir);
+    this.cacheDir = inState(stateDir, 'rooms');
     // Before anything here writes: a feature starting (the codebook moved into .kuraa, 0082) writes through a
     // temporary file of the same kind, which this would take away half-way.
     steps.begin('taking away what a run before left');
@@ -722,7 +727,7 @@ export class Host implements HostPorts, HostServed {
   private async startRunner(providers: RunProviders, run: RunOptions | undefined): Promise<void> {
     this.runner = new Runner({
       root: this.dir,
-      stateDir: join(await this.git.gitDir(), 'kuraa'),
+      stateDir: stateDirIn(await this.git.gitDir()),
       providers,
       options: run,
       broadcast: (path, message) => this.broadcastPath(path, message),
@@ -762,10 +767,10 @@ export class Host implements HostPorts, HostServed {
 
   /** Documents rendered (renders.ts), and the blocks' drawings they read. */
   private async startRenders(): Promise<void> {
-    this.drawings = new Drawings(join(await this.git.gitDir(), 'kuraa', 'drawings'));
+    this.drawings = new Drawings(inState(stateDirIn(await this.git.gitDir()), 'drawings'));
     this.renders = new Renders({
       root: this.dir,
-      stateDir: join(await this.git.gitDir(), 'kuraa'),
+      stateDir: stateDirIn(await this.git.gitDir()),
       drawings: this.drawings,
       typeFor: (p) => this.typeFor(p),
       runner: this.runner,

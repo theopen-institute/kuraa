@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { signedList } from '@kuraa-writer/kernel/signed';
 import fc from 'fast-check';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -35,6 +35,7 @@ import { commitSigned, commitSigner, splitSignature, sshPublicKey, writeAllowedS
 import { Git } from '../src/git.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import type { Repository } from '../src/repository.js';
+import { workspaceSaid } from './workspaceSaid.js';
 
 const WS = 'ab'.repeat(16);
 const ada = crypto.keyPair();
@@ -949,8 +950,8 @@ describe('a device and its records', () => {
     const removal = (await id.records()).find((r) => r.kind === 'policy' && r.op?.t === 'revoke')!;
     expect(removal.op!.t === 'revoke' && removal.op.secret).toBeUndefined();
     expect(JSON.stringify(await id.records())).not.toContain(ws.secret);
-    expect((await new Git(dir).out(['config', 'kuraa.secret']))).toBe(ws.secret);
-    if (process.platform !== 'win32') expect(statSync(join(dir, '.git', 'kuraa', 'records.json')).mode & 0o077).toBe(0);
+    expect(workspaceSaid(dir, 'secret')).toBe(ws.secret);
+    if (process.platform !== 'win32') expect(statSync(join(dir, '.git', 'kuraa', 'shared', 'records.json')).mode & 0o077).toBe(0);
   });
 
   // 0136, 0916: which secret counts is which removal counts, in the records' one order: a device taking the records in
@@ -1034,19 +1035,15 @@ describe('a device and its records', () => {
     });
   });
 
-  // 0136: the secret is in the repository's config, which git makes readable by everyone on the computer.
-  it.skipIf(process.platform === 'win32')('keeps the config that holds its secret from other users of the computer: made, at its start, written again, forked', async () => {
+  // 0136, 1065: the secret is in a file of its own, never in the repository's config, which git makes readable by everyone.
+  it.skipIf(process.platform === 'win32')('keeps the file that holds its secret from other users of the computer: made, at its start, written again, forked', async () => {
     const { dir, id } = repo();
-    const config = join(dir, '.git', 'config');
-    const open = () => statSync(config).mode & 0o077;
-    expect(open()).not.toBe(0);
+    const fileOf = (d: string) => join(d, '.git', 'kuraa', 'device', 'workspace.json');
+    const open = () => statSync(fileOf(dir)).mode & 0o077;
     const { ws, myKey } = await founded(id);
     expect(open()).toBe(0);
-    // A workspace from before, its config as git made it: closed when the device starts (reconcile).
-    chmodSync(config, 0o644);
-    await id.reconcile();
-    expect(open()).toBe(0);
-    // Written again by git (a setting, a remote): still closed.
+    expect(readFileSync(join(dir, '.git', 'config'), 'utf8')).not.toContain(ws.secret);
+    // Written again: still closed.
     await id.setDeviceName('laptop');
     const b = inRecords(ws.id, bo, 'Bo');
     await id.takeRecords(b.records);
@@ -1054,7 +1051,6 @@ describe('a device and its records', () => {
     await id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
     expect(open()).toBe(0);
     // Forked: the secret of the one it came from is kept there too.
-    chmodSync(config, 0o644);
     await new Git(dir).run(['commit', '-q', '--allow-empty', '-m', 'first'], { env: { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.org', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.org' } });
     await id.fork(await new Git(dir).out(['rev-parse', 'HEAD']));
     expect(await id.originSecret()).toMatch(/^[0-9a-f]{64}$/);
@@ -1062,7 +1058,7 @@ describe('a device and its records', () => {
     // A device joining: closed before the secret is written.
     const other = repo();
     await other.id.adopt({ id: WS, secret: 'cd'.repeat(32), forkedFrom: null });
-    expect(statSync(join(other.dir, '.git', 'config')).mode & 0o077).toBe(0);
+    expect(statSync(fileOf(other.dir)).mode & 0o077).toBe(0);
   });
 
   it('announces each maker’s latest few links, so someone writing dozens pushes no one else’s out (0974)', async () => {
@@ -1126,7 +1122,8 @@ describe('signed commits', () => {
     const signed = await commitSigned(git, ['notes.md'], 'Second', ada);
     expect(await new Git(dir).out(['rev-parse', 'HEAD^'])).toBe(first);
     expect(sshPublicKey(ada.publicKey)).toMatch(/^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA/);
-    await writeAllowedSigners(git, join(dir, '.git', 'kuraa', 'allowed_signers'), [{ name: 'ada-laptop', key: hex(ada) }]);
+    mkdirSync(join(dir, '.git', 'kuraa', 'history'), { recursive: true });
+    await writeAllowedSigners(git, join(dir, '.git', 'kuraa', 'history', 'allowed_signers'), [{ name: 'ada-laptop', key: hex(ada) }]);
     const v = await new Git(dir).run(['verify-commit', signed], { allowFail: true });
     expect(v.code).toBe(0);
     expect(v.stderr).toContain('Good "git" signature for ada-laptop');
@@ -1267,7 +1264,8 @@ describe('the records’ count (0831 R3)', () => {
         const dir = mkdtempSync(join(tmpdir(), 'kuraa-count-'));
         try {
           const store = new RecordStore(dir);
-          const file = join(dir, 'records.json');
+          mkdirSync(join(dir, 'shared'));
+          const file = join(dir, 'shared', 'records.json');
           const seen = new Map<number, string>();
           let held: MemberRecord[] = [];
           const sigs = (l: readonly MemberRecord[]) => l.map((r) => r.sig).sort().join();
@@ -1336,7 +1334,7 @@ describe('the records’ count (0831 R3)', () => {
     expect(second).not.toBe(first);
     expect(second.role(b.id)).toBe('member');
     // The records written by another process (the CLI) as they were before it: as the file has them.
-    const file = join(dir, '.git', 'kuraa', 'records.json');
+    const file = join(dir, '.git', 'kuraa', 'shared', 'records.json');
     writeFileSync(file, JSON.stringify((await id.records()).filter((r) => !(r.kind === 'policy' && r.op?.t === 'grant' && r.op.who === b.id))));
     const t = new Date(Date.UTC(2020, 0, 1));
     utimesSync(file, t, t);

@@ -17,6 +17,7 @@ import { runsMessage, type RunSessionInfo } from './run-messages.js';
 import type { RunEnvironment, RunOptions } from './run-environment.js';
 import type { RunPackages } from './run-packages.js';
 import type { RunCache } from './run-cache.js';
+import { inState } from './base/stateFolder.js';
 
 const MAX_TEXT = 200_000;
 /** The most outputs a run keeps (a loop that draws ten thousand plots, say). */
@@ -336,7 +337,7 @@ export class RunSessions {
     const byNow = () => this.active.get(path)?.record.by ? { ...this.active.get(path)!.record.by, email: '' } : null;
     // Scratch of its own, emptied: what an earlier session left (all it was allowed to write, say) is not this one's.
     // Another folder if that one cannot be emptied (0136): what code left never stops the document's next session.
-    const scratch = await emptiedDir(join(this.o.stateDir, 'run', 'scratch', `${hashing('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`));
+    const scratch = await emptiedDir(inState(this.o.stateDir, 'run', 'scratch', `${hashing('sha1').update(path).digest('hex').slice(0, 12)}-${engine.id}`));
     if (s.dropped) throw new Error('The session was stopped before it started.');
     // What code run for this document may read: not files some of its readers may not (0066).
     const ctx = this.environment.context(engine, config);

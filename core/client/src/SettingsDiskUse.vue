@@ -3,9 +3,11 @@
 // its history (every version saved) and Kuraa's records (who is in it, in order, and what this device keeps for it),
 // each with a count, the whole, and what is free on the disk; and what is kept of workspaces deleted or taken off where
 // there is no Trash (a phone: 0900). Read from the disk as Settings opens (it may take a
-// moment for many files), the owner's alone, as the folders are (0047).
+// moment for many files), the owner's alone, as the folders are (0047). Under it, the histories whose folder is gone and
+// which no workspace listed has (1065), each removed only as its owner asks.
 import { computed, shallowRef, watch } from 'vue';
-import type { DiskTaken, DiskUse, HubApi } from './hubApi.js';
+import { askConfirm } from './ask.js';
+import type { DiskTaken, DiskUse, HubApi, LeftHistory } from './hubApi.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 
@@ -46,6 +48,30 @@ const summary = computed(() => {
   const all = S.diskUse.inAll(S.images.bytes(totals.value.all), u.workspaces.length);
   return u.disk ? `${all} ${S.diskUse.free(S.images.bytes(u.disk.free), S.images.bytes(u.disk.size))}` : all;
 });
+
+/** What a history whose folder is gone holds: its versions, and the day of the last. */
+function heldBy(h: LeftHistory): string {
+  if (h.versions == null) return '';
+  const versions = S.diskUse.versions(h.versions);
+  return h.last === null ? versions : S.diskUse.leftWhat(versions, new Date(h.last).toLocaleDateString());
+}
+
+const leftFailed = shallowRef('');
+const removing = shallowRef(false);
+async function removeLeft(h: LeftHistory): Promise<void> {
+  if (!(await askConfirm(S.diskUse.leftAsk(h.name, h.folder), S.diskUse.leftRemoveOk, true))) return;
+  const hub = props.hub;
+  leftFailed.value = '';
+  removing.value = true;
+  try {
+    const left = await hub.thisDevice.removeHistory(h.id);
+    if (hub === props.hub && use.value) use.value = { ...use.value, left };
+  } catch (e) {
+    leftFailed.value = (e as Error).message;
+  } finally {
+    removing.value = false;
+  }
+}
 
 /** Past this many workspaces the table is folded, the whole still said above it (0722: a part kept under a window high). */
 const FOLD_PAST = 8;
@@ -88,6 +114,17 @@ const FOLD_PAST = 8;
           </tfoot>
         </table>
       </component>
+      <details v-if="use.left?.length" data-testid="disk-use-left">
+        <summary>{{ S.diskUse.left(use.left.length, S.images.bytes(sum(use.left))) }}<HelpTip :text="S.diskUse.leftHint" :about="S.diskUse.left(use.left.length, S.images.bytes(sum(use.left)))" /></summary>
+        <ul class="disk-use-left">
+          <li v-for="h in use.left" :key="h.id" :data-testid="`disk-use-left-${h.id}`">
+            <span class="disk-use-left-what" :title="h.folder">{{ h.name }}<span class="disk-use-count">{{ heldBy(h) }}</span></span>
+            <span>{{ bytes(h) }}</span>
+            <button type="button" :disabled="removing" :aria-label="S.diskUse.leftRemoveAbout(h.name)" @click="removeLeft(h)">{{ S.diskUse.leftRemove }}</button>
+          </li>
+        </ul>
+      </details>
+      <span v-if="leftFailed" class="pref-hint warn" role="alert">{{ leftFailed }}</span>
     </template>
   </fieldset>
 </template>
@@ -98,5 +135,8 @@ const FOLD_PAST = 8;
 .disk-use-table th:first-child { padding-left: 0; text-align: left; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .disk-use-table thead th { font-size: var(--fs-12); font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
 .disk-use-table tfoot th, .disk-use-table tfoot td { font-weight: 600; border-top: 1px solid var(--border); }
+.disk-use-left { margin: 0; padding: 0; list-style: none; }
+.disk-use-left li { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-4) 0; font-variant-numeric: tabular-nums; }
+.disk-use-left-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .disk-use-count { display: block; font-size: var(--fs-11); color: var(--muted); }
 </style>

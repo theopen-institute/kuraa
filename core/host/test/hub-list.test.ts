@@ -4,13 +4,13 @@
 // reach), as a slow disk would hold it. A workspace's host opens after the list's turn that listed it (0831 R10d): held
 // as it starts (host-start.ts's startHost, stood in for here), as a folder a cloud storage service keeps would hold it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import createTestnet from 'hyperdht/testnet.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
 import type { WorkspaceTable } from '../src/hub-workspaces.js';
+import { sayWorkspace, workspaceSaid } from './workspaceSaid.js';
 
 const held = vi.hoisted(() => ({ next: null as null | { reached: () => void; release: Promise<void> } }));
 vi.mock('../src/base/files.js', async (importOriginal) => {
@@ -132,10 +132,10 @@ describe('a hub’s list of workspaces', () => {
       const listed = async () => ((await (await call('/hub/api/workspaces')).json()) as { workspaces: { id: string; workspace?: string }[] }).workspaces.find((w) => w.id === 'field-notes')?.workspace;
       // Syncing, as an invitation made turns it on.
       expect((await call('/w/field-notes/api/peers/links', { method: 'POST', body: JSON.stringify({ hours: 1 }) })).status).toBe(201);
-      const own = execFileSync('git', ['config', 'kuraa.workspace'], { cwd: dir, encoding: 'utf8' }).trim();
+      const own = workspaceSaid(dir, 'workspace');
       expect(await listed()).toBe(own);
       // Its settings changed under it: the list goes on saying what its devices have, not reading them again.
-      execFileSync('git', ['config', 'kuraa.workspace', 'ff'.repeat(16)], { cwd: dir });
+      sayWorkspace(dir, { workspace: 'ff'.repeat(16) });
       expect(await listed()).toBe(own);
     } finally {
       for (const h of running.splice(0)) await h.close();

@@ -1,12 +1,12 @@
 // A workspace's syncing with its other devices, as long as it lasts (1000 S4: out of host.ts): its peer layer (peers/)
 // started, with this host's live editing across devices and its components' data on them, and what replaces it while
 // the host runs: the copy claimed as a workspace of its own, gone on elsewhere, let in anew, or started again.
-import { join } from 'node:path';
 import { HttpError } from './base/errors.js';
 import type { Carried } from './carries/index.js';
 import { DeviceData, type DeviceShelves } from './deviceData.js';
 import type { HostPorts } from './host-ports.js';
 import { deviceFor, loadInvite, loadJoin, loadPeers, loadRooms, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
+import { stateDirIn } from './base/stateFolder.js';
 
 /** What the host gives of its own beside its ports. */
 export interface SyncingPort {
@@ -46,7 +46,7 @@ export class Syncing {
       // steps 2 and 5): its components' shelves joined to the device data while syncing runs.
       const [{ Peers }, { Rooms }] = await Promise.all([loadPeers(), loadRooms()]);
       let rooms: RoomsAcross | null = null;
-      const peers = new Peers(this.host, options, join(await this.host.git.gitDir(), 'kuraa'), {
+      const peers = new Peers(this.host, options, stateDirIn(await this.host.git.gitDir()), {
         rooms: (node) => (rooms = new Rooms(this.port.roomsHost(), node)),
         data: (channel) => {
           const data = new DeviceData({ git: this.host.git, ...channel }, () => this.port.shelves().detach());

@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, SENT, dispatch, gitInUse, readWorkspaceName, repositoryAt, runProgram, serve, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
+import { JOINING_MARK, SENT, dispatch, gitInUse, readWorkspaceName, repositoryAt, runProgram, serve, sharedWorkspace, workspaceIdAt, joinedByLink, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
 import { SERVER_OWN, type HeldWorkspace, type HeldWorkspaceStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import pLimit from 'p-limit';
 
@@ -131,13 +131,12 @@ export class ServerPart implements ServerRole {
         this.hub.log(`[${name}] a join cut short: taken away`);
         continue;
       }
-      const workspace = await repositoryAt(dir).setting('kuraa.workspace').catch(() => null);
+      const workspace = await workspaceIdAt(repositoryAt(dir));
       if (workspace && (await heldIds()).has(workspace)) {
         await this.setAside(dir, name, 'a copy of a workspace held here already, not on the list');
         continue;
       }
-      // eslint-disable-next-line kuraa/read-not-absent -- not taken up: set aside as any folder not on the list, nothing deleted
-      if (workspace && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir).catch(() => false))) {
+      if (workspace && (await joinedByLink(repositoryAt(dir)).catch(() => false)) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir).catch(() => false))) {
         await this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
         this.hub.log(`[${name}] a workspace joined, not on the list: taken up`);
         (await heldIds()).add(workspace);
@@ -310,7 +309,7 @@ export class ServerPart implements ServerRole {
   private async workspaceOf(e: HubEntry): Promise<string | null> {
     const open = this.hub.peersOf(e.id)?.node.ws.id;
     if (open) return open;
-    return isThereFollowing(e.dir) ? ((await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) ?? null) : null;
+    return isThereFollowing(e.dir) ? workspaceIdAt(repositoryAt(e.dir)) : null;
   }
 
   /**

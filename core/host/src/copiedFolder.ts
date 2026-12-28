@@ -1,13 +1,17 @@
 // A folder that is a copy of another device's workspace (docs/decisions/0696-a-copied-folder-is-not-that-device.md):
-// its repository holds that device's key (`.git/kuraa/device.json`) and the workspace's id and secret, so opened as it
+// its repository holds that device's key (`.git/kuraa/device/device.json`) and the workspace's id and secret, so opened as it
 // is, this computer would sync as that device. Told apart as Open a folder… adds it (hub.ts, openFolder), and made
 // this computer's own before its host starts: a device of this person's anew where they are in the workspace, else a
 // workspace of their own that syncs with no one.
-import { rm } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keptDeviceKey } from './storedKeys.js';
 import { Identity } from './peers/index.js';
+import { absent } from './base/files.js';
+import type { StateFolder, StateName } from './base/stateFolder.js';
 import { repositoryAt } from './repositoryAt.js';
+import { stateDirOf } from './stateDir.js';
+import { changeWorkspaceFile } from './base/workspaceFile.js';
 import { readWorkspaceName } from './workspace.js';
 
 /** What a copied folder is, and so what opening it as this computer's would do. */
@@ -40,7 +44,7 @@ export interface ThisComputer {
  */
 export async function copiedFolder(dir: string, me: ThisComputer, listed: (workspace: string) => Promise<{ id: string; name: string } | null>): Promise<CopiedFolder | null> {
   const git = repositoryAt(dir);
-  const stateDir = join(await git.gitDir(), 'kuraa');
+  const stateDir = await stateDirOf(git);
   const id = new Identity(git, stateDir);
   const ws = await id.workspace();
   if (!ws) return null;
@@ -62,24 +66,12 @@ export async function copiedFolder(dir: string, me: ThisComputer, listed: (works
 }
 
 /**
- * What only the device whose copy this was keeps, in its repository's state: its key; its own log in the policy's base
- * (0504: a writer named by that key's `signs`, which two copies writing to would fork); the invite links it made and
- * answers for; the link it joined by; the devices an older version held back (held-back.json, read no longer); and the runs it waits on. Taken away, the next host
- * here makes its own, as a copy from a backup does (0445).
+ * What a copy keeps of the folder `device` (1065: base/stateFolder.ts), whose rest is only the device's whose copy this
+ * was: its key, its name, the links it made and answers for, the link it joined by, the runs it waits on. Taken away,
+ * the next host here makes its own, as a copy from a backup does (0445). Kept: the keys its sealed history opens with,
+ * which may be nowhere else. So a file added there is let go of unless it is named here.
  */
-const DEVICE_FILES = ['device.json', 'links.json', 'joined-link', 'held-back.json', 'waiting-runs.json'];
-
-/**
- * The workspace's own, besides, which a workspace of one's own lets go of: its records of who is in it, their order,
- * and what was heard of its devices. The allowed signers stay, so the history's signatures still read as whose they were.
- */
-const WORKSPACE_FILES = ['records.json', 'hints.json', 'names-seen.json'];
-
-/** The settings (`kuraa.*`) only the device whose copy this was had: what it is called. */
-const DEVICE_SETTINGS = ['kuraa.devicename'];
-
-/** Those of the workspace it synced as: its id, secret, where it came from, and who is out of it. */
-const WORKSPACE_SETTINGS = ['kuraa.workspace', 'kuraa.secret', 'kuraa.forkedfrom', 'kuraa.originsecret', 'kuraa.genesis', 'kuraa.handover', 'kuraa.removed', 'kuraa.revokedlinks'];
+const KEPT_OF_DEVICE: readonly StateName[] = ['space-keys.json'];
 
 /**
  * Make a copied folder this computer's, before a host opens it. `device`: a device of this person's anew in the same
@@ -91,12 +83,16 @@ export async function makeCopyOurs(dir: string, as: Exclude<CopiedAs, 'claim'>):
   // The device key's file only, never an item it names in this computer's key store (0696 step 2): that is the folder's
   // it was copied from, where this is a duplicate made here.
   const git = repositoryAt(dir);
-  const stateDir = join(await git.gitDir(), 'kuraa');
-  const files = as === 'own' ? [...DEVICE_FILES, ...WORKSPACE_FILES] : DEVICE_FILES;
-  for (const f of files) await rm(join(stateDir, f), { recursive: true, force: true });
-  const settings = as === 'own' ? [...DEVICE_SETTINGS, ...WORKSPACE_SETTINGS] : DEVICE_SETTINGS;
-  for (const s of settings) await git.unsetSetting(s, { all: true }).catch(() => undefined);
+  const stateDir = await stateDirOf(git);
+  const device = join(stateDir, 'device' satisfies StateFolder);
+  // What workspace it is stays where it is a device anew in it, never away for a moment: stopped then, it would be none.
+  const kept: readonly string[] = as === 'device' ? [...KEPT_OF_DEVICE, 'workspace.json' satisfies StateName] : KEPT_OF_DEVICE;
+  for (const f of await readdir(device).catch((e) => absent(e, [] as string[]))) if (!kept.includes(f)) await rm(join(device, f), { recursive: true, force: true });
+  if (as === 'device') await changeWorkspaceFile(stateDir, (v) => (v.deviceName = undefined));
   if (as === 'own') {
+    // Its records of who is in it, and all this device read from them. (What says whose the history's signatures are is
+    // with the history, so they still read as whose they were.)
+    await rm(join(stateDir, 'shared' satisfies StateFolder), { recursive: true, force: true });
     // The other devices, as remotes (`kuraa://<device key>`): none of them this workspace's now.
     for (const r of await git.remotes()) {
       if ((await git.setting(`remote.${r}.url`))?.startsWith('kuraa://')) await git.removeRemote(r).catch(() => undefined);

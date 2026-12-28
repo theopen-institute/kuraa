@@ -7,6 +7,8 @@
 // workspaces go to. Read from the disk as asked, never kept: the owner's alone (0047).
 import { lstat, opendir, readFile, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
+import { inState, stateDirIn, type StateFolder } from './base/stateFolder.js';
+import type { LeftHistory } from './leftHistories.js';
 import { pointerOf } from './repositoryHome.js';
 import { repositoryAt } from './repositoryAt.js';
 
@@ -38,18 +40,20 @@ export interface DiskUse {
    * `Deleted workspaces`, kept thirty days (putAway.ts, 0545); null where there is none (0900).
    */
   kept: Taken | null;
+  /** Histories whose folder is gone, kept for no workspace listed (1065: leftHistories.ts). */
+  left: LeftHistory[];
   /** The disk new workspaces go to: bytes free on it and its size (null where the system does not say). */
   disk: { free: number; size: number } | null;
 }
 
-/** The folder Kuraa keeps in a git folder: its records, base and state (0700, records.ts). */
+/** The folder Kuraa keeps in a git folder: its records, and what this device keeps of its own (0700, 1065). */
 const KURAA = 'kuraa';
 /**
- * What Kuraa's folder holds of the history itself: its sealed copy, the packs sealed for others (0073) and, since 0868,
- * the sealed refs' repository. History, not records (0895): counted with them they took Records to hundreds of MB, and
- * a person asked how keys could take that.
+ * What is in it of the history itself: its sealed copy, the packs sealed for others (0073) and, since 0868, the sealed
+ * refs' repository. History, not records (0895): counted with them they took Records to hundreds of MB, and a person
+ * asked how keys could take that.
  */
-const SEALED_HISTORY = ['pack-logs', 'sealed.git'] as const;
+const HISTORY: StateFolder = 'history';
 
 /** Bytes a file takes on the disk: its blocks where the system counts them (not Windows), else its length. */
 const onDisk = (s: { blocks?: number; size: number }): number => (s.blocks ? s.blocks * 512 : s.size);
@@ -106,16 +110,14 @@ async function lengthIn(file: string): Promise<number | null> {
   }
 }
 
-/** A git folder's history: all of it but Kuraa's folder, and the sealed copy of the history in that. */
+/** A git folder's history: all of it but Kuraa's folder, and what is kept of the history in that. */
 async function historyIn(gitDir: string): Promise<Taken | null> {
   const own = await taken(gitDir, [KURAA]);
   if (!own) return null;
-  for (const name of SEALED_HISTORY) {
-    const sealed = await taken(join(gitDir, KURAA, name));
-    if (sealed) {
-      own.bytes += sealed.bytes;
-      own.files += sealed.files;
-    }
+  const beside = await taken(join(stateDirIn(gitDir), HISTORY));
+  if (beside) {
+    own.bytes += beside.bytes;
+    own.files += beside.files;
   }
   return own;
 }
@@ -125,14 +127,14 @@ export async function workspaceDiskUse(w: { id: string; name: string; dir: strin
   const folder = await taken(w.dir, ['.git']);
   const gitDir = await gitFolderOf(w.dir, w.repository);
   const history = gitDir ? await historyIn(gitDir) : null;
-  const records = gitDir ? await taken(join(gitDir, KURAA), SEALED_HISTORY) : null;
+  const records = gitDir ? await taken(stateDirIn(gitDir), [HISTORY]) : null;
   const versions = folder && history ? await repositoryAt(w.dir).count({ from: ['HEAD'] }).catch(() => null) : null;
   return {
     id: w.id,
     name: w.name,
     folder,
     history: history && { ...history, versions },
-    records: records && { ...records, records: await lengthIn(join(gitDir!, KURAA, 'records.json')) },
+    records: records && { ...records, records: await lengthIn(inState(stateDirIn(gitDir!), 'records.json')) },
   };
 }
 
@@ -153,7 +155,7 @@ async function diskOf(dir: string): Promise<DiskUse['disk']> {
 export class DiskUseReader {
   private running: Promise<DiskUse> | null = null;
 
-  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean; kept?: () => string }) {}
+  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean; left?: () => Promise<LeftHistory[]>; kept?: () => string }) {}
 
   read(): Promise<DiskUse> {
     this.running ??= this.work().finally(() => (this.running = null));
@@ -164,6 +166,6 @@ export class DiskUseReader {
     const workspaces: WorkspaceDiskUse[] = [];
     for (const e of this.o.entries().filter((e) => !this.o.removed?.(e.id))) workspaces.push(await workspaceDiskUse(e));
     const kept = this.o.kept ? await taken(this.o.kept()) : null;
-    return { workspaces, kept: kept?.files ? kept : null, disk: await diskOf(this.o.root()) };
+    return { workspaces, left: (await this.o.left?.()) ?? [], kept: kept?.files ? kept : null, disk: await diskOf(this.o.root()) };
   }
 }

@@ -73,7 +73,7 @@ describe('Links: ids', () => {
     expect(first.headings?.['storm.md']?.map((h) => h.anchor)).toEqual(['rain']);
     // Written a moment after the round, or as the host closes.
     await running.close();
-    const kept = join(dir, '.git/kuraa/features/links/readings.json');
+    const kept = join(dir, '.git/kuraa/work/features/links/readings.json');
     type Kept = { docs: Record<string, { mark: string; read: { carried: { id: string; title: string | null } | null; headings: { anchor: string }[] | null } }> };
     const saved = await until(async () => (existsSync(kept) ? (JSON.parse(readFileSync(kept, 'utf8')) as Kept) : null), (k) => !!k?.docs['storm.md']?.read.headings?.length, 'the readings written') as Kept;
     expect(saved.docs['storm.md']?.read.carried).toEqual({ id: 'k7f3q2ab', title: 'The Storm' });

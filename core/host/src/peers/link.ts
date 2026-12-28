@@ -257,7 +257,7 @@ const TUNNEL = 'kuraa/tunnel/1';
  * larger than a message.
  */
 const WORK = 'kuraa/work/1';
-const ROOMS = 'kuraa/rooms/1';
+const ROOMS = 'kuraa/work/rooms/1';
 /**
  * Components' device data as it happens (deviceData.ts, 0319: run outputs, 0062). Sent on only once the other
  * end has opened it too: a device running an older kuraa never does, and

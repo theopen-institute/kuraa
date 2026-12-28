@@ -4,9 +4,10 @@
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, rm } from 'node:fs/promises';
 import { isUtf8 } from 'node:buffer';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { KEPT_NAME, type Json, type Kept } from '@kuraa-writer/host-kit';
 import { readIfThere, writeAtomic } from './base/files.js';
+import { inState, stateDirIn } from './base/stateFolder.js';
 
 /** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
 export async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
@@ -47,12 +48,12 @@ export async function present(abs: string): Promise<boolean> {
 }
 
 /**
- * A file a feature's workspace part keeps on this device (0125, 0417 §4: `kept`): .git/kuraa/features/<id>/<name>.json,
+ * A file a feature's workspace part keeps on this device (0125, 0417 §4: `kept`): .git/kuraa/work/features/<id>/<name>.json,
  * never synced or committed. `write` and `setJson` through a file beside it, renamed into place.
  */
 export function keptInWorkspace(id: string, gitDir: () => Promise<string>, name: string): Kept {
   if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${id} (${KEPT_NAME})`);
-  const file = async () => join(await gitDir(), 'kuraa', 'features', id, `${name}.json`);
+  const file = async () => inState(stateDirIn(await gitDir()), 'features', id, `${name}.json`);
   return keptAs({
     // None only where there is no file: one that cannot be read now is thrown, never taken for none (0832).
     read: async () => readIfThere(await file()),
@@ -83,4 +84,4 @@ export function keptAs(text: Pick<Kept, 'read' | 'write' | 'remove'>): Kept {
 }
 
 /** The format a feature's workspace part last kept what it keeps at (HostFeature.format), beside it, in no name a part may take. */
-export const keptFormatFile = async (gitDir: () => Promise<string>, id: string) => join(await gitDir(), 'kuraa', 'features', id, '_format.json');
+export const keptFormatFile = async (gitDir: () => Promise<string>, id: string) => inState(stateDirIn(await gitDir()), 'features', id, '_format.json');

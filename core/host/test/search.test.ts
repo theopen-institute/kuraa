@@ -175,7 +175,7 @@ describe('search', () => {
   it('keeps its index on this device between starts, and checks it against the files', async () => {
     expect(paths(await search('tide')).sort()).toEqual(['code.R', 'draft.txt', 'notes.md']);
     await running.close();
-    expect(existsSync(join(dir, '.git', 'kuraa', 'features', 'search', 'index.json'))).toBe(true);
+    expect(existsSync(join(dir, '.git', 'kuraa', 'work', 'features', 'search', 'index.json'))).toBe(true);
     // Changed while the app was closed.
     writeFileSync(join(dir, 'draft.txt'), 'lugworm tables\n');
     running = await start();

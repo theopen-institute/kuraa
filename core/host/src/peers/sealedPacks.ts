@@ -72,6 +72,8 @@ import { everyoneSpace } from './policy.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
 import type { SealedRefs } from './sealedRefs.js';
+import { inState } from '../base/stateFolder.js';
+import { outgoing } from './packs.js';
 
 /**
  * The stores whose pack logs are carried on each connection (1040). Two devices have one connection through the DHT for
@@ -490,11 +492,11 @@ export class SealedPacks {
   constructor(private readonly ctx: SealedPacksContext) {}
 
   private get dir(): string {
-    return join(this.ctx.stateDir(), 'pack-logs');
+    return inState(this.ctx.stateDir(), 'pack-logs');
   }
 
   private get file(): string {
-    return join(this.ctx.stateDir(), 'pack-logs.json');
+    return inState(this.ctx.stateDir(), 'pack-logs.json');
   }
 
   private async load(): Promise<State> {
@@ -688,7 +690,7 @@ export class SealedPacks {
     const letGo = isThereFollowing(letGoFile(await git.gitDir()));
     const wanted = newest ? since >= (newest.bytes ?? 0) : others ? !others.builds.length : since >= (before?.base ?? 0);
     const want = [...new Set([...Object.values(refs), ...Object.values(shelves)])];
-    const tmp = join(this.ctx.stateDir(), `pack-${randomBytes(6).toString('hex')}.pack`);
+    const tmp = await outgoing(git);
     // A device that let past versions go (0756) writes its snapshot leaving them out where each is held for good, the
     // rest carried (0769); where it cannot, none, its packs building on the last, and its first on others'.
     let leaving: Leaving | null = null;

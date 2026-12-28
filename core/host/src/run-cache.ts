@@ -1,4 +1,4 @@
-// The latest output of each chunk, cached per document in .git/kuraa/outputs, never in the document (0024, 0136):
+// The latest output of each chunk, cached per document in .git/kuraa/work/outputs, never in the document (0024, 0136):
 // Runner's output cache (0831 R10b). Each document's file is changed one change at a time and written whole; another
 // device's publish reads them all (peers/outputs.ts), each read again only once changed.
 import { hashing } from './base/crypto.js';
@@ -6,6 +6,7 @@ import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import { writeAtomic } from './base/files.js';
+import { inState } from './base/stateFolder.js';
 
 export class RunCache {
   constructor(private readonly o: {
@@ -14,7 +15,7 @@ export class RunCache {
   }) {}
 
   private cacheFile(path: string): string {
-    return join(this.o.stateDir, 'outputs', hashing('sha1').update(path).digest('hex') + '.json');
+    return inState(this.o.stateDir, 'outputs', hashing('sha1').update(path).digest('hex') + '.json');
   }
 
   /** The latest run of each chunk, as cached. */
@@ -32,7 +33,7 @@ export class RunCache {
 
   /** Every document's cached runs (for sharing them with the workspace's other devices: peers/outputs.ts). */
   async cached(): Promise<{ path: string; runs: RunRecord[] }[]> {
-    const dir = join(this.o.stateDir, 'outputs');
+    const dir = inState(this.o.stateDir, 'outputs');
     // eslint-disable-next-line kuraa/read-not-absent -- cache of run outputs
     const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith('.json'));
     const out: { path: string; runs: RunRecord[] }[] = [];

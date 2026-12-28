@@ -11,6 +11,7 @@ import { linksFeature } from '@kuraa-writer/links';
 import { annotationsFeature } from '@kuraa-writer/annotations';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { createPerson } from '../src/peers/person.js';
+import { workspaceSaid } from './workspaceSaid.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -84,10 +85,8 @@ describe('importing from another workspace (0415)', () => {
     expect(id).not.toBeNull();
     const commit = git(one.path, 'rev-parse', 'HEAD');
     // The workspace's own ID where it has one, else its first commit's.
-    let key: string;
-    try {
-      key = git(one.path, 'config', '--get', 'kuraa.workspace');
-    } catch {
+    let key = workspaceSaid(one.path, 'workspace');
+    if (!key) {
       key = `root-${git(one.path, 'rev-list', '--max-parents=0', 'HEAD').split('\n').sort()[0]!.slice(0, 16)}`;
     }
 

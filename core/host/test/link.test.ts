@@ -439,7 +439,7 @@ describe('what a link takes before it is let in, and the most it sends', () => {
     const control = mux.createChannel({ protocol: 'kuraa/control/1' })!;
     const send = control.addMessage({ encoding: c.json, onmessage: () => undefined });
     control.open();
-    const rooms = mux.createChannel({ protocol: 'kuraa/rooms/1' })!;
+    const rooms = mux.createChannel({ protocol: 'kuraa/work/rooms/1' })!;
     const room = rooms.addMessage({ encoding: c.raw, onmessage: () => undefined });
     rooms.open();
     return { send, room };

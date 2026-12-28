@@ -417,7 +417,7 @@ describe('your servers (0442)', () => {
     const onServer = () => [...(s.hub.hub as unknown as { hosts: Map<string, { host: { peers?: Packs } }> }).hosts.values()].map((h) => h.host.peers).find((p) => p?.node.ws.id === onLaptop.node.ws.id);
     const everyone = (await onLaptop.node.identity.policy()).everyone;
     const storeGit = execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
-    const mine = () => (JSON.parse(readFileSync(join(storeGit, 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> }).mine[everyone];
+    const mine = () => (JSON.parse(readFileSync(join(storeGit, 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> }).mine[everyone];
     const head = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: join(laptop.home, 'you'), encoding: 'utf8' }).trim();
     await until(() => {
       try {

@@ -132,6 +132,7 @@ export { deviceEntry, hubAddress, keepPort, newHubToken, portFree, startDeviceHu
 /** The start every device's host passes through (1000 S1): its log, errors borne, memory and network heard, its data folder held. */
 export { deviceStart, keepConsole, type DeviceStart, type DeviceStartOptions } from './deviceStart.js';
 export { forServerDevice, youDir, type YouSource } from './youStore.js';
+export { joinedByLink, workspaceIdAt } from './base/workspaceFile.js';
 export { lockForProcess, lockHolder, processAlive } from './processLock.js';
 export { endChildGroups, runProgram, runProgramSync } from './programs.js';
 // A server device's person's present key (0174, step 2): changes to the workspace signed in their browser.

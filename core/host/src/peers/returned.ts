@@ -10,7 +10,6 @@
 //
 // Only what it held itself as it was signed in again: what else was signed by the old key, on whatever device, is left
 // out as before. What the others ask of a commit does not change.
-import { join } from 'node:path';
 import { signCommitObject, commitSigner } from '../signing.js';
 import { readIfThere } from '../base/files.js';
 import { writePrivate, type KeyPair } from '../base/keys.js';
@@ -19,6 +18,7 @@ import { commitUnder, type Cut } from './cuts.js';
 import { POLICY_TRAILER, REFUSED_TRAILER, WORKSPACE_TRAILER, trailers } from './gate.js';
 import { isHexKey } from './shapes.js';
 import type { FileChange, Repository } from '../repository.js';
+import { inState } from '../base/stateFolder.js';
 
 const HEADS = 'refs/heads/';
 
@@ -55,7 +55,7 @@ export class ReturnedWork {
   private turn: Promise<void> = Promise.resolve();
 
   private get file(): string {
-    return join(this.ctx.stateDir, 'returned.json');
+    return inState(this.ctx.stateDir, 'returned.json');
   }
 
   /** The key this device signs with noted, before it syncs: where it is another than last time, where its work was too. */

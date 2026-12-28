@@ -13,6 +13,7 @@ import { uptime } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
 import { runProgramSync } from './programs.js';
+import { stateDirIn } from './base/stateFolder.js';
 
 /** When this computer started, in ms since 1970 (to a second or so: it is said by its uptime). */
 export function bootedAt(): number {
@@ -166,8 +167,9 @@ export async function holdShared(file: string, refused: (heldBy: number) => Erro
  */
 export async function holdFolder(gitDir: string): Promise<() => Promise<void>> {
   if (process.env.KURAA_SHARE_FOLDERS === '1') return async () => undefined;
-  await mkdir(join(gitDir, 'kuraa'), { recursive: true });
-  const file = join(gitDir, 'kuraa', 'host.lock');
+  await mkdir(stateDirIn(gitDir), { recursive: true });
+  // At the top of Kuraa's folder, not in one of those it is sorted into (1065): a Kuraa from before holds it by the same file.
+  const file = join(stateDirIn(gitDir), 'host.lock');
   // Its lock there, and not this process's: the Kuraa that last held the folder did not close (killed, or the computer
   // went down). Only then may git's index lock be one it left. Every close lets go of it, on Node and on Bare alike
   // (holdShared's last holder removes the file; a phone's host put to sleep keeps it, and is its holder still; one

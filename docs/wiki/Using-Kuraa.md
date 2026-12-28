@@ -51,7 +51,10 @@ many files), its history (with how many versions, and the encrypted copy of it k
 records for it (with how many records), the whole, and how much is free on the disk, and on a device with no Trash (a
 phone) what it keeps of workspaces deleted or taken off, for thirty days; added up from the disk each time
 Settings opens ([0742](../decisions/0742-disk-use-in-settings-host.md),
-[0895](../decisions/0895-a-testers-fifth-round-later-reports.md)). Above it, **Past versions of large files**: *kept on this
+[0895](../decisions/0895-a-testers-fifth-round-later-reports.md)). Histories whose folder is gone from this computer, deleted or moved
+outside Kuraa, are listed there too, each with where its folder was, its versions and its size: nothing removes one
+until you press its **Remove…**, which moves it to the Trash (on a device with none, it is kept for thirty days), as it may be the last
+copy of what was in the folder ([1065](../decisions/1065-the-state-folder-sorted.md)). Above it, **Past versions of large files**: *kept on this
 device* (the full history: every device's default, phones too), or *fetched when opened* (the current content),
 experimental, and said so in its option, under it while chosen and in Health
 ([0803](../decisions/0803-past-versions-fetched-when-opened-experimental.md)). It is each person's: where several

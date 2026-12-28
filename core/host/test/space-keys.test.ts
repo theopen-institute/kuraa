@@ -3,12 +3,13 @@
 // backup key opening a space again after a recovery. Devices here are keyrings joined by links in this process, each
 // message checked as a link checks it (messages.ts).
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import fc from 'fast-check';
+import { STATE_FOLDERS } from '../src/base/stateFolder.js';
 import { makeOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { Identity } from '../src/peers/identity.js';
@@ -129,6 +130,7 @@ async function settle() {
 function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carries?: boolean; owns?: BoxPair[] } = {}): Device {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-space-keys-'));
   dirs.push(dir);
+  for (const f of STATE_FOLDERS) mkdirSync(join(dir, f));
   const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing === false ? null : xwingMake(), carries: !!o.carries, owns: o.owns ?? null, links: [] as FakeLink[], listeningOut: false, withheld: new Map<string, Set<string>>() } as unknown as Device;
   const identity = {
     policy: async () => world.policy, sealing: async () => sealing(),

@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 156 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 200 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 202 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 72 records
@@ -918,6 +918,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1059](1059-nothing-lost-at-a-beginning.md) | Nothing lost at a beginning | done |
 | [1060](1060-a-members-first-copy-behind-the-link-taken.md) | A member's first copy, behind the link, taken | done |
 | [1061](1061-out-without-a-word-said.md) | Out, or back in, without a word: said | done |
+| [1062](1062-authority-one-way.md) | Authority one way: an owner for each beginning, a writer its owner's identity names, a person's devices in their own log | done |
+| [1063](1063-the-writers-rules-on-random-histories.md) | The writer's rules on random histories, and "Authority one way" tried on a model | done |
 
 ## Hosts, hubs and servers
 

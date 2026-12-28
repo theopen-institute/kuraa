@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-353 not decided and 567 left for later, in 421 records.
+360 not decided and 574 left for later, in 423 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 178
+- [Identity, keys and permissions](#identity-keys-and-permissions): 192
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2498,6 +2498,36 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1061-out-without-a-word-said.md#later)):
 
 - A recovery made knowingly over a removal is said on your other devices too, until the device is removed or you recover there: the choice is kept only where it was made.
+
+### [1062](1062-authority-one-way.md) Authority one way: an owner for each beginning, a writer its owner's identity names, a person's devices in their own log
+
+*Not decided* ([Not decided, then](1062-authority-one-way.md#not-decided-then)):
+
+- How a link for one person ends at its date: The owner chose, as put to them: only once a device of its maker's or an admin's has been on since, the join needing no admit.
+- Whether a device counts as behind by the chain's last checkpoint and what it places, not by two devices holding the same records.
+- Whether a key's revocations are counted against their maker's share.
+
+*Later* ([Later, then](1062-authority-one-way.md#later-then)):
+
+- What the workspace's secret does on the local network and for a tunnel asked on another workspace's link, and that operations of before that carry a secret stay read: to be traced before part 6 is built.
+- What a claim of ownership makes today (`founded`, `joined`) folded into part 2's one beginning: not read.
+- A server as the writer: possible under part 1 as the owner's own choice, as a writer can no longer begin the log again on its own word.
+- What a lost device signs beside its signing out (1039, finding 2's second case): not closed here.
+
+### [1063](1063-the-writers-rules-on-random-histories.md) The writer's rules on random histories, and "Authority one way" tried on a model
+
+*Not decided* ([Not decided, then](1063-the-writers-rules-on-random-histories.md#not-decided-then)):
+
+- Whether the writer begins again by itself: where it holds a beginning it does not follow: both reviews propose it, at once where nothing was settled under the other beginning, by asking the owner otherwise, never…
+- Whether a device offering a beginning also offers the chain up to where it goes on from (1039's first finding), which would mend the fourth split.
+- Parts 1 and 2 as a protocol: shelved in both reviews' view, twice: for their cost, and as the handover can be undone through the giver's log.
+- The identity's signature on today's appointing checkpoint, inside the chain: one review's way to keep "the identity says who the writer is" with operations rooted as they are and no state on trust.
+
+*Later* ([Later, then](1063-the-writers-rules-on-random-histories.md#later-then)):
+
+- The random histories weighted to begin, sign out and end more often, counting what is lost across beginnings and anyone removed who is in at the end; the four splits as set tests.
+- The model with a handover and a claim (a beginning by another owner), and two copies of one identity.
+- Part 3 (devices in the identity's own log), a record of its own, as its review asked.
 
 ## Hosts, hubs and servers
 

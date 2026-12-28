@@ -87,6 +87,7 @@ Comments that 1054 and 1056 made untrue are made true (`members.ts`, `continuity
 
 - A join waiting for its person's statement (`NOT_SAID_YET`) is kept in memory only, and a welcome to a device not
   joining is dropped with its word: a restart loses the join. Keep the link and the word beside `joinedLink`.
+  *Done in [1064](1064-one-answer-each.md), for the join that waits; a welcome to a device not joining is still dropped.*
 - The server sign-in and Kuraa Notes still offer a kept key from a device that knows it was removed; the Settings
   door and the CLI's recovery hold no backup key before the settings key is made anew.
 - Other files a sign-out leaves (`move-in.json`, `moves-made.json`, `moved-without.json`, `settings-taken.json`,

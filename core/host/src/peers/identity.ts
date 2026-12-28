@@ -85,6 +85,9 @@ export interface Beginning {
 }
 
 /** A change of this device's to make again under a beginning that did not keep it (1059): an admin's operation. */
+/** A join welcomed and not made yet (Identity.joinWaiting): the link's text and the word that let this device in. */
+export interface JoinWaiting { link: string; letIn?: { by: string; at: number; sig: string } }
+
 export type AgainOp = Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>;
 
 /** How long a device says that changes of its own were not kept as the log began again (begunSaid): a week. */
@@ -1272,6 +1275,32 @@ export class Identity {
       return v && typeof v.under === 'string' && Array.isArray(v.ops) ? { under: v.under, ops: v.ops as AgainOp[] } : null;
     },
   });
+
+  /**
+   * A join this device was welcomed for and could not make yet, as it had not said whose it is (welcomes.ts): the link
+   * and the word that let it in, kept until the join is made or refused for another reason (1064, step 3). In memory
+   * alone, a restart lost it: the device had the workspace's secret and its history, and was in no one's People.
+   */
+  private readonly waitingJoin = new JsonStore<JoinWaiting | null>(() => join(this.stateDir, 'join-waiting.json'), {
+    private: true,
+    makeFolder: false,
+    read: (text) => {
+      const v = text ? (JSON.parse(text) as { link?: unknown; letIn?: { by?: unknown; at?: unknown; sig?: unknown } } | null) : null;
+      if (!v || typeof v.link !== 'string') return null;
+      const w = v.letIn;
+      return { link: v.link, ...(w && typeof w.by === 'string' && typeof w.sig === 'string' && typeof w.at === 'number' ? { letIn: { by: w.by, at: w.at, sig: w.sig } } : {}) };
+    },
+  });
+
+  /** The join that waits (waitingJoin), or null. */
+  joinWaiting(): Promise<JoinWaiting | null> {
+    return this.waitingJoin.get().catch(() => null);
+  }
+
+  /** Keep the join that waits, or none (null). */
+  async setJoinWaiting(w: JoinWaiting | null): Promise<void> {
+    await this.waitingJoin.change(() => w);
+  }
 
   /** What to make again under the beginning this device is pinned to (1059); none where it has gone on since. */
   async toMakeAgain(): Promise<AgainOp[]> {

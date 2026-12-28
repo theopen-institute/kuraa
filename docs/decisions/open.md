@@ -2469,7 +2469,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1057-the-reviews-of-27-december.md#later)):
 
-- A join waiting for its person's statement (`NOT_SAID_YET`) is kept in memory only, and a welcome to a device not joining is dropped with its word: a restart loses the join.
 - The server sign-in and Kuraa Notes still offer a kept key from a device that knows it was removed; the Settings door and the CLI's recovery hold no backup key before the settings key is made anew.
 - Other files a sign-out leaves (`move-in.json`, `moves-made.json`, `moved-without.json`, `settings-taken.json`, `backup-xwing.json`): read which hold secrets.
 - An appointment over a signed-out primary device is read by the records a device holds (`checkpoints.ts`): two devices holding different records can read it differently until they meet.
@@ -2533,6 +2532,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1064-one-answer-each.md#later)):
 
+- One kept record of a join and how far it has got, read by every way in: the hub's notes of a join it started (`hub-joins.ts`) and the node's own are still apart.
 - A third answer, not known: a device no key of the identity's now vouches for is neither in nor out, and is told nothing on its own page.
 - Admission asking the policy whether the join it is about to allow would be refused, so who may join is written once: it changes the path every join takes.
 - `identity.ts` in parts (beginning again, handovers, the checks on a beginning), once the forms read until 0.41 are gone.

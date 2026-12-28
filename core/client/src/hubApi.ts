@@ -102,6 +102,16 @@ export class HubApi extends HostApi {
     return (await this.call(HUB_WORKSPACES.duplicate, { params: { id }, body: { ...(sealed ? { sealed } : {}) } })).workspace;
   }
 
+  /** A workspace forked beside itself (1070): the copy a workspace of its own, a fork of it, this person its owner; nobody leaves the one forked. */
+  async forkBeside(id: string): Promise<HubWorkspace> {
+    return (await this.call(HUB_WORKSPACES.fork, { params: { id } })).workspace;
+  }
+
+  /** The forks a workspace knows of (1070), and which of them are on this device. */
+  forksOf(id: string) {
+    return this.call(HUB_WORKSPACES.forks, { params: { id } });
+  }
+
   /** The folders in a folder of the host's computer (from home, if none is given). */
   folders(path: string | null, hidden = false) {
     return this.call(HUB_WORKSPACES.folders, { query: { ...(path ? { path } : {}), ...(hidden ? { hidden: '1' as const } : {}) } });

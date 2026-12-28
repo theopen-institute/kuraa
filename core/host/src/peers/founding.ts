@@ -12,6 +12,7 @@ import type { Cut } from './cuts.js';
 import { randomBytes } from '../base/crypto.js';
 import { firstState, type GenesisState, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { MemberRecord } from './records.js';
+import type { ForkKnown } from './forksKnown.js';
 import { saidLater } from './recordIndex.js';
 
 /** A claim of ownership as made here: whose ownership it claims, whether it reclaims it, and the places offered. */
@@ -26,6 +27,8 @@ export interface Founding {
   roles: [string, string, Role][];
   /** The state the claim's genesis carries (0915: foundedState). */
   state: GenesisState;
+  /** The forks the workspace knew of as this one was made (forksKnown.ts), said in it as it begins. */
+  known?: ForkKnown[];
 }
 
 /** A claim's places (what a notice holds of a Founding): whose ownership, whether reclaimed, and the places offered. */
@@ -49,12 +52,16 @@ export interface Claim {
 
 /**
  * The claim `me` would make of the workspace (`policy`): reclaiming where they say they are its owner (and there is
- * one; the owner themselves reclaims what is theirs), and the places offered unless `offer` is false.
+ * one; the owner themselves reclaims what is theirs), and the places offered unless `offer` is false. `beside`: a fork
+ * made beside the workspace, which goes on as it was (HubFolders.fork): no one's ownership is claimed, so it is made in
+ * its maker's own place, and the places are still offered.
  */
-export function founding(policy: Policy, me: string, o: { reclaims?: boolean; offer?: boolean } = {}): Founding {
-  const owner = policy.founded ? policy.owner : null;
+export function founding(policy: Policy, me: string, o: { reclaims?: boolean; offer?: boolean; beside?: boolean } = {}): Founding {
+  const owner = policy.founded ? (o.beside ? me : policy.owner) : null;
   const reclaims = !!owner && (owner === me || !!o.reclaims);
-  const state = foundedState(policy, me, reclaims ? owner : null);
+  // No one's place taken by themselves: whoever read a sealed space reads it still.
+  const state = foundedState(policy, me, reclaims && owner !== me ? owner : null);
+  if (o.beside) state.forks!.at(-1)!.beside = true;
   const workspace = randomBytes(16).toString('hex');
   if (!owner || o.offer === false) return { workspace, owner, reclaims, roles: [], state };
   // By group and whom: reclaiming, the owner's place and the claimant's own are one, the higher role of the two.

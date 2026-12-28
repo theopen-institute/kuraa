@@ -391,7 +391,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const from = listed().find((e) => e.id === sealed.body.workspace.id)!.dir;
     writeFileSync(join(from, 'note.md'), 'Kept and copied.\n');
     const copy = await laptop.call<{ workspace: { id: string; name: string } }>(`/hub/api/workspaces/${sealed.body.workspace.id}/duplicate`, { method: 'POST', body: JSON.stringify({}) });
-    expect(copy.status).toBe(201);
+    expect(copy.status, JSON.stringify(copy.body)).toBe(201);
     expect(copy.body.workspace.name).toBe('Kept copy');
     const entry = listed().find((e) => e.id === copy.body.workspace.id)!;
     expect(entry.sealedRefs).toBeUndefined();

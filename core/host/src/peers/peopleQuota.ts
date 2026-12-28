@@ -37,7 +37,7 @@ import { backupNamed } from './backupKey.js';
 import { personKeyPlace } from './personKey.js';
 
 /** The records a maker's share counts (revoke-key never: 0793): of who people are, and checkpoints (0974). */
-export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing', 'backup-xwing', 'person-key', 'checkpoint']);
+export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'fork', 'xwing', 'backup-xwing', 'person-key', 'checkpoint']);
 
 /**
  * Checkpoints said with one signing key (0974): far more than a chain places, as each places at least one of the order's
@@ -51,7 +51,7 @@ export interface PeopleMost {
   keyEvents: number;
   /** What one identity's keys said of keys (vouch, xwing): a person has a few devices, each a vouch and an X-Wing key for each of the identity's keys. */
   person: number;
-  /** Records made under one signing key (signs, continues, founded, joined): the copies of a workspace on one computer sign with its key, each saying so once. */
+  /** Records made under one signing key (signs, continues, founded, joined), or forks told of by one device: the copies of a workspace on one computer sign with its key, each saying so once. */
   key: number;
   /** Records of makers not in the workspace, together: those of people coming in, and of people only passing through. */
   outsiders: number;
@@ -61,13 +61,15 @@ export interface PeopleMost {
 
 export const PEOPLE_MOST: PeopleMost = { keyEvents: 1_000, person: 2_000, key: 32, outsiders: 50_000 };
 
-/** Whose share a record counts in: an identity's (`i:`), or a signing key's (`k:`). */
+/** Whose share a record counts in: an identity's (`i:`), a signing key's (`k:`), or a device's (`d:`). */
 export function makerOf(r: MemberRecord): string | null {
   if (r.kind === 'key-event' || r.kind === 'vouch' || r.kind === 'xwing' || r.kind === 'person-key') return `i:${r.kind === 'key-event' ? r.subject : r.person}`;
   // A backup key's word for its X-Wing half (0806): in its identity's share, as what its keys say is.
   if (r.kind === 'backup-xwing') return `i:${r.subject}`;
   if (r.kind === 'signs') return `k:${r.subject}`;
   if (r.kind === 'continues' || r.kind === 'founded' || r.kind === 'joined') return `k:${r.signer}`;
+  // The forks a device told of (1070): in a share of the device's own, so they push out nothing said of people.
+  if (r.kind === 'fork') return `d:${r.by}`;
   return null;
 }
 
@@ -271,7 +273,8 @@ export function overOutsiders(kept: Map<MemberRecord, string>, isIn: (who: strin
   for (const r of kept.keys()) if (r.kind === 'vouch') vouchedBy.set(r.subject, [...(vouchedBy.get(r.subject) ?? []), r.person!]);
   const inside = (maker: string) => {
     const who = maker.slice(2);
-    if (isIn(who)) return true;
+    // A device's word of forks is taken from one in the workspace alone (records.ts, judge).
+    if (isIn(who) || maker.startsWith('d:')) return true;
     return maker.startsWith('k:') && (vouchedBy.get(who) ?? []).some(isIn);
   };
   const outside: [string, MemberRecord][] = [];

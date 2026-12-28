@@ -7,7 +7,7 @@ import { inState, stateDirIn } from './base/stateFolder.js';
 import type { Carried } from './carries/index.js';
 import { DeviceData, type DeviceShelves } from './deviceData.js';
 import type { HostPorts } from './host-ports.js';
-import { deviceFor, loadGoingOn, loadInvite, loadJoin, loadPeers, loadRooms, type Founding, type GoingOnAt, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
+import { deviceFor, loadGoingOn, loadInvite, loadJoin, loadPeers, loadRooms, madeWhole, type ForkKnown, type Founding, type GoingOnAt, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
 
 /** How long a copy leaving for a claim waits for the devices of the workspace it leaves, connected until then, to be found again. */
 const FOUND_AGAIN_MS = 15_000;
@@ -116,6 +116,10 @@ export class Syncing {
     const leaves = !!me && !!policy.role(me) && !(await peers.status()).removed;
     const why = leaves ? await peers.whyNotLeave() : null;
     if (why) throw new HttpError(409, why);
+    // What this device let go of brought back while the workspace's whole copies are still linked (1071). As many as can
+    // be: a claim is often made because no one there answers, so it is not refused for want of them.
+    const { lacking } = await madeWhole(this.host.git, this.host.dir, (said) => this.host.log(said));
+    if (lacking) this.host.log(`past versions: ${lacking} let go of on this device could not be fetched before the claim`);
     const f = await peers.founding(o);
     const { beginForkAside } = await loadGoingOn();
     await beginForkAside(await this.goingOnAt(), f, await peers.forking());
@@ -176,25 +180,32 @@ export class Syncing {
       await this.start(this.peerOptions).catch((err: Error) => this.host.log(`syncing not started again: ${err.message}`));
       throw e;
     }
-    if (claim) await this.leaveForClaim({ workspace: link.workspace.id, genesis: genesis! }, wasConnected);
+    const forks = claim ? await this.leaveForClaim({ workspace: link.workspace.id, genesis: genesis! }, wasConnected) : [];
     // What it was let in with taken as it starts (finishGoingOn), as where it stopped before that.
-    await this.start(this.peerOptions);
+    const now = await this.start(this.peerOptions);
+    if (forks.length) await now.tellForks(forks).catch((e: Error) => this.host.log(`the forks known before were not said: ${e.message}`));
     this.host.log(claim ? 'joined a claim of ownership (0753)' : 'gone on in this workspace, its record begun again');
   }
 
   /**
    * Said in the workspace this copy leaves for a claim that has let it in: which claim, and that its person leaves
    * (0689, 0753), so those who stay see who went where. Reached by none (or refused: its owner stays), it goes on all
-   * the same, as it was let in.
+   * the same, as it was let in. The forks that workspace knew of, for the claim to be told.
    */
-  private async leaveForClaim(claim: { workspace: string; genesis: string }, wasConnected: boolean): Promise<void> {
+  private async leaveForClaim(claim: { workspace: string; genesis: string }, wasConnected: boolean): Promise<ForkKnown[]> {
     this.leavingForClaim = true;
+    let forks: ForkKnown[] = [];
     try {
       const peers = await this.start(this.peerOptions);
       try {
         // Its devices found again, where any was connected before: what is said now reaches no one else from here.
         for (const until = Date.now() + FOUND_AGAIN_MS; wasConnected && !peers.node.anyConnected && Date.now() < until;) await new Promise((r) => setTimeout(r, 100));
         const before = await peers.recordsNow();
+        // Each told of the forks the other knows (1070): what this one does, once the copy has gone on.
+        await (async () => {
+          forks = await peers.forksKnown();
+          await peers.tellForks(await (await loadGoingOn()).forksOfAside(await this.goingOnAt()));
+        })().catch((e: Error) => this.host.log(`the forks known were not said: ${e.message}`));
         await peers.sayJoined(claim).catch((e: Error) => this.host.log(`saying which claim this copy joins: ${e.message}`));
         await peers.leave().catch((e: Error) => this.host.log(`leaving the workspace before: ${e.message}`));
         // Both held by those this device is connected to before it leaves (the joined record goes by no base), as fork.
@@ -207,6 +218,7 @@ export class Syncing {
     } finally {
       this.leavingForClaim = false;
     }
+    return forks;
   }
 
   /** Being started to say it leaves for a claim (leaveForClaim): not gone on in it yet. */

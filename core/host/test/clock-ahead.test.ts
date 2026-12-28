@@ -43,7 +43,7 @@ describe('of several words, the higher number counts (1013)', () => {
   const owner = id();
   const founded = (places: [string, string, 'admin' | 'member'][], n: number | undefined, at: number, passer = relay) =>
     signRecord({ kind: 'founded', workspace: WS, subject: genesis, person: owner, signer: hex(key), places, ...(n ? { n } : {}), proof: sign(foundedMessage(WS, genesis, owner, places, false, n), key, 'device'), at }, passer);
-  const here = (records: MemberRecord[]) => foundedRecords(records, new Map([[genesis, { signer: hex(key) } as never]]), { owner } as never, genesis, () => owner).here?.roles;
+  const here = (records: MemberRecord[]) => foundedRecords(records, new Map([[genesis, { signer: hex(key) } as never]]), { owner, workspace: WS, forks: [] } as never, genesis, () => owner).here?.roles;
   const now = Date.now();
 
   it('whatever the dates say, and whoever passes a word on again', () => {

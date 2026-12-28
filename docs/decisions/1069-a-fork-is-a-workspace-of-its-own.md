@@ -5,6 +5,10 @@ changes: [0688, 0753, 1030, 1050, 1065]
 ---
 # 1069 · A fork is a workspace of its own, which says where it came from
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1070](1070-forks-made-beside-and-known-of.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** A fork had no name. Claiming ownership ([0753](0753-recovery-made-simple.md)) kept the
 workspace's ID and drew a new secret and a new genesis, so a workspace and its forks were told apart by their geneses.
 A genesis changes: each tidying and handover makes one ([1020](1020-the-log-begun-again-in-place.md),
@@ -82,14 +86,14 @@ field with it.
 
 - **What passes between a workspace and its forks.** Someone in one hears of a fork only from its notice, or a link sent to
   them; a fork begun by someone already out leaves no notice. A record of the forks known, kept on both sides, needs the two to
-  meet for that alone: never for files, policy or who is in them.
+  meet for that alone: never for files, policy or who is in them. *Settled by [1070](1070-forks-made-beside-and-known-of.md): through a person in both, with no meeting.*
 - **Whether an owner may fork.** They must still give the owner's role to someone else first, as a fork leaves the
-  workspace it came from. A fork made as a new copy, leaving nothing, would not ask that.
+  workspace it came from. A fork made as a new copy, leaving nothing, would not ask that. *Settled by [1070](1070-forks-made-beside-and-known-of.md): they may, beside it.*
 
 ## Later
 
 - The interface: the forks of a workspace shown with who is in each, going from one to another, and joining one beside
   the copy held as well as by moving it over.
-- Forks of the same workspace do not know of each other where one was made after the other had left.
+- Forks of the same workspace do not know of each other where one was made after the other had left. *Done in [1070](1070-forks-made-beside-and-known-of.md), where someone is in both.*
 - Places are offered back by themselves only until a fork's log is first begun again; after that an admin gives them.
 - A backup kept by a fork and one kept by the workspace it came from share an address where both are yours.

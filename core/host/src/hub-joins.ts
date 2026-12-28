@@ -401,9 +401,11 @@ export class HubJoins {
         // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
         if (!this.p.profile.isServer) {
           await this.p.opened();
-          // That very workspace; else one it is a fork of (1069), whose copy may go on in it.
+          // That very workspace; else one it is a fork of (1069), whose copy may go on in it. Not for a fork made beside
+          // it (1070), which no one left it for: joined beside the copy here, unless told to go on or take one's place.
           const held = await this.p.nodes.heldWorkspace(workspace);
-          const here = held ?? (await this.forkOf(link.workspace, this.p.table.entries()));
+          const beside = link.beside && !goOn && replaces === undefined;
+          const here = held ?? (beside ? null : await this.forkOf(link.workspace, this.p.table.entries()));
           const peers = here ? this.p.table.hostOf(here.id)?.host.peers : undefined;
           const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
           const why = here && peers && !out ? await peers.mayGoOnIn({ workspace, forkedFrom: link.workspace.forkedFrom, genesis: link.grant?.genesis ?? null }) : undefined;

@@ -73,6 +73,7 @@ import type { FeatureSettings, PersonChoices } from '@kuraa-writer/feature-kit';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
+import { HubForks } from './hub-forks.js';
 import { HubMeeting } from './hub-meeting.js';
 import { HubServers } from './hub-servers.js';
 import { HubJoins } from './hub-joins.js';
@@ -272,7 +273,7 @@ export class Hub implements HubServed, HubParts {
     this.places = new HubFolders({
       profile: this.profile, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
       root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), whenOpen: (id) => this.whenOpen(id), freeId: (name) => this.freeId(name),
-      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), yours: () => this.yours, reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
+      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace), yours: () => this.yours, reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
@@ -1216,8 +1217,15 @@ export class Hub implements HubServed, HubParts {
       }
       // Its meeting place (0828), where it syncs: waited at from now.
       if (h.host.peers) void this.meeting?.refresh().catch((err: Error) => this.log(`meeting places: ${err.message}`));
-      // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).
-      void this.syncMadeBefore(e, h.host).then(() => this.yours?.note());
+      // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588). And its
+      // forks here, or what it is a fork of, told of each other (1070).
+      void this.syncMadeBefore(e, h.host).then(() => {
+        void this.yours?.note();
+        if (this.profile.hasPerson) {
+          this.forks.begin();
+          void this.forks.tell();
+        }
+      });
     } catch (err) {
       steps.done();
       // Written by a newer Kuraa (0644): said so in the list, and the app looks for its update at once.
@@ -1518,6 +1526,9 @@ export class Hub implements HubServed, HubParts {
 
   /** What the workspaces here say of themselves, asked across them (hub-nodes.ts): the routes', the app's and a server's (HubQueries). */
   readonly nodes = new HubNodes({ entries: () => this.table.entries(), removed: (id) => this.removed(id), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
+
+  /** The forks of the workspaces here (hub-forks.ts): each told of those the others know, and what one knows. */
+  readonly forks = new HubForks({ entry: (id) => this.table.get(id), hosts: this.hosts, nodes: this.nodes, log: (m) => this.log(m) });
 
   /**
    * Its devices at their workspaces' meeting places (0828: hub-meeting.ts), for someone in one with only their recovery
@@ -1844,6 +1855,7 @@ export class Hub implements HubServed, HubParts {
     this.renderPage?.close();
     this.components.close();
     this.o.server?.stop();
+    this.forks.close();
     clearInterval(this.yoursTimer);
     clearInterval(this.accountTimer);
     await this.reports.stop();

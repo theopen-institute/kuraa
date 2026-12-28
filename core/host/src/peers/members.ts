@@ -804,10 +804,10 @@ export class Members {
    * The claim of ownership this person would make (0753, founding.ts): in the owner's place, reclaiming it where they
    * say they are the owner, and the places to offer. Anyone with a copy and an identity here may make one.
    */
-  async founding(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<Founding> {
+  async founding(o: { reclaims?: boolean; offer?: boolean; beside?: boolean } = {}): Promise<Founding> {
     const { policy, me } = await this.node.policy();
     if (!me) throw new NotAllowed('This computer has no identity');
-    return founding(policy, me, o);
+    return { ...founding(policy, me, o), known: await this.node.identity.forksKnown() };
   }
 
   /** What claiming ownership here would do (0753: ClaimPlan), for its dialog. */

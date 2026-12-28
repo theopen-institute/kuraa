@@ -231,7 +231,7 @@ in the workspace already, the same section gives it the place there and then (*A
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts another from it, a workspace of its own that says which
 one it came from ([1069](../decisions/1069-a-fork-is-a-workspace-of-its-own.md)), with the
 claimant its owner and its files, history, permissions and spaces as their copy has them; their copy leaves the workspace for good,
-and everyone else stays where they are unless they choose to join. A computer or a server may hold both. **Claim ownership…**, in Workspace settings, is for
+and everyone else stays where they are unless they choose to join. A computer or a server may hold both. A workspace can also be forked beside itself, by its owner too: a second folder, a copy of the first, is begun as the fork, and nobody leaves anything. People in both pass on to each that the other exists, who made it and when, and nothing more ([1070](../decisions/1070-forks-made-beside-and-known-of.md)); neither has a button in the app yet. **Claim ownership…**, in Workspace settings, is for
 anyone with a copy but the owner, still in it (who gives the owner's role to someone else first), and takes them through it in steps: what a claim is (with who owns the workspace and when their
 devices were last seen, who else is in it, and any claims made already); whether they are its owner under a new
 identity (they **reclaim** it: wherever a permission or space named the owner, it names them) or not (their claim

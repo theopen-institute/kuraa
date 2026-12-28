@@ -18,6 +18,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
 built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 built, but for fetching back a
 let-go version; step 6 built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
+**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first part built.
 
 ## Why
 
@@ -276,7 +277,9 @@ length, its blocks' sizes, when it grows). Branch names, commits and files are i
 
 - Readers keep plain git (`refs/spaces/<id>/…`), merge, and judge as now; rooms, and the link's own encryption.
 - Who reads a space, its epochs and lockboxes (0073, step 2; 0755).
-- The policy's base on Autobase (0504), its Corestore and Hypercore's libraries.
+- The policy's base on Autobase (0504), its Corestore and Hypercore's libraries. (Gone since, with
+  [0903](0903-the-policy-settled-by-checkpoints.md): the pack logs are the last to use them, so step 7 takes out
+  Corestore and RocksDB too.)
 - Personal backups, copies of their device read plain (0757).
 
 ## Steps
@@ -457,6 +460,49 @@ others; step 7 ends the trial.
    past 30, as *Tried first* item 5 has it), and pack logs are still carried and read until the transition's end, so no
    device of a release since stops syncing with one that has carried over. The carrying over is still a cost for the
    whole release, in bytes and time on every device, said in its notes.
+
+   **Step 7, in order** (2026-12-28; the owner, of this plan: *"yes, update 0868 and start on the missing-key case"*).
+   What changed since step 7 was written:
+
+   - **No device of a release before syncs at all.** The least protocol is the protocol itself, 36, not yet released
+     (0.38.0 speaks 35). Carried over in the release that brings 36, every device that syncs writes chains alone, so pack
+     logs need not go on the link for two versions more: each device reads those it holds once, on its own disk. This
+     takes the place of the last two points of the carrying over above, and of the paragraph before this one.
+   - **Pack logs are all that uses Corestore and RocksDB** (*What does not change*), and what
+     [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) does for them goes too: several workspaces'
+     logs on one connection, and logs that do not open on a computer restored from a backup.
+
+   And what still travels by pack logs alone: **your settings' store** (0830), sealed and never switched; **spaces sealed
+   in a workspace not sealed** (0938); and **past versions a device let go of** (0756), fetched back from a carrier and
+   proved held by it through its logs' blocks.
+
+   1. **A space whose key does not open here.** Found on the owner's Mac: in a workspace on sealed refs since the 18th it
+      had begun no chain, and nothing said so. The space's latest epoch, made by the phone, had no lockbox for anyone. From
+      [0871](0871-nothing-sealed-to-a-box-key.md) a device whose person's identity had named no X-Wing key made an epoch
+      sealed to no one, itself among them; it held the key in memory until it stopped, and every device then waited for
+      it for good. (That the phone made this one so is read from the code and what the Mac holds, not from the phone.) So:
+      - an epoch is sealed to a key its maker has, always: to the device's own where none of its person's is named, or
+        here; a device with no such key makes none;
+      - an epoch sealed for no one, as far as a device knows, is not waited for: a new one is made, following the latest
+        that open there. One sealed for others is waited for, as before;
+      - a device that can seal nothing of a space for want of its key says so in its log, and in Health and the sync
+        light as a key long awaited is (0777), which now counts chains as well as pack logs;
+      - each device looks at its chains once as it starts, not only at its next change: one with none begins it then.
+
+      What was sealed under a lost epoch stays closed; the device that wrote it has it in its history, so in its whole
+      pack. *Built.*
+   2. **Your settings, and spaces sealed on their own, on chains.** `sealedRefs` no longer asked: a space that is sealed
+      goes on a chain. A server lets go of a space it held plain once the chains it holds have it, as it did by the logs.
+   3. **Past versions.** Let go only on the word of a whole copy that reads the space, never a carrier's; those let go of
+      against a carrier's log fetched back before that log goes. Fetching one from its sealed copy stays under *Later*.
+   4. **A chain let go of** a week after its signer reads the space no more (step 3's, not built yet).
+   5. **Carried over**, a carry of its own: what the logs here hold and this device has not read, taken in; its own
+      chain written; then its logs deleted, only once both are done. A server, which reads none, deletes a log once a
+      chain it holds is said by a member to hold that log's work, and says in Health which it still keeps.
+   6. **Tried** on a copy of the owner's state (`dev/scripts/trial-on-copy/`), then on the owner's Mac, iPhone and
+      server.
+   7. **Taken out**: `sealedPacks.ts` but for what chains use of it (taking a pack in, and when a space moved), the
+      `pack-logs` message, the switch and its words, Corestore and RocksDB.
 
 ## Not decided
 

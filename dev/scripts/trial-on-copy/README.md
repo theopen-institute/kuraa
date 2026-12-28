@@ -38,5 +38,11 @@ counts the logs carried). Every connection beyond the computer was refused (the 
 workspace's real server). An earlier run that day, before the Keychain was bounded as above, asked again at each
 refusal until it was stopped.
 
-It found one thing that is not the branch's: the pack logs refuse to open from a copy ("Invalid device file, was
+Run again 2026-12-28, on all eight of the owner's workspaces, for the pack logs let go of (0868, step 7, part 6, which says
+what it found): the six keys above, each once, and none asked for by the later runs, which read them from the copy.
+`--server` now compares the sealed chains the server holds with the copy's, and checks that each is whole there. `--stay`
+prints, at its end, what Health says of the sealed copies in each workspace: older ones kept and why (Health says so only a week
+after a device first looked; to see it sooner, set `lookedSince` back in the copy's `pack-logs.json` files), damaged, refused.
+
+The run of 2026-12-26 found one thing that is not the branch's: the pack logs refuse to open from a copy ("Invalid device file, was
 modified"); `copy.mts` takes their mark out of the copy. A computer restored from a backup is such a copy (1040, Later).

@@ -97,7 +97,7 @@ describe('more waiting than a checkpoint once placed (500)', () => {
     await laptop.cp.writeNow();
     await meet(laptop, phone);
     await meet(laptop, bos);
-    const ws = (await bos.id.workspace())!, deviceKey = await bos.id.deviceKey(), by = await bos.id.makerStatement(hex(bos.key));
+    const ws = (await bos.id.workspace())!, deviceKey = await bos.id.deviceKey(), by = await bos.id.makerFor(hex(bos.key));
     let parents = (await bos.id.policy()).heads;
     const made: MemberRecord[] = [];
     for (let i = 0; i < 520; i++) {

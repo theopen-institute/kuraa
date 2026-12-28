@@ -507,8 +507,6 @@
       "devices.renameShort": "Rename…",
       "devices.sameComputer": "on this computer",
       "devices.sameComputerTitle": "Another copy of this workspace on this computer.",
-      "devices.separate": "separate copy",
-      "devices.separateTitle": "A separate copy. Its work does not sync here.",
       "devices.synced": "synced",
       "devices.syncedTitle": "It has all your work from this computer.",
       "devices.syncing": "syncing…",

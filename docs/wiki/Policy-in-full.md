@@ -123,9 +123,13 @@ The policy is judged from its `genesis` ([0915](../decisions/0915-the-genesis-ca
 carries is where the policy begins, and what comes after is judged by the rules above, one set of them
 ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md): there are no versions of them). A new
 workspace's genesis names its owner as its one admin; one founded again ([0753](../decisions/0753-recovery-made-simple.md))
-carries the permissions and spaces as they were, the lost owner's place given to the claimant where they reclaim it. A
-device pins the genesis (`genesis` in `device/workspace.json`), and every invite link names it. Its ID is foreseen from its state and its
-signer, so a claim's notice can name the genesis before it is made.
+carries the permissions and spaces as they were, the lost owner's place given to the claimant where they reclaim it, and
+the line it was forked from (`state.forks`: each workspace, the genesis it was forked at, by whom and when, the first of
+them first; [1067](../decisions/1067-a-fork-is-a-workspace-of-its-own.md)). It is a workspace with an ID and a secret of
+its own. The hashed paths of private files, the space of everyone and what sealed work is bound to go by the ID of the first
+workspace of its line, as what is written already does; and a commit naming a workspace of the line counts as its
+signer's, its policy not waited for. A
+device pins the genesis (`genesis` in `device/workspace.json`), and every invite link names it. A claim's notice names the fork by its workspace ID, drawn before the genesis is made.
 
 A genesis may go on from another ([1020](../decisions/1020-the-log-begun-again-in-place.md): `state.after`), made by
 the chain's writer (`Identity.beginInPlace`): its state then carries all the policy is judged from (the removals and

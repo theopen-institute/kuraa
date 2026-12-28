@@ -34,3 +34,4 @@ Its copy stays as it is, and is moved over as before: by an invite link to the c
 
 - Someone else's claim joined on one device of yours, another having the workspace as it was: you own neither, so the
   two still write by turns until the other hears that you left.
+  *Settled by [1067](1067-a-fork-is-a-workspace-of-its-own.md): a claim is an entry of its own.*

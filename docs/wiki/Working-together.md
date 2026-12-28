@@ -228,9 +228,10 @@ could read and change, the old identity taken out, and the new one shown as *con
 in the workspace already, the same section gives it the place there and then (*Already here with a new identity key?*,
 **Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). Two identities of one person (one made on each of two devices, say) are not merged: they keep one, and in each workspace where the other has a place, an admin gives that place to the one kept the same way, the other then signed out of its devices ([1002](../decisions/1002-a-testers-reports-of-21-december.md)). The owner gives an admin's place; the owner's own is never given
 ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): ownership passes only by someone **claiming**
-it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts a new beginning of it, with the
-claimant its owner and its permissions and spaces as their copy has them; their copy leaves the workspace for good,
-and everyone else stays where they are unless they choose to join. **Claim ownership…**, in Workspace settings, is for
+it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts another from it, a workspace of its own that says which
+one it came from ([1067](../decisions/1067-a-fork-is-a-workspace-of-its-own.md)), with the
+claimant its owner and its files, history, permissions and spaces as their copy has them; their copy leaves the workspace for good,
+and everyone else stays where they are unless they choose to join. A computer or a server may hold both. **Claim ownership…**, in Workspace settings, is for
 anyone with a copy but the owner, still in it (who gives the owner's role to someone else first), and takes them through it in steps: what a claim is (with who owns the workspace and when their
 devices were last seen, who else is in it, and any claims made already); whether they are its owner under a new
 identity (they **reclaim** it: wherever a permission or space named the owner, it names them) or not (their claim
@@ -286,8 +287,8 @@ joins into a new folder all the same ([0730](../decisions/0730-join-again-from-p
 back in (blocked, or no one left to invite it) is offered **Claim ownership…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were, and no one in the old one
 is told ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md), [0740](../decisions/0740-lost-identity-tidied.md), [0753](../decisions/0753-recovery-made-simple.md)). From the command line, `pnpm host
-devices` and `people` list them; `role <person> admin|member`, `remove-person`,
-`name` and `fork` manage them. Paired devices
+devices` and `people` list them; `role <person> admin|member`, `remove-person`
+and `name` manage them. Paired devices
 are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a device has.
 
 Merges are the same on every device, so work done apart comes together into one history (of two

@@ -68,5 +68,7 @@ let go of only where it can never be made: the link damaged or without its key, 
   left if it proves the same workspace.
 - What a server's join, a link, a page published, or a reader's yes lost at a beginning is still only said.
 - A server that holds the workspace as it was cannot hold its claim, and answers the claim's link as if it had joined.
+  *Done in [1067](1067-a-fork-is-a-workspace-of-its-own.md).*
 - A fork's own identity (the workspace's ID and its first beginning, the same across tidyings and handovers), where it
-  came from said in its genesis, a record of the forks known kept on both sides, and two forks held side by side.
+  came from said in its genesis, a record of the forks known kept on both sides, and two forks held side by side. *Done in [1067](1067-a-fork-is-a-workspace-of-its-own.md), but
+  for the record of the forks known, left open there.*

@@ -29,9 +29,12 @@ function holds(dir: string, needle: Buffer): boolean {
 
 const signerOf = async (h: RunningHost) => (await h.host.peers!.node.signingKeyNow()).publicKey.toString('hex');
 
+/** Devices that write pack logs, as every one did until 0868's step 7. */
+const asBefore = { net: { packLogs: true } };
+
 describe('sealed pack logs (0073, step 3a)', () => {
   it('carry a space’s moves between its readers, sealed, the same commits as plain git brings', async () => {
-    const { a, b, dirA, dirB } = await pair();
+    const { a, b, dirA, dirB } = await pair(asBefore, asBefore);
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
     // Ada writes a plan and gives it to herself and Bo alone: a space of its own.
@@ -71,7 +74,7 @@ describe('sealed pack logs (0073, step 3a)', () => {
 describe('spaces brought in from sealed packs (0073, step 3b)', () => {
   it('bring a space to its readers by sealed packs alone, each change both ways, and one merge where both changed', async () => {
     // Plain git fetches branches alone here: a space comes by sealed packs or not at all.
-    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const sealedOnly = { net: { spacesSealedOnly: true, packLogs: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
@@ -112,7 +115,7 @@ const logsOf = (dir: string): Logs => {
 
 describe('snapshots (0073, step 3c)', () => {
   it('make a whole space’s pack from time to time, keep the last two and the packs after, and start a reader new to it there', async () => {
-    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const sealedOnly = { net: { spacesSealedOnly: true, packLogs: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
@@ -165,7 +168,7 @@ describe('snapshots (0073, step 3c)', () => {
 
 describe('large files in snapshots (0756, step 8)', () => {
   it('a snapshot says where each large file is held whole in its pack, and one is read from those blocks alone, on its device and a reader’s', async () => {
-    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const sealedOnly = { net: { spacesSealedOnly: true, packLogs: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
@@ -201,7 +204,7 @@ describe('large files in snapshots (0756, step 8)', () => {
 
 describe('the workspace’s own history sealed (0757, step 1)', () => {
   it('a reader’s first pack of a space builds on the snapshot it took of another’s log, not the whole history again', async () => {
-    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const sealedOnly = { net: { spacesSealedOnly: true, packLogs: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
@@ -231,7 +234,7 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
 
   it('in a sealed workspace each device’s shelf goes in its log of the everyone-space, and the others take it from there, not fetched in the clear (step 4)', async () => {
     // Neither branches nor shelves fetched by plain git: they come by the sealed packs or not at all.
-    const sealedOnly = { net: { spacesSealedOnly: true, branchesSealedOnly: true } };
+    const sealedOnly = { net: { spacesSealedOnly: true, branchesSealedOnly: true, packLogs: true } };
     const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
     const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
     await a.host.peers!.seal();
@@ -255,7 +258,7 @@ describe('the workspace’s own history sealed (0757, step 1)', () => {
   }, 150_000);
 
   it('in a sealed workspace each member’s device seals the workspace’s branches in a log of the everyone-space, which the others take in', async () => {
-    const { a, b, dirA, dirB } = await pair();
+    const { a, b, dirA, dirB } = await pair(asBefore, asBefore);
     const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
     await a.host.peers!.seal();
     await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');

@@ -1,5 +1,5 @@
-// Sealed refs between readers (0868, step 4): in a workspace that chose them, a space comes to its readers by each
-// device's chain alone, opened and taken in as a pack log's packs were, and brought into the space; no pack log is
+// Sealed refs between readers (0868, steps 4 and 7): a sealed space comes to its readers by each device's chain alone,
+// opened and taken in as a pack log's packs were, and brought into the space; no pack log is
 // written there.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ const refOr = (dir: string, ref: string) => {
   }
 };
 
-/** The logs a device wrote of its own (pack-logs.json's `mine`): none where its workspace chose sealed refs. */
+/** The logs a device wrote of its own (pack-logs.json's `mine`): none now that what is sealed goes on chains. */
 const ownLogs = (dir: string): Record<string, unknown> => {
   const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
   return existsSync(file) ? ((JSON.parse(readFileSync(file, 'utf8')) as { mine?: Record<string, unknown> }).mine ?? {}) : {};
@@ -34,9 +34,8 @@ const chainsOf = (dir: string): string[] => {
 describe('spaces brought in from sealed refs (0868, step 4)', () => {
   it('bring a space to its readers by chains alone, each change both ways, and one merge where both changed; no pack log written', async () => {
     // Plain git fetches branches alone here: a space comes by sealed work or not at all.
-    const refs = { net: { spacesSealedOnly: true, sealedRefs: true } };
+    const refs = { net: { spacesSealedOnly: true } };
     const { a, b, dirA, dirB } = await pair(refs, refs);
-    expect((await a.host.peers!.node.identity.policy()).sealedRefs).toBe(true);
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
@@ -71,32 +70,33 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     expect(ownLogs(dirB)).toEqual({});
   }, 150_000);
 
-  it('switch an existing sealed workspace by its owner’s word: work before it by logs, after it by chains, no log written again', async () => {
-    const logs = { net: { spacesSealedOnly: true } };
+  it('go on chains in a workspace sealed on pack logs, with nothing asked and nothing changed: work before by logs, after by chains (step 7)', async () => {
+    // As devices were until step 7: pack logs written, no chain.
+    const logs = { net: { spacesSealedOnly: true, packLogs: true } };
     const { a, b, dirA, dirB } = await pair(logs, logs);
     const ada = (await a.host.peers!.node.me())!.id;
     const bo = (await b.host.peers!.node.me())!.id;
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n' }) })).status).toBe(201);
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada, bo] }) })).status).toBe(200);
     const plan = (dir: string) => (existsSync(join(dir, 'plan.md')) ? readFileSync(join(dir, 'plan.md'), 'utf8') : '');
-    // Before: by pack logs.
     await until(() => plan(dirB).includes('Friday'), 30_000, 'the plan on Bo’s device by pack logs');
     expect(Object.keys(ownLogs(dirA)).length).toBeGreaterThan(0);
-    // Bo may not switch it; Ada, its owner, does.
-    expect((await api(b, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(403);
-    expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
-    await until(async () => (await b.host.peers!.node.identity.policy()).sealedRefs, 30_000, 'the switch on Bo’s device');
-    // Each device begins its chain; its log is not written again.
-    await until(() => new Set(chainsOf(dirA).map((c) => c.split('/')[1])).size === 2, 30_000, 'both devices’ chains on Ada’s');
+    expect([...chainsOf(dirA), ...chainsOf(dirB)]).toEqual([]);
+    await a.close();
+    await b.close();
+    // Started again as they are now: each begins its chain of the space and of the workspace's history.
+    const now = { net: { spacesSealedOnly: true } };
+    const [, b2] = [await start(dirA, now), await start(dirB, now)];
+    await until(() => chainsOf(dirA).length === 4 && chainsOf(dirB).length === 4, 45_000, 'both devices’ chains of both on both');
     const before = JSON.stringify(ownLogs(dirB));
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
-    await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
+    await b2.host.serial((turn) => b2.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => plan(dirA).includes('Bo brings cake'), 30_000, 'Bo’s change on Ada’s device by his chain');
     expect(JSON.stringify(ownLogs(dirB))).toBe(before);
   }, 150_000);
 
   it('begin their chains, with nothing changed, where the latest key was sealed for no one (step 7)', async () => {
-    const refs = { net: { spacesSealedOnly: true, sealedRefs: true } };
+    const refs = { net: { spacesSealedOnly: true } };
     const { a, b, dirA, dirB } = await pair(refs, refs);
     const node = a.host.peers!.node;
     const everyone = (await node.identity.policy()).everyone!;

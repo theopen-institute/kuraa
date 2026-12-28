@@ -165,6 +165,15 @@ const chainsIn = (dir: string) => {
   return existsSync(sealed) ? git(sealed, 'for-each-ref', '--format=%(refname:lstrip=2) %(objectname)', 'refs/sealed/') : '';
 };
 
+/** A device's chain of a space in a copy's sealed repository, as chainsIn has it; '' where there is none. */
+const chainOf = (dir: string, device: string, space: string) => chainsIn(dir).split('\n').find((l) => l.startsWith(`${space}/${device} `)) ?? '';
+
+/** Whether a device's chain of a space was read into a copy's own history (sealed-read.json). */
+const readHere = (dir: string, space: string, device: string) => {
+  const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed-read.json');
+  return existsSync(file) && !!(JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>)[`${space}/${device}`];
+};
+
 /** Ada's workspace, with a server in it (its host started), and the keys of each. */
 async function withServer() {
   const ada = await person('Ada');
@@ -316,33 +325,23 @@ describe('a server in a workspace (0099)', () => {
     await a.host.peers!.seal();
     // What a fetch under way as it was sealed brought of the space let go of too, once it lands.
     await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null && git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/') === '', 30_000, 'the space let go of on the server');
-    const packLogs = (dir: string) => {
-      try {
-        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
-      } catch {
-        return { mine: {}, theirs: {} };
-      }
-    };
-    /** Bo's own log of the space, as his pack-logs.json says it. */
-    const bosLog = () => packLogs(dirB).mine[space]!;
-    await until(() => !!packLogs(dirB).mine[space], 20_000, 'Bo’s pack log of the space, sealed');
-    const core = bosLog().binding.core;
-    // Cy has read Bo's log, and so holds the space's key as sealing made it anew: what this test asks is the server
+    /** Bo's chain of the space (0868), as a copy holds it. */
+    const boDevice = b.host.peers!.node.myKey;
+    const bosChain = (dir: string) => chainOf(dir, boDevice, space);
+    await until(() => bosChain(dirB) !== '', 20_000, 'Bo’s chain of the space, sealed');
+    // Cy has read Bo's chain, and so holds the space's key as sealing made it anew: what this test asks is the server
     // carrying the packs, not a lockbox given back to a reader away when the key changed (space-keys.test, 0755).
-    await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
+    await until(() => bosChain(dirC) === bosChain(dirB) && readHere(dirC, space, boDevice), 20_000, 'Bo’s chain read on Cy’s device');
     await xwingHeard(b, c);
 
-    // Cy and the owner go away; Bo changes it: his sealed pack log of the space, kept whole on the server, unread.
+    // Cy and the owner go away; Bo changes it: his chain of the space, kept whole on the server, unread.
     await stop(c);
     await stop(a);
+    const last = bosChain(dirB);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
     await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
-    await until(() => bosLog().refs.main === git(dirB, 'rev-parse', `refs/spaces/${space}/heads/main`), 20_000, 'Bo’s change in his pack log');
-    await until(async () => {
-      const mine = await b.host.peers!.node.sealedPacks.held(core);
-      const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, s));
-    }, 30_000, 'Bo’s pack log carried whole by the server, and its keys');
+    await until(() => bosChain(dirB) !== last, 20_000, 'Bo’s change on his chain');
+    await until(async () => bosChain(dirS) === bosChain(dirB) && (await keysCarried(space, b, s)), 30_000, 'Bo’s chain carried by the server, and its keys');
     // The space's key is sealed to Bo's own key (1041), and that key to his backup key's X-Wing half (0806), both carried
     // by the server, so a recovery with nothing else opens the space from there.
     await until(async () => {
@@ -354,7 +353,7 @@ describe('a server in a workspace (0099)', () => {
     expect(read(dirS, 'plan.md')).toBeNull();
     // Nothing of it in the clear where the server keeps it.
     const holds = (dir: string, needle: string): boolean => readdirSync(dir).some((n) => (statSync(join(dir, n)).isDirectory() ? holds(join(dir, n), needle) : readFileSync(join(dir, n)).includes(needle)));
-    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs'), 'Bo brings cake')).toBe(false);
+    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git'), 'Bo brings cake')).toBe(false);
 
     // Bo goes away; Cy comes back, and has it from the server alone, which still holds no space.
     await stop(b);
@@ -402,34 +401,30 @@ describe('a server in a workspace (0099)', () => {
     await a.host.serial((turn) => a.host.commitPaths(turn, ['notes.md'], 'For everyone'));
     await until(() => !!read(dirS, 'notes.md')?.includes('The server reads this'), 20_000, 'the workspace’s own change on the server, plain');
 
-    const packLogs = (dir: string) => {
-      try {
-        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }>; carried?: Record<string, { binding: { space: string } }> };
-      } catch {
-        return { mine: {}, theirs: {} };
-      }
-    };
-    await until(() => !!packLogs(dirB).mine[space], 20_000, 'Bo’s pack log of the space');
-    const core = packLogs(dirB).mine[space]!.binding.core;
-    await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
+    // Bo's chain of the space (0868, step 7), begun as it was sealed: read by Cy's device, carried by the server.
+    const chain = (dir: string, h: RunningHost, id = space) => chainOf(dir, h.host.peers!.node.myKey, id);
+    await until(() => chain(dirB, b) !== '' && chain(dirC, b) === chain(dirB, b) && chain(dirS, b) === chain(dirB, b), 30_000, 'Bo’s chain of the space on Cy’s device and the server');
+    // Cy's own diary: its chain on his device and the owner's, who reads it, and the server; never said to Bo's.
+    expect((await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.md', content: '# Diary\n' }) })).status).toBe(201);
+    expect((await api(c, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'diary.md', audience: [cy.id] }) })).status).toBe(200);
+    const diary = () => /refs\/spaces\/([0-9a-f]{32})\//.exec(spacesIn(dirC).split('\n').find((l) => !l.includes(space)) ?? '')?.[1];
+    await until(() => !!diary() && [dirC, dirS, dirA].every((d) => chain(d, c, diary()) !== ''), 45_000, 'the chain of Cy’s diary on the server and the owner’s device');
+    expect(chainsIn(dirB)).not.toContain(diary()!);
     await xwingHeard(b, c);
 
-    // Cy and the owner go away; Bo changes it: his sealed pack log, carried by the server, unread there.
+    // Cy and the owner go away; Bo changes it: his chain, carried by the server, unread there.
     await stop(c);
     await stop(a);
+    const last = chain(dirB, b);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
     await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
-    await until(() => packLogs(dirB).mine[space]!.refs.main === git(dirB, 'rev-parse', `refs/spaces/${space}/heads/main`), 20_000, 'Bo’s change in his pack log');
-    await until(async () => {
-      const mine = await b.host.peers!.node.sealedPacks.held(core);
-      const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, s));
-    }, 30_000, 'Bo’s pack log carried whole by the server, and its keys');
-    // It carries the sealed space's logs alone: none of a space it reads.
-    expect(Object.values(packLogs(dirS).carried ?? {}).every((x) => x.binding.space === space)).toBe(true);
+    await until(() => chain(dirB, b) !== last, 20_000, 'Bo’s change on his chain');
+    await until(async () => chain(dirS, b) === chain(dirB, b) && (await keysCarried(space, b, s)), 30_000, 'Bo’s chain carried by the server, and its keys');
+    // It carries the sealed spaces' chains alone: none of what it reads.
+    expect(chainsIn(dirS).split('\n').every((l) => l.startsWith(`${space}/`) || l.startsWith(`${diary()}/`))).toBe(true);
     expect(spacesIn(dirS)).toBe('');
     const holds = (dir: string, needle: string): boolean => readdirSync(dir).some((n) => (statSync(join(dir, n)).isDirectory() ? holds(join(dir, n), needle) : readFileSync(join(dir, n)).includes(needle)));
-    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs'), 'Bo brings cake')).toBe(false);
+    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git'), 'Bo brings cake')).toBe(false);
 
     // Bo goes away; Cy comes back, and has it from the server's sealed packs alone.
     await stop(b);
@@ -462,36 +457,25 @@ describe('a server in a workspace (0099)', () => {
       }
     };
     await until(() => !holdsObject(dirS, first), 30_000, 'the server’s plain objects let go of');
-    const packLogs = (dir: string) => {
-      try {
-        return JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
-      } catch {
-        return { mine: {}, theirs: {} };
-      }
-    };
     const everyone = (await a.host.peers!.node.identity.policy()).everyone;
-    // Each member's device has read the other's log of the workspace's history, and so holds its key as sealing made it.
-    await until(() => !!packLogs(dirA).mine[everyone] && !!packLogs(dirB).mine[everyone], 20_000, 'both members’ logs of the workspace’s history');
-    const adaCore = packLogs(dirA).mine[everyone]!.binding.core;
-    const boCore = packLogs(dirB).mine[everyone]!.binding.core;
-    await until(() => (packLogs(dirB).theirs[adaCore]?.taken ?? 0) > 0 && (packLogs(dirA).theirs[boCore]?.taken ?? 0) > 0, 30_000, 'each member’s log read by the other');
-    const carriedWhole = async (h: RunningHost, core: string) => {
-      const mine = await h.host.peers!.node.sealedPacks.held(core);
-      const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(everyone, h, s));
-    };
+    // Each member's device has read the other's chain of the workspace's history, and so holds its key as sealing made it.
+    const [adaDevice, boDevice] = [a.host.peers!.node.myKey, b.host.peers!.node.myKey];
+    const adasChain = (dir: string) => chainOf(dir, adaDevice, everyone);
+    const bosChain = (dir: string) => chainOf(dir, boDevice, everyone);
+    await until(() => readHere(dirB, everyone, adaDevice) && readHere(dirA, everyone, boDevice), 30_000, 'each member’s chain read by the other');
 
     await xwingHeard(a, b);
 
-    // Bo goes away; Ada writes: her pack, kept whole on the server, which holds no branch.
+    // Bo goes away; Ada writes: her chain, kept whole on the server, which holds no branch.
     await stop(b);
+    const adasLast = adasChain(dirA);
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'a.md', content: '# A\n\nThe heron came back at dusk.\n' }) })).status).toBe(201);
-    await until(() => packLogs(dirA).mine[everyone]?.refs.main === git(dirA, 'rev-parse', 'refs/heads/main'), 20_000, 'Ada’s work in her pack log');
-    await until(() => carriedWhole(a, adaCore), 30_000, 'Ada’s pack log carried whole by the server');
+    await until(() => adasChain(dirA) !== adasLast, 20_000, 'Ada’s work on her chain');
+    await until(async () => adasChain(dirS) === adasChain(dirA) && (await keysCarried(everyone, a, s)), 30_000, 'Ada’s chain carried by the server');
     expect(branchesOn(dirS)).toBe('');
     expect(read(dirS, 'a.md')).toBeNull();
     const holds = (dir: string, needle: string): boolean => readdirSync(dir).some((n) => (statSync(join(dir, n)).isDirectory() ? holds(join(dir, n), needle) : readFileSync(join(dir, n)).includes(needle)));
-    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs'), 'heron came back')).toBe(false);
+    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'sealed.git'), 'heron came back')).toBe(false);
 
     // Ada goes away; Bo has worked apart meanwhile. He comes back, takes her work from the server's packs, and merges.
     await stop(a);
@@ -503,8 +487,7 @@ describe('a server in a workspace (0099)', () => {
     await until(() => read(dirB, 'a.md') !== null, 45_000, 'Ada’s work on Bo’s device, from the server’s sealed packs');
     // The merge said once made: waited for, as it is said just after the commit.
     await until(() => git(dirB, 'log', '-1', '--merges', '--format=%H') !== '' && onBo.some((m) => /^merged /.test(m)), 20_000, 'Bo’s merge of the two, said');
-    await until(() => packLogs(dirB).mine[everyone]?.refs.main === git(dirB, 'rev-parse', 'refs/heads/main'), 20_000, 'Bo’s merge in his pack log');
-    await until(() => carriedWhole(b, boCore), 30_000, 'Bo’s pack log carried whole by the server');
+    await until(async () => (await b.host.peers!.node.sealedRefs.holds(everyone, 'main', git(dirB, 'rev-parse', 'refs/heads/main'), bosChain(dirS).split(' ')[1])) && (await keysCarried(everyone, b, s)), 45_000, 'Bo’s merge on his chain, carried by the server');
 
     // Bo goes away; Ada comes back, and moves to his merge: one history, made by no server.
     await stop(b);
@@ -544,33 +527,24 @@ describe('a server in a workspace (0099)', () => {
     expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo.id, cy.id] }) })).status).toBe(200);
     await until(() => !!read(dirC, 'plan.md')?.includes('Friday'), 30_000, 'the plan on Cy’s device');
     const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spacesIn(dirB))![1]!;
-    const packLogs = (dir: string) => JSON.parse(readFileSync(join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }>; theirs: Record<string, { taken: number }> };
-    const bosLog = () => packLogs(dirB).mine[space]!;
-    await until(() => !!packLogs(dirB).mine[space], 20_000, 'Bo’s pack log of the space');
-    const core = bosLog().binding.core;
-    // Cy has read Bo's log, and so holds the space's key: lockboxes pass among readers' devices alone, never by a carrier.
-    await until(() => (packLogs(dirC).theirs[core]?.taken ?? 0) > 0, 20_000, 'Bo’s pack log read on Cy’s device');
+    const boDevice = b.host.peers!.node.myKey;
+    const bosChain = (dir: string) => chainOf(dir, boDevice, space);
+    // Cy has read Bo's chain, and so holds the space's key: lockboxes pass among readers' devices alone, never by a carrier.
+    await until(() => bosChain(dirB) !== '' && readHere(dirC, space, boDevice), 20_000, 'Bo’s chain of the space read on Cy’s device');
     await xwingHeard(b, c);
 
-    // Cy goes away; Bo changes it: his sealed pack log of the space, carried whole by Ada's computer, unread there.
+    // Cy goes away; Bo changes it: his chain of the space, carried whole by Ada's computer, unread there.
     await stop(c);
     /** Whether the others see a device of theirs offline: one back at once may otherwise find its old link still held. */
     const gone = (name: string) => async () => (await Promise.all([a, d].map((h) => h.host.peers!.status()))).every((st) => !st.devices.find((x) => x.name === name)?.online);
     await until(gone('cee'), 15_000, 'Cy’s device offline to Ada’s and Di’s');
+    const last = bosChain(dirB);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
     await b.host.serial((turn) => b.host.commitPaths(turn, ['plan.md'], 'Cake'));
-    await until(() => bosLog().refs.main === git(dirB, 'rev-parse', `refs/spaces/${space}/heads/main`), 20_000, 'Bo’s change in his pack log');
-    await until(async () => {
-      const mine = await b.host.peers!.node.sealedPacks.held(core);
-      const carried = await a.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && (await keysCarried(space, b, a));
-    }, 30_000, 'Bo’s pack log carried whole by Ada’s computer, and its keys');
+    await until(() => bosChain(dirB) !== last, 20_000, 'Bo’s change on his chain');
+    await until(async () => bosChain(dirA) === bosChain(dirB) && (await keysCarried(space, b, a)), 30_000, 'Bo’s chain carried whole by Ada’s computer, and its keys');
     expect(read(dirA, 'plan.md')).toBeNull();
-    await until(async () => {
-      const mine = await b.host.peers!.node.sealedPacks.held(core);
-      const carried = await d.host.peers!.node.sealedPacks.carriedHeld(core);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
-    }, 30_000, 'Bo’s pack log carried whole by Di’s device too, of current content');
+    await until(() => bosChain(dirD) === bosChain(dirB), 30_000, 'Bo’s chain carried whole by Di’s device too, of current content');
 
     // Bo goes away; Cy comes back, and has it from Ada's computer, which reads none of it.
     await stop(b);
@@ -831,10 +805,10 @@ describe('a server in a workspace (0099)', () => {
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
     await a.host.peers!.seal();
     await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
-    await until(() => read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/pack-logs.json') !== null, 20_000, 'Ada’s pack logs');
     const everyone = (await a.host.peers!.node.identity.policy()).everyone;
-    const adaCore = () => (JSON.parse(read(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa/pack-logs.json') ?? '{}') as { mine?: Record<string, { binding: { core: string } }> }).mine?.[everyone]?.binding.core;
-    await until(() => !!adaCore(), 20_000, 'Ada’s log of the workspace’s history');
+    const adasChain = (dir: string) => chainOf(dir, a.host.peers!.node.myKey, everyone);
+    await until(() => adasChain(dirA) !== '', 20_000, 'Ada’s chain of the workspace’s history');
+    expect(existsSync(join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'))).toBe(false);
 
     // Her link carries a key to the workspace's own history, sealed for which the server keeps a lockbox it cannot open.
     const link = await a.host.peers!.inviteLink({ hours: 24, once: true });
@@ -843,11 +817,7 @@ describe('a server in a workspace (0099)', () => {
     expect(decodeLink(withoutSecret(link)).historyKey).toBeUndefined();
     const forLink = lockboxFor(xwingPublicOf(Buffer.from(seed!, 'hex')).toString('hex'));
     await until(async () => (await s.host.peers!.node.spaceKeys.records(everyone)).some((r) => r.kind === 'lockbox' && r.for === forLink), 20_000, 'the link’s lockbox on the server');
-    await until(async () => {
-      const mine = await a.host.peers!.node.sealedPacks.held(adaCore()!);
-      const carried = await s.host.peers!.node.sealedPacks.carriedHeld(adaCore()!);
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
-    }, 30_000, 'Ada’s log carried whole by the server');
+    await until(() => adasChain(s.host.dir) === adasChain(dirA), 30_000, 'Ada’s chain carried by the server');
     await new Promise((r) => setTimeout(r, 1000));
     await stop(a);
 
@@ -870,7 +840,7 @@ describe('a server in a workspace (0099)', () => {
     });
   }, 180_000);
 
-  it('in a sealed workspace that chose sealed refs, lets go of the plain history it held before, once a member’s chain it carries holds it (0868; the trial, 2026-12-18)', async () => {
+  it('in a sealed workspace, by its chains, lets go of the plain history it held before, once a member’s chain it carries holds it (0868; the trial, 2026-12-18)', async () => {
     const { a, dirA, s, dirS } = await withServer();
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
     // Ada's work, said in the clear to the server before the workspace is sealed (0832: what a member's packs must hold).
@@ -878,23 +848,19 @@ describe('a server in a workspace (0099)', () => {
     await until(() => read(dirS, 'before.md') !== null, 20_000, 'the server’s plain copy, before the workspace is sealed');
     await a.host.peers!.seal();
     await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
-    expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
-    await until(async () => (await s.host.peers!.node.identity.policy()).sealedRefs, 20_000, 'the switch to sealed refs on the server');
     // Ada's chain, carried by the server: the sealed packs that hold what it would let go of (0832), as pack logs were.
     await until(() => chainsIn(dirS) !== '' && chainsIn(dirS) === chainsIn(dirA), 30_000, 'Ada’s chain carried by the server');
     const branchesOn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/');
     await until(() => branchesOn(dirS) === '' && read(dirS, 'notes.md') === null, 30_000, 'the branches let go of on the server, held by Ada’s chain');
   }, 120_000);
 
-  it('in a sealed workspace that chose sealed refs, lets go of plain history from before after a restart too: a member whose chain it carries says which of its heads that chain holds (0832; the trial of 0868)', async () => {
+  it('in a sealed workspace, by its chains, lets go of plain history from before after a restart too: a member whose chain it carries says which of its heads that chain holds (0832; the trial of 0868)', async () => {
     const { a, dirA, s, dirS, serverKey } = await withServer();
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
     await until(() => read(dirS, 'notes.md') === NOTES, 20_000, 'the server’s plain copy, before the workspace is sealed');
     const { old, putBack } = keepAside(dirS);
     await a.host.peers!.seal();
     await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
-    expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
-    await until(async () => (await s.host.peers!.node.identity.policy()).sealedRefs, 20_000, 'the switch to sealed refs on the server');
     await until(() => chainsIn(dirS) !== '' && chainsIn(dirS) === chainsIn(dirA), 30_000, 'Ada’s chain carried by the server');
     // Restarted, still holding the plain history it had before (as App Testing's server did): what Ada said in the clear
     // before sealing is forgotten, and she says the server no branch since (0757).
@@ -910,7 +876,7 @@ describe('a server in a workspace (0099)', () => {
     });
   }, 150_000);
 
-  it('in a sealed workspace that chose sealed refs, one still holding plain history from before lets someone in by a link while every member is away, who starts with none of that history and reads it by the chains (0868; the trial, 2026-12-18)', async () => {
+  it('in a sealed workspace, by its chains, one still holding plain history from before lets someone in by a link while every member is away, who starts with none of that history and reads it by the chains (0868; the trial, 2026-12-18)', async () => {
     const { a, dirA, s, dirS, serverKey } = await withServer();
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
     await until(() => read(dirS, 'notes.md') === NOTES, 20_000, 'the server’s plain copy, before the workspace is sealed');
@@ -918,8 +884,6 @@ describe('a server in a workspace (0099)', () => {
     const { old, putBack } = keepAside(dirS);
     await a.host.peers!.seal();
     await until(async () => (await s.host.peers!.node.identity.policy()).sealed, 20_000, 'the workspace sealed on the server');
-    expect((await api(a, '/api/workspace/sealed-refs', { method: 'POST' })).status).toBe(200);
-    await until(async () => (await s.host.peers!.node.identity.policy()).sealedRefs, 20_000, 'the switch to sealed refs on the server');
     const before = git(dirA, 'rev-parse', 'HEAD');
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n\nWritten once sealed.\n' }) })).status).toBe(201);
     await until(() => git(dirA, 'rev-parse', 'HEAD') !== before, 20_000, 'Ada’s commit after sealing');

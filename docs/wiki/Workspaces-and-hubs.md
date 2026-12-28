@@ -17,14 +17,12 @@ words**) for someone with Kuraa open now to type in Add a workspace
 it shows the words, typed in Settings › You › Add a device… on the device holding your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
-any folder on the computer. A workspace made **End-to-end encrypted (experimental)** carries its sealed work between devices on git refs of its own (*sealed
-refs*, said in the app as *the new encrypted sync*) rather than in pack logs, as does one encrypted later with Encrypt end to end…; one sealed before that on pack logs is switched
-later by its owner with **Switch to the new encrypted sync (experimental)…** at the foot of Workspace settings, among its other
-commands ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)); either way
-for good, and only devices on a Kuraa that knows the way sync it. Switching, each device sends a whole copy of what it
-reads once, and again from time to time; each full copy is checked to hold the whole history by itself, and one
-missing a part is not read (or, this device's own, not sent), said in Health. What devices wrote before still comes in.
-How it is kept (Settings › Workspace) says so
+any folder on the computer. A workspace made **End-to-end encrypted (experimental)**, or encrypted later with Encrypt end
+to end…, carries its sealed work between devices on git refs of its own (*sealed refs*), as do private files sealed in a
+workspace that is not, and your settings. One sealed before that on pack logs goes on to them by itself: each device
+sends a whole copy of what it reads once, and again from time to time; each full copy is checked to hold the whole
+history by itself, and one missing a part is not read (or, this device's own, not sent), said in Health. What devices
+wrote before still comes in
 ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); pictures, PDFs and other binary files of 64 KiB or more are sent on their own, each version once, not inside the
 copies; a `.gitattributes` line such as `*.dta text` keeps a kind with the text). **Add a workspace › Repository** copies a git repository by its address
 (`https://github.com/you/notes`, or an SSH address) into a new folder there, its history with it, on its `main` branch

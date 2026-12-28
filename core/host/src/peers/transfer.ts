@@ -78,8 +78,10 @@ export interface TransferContext {
    * and for a device that offers none of the history in the clear (a sealed workspace's server).
    */
   progress?(device: string): CopyProgress | null;
-  /** This device's sealed refs, where the workspace chose them (0868): served under their own service; else null. */
+  /** The chains it holds, where anything is sealed (0868): served under their own service; else null. */
   sealedRefs?(): SealedRefs | null;
+  /** Whether a device holds a space's chains, so is served them (nodeHistory.ts, holdsChainsOf). */
+  holdsChainsOf?(device: string, space: string): boolean;
   /** The repository's working tree: the disk whose room is looked at. */
   dir(): string;
   log(m: string): void;
@@ -98,7 +100,7 @@ export interface TransferContext {
   spacesSealedOnly(): boolean;
   /** The workspace's sealed pack logs (0073), where they are open: past versions held in them (0756, step 8). */
   sealed?(): SealedVersions | null;
-  /** Where the workspace chose sealed refs (0868, step 4): the commit of each device's chain of its history held here, by the device's key. */
+  /** In a sealed workspace (0868, step 4): the commit of each device's chain of its history held here, by the device's key. */
   heldChains?(): Promise<Record<string, string>>;
   /** Whether this device keeps the full history (0073 step 6, 0756's setting): a whole copy of what it reads. */
   fullHistory?(): boolean;
@@ -130,8 +132,6 @@ export interface SealedVersions {
   auditLent(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<{ asked: number; wrong: number; unanswered: number }>;
   versionFrom(place: SealedPlace, oid: string): Promise<Buffer | null>;
   proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null>;
-  /** How far this carrier holds each log of the workspace's own history (0849): said with how it stands. */
-  heldLogs(): Promise<Record<string, number>>;
 }
 
 /** A stream turned away, saying why (0901): its first frame, `error`, as each service's asking end reads it. */
@@ -182,7 +182,7 @@ export class GitTransfer {
     // Not for a device out since it was let in (isOut), while it is let go of.
     if (!link.accepted) return refuse(stream, 'this device has not let yours in yet');
     if (this.ctx.isOut(link.key)) return refuse(stream, 'your device is out of the workspace');
-    // The sealed repository (0868, step 3), to every device let in: each carries every space, unread (0073, step 6).
+    // The sealed repository (0868, step 3), to every device let in: the chains it holds (holdsChainsOf).
     const chains = service === SEALED_PACK_SERVICE ? this.ctx.sealedRefs?.() : undefined;
     if (service === SEALED_PACK_SERVICE) {
       if (!chains) return refuse(stream, 'this device keeps no sealed refs of the workspace');
@@ -202,10 +202,10 @@ export class GitTransfer {
     // The version asked of each (PACK_VERSION, VERSIONS_VERSION) is the one each speaks.
     void protocol;
     this.uploads.set(link.key, running + 1);
-    // The refs it may not fetch hidden as git hides them, nothing they alone reach sent (sealed refs: every space, unread).
+    // The refs it may not fetch hidden as git hides them, nothing they alone reach sent (sealed refs: by space).
     const hidden = chains ? [] : this.ctx.hiddenRefs(link.key);
     const serving = chains
-      ? chains.serve(stream)
+      ? chains.serve(stream, (space) => !!this.ctx.holdsChainsOf?.(link.key, space))
       : service === PACK_SERVICE
         ? servePack(this.ctx.git(), stream, { hidden })
         : this.serveVersionsNow(stream, hidden, whole, carried?.carries() ? carried : null);
@@ -386,14 +386,12 @@ export class GitTransfer {
     }
     const free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => null);
     const web = this.ctx.webOrigin();
-    // A server of a sealed workspace (0849): how far it holds each member's device's log of the workspace's history, as
-    // it holds no branch to say (0757): each member's device holds its latest work held by it from there.
-    const logs = (await this.ctx.sealed?.()?.heldLogs().catch(() => null)) ?? {};
-    // And where it chose sealed refs (0868, step 4), each device's chain of the history it holds, as a log's length.
+    // A server of a sealed workspace (0849): each member's device's chain of the workspace's history as it holds it
+    // (0868), as it holds no branch to say (0757): each device knows its latest work held by it from there.
     const chains = (await this.ctx.heldChains?.().catch(() => null)) ?? {};
     const m: ControlMessage = {
       type: 'health', ...(free !== null ? { freeBytes: free } : {}), ...(this.lastFetch ? { lastFetch: this.lastFetch } : {}), lowOnSpace: this.lowOnSpace, ...(web ? { web } : {}),
-      ...(Object.keys(logs).length ? { logs } : {}), ...(Object.keys(chains).length ? { chains } : {}),
+      ...(Object.keys(chains).length ? { chains } : {}),
     };
     for (const l of to ? [to] : this.ctx.links().values()) if (l.accepted && !l.closed && this.ctx.hintsFrom(l.key)) l.send(m);
   }

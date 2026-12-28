@@ -123,7 +123,7 @@ const sync = computed(() => {
     const runs = d.release ? S.kept.device(d.release) : S.kept.deviceUnknown;
     return { key: d.key, name: d.name, said: d.lastSynced ? `${runs}, ${S.kept.lastSynced(at(d.lastSynced))}` : runs };
   });
-  return { line, network, copies, releases: said.join('; '), each, sealedRefs: !!p.people?.sealed?.sealedRefs };
+  return { line, network, copies, releases: said.join('; '), each };
 });
 
 /** A file's path in two: its folder, said muted and cut short first, and its name. */
@@ -181,7 +181,6 @@ const split = (path: string) => {
             <template v-if="sync">
               <span v-if="sync.line">{{ sync.line }}</span>
               <span v-if="sync.network">{{ sync.network }}</span>
-              <span v-if="sync.sealedRefs" data-testid="kept-sealed-refs">{{ S.kept.sealedRefs }}</span>
               <span v-for="c in sync.copies" :key="c">{{ c }}</span>
             </template>
             <span v-else>{{ S.kept.noSync }}</span>

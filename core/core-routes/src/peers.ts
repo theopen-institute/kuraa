@@ -92,10 +92,9 @@ export interface PeopleInfo {
   handBack?: { owner: Named; invited?: number };
   /**
    * Sealed (0073): each file read by its readers alone, servers keeping it unread; `ownerReads`, the owner reads
-   * everything too, by the workspace's rule (step 5); `sealedRefs`, its sealed work carried on refs of its own,
-   * experimental (0868). Absent: the owner and the servers read everything (0110).
+   * everything too, by the workspace's rule (step 5). Absent: the owner and the servers read everything (0110).
    */
-  sealed?: { ownerReads: boolean; sealedRefs?: boolean };
+  sealed?: { ownerReads: boolean };
   /** Unsealed (0914): its owner and its servers read everything; it stays so until the owner seals it. */
   unsealed?: true;
   /**

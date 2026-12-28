@@ -118,7 +118,7 @@ const kinds = {
   want: z.looseObject({ type: z.literal('want'), have: z.array(z.string()), reply: z.boolean().optional() }),
   also: z.looseObject({ type: z.literal('also'), entries: z.array(z.looseObject({ t: z.string(), k: hexKey })) }),
   present: z.looseObject({ type: z.literal('present'), keys: z.array(hexKey) }),
-  health: z.looseObject({ type: z.literal('health'), freeBytes: z.number().nonnegative().optional(), lastFetch: z.number().nonnegative().optional(), lowOnSpace: z.boolean().optional(), web: z.string().optional(), logs: z.record(z.string(), z.number().int().nonnegative()).optional(), chains: z.record(z.string(), z.string()).optional() }),
+  health: z.looseObject({ type: z.literal('health'), freeBytes: z.number().nonnegative().optional(), lastFetch: z.number().nonnegative().optional(), lowOnSpace: z.boolean().optional(), web: z.string().optional(), chains: z.record(z.string(), z.string()).optional() }),
   // What is asked, under its kind's name, is that kind's to read (work.ts).
   work: z.looseObject({ type: z.literal('work'), id }),
   worked: z.looseObject({ type: z.literal('worked'), id, ok: z.boolean(), why: z.string().optional(), record: z.record(z.string(), z.unknown()).optional() }),

@@ -492,36 +492,31 @@ describe('a server’s web side (0170)', () => {
     await s.web!.serverDevices.stop(serverDevice);
 
     // A plan for Ada and Cy alone, in a space: its first version everyone's for a moment, what is written after the
-    // space's alone, sealed in Ada's pack log of it, its key sealed to each of Cy's devices.
+    // space's alone, sealed on Ada's chain of it, its key sealed to each of Cy's devices.
     expect((await api(a, '/api/files', { path: 'plan.md', content: '# Plan\n\nFriday.\n' })).status).toBe(201);
     expect((await api(a, '/api/audience', { path: 'plan.md', audience: [ada.id, cy.id] })).status).toBe(200);
     writeFileSync(join(a.host.dir, 'plan.md'), '# Plan\n\nFriday, at Cy’s.\n');
     await a.host.serial((turn) => a.host.commitPaths(turn, ['plan.md'], 'Where'));
     const space = execFileSync('git', ['for-each-ref', '--format=%(refname)', 'refs/spaces/'], { cwd: a.host.dir, encoding: 'utf8' }).split('\n').find(Boolean)!.split('/')[2]!;
-    // Both of Ada's logs carried whole: the space's, with what she wrote there, and the everyone-space's (0757), with
+    // Both of Ada's chains carried: the space's, with what she wrote there, and the everyone-space's (0757), with
     // main, whose last commit moves the plan out of main into the space. Waited for on the space's alone, Ada could go
     // away (a busy runner) before the server held main's move: the server device, never shown the plan as the space has
     // it, asked for that block in vain (REQUEST_TIMEOUT, every 30 seconds) until the test's limit ran out.
     const everyone = everyoneSpace(a.host.peers!.node.ws.id);
     const heads = { [space]: `refs/spaces/${space}/heads/main`, [everyone]: 'refs/heads/main' };
-    const packLogs = () => JSON.parse(readFileSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
-    await until(() => existsSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json')) && Object.entries(heads).every(([sp, ref]) => packLogs().mine[sp]?.refs.main === git(a.host.dir, 'rev-parse', ref)), 20_000, 'Ada’s changes in her pack logs of the space and of the workspace’s own history');
     const carrier = [...(s.hub.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.values()][0]!;
     await until(async () => {
-      for (const sp of Object.keys(heads)) {
-        const core = packLogs().mine[sp]!.binding.core;
-        const mine = await a.host.peers!.node.sealedPacks.held(core);
-        const carried = await carrier.host.peers!.node.sealedPacks.carriedHeld(core);
-        // Every block Ada still holds, held by the server too: she lets go of those between her last two snapshots
-        // (the everyone-space's log, a moment after), which the server keeps.
-        if (!mine || !carried || carried.length !== mine.length || !mine.held.every((i) => carried.held.includes(i))) return false;
-        const held = new Set((await carrier.host.peers!.node.spaceKeys.records(sp)).map(spaceKeyRecordKey));
-        if (!(await a.host.peers!.node.spaceKeys.records(sp)).filter(carriable).every((r) => held.has(spaceKeyRecordKey(r)))) return false;
+      const [mine, theirs] = [a.host.peers!.node, carrier.host.peers!.node];
+      const carried = await theirs.sealedRefs.said();
+      for (const [sp, ref] of Object.entries(heads)) {
+        if (!(await mine.sealedHolds(sp, 'main', git(a.host.dir, 'rev-parse', ref), carried[`${sp}/${mine.myKey}`]))) return false;
+        const held = new Set((await theirs.spaceKeys.records(sp)).map(spaceKeyRecordKey));
+        if (!(await mine.spaceKeys.records(sp)).filter(carriable).every((r) => held.has(spaceKeyRecordKey(r)))) return false;
       }
       return true;
-    }, 30_000, 'Ada’s pack logs carried whole by the server, and their keys');
+    }, 40_000, 'Ada’s chains of the space and of the workspace’s own history carried by the server, with her changes and their keys');
 
-    // Ada and Cy go away. Her browser starts her server device again, and it has the plan from Ada's sealed pack logs
+    // Ada and Cy go away. Her browser starts her server device again, and it has the plan from Ada's sealed chains
     // alone: its key opened with the keys its statement names, its own, not the server's.
     await a.close();
     await c.close();

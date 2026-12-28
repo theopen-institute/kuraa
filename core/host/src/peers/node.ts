@@ -100,7 +100,7 @@ export class PeerNode {
   /** The history between devices: git served and fetched, space keys and sealed pack logs, past versions (nodeHistory.ts). */
   private readonly history: NodeHistory;
 
-  /** Another device's sealed refs heard, in a workspace that chose them (0868): fetched and taken as checked. */
+  /** Another device's sealed refs heard (0868): fetched and taken as checked. */
   sealedHeard(link: PeerLink): void {
     this.history.sealedHeard(link);
   }
@@ -157,12 +157,12 @@ export class PeerNode {
   }
 
   /**
-   * Whether the workspace's own history is here sealed and waits for its key (sealed refs, 0868): no member's device has
+   * Whether the workspace's own history is here sealed and waits for its key (0868): no member's device has
    * sealed it for this one yet (0961).
    */
   get historyKeyAwaited(): boolean {
     const policy = this.membership.access.policy;
-    return !!policy?.sealedRefs && this.history.sealedRefs.waitsForKey(policy.everyone);
+    return !!policy?.sealed && this.history.sealedRefs.waitsForKey(policy.everyone);
   }
 
   /** Whether some device is connected and let in now (a member's, or a server). */
@@ -328,7 +328,7 @@ export class PeerNode {
       sealed: () => !!this.membership.access.policy?.sealed,
       sealedRefs: () => !!this.membership.access.policy?.sealedRefs,
       someSealed: () => !!this.membership.access.policy?.someSealed,
-      sealedSaid: () => this.history.sealedSaid(),
+      sealedSaid: (device) => this.history.sealedSaid(device),
       spaceHeads: (device, listed) => this.membership.access.spaceHeads(device, listed),
       withholdsBranches: (device) => this.membership.access.withholdsBranches(device),
       hintsFrom: (device) => this.membership.access.hintsFrom(device),
@@ -1022,7 +1022,7 @@ export class PeerNode {
 
   /**
    * Read the removed devices again (after a change), and tell git which keys sign for which devices (nodeMembership.ts,
-   * refresh); then the history told the policy was read (a switch to sealed refs taken: nodeHistory.ts, policyRead).
+   * refresh); then the history told the policy was read (what is sealed since, its chains begun: nodeHistory.ts, policyRead).
    */
   async refresh(steps?: StepTimer): Promise<void> {
     await this.membership.refresh(steps);

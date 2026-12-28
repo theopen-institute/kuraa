@@ -80,6 +80,11 @@ export interface NodeOptions extends DeviceFor {
    */
   sealedRefs?: boolean;
   /**
+   * What this device seals written to pack logs (0073), as before 0868's step 7, not to its chains; nor any chain said,
+   * served or read. A test's, of the logs older devices left, which are read and carried until they are taken out.
+   */
+  packLogs?: boolean;
+  /**
    * Whether this device keeps the current content alone, not the full history: it lets go of past versions of large
    * files (0756), and still carries for others in a sealed workspace, whole (0829). Default: as the device's setting
    * says (Settings › Host, `pastVersions`; unset, the full history, on every device: 0756).
@@ -148,7 +153,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'sealedRefs' | 'currentContent' | 'pastVersionsFacts' | 'pastVersions' | 'awaitingHistory'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly' | 'branchesSealedOnly' | 'unsealed' | 'sealedRefs' | 'packLogs' | 'currentContent' | 'pastVersionsFacts' | 'pastVersions' | 'awaitingHistory'> & DeviceFor;
 
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */

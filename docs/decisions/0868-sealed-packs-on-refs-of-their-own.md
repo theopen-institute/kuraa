@@ -18,7 +18,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
 built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 built, but for fetching back a
 let-go version; step 6 built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
-**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first part built.
+**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first two parts built.
 
 ## Why
 
@@ -493,6 +493,19 @@ others; step 7 ends the trial.
       pack. *Built.*
    2. **Your settings, and spaces sealed on their own, on chains.** `sealedRefs` no longer asked: a space that is sealed
       goes on a chain. A server lets go of a space it held plain once the chains it holds have it, as it did by the logs.
+      So:
+      - every workspace sealed on pack logs goes on as each of its devices starts, nothing asked: the owner's switch and
+        its words are gone, and what a policy says of `sealedRefs` is read still and changes nothing;
+      - in a workspace sealed in part, a space's chains are said and served to its servers and to the devices of those who
+        read it, and to no one else; in a sealed one, to every device, as before (item 5);
+      - a server takes what a device said in the clear as held only where it holds that device's chain of that very space;
+      - a device that let past versions go (0756) names each by its sealed copy in a whole pack. One with no copy here is
+        had from another device and sealed, never written into the history again; until it can be had, no chain is written,
+        Health says so, and it is tried again as a device is met or a chain read. Before this, such a device could neither
+        begin a chain nor make one whole again. Reading another's whole pack, it checks those it let go of by the copies
+        the pack brings, where it fetched each back first, and refused the pack where one could not be had.
+
+      Pack logs are written no more; those there are said, carried and read until they are carried over (5). *Built.*
    3. **Past versions.** Let go only on the word of a whole copy that reads the space, never a carrier's; those let go of
       against a carrier's log fetched back before that log goes. Fetching one from its sealed copy stays under *Later*.
    4. **A chain let go of** a week after its signer reads the space no more (step 3's, not built yet).

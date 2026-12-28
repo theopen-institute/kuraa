@@ -19,6 +19,7 @@ import { repositoryAt } from './repositoryAt.js';
 import { cloudService } from './cloud.js';
 import { Identity, letGoListFor, loadGoingOn, madeWhole, type PeerOptions, type PersonKeys } from './peers/index.js';
 import { takeDeviceKey } from './storedKeys.js';
+import { leaveSealed } from './sealedLeft.js';
 import { stateDirOf } from './stateDir.js';
 import type { KeptHost } from './host-start.js';
 import type { SerialQueue, Turn } from './base/serial.js';
@@ -375,7 +376,10 @@ export class HubFolders {
     return this.copiedBeside(e, host, async (to) => {
       // Its history inside its folder (not kept beside it, 0700), copied with it: the copy's device and sync let go of
       // here, as Open a folder… does for a duplicate of a history kept beside.
-      if ((await repositoryState(to, this.p.repositories)).kind !== 'duplicate') await makeCopyOurs(to, 'own');
+      if ((await repositoryState(to, this.p.repositories)).kind !== 'duplicate') {
+        await makeCopyOurs(to, 'own');
+        await leaveSealed(await stateDirOf(repositoryAt(to)));
+      }
       return this.openFolder(to, false, 'own', sealed, without);
     }, without);
   }
@@ -395,7 +399,7 @@ export class HubFolders {
     const by = await peers.forking();
     return this.copiedBeside(e, host, async (to) => {
       // As a workspace of your own that is in none yet; what its sealed history opens with stays with it.
-      if ((await repositoryState(to, this.p.repositories)).kind === 'duplicate') await this.repositoryFollowed(to, 'own', without);
+      if ((await repositoryState(to, this.p.repositories)).kind === 'duplicate') await this.repositoryFollowed(to, 'own', without, { fork: true });
       else await makeCopyOurs(to, 'own');
       const git = repositoryAt(to);
       const stateDir = await stateDirOf(git);
@@ -497,9 +501,10 @@ export class HubFolders {
   /**
    * What Open a folder… finds of a folder's history kept beside it (0700): moved by hand, the history's record follows,
    * and the list's entry for where it was, returned; a duplicate refused (409, `copied`) until asked to open it as a
-   * workspace of one's own, then given a history of its own and nothing of the workspace's sync (0696's `own`).
+   * workspace of one's own, then given a history of its own and nothing of the workspace's sync (0696's `own`), its
+   * sealed copies neither (sealedLeft.ts), but for a `fork`, whose spaces they are.
    */
-  async repositoryFollowed(dir: string, as: CopiedAs | undefined, without: readonly string[] = []): Promise<HubWorkspace | null> {
+  async repositoryFollowed(dir: string, as: CopiedAs | undefined, without: readonly string[] = [], o: { fork?: boolean } = {}): Promise<HubWorkspace | null> {
     const state = await repositoryState(dir, this.p.repositories);
     if (state.kind === 'moved') {
       await followMove(dir);
@@ -526,6 +531,7 @@ export class HubFolders {
     const host = original ? this.p.table.hostOf(original.id)?.host : undefined;
     const to = await separateRepository(dir, this.p.repositories, (copy) => this.copiedWhole(original?.name ?? name, original?.dir ?? state.of, host, without, () => copy()));
     await makeCopyOurs(dir, 'own');
+    if (!o.fork) await leaveSealed(await stateDirOf(repositoryAt(dir)));
     this.p.log(`${dir}: a duplicate of ${state.of}, given a history of its own (${to}) and opened as a workspace of your own`);
     return null;
   }

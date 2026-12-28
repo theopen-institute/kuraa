@@ -100,12 +100,15 @@ describe('a workspace copied on a device that let past versions go', () => {
     const { a, b, field, version } = await written();
     const { host } = a.hub.hostOf(field.id)!;
     await letGo(a, field, version);
+    // What is sealed in it (0868) goes with a fork, which keeps its spaces, and not with a workspace of its own.
+    writeFileSync(join(await host.git.gitDir(), 'kuraa', 'history', 'sealed-copies.json'), '{}');
     const made = await asked(a, `/hub/api/workspaces/${field.id}/${how}`, {});
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const copy = made.body.workspace!;
     expect(has(copy.path, version)).toBe(true);
     const copyGit = await a.hub.hostOf(copy.id)!.host.git.gitDir();
     expect(copyGit).not.toBe(await host.git.gitDir());
+    expect([await host.git.gitDir(), copyGit].map((g) => existsSync(join(g, 'kuraa', 'history', 'sealed-copies.json')))).toEqual([true, how === 'fork']);
     expect([existsSync(letGoFile(copyGit)), await letGoListFor(copyGit).size()]).toEqual([false, 0]);
 
     // Let go of again, and Bo's computer gone.

@@ -585,10 +585,10 @@ describe('a server in a workspace (0099)', () => {
 
     // Bo goes away; Ada writes: her chain, kept whole on the server, which holds no branch.
     await stop(b);
-    const adasLast = adasChain(dirA);
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'a.md', content: '# A\n\nThe heron came back at dusk.\n' }) })).status).toBe(201);
-    await until(() => adasChain(dirA) !== adasLast, 20_000, 'Ada’s work on her chain');
-    await until(async () => adasChain(dirS) === adasChain(dirA) && (await keysCarried(everyone, a, s)), 30_000, 'Ada’s chain carried by the server');
+    // This very commit: her chain may move first for one made before it, and she would be gone with this one unsaid.
+    const adas = git(dirA, 'log', '-1', '--format=%H', '--', 'a.md');
+    await until(async () => (await a.host.peers!.node.sealedRefs.holds(everyone, 'main', adas, adasChain(dirS).split(' ')[1])) && (await keysCarried(everyone, a, s)), 45_000, 'Ada’s work on her chain, carried by the server');
     expect(branchesOn(dirS)).toBe('');
     expect(read(dirS, 'a.md')).toBeNull();
     const holds = (dir: string, needle: string): boolean => readdirSync(dir).some((n) => (statSync(join(dir, n)).isDirectory() ? holds(join(dir, n), needle) : readFileSync(join(dir, n)).includes(needle)));
@@ -617,6 +617,21 @@ describe('a server in a workspace (0099)', () => {
     expect(branchesOn(dirS)).toBe('');
     expect(read(dirS, 'b.md')).toBeNull();
   }, 180_000);
+
+  it('in a sealed workspace, lets go of what a fetch begun before it was sealed left after: its refs, and their objects (0868)', async () => {
+    const { a, dirA, s, dirS } = await withServer();
+    const first = git(dirA, 'rev-list', '--max-parents=0', 'HEAD');
+    const stored = () => git(dirS, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname)').split('\n').includes(first);
+    const refs = () => git(dirS, 'for-each-ref', '--format=%(refname)');
+    await a.host.peers!.seal();
+    await until(() => refs() === '' && !stored(), 30_000, 'the server’s plain history let go of');
+    // As a fetch under way meanwhile leaves it: the ref of Ada's branch, and its objects.
+    git(dirS, 'fetch', '-q', '--no-tags', dirA, '+refs/heads/main:refs/remotes/ada/main');
+    expect(stored()).toBe(true);
+    await s.host.peers!.syncFrom([...s.host.peers!.node.links.values()][0]!);
+    await until(() => refs() === '', 20_000, 'the ref it left let go of');
+    await until(() => !stored(), 20_000, 'the objects it left let go of');
+  }, 120_000);
 
   it('in a sealed workspace with no server, a member’s computer that reads no space carries its readers’ sealed packs between them, and a device of current content carries them too (0073, step 6; 0829)', async () => {
     const ada = await person('Ada');

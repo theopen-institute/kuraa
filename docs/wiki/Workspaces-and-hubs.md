@@ -38,7 +38,7 @@ someone, or a duplicate of one on your list) is never opened as the device it wa
 opens it as this computer's own copy where you are in that workspace, else as a workspace of your own that syncs with
 no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). **Duplicate…**, beside Rename workspace… in
 Workspace settings on a computer of your own ([0953](../decisions/0953-a-testers-reports-of-20-december.md)), does this in one step: it copies the open workspace's folder beside it (as
-*name* copy), with its files and its history, and opens the copy as a workspace of your own. Past versions of large files this device
+*name* copy), with its files and its history, and opens the copy as a workspace of your own (without the original's encrypted copies, which only the original uses: [0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md)). Past versions of large files this device
 doesn't keep are fetched first; where they can't be, Kuraa names the files and asks whether to copy without those versions
 ([1071](../decisions/1071-a-copy-made-with-its-whole-history.md), [1074](../decisions/1074-a-workspaces-separate-copies-shown.md)). Where others are in the workspace, tick **Keep everyone’s
 place in the copy** for one they can be invited to, with the permissions they had; the two then list each other under People. Tick **End-to-end encrypted (experimental)** there, or

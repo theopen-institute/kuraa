@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 361 not decided and 579 left for later, in 429 records.
+360 not decided and 579 left for later, in 428 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 139
+- [Sync, history and backups](#sync-history-and-backups): 138
 - [Identity, keys and permissions](#identity-keys-and-permissions): 195
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1721,7 +1722,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole workspace, unable to check signatures, readers judging all as they take it in.
 - What becomes of work in a log that nothing merges (part 6: a history begun apart by a device that was joining), before part 7 takes out the code that reads it.
-- Whether a copy that is a workspace of its own (Duplicate…) goes without the sealed copies and logs.
 - Whether the chain of a device whose key was cut goes once a base holds it, its person reading the space still.
 
 *Later* ([Later](0868-sealed-packs-on-refs-of-their-own.md#later)):

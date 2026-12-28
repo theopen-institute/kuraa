@@ -25,7 +25,7 @@ export function voice(name) {
  * whichever of its worktrees that is. Refuses one with changes of its own, or a folder that is not its worktree.
  */
 export function mainWorktree(dir, { say, fail, variable }) {
-  const repo = resolve(run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: import.meta.dirname }), '../..');
+  const repo = resolve(run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: import.meta.dirname }), '..');
   const git = (...args) => run('git', args, { cwd: repo });
   const main = git('rev-parse', '--verify', 'refs/heads/main');
   git('worktree', 'prune');

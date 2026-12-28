@@ -34,6 +34,9 @@ export const workspacesStrings = {
     /** 0753: the claim's notice is here, so it is named. */
     joinClaimAsk: (claimant: string, claim: string) => `${claim} Move your copy over to ${claimant}’s? It leaves the old workspace for good. Do this only if you trust who sent you the link.`,
     goOnButton: 'Move my copy over',
+    /** 1075: said after either question, where both may be kept. */
+    keepBothAsk: 'Or keep both: you stay here, and the new copy is added beside this one.',
+    keepBoth: 'Keep both',
     link: 'Invite link, or four words',
     linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset ocean',
     name: 'Name',

@@ -469,6 +469,9 @@ export const peopleStrings = {
     original: 'The original',
     startedBy: (who: string, when: string) => `Started by ${who} on ${when}`,
     startedByYou: (when: string) => `Started by you on ${when}`,
+    /** Who is in one on this device (1075): `names` as they are listed, you among them; `more`, how many besides. */
+    people: (names: string[], more: number) => `In it: ${list(more ? [...names, `${more} more`] : names)}`,
+    you: 'you',
     open: 'Open',
     ask: 'To join a copy that isn’t on this device, ask someone in it for an invite link.',
     see: 'See People',

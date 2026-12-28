@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 360 not decided and 581 left for later, in 429 records.
+361 not decided and 579 left for later, in 428 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 138
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
+- [Sync, history and backups](#sync-history-and-backups): 139
+- [Identity, keys and permissions](#identity-keys-and-permissions): 195
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2558,13 +2561,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Asking, from a fork that is shown and not held here, to be let into it.
 - Bringing work from a fork back into the workspace it was made of, or the other way.
-
-### [1074](1074-a-workspaces-separate-copies-shown.md) A workspace's separate copies shown
-
-*Later* ([Later](1074-a-workspaces-separate-copies-shown.md#later)):
-
-- Joining a claim beside the copy held here, as a fork made beside is joined, and not only by moving the copy over.
-- Who is in each separate copy, where it is on this device.
 
 ## Hosts, hubs and servers
 

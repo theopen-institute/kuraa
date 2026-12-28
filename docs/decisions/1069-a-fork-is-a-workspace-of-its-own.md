@@ -93,7 +93,7 @@ field with it.
 ## Later
 
 - The interface: the forks of a workspace shown with who is in each, going from one to another, and joining one beside
-  the copy held as well as by moving it over. *Done in [1074](1074-a-workspaces-separate-copies-shown.md), but for joining a claim beside, and who is in each.*
+  the copy held as well as by moving it over. *Done in [1074](1074-a-workspaces-separate-copies-shown.md) and [1075](1075-a-claim-joined-beside-the-copy-here.md).*
 - Forks of the same workspace do not know of each other where one was made after the other had left. *Done in [1070](1070-forks-made-beside-and-known-of.md), where someone is in both.*
 - Places are offered back by themselves only until a fork's log is first begun again; after that an admin gives them.
 - A backup kept by a fork and one kept by the workspace it came from share an address where both are yours.

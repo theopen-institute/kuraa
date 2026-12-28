@@ -4,6 +4,7 @@
 // page's hubApi.ts asks them.
 import { coreRoute, wire } from './route.js';
 import type { ImportStanding } from './outside-links.js';
+import type { Named } from './peers.js';
 
 /**
  * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to finish adding another workspace; looking
@@ -171,8 +172,8 @@ const ID = { id: '[a-z0-9-]+' } as const;
 /** A workspace answered as it is shown. */
 const SHOWN = wire<{ workspace: HubWorkspace }>();
 
-/** A workspace of a family on this device's list: its id there, and its name. */
-export interface ForkHere { id: string; name: string }
+/** A workspace of a family on this device's list: its id there, its name, and who is in it (1075), its owner first; none where it is not open. */
+export interface ForkHere { id: string; name: string; people?: Named[] }
 
 /** A workspace's family, as far as it knows it (1070): the first workspace, and every fork made of it or of one of its forks. */
 export interface ForksShown {
@@ -196,7 +197,7 @@ export const HUB_WORKSPACES = {
     path: '/hub/api/workspaces',
     body: wire<
       | { kind: 'new'; name: string; servers?: string[]; backups?: string[]; progress?: string; sealed?: boolean }
-      | { kind: 'join'; invitation: string; progress?: string | undefined; goOn?: boolean; replaces?: string }
+      | { kind: 'join'; invitation: string; progress?: string | undefined; goOn?: boolean; beside?: boolean; replaces?: string }
     >(),
     reply: wire<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>(),
   }),

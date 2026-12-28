@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The workspace's separate copies (docs/decisions/1074): its forks (1069), each a workspace of its own, and the one they
 // were made of, as far as is known here (1070); folded at the foot of People, and nothing at all where there are none.
-// Each says who started it and when, and opens where it is on this device. A claim of ownership is one of them, said as
+// Each says who started it and when; one on this device, who is in it (1075), and it opens. A claim of ownership is one of them, said as
 // its notice said it.
 import { computed, shallowRef, watch } from 'vue';
 import type { ForkHere, ForksShown } from '@kuraa-writer/core-routes';
@@ -31,6 +31,14 @@ const thisOne = computed(() => {
   if (!f) return null;
   return f.by.id === you.value ? S.copies.thisOneYours(day(f.at)) : S.copies.thisOne(f.by.name ?? S.claim.someone, day(f.at));
 });
+/** Who is in one here, the first few by name (the rest counted). */
+const SHOWN = 6;
+function peopleOf(here: ForkHere): string | null {
+  const names = (here.people ?? []).map((p) => (p.id === you.value ? S.copies.you : p.name ?? S.claim.someone));
+  if (!names.length) return null;
+  const shown = names.length > SHOWN + 1 ? names.slice(0, SHOWN) : names;
+  return S.copies.people(shown, names.length - shown.length);
+}
 interface Copy { id: string; here: ForkHere | null; text: string }
 const copies = computed<Copy[]>(() => {
   const k = known.value;
@@ -54,7 +62,7 @@ const count = computed(() => copies.value.length + (two.value ? 1 : 0));
     <p v-if="two" class="menu-facts" data-testid="copies-two">{{ two }}</p>
     <ul>
       <li v-for="c in copies" :key="c.id" data-testid="copy">
-        <span class="copy-what"><strong v-if="c.here">{{ c.here.name }}</strong><span class="menu-facts">{{ c.text }}</span></span>
+        <span class="copy-what"><strong v-if="c.here">{{ c.here.name }}</strong><span class="menu-facts">{{ c.text }}</span><span v-if="c.here && peopleOf(c.here)" class="menu-facts" data-testid="copy-people">{{ peopleOf(c.here) }}</span></span>
         <button v-if="c.here" type="button" :aria-label="`${S.copies.open} ${c.here.name}`" data-testid="copy-open" @click="emit('open', c.here.id)">{{ S.copies.open }}</button>
       </li>
     </ul>

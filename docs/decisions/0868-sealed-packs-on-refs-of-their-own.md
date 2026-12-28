@@ -16,9 +16,9 @@ changes: [0073, 0756, 0757, 0769, 0859]
 > three changes, by the owner the same day: *"yes, write those changes to 0868 and keep moving forward."*
 
 **Status: in progress (2026-12-17).** Step 1 measured, the same day; steps 2 and 3 built; step 4
-built (the switch with it), but for step 3's letting go of a chain no longer read; step 5 built, but for fetching back a
+built (the switch with it), but for step 3's letting go of a chain no longer read (built in step 7, part 4); step 5 built, but for fetching back a
 let-go version; step 6 built. Step 1 measures how soon whole packs (item 7) come, and what the change costs; steps 2 to 6 are tried in workspaces that choose them, labelled experimental, before step 7 makes them the one way.
-**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first three parts built.
+**Step 7 begun (2026-12-28)**, planned again as what came since leaves it (*Step 7, in order*); its first four parts built.
 
 ## Why
 
@@ -345,7 +345,7 @@ others; step 7 ends the trial.
    made (an `envelope` and parts `0001` on), all of it here; CARRY_MOST counted as the bytes of the signer's chains, a
    chain over it neither fetched nor taken; a device's own chain, further on another, taken, and its next written whole
    on it (item 8). Left: the parents of item 3, which need a chain's envelopes opened (step 4), and letting go of a
-   signer's chains a week after its person no longer reads the space (UNREAD_GRACE_MS).
+   signer's chains a week after its person no longer reads the space (UNREAD_GRACE_MS): built in step 7, part 4.
 4. **The read side:** opening, taking in, setting `refs/kuraa/sealed-spaces/…`, in place of `takeFrom`; then no
    pack log written in a workspace that chose sealed refs, and **the switch** (*Tried first*, item 6), as without
    reading chains a workspace switched could not stop writing pack logs. **Reading built:** each other device's chain
@@ -522,7 +522,24 @@ others; step 7 ends the trial.
       Found on the way, there since 0756: a device set to keep its past versions again took those let go of off its list
       without fetching them, as the host's own repository says it has every version listed. It lacked them from then, and
       knew it only as its history was next checked (0826), which mends it from a whole copy. *Built.*
-   4. **A chain let go of** a week after its signer reads the space no more (step 3's, not built yet).
+   4. **A chain let go of** a week after its signer reads the space no more (step 3's). So:
+      - each device looks at the chains it holds as it starts, and as who reads a space changes. One whose signer reads its
+        space no more is marked, and from then neither said nor served, as no device would take it; read again within the
+        week, it is said again, and nothing is sent twice. A key cut counts as its person's, who may read the space still;
+      - a week after it is let go of, and collected. Not in the first two minutes after a device starts, as its policy may
+        be from before it was closed; nor where the policy does not say who reads: none here yet, a space it does not name,
+        a device not known, this device out and listening. A device never lets go of a chain of its own, whose numbers run
+        on;
+      - a chain that names a commit of one let go of keeps that one's objects on every device that holds it, so its device
+        makes it whole at once, though nothing moved (item 7). Where it cannot be made whole now, what is new goes on it by
+        packs as ever, and it is tried again an hour later at the soonest: that is not said in Health, as it lacks nothing;
+      - a device that still says a chain another let go of is not asked for it;
+      - who reads each space, not only which are sealed, is what a device looks at as its policy is read again: someone
+        given a space has its chains taken then, not as something next moves.
+
+      A person leaves a space by leaving the workspace, or a group it is read by; a file given other readers goes to another
+      space, and its old one's chains stay. A space only that person read goes from every other device a week after they
+      left, a server too, as its logs did: nobody left could open it, and their own device has it. *Built.*
    5. **Carried over**, a carry of its own: what the logs here hold and this device has not read, taken in; its own
       chain written; then its logs deleted, only once both are done. A server, which reads none, deletes a log once a
       chain it holds is said by a member to hold that log's work, and says in Health which it still keeps.

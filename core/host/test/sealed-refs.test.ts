@@ -41,7 +41,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][]; copies?: { value: FetchVersions | null } } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][]; copies?: { value: FetchVersions | null }; cannotTell?: { value: boolean } } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -61,6 +61,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
   const epoch = makeEpochKey(WS, SPACE);
   epochs.add(epoch);
   const said: string[] = [];
+  const again = { count: 0 };
   // What it took in of others' chains, in order: each pack into its own history, as SealedPacks.takeIn takes it.
   const taken: { by: string; space: string; refs: Record<string, string> }[] = [];
   const refs = new SealedRefs({
@@ -74,6 +75,8 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     signingKeyOf: async (d) => keysOf.get(d) ?? null,
     reads: (d) => !notReading.has(d),
     readOnce: async () => false,
+    keeps: async (d) => (o.cannotTell?.value ? null : !notReading.has(d)),
+    again: () => void (again.count += 1),
     inRoomTurn: (fetch) => fetch(o.room?.value ?? 1e9),
     moved: () => undefined,
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
@@ -91,7 +94,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
       taken.push({ by, space, refs: envelope.refs });
     },
   });
-  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken };
+  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken, again };
 }
 
 /**
@@ -126,10 +129,10 @@ const piecesTaken = (takes: number[][]) => (r: Repository): Repository => {
 };
 
 /** A link to `from`, as the taking device sees it: its sealed refs as said, and its sealed repository served on a stream. */
-async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; got?: { bytes: number }; gives?: (space: string) => boolean } = {}): Promise<PeerLink> {
+async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; got?: { bytes: number }; gives?: (space: string) => boolean; says?: Record<string, string> } = {}): Promise<PeerLink> {
   return {
     key: from.device,
-    sealed: await from.refs.said(),
+    sealed: o.says ?? (await from.refs.offered()),
     // Let in there (0901, 0961): a fetch waits for it.
     letInThere: true,
     closed: false,
@@ -1266,5 +1269,163 @@ describe('sealed refs, collected by what is kept (0956)', () => {
     await cy.refs.read();
     expect(git(cy.dir, 'cat-file', '-t', git(bo.dir, 'rev-parse', 'HEAD'))).toBe('commit');
     for (const w of [ada, bo, cy]) w.refs.close();
+  });
+
+  describe('a chain whose signer reads the space no more (0868, step 7, part 4)', () => {
+    const DAY = 24 * 3600_000;
+    const ADAS = `${SPACE}/${DEVICE}`;
+    /** Ada's and Bo's chains on both, Bo's last pack naming Ada's last commit, as he took in what she wrote. */
+    const both = async (o: Parameters<typeof workspace>[1] = {}) => {
+      const ada = workspace();
+      const bo = workspace(BO, o);
+      const plan = ada.commit('plan.md', 'p\n');
+      await ada.refs.append(SPACE, { main: plan });
+      await bo.refs.fetchFrom(await linkTo(ada));
+      await bo.refs.read();
+      git(bo.dir, 'reset', '-q', '--hard', plan);
+      await bo.refs.append(SPACE, { main: bo.commit('notes.md', 'n\n') });
+      const adas = (await ada.refs.append(SPACE, { main: ada.commit('more.md', 'm\n') }))!;
+      await mergeFrom(bo, ada);
+      const head = git(bo.dir, 'rev-parse', 'HEAD');
+      const bos = (await bo.refs.append(SPACE, { main: head }))!;
+      const sealed = await bo.refs.sealed();
+      expect((await sealed.commit(bos))!.parents[1]).toBe(adas);
+      return { ada, bo, adas, bos, head, sealed };
+    };
+    const close = (...of: ReturnType<typeof workspace>[]) => {
+      for (const w of of) w.refs.close();
+    };
+
+    it('is said and served no more at once, kept a week, and said again where its signer reads it again', async () => {
+      const { ada, bo, adas, bos } = await both();
+      const cy = workspace(CY);
+      const now = Date.now();
+      await bo.refs.letGoOfUnread({ drop: true, now });
+      expect(await bo.refs.offered()).toEqual({ [ADAS]: adas, [`${SPACE}/${BO}`]: bos });
+      notReading.add(DEVICE);
+      await bo.refs.letGoOfUnread({ drop: true, now });
+      expect(await bo.refs.offered()).toEqual({ [`${SPACE}/${BO}`]: bos });
+      // Asked for all it has, it gives Bo's alone: nothing of Ada's chain is refused by the one asking.
+      await cy.refs.fetchFrom(await linkTo(bo));
+      expect(await cy.refs.said()).toEqual({ [`${SPACE}/${BO}`]: bos });
+      expect(cy.said.filter((m) => m.includes('not taken'))).toEqual([]);
+      // Here still within the week, and so after it, until the look that lets go.
+      await bo.refs.letGoOfUnread({ drop: true, now: now + 6 * DAY });
+      await bo.refs.letGoOfUnread({ now: now + 8 * DAY });
+      expect((await bo.refs.said())[ADAS]).toBe(adas);
+      // The removal undone: said again, and its week begins afresh should she be taken out again.
+      notReading.delete(DEVICE);
+      await bo.refs.letGoOfUnread({ drop: true, now: now + 8 * DAY });
+      expect((await bo.refs.offered())[ADAS]).toBe(adas);
+      notReading.add(DEVICE);
+      await bo.refs.letGoOfUnread({ drop: true, now: now + 9 * DAY });
+      expect((await bo.refs.said())[ADAS]).toBe(adas);
+      close(ada, bo, cy);
+    });
+
+    it('is let go of after a week, not fetched again from one that says it still; the chain that named it made whole, and enough alone', async () => {
+      const { ada, bo, adas, bos, head, sealed } = await both();
+      const server = workspace('5e'.repeat(32), { readsNothing: true });
+      await server.refs.fetchFrom(await linkTo(bo));
+      const now = Date.now();
+      notReading.add(DEVICE);
+      for (const w of [bo, server]) {
+        await w.refs.letGoOfUnread({ now });
+        await w.refs.letGoOfUnread({ drop: true, now: now + 7 * DAY });
+        expect(await w.refs.said()).toEqual({ [`${SPACE}/${BO}`]: bos });
+      }
+      // The server writes no chain, so asks nothing of its own; Bo's is looked at again.
+      expect([bo.again.count, server.again.count]).toEqual([1, 0]);
+      // A device that has not heard says Ada's chain still: nothing is fetched for it, nor said each time.
+      let asked = 0;
+      const older = await linkTo(ada, { says: { [ADAS]: adas } });
+      const openGit = older.openGit.bind(older);
+      older.openGit = (...a: Parameters<typeof openGit>) => (asked++, openGit(...a));
+      await bo.refs.heard(older);
+      expect(asked).toBe(0);
+      // Until his chain is whole, it keeps what it names of hers.
+      await bo.refs.collect({ graceMs: 0 });
+      expect(await whole(sealed, adas)).toBe(true);
+      // Whole though nothing moved, once.
+      const again = (await bo.refs.append(SPACE, { main: head }))!;
+      expect((await sealed.commit(again))!.parents).toEqual([]);
+      expect(await bo.refs.append(SPACE, { main: head })).toBeNull();
+      await server.refs.fetchFrom(await linkTo(bo));
+      for (const w of [bo, server]) {
+        await w.refs.collect({ graceMs: 0 });
+        expect(await (await w.refs.sealed()).has(adas)).toBe(false);
+      }
+      // A new device given the server's copy alone has all of it, what Ada wrote too.
+      const cy = workspace(CY);
+      expect(await cy.refs.fetchFrom(await linkTo(server))).toBe(1);
+      await cy.refs.read();
+      expect(git(cy.dir, 'cat-file', '-p', `${head}:more.md`)).toBe('m');
+      // Bo's next goes on it, thin.
+      const next = (await bo.refs.append(SPACE, { main: bo.commit('last.md', 'l\n') }))!;
+      expect((await sealed.commit(next))!.parents).toEqual([again]);
+      close(ada, bo, server, cy);
+    });
+
+    it('is left as it is where whether its signer reads cannot be told, and a device’s own is never let go of', async () => {
+      const cannotTell = { value: true };
+      const { ada, bo, adas, bos } = await both({ cannotTell });
+      const all = { [ADAS]: adas, [`${SPACE}/${BO}`]: bos };
+      notReading.add(DEVICE).add(BO);
+      const now = Date.now();
+      await bo.refs.letGoOfUnread({ now });
+      await bo.refs.letGoOfUnread({ drop: true, now: now + 8 * DAY });
+      expect(await bo.refs.offered()).toEqual(all);
+      cannotTell.value = false;
+      await bo.refs.letGoOfUnread({ now });
+      // Marked, then not to be told again (its device out, listening): not let go of meanwhile.
+      cannotTell.value = true;
+      await bo.refs.letGoOfUnread({ drop: true, now: now + 8 * DAY });
+      expect(await bo.refs.said()).toEqual(all);
+      cannotTell.value = false;
+      await bo.refs.letGoOfUnread({ drop: true, now: now + 8 * DAY });
+      expect(await bo.refs.said()).toEqual({ [`${SPACE}/${BO}`]: bos });
+      close(ada, bo);
+    });
+
+    it('leaves the chain that named it going on by packs where it cannot be made whole now, tried again later', async () => {
+      const copies: { value: FetchVersions | null } = { value: null };
+      const { ada, bo, head: first, sealed } = await both({ copies });
+      // A past version Bo's device let go of, which no device gives back now.
+      const oid = git(bo.dir, 'rev-parse', `${first}:plan.md`);
+      const head = bo.commit('plan.md', 'p2\n');
+      const bos = (await bo.refs.append(SPACE, { main: head }))!;
+      const list = letGoListFor(await repositoryAt(bo.dir).gitDir());
+      await list.add(new Map([[oid, { type: 'blob' as const, size: 2, space: SPACE, commit: first, path: 'plan.md' }]]));
+      expect(await repositoryAt(bo.dir).dropVersions([oid])).toBe(1);
+      const now = Date.now();
+      notReading.add(DEVICE);
+      await bo.refs.letGoOfUnread({ now });
+      await bo.refs.letGoOfUnread({ drop: true, now: now + 7 * DAY });
+      expect(await bo.refs.append(SPACE, { main: head })).toBeNull();
+      // Nothing wrong with his chain, so nothing in Health; and his work goes on it as ever.
+      expect(await bo.refs.refused()).toEqual([]);
+      const thin = (await bo.refs.append(SPACE, { main: bo.commit('last.md', 'l\n') }))!;
+      expect((await sealed.commit(thin))!.parents).toEqual([bos]);
+      // A current file missing (its history to be mended, 0826) fails the making whole, not what is new.
+      const lost = git(bo.dir, 'rev-parse', 'HEAD:last.md');
+      const kept = git(bo.dir, 'cat-file', '-p', lost);
+      vi.spyOn(Date, 'now').mockReturnValue(now + 2 * 3600_000);
+      const more = bo.commit('more-last.md', 'k\n');
+      rmSync(join(bo.dir, '.git', 'objects', lost.slice(0, 2), lost.slice(2)));
+      const onIt = (await bo.refs.append(SPACE, { main: more }))!;
+      expect((await sealed.commit(onIt))!.parents).toEqual([thin]);
+      expect(bo.said.some((m) => m.includes('not made whole yet'))).toBe(true);
+      execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: bo.dir, input: `${kept}\n` });
+      // Had again, and an hour gone by: whole.
+      copies.value = async (items) => new Map(items.map((i) => [i.oid, Buffer.from('p\n')]));
+      vi.spyOn(Date, 'now').mockReturnValue(now + 4 * 3600_000);
+      try {
+        const again = (await bo.refs.append(SPACE, { main: git(bo.dir, 'rev-parse', 'HEAD') }))!;
+        expect((await sealed.commit(again))!.parents).toEqual([]);
+      } finally {
+        vi.restoreAllMocks();
+      }
+      close(ada, bo);
+    });
   });
 });

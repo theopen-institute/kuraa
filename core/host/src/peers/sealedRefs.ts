@@ -58,6 +58,10 @@
 // **A whole pack stands on its own** (step 6, item 7): its writer checks so before sealing it, and each reader before
 // taking it in, by the pack alone (a quarantine seeing none of the device's objects): one with a hole is not written, or
 // not read, and said in Health (refused).
+//
+// **A chain let go of** (step 7, part 4): one whose signer reads its space no more is said, served and taken no more, and
+// let go of a week after (UNREAD_GRACE_MS), so that a removal undone within it sends nothing again. What another chain
+// names of it stays with that chain, whose device then makes it whole, so that it stands without it (letGoOfUnread).
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -75,7 +79,7 @@ import { checkReached } from './objectCheck.js';
 import { letGoListFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { frame, NO_ANSWER, Reader, type PackSource, outgoing } from './packs.js';
 import type { PeerLink } from './link.js';
-import { CARRY_MOST } from './sealedPacks.js';
+import { CARRY_MOST, UNREAD_GRACE_MS } from './sealedPacks.js';
 import type { CopyProgress } from './copyProgress.js';
 import { saidByPeer } from './said.js';
 import { PerDevice } from './perDevice.js';
@@ -144,6 +148,11 @@ const COLLECT_LOOSE = 2048;
 /** A loose object not kept, younger than this, left by a collection: a fetch writes each as it comes, before a ref names it. */
 const COLLECT_GRACE_MS = 60 * 60_000;
 
+/** No chain is let go of sooner than this after this device starts: its policy may be from before it was last closed. */
+const UNREAD_START_MS = 2 * 60_000;
+/** A chain to be made whole that could not be (Chain.remake) is tried again no sooner than this. */
+const REMAKE_APART_MS = 60 * 60_000;
+
 /** What a collection of the sealed repository did (0956): when, what it kept and took away. */
 export interface SealedCollected {
   at: number;
@@ -175,6 +184,12 @@ export interface SealedRefsContext {
    * reaches it from carriers, and judges each plain commit in it by the cut (*A key cut since*); a carrier does not.
    */
   readOnce(device: string, space: string): Promise<boolean>;
+  /**
+   * Whether a device's chain of a space is kept here: its person, or whose its key once was, reads the space now, and
+   * this device holds the space's chains. Null where that cannot be told now (no policy here yet, a space it does not
+   * name, a device not known): the chain is left as it is.
+   */
+  keeps(device: string, space: string): Promise<boolean | null>;
   /**
    * A fetch given the most it may bring, in bytes: the room on the disk, measured once its turn has come, in the turns
    * fetches of branches take while room is short (transfer.ts, inRoomTurn: 1000 R9).
@@ -256,6 +271,8 @@ interface Chain {
   whole: { commit: string; bytes: number };
   /** The commit of each other device's chain it last named as a parent (item 3), by the device's key. */
   named?: Record<string, string>;
+  /** To be made whole next, though little was written since: it names commits of a chain let go of (item 7). */
+  remake?: true;
 }
 
 type State = Record<string, Chain>;
@@ -391,132 +408,153 @@ export class SealedRefs {
    */
   append(space: string, refs: Record<string, string>, data: Record<string, string> = {}): Promise<string | null> {
     return this.writing(async () => {
-      const state = await this.load();
-      const sealed = await this.sealed();
-      const ref = this.refOf(space);
-      const at = await sealed.resolve(ref);
-      // Its own state and its ref agree, or the state is set aside: the next is whole (a device brought back from a
-      // backup, or that lost its state).
-      const before = state[space] && state[space].commit === at ? state[space] : undefined;
-      // Its chain begun with a signing key this device has no more (1004): removed and signed in again (0433), say. Each
-      // commit of a chain is taken only signed by its device's key now, so the others take nothing written onto it: it is
-      // made whole, by its key now, though nothing moved.
-      const resigned = !!before && (await this.signedByAnother(sealed, before.whole.commit));
-      if (before && !resigned && same(before.refs, refs) && same(before.data, data)) return null;
-      const epoch = await this.ctx.epoch(space);
-      if (!epoch) return null;
-      const git = this.ctx.git();
-      const device = this.ctx.myKey();
-      const want = [...new Set([...Object.values(refs), ...Object.values(data)])];
-      const whole = !before || resigned || before.since >= Math.max(before.whole.bytes, this.ctx.wholeLeast?.() ?? WHOLE_LEAST);
-      // Its parents (item 3): its last commit, then the commit of each other device's chain whose work it took in since
-      // its last; its pack builds on what each left the space at, so it holds only what this device added.
-      const named: Record<string, string> = { ...before?.named };
-      const others: string[] = [];
-      const tips = new Set<string>(whole ? [] : [...Object.values(before.refs), ...Object.values(before.data ?? {})]);
-      if (!whole) {
-        for (const [name, r] of Object.entries(await this.loadRead())) {
-          const m = CHAIN.exec(name);
-          if (!m || m[1] !== space || m[2] === device || named[m[2]!] === r.commit || !(await sealed.has(r.commit))) continue;
-          others.push(r.commit);
-          named[m[2]!] = r.commit;
-          for (const t of r.left ?? []) tips.add(t);
-        }
-      }
-      const builds: string[] = [];
-      for (const oid of tips) if (await git.has(oid)) builds.push(oid);
-      const workspace = this.ctx.workspace();
-      // The past versions it holds that this device let go of (step 7), each named by its sealed copy, as binary files are.
-      const past = await this.pastCopies(sealed, epoch, space, want, builds);
-      if (!past) {
-        if (whole) await this.refuse(space, device, 'past versions this device let go of could not be had from another device yet');
-        return null;
-      }
-      // Its binary files of BINARY_ALONE or more (item 6), each sealed on its own, or the copy of it already sealed here
-      // named again: a whole pack holds each again by name only. The pack is built without them (1000 S3), not built
-      // with them and taken in apart to leave them out: what it holds is never a change of one of them.
-      let large: Record<string, string> = Object.fromEntries([...past].map(([oid, c]) => [oid, c.name]));
-      let copies: { name: string; tree: string }[] = [...past.values()];
-      const binary = await git.binaryFiles(want, builds, BINARY_ALONE).catch((e: Error) => {
-        this.ctx.log(`peers: binary files not looked for: ${e.message}`);
-        return [];
+      // To be made whole for a chain let go of (Chain.remake): where it cannot be now, what is new goes on a pack as ever.
+      const tried = this.remakeTried.get(space);
+      const written = await this.write(space, refs, data, true).catch((e: Error) => {
+        if (this.closed || this.remakeTried.get(space) === tried) throw e;
+        this.ctx.log(`peers: this device’s sealed ref not made whole yet: ${e.message}`);
+        return 'not whole' as const;
       });
-      const known = ((await this.loadCopies())[space] ??= {});
-      try {
-        for (const oid of new Set(binary.map((f) => f.oid))) {
-          let copy = known[oid];
-          if (!copy || !(await this.copyHere(sealed, copy.tree))) copy = known[oid] = await this.sealCopy(sealed, epoch, space, await git.read(oid));
-          large[oid] = copy.name;
-          copies.push(copy);
-        }
-      } catch (e) {
-        this.ctx.log(`peers: binary files kept in the sealed pack: ${(e as Error).message}`);
-        [large, copies] = [Object.fromEntries([...past].map(([oid, c]) => [oid, c.name])), [...past.values()]];
+      return written === 'not whole' ? (this.write(space, refs, data, false) as Promise<string | null>) : written;
+    });
+  }
+
+  /** Each space's chain to be made whole that could not be: when it was last tried. */
+  private readonly remakeTried = new Map<string, number>();
+
+  /** A chain written (append), made whole where it is to be and `remake`: 'not whole' where that alone asked for it and it cannot be now. */
+  private async write(space: string, refs: Record<string, string>, data: Record<string, string>, remake: boolean): Promise<string | null | 'not whole'> {
+    const state = await this.load();
+    const sealed = await this.sealed();
+    const ref = this.refOf(space);
+    const at = await sealed.resolve(ref);
+    // Its own state and its ref agree, or the state is set aside: the next is whole (a device brought back from a
+    // backup, or that lost its state).
+    const before = state[space] && state[space].commit === at ? state[space] : undefined;
+    // Its chain begun with a signing key this device has no more (1004): removed and signed in again (0433), say. Each
+    // commit of a chain is taken only signed by its device's key now, so the others take nothing written onto it: it is
+    // made whole, by its key now, though nothing moved.
+    const resigned = !!before && (await this.signedByAnother(sealed, before.whole.commit));
+    const remade = remake && !!before?.remake && Date.now() - (this.remakeTried.get(space) ?? -Infinity) >= REMAKE_APART_MS;
+    if (before && !resigned && !remade && same(before.refs, refs) && same(before.data, data)) return null;
+    const epoch = await this.ctx.epoch(space);
+    if (!epoch) return null;
+    const git = this.ctx.git();
+    const device = this.ctx.myKey();
+    const want = [...new Set([...Object.values(refs), ...Object.values(data)])];
+    const due = !before || resigned || before.since >= Math.max(before.whole.bytes, this.ctx.wholeLeast?.() ?? WHOLE_LEAST);
+    const whole = !before || due || remade;
+    if (remade) this.remakeTried.set(space, Date.now());
+    // Its parents (item 3): its last commit, then the commit of each other device's chain whose work it took in since
+    // its last; its pack builds on what each left the space at, so it holds only what this device added.
+    const named: Record<string, string> = { ...before?.named };
+    const others: string[] = [];
+    const tips = new Set<string>(whole ? [] : [...Object.values(before.refs), ...Object.values(before.data ?? {})]);
+    if (!whole) {
+      for (const [name, r] of Object.entries(await this.loadRead())) {
+        const m = CHAIN.exec(name);
+        if (!m || m[1] !== space || m[2] === device || named[m[2]!] === r.commit || !(await sealed.has(r.commit))) continue;
+        others.push(r.commit);
+        named[m[2]!] = r.commit;
+        for (const t of r.left ?? []) tips.add(t);
       }
-      // The pack read from its file a part at a time (1000 S3), as a plain pack is sent: never whole in memory.
-      const tmp = await outgoing(git);
-      const parts: { name: string; oid: string }[] = [];
-      let bytes: number;
-      try {
-        await git.writePack(want, builds, tmp, Object.keys(large).length ? { leave: Object.keys(large) } : {});
-        bytes = (await stat(tmp)).size;
-        // A whole pack stands on its own (item 7): every object its branches reach is in it, but the binary files it
-        // names, checked by the pack alone, not by this device's history. One with a hole is not written: its chain stays
-        // where it was, and Health says so, till the history is mended (0826, 0860).
-        if (whole) {
-          const hole = await this.holeOf(() => createReadStream(tmp, { highWaterMark: PIECE }), want, new Set(Object.keys(large)));
-          if (hole) {
-            this.ctx.log(`peers: a whole sealed pack not written, as it does not hold the whole history: ${hole}`);
-            await this.refuse(space, device, hole);
-            return null;
-          }
-          await this.unrefuse(space, device);
+    }
+    const builds: string[] = [];
+    for (const oid of tips) if (await git.has(oid)) builds.push(oid);
+    const workspace = this.ctx.workspace();
+    // The past versions it holds that this device let go of (step 7), each named by its sealed copy, as binary files are.
+    const past = await this.pastCopies(sealed, epoch, space, want, builds);
+    if (!past) {
+      if (!due && remade) return 'not whole';
+      if (whole) await this.refuse(space, device, 'past versions this device let go of could not be had from another device yet');
+      return null;
+    }
+    // Its binary files of BINARY_ALONE or more (item 6), each sealed on its own, or the copy of it already sealed here
+    // named again: a whole pack holds each again by name only. The pack is built without them (1000 S3), not built
+    // with them and taken in apart to leave them out: what it holds is never a change of one of them.
+    let large: Record<string, string> = Object.fromEntries([...past].map(([oid, c]) => [oid, c.name]));
+    let copies: { name: string; tree: string }[] = [...past.values()];
+    const binary = await git.binaryFiles(want, builds, BINARY_ALONE).catch((e: Error) => {
+      this.ctx.log(`peers: binary files not looked for: ${e.message}`);
+      return [];
+    });
+    const known = ((await this.loadCopies())[space] ??= {});
+    try {
+      for (const oid of new Set(binary.map((f) => f.oid))) {
+        let copy = known[oid];
+        if (!copy || !(await this.copyHere(sealed, copy.tree))) copy = known[oid] = await this.sealCopy(sealed, epoch, space, await git.read(oid));
+        large[oid] = copy.name;
+        copies.push(copy);
+      }
+    } catch (e) {
+      this.ctx.log(`peers: binary files kept in the sealed pack: ${(e as Error).message}`);
+      [large, copies] = [Object.fromEntries([...past].map(([oid, c]) => [oid, c.name])), [...past.values()]];
+    }
+    // The pack read from its file a part at a time (1000 S3), as a plain pack is sent: never whole in memory.
+    const tmp = await outgoing(git);
+    const parts: { name: string; oid: string }[] = [];
+    let bytes: number;
+    try {
+      await git.writePack(want, builds, tmp, Object.keys(large).length ? { leave: Object.keys(large) } : {});
+      bytes = (await stat(tmp)).size;
+      // A whole pack stands on its own (item 7): every object its branches reach is in it, but the binary files it
+      // names, checked by the pack alone, not by this device's history. One with a hole is not written: its chain stays
+      // where it was, and Health says so, till the history is mended (0826, 0860).
+      if (whole) {
+        const hole = await this.holeOf(() => createReadStream(tmp, { highWaterMark: PIECE }), want, new Set(Object.keys(large)));
+        if (hole) {
+          this.ctx.log(`peers: a whole sealed pack not written, as it does not hold the whole history: ${hole}`);
+          if (!due) return 'not whole';
+          await this.refuse(space, device, hole);
+          return null;
         }
-        const file = await open(tmp, 'r');
-        try {
-          for (let i = 0, from = 0; from < bytes || i === 0; i++, from += PART_MOST) {
-            const name = String(i + 1).padStart(4, '0');
-            const body = await readAt(file, from, Math.min(PART_MOST, bytes - from));
-            parts.push({ name, oid: await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, `pack/${name}`), body)) });
-          }
-        } finally {
-          await file.close();
+        await this.unrefuse(space, device);
+      }
+      const file = await open(tmp, 'r');
+      try {
+        for (let i = 0, from = 0; from < bytes || i === 0; i++, from += PART_MOST) {
+          const name = String(i + 1).padStart(4, '0');
+          const body = await readAt(file, from, Math.min(PART_MOST, bytes - from));
+          parts.push({ name, oid: await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, `pack/${name}`), body)) });
         }
       } finally {
-        await rm(tmp, { force: true });
+        await file.close();
       }
-      const envelope: RefEnvelope = {
-        v: 1, kind: whole ? 'whole' : 'pack', refs, ...(Object.keys(data).length ? { data } : {}), builds, parts: parts.length, bytes,
-        ...(Object.keys(large).length ? { large } : {}),
-      };
-      const env = await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, 'envelope'), Buffer.from(JSON.stringify(envelope))));
-      const packTree = await sealed.writeObject('tree', treeObject(parts));
-      const top = [{ name: 'envelope', oid: env }, { name: 'pack', oid: packTree, tree: true }];
-      if (copies.length) top.push({ name: 'large', oid: await this.copiesTree(sealed, copies), tree: true });
-      const tree = await sealed.writeObject('tree', treeObject(top));
-      const parents = whole ? [] : [before.commit, ...others];
-      const who = `${device} <sealed@kuraa> 0 +0000`;
-      const seq = (at ? (seqOf(await sealed.rawCommit(at)) ?? 0) : 0) + 1;
-      const raw = Buffer.from(`tree ${tree}\n${parents.map((p) => `parent ${p}\n`).join('')}author ${who}\ncommitter ${who}\n\nKuraa-Sealed: ${whole ? 'whole' : 'pack'}\nKuraa-Sealed-Seq: ${seq}\n`);
-      const commit = await sealed.writeRawCommit(signCommitObject(raw, await this.ctx.signingKeyNow()));
-      // A whole pack replaces the chain (item 7): the one move that is not a fast-forward, its previous whole pack kept.
-      if (whole && before) await sealed.setRef(`${SEALED_BEFORE}${space}/${device}`, before.whole.commit);
-      if (!(await sealed.setRef(ref, commit, { expect: at ?? null, mayFail: true }))) throw new Error('this device’s sealed ref moved while it was written');
-      state[space] = {
-        commit, refs, ...(Object.keys(data).length ? { data } : {}),
-        since: whole ? 0 : before.since + bytes,
-        whole: whole ? { commit, bytes: Math.max(bytes, 1) } : before.whole,
-        ...(Object.keys(named).length ? { named } : {}),
-      };
-      await writePrivate(this.file, JSON.stringify(state));
-      if (copies.length) await this.saveCopies();
-      // Collected by what is kept (0956), not by git's housekeeping, which keeps every whole pack a chain ever named and
-      // fails once one is taken away: soon after a whole pack (the line before it let go of), or once loose objects pile up.
-      if (whole && before) this.collectSoon();
-      else void this.collectIfLoose();
-      this.ctx.moved();
-      return commit;
-    });
+    } finally {
+      await rm(tmp, { force: true });
+    }
+    const envelope: RefEnvelope = {
+      v: 1, kind: whole ? 'whole' : 'pack', refs, ...(Object.keys(data).length ? { data } : {}), builds, parts: parts.length, bytes,
+      ...(Object.keys(large).length ? { large } : {}),
+    };
+    const env = await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, 'envelope'), Buffer.from(JSON.stringify(envelope))));
+    const packTree = await sealed.writeObject('tree', treeObject(parts));
+    const top = [{ name: 'envelope', oid: env }, { name: 'pack', oid: packTree, tree: true }];
+    if (copies.length) top.push({ name: 'large', oid: await this.copiesTree(sealed, copies), tree: true });
+    const tree = await sealed.writeObject('tree', treeObject(top));
+    const parents = whole ? [] : [before.commit, ...others];
+    const who = `${device} <sealed@kuraa> 0 +0000`;
+    const seq = (at ? (seqOf(await sealed.rawCommit(at)) ?? 0) : 0) + 1;
+    const raw = Buffer.from(`tree ${tree}\n${parents.map((p) => `parent ${p}\n`).join('')}author ${who}\ncommitter ${who}\n\nKuraa-Sealed: ${whole ? 'whole' : 'pack'}\nKuraa-Sealed-Seq: ${seq}\n`);
+    const commit = await sealed.writeRawCommit(signCommitObject(raw, await this.ctx.signingKeyNow()));
+    // A whole pack replaces the chain (item 7): the one move that is not a fast-forward, its previous whole pack kept.
+    if (whole && before) await sealed.setRef(`${SEALED_BEFORE}${space}/${device}`, before.whole.commit);
+    if (!(await sealed.setRef(ref, commit, { expect: at ?? null, mayFail: true }))) throw new Error('this device’s sealed ref moved while it was written');
+    state[space] = {
+      commit, refs, ...(Object.keys(data).length ? { data } : {}),
+      since: whole ? 0 : before.since + bytes,
+      whole: whole ? { commit, bytes: Math.max(bytes, 1) } : before.whole,
+      ...(Object.keys(named).length ? { named } : {}),
+      ...(!whole && before.remake ? { remake: true as const } : {}),
+    };
+    await writePrivate(this.file, JSON.stringify(state));
+    if (copies.length) await this.saveCopies();
+    // Collected by what is kept (0956), not by git's housekeeping, which keeps every whole pack a chain ever named and
+    // fails once one is taken away: soon after a whole pack (the line before it let go of), or once loose objects pile up.
+    if (whole && before) this.collectSoon();
+    else void this.collectIfLoose();
+    this.ctx.moved();
+    return commit;
   }
 
   /** The spaces whose chain waits for past versions this device let go of (pastCopies). */
@@ -702,7 +740,13 @@ export class SealedRefs {
     return (seqOf(await sealed.rawCommit(theirs)) ?? 0) >= (seqOf(await sealed.rawCommit(chain.commit)) ?? Infinity);
   }
 
-  /** Its sealed refs, as it says them: `<space>/<device key>` → commit. */
+  /** The sealed refs it says to other devices: those here, but for the chains no one takes any more (letGoOfUnread). */
+  async offered(): Promise<Record<string, string>> {
+    const unread = await this.loadUnread();
+    return Object.fromEntries(Object.entries(await this.said()).filter(([name]) => !(name in unread)));
+  }
+
+  /** The sealed refs here: `<space>/<device key>` → commit. */
   async said(): Promise<Record<string, string>> {
     const sealed = await this.sealed();
     return Object.fromEntries((await sealed.refs(SEALED_REFS)).map(({ name, oid }) => [name.slice(SEALED_REFS.length), oid]));
@@ -719,7 +763,8 @@ export class SealedRefs {
       const sealed = await this.sealed();
       const ask = (await reader.frame()) as { have?: unknown };
       const given = (name: string) => gives(name.slice(SEALED_REFS.length, name.indexOf('/', SEALED_REFS.length)));
-      const refs = (await sealed.refs(SEALED_REFS)).filter((r) => given(r.name));
+      const unread = await this.loadUnread();
+      const refs = (await sealed.refs(SEALED_REFS)).filter((r) => given(r.name) && !(r.name.slice(SEALED_REFS.length) in unread));
       const asked = Array.isArray(ask.have) ? [...new Set(ask.have.filter((h): h is string => typeof h === 'string' && ID.test(h)))].slice(0, MAX_HAVES) : [];
       // What is served is what is kept (0956): each chain's line, and the lines of other chains its commits name that are
       // kept here. A have counts only where it is one of those: the asking device learns nothing of commits it is not
@@ -839,7 +884,16 @@ export class SealedRefs {
     const theirs = link.sealed;
     if (!theirs) return;
     const mine = await this.said();
-    if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid && this.refusedTip.get(name) !== oid)) return;
+    // Nor for a chain whose signer reads the space no more (step 7, part 4): a device whose policy is older, or a
+    // release before, says it still, and this one has let go of it.
+    let wanted = false;
+    for (const [name, oid] of Object.entries(theirs)) {
+      const m = mine[name] === oid || this.refusedTip.get(name) === oid ? null : CHAIN.exec(name);
+      if (!m || !(await this.readBy(m[2]!, m[1]!))) continue;
+      wanted = true;
+      break;
+    }
+    if (!wanted) return;
     await this.fetchFrom(link);
     // Closed unanswered (0901): asked again, once, a moment later, where the link is still open and nothing newer was
     // heard meanwhile (one replaced has its successor heard as it is let in).
@@ -1530,6 +1584,114 @@ export class SealedRefs {
     return inState(this.ctx.stateDir(), 'sealed-collected.json');
   }
 
+  /** The chains here whose signers read their spaces no more, by `<space>/<device>`: since when. */
+  private unreadState: Record<string, number> | null = null;
+
+  private get unreadFile(): string {
+    return inState(this.ctx.stateDir(), 'sealed-unread.json');
+  }
+
+  private async loadUnread(): Promise<Record<string, number>> {
+    if (this.unreadState) return this.unreadState;
+    let u: Record<string, number> = {};
+    try {
+      u = JSON.parse((await readIfThere(this.unreadFile)) ?? '{}') as Record<string, number>;
+    } catch {
+      // Lost: each marked again as it is next looked at, its week from then.
+    }
+    return (this.unreadState ??= u);
+  }
+
+  private unreadTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly startedAt = Date.now();
+
+  /**
+   * Others' chains looked at by who reads their spaces now (step 7, part 4): one whose signer reads its space no more is
+   * marked, and from then said and served no more; one whose signer reads it again is marked no more. Marked for a week
+   * (UNREAD_GRACE_MS), it is let go of, by a look of its own then (`drop`), and collected. First each chain of this
+   * device's that names commits of it is set to be made whole (item 7): until then that chain keeps them, here and on
+   * every device that holds it. Its own chains it never lets go of: their numbers run on.
+   */
+  letGoOfUnread(o: { drop?: boolean; now?: number } = {}): Promise<void> {
+    if (this.closed) return Promise.resolve();
+    return this.writing(() => this.reading(async () => {
+      if (this.closed) return;
+      const now = o.now ?? Date.now();
+      const sealed = await this.sealed();
+      const unread = await this.loadUnread();
+      const was = JSON.stringify(unread);
+      const here = new Set<string>();
+      const going: { name: string; space: string; device: string }[] = [];
+      for (const r of await sealed.refs(SEALED_REFS)) {
+        const name = r.name.slice(SEALED_REFS.length);
+        const m = CHAIN.exec(name);
+        if (!m || m[2] === this.ctx.myKey()) continue;
+        here.add(name);
+        const keeps = await this.ctx.keeps(m[2]!, m[1]!);
+        if (keeps) delete unread[name];
+        else if (keeps === false) {
+          unread[name] ??= now;
+          if (o.drop && now - unread[name]! >= UNREAD_GRACE_MS) going.push({ name, space: m[1]!, device: m[2]! });
+        }
+      }
+      for (const name of Object.keys(unread)) if (!here.has(name)) delete unread[name];
+      let again = false;
+      if (going.length) {
+        // Set before any goes, so that a device closed between the two makes its chain whole all the same.
+        again = await this.remakeNaming(sealed, going);
+        for (const g of going) {
+          await sealed.deleteRef(`${SEALED_REFS}${g.name}`);
+          this.keyless.delete(g.name);
+          this.refusedTip.delete(g.name);
+          await this.unrefuse(g.space, g.device);
+          delete unread[g.name];
+          this.ctx.log(`peers: a sealed ref of ${g.device.slice(0, 8)}… let go of: its person has not read the space for a week`);
+        }
+        this.keptMemo.clear();
+        this.collectSoon();
+      }
+      if (JSON.stringify(unread) !== was) {
+        await writePrivate(this.unreadFile, JSON.stringify(unread));
+        this.ctx.moved();
+      }
+      this.unreadLater(Object.values(unread));
+      if (again) this.ctx.again?.();
+    }));
+  }
+
+  /** The next look that lets go of a chain: as the first marked comes to its week, and not as this device has just started. */
+  private unreadLater(since: number[]): void {
+    if (this.unreadTimer) clearTimeout(this.unreadTimer);
+    this.unreadTimer = null;
+    if (this.closed || !since.length) return;
+    const at = Math.max(Math.min(...since) + UNREAD_GRACE_MS, this.startedAt + UNREAD_START_MS);
+    this.unreadTimer = setTimeout(() => {
+      this.unreadTimer = null;
+      void this.letGoOfUnread({ drop: true }).catch((e: Error) => this.ctx.log(`peers: sealed refs no longer read not let go of: ${e.message}`));
+    }, Math.max(0, at - Date.now()));
+    (this.unreadTimer as { unref?: () => void }).unref?.();
+  }
+
+  /** This device's chains whose line names a commit of a chain now let go of, set to be made whole (Chain.remake): whether any is. */
+  private async remakeNaming(sealed: Repository, going: { space: string; device: string }[]): Promise<boolean> {
+    const state = await this.load();
+    let any = false;
+    for (const space of new Set(going.map((g) => g.space))) {
+      const chain = state[space];
+      if (!chain || chain.remake || (await sealed.resolve(this.refOf(space))) !== chain.commit) continue;
+      const devices = new Set(going.filter((g) => g.space === space).map((g) => g.device));
+      for (const c of await this.lineOf(sealed, chain.commit)) {
+        for (const p of (await sealed.commit(c))?.parents.slice(1) ?? []) {
+          const device = (await sealed.has(p)) ? await this.deviceOf(sealed, p) : null;
+          if (device && devices.has(device)) chain.remake = any = true;
+        }
+        if (chain.remake) break;
+      }
+    }
+    if (any) await writePrivate(this.file, JSON.stringify(state));
+    return any;
+  }
+
   private collectTimer: ReturnType<typeof setTimeout> | null = null;
   private collectedAt = 0;
 
@@ -1614,6 +1776,8 @@ export class SealedRefs {
     this.closed = true;
     if (this.collectTimer) clearTimeout(this.collectTimer);
     this.collectTimer = null;
+    if (this.unreadTimer) clearTimeout(this.unreadTimer);
+    this.unreadTimer = null;
     this.repo?.close();
     this.repo = null;
   }

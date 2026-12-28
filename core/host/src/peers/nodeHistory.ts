@@ -91,7 +91,7 @@ export class NodeHistory {
   private workOffers: Offer[] = [];
   /** Whether the link this device joined by has opened the workspace's own history here (0757), or holds no key to it. */
   private historyLinkDone = false;
-  /** The spaces sealed when this device's access was last read (policyRead), joined; null before it was. */
+  /** The spaces sealed when this device's access was last read, and who reads each (policyRead), joined; null before it was. */
   private sealedNow: string | null = null;
   /**
    * Links not let in yet when this device's branches moved (broadcastRefs): their hello may have gone before the move,
@@ -212,6 +212,23 @@ export class NodeHistory {
         const key = await ctx.identity.signingKeyOf(device);
         const person = key ? (await ctx.identity.sealing()).onceOfKey.get(key) : undefined;
         return !!person && !!access.policy?.mayRead(person, space);
+      },
+      // Asked of the policy, not of whom this device serves (readsSpace): a reader withheld for a while keeps their chain.
+      keeps: async (device, space) => {
+        const policy = access.policy;
+        if (!policy?.founded || ctx.listeningOut() || !policy.sealedSpaces().includes(space) || !policy.spaceSealed(space)) return null;
+        // In a workspace not sealed, a person's device holds only the chains of the spaces its person reads (holdsChainsOf).
+        if (!policy.sealed && !access.isServerDevice(ctx.myKey())) {
+          const me = access.personOfDevice(ctx.myKey());
+          if (!me) return null;
+          if (!policy.mayRead(me, space)) return false;
+        }
+        const person = access.personOfDevice(device);
+        if (person) return policy.mayRead(person, space);
+        const key = await ctx.identity.signingKeyOf(device);
+        if (!key) return null;
+        const once = (await ctx.identity.sealing()).onceOfKey.get(key);
+        return !!once && policy.mayRead(once, space);
       },
       inRoomTurn: (fetch) => this.transfer.inRoomTurn(fetch),
       // What a chain begun here, or made whole, needs of the past versions this device let go of (step 7).
@@ -486,14 +503,20 @@ export class NodeHistory {
    * (Seal…, or a space sealed on its own: 0914, 0938; said here or taken here): this device's chains begun, the
    * others' read, and each device's sealed refs said before fetched. Not left to readersChanged and membersChanged,
    * which run before the access is read again, so see the policy from before: a device then began no chain of its own,
-   * and took none it heard of, until its branches next moved (the flaky switch test, 2026-12-20).
+   * and took none it heard of, until its branches next moved (the flaky switch test, 2026-12-20). So too where who reads
+   * a space changed: chains refused until then may be taken, and those of who reads it no more are marked to be let go
+   * of (step 7, part 4), as they are at its first reading, for what changed while this device was closed. Not while it
+   * joins, as its chains are not begun then either (started): the host that opens the copy takes them, and says how far
+   * they have come (0927).
    */
   policyRead(): void {
     const policy = this.ctx.access.policy;
-    const now = policy ? policy.sealedSpaces().filter((s) => policy.spaceSealed(s)).sort().join(' ') : '';
+    const now = policy ? policy.sealedSpaces().filter((s) => policy.spaceSealed(s)).sort().map((s) => `${s}:${[...policy.readers(s)].sort().join(',')}`).join(' ') : '';
     const was = this.sealedNow;
     this.sealedNow = now;
-    if (was === null || now === was || !this.chains() || this.ctx.closing()) return;
+    if (now === was || !this.chains() || this.ctx.closing() || this.ctx.options().joining) return;
+    void this.chains()?.letGoOfUnread().catch((e: Error) => this.ctx.logUnlessClosing(e));
+    if (was === null) return;
     this.spacesMoved();
     this.sealedRead();
     // Said now: a chain written before this device's access was read was said to no one.
@@ -608,7 +631,7 @@ export class NodeHistory {
   }
 
   private async allSealed(): Promise<Record<string, string> | null> {
-    return (await this.chains()?.said().catch(() => null)) ?? null;
+    return (await this.chains()?.offered().catch(() => null)) ?? null;
   }
 
   private sealedFor(device: string, all: Record<string, string> | null): Record<string, string> | null {

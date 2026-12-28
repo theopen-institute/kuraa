@@ -19,6 +19,9 @@ const stop = async (h: RunningHost) => {
   await h.close();
   hosts.splice(hosts.indexOf(h), 1);
 };
+// Of two devices the one with the lower key merges, and the other leaves it the work for a minute (0866) before it
+// looks at it itself, and holds it back: keys are drawn, so in half the runs. Here, soon.
+const soon = { mergerStallMs: 1000 };
 const pinOf = (h: RunningHost) => h.host.peers!.node.identity.pin();
 const ownerOf = async (h: RunningHost) => (await h.host.peers!.people()).owner ?? null;
 
@@ -61,7 +64,7 @@ describe('a workspace that goes on as two copies (1050)', () => {
     // confirm changes, and makes Bo an admin. Then it writes.
     await stop(laptop);
     await stop(bos);
-    phone = await start(dirP, { person: ada });
+    phone = await start(dirP, { person: ada, timings: soon });
     const old = signingKeyFor(dirA).publicKey.toString('hex');
     const node = phone.host.peers!.node;
     await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey!).toString('hex'), await node.tipsApart());
@@ -73,7 +76,7 @@ describe('a workspace that goes on as two copies (1050)', () => {
     expect((await post(phone, 'phone.md', '# From the phone, alone\n')).status).toBe(201);
 
     // Bo's device comes back, and writes too.
-    bos = await start(dirB, { person: bo });
+    bos = await start(dirB, { person: bo, timings: soon });
     expect((await post(bos, 'bo.md', '# From Bo, the owner there\n')).status).toBe(201);
     const told = async (h: RunningHost) => (await h.host.peers!.node.settling()).copies ?? [];
     const said = async () => ({

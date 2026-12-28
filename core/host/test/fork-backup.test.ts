@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startHost, type RunningHost } from './kuraa-host.js';
-import { askForBackup, backUpCopy } from '../src/copyBackups.js';
+import { askForBackup, backUpCopy, backupWanted } from '../src/copyBackups.js';
 import { memoryBackups, withBackups } from './backupStore.js';
 import { sayWorkspace } from './workspaceSaid.js';
 
@@ -93,9 +93,9 @@ describe('a fork and the workspace it came from, each backed up at its own addre
     await write(b, 'ours.md', 'Written in the fork.\n');
     expect(await backups!.syncAll()).toEqual({ ok: true, messages: [] });
     const wanted = await backUpCopy({ store, from: FROM, to: FORK, make, log: () => undefined });
-    expect(wanted).toEqual({ kind: 'sync-git.git', url: bare });
+    expect(wanted).toEqual({ have: 0, wanted: [{ kind: 'sync-git.git', url: bare }] });
     await askForBackup(b.host.git, wanted);
-    expect(await backups!.wanted()).toEqual(wanted);
+    expect(await backups!.wanted()).toEqual({ kind: 'sync-git.git', url: bare });
     expect(await a.host.backups!.wanted()).toBeNull();
     expect(files(bare, branch)).toEqual(['shared.md']);
     await expect(backups!.add('sync-git.git', `${bare}/`)).rejects.toThrow('Another workspace of yours is backed up at');
@@ -108,6 +108,37 @@ describe('a fork and the workspace it came from, each backed up at its own addre
     await backups!.remove(name);
     expect(await backups!.wanted()).toBeNull();
   }, 60_000);
+
+  it('one of two made: the other asked for, until it is given too', async () => {
+    const { b, bare, store } = await forked();
+    const second = empty();
+    await store.changeBackups([{ workspace: FROM, name: 'second', backup: { kind: 'sync-git.git', url: second } }]);
+    expect((await store.backups())!.filter((x) => x.workspace === FROM)).toHaveLength(2);
+    sayWorkspace(b.host.dir, { workspace: FORK });
+    const make = async (x: { kind: string }) => ({ kind: x.kind, url: empty(), made: { site: 'github.com', id: 'R_2' } });
+    const wanted = await backUpCopy({ store, from: FROM, to: FORK, make, log: () => undefined });
+    expect(wanted).toEqual({ have: 1, wanted: [{ kind: 'sync-git.git', url: second }] });
+    await askForBackup(b.host.git, wanted);
+    const { backups } = b.host;
+    backups!.youChanged();
+    await expect.poll(async () => (await backups!.names()).length).toBe(1);
+    expect(await backups!.wanted()).toEqual({ kind: 'sync-git.git', url: second, another: true });
+    const name = await backups!.add('sync-git.git', empty());
+    expect(await backups!.wanted()).toBeNull();
+    await backups!.remove(name);
+    expect(await backups!.wanted()).toBeNull();
+    expect(bare).not.toBe(second);
+  }, 60_000);
+
+  it('asks for what 0.39.0 noted, and each of several in turn', async () => {
+    const dir = empty();
+    const at = { gitDir: async () => dir };
+    const [one, two] = [{ kind: 'sync-git.git', url: 'https://a.example/1.git' }, { kind: 'sync-git.git', url: 'https://a.example/2.git' }];
+    await askForBackup(at, one as never);
+    expect([await backupWanted(at, 0), await backupWanted(at, 1)]).toEqual([one, null]);
+    await askForBackup(at, { have: 0, wanted: [one, two] });
+    expect([await backupWanted(at, 0), await backupWanted(at, 1), await backupWanted(at, 2)]).toEqual([one, { ...two, another: true }, null]);
+  });
 
   it('a workspace with no backup asks for none in its copy', async () => {
     expect(await backUpCopy({ store: memoryBackups(), from: FROM, to: FORK, make: null, log: () => undefined })).toBeNull();

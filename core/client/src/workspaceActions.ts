@@ -299,7 +299,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (!w) return;
     const peers = await hubApi.value.workspaceApi(id).peers().catch(() => null);
     const shared = !!peers?.enabled && !peers.removed && !!peers.people?.founded && peers.people.people.some((p) => !p.you);
-    const asked = await askConfirmOneOf(S.menu.duplicateAsk(w.name), S.menu.duplicateButton, [...(shared ? [S.menu.duplicatePlaces] : []), S.openFolder.sealedBox]);
+    const asked = await askConfirmOneOf(S.menu.duplicateAsk(w.name, !!peers?.enabled && !!peers.people?.othersFiles), S.menu.duplicateButton, [...(shared ? [S.menu.duplicatePlaces] : []), S.openFolder.sealedBox]);
     if (!asked.yes) return;
     const places = shared && asked.ticked === 0;
     const sealed = asked.ticked === (shared ? 1 : 0);

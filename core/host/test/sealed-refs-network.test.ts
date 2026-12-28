@@ -147,7 +147,7 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
 
   it('give a device brought back from a backup its own later work, which only another that can’t read it has, before it writes there again (item 8)', async () => {
     const refs = { net: { spacesSealedOnly: true } };
-    const { a, dirA, dirB } = await pair(refs, refs);
+    const { a, b, dirA, dirB } = await pair(refs, refs);
     const ada = (await a.host.peers!.node.me())!.id;
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
     expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada] }) })).status).toBe(200);
@@ -155,6 +155,9 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     const chain = a.host.peers!.node.sealedRefs.refOf(spaceRef.split('/')[2]!);
     const tip = (dir: string) => refOr(join(stateOf(dir), 'sealed.git'), chain);
     await until(() => !!tip(dirA) && tip(dirB) === tip(dirA), 30_000, 'Ada’s chain of her own space on Bo’s device');
+    // Bo is told there are files for others alone, which no copy of his would have (1074); Ada, who reads all, is not.
+    await until(async () => !!(await b.host.peers!.people()).othersFiles, 15_000, 'Bo told of files he can’t read');
+    expect((await a.host.peers!.people()).othersFiles).toBeUndefined();
     await a.close();
     const backup = mkdtempSync(join(tmpdir(), 'kuraa-backup-'));
     cpSync(dirA, backup, { recursive: true });

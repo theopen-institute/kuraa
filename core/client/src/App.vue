@@ -1551,7 +1551,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     </div>
     <!-- A copy whose original is backed up, and it is not (1077): asked for an address. -->
     <div v-if="backupWanted" class="banner warn" role="status" data-testid="backup-wanted-banner">
-      {{ S.copies.noBackup(backupWanted.url) }}
+      {{ backupWanted.another ? S.copies.lacksBackup(backupWanted.url) : S.copies.noBackup(backupWanted.url) }}
       <button type="button" data-testid="backup-wanted-add" @click="addWantedBackup">{{ S.copies.addBackup }}</button>
       <button type="button" data-testid="backup-wanted-dismiss" @click="dismissWantedBackup">{{ S.common.dismiss }}</button>
     </div>

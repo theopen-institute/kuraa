@@ -477,6 +477,8 @@ export const peopleStrings = {
     see: 'See People',
     /** A copy of a workspace that is backed up, itself with no backup (1077): `url`, the other's. */
     noBackup: (url: string) => `This copy has no backup. The workspace it came from is backed up at ${url}.`,
+    /** One of several: it has another already. */
+    lacksBackup: (url: string) => `The workspace this copy came from is also backed up at ${url}, and this copy isn’t yet backed up in a second place.`,
     addBackup: 'Add a backup…',
     backupAddress: 'The address of a new, empty repository for this copy',
     backUp: 'Add',

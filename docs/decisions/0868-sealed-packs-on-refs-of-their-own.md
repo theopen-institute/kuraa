@@ -161,6 +161,16 @@ and the libraries, stay; the pack logs' store goes.
    wrappers it can make again, as it reads what it seals. So a device's ref never forks, and never needs a new one, as
    a pack log did (0830, 0859).
 
+   *Built otherwise.* A device read no chain of its own, and the next it wrote after taking a further tip began again, in
+   that tip's place everywhere. What it had written after the backup was made was then lost where only a server held it.
+   And one that wrote before it met another device had a line beside the one held there: each refused the other's, and
+   nothing said so, so its later work reached that server no more (both found in the audit of 28 December, by reading;
+   shown by test). So, from 0.39.1:
+   - a tip of its own further than it has, or on a line beside its own since that began, is taken, and **read back into
+     its history before it writes again**, as another device's chain is read;
+   - its chain then begins again with a number past both lines', so every device takes it as made whole since;
+   - it does not wait for another device to merge what it read back, and it says in the log that it did this.
+
 ### Taking a sealed ref
 
 A device fetches another's sealed refs into its sealed repository (as a fetch into a quarantine, objectCheck.ts), and
@@ -555,7 +565,12 @@ others; step 7 ends the trial.
       - one that does not read the space, as a server, goes by such a word, from a device whose person reads it, once it
         holds that chain as far as the word says, and has no more of the log than the word covers;
       - one of its own is let go of the same way, by its own chain, and with it those it wrote under keys it has no more;
-      - a log that holds a past version still to be had back (part 3) waits for it;
+      - a log that holds a past version still to be had back (part 3) waits for it, on the device that let the version go,
+        unless a chain it holds has a copy. A server can't know who still waits, and deleted such a log on a reader's word.
+        The chain that word names holds each such version, sealed, but it was looked for only in the logs, so it was as
+        good as gone where no device that reads the space was there to give it. A version let go of is now had back from a
+        chain here first (`versionHere`), asked of no one. A text file of 1 MB or more is in a chain's pack and not a copy
+        of its own, so it still comes from a device that keeps every version (the audit of 28 December);
       - a log said again is not taken back, but where it is said to be longer than it was: then it is read on from there;
       - a log whose signer reads its space no more is no longer let go of after a week by those who carry it: as a chain
         (part 4), it goes once its work is held;

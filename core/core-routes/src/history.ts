@@ -39,9 +39,9 @@ export const HISTORY = {
   storage: coreRoute({ method: 'GET', path: '/api/storage', reply: wire<{ history: number }>() }),
 } as const;
 
-/** Your backups of a workspace, and one asked for (1077): of a workspace that has none, where the one it came from is backed up. */
+/** Your backups of a workspace, and one asked for (1077): where the one it came from is backed up, and this one is not in its place; `another`, it has one already. */
 export interface BackupsHere extends Backups {
-  wanted?: { kind: string; url: string };
+  wanted?: { kind: string; url: string; another?: true };
 }
 
 export const BACKUPS = {

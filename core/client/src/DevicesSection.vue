@@ -103,8 +103,8 @@ function dismiss(genesis: string) {
 const peopleHere = computed(() => (info.value?.enabled ? info.value.people : undefined));
 const you = computed(() => peopleHere.value?.people.find((p) => p.you)?.id ?? null);
 const claims = computed(() => peopleHere.value?.claims ?? []);
-const shownClaims = computed(() => claims.value.filter((c) => !dismissed.value.includes(c.genesis)));
-const foldedClaims = computed(() => claims.value.filter((c) => dismissed.value.includes(c.genesis)));
+const shownClaims = computed(() => claims.value.filter((c) => !dismissed.value.includes(c.fork)));
+const foldedClaims = computed(() => claims.value.filter((c) => dismissed.value.includes(c.fork)));
 
 /** How long the policy's changes may go unsettled before it is said (0504, 0903): an hour. */
 const UNSETTLED_MS = 60 * 60_000;
@@ -184,9 +184,9 @@ const noContact = (i: Info) =>
     <!-- Claims of ownership (0753): each a new beginning someone made, which you join by their link or not. -->
     <div v-if="shownClaims.length" class="claims" role="status" data-testid="claims">
       <p v-if="shownClaims.length > 1" class="menu-facts warn">{{ S.claim.several(shownClaims.length) }}</p>
-      <div v-for="c in shownClaims" :key="c.genesis" class="claim-notice" :data-testid="`claim:${c.claimant.name ?? c.claimant.id}`">
+      <div v-for="c in shownClaims" :key="c.fork" class="claim-notice" :data-testid="`claim:${c.claimant.name ?? c.claimant.id}`">
         <p class="menu-facts warn">{{ claimWords(c) }} {{ joinedWords(c, you) }}</p>
-        <button type="button" class="link" :data-testid="`claim-dismiss:${c.claimant.name ?? c.claimant.id}`" @click="dismiss(c.genesis)">{{ S.common.dismiss }}</button>
+        <button type="button" class="link" :data-testid="`claim-dismiss:${c.claimant.name ?? c.claimant.id}`" @click="dismiss(c.fork)">{{ S.common.dismiss }}</button>
       </div>
       <p class="menu-facts">{{ S.claim.join }}</p>
     </div>
@@ -260,7 +260,7 @@ const noContact = (i: Info) =>
     <details v-if="foldedClaims.length" class="menu-details removals-details" data-testid="claims-folded">
       <summary>{{ S.claim.folded(foldedClaims.length) }}</summary>
       <ul class="removals-list">
-        <li v-for="c in foldedClaims" :key="c.genesis" class="menu-facts">{{ claimWords(c) }} {{ joinedWords(c, you) }}</li>
+        <li v-for="c in foldedClaims" :key="c.fork" class="menu-facts">{{ claimWords(c) }} {{ joinedWords(c, you) }}</li>
       </ul>
     </details>
     <!-- What went wrong, at the foot of the last section shown. -->

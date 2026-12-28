@@ -16,6 +16,7 @@ import { makeFolderIn, reservedName, writeAtomic } from '../base/files.js';
 import type { SecretPair } from '../base/keys.js';
 import { deviceKeyBeforePair, deviceKeyPair } from '../storedKeys.js';
 import { personFile } from './person.js';
+import { WORKSPACE_ID } from './policyOps.js';
 import { isHexKey } from './shapes.js';
 
 export interface Member {
@@ -30,7 +31,10 @@ export interface WorkspaceIdentity {
   id: string;
   /** The workspace's secret, hex: devices find each other by it. */
   secret: string;
-  /** The workspace this one was forked from (`<id>@<commit>`), if any. */
+  /**
+   * A fork's origin (1067): the ID of the first workspace of its line, which its paths and sealed work are named by
+   * (origin.ts); null where it is no fork. Where it came from in full is its genesis's to say (GenesisState.forks).
+   */
   forkedFrom: string | null;
 }
 
@@ -139,7 +143,9 @@ export class WorkspaceConfig {
     const id = get('kuraa.workspace');
     const secret = get('kuraa.secret');
     if (!id || !secret) return null;
-    return { id, secret, forkedFrom: get('kuraa.forkedfrom') };
+    // One made by `kuraa fork` of before 1067 names a commit too: a workspace of its own, whose data it named by its own ID.
+    const origin = get('kuraa.forkedfrom');
+    return { id, secret, forkedFrom: origin && WORKSPACE_ID.test(origin) ? origin : null };
   }
 
   /** Make this repository a workspace of its own (the first device): a new id and secret. */
@@ -147,33 +153,6 @@ export class WorkspaceConfig {
     const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: null };
     await this.adopt(ws);
     return ws;
-  }
-
-  /**
-   * Make this copy a workspace of its own, forked from the one it was: a new id
-   * and secret, the original's id and the commit it was forked at kept, and its
-   * devices kept as remotes to fetch from (never merged from on their own).
-   */
-  async fork(commit: string): Promise<WorkspaceIdentity> {
-    const old = await this.workspace();
-    if (!old) throw new Error('This repository is not a workspace shared between devices, so there is nothing to fork from');
-    const ws = { id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), forkedFrom: `${old.id}@${commit}` };
-    await this.adopt(ws);
-    await this.write((g) => g.setSetting('kuraa.originsecret', old.secret));
-    await this.closeConfig();
-    return ws;
-  }
-
-  /** The secret of the workspace this one was forked from, to meet its devices. */
-  async originSecret(): Promise<string | null> {
-    return this.get('kuraa.originsecret');
-  }
-
-  /** A secret of this copy's own, drawn now (0916: a workspace begun again here): in the config alone. */
-  async secretAnew(): Promise<void> {
-    await this.closeConfig();
-    await this.write((g) => g.setSetting('kuraa.secret', randomBytes(32).toString('hex')));
-    await this.write((g) => g.unsetSetting('kuraa.secretbefore'));
   }
 
   /** Take on a workspace's identity (a device joining it). */

@@ -173,6 +173,11 @@ export interface GenesisState {
   /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
   privateSealed?: true;
   /**
+   * The workspaces it came from (1067), where it is a fork: each it was forked from in turn, the first of them first,
+   * the one it was made of last. Said again by every beginning after, so a fork always says where it came from.
+   */
+  forks?: ForkedFrom[];
+  /**
    * The log begun again (1020): the genesis this one goes on from, in the same workspace. With it, what else a policy
    * is judged from that outlives its links, as the log of before had left it (judging.ts, stateOf; none where empty).
    */
@@ -207,6 +212,17 @@ export interface GenesisState {
    */
   at?: string;
 }
+
+/** A workspace that one was forked from (1067): its ID, its beginning as the fork was made (none where it had no policy), who made the fork, and when, by their device's clock. */
+export interface ForkedFrom {
+  workspace: string;
+  genesis?: string;
+  by: string;
+  at: number;
+}
+
+/** A workspace's ID: 16 random bytes, as hex. */
+export const WORKSPACE_ID = /^[0-9a-f]{32}$/;
 
 /**
  * A space as the policy says it: who reads it, and who made it; `agreed`, in a sealed workspace, the audience its
@@ -248,6 +264,7 @@ export function stateText(s: GenesisState): string {
     ...(s.ownerReads ? { ownerReads: true } : {}),
     ...(s.sealedRefs ? { sealedRefs: true } : {}),
     ...(s.privateSealed ? { privateSealed: true } : {}),
+    ...(s.forks?.length ? { forks: s.forks.map((f) => ({ workspace: f.workspace, ...(f.genesis ? { genesis: f.genesis } : {}), by: f.by, at: f.at })) } : {}),
     // A log begun again (1020): said only where there is any, so a genesis of before is signed as it was.
     ...(s.after ? { after: s.after } : {}),
     ...(s.droppedIn?.length ? { droppedIn: s.droppedIn } : {}),
@@ -483,6 +500,8 @@ const genesisState = z.object({
   ownerReads: z.literal(true).optional(),
   sealedRefs: z.literal(true).optional(),
   privateSealed: z.literal(true).optional(),
+  forks: z.array(z.object({ workspace: z.string().regex(WORKSPACE_ID), genesis: hexKey.optional(), by: hexKey, at: z.int().nonnegative() })).min(1)
+    .refine((list) => new Set(list.map((f) => f.workspace)).size === list.length).optional(),
   after: hexKey.optional(),
   droppedIn: z.array(z.tuple([hexKey, heads])).refine(firstsAscending).optional(),
   stands: heads.optional(),

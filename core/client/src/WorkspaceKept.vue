@@ -97,7 +97,7 @@ const people = computed(() => {
 const sync = computed(() => {
   const p = peers.value;
   if (!p) return null;
-  const devices = p.devices.filter((d) => !d.related);
+  const devices = p.devices;
   const online = devices.filter((d) => d.online);
   const by = (v: string[]) => online.filter((d) => v.includes(d.via ?? '')).length;
   const ways = [

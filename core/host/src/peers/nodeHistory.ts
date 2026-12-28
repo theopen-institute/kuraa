@@ -25,6 +25,7 @@ import { SealedRefs } from './sealedRefs.js';
 import { CopyProgress, type CopyCount } from './copyProgress.js';
 import { letGoListFor, PastVersionsKeeping, PastVersionsSetting, setVersionSource } from './letGo.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
+import { originHere } from './origin.js';
 
 /** What the history part reaches of the node it is part of (node.ts builds it): each read when asked. */
 export interface HistoryContext {
@@ -164,7 +165,7 @@ export class NodeHistory {
     void this.hearLetGo();
     this.spaceKeys = new SpaceKeyring({
       stateDir: () => o().stateDir,
-      workspace: () => ctx.ws().id,
+      workspace: () => originHere(ctx.ws()),
       identity: ctx.identity,
       personOfDevice: (device) => access.personOfDevice(device),
       // None while this device reads itself as out and listens, as the pack logs: no lockbox of its own made or passed
@@ -187,7 +188,7 @@ export class NodeHistory {
     this.sealedRefs = new SealedRefs({
       stateDir: () => o().stateDir,
       progress: counting,
-      workspace: () => ctx.ws().id,
+      workspace: () => originHere(ctx.ws()),
       git: () => o().git,
       epoch: (space) => this.spaceKeys.prepare(space),
       signingKeyNow: () => ctx.signingKeyNow(),
@@ -233,7 +234,7 @@ export class NodeHistory {
     });
     this.sealedPacks = new SealedPacks({
       stateDir: () => o().stateDir,
-      workspace: () => ctx.ws().id,
+      workspace: () => originHere(ctx.ws()),
       git: () => o().git,
       identity: ctx.identity,
       keyring: this.spaceKeys,

@@ -12,7 +12,7 @@ type Device = Info['devices'][number];
 const NOW = Date.parse('2026-12-04T12:00:00Z');
 const MIN = 60_000;
 
-const device = (d: Partial<Device> & { name: string }): Device => ({ key: d.name, person: null, online: true, through: [], related: false, otherVersion: false, ...d });
+const device = (d: Partial<Device> & { name: string }): Device => ({ key: d.name, person: null, online: true, through: [], otherVersion: false, ...d });
 const peers = (devices: Device[], more: Partial<Info> = {}): Info => ({
   enabled: true,
   canInvite: true,

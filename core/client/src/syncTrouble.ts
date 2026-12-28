@@ -67,7 +67,7 @@ export function syncStateOf(peers: PeersInfo | null, backups: (SyncTargetInfo & 
   const online = backups.map((t) => onlineStanding(t, now));
   if (!peers?.enabled) return { removed: false, offline: false, noContactSince: null, standings: online };
   const i: Info = peers;
-  const devices = i.devices.filter((d) => !d.related).map(deviceStanding);
+  const devices = i.devices.map(deviceStanding);
   return { removed: !!i.removed, offline: i.network?.kind === 'unreachable', noContactSince: i.noContactSince ?? null, keyAwaitedSince: i.keyAwaitedSince ?? null, ...(i.ownKeyAwaited ? { ownKeyAwaited: true } : {}), ...(i.ownKeyOwed ? { ownKeyOwed: i.ownKeyOwed } : {}), ...(i.policyWaits?.length ? { policyWaits: i.policyWaits } : {}), standings: [...online, ...devices] };
 }
 

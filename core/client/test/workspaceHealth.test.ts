@@ -13,7 +13,7 @@ type Device = Info['devices'][number];
 const NOW = Date.parse('2026-12-14T12:00:00Z');
 const HOUR = 60 * 60_000;
 
-const device = (d: Partial<Device> & { name: string }): Device => ({ key: d.name, person: null, online: true, through: [], related: false, otherVersion: false, ...d });
+const device = (d: Partial<Device> & { name: string }): Device => ({ key: d.name, person: null, online: true, through: [], otherVersion: false, ...d });
 const peers = (more: Partial<Info> = {}): Info => ({
   enabled: true,
   canInvite: true,

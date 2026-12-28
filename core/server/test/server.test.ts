@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { personKeys, startHost, type RunningHost } from '../../host/test/kuraa-host.js';
+import { joinWorkspace, personKeys, startHost, type RunningHost } from '../../host/test/kuraa-host.js';
 import { PROTOCOL } from '../../host/src/peers/link.js';
 import { setKuraaVersion } from '../../host/src/peers/versions.js';
 import { joinServer, listServer, readAddress, retireServerKey, serverKey, startAfresh, startServer, statusServer, type RunningServer } from '../src/index.js';
@@ -254,6 +254,33 @@ describe('a server, run from its folder (0099)', () => {
     expect(held()).toEqual([]);
     await until(async () => (await listServer(data)).some((x) => x.id === back.id && x.in), 20_000, 'the server in still');
     expect((await a.host.peers!.people()).servers[0]!.devices.some((d) => !first.includes(d))).toBe(true);
+  }, 150_000 * SLOW);
+
+  it('holds a workspace and a fork of it side by side, each its own (1067)', async () => {
+    const a = await owner();
+    const data = tmp('data');
+    await server(data);
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'the server in Ada’s');
+    // Bo, in Ada's workspace too, forks it on his computer, and asks the same server to hold the fork.
+    const bo = await (await personKeys()).createPerson('Bo', join(tmp('person'), 'person.json'));
+    const signing = crypto.keyPair();
+    const dir = join(tmp('bo'), 'notes');
+    await joinWorkspace({ dir, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: 'bo', person: bo, signing, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    const b = await startHost({ dir, invites: {}, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, peers: { bootstrap: testnet.bootstrap as never, signing, person: bo } });
+    running.push(b);
+    await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === bo.id), 20_000, 'Bo in Ada’s');
+    await b.host.fork();
+    const fork = await joinServer(await b.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    expect(fork.id).not.toBe(w.id);
+    await until(async () => {
+      const held = await listServer(data);
+      return [w.id, fork.id].every((id) => held.some((x) => x.id === id && x.in));
+    }, 20_000, 'the server in both');
+    // Each with its own people: Ada's server in hers still, Bo's in his.
+    const servers = async (h: RunningHost) => (await h.host.peers!.people()).servers.length;
+    await until(async () => (await servers(a)) === 1 && (await servers(b)) === 1, 20_000, 'the server in each');
+    expect((await b.host.peers!.people()).people.map((p) => p.id)).toEqual([bo.id]);
   }, 150_000 * SLOW);
 
   it('is let back in by a new link once its owner took it out, its copy let go of: as a new device (0933)', async () => {

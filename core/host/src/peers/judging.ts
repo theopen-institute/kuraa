@@ -7,7 +7,8 @@ import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
 import { together, withCutoff, type Cut } from './cuts.js';
-import { boundGrantMessage, byIdentity, handoverMessage, letInMessage, linkProofMessage, spaceIdFor, type GenesisState, type LetIn, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
+import { boundGrantMessage, byIdentity, handoverMessage, letInMessage, linkProofMessage, spaceIdFor, type ForkedFrom, type GenesisState, type LetIn, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
+import { originOf } from './origin.js';
 import { verifyHex } from './keyKinds.js';
 
 export interface PolicyContext {
@@ -216,7 +217,7 @@ export function policyNow(j: Judging): Policy {
   for (const r of s.removals) if (!s.groups.get(WORKSPACE)!.has(r.who) && !s.servers.has(r.who)) out(r.who, r, r.id);
   return new Policy({
     groups: s.groups, geneses: [j.genesis], applied: s.applied, heads: [...s.heads].sort(), usedBy: new Map(s.usedLinks), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
-    spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: said.judged.map((e) => e.id), passedOver: said.passedOver,
+    spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, forks: s.forks, judged: said.judged.map((e) => e.id), passedOver: said.passedOver,
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished, handovers: s.handed, stands: { commits: [...s.stands], inSpaces: [...s.standsIn] },
     // Asked of the policy as it stands at the end: the same rules each entry was judged by.
@@ -280,6 +281,8 @@ interface State {
   ownerReads: boolean;
   /** Its sealed work carried on refs of its own (0868): as its start says, and never changed after. */
   sealedRefs: boolean;
+  /** The workspaces it was forked from (1067), as its beginning says: no operation changes them. */
+  forks: readonly ForkedFrom[];
   /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
   privateSealed: boolean;
   /** Links for one person used: whom each let in. */
@@ -336,7 +339,7 @@ const NONE: Set<string> = new Set();
  * A view of a state to judge by. Given `counted`, as a Policy with none copies all that is applied: one made for each
  * operation judged, the reading took time growing with the square of the log's length (the seventh audit).
  */
-const view = (s: State, workspace: string) => new Policy({ counted: NONE, groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed, ownerReads: s.ownerReads, privateSealed: s.privateSealed });
+const view = (s: State, workspace: string) => new Policy({ counted: NONE, groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed, ownerReads: s.ownerReads, privateSealed: s.privateSealed, forks: s.forks });
 
 /** The state a genesis says (0915; 0712's start), to judge what comes after it by. */
 function firstStateOf(id: string, st: GenesisState): State {
@@ -345,7 +348,7 @@ function firstStateOf(id: string, st: GenesisState): State {
   const inSpaces = new Map(st.droppedIn ?? []);
   return {
     groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}), ...(x.sealed && st.sealed !== true ? { sealed: true as const } : {}) }])), owner: st.owner, sealed: st.sealed === true, unsealed: st.sealed === false, ownerReads: st.sealed === true && st.ownerReads === true,
-    sealedRefs: st.sealed === true && st.sealedRefs === true, privateSealed: st.sealed !== true && st.privateSealed === true,
+    sealedRefs: st.sealed === true && st.sealedRefs === true, privateSealed: st.sealed !== true && st.privateSealed === true, forks: st.forks ?? [],
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits, inSpaces.get(key))])), unlinked: new Set(),
     admitters: new Map(), wordsUsed: new Set(), stands: new Set(st.stands ?? []), standsIn: new Set(st.standsIn ?? []), servers: new Set(st.servers), wasServer: new Set([...st.servers, ...(st.wasServer ?? [])]),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
@@ -383,6 +386,7 @@ export function stateOf(s: State, after: string): GenesisState {
     ...(s.sealed && s.ownerReads ? { ownerReads: true as const } : {}),
     ...(s.sealed && s.sealedRefs ? { sealedRefs: true as const } : {}),
     ...(s.privateSealed ? { privateSealed: true as const } : {}),
+    ...(s.forks.length ? { forks: s.forks.map((f) => ({ ...f })) } : {}),
     after,
     ...(droppedIn.length ? { droppedIn } : {}),
     ...(s.stands.size ? { stands: [...s.stands].sort() } : {}),
@@ -575,7 +579,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       const had = s.spaces.get(op.id);
       if (!now.role(by)) return 'notIn';
       // The workspace's own history's ID, sealed (0757): no space takes it, whose readers it would then say.
-      if (s.sealed && op.id === everyoneSpace(env.ctx.workspace)) return 'other';
+      if (s.sealed && op.id === everyoneSpace(originOf(env.ctx.workspace, s.forks))) return 'other';
       const holdsMaker = op.audience.some((w) => w === by || (w === 'admins' && now.isAdmin(by)) || (w === 'owner' && now.isOwner(by)) || (w.startsWith('group:') && now.role(by, w.slice(6)) !== null));
       if (had) {
         if (had.by === by || now.isOwner(by)) return null;

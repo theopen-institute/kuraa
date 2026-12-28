@@ -104,10 +104,9 @@ export function deviceState(i: Info, d: Device): { text: string; title?: string 
  * Whether a device has this computer's latest work (0551), beside how it is connected: connected, *synced*, *syncing…*
  * for a moment after a change here, *not synced since* after that; else when it last had it, if it ever did (its time
  * not said twice where it is when it was last seen, 0900). A server connected says so in its own words instead
- * (serverHolds), and a separate workspace's device nothing.
+ * (serverHolds).
  */
 export function deviceSync(d: Device, now = Date.now()): { text: string; title: string; behind: boolean } | null {
-  if (d.related) return null;
   if (d.online && d.holdsMine !== undefined) {
     if (d.server) return null;
     if (d.holdsMine) return { text: S.devices.synced, title: S.devices.syncedTitle, behind: false };
@@ -200,7 +199,7 @@ export function mayBlock(i: Info, p: Someone | undefined, d: Device): boolean {
  * is connected, which the sync light says already (0666).
  */
 export function blockedSaid(i: Pick<Info, 'devices'>): string {
-  const online = i.devices.filter((d) => d.online && !d.related);
+  const online = i.devices.filter((d) => d.online);
   if (online.some((d) => d.server || d.via === 'tcp')) return S.devices.blocked.servers;
   if (online.some((d) => d.via === 'lan')) return S.devices.blocked.lan;
   return '';

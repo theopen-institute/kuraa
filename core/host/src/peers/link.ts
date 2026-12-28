@@ -447,11 +447,10 @@ export type ControlMessage =
   | {
       type: 'hello';
       /**
-       * The workspace, and the one it was forked from: only to a device paired with, one that has shown it knows the
-       * secret, a device of the workspace it was forked from, and from a device joining (0674); else '' and no forkedFrom.
+       * The workspace: only to a device paired with, one that has shown it knows the secret, and from a device joining
+       * (0674); else ''.
        */
       workspace: string;
-      forkedFrom?: string | null;
       /**
        * Its name. Like its version, only to a device it is paired with, or that has shown it knows the workspace's
        * secret (`belongs`), and from a device joining (0136): anyone who knows a device's key can connect to it.

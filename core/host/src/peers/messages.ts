@@ -44,7 +44,6 @@ const refs = z.record(z.string(), z.string());
 const hello = z.looseObject({
   type: z.literal('hello'),
   workspace: z.string(),
-  forkedFrom: z.string().nullish(),
   name: z.string().optional(),
   protocol: z.number().int().optional(),
   minProtocol: z.number().int().optional(),

@@ -16,14 +16,14 @@ import { LINK_ENDED_HERE, NotCounted, OWNER_STAYS } from './policyMaking.js';
 import { handoverGiver } from './handover.js';
 import type { IssuedLink } from './invite.js';
 import { notCountedWords } from './clashes.js';
-import { foundedMessage, joinedMessage, revokeKeyMessage, sign, statementNumber, type MemberRecord } from './records.js';
-import { saidLater } from './recordIndex.js';
-import type { KeyPair } from '../base/keys.js';
+import { originHere } from './origin.js';
+import { revokeKeyMessage, sign } from './records.js';
+import type { SigningKey } from '../signer.js';
 import { xwingMake } from '../signerCore.js';
 import { withHistoryKey } from './invite.js';
 import { continuing, handBack, mayGivePlace, mayHandBack, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
 import { Reacting, type LostRevocation } from './reacting.js';
-import { foundedRecords, founding, genesisOf, placesToGive, type Claim, type Founding } from './founding.js';
+import { foundedRecords, founding, placesToGive, type Claim, type Founding } from './founding.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
 export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
@@ -32,12 +32,18 @@ export const sameName = (name: string) => name.normalize('NFKC').toLocaleLowerCa
 /** What tells apart two people of one name (0292): the start of their identity ID. */
 export const idTag = (id: string) => id.slice(0, 6);
 
+/** Which claim a link is for: its workspace, and the genesis it names. */
+export interface ClaimLink { workspace: string; genesis: string }
+
+const ANOTHER_WORKSPACE = 'That link is for another workspace';
+
 /** A claim of ownership (0753, founding.ts), its people by their names where known. */
 export interface ClaimShown {
   claimant: { id: string; name: string | null };
   owner: { id: string; name: string | null };
   reclaims: boolean;
-  genesis: string;
+  /** The fork's ID (1067); of one made before forks had their own, its genesis. */
+  fork: string;
   at: number;
   joined: { id: string; name: string | null }[];
   /** Sealed: the spaces you read that wait for you to come along to it (by a folder each covers; null, none named). */
@@ -477,7 +483,7 @@ export class Members {
       owner: policy.owner,
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
       ...(stillBefore.length ? { stillBefore: stillBefore.map(named) } : {}),
-      ...(claims.length ? { claims: claims.map((c: Claim) => ({ claimant: named(c.claimant), owner: named(c.owner), reclaims: c.reclaims, genesis: c.genesis, at: c.at, joined: c.joined.map(named), ...waitsFor(c) })) } : {}),
+      ...(claims.length ? { claims: claims.map((c: Claim) => ({ claimant: named(c.claimant), owner: named(c.owner), reclaims: c.reclaims, fork: c.fork, at: c.at, joined: c.joined.map(named), ...waitsFor(c) })) } : {}),
       ...(proposed.spaces || proposed.places ? { proposed } : {}),
       ...(handing ? { handBack: { owner: named(handing), ...(handLink ? { invited: handLink.created } : {}) } } : {}),
       ...(policy.founded && policy.sealed ? { sealed: { ownerReads: policy.ownerReads, ...(policy.sealedRefs ? { sealedRefs: true } : {}) } } : {}),
@@ -688,8 +694,11 @@ export class Members {
     return { spaces, places };
   }
 
-  /** Whether this person founded the workspace again (0688): its genesis is signed by a key of theirs. */
+  /** Whether this person founded the workspace again (0688): forked it, as its beginning says (1067). */
   private async foundedByMe(): Promise<boolean> {
+    const forked = (await this.node.identity.policy()).forks.at(-1);
+    if (forked) return forked.by === (await this.node.me())?.id;
+    // TRANSITION(1067, until 0.41): a claim made before forks had an ID of their own, by who signed its genesis.
     const pin = await this.node.identity.pin();
     const signer = pin ? (await this.node.identity.policyEntries()).get(pin)?.signer : undefined;
     const me = (await this.node.me())?.id;
@@ -838,83 +847,39 @@ export class Members {
   }
 
   /**
-   * The claim's notice (0689, 0753), said in the workspace before this device leaves it: under which genesis, in whose
-   * place, reclaiming or contesting it, and the places offered, signed by this person's signing key (what its genesis is
-   * signed with). Kept as the copy goes on, for the places. Nothing where there is no owner to name.
+   * The claim's notice (0689, 0753), said in the workspace before this device leaves it: the fork, by its ID (1067), in
+   * whose place, reclaiming or contesting it, and the places offered, signed by this person's signing key. Said in the
+   * fork too, as it is begun (going-on.ts), for the places. Nothing where there is no owner to name.
    */
   async announceFounding(f: Founding): Promise<void> {
     if (!f.owner) return;
     const id = this.node.identity;
-    const person = await this.node.me();
-    const ws = await id.workspace();
-    if (!person || !ws) throw new NotAllowed('This computer has no identity');
-    const key = await this.node.signingKeyNow();
-    const signer = key.publicKey.toString('hex');
-    await this.sayFounded(ws.id, genesisOf(ws.id, f.state, signer, await id.makerStatement(signer)), f, key);
-  }
-
-  private async sayFounded(workspace: string, genesis: string, f: Founding, key: KeyPair): Promise<void> {
-    const signer = key.publicKey.toString('hex');
-    const owner = f.owner!;
-    const n = await this.claimNumber();
-    await this.node.identity.decide('founded', genesis, { person: owner, signer, places: f.roles, n, ...(f.reclaims ? {} : { contests: true as const }), proof: sign(foundedMessage(workspace, genesis, owner, f.roles, !f.reclaims, n), key, 'device') });
+    if (!(await this.node.me()) || !(await id.workspace())) throw new NotAllowed('This computer has no identity');
+    await id.sayFounded(f, await this.node.signingKeyNow());
     // Said to the devices connected now: the device leaves right after.
     await this.node.membersChanged();
   }
 
-  /**
-   * This person goes on in the claim a link is for (0753), said before their device leaves, so those who stay see it.
-   * The link names the claim's genesis and who signed it; the notices name its genesis: the claim is the
-   * one its granter made, or joined, as the records here say; else, none known, the link's pin.
-   */
-  async sayJoined(link: { genesis: string; granter: string }): Promise<void> {
+  /** This person goes on in the claim a link is for (0753), said before their device leaves, so those who stay see it. */
+  async sayJoined(link: ClaimLink): Promise<void> {
     const person = await this.node.me();
     const id = this.node.identity;
     const ws = await id.workspace();
     if (!person || !ws) throw new NotAllowed('This computer has no identity');
-    const genesis = (await this.claimGenesis(link.granter)) ?? link.genesis;
-    const key = await this.node.signingKeyNow();
-    const n = await this.claimNumber();
-    await this.node.identity.decide('joined', genesis, { person: person.id, signer: key.publicKey.toString('hex'), n, proof: sign(joinedMessage(ws.id, genesis, person.id, n), key, 'device') });
+    await id.sayJoined(link.workspace === ws.id ? link.genesis : link.workspace, person.id, await this.node.signingKeyNow());
     await this.node.membersChanged();
   }
 
-  /** The genesis of the claim a link's granter (a signing key) made or joined, as the records here say; null, none. */
-  private async claimGenesis(granter: string): Promise<string | null> {
-    const id = this.node.identity;
-    const by = await id.personOfKey(granter);
-    if (!by) return null;
-    let last: MemberRecord | null = null;
-    for (const r of await id.records()) {
-      const theirs = r.kind === 'joined' ? r.person === by : r.kind === 'founded' && (await id.personOfKey(r.signer!)) === by;
-      if (theirs && (!last || saidLater(r, last))) last = r;
-    }
-    return last?.subject ?? null;
-  }
-
-  /** The number of the next word of a claim said here (`founded`, `joined`): past every one held (1013), so the latest said counts, whatever the clocks. */
-  private async claimNumber(): Promise<number> {
-    return statementNumber(Math.max(0, ...(await this.node.identity.records()).flatMap((r) => (r.kind === 'founded' || r.kind === 'joined' ? [r.n ?? 0] : []))));
-  }
-
   /** The claim of ownership a link is for (0753), as this copy's notices say it, for the hub to ask by; null, none known. */
-  async claimOf(link: { granter: string }): Promise<ClaimShown | null> {
-    const genesis = await this.claimGenesis(link.granter);
-    return genesis ? ((await this.people()).claims ?? []).find((c) => c.genesis === genesis) ?? null : null;
+  async claimOf(link: ClaimLink): Promise<ClaimShown | null> {
+    return ((await this.people()).claims ?? []).find((c) => c.fork === link.workspace || c.fork === link.genesis) ?? null;
   }
 
-  /** The fork made here (0753, Identity.forkUnder), as `f` claims it: this device has left the workspace first (Host.fork). */
-  async fork(f: Founding): Promise<void> {
+  /** What begins the fork `f` beside this copy (1067; going-on.ts, beginForkAside): whose it is, and what they sign with. */
+  async forking(): Promise<{ person: string; key: SigningKey; oneKey: boolean }> {
     const person = await this.node.me();
     if (!person) throw new NotAllowed('This computer has no identity');
-    const key = await this.node.signingKeyNow();
-    const id = this.node.identity;
-    const signer = key.publicKey.toString('hex');
-    const foreseen = genesisOf((await id.workspace())!.id, f.state, signer, await id.makerStatement(signer));
-    const genesis = await id.forkUnder(person.id, key, f.state);
-    // Signed by another key than foreseen (a key a server holds: made by the present one), said again as it is.
-    const ws = (await id.workspace())!.id;
-    if (f.owner && genesis !== foreseen) await this.sayFounded(ws, genesis, f, key);
+    return { person: person.id, key: await this.node.signingKeyNow(), oneKey: this.node.identity.oneKey };
   }
 
   /** The claims of ownership, as the records say (founding.ts, foundedRecords). */
@@ -929,14 +894,19 @@ export class Members {
   }
 
   /**
-   * Whether this copy may join the claim of ownership a link is for (0688, 0753): the same workspace, under another
-   * genesis. Its owner too: they choose, as anyone, whether to join a claim. Why not, or null.
+   * Whether this copy may join the claim of ownership a link is for (0688, 0753): a fork of this workspace, or of one it
+   * was itself forked from (1067), whose data is the same up to there; never one this copy came from, which is joined
+   * beside it. Its owner too: they choose, as anyone, whether to join a claim. Why not, or null.
    */
-  async mayGoOnIn(link: { workspace: string; genesis: string | null }): Promise<string | null> {
+  async mayGoOnIn(link: { workspace: string; forkedFrom: string | null; genesis: string | null }): Promise<string | null> {
     const ws = await this.node.identity.workspace();
-    const pin = await this.node.identity.pin();
-    if (!ws || ws.id !== link.workspace) return 'That link is for another workspace';
-    if (!link.genesis || link.genesis === pin) return 'You are already in this workspace.';
+    if (!ws || !link.genesis) return ANOTHER_WORKSPACE;
+    if (ws.id !== link.workspace) {
+      const from = (await this.node.identity.policy()).forks.some((f) => f.workspace === link.workspace);
+      return link.forkedFrom === originHere(ws) && !from ? null : ANOTHER_WORKSPACE;
+    }
+    // TRANSITION(1067, until 0.41): a claim made before forks had an ID of their own is the same workspace, under another genesis.
+    if (link.genesis === (await this.node.identity.pin())) return 'You are already in this workspace.';
     // From before its record was begun again (tidied, or handed on): the same workspace's, ended with it, not a claim's (1065).
     if ((await this.linkGenesis(link.genesis)) === 'ended') return LINK_ENDED_HERE;
     return null;

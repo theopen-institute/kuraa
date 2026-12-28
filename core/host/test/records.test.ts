@@ -1053,12 +1053,6 @@ describe('a device and its records', () => {
     await id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'member' }, myKey);
     await id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
     expect(open()).toBe(0);
-    // Forked: the secret of the one it came from is kept there too.
-    chmodSync(config, 0o644);
-    await new Git(dir).run(['commit', '-q', '--allow-empty', '-m', 'first'], { env: { GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.org', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.org' } });
-    await id.fork(await new Git(dir).out(['rev-parse', 'HEAD']));
-    expect(await id.originSecret()).toMatch(/^[0-9a-f]{64}$/);
-    expect(open()).toBe(0);
     // A device joining: closed before the secret is written.
     const other = repo();
     await other.id.adopt({ id: WS, secret: 'cd'.repeat(32), forkedFrom: null });

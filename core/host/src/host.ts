@@ -473,7 +473,7 @@ export class Host implements HostPorts, HostServed {
   /** Runs and renders asked of the workspace's other devices, and done for them (device-work.ts). */
   readonly work: DeviceWork = new DeviceWork(this, { writeForRender: (path) => this.writeForRender(path), broadcastPath: (path, message) => this.broadcastPath(path, message) });
   /** Its syncing with the workspace's other devices: started, and what replaces it (syncing.ts). */
-  private readonly syncing: Syncing = new Syncing(this, { roomsHost: () => this.roomsHost(), shelves: () => this.shelves, work: () => this.work });
+  private readonly syncing: Syncing = new Syncing(this, { roomsHost: () => this.roomsHost(), shelves: () => this.shelves, work: () => this.work, movedTo: async (...a) => this.person.movedTo?.(...a) });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   get peers(): Peers | null {
     return this.syncing.peers;

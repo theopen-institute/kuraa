@@ -41,20 +41,6 @@ export class Remotes {
   }
 
   /**
-   * The devices this one syncs or fetches with: those in the workspace, and, for
-   * a fork, those of the workspace it came from (0072: as the records of that
-   * one here say), each by its remote's name.
-   */
-  async devicesToMeet(): Promise<Member[]> {
-    const members = await this.members();
-    const ws = await this.ctx.workspace();
-    const origin = ws?.forkedFrom?.split('@')[0];
-    if (!origin) return members;
-    const theirs = await this.ctx.devicesOf(origin);
-    return [...members, ...(await this.ctx.settings.remotes()).filter((r) => theirs.has(r.key) && !members.some((m) => m.key === r.key))];
-  }
-
-  /**
    * A remote for a device to fetch from (under a free name), unless it is out;
    * its name. Says nothing of whether it is in: a device joining fetches from the
    * device that lets it in before it holds the records that say so.

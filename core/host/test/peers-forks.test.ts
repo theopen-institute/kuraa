@@ -16,7 +16,6 @@ import { createPerson, type Person } from '../src/peers/person.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
 import { decodeLink } from '../src/peers/invite.js';
-import { peerCommand } from '../src/peers/cli.js';
 import { standardManifests } from '@kuraa-writer/own-components';
 import { ADA, BO, FAST, NOTES, PIXEL, SLOW, api, connect, deviceKeysFor, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, people, personFor, repo, signingKeyFor, signingKeys, start, swarmOf, testnet, together, until } from './peers-setup.js';
 
@@ -103,7 +102,7 @@ describe('a workspace founded again (0688, 0689)', () => {
       throw new Error(`${e.message}; Ada's records: ${said.join('; ') || 'none'}; her policy's owner ${policy.owner?.slice(0, 8)}, founded ${policy.founded}; Bo ${bo.slice(0, 8)}`);
     });
     await until(async () => !!(await a.host.peers!.people()).claims?.[0]?.joined.some((j) => j.id === cy), 15_000, 'Ada told that Cy joined it');
-    expect((await a.host.peers!.people()).claims).toEqual([expect.objectContaining({ claimant: { id: bo, name: 'Bo' }, owner: { id: ada, name: 'Ada' }, reclaims: false, genesis: git(b.host.dir, 'config', 'kuraa.genesis') })]);
+    expect((await a.host.peers!.people()).claims).toEqual([expect.objectContaining({ claimant: { id: bo, name: 'Bo' }, owner: { id: ada, name: 'Ada' }, reclaims: false, fork: git(b.host.dir, 'config', 'kuraa.workspace') })]);
     // Given back by whoever may (0689): Cy, an admin there, gives a place in a group, not an admin's (the owner's), and
     // nothing given or taken since it was founded again.
     const { policy: now } = await c.host.peers!.node.policy();
@@ -961,24 +960,6 @@ describe('equal members, and forks', () => {
     expect(await b.host.peers!.node.fetch(remote)).toBe(true);
     expect(git(dirB, 'rev-parse', `refs/remotes/${remote}/old`)).toBe(old);
   }, 60_000);
-
-  it('let a fork and its origin fetch from each other, but never merge on their own', async () => {
-    const { a, b, dirA, dirB } = await pair();
-    await b.close();
-    hosts.splice(hosts.indexOf(b), 1);
-    const origin = git(dirA, 'config', 'kuraa.workspace');
-    await peerCommand(['fork', '--dir', dirB]);
-    expect(git(dirB, 'config', 'kuraa.forkedfrom')).toBe(`${origin}@${head(dirB)}`);
-    const b2 = await start(dirB);
-    await until(async () => (await b2.host.peers!.status()).devices.some((d) => d.online && d.related), 15_000, 'the fork meets its origin');
-    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'origin-only.md', content: '# Origin\n' }) });
-    // Fetched into the fork's remote branch, but not merged.
-    // Until it is fetched, git says it has no such commit: a probe, so its complaint is not shown.
-    const fetched = () => execFileSync('git', ['branch', '-r', '--contains', head(dirA)], { cwd: dirB, encoding: 'utf8', stdio: 'pipe' }).trim() !== '';
-    await until(() => { try { return fetched(); } catch { return false; } }, 15_000, 'the fork fetches the origin');
-    expect(() => readFileSync(join(dirB, 'origin-only.md'))).toThrow();
-    expect(head(dirB)).not.toBe(head(dirA));
-  });
 
   it('join two devices that had the same document open apart, without losing or doubling text', async () => {
     const { a, b, dirA, dirB } = await pair();

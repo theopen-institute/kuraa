@@ -67,6 +67,7 @@ test('a shared workspace duplicated with everyone’s place kept, listed at both
     await ada.getByTestId('copies').locator('summary').click({ timeout: 20_000 });
     await expect(ada.getByTestId('copies-this')).toContainText('You started this copy');
     await expect(ada.getByTestId('copy')).toContainText('FieldThe original');
+    await expect(ada.getByTestId('copy-people')).toHaveText('In it: you and Bo');
     await ada.getByTestId('copy-open').click();
     await expect(ada.getByTestId('person:Bo')).toBeVisible({ timeout: 20_000 });
     await expect(async () => {
@@ -84,6 +85,45 @@ test('a shared workspace duplicated with everyone’s place kept, listed at both
     await expect(bo.getByTestId('copy')).toContainText('Started by Ada');
     await expect(bo.getByTestId('copy-open')).toHaveCount(0);
     await expect(bo.getByTestId('copies-banner')).toHaveCount(0);
+  } finally {
+    await a.close().catch(() => undefined);
+    await b.close().catch(() => undefined);
+    await testnet.destroy();
+  }
+});
+
+test('a claim’s link opened by someone who has a copy: joined beside it, both kept (1075)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const testnet = await createTestnet(3);
+  const [a, b] = [await hubOf('Ada', testnet.bootstrap as never), await hubOf('Bo', testnet.bootstrap as never)];
+  try {
+    const { workspace } = await asked<{ workspace: { id: string } }>(a, '/hub/api/workspaces', { kind: 'new', name: 'Field' });
+    const { link } = await asked<{ link: string }>(a, `/w/${workspace.id}/api/peers/links`, { hours: 1, once: true });
+    const { workspace: bos } = await asked<{ workspace: { id: string } }>(b, '/hub/api/workspaces', { kind: 'join', invitation: link });
+    await b.hub.hostOf(bos.id)!.host.fork();
+    const claim = await asked<{ link: string }>(b, `/w/${bos.id}/api/peers/links`, { hours: 1, once: true });
+
+    const context = await browser.newContext();
+    contexts.push(context);
+    const ada = await context.newPage();
+    await ada.goto(`${a.url}/?token=${a.token}&name=Ada`);
+    await ada.getByTestId('workspace-switcher').click();
+    await ada.getByTestId('workspace-add').click();
+    await ada.getByTestId('add-workspace-join').click();
+    await ada.getByTestId('add-workspace-invitation').fill(claim.link);
+    await ada.getByTestId('add-workspace-submit').click();
+    const ask = ada.getByTestId('ask');
+    await expect(ask).toContainText('Or keep both', { timeout: 20_000 });
+    await ask.getByRole('button', { name: 'Keep both' }).click();
+    await expect(ada.getByTestId('notice')).toContainText('Joined', { timeout: 60_000 });
+    expect(a.hub.list()).toHaveLength(2);
+
+    // In Bo's, now open: the one she had is listed, hers still, and opens.
+    await openSettings(ada);
+    await expect(ada.getByTestId('role:Bo')).toContainText(/owner/i, { timeout: 20_000 });
+    await ada.getByTestId('copies').locator('summary').click({ timeout: 20_000 });
+    await ada.getByTestId('copy-open').click();
+    await expect(ada.getByTestId('role:Ada')).toContainText(/owner/i, { timeout: 20_000 });
   } finally {
     await a.close().catch(() => undefined);
     await b.close().catch(() => undefined);

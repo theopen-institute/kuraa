@@ -5,6 +5,10 @@ changes: [0753, 0914, 1070, 1071]
 ---
 # 1074 · A workspace's separate copies shown
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1075](1075-a-claim-joined-beside-the-copy-here.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** Forks have been workspaces of their own since
 [1069](1069-a-fork-is-a-workspace-of-its-own.md), and known of each other since [1070](1070-forks-made-beside-and-known-of.md),
 with nothing in the app to make one beside, see which exist, or go between them. The owner asked for an interface that is
@@ -58,5 +62,5 @@ the app asks whether to copy without those versions. The copy then lists them as
 
 ## Later
 
-- Joining a claim beside the copy held here, as a fork made beside is joined, and not only by moving the copy over.
-- Who is in each separate copy, where it is on this device.
+- Joining a claim beside the copy held here, as a fork made beside is joined, and not only by moving the copy over. *Done in [1075](1075-a-claim-joined-beside-the-copy-here.md).*
+- Who is in each separate copy, where it is on this device. *Done in [1075](1075-a-claim-joined-beside-the-copy-here.md).*

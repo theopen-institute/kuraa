@@ -82,11 +82,12 @@ async function removeHalfJoined(dir: string): Promise<void> {
 
 /**
  * A link for a workspace this hub holds a copy of, a claim of ownership of it (0688, 0753): the page asks whether that
- * copy joins it (the join asked again, `goOn`), by the copy's name and, where its notice is here, the claim.
+ * copy joins it (the join asked again, `goOn`), by the copy's name and, where its notice is here, the claim. `keepBoth`:
+ * it may be joined beside that copy instead, which stays where it is (asked again, `beside`: 1075).
  */
 export class FoundedAgainHere extends HttpError {
   /** `link`: the invite link, where it was fetched by a code's words (spent once fetched): asked again with it, not them. */
-  constructor(readonly foundedAgain: string, readonly link?: string, readonly claim?: ClaimShown | null) {
+  constructor(readonly foundedAgain: string, readonly link?: string, readonly claim?: ClaimShown | null, readonly keepBoth = false) {
     super(409, `This link is for a claim of ownership of ${foundedAgain}. Your copy here can join it.`);
   }
 }
@@ -195,10 +196,11 @@ export class HubJoins {
    * that names itself nowhere (shared before 0061) is "Shared workspace" until
    * someone renames it. `replaces` (0730): the listed workspace this join is to stand for, joined again from its own
    * People: the link must be for it, and a copy of it out of the workspace (removed) is taken off the list once the new
-   * one is in, its folder left as it is.
+   * one is in, its folder left as it is. `beside` (1075): a fork of a workspace held here joined into a folder of its
+   * own, the copy here staying where it is.
    */
-  join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
-    return this.keptUnderWay(this.joinNow(invitation, progress, goOn, replaces));
+  join(invitation: string, progress?: string, goOn = false, replaces?: string, beside = false): Promise<HubWorkspace> {
+    return this.keptUnderWay(this.joinNow(invitation, progress, goOn, replaces, beside));
   }
 
   /**
@@ -309,7 +311,8 @@ export class HubJoins {
         await this.keepGivenUp({ id: basename(note).slice(JOINING_MARK.length), ...about, why: 'No device that can let you in was online for a week. Ask for a new link.' });
         return await done();
       }
-      await this.join(invitation);
+      // Only a join into a folder of its own is ever cut short with a mark (markJoining): asked so before, it is so still.
+      await this.join(invitation, undefined, false, undefined, true);
       return await done();
     } catch (e) {
       this.p.log(`joining again by a link, after a join cut short: ${(e as Error).message.split('\n')[0]}`);
@@ -349,7 +352,7 @@ export class HubJoins {
     return of;
   }
 
-  private async joinNow(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
+  private async joinNow(invitation: string, progress?: string, goOn = false, replaces?: string, asBeside = false): Promise<HubWorkspace> {
     const tell = (s: JoinStatus) => {
       if (progress) this.joins.set(progress, s);
     };
@@ -402,9 +405,10 @@ export class HubJoins {
         if (!this.p.profile.isServer) {
           await this.p.opened();
           // That very workspace; else one it is a fork of (1069), whose copy may go on in it. Not for a fork made beside
-          // it (1070), which no one left it for: joined beside the copy here, unless told to go on or take one's place.
+          // it (1070), which no one left it for, nor where asked to keep both (1075): joined beside the copy here, unless
+          // told to go on or take one's place.
           const held = await this.p.nodes.heldWorkspace(workspace);
-          const beside = link.beside && !goOn && replaces === undefined;
+          const beside = (link.beside || asBeside) && !goOn && replaces === undefined;
           const here = held ?? (beside ? null : await this.forkOf(link.workspace, this.p.table.entries()));
           const peers = here ? this.p.table.hostOf(here.id)?.host.peers : undefined;
           const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
@@ -414,7 +418,12 @@ export class HubJoins {
           if (here && peers && why === null) {
             // Of the same workspace, its record begun again and not followed here (1020): nothing to leave, so not asked.
             const begun = !!held && !!link.grant?.genesis && (await peers.linkGenesis(link.grant.genesis)) === 'begun';
-            if (!goOn && !begun) throw new FoundedAgainHere(here.name, words ? invitation : undefined, link.grant?.genesis ? await peers.claimOf({ workspace, genesis: link.grant.genesis }).catch(() => null) : null);
+            if (!goOn && !begun) {
+              const claim = link.grant?.genesis ? await peers.claimOf({ workspace, genesis: link.grant.genesis }).catch(() => null) : null;
+              // Both kept (1075) only of a fork with an ID of its own, this copy taking no other's place; and not where
+              // sealed spaces wait for this person to move over, which come along with their copy alone (0753).
+              throw new FoundedAgainHere(here.name, words ? invitation : undefined, claim, !held && replaces === undefined && !claim?.waitsForYou?.length);
+            }
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }

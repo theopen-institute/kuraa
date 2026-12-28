@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 158 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 211 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 212 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 72 records
@@ -792,7 +792,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0677](0677-a-device-key-of-the-week.md) | A device key of the week | done; changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) |
 | [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [1010](1010-an-identity-retired-without-a-new-rule.md) |
 | [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0776](0776-only-you-to-read-and-no-default-row.md) |
-| [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md), [0919](0919-the-reactions-in-one-place.md), [1069](1069-a-fork-is-a-workspace-of-its-own.md) |
+| [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md), [0919](0919-the-reactions-in-one-place.md), [1069](1069-a-fork-is-a-workspace-of-its-own.md), [1075](1075-a-claim-joined-beside-the-copy-here.md) |
 | [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md) |
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done; changed by [0775](0775-who-can-change-it-of-those-who-read-it.md) |
@@ -930,7 +930,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1071](1071-a-copy-made-with-its-whole-history.md) | A copy made with its whole history | done; changed by [1074](1074-a-workspaces-separate-copies-shown.md) |
 | [1072](1072-one-place-for-each-answer.md) | One place for each answer in the policy and identity code | done; changed by [1073](1073-an-old-recovery-key-read-for-good.md) |
 | [1073](1073-an-old-recovery-key-read-for-good.md) | An old recovery key is read for good | done |
-| [1074](1074-a-workspaces-separate-copies-shown.md) | A workspace's separate copies shown | done |
+| [1074](1074-a-workspaces-separate-copies-shown.md) | A workspace's separate copies shown | done; changed by [1075](1075-a-claim-joined-beside-the-copy-here.md) |
+| [1075](1075-a-claim-joined-beside-the-copy-here.md) | A claim joined beside the copy here, and who is in each | done |
 
 ## Hosts, hubs and servers
 

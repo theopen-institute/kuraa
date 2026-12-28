@@ -6,7 +6,7 @@ import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
 import type { Recovering } from './recovery.js';
 import { callAccount, forgetAccount, readAccount } from './serverAccount.js';
-import { loadHolder, loadPerson, type AskedKey, type KeptSaid } from './peers/index.js';
+import { keysOut, loadHolder, loadPerson, type AskedKey, type KeptSaid } from './peers/index.js';
 
 // You on this computer (peers/person.ts, 0035), where the one running the host uses it
 // (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
@@ -46,7 +46,8 @@ export const personChanged = (host: PersonHere): Promise<void> => host.person.pe
 /** Your signing keys a move of your identity keeps (0454): those workspaces know to be yours and this device's, and `more`, but those revoked. */
 export const keysKept = async (host: PersonHere, id: string, more: string[] = []): Promise<string[]> => {
   const keys = await personKeys(host);
-  const gone = new Set((await keys.revokedKeys()).map((r) => r.key));
+  // Out by this device's word or any workspace's (keysOut): a move's list is the later word, and would bring one back.
+  const gone = await keysRemoved(host, id);
   const own = (await keys.signingKey()).publicKey.toString('hex');
   return [...new Set([...(await knownKeys(host, id)), own, ...more])].filter((k) => !gone.has(k));
 };
@@ -58,7 +59,7 @@ export const keysKept = async (host: PersonHere, id: string, more: string[] = []
  * for it after, so a device left behind and added back with its words stayed out, told it was added.
  */
 export const keysRemoved = async (host: Pick<PersonHere, 'keys' | 'person'>, id: string): Promise<Set<string>> =>
-  new Set([...(await host.keys.revokedKeys()).map((r) => r.key), ...(await host.person.keysSeen(id)).cut]);
+  keysOut(await host.keys.revokedKeys(), await host.person.keysSeen(id));
 /**
  * What this device says of the key it has as it asks to be yours (1040: keptSaid): nothing where a workspace here says
  * it was removed (the audit of 27 December), so the key made for the request is vouched for, whatever the device

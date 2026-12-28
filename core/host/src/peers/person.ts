@@ -1043,6 +1043,17 @@ export function keysTogether(all: KeysKnown[]): KeysKnown {
   return { keys: [...keys.values()], cut: [...new Set(all.flatMap((a) => a.cut))], revoked: [...revoked.values()], passed: [...new Set(all.flatMap((a) => a.passed ?? []))] };
 }
 
+/**
+ * Which of a person's signing keys are theirs no longer, as a device can tell (1064): those it revoked itself
+ * (`revoked`, its own list) and those any of its workspaces knows as cut (revoked there, or left behind by a recovery).
+ * The one answer to "is this key of mine out", for adding a device, listing them, keeping keys in a move, sealing your
+ * settings and saying a device was removed: asked of one of the two alone, a key revoked on another device of yours
+ * and heard in one workspace was still kept as yours by a move made here. Not asked where only this device's own
+ * word may count: a recovery choosing what to keep (recoverPerson), and whether a revocation just made was kept.
+ */
+export const keysOut = (revoked: readonly { key: string }[], about: Pick<KeysKnown, 'cut'>): Set<string> =>
+  new Set([...revoked.map((r) => r.key), ...about.cut]);
+
 /** You on this computer, as the app shows it (personInfo). */
 export interface PersonInfo {
   /** This computer's signing key. */

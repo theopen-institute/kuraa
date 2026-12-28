@@ -8,7 +8,7 @@ import { WORDS_SHOWN_HERE } from './pairing-routes.js';
 import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
-import { askMeetingAt, askMeetingPoint, type BackupKeys, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keepBackupHalf, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
+import { askMeetingAt, askMeetingPoint, type BackupKeys, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keepBackupHalf, keysOut, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
 import type { FoundYours } from './hub-yours.js';
 import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
 import type { Host } from './host.js';
@@ -259,11 +259,10 @@ export class HubPerson {
     const node = this.p.you()?.host?.host.peers?.node;
     const self = node ? (await node.signingKeyNow()).publicKey.toString('hex') : undefined;
     const about = await this.keysSeen(person.id);
-    const revoked = await revokedKeys(o.revokedFile ?? revokedFile(this.p.personFile)).catch(() => []);
     return {
       now: Date.now(),
       self,
-      cut: new Set([...about.cut, ...revoked.map((r) => r.key)]),
+      cut: keysOut(await revokedKeys(o.revokedFile ?? revokedFile(this.p.personFile)).catch(() => []), about),
       seen: new Map(about.keys.map((k) => [k.key, k.seen])),
     };
   }
@@ -293,10 +292,8 @@ export class HubPerson {
     const given = this.p.peerOptions().person;
     const p = given === null ? null : (given ?? (await this.p.keys.readPerson()));
     if (!p) return null;
-    const seen = await this.keysSeen(p.id);
     const out = new Set([...(await this.knownKeys(p.id)), (await this.p.keys.signingKey()).publicKey.toString('hex')]);
-    for (const k of seen.cut) out.delete(k);
-    for (const r of await this.p.keys.revokedKeys()) out.delete(r.key);
+    for (const k of await this.keysOutOf(p.id)) out.delete(k);
     return out;
   }
 
@@ -394,10 +391,12 @@ export class HubPerson {
     const given = this.p.peerOptions().person;
     const p = given === null ? null : (given ?? (await this.p.keys.readPerson()));
     if (!p) return new Set();
-    const seen = await this.keysSeen(p.id);
-    const out = new Set<string>(seen.cut);
-    for (const r of await this.p.keys.revokedKeys()) out.add(r.key);
-    return out;
+    return this.keysOutOf(p.id);
+  }
+
+  /** Which of this identity's keys are out, by this device's word or any workspace's here (person.ts, keysOut). */
+  private async keysOutOf(id: string): Promise<Set<string>> {
+    return keysOut(await this.p.keys.revokedKeys(), await this.keysSeen(id));
   }
 
   /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
@@ -474,8 +473,8 @@ export class HubPerson {
     const p = await this.p.keys.readPerson();
     if (!p) return { identity: false, recovery: null, others: 0, credentials: [] };
     const mine = (await this.p.keys.signingKey()).publicKey.toString('hex');
-    const revoked = new Set((await this.p.keys.revokedKeys()).map((r) => r.key));
-    const others = (await this.knownKeys(p.id)).filter((k) => k !== mine && !revoked.has(k)).length;
+    const out = await this.keysOutOf(p.id);
+    const others = (await this.knownKeys(p.id)).filter((k) => k !== mine && !out.has(k)).length;
     const credentials = (await credentialsIn(dirname(this.p.personFile))).filter((c) => !c.fromStore).map((c) => ({ name: c.name, account: c.account }));
     return { identity: true, recovery: await this.p.keys.recoveryState(), others, credentials };
   }

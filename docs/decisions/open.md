@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-354 not decided and 550 left for later, in 415 records.
+354 not decided and 551 left for later, in 416 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
-- [Identity, keys and permissions](#identity-keys-and-permissions): 162
+- [Identity, keys and permissions](#identity-keys-and-permissions): 163
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2383,7 +2383,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1045-mends-to-joining-and-leaving-from-failing-tests.md#later)):
 
-- The fault shown and not mended (6): with whatever is decided of how a restriction says its line.
 - The ten-minute list (7) taken away, once a join carries its own letting-in.
 
 ### [1047](1047-a-removal-undone-by-a-beginning-said.md) Someone taken out who is in again as the log begins again is said
@@ -2452,6 +2451,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A link closed one way: A link is closed by `unlink` in the policy and by a `revoke-link` record beside it.
 - One journal for a way in (1040, Later).
 - A live ask to join without an admin's device on, where there is no server: weighed as (b) in "Authority one way" and not taken, as it loosens 0711.
+
+### [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md) What an admin had taken stands when they restrict
+
+*Later* ([Later](1055-what-an-admin-had-taken-stands-when-they-restrict.md#later)):
+
+- The set pruned at a beginning.
+- A restriction made by a device that held nothing of a space (a server, a device with a part of the workspace) says no line there, and work in that space is judged as before this record.
 
 ## Hosts, hubs and servers
 

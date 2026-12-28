@@ -36,7 +36,12 @@ export type PolicyOp =
    */
   /** `secret` (1020): where it goes on from another (`state.after`), the workspace's secret as it is, sealed to every device in. */
   | { t: 'genesis'; state: GenesisState; secret?: SealedSecret; handed?: HandedWord }
-  | { t: 'grant'; group: string; who: string; role: Role }
+  /**
+   * `cutoff`, `inSpaces` (1055), here, on a `perm` and on a `revoke` of a group: the commits its maker's device held,
+   * the spaces' apart, as a removal's are. Where its maker is an admin of the workspace, what is in their history
+   * stands as that device had it, on every device: a change the rules now refuse, taken before them, is not undone.
+   */
+  | { t: 'grant'; group: string; who: string; role: Role; cutoff?: string[]; inSpaces?: string[] }
   /**
    * `secret` (0916): the workspace's secret made anew, where the revoke takes someone out of the workspace. `open`
    * (0959): the spaces its cutoff leaves to their readers to say, those the person reads of which the remover held nothing.
@@ -67,7 +72,7 @@ export type PolicyOp =
     }
   /** `nonce` (0121): the space's ID is its maker's (spaceIdFor), so no one else makes it again. */
   | { t: 'space'; id: string; audience: string[]; nonce?: string }
-  | { t: 'perm'; path: string; write?: string[]; read?: string[]; space?: string }
+  | { t: 'perm'; path: string; write?: string[]; read?: string[]; space?: string; cutoff?: string[]; inSpaces?: string[] }
   /**
    * The owner's role handed on to `who` (0070). Since 0979 the giver's identity's own act: `n`, which handover of the
    * workspace's it is (1 the first), and `given`, their identity's signature (by `personKey`, its key) of handoverText,
@@ -174,6 +179,9 @@ export interface GenesisState {
   after?: string;
   /** Of the keys dropped, the tips of the spaces their dropper held (1000 A1). */
   droppedIn?: [string, string[]][];
+  /** What the makers of restrictions held (1055), all together: the commits, and the spaces' tips, whose histories stand. */
+  stands?: string[];
+  standsIn?: string[];
   /** The removals from the workspace that counted, in their order: whom, by which operation, what it said still counts. */
   removals?: { who: string; id: string; cutoff?: string[]; inSpaces?: string[] }[];
   /** The drops of keys that counted, in their order. */
@@ -243,6 +251,8 @@ export function stateText(s: GenesisState): string {
     // A log begun again (1020): said only where there is any, so a genesis of before is signed as it was.
     ...(s.after ? { after: s.after } : {}),
     ...(s.droppedIn?.length ? { droppedIn: s.droppedIn } : {}),
+    ...(s.stands?.length ? { stands: s.stands } : {}),
+    ...(s.standsIn?.length ? { standsIn: s.standsIn } : {}),
     ...(s.removals?.length ? { removals: s.removals.map((r) => ({ who: r.who, id: r.id, ...(r.cutoff ? { cutoff: r.cutoff } : {}), ...(r.inSpaces ? { inSpaces: r.inSpaces } : {}) })) } : {}),
     ...(s.drops?.length ? { drops: s.drops.map((d) => ({ key: d.key, id: d.id })) } : {}),
     ...(s.opens?.length ? { opens: s.opens } : {}),
@@ -309,15 +319,18 @@ const openText = (spaces: string[] | undefined): string[] => (spaces?.length ? [
 /** The spaces' tips of a removal's cutoff, in a signed text (1000 A1): `c:` and the list, said even where it holds none; nothing in one from before. */
 const inSpacesText = (tips: string[] | undefined): string[] => (tips ? [`c:${signedList(tips)}`] : []);
 
+/** What a restriction's maker held (1055), in a signed text: `l:` and the list, then the spaces' (inSpacesText); nothing where it says none. */
+const standsText = (op: { cutoff?: string[]; inSpaces?: string[] }): string[] => (op.cutoff ? [`l:${signedList(op.cutoff)}`, ...inSpacesText(op.inSpaces)] : []);
+
 function encodeOp(op: SignedOp): string {
   switch (op.t) {
     // TRANSITION(0915, until 0.39): a genesis of the old form, by its admins.
     case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state), ...sealedSecretText(op.secret), ...handedText(op.handed)) : signedText('genesis', signedList(op.admins), '');
-    case 'grant': return signedText('grant', op.group, op.who, op.role);
+    case 'grant': return signedText('grant', op.group, op.who, op.role, ...standsText(op));
     case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []), ...(op.letIn ? [`a:${op.letIn.by}`, `t:${op.letIn.at}`, `s:${op.letIn.sig}`] : []));
     case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
-    case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
+    case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []), ...standsText(op));
     case 'owner': return signedText('owner', op.who, ...(op.given !== undefined ? [`n:${op.n}`, ...(op.link ? [`l:${op.link}`] : []), `k:${op.personKey}`, `g:${op.given}`] : []));
     case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'cutoff': return signedText('cutoff', op.of, op.space, signedList(op.heads));
@@ -472,6 +485,8 @@ const genesisState = z.object({
   privateSealed: z.literal(true).optional(),
   after: hexKey.optional(),
   droppedIn: z.array(z.tuple([hexKey, heads])).refine(firstsAscending).optional(),
+  stands: heads.optional(),
+  standsIn: heads.optional(),
   removals: z.array(z.object({ who, id: hexKey, cutoff: heads.optional(), inSpaces: heads.optional() })).optional(),
   drops: z.array(z.object({ key: hexKey, id: hexKey })).optional(),
   opens: z.array(z.tuple([hexKey, sortedUnique(spaceId)])).refine(firstsAscending).optional(),
@@ -489,7 +504,7 @@ const genesisState = z.object({
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState), secret: z.lazy(() => sealedSecret).optional(), handed: z.object({ who: hexKey, n: z.int().positive(), link: linkId.optional(), personKey: identityKey, given: signature, signer: hexKey }).optional() }).refine((op) => !op.state.after || !!op.state.at).refine((op) => !op.secret || !!op.state.after).refine((op) => !op.handed || (!!op.state.after && op.state.owner === op.handed.who)),
-  z.object({ t: z.literal('grant'), group, who, role }),
+  z.object({ t: z.literal('grant'), group, who, role, cutoff, inSpaces }).refine(spacesBesideCutoff),
   z.object({ t: z.literal('revoke'), group, who, cutoff, inSpaces, secret: sealedSecret.optional(), open }).refine(spacesBesideCutoff),
   z.object({
     t: z.literal('join'), group, role: z.enum(['admin', 'member', 'server']), link: linkId, once: z.boolean(), granter: hexKey, grant: signature,
@@ -510,10 +525,11 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('admit'), link: linkId, key: hexKey }),
   z.object({
     t: z.literal('perm'), path: z.string().refine((p) => isRulePath(p) || /^h:[0-9a-f]{64}$/.test(p)),
-    write: writers({ min: 1 }).optional(), read: writers({ min: 1 }).optional(), space: spaceId.optional(),
+    write: writers({ min: 1 }).optional(), read: writers({ min: 1 }).optional(), space: spaceId.optional(), cutoff, inSpaces,
   })
     // A folder's own space (0072): only with who reads it.
-    .refine((o) => o.space === undefined || o.read !== undefined),
+    .refine((o) => o.space === undefined || o.read !== undefined)
+    .refine(spacesBesideCutoff),
   z.object({ t: z.literal('publish'), id: publicationId, path: z.string().refine((p) => (p !== '' && !p.endsWith('/') && isRulePath(p)) || /^h:[0-9a-f]{64}$/.test(p)), space: spaceId.optional(), version: commit, kind: z.literal('document') })
     // A file in a space is named by its hash, and only it (0268): who does not read it learns nothing of its name.
     .refine((o) => (o.space !== undefined) === o.path.startsWith('h:')),

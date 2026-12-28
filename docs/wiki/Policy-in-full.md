@@ -34,7 +34,7 @@ person's, whatever vouches for it).
 | `owner-reads` | in a sealed workspace, whether the owner reads everything (`on`): on, every space made after it names the owner at once, and each already there has the owner proposed to its readers, who say yes or no; off, the owner taken from every space, each sealed anew without them (0073, step 5) | the owner, in a sealed workspace, where it changes the rule |
 | `sealed-refs` | a sealed workspace's sealed work is carried on refs of its own from now on, for good ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md)) | the owner, in a sealed workspace, once |
 | `private-sealed` | whether private files are sealed in a workspace that is not (`on`): on, every space there and each made after it, kept from the servers, the owner reading them still; off, those sealed stay so and new ones are not ([0938](../decisions/0938-private-files-sealed-in-an-unsealed-workspace.md)) | the owner, in a workspace not sealed |
-| `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
+| `perm` | who may change a path; who reads what is made in a folder (with `cutoff` and `inSpaces`, the commits its maker's device held: what an admin of the workspace had taken stands, below) | the workspace's admins |
 | `space` | a space's audience | anyone in the workspace who is in that audience (to make it: only with a `nonce`, the space's ID the hash of the workspace, its maker and the nonce, so no one else makes it: 0121, [0932](../decisions/0932-a-space-made-only-with-a-nonce.md)); whoever made it, or the owner (to change it; [0110](../decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, someone who reads it may also say its audience again unchanged, agreeing to it; and whom a change by someone who does not read it adds reads only once a reader has agreed, while whom it takes out goes at once ([0073](../decisions/0073-encrypted-spaces.md), step 2b) |
 | `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had; `inSpaces` and `open`, as for `revoke`) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
 | `cutoff` | a space's cutoff for a removal that left it open: the space's tips as the reader's device held them as it took the removal in ([0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)). Several count together; until one has come, the removed person's work there waits, neither counted nor refused | anyone in the workspace who reads the space |
@@ -183,6 +183,18 @@ holds, in any order a checkpoint might place them in and in the one with no chec
   its signer and that link, of a device that could let them in, not used by a join before it; and none by a grant naming no key of its link's own.
 - **Clashes on record.** Every operation judged that did not count is on record as refused, with why;
   none on record as refused counted.
+
+## What an admin had taken stands
+
+A change is judged by the policy as it stands when it comes, so a device that was off would refuse a change made
+while its maker might, and taken by the others, where a restriction came after it. So an operation that takes a
+right to change away (a `perm`, a `revoke` from a group other than the workspace, a `grant` making a group's admin a
+member) says the commits its maker's device held (`cutoff`, `inSpaces`), and where its maker is an admin of the
+workspace the policy keeps them (`stands`): a change the path rules now refuse is taken where it is in the past of
+one of them, and the merges there that kept a refused change out are read as they are, so what that device had
+refused stays out ([1055](../decisions/1055-what-an-admin-had-taken-stands-when-they-restrict.md)). Not for
+someone's own files, nor the workspace's form, nor anyone removed or a key signed out, whose lines are their own.
+A commit named and not here yet is waited for, as a removal's. A beginning's state carries the set.
 
 ## Servers
 

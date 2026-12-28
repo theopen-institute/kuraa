@@ -92,6 +92,44 @@ function mayChangeCounted(policy: Policy, by: string | null, path: string, space
 }
 
 /**
+ * Whether a commit is in the history a restriction's maker held (1055: Policy.stands), in the workspace's own or, in
+ * a space's, among the spaces' tips: there, what the rules now refuse stands as that device had it, so a change taken
+ * before its maker was restricted is not undone by a device that hears of both at once, and a refusal made before stays
+ * a refusal (the merge that kept it out stands too). `absent`: where it is not, the tips not held here, in whose
+ * history it may be. Never of someone's own file (0082) or the workspace's format, which no restriction's maker may
+ * change for another.
+ */
+async function stood(git: Repository, policy: Policy, c: string, path: string, space: string | null): Promise<{ is: boolean; absent: string[] }> {
+  const heads = space ? policy.stands.inSpaces : policy.stands.commits;
+  if (!heads.length || ownerOf(path) || path === FORMAT_FILE) return { is: false, absent: [] };
+  const memo = stoodMemo.get(policy) ?? new Map<string, boolean>();
+  stoodMemo.set(policy, memo);
+  const key = `${space ?? ''}\0${c}`;
+  const kept = memo.get(key);
+  if (kept !== undefined) return { is: kept, absent: [] };
+  const absent: string[] = [];
+  let is = false;
+  for (const h of heads) {
+    if (h === c) is = true;
+    else if (!(await git.has(h))) absent.push(h);
+    else if (await git.isAncestor(c, h)) is = true;
+    if (is) break;
+  }
+  // Kept while it rests on nothing not here; so many, the oldest let go of.
+  if (is || !absent.length) {
+    memo.set(key, is);
+    if (memo.size > GATE_CACHE_MAX) memo.delete(memo.keys().next().value!);
+  }
+  return { is, absent: is ? [] : absent };
+}
+const stoodMemo = new WeakMap<Policy, Map<string, boolean>>();
+
+/** Whether a change by `by` counts by the rules, or as one in a history that stands (stood): the one question, wherever the gate asks it. */
+async function countsByRule(git: Repository, ctx: GateContext, c: string, by: string | null, path: string, beside?: boolean): Promise<boolean> {
+  return mayChangeCounted(ctx.policy, by, path, ctx.space ?? null, beside) || (await stood(git, ctx.policy, c, path, ctx.space ?? null)).is;
+}
+
+/**
  * Whether someone may change a path here, before the commit is made (1000 R1): as the gate will judge it (mayChange),
  * where a policy counts; anyone, anything, where none does (a workspace not shared). The host asks it on every way of
  * its own to a commit (PathRules.mayChangeHere: the space the path is in, and whether a document is beside it, as the
@@ -382,7 +420,7 @@ export async function countsNow(git: Repository, commit: string, path: string, g
   if (a.unsure) return 'unsure';
   if (a.cut || a.waits || a.stranger) return 'refused';
   const beside = ownerOf(path) ? await besideDocument(git, commit, made.parents[0] ?? null, path) : undefined;
-  return mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null, beside) ? 'counts' : 'refused';
+  return (await countsByRule(git, ctx, commit, a.by, path, beside)) ? 'counts' : 'refused';
 }
 
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
@@ -562,7 +600,9 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     // Only with a document its maker may move, at both names (1039, the gate's 4): else the document stays and the
     // files would end beside none, no one's own.
     const moves = parents.length >= 2 ? new Map<string, [string, string]>() : await ownMoves(git, c);
-    const moved = new Set([...moves].flatMap(([path, docs]) => (docs.every((d) => !unsafe.has(d) && mayChangeCounted(ctx.policy, by, d, ctx.space ?? null)) ? [path] : [])));
+    const movable = new Set<string>();
+    for (const d of new Set([...moves.values()].flat())) if (!unsafe.has(d) && (await countsByRule(git, ctx, c, by, d))) movable.add(d);
+    const moved = new Set([...moves].flatMap(([path, docs]) => (docs.every((d) => movable.has(d)) ? [path] : [])));
     // Changes it puts back that a merge kept out by what was there then (1039): no one's change, whoever made it.
     const back = await putBack(c, parents, message, changed);
     if (back.heads.length) {
@@ -578,7 +618,22 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       const beside = ownerOf(path) ? await besideDocument(git, c, parents[0] ?? null, path) : undefined;
       // By someone who may: taken, and whatever was refused before it with it.
       if (!cut && !unsafe.has(path) && (mayChangeCounted(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
-      else set(path, { commit: c, by, ...(cut && unsure ? { unsure: true as const } : {}) });
+      else {
+        // Refused by the rules alone: taken all the same where it is in a history that stands (1055); waited for where
+        // that cannot be told yet, a commit a restriction's maker held not here.
+        const stands = cut || unsafe.has(path) ? null : await stood(git, ctx.policy, c, path, ctx.space ?? null);
+        if (stands?.is) {
+          set(path, null);
+          continue;
+        }
+        const wait = (stands?.absent ?? []).filter((h) => ctx.waitForCommit?.(h));
+        if (wait.length) {
+          for (const h of wait) waitHeads.add(h);
+          return false;
+        }
+        if (stands?.absent.length) sure = false;
+        set(path, { commit: c, by, ...(cut && unsure ? { unsure: true as const } : {}) });
+      }
     }
     return sure;
   }
@@ -620,7 +675,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       if (a.unsure) heads.push(...a.heads);
       if (a.unsure || a.cut || a.waits || a.stranger) continue;
       const beside = ownerOf(path) ? await besideDocument(git, commit, made.parents[0] ?? null, path) : undefined;
-      if (!mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null, beside)) continue;
+      if (!(await countsByRule(git, ctx, commit, a.by, path, beside))) continue;
       plain ??= new Set((await git.changes(await ctx.remake(merge.parents[0]!, merge.parents[1]!), c)).map((x) => x.path));
       if (!plain.has(path)) paths.add(path);
     }
@@ -828,7 +883,7 @@ async function mergeChanges(git: Repository, merge: string, parents: string[], m
       const counts = async (c: string) => {
         const a = await attribute(git, c, ctx);
         attributed?.(a);
-        return !a.cut && !!a.by && mayChangeCounted(ctx.policy, a.by, path, ctx.space ?? null);
+        return !a.cut && !!a.by && (await countsByRule(git, ctx, c, a.by, path));
       };
       if (!changes.length) continue;
       if (await counts(changes[0]!)) return false;

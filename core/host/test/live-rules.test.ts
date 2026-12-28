@@ -86,6 +86,8 @@ describe('live edits, by the rule history is judged by (1000 R1)', () => {
     const release = holdRecords(b);
     await a.host.peers!.setRule('notes.md', [ada.id]);
     await until(() => !takes(a, b), 10_000, 'the rule on Ada’s device');
+    // The rule said what her device held (1055): what it had taken stands on every device.
+    expect((await a.host.peers!.node.policy()).policy.stands.commits.length).toBeGreaterThan(0);
     // Her rooms looked at again by it, before he types.
     await wait(1000);
     expect(takes(b, b)).toBe(true);

@@ -158,9 +158,10 @@ export const CONTROL = 'kuraa/control/1';
  * would itself be made the writer after a handover, which a newer one follows no more: MIN_PROTOCOL), and with it,
  * 36 not yet released, 1052 (the log holds operations alone, a signed-out key noted by the primary device, a handover
  * made as its beginning: another state said, and another policy read from the same records), 1053 (a checkpoint
- * of the writer's naming the next: an older device refuses the record, and its chain stops there), and 1054 (a join
+ * of the writer's naming the next: an older device refuses the record, and its chain stops there), 1054 (a join
  * carries the word of the device that let its maker in: an older device refuses the operation, and lets no one in
- * whose join a newer one would count).
+ * whose join a newer one would count), and 1055 (an operation that takes a right to change away says the commits its
+ * maker's device held, which stand where an admin made it: an older device refuses the operation's form).
  */
 export const PROTOCOL = 36;
 /**

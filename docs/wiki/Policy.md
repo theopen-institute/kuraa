@@ -27,6 +27,9 @@ the operations in full are in [Policy in full](Policy-in-full.md), with the code
   readers). In a workspace its owner has sealed, whom someone who does not read a space adds to its audience
   reads it only once one of its readers agrees; whom they take out goes at once
   ([0073](../decisions/0073-encrypted-spaces.md), step 2b).
+  A rule that takes a right away says what its maker's device held: what an admin's device had taken before it
+  is taken on every device, one that was off then too
+  ([1055](../decisions/1055-what-an-admin-had-taken-stands-when-they-restrict.md)).
 - **Invite links** used, and links that no longer let anyone in.
 - **Pages published** from a server, and pages taken down
   ([0268](../decisions/0268-pages-published-from-a-server.md)).

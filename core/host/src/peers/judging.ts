@@ -126,10 +126,16 @@ export function judgeNext(j: Judging, e: PolicyEntry): void {
     return;
   }
   s.applied.push(e.id);
+  const line = (op.t === 'perm' || op.t === 'grant' || (op.t === 'revoke' && op.group !== WORKSPACE)) && op.cutoff && s.groups.get(WORKSPACE)!.get(who) === 'admin' ? { cutoff: op.cutoff, inSpaces: op.inSpaces } : null;
   if (!effect(e, who, s)) return;
   // What a removal said still counts of whom it took out, and which key a drop cut: kept as they come, for those
   // out of the workspace as it stands (policyNow).
   if (op.t === 'drop') s.drops.push({ key: op.key, id: e.id });
+  // What the maker of a restriction held (1055), an admin of the workspace's as they made it: its history stands.
+  if (line) {
+    for (const c of line.cutoff) s.stands.add(c);
+    for (const c of line.inSpaces ?? line.cutoff) s.standsIn.add(c);
+  }
   if (op.t === 'revoke' && op.group === WORKSPACE) s.removals.push({ who: op.who, id: e.id, ...(op.cutoff ? { cutoff: op.cutoff } : {}), ...(op.inSpaces ? { inSpaces: op.inSpaces } : {}) });
 }
 
@@ -206,7 +212,7 @@ export function policyNow(j: Judging): Policy {
     groups: s.groups, geneses: [j.genesis], applied: s.applied, heads: [...s.heads].sort(), usedBy: new Map(s.usedLinks), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
     spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: said.judged.map((e) => e.id), passedOver: said.passedOver,
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
-    publications: s.publications, unpublished: s.unpublished, handovers: s.handed,
+    publications: s.publications, unpublished: s.unpublished, handovers: s.handed, stands: { commits: [...s.stands], inSpaces: [...s.standsIn] },
     // Asked of the policy as it stands at the end: the same rules each entry was judged by.
     refuses: (op, by, signer) => refusal({ id: '', op, parents: [], signer, proof: '' }, by, s, j.env),
     said: () => stateSaid(j),
@@ -282,6 +288,9 @@ interface State {
   admitters: Map<string, Set<string>>;
   /** The words that let someone in by a link (1054) that a join has used up, by their signatures. */
   wordsUsed: Set<string>;
+  /** What the makers of restrictions held (1055): the commits, and the spaces' tips, whose histories stand as they had them. */
+  stands: Set<string>;
+  standsIn: Set<string>;
   /** Servers' signing keys (0099); and every key that has been one. */
   servers: Set<string>;
   /** How many handovers have counted (0979): the number the next one's identity signs. */
@@ -332,7 +341,7 @@ function firstStateOf(id: string, st: GenesisState): State {
     groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}), ...(x.sealed && st.sealed !== true ? { sealed: true as const } : {}) }])), owner: st.owner, sealed: st.sealed === true, unsealed: st.sealed === false, ownerReads: st.sealed === true && st.ownerReads === true,
     sealedRefs: st.sealed === true && st.sealedRefs === true, privateSealed: st.sealed !== true && st.privateSealed === true,
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits, inSpaces.get(key))])), unlinked: new Set(),
-    admitters: new Map(), wordsUsed: new Set(), servers: new Set(st.servers), wasServer: new Set([...st.servers, ...(st.wasServer ?? [])]),
+    admitters: new Map(), wordsUsed: new Set(), stands: new Set(st.stands ?? []), standsIn: new Set(st.standsIn ?? []), servers: new Set(st.servers), wasServer: new Set([...st.servers, ...(st.wasServer ?? [])]),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
     opens: new Map((st.opens ?? []).map(([of, spaces]) => [of, [...spaces]])), spaceCuts: new Map((st.spaceCuts ?? []).map(([of, said]) => [of, new Map(said.map(([space, heads]) => [space, [...heads]]))])), handed: st.handed ?? 0,
     heads: new Set([id]), cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]),
@@ -370,6 +379,8 @@ export function stateOf(s: State, after: string): GenesisState {
     ...(s.privateSealed ? { privateSealed: true as const } : {}),
     after,
     ...(droppedIn.length ? { droppedIn } : {}),
+    ...(s.stands.size ? { stands: [...s.stands].sort() } : {}),
+    ...(s.standsIn.size ? { standsIn: [...s.standsIn].sort() } : {}),
     ...(s.removals.length ? { removals: s.removals.map((r) => ({ who: r.who, id: r.id, ...(r.cutoff ? { cutoff: [...r.cutoff] } : {}), ...(r.inSpaces ? { inSpaces: [...r.inSpaces] } : {}) })) } : {}),
     ...(s.drops.length ? { drops: s.drops.map((d) => ({ ...d })) } : {}),
     ...(opens.length ? { opens } : {}),

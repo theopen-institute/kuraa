@@ -5,6 +5,10 @@ changes: [1040, 1042]
 ---
 # 1045 · Mends to joining and leaving, each from a test that failed first
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-26: "Build the mends, each from a failing test first"), built.** A review of
 joining, leaving and identity the same day, and a second reading of it, listed seven faults that need no change of
 form. Each was to be shown by a test that fails before it is mended. Five were shown and mended; one was shown and is
@@ -60,5 +64,6 @@ not mended here, as its mend is a change of form; one could not be shown, and is
 
 ## Later
 
-- The fault shown and not mended (6): with whatever is decided of how a restriction says its line.
+- The fault shown and not mended (6): with whatever is decided of how a restriction says its line. *Done in
+  [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md).*
 - The ten-minute list (7) taken away, once a join carries its own letting-in.

@@ -722,11 +722,26 @@ export class Members {
   async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>): Promise<void> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     try {
-      await this.node.identity.adminOp(op, await this.node.signingKeyNow());
+      await this.node.identity.adminOp(await this.withLine(op), await this.node.signingKeyNow());
     } catch (e) {
       throw await this.notAllowed(e);
     }
     await this.node.membersChanged();
+  }
+
+  /**
+   * An operation that takes a right to change away (who may change a path, someone out of a group, an admin made a
+   * member), with the commits this device holds (1055), as a removal says its cutoff: what is in their history stands
+   * on every device, so a change taken here before the restriction is not undone by a device that hears of both at
+   * once. None from a copy that does not hold the workspace yet, of the little it has.
+   */
+  private async withLine<T extends Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>>(op: T): Promise<T> {
+    if (op.cutoff) return op;
+    const takes = op.t === 'perm' || (op.t === 'revoke' && op.group !== WORKSPACE)
+      || (op.t === 'grant' && op.role === 'member' && (await this.node.policy()).policy.role(op.who, op.group) === 'admin');
+    if (!takes) return op;
+    const tips = await this.node.cutoffFor(null).catch(() => null);
+    return tips ? { ...op, cutoff: tips.cutoff, inSpaces: tips.inSpaces } : op;
   }
 
   /** A change refused, as its person reads it: one tried and not made, as it would have no effect, with why (0937). */

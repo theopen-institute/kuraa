@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 359 not decided and 581 left for later, in 429 records.
+361 not decided and 581 left for later, in 430 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 136
 - [Identity, keys and permissions](#identity-keys-and-permissions): 198
+- [Sync, history and backups](#sync-history-and-backups): 137
+- [Identity, keys and permissions](#identity-keys-and-permissions): 199
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -1720,6 +1723,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to carriers.
 - What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole workspace, unable to check signatures, readers judging all as they take it in.
+- Whether damage to a device's sealed repository is looked for, and how it is mended.
 
 *Later* ([Later](0868-sealed-packs-on-refs-of-their-own.md#later)):
 

@@ -102,6 +102,11 @@ export interface WorkspaceHealthInfo {
    */
   sealedRefused?: { name: string; here: boolean; why: string; at: number }[];
   /**
+   * Older sealed copies (pack logs) this device keeps still, a week after it first looked to let them go, as none is known
+   * to be in a newer one (0868, step 7): whose (the member's name), why. None from a host before.
+   */
+  logsKept?: { name: string; why: string }[];
+  /**
    * The same changes last read differently on this device, by an update (0.34.2): people in now who were not, out who
    * were in, in another role, by name; how many changes count now that did not, and no longer; from which release to
    * which (null: not a release). Said for two weeks. None from a host before, or where nothing was read differently.

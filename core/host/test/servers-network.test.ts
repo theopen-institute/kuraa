@@ -119,7 +119,7 @@ const person = async (name: string) => createPerson(name, join(tmp('person'), 'p
 const log = (who: string) => (process.env.PEER_LOG ? (m: string) => console.log(`[${who}] ${m}`) : undefined);
 
 /** A device's host: a person's (`person`), or a server's (null: no person). Each with its computer's signing key. */
-async function start(dir: string, who: Person | null, signing: { publicKey: Buffer; secretKey: Buffer }, said?: string[], net?: { computer?: string; direct?: (key: string) => boolean; tunnelAfterMs?: number; currentContent?: boolean }): Promise<RunningHost> {
+async function start(dir: string, who: Person | null, signing: { publicKey: Buffer; secretKey: Buffer }, said?: string[], net?: { computer?: string; direct?: (key: string) => boolean; tunnelAfterMs?: number; currentContent?: boolean; packLogs?: boolean }): Promise<RunningHost> {
   const shown = log(dir.slice(-6));
   const h = await startHost({ dir, timings: FAST, invites: {}, peers: { bootstrap: testnet.bootstrap as never, signing, person: who, unsealed: true, ...(net ?? {}) }, log: (m) => { said?.push(m); shown?.(m); } });
   hosts.push(h);
@@ -362,6 +362,62 @@ describe('a server in a workspace (0099)', () => {
     await until(() => !!read(dirC, 'plan.md')?.includes('cake'), 45_000, 'Bo’s change on Cy’s device, from the server’s sealed packs');
     expect(spacesIn(dirS)).toBe('');
   }, 150_000);
+
+  it('lets go of the pack logs it carries once a member’s chain it holds has their work, a device’s gone for good among them (0868, step 7, part 5)', async () => {
+    // As devices were until step 7: pack logs written, no chain.
+    const logs = { packLogs: true };
+    const made = await withServer();
+    const { ada, adaKey, dirA, dirS, serverKey } = made;
+    await stop(made.a);
+    await stop(made.s);
+    const [a, s] = [await start(dirA, ada, adaKey, undefined, logs), await start(dirS, null, serverKey, undefined, logs)];
+    const bo = await person('Bo');
+    const boKey = crypto.keyPair();
+    const dirB = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), bo, boKey, 'bee');
+    const b = await start(dirB, bo, boKey, undefined, logs);
+    await until(async () => (await b.host.peers!.people()).people.length === 2, 20_000, 'both in, on Bo’s device');
+    await a.host.peers!.seal();
+    await until(async () => !!(await b.host.peers!.node.identity.policy()).sealed, 20_000, 'the seal on Bo’s device');
+    writeFileSync(join(dirB, 'notes.md'), `${NOTES}\nBo was here.\n`);
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['notes.md'], 'Bo'));
+    await until(() => !!read(dirA, 'notes.md')?.includes('Bo was here'), 30_000, 'Bo’s change on Ada’s device');
+    type Logs = Record<'mine' | 'theirs' | 'carried', Record<string, { binding: { by: string }; refs?: Record<string, string> }> | undefined>;
+    const state = (dir: string) => join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history');
+    const here = (dir: string) => JSON.parse(readFileSync(join(state(dir), 'pack-logs.json'), 'utf8')) as Logs;
+    const bys = (l: Record<string, { binding: { by: string } }> | undefined) => Object.values(l ?? {}).map((x) => x.binding.by);
+    const [adas, bos] = [adaKey, boKey].map((k) => k.publicKey.toString('hex')) as [string, string];
+    const packed = async () => {
+      const core = Object.keys(here(dirS).carried ?? {}).find((k) => here(dirS).carried![k]!.binding.by === bos);
+      const [at, all] = [core ? await s.host.peers!.node.sealedPacks.carriedHeld(core) : null, Object.values(here(dirB).mine ?? {})[0]];
+      return !!at?.length && at.held.length === at.length && Object.values(all?.refs ?? {}).includes(git(dirB, 'rev-parse', 'HEAD'));
+    };
+    await until(async () => bys(here(dirS).carried).includes(adas) && bys(here(dirA).theirs).includes(bos) && (await packed()), 30_000, 'both logs on the server, and Bo’s on Ada’s device');
+    // Bo's device gone for good before any chain; the server and Ada's started as they are now.
+    await stop(b);
+    await stop(a);
+    await stop(s);
+    const s2 = await start(dirS, null, serverKey);
+    await until(() => bys(here(dirS).carried).length === 2, 10_000, 'the logs on the server still');
+    await new Promise((r) => setTimeout(r, 3000));
+    // No one has said a chain holds them.
+    expect(bys(here(dirS).carried).sort()).toEqual([adas, bos].sort());
+    const a2 = await start(dirA, ada, adaKey);
+    await until(() => !Object.keys(here(dirA).mine ?? {}).length && !bys(here(dirA).theirs).length, 45_000, 'Ada’s device’s logs let go of');
+    await until(() => !bys(here(dirS).carried).length, 45_000, 'the server’s let go of, on her word');
+    expect(read(dirA, 'notes.md')).toContain('Bo was here');
+    // What Bo wrote is on the chain the server holds: a new device has it from the server alone.
+    const cy = await person('Cy');
+    const cyKey = crypto.keyPair();
+    const link = await a2.host.peers!.inviteLink({ hours: 24, once: true });
+    const node = a2.host.peers!.node;
+    const everyone = (await node.identity.policy()).everyone!;
+    await until(() => chainOf(dirS, node.myKey, everyone) !== '' && chainOf(dirS, node.myKey, everyone) === chainOf(dirA, node.myKey, everyone), 20_000, 'Ada’s chain on the server');
+    await stop(a2);
+    const dirC = await join_(link, cy, cyKey, 'cee');
+    await start(dirC, cy, cyKey);
+    await until(() => !!read(dirC, 'notes.md')?.includes('Bo was here'), 45_000, 'Bo’s work on Cy’s device, from the server');
+    expect(s2.host.peers).toBeTruthy();
+  }, 200_000);
 
   it('in a sealed workspace, says a chain no more once its signer reads the space no more, lets go of it once a base holds it, and has it again where they read it again (0868, step 7, part 4)', async () => {
     const { ada, a, dirA, dirS, s } = await withServer();

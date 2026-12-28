@@ -23,6 +23,15 @@ const ownLogs = (dir: string): Record<string, unknown> => {
   return existsSync(file) ? ((JSON.parse(readFileSync(file, 'utf8')) as { mine?: Record<string, unknown> }).mine ?? {}) : {};
 };
 
+/** Where a device keeps what is kept of its history. */
+const stateOf = (dir: string) => join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history');
+
+/** Every pack log a device keeps: its own, others' it reads, and those it carries. */
+const logsHere = (dir: string): string[] => {
+  const s = JSON.parse(readFileSync(join(stateOf(dir), 'pack-logs.json'), 'utf8')) as Record<'mine' | 'theirs' | 'carried', Record<string, unknown> | undefined>;
+  return (['mine', 'theirs', 'carried'] as const).flatMap((k) => Object.keys(s[k] ?? {}));
+};
+
 /** The chains a device holds in its sealed repository (`<space>/<device>`). */
 const chainsOf = (dir: string): string[] => {
   const sealed = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'sealed.git');
@@ -70,7 +79,7 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     expect(ownLogs(dirB)).toEqual({});
   }, 150_000);
 
-  it('go on chains in a workspace sealed on pack logs, with nothing asked and nothing changed: work before by logs, after by chains (step 7)', async () => {
+  it('go on chains in a workspace sealed on pack logs, with nothing asked and nothing changed: work before by logs, after by chains, and the logs gone once those hold their work (step 7)', async () => {
     // As devices were until step 7: pack logs written, no chain.
     const logs = { net: { spacesSealedOnly: true, packLogs: true } };
     const { a, b, dirA, dirB } = await pair(logs, logs);
@@ -86,13 +95,22 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     await b.close();
     // Started again as they are now: each begins its chain of the space and of the workspace's history.
     const now = { net: { spacesSealedOnly: true } };
-    const [, b2] = [await start(dirA, now), await start(dirB, now)];
+    const [a2, b2] = [await start(dirA, now), await start(dirB, now)];
     await until(() => chainsOf(dirA).length === 4 && chainsOf(dirB).length === 4, 45_000, 'both devices’ chains of both on both');
-    const before = JSON.stringify(ownLogs(dirB));
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
     await b2.host.serial((turn) => b2.host.commitPaths(turn, ['plan.md'], 'Cake'));
     await until(() => plan(dirA).includes('Bo brings cake'), 30_000, 'Bo’s change on Ada’s device by his chain');
-    expect(JSON.stringify(ownLogs(dirB))).toBe(before);
+    // Each device's logs, its own and the other's, let go of by what it reads itself; their folder as it next starts.
+    await until(() => [dirA, dirB].every((d) => logsHere(d).length === 0), 45_000, 'every pack log let go of');
+    await a2.close();
+    await b2.close();
+    const [a3] = [await start(dirA, now), await start(dirB, now)];
+    await until(() => [dirA, dirB].every((d) => !existsSync(join(stateOf(d), 'pack-logs'))), 20_000, 'the logs’ folder gone');
+    // And work goes on, with nothing taken back from a log.
+    writeFileSync(join(dirA, 'plan.md'), '# The plan\n\nOn Friday. Bo brings cake.\n');
+    await a3.host.serial((turn) => a3.host.commitPaths(turn, ['plan.md'], 'Title'));
+    await until(() => plan(dirB).includes('The plan'), 30_000, 'Ada’s change on Bo’s device');
+    expect([dirA, dirB].flatMap(logsHere)).toEqual([]);
   }, 150_000);
 
   it('begin their chains, with nothing changed, where the latest key was sealed for no one (step 7)', async () => {

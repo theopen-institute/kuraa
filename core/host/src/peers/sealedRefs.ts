@@ -231,9 +231,10 @@ export interface SealedRefsContext {
 
 /**
  * How far each chain is read here (step 4): `<space>/<device>` → its last commit read, the key it was signed by, and the
- * commits its pack left the space at (its branches and shelves), which this device's next pack builds on (item 3).
+ * commits its pack left the space at (its branches and shelves; `data`, which of them are shelves), which this device's
+ * next pack builds on (item 3).
  */
-type Read = Record<string, { commit: string; by: string; left?: string[]; seq?: number }>;
+type Read = Record<string, { commit: string; by: string; left?: string[]; data?: Record<string, string>; seq?: number }>;
 
 /** An envelope as opened, checked for its shape; null where it is not one. */
 export function readEnvelope(v: unknown): RefEnvelope | null {
@@ -546,8 +547,11 @@ export class SealedRefs {
     for (const [name, r] of Object.entries(await this.loadRead())) {
       const m = CHAIN.exec(name);
       if (!m || m[1] !== space || m[2] === this.ctx.myKey() || r.seq === undefined || !r.left) continue;
+      // The shelves of one who reads the space no more count for nothing: no device keeps them (deviceData.ts, adoptNow).
+      const shelves = new Set(r.data && (await this.ctx.keeps(m[2]!, space)) === false ? Object.values(r.data) : []);
       let all = true;
       for (const c of r.left) {
+        if (shelves.has(c)) continue;
         let reached = want.includes(c);
         for (const w of want) reached ||= await git.isAncestor(c, w).catch(() => false);
         if (!(all = reached)) break;
@@ -1405,6 +1409,44 @@ export class SealedRefs {
   }
 
   /**
+   * This device's chain of a space, as what it holds of the pack logs is told by (SealedPacks.letGoOfLogs): its number, and
+   * whether it holds a commit, as one of the branches and shelves it left the space at reaches it. Null where it has none.
+   */
+  async ownChain(space: string): Promise<{ seq: number; holds(commit: string): Promise<boolean> } | null> {
+    const chain = (await this.load())[space];
+    const seq = chain ? seqOf(await (await this.sealed()).rawCommit(chain.commit)) : null;
+    if (!chain || seq === null) return null;
+    const tips = [...new Set([...Object.values(chain.refs), ...Object.values(chain.data ?? {})])];
+    const git = this.ctx.git();
+    return {
+      seq,
+      holds: async (commit) => {
+        if (tips.includes(commit)) return true;
+        if (!(await git.has(commit))) return false;
+        for (const tip of tips) if (await git.isAncestor(commit, tip).catch(() => false)) return true;
+        return false;
+      },
+    };
+  }
+
+  /** The chains said here (offered), `<space>/<device>`, each with the number its device signed its last commit with. */
+  async numbers(): Promise<Record<string, number>> {
+    const sealed = await this.sealed();
+    const out: Record<string, number> = {};
+    for (const [name, oid] of Object.entries(await this.offered())) {
+      const seq = seqOf(await sealed.rawCommit(oid));
+      if (seq !== null) out[name] = seq;
+    }
+    return out;
+  }
+
+  /** The device whose chain of a space, signed by the key `by`, was read here; null where none was. */
+  readBySigner(space: string, by: string): string | null {
+    const name = Object.entries(this.readState ?? {}).find(([n, r]) => r.by === by && n.startsWith(`${space}/`))?.[0];
+    return name?.slice(space.length + 1) ?? null;
+  }
+
+  /**
    * Every chain of the spaces this device's person reads, read from where it was left (step 4), again while any read
    * brings what another waited on. Asked while it reads, once more after.
    */
@@ -1701,7 +1743,7 @@ export class SealedRefs {
         taken++;
         continue;
       }
-      state[name] = { commit, by, left: tipsOf(envelope), ...(seqOf(raw) !== null ? { seq: seqOf(raw)! } : {}) };
+      state[name] = { commit, by, left: tipsOf(envelope), ...(Object.keys(envelope.data ?? {}).length ? { data: envelope.data } : {}), ...(seqOf(raw) !== null ? { seq: seqOf(raw)! } : {}) };
       await writePrivate(this.readFile, JSON.stringify(state));
       this.keyless.delete(name);
       taken++;

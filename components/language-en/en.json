@@ -693,6 +693,7 @@
       "health.fromWhat.space": "changed who reads some files",
       "health.fromWhat.unlink": "revoked an invite link",
       "health.legend": "Health",
+      "health.logsKept": "Older encrypted copies of work from {names} are still kept here ({why}). Nothing is lost.",
       "health.missed": "This device was away while this workspace changed and can no longer follow who is in it. Ask someone in it for a new invitation link.",
       "health.noWholeCopy": "Some devices keep only the latest versions of large files, but no device is known to keep every version. Set one computer to keep them, in its Settings.",
       "health.notCarried": "Kuraa couldn’t finish updating this workspace for this version: {what} ({why}). It tries again each time the workspace opens.",

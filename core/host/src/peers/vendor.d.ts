@@ -225,6 +225,8 @@ declare module 'corestore' {
     download(range: { start: number; end: number }): { destroy(): void };
     /** Blocks `start`..`end` (not including it) dropped from this store; the log's length and others' copies stay. */
     clear(start: number, end?: number): Promise<unknown>;
+    /** Every session of it closed, and it deleted from its store. */
+    purge(): Promise<void>;
     on(event: 'append', listener: () => void): this;
     off(event: 'append', listener: () => void): this;
     /** A block fetched from a peer came. */

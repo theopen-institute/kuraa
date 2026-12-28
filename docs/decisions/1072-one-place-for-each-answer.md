@@ -5,6 +5,10 @@ changes: [0946, 0950, 0952, 0967, 1000]
 ---
 # 1072 · One place for each answer in the policy and identity code
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1073](1073-an-old-recovery-key-read-for-good.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** The audit of 28 December ([1065](1065-let-in-before-leaving.md)) found the same work
 written out in several places, some of the copies no longer alike, and transition code past its version. This is that
 cleanup. It changes nothing in what a log means or in what is said between devices.
@@ -52,3 +56,4 @@ A dispute between two owners in one log can come only of a handover made as an o
 ## Not decided
 
 - Whether the recovery key's old form ever goes, and how anyone holding one would be told to save a new one first.
+  *Settled by [1073](1073-an-old-recovery-key-read-for-good.md): it is read for good.*

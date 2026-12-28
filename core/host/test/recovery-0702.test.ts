@@ -197,7 +197,7 @@ describe('a recovery key of fixed length (0761)', () => {
     await expect(recoveryJudged(other, made.events, join(dir(), 'person.json'))).rejects.toThrow('names no such recovery key');
   });
 
-  // TRANSITION(0761, until 0.33): a recovery key of the form before, its log in it, still recovers where nothing is heard
+  // Read for good (1073): it still recovers where nothing is heard.
   it('still reads a recovery key of the form before, its log in it', async () => {
     const made = await createPerson('Ada', a);
     const seed = readRecoveryKeyLine((await recoveryLine(a))!)!.seed;

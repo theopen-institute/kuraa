@@ -171,6 +171,16 @@ const ID = { id: '[a-z0-9-]+' } as const;
 /** A workspace answered as it is shown. */
 const SHOWN = wire<{ workspace: HubWorkspace }>();
 
+/** A workspace's family, as far as it knows it (1070): the first workspace, and every fork made of it or of one of its forks. */
+export interface ForksShown {
+  /** This workspace's own ID; null where it syncs with no one, and so is no fork and has none that could be known. */
+  workspace: string | null;
+  /** The first workspace of the family, which is no fork; `here`, its entry on this device's list, null where it is not on it. */
+  origin: { id: string; here: string | null } | null;
+  /** The oldest first: each the fork's ID, the workspace it was forked from, who made it (their name where known here), and when. */
+  forks: { id: string; from: string; by: { id: string; name: string | null }; at: number; here: string | null }[];
+}
+
 export const HUB_WORKSPACES = {
   /** The hub's workspaces, and what people may do with them (404: a host started on its own, not a hub). */
   list: coreRoute({ method: 'GET', path: '/hub/api/workspaces', reply: wire<HubList>() }),
@@ -200,6 +210,13 @@ export const HUB_WORKSPACES = {
    * a history of its own, syncing with no one; `sealed`: founded sealed, unsealed otherwise.
    */
   duplicate: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/duplicate', body: wire<{ sealed?: boolean }>(), reply: SHOWN }),
+  /**
+   * A workspace forked beside itself (1070, 201): its folder copied beside it, and the copy a fork of it, a workspace of
+   * its own (1069) with you its owner. Nobody leaves the one forked.
+   */
+  fork: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/fork', reply: SHOWN }),
+  /** The forks a workspace knows of (1070), itself among them where it is one, and which of them are on this device. */
+  forks: coreRoute({ method: 'GET', path: '/hub/api/workspaces/:id/forks', reply: wire<ForksShown>() }),
   /** A workspace from a git repository by its address (0788, 201): one of your workspaces where it is one of its backups (`yours`), else a copy. */
   fromRepository: coreRoute({ method: 'POST', path: '/hub/api/workspaces/repository', body: wire<{ url: string; progress?: string }>(), reply: wire<{ workspace: HubWorkspace; yours?: true }>() }),
   /** The folders in a folder of the host's computer (from home, if none is given). */

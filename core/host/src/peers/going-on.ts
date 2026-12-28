@@ -14,6 +14,7 @@ import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { deviceKeyFile } from '../storedKeys.js';
 import type { Founding } from './founding.js';
+import type { ForkKnown } from './forksKnown.js';
 import { Identity } from './identity.js';
 import { joinWorkspace, type JoinOptions } from './join.js';
 import { originHere } from './origin.js';
@@ -86,18 +87,25 @@ export async function letInAside(at: GoingOnAt, o: Omit<JoinOptions, 'dir' | 'in
  * joins, with each key of theirs revoked, revoked there too.
  */
 export async function beginForkAside(at: GoingOnAt, f: Founding, by: { person: string; key: SigningKey; oneKey: boolean }): Promise<void> {
-  await aside(at, async (_, mine) => {
-    const from = await mine.workspace();
-    if (!from) throw new Error('This repository is not a workspace shared between devices');
-    const id = asideIdentity(at);
-    id.oneKey = by.oneKey;
-    await id.setDeviceName(await mine.deviceName());
-    await id.adopt({ id: f.workspace, secret: randomBytes(32).toString('hex'), forkedFrom: originHere(from) });
-    await id.signsWith(by.key);
-    const others = (await mine.people()).map((p) => p.key).filter((p) => p !== by.person);
-    for (const person of [by.person, ...others]) await id.carry(person, await mine.saidOf(person), () => tipsApart(at.git));
-    await id.beginFork(by.person, by.key, f);
-  });
+  await aside(at, (_, mine) => beginForkIn(asideIdentity(at), mine, at.git, f, by));
+}
+
+/** The fork `f` of the workspace `mine` is of begun in `id`, which is in none yet: a repository beside the copy, or another copy of it (HubFolders.fork). */
+export async function beginForkIn(id: Identity, mine: Identity, git: Repository, f: Founding, by: { person: string; key: SigningKey; oneKey: boolean }): Promise<void> {
+  const from = await mine.workspace();
+  if (!from) throw new Error('This repository is not a workspace shared between devices');
+  id.oneKey = by.oneKey;
+  await id.setDeviceName(await mine.deviceName());
+  await id.adopt({ id: f.workspace, secret: randomBytes(32).toString('hex'), forkedFrom: originHere(from) });
+  await id.signsWith(by.key);
+  const others = (await mine.people()).map((p) => p.key).filter((p) => p !== by.person);
+  for (const person of [by.person, ...others]) await id.carry(person, await mine.saidOf(person), () => tipsApart(git));
+  await id.beginFork(by.person, by.key, f);
+}
+
+/** The forks what let the copy in knows of (forksKnown.ts): what the workspace it leaves may not have heard of. */
+export async function forksOfAside(at: GoingOnAt): Promise<ForkKnown[]> {
+  return asideIdentity(at).forksKnown();
 }
 
 /** Whether what let the copy in is a claim: another workspace, a fork (1069), not the one it is in, its record begun again since (1020). */

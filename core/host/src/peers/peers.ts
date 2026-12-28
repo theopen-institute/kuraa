@@ -48,6 +48,7 @@ import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
 import type { Founding } from './founding.js';
+import type { ForkKnown } from './forksKnown.js';
 import type { SigningKey } from '../signer.js';
 import { recordKey } from './records.js';
 import { latestEach } from './recordIndex.js';
@@ -1125,8 +1126,18 @@ export class Peers {
   }
 
   /** The claim of ownership this person would make (0753: founding.ts, Host.fork). */
-  founding(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<Founding> {
+  founding(o: { reclaims?: boolean; offer?: boolean; beside?: boolean } = {}): Promise<Founding> {
     return this.members.founding(o);
+  }
+
+  /** The forks this workspace knows of (1070: forksKnown.ts). */
+  forksKnown(): Promise<ForkKnown[]> {
+    return this.node.identity.forksKnown();
+  }
+
+  /** This workspace told of the forks known elsewhere that it has not heard of (1070), by a device of someone in it; the others told at once. */
+  async tellForks(known: readonly ForkKnown[]): Promise<void> {
+    if (await this.node.identity.tellForks(known)) await this.node.membersChanged();
   }
 
   /** Why this person may not leave the workspace, or null (Members.whyNotLeave): asked before a claim says anything (1000 A7). */

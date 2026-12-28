@@ -37,6 +37,8 @@ export { PersonKeys, deviceFor, personOf } from './personKeys.js';
 export { LINK_ENDED_HERE } from './policyMaking.js';
 export type { GoingOnAt } from './going-on.js';
 export type { Founding } from './founding.js';
+export type { ForkKnown } from './forksKnown.js';
+export { originHere } from './origin.js';
 export { WORKSPACE, hashedPath, type Publication } from './policy.js';
 export type { SignedEntry } from './policyOps.js';
 export type { SettledRecords } from './policyOrder.js';

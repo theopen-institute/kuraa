@@ -25,6 +25,8 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['POST', '/hub/api/workspaces/notes/found', ['owner', 'add']],
   ['POST', '/hub/api/workspaces/notes/take-back', ['owner', 'add']],
   ['POST', '/hub/api/workspaces/notes/duplicate', ['owner', 'add']],
+  ['POST', '/hub/api/workspaces/notes/fork', ['owner', 'add']],
+  ['GET', '/hub/api/workspaces/notes/forks', 'owner'],
   ['GET', '/hub/api/workspaces/notes/delete', ['owner', 'add']],
   ['POST', '/hub/api/workspaces/notes/delete', ['owner', 'add']],
   ['GET', '/hub/api/workspaces/notes/only-here', 'token'],

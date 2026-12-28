@@ -56,6 +56,8 @@ import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor, type HandoverGive
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
 import type { Founding } from './founding.js';
+import { PEOPLE_MOST } from './peopleQuota.js';
+import { forksKnown, forksToTell, type ForkKnown } from './forksKnown.js';
 import type { TipsApart } from './tips.js';
 import { inState, makeStateFolders } from '../base/stateFolder.js';
 
@@ -67,7 +69,7 @@ export const MAX_PROOF = 200;
 export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer. Removing it would block this computer too. Take it off the list instead.';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
-type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; state?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true; under?: string };
+type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; state?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true; under?: string; from?: string; made?: number };
 
 /** A beginning of the log a device has gone on from (1020): its genesis, and when that was made. */
 export interface Beginning {
@@ -980,6 +982,7 @@ export class Identity {
   async beginFork(person: string, key: KeyPair, f: Founding): Promise<string> {
     const genesis = await this.making.found(person, key, f.state);
     await this.sayFounded(f, key);
+    await this.tellForks(f.known ?? []);
     return genesis;
   }
 
@@ -997,6 +1000,28 @@ export class Identity {
     if (!ws) return;
     const n = await this.claimNumber();
     await this.decide('joined', fork, { person, signer: key.publicKey.toString('hex'), n, proof: sign(joinedMessage(ws.id, fork, person, n), key, 'device') });
+  }
+
+  /** The forks this workspace knows of (1070: forksKnown.ts), itself among them where it is one. */
+  async forksKnown(): Promise<ForkKnown[]> {
+    const records = await this.records();
+    const signers = new Set(records.flatMap((r) => (r.kind === 'founded' ? [r.signer!] : [])));
+    const persons = new Map(await Promise.all([...signers].map(async (k) => [k, await this.personOfKey(k)] as const)));
+    return forksKnown(await this.policy(records), records, (k) => persons.get(k) ?? null);
+  }
+
+  /**
+   * This workspace told of those of the forks `known` elsewhere it has not heard of (1070). How many. As many as a
+   * device's share of them holds (peopleQuota.ts), and no more: one past it would be let go of, and told again for good.
+   */
+  async tellForks(known: readonly ForkKnown[]): Promise<number> {
+    const ws = await this.workspace();
+    if (!ws) return 0;
+    const self = (await this.deviceKey()).publicKey.toString('hex');
+    const told = (await this.records()).filter((r) => r.kind === 'fork' && r.by === self).length;
+    const tell = forksToTell(ws.id, await this.forksKnown(), known).slice(0, Math.max(0, PEOPLE_MOST.key - told));
+    for (const f of tell) await this.decide('fork', f.fork, { from: f.from, person: f.by, made: f.at });
+    return tell.length;
   }
 
   /** The number of the next word of a claim said here (`founded`, `joined`): past every one held (1013), so the latest said counts, whatever the clocks. */

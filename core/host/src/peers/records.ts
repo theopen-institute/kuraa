@@ -50,7 +50,7 @@ import { signHex, type Role, type SigningKey } from '../signer.js';
 import { backupXwingHolds } from './backupXwing.js';
 import { personKeyText } from '@kuraa-writer/kernel/signed';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing' | 'moved' | 'person-key' | 'person-key-for' | 'secret-for';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'fork' | 'xwing' | 'backup-xwing' | 'moved' | 'person-key' | 'person-key-for' | 'secret-for';
 
 export interface MemberRecord {
   v: 1;
@@ -176,10 +176,17 @@ export interface MemberRecord {
    * joined (0753): `person` goes on in the claim `subject`, named as above, leaving this workspace for it; `signer`,
    * a signing key of theirs, whose `proof` signs joinedMessage. Made before their device leaves, so those who stay see
    * who joined each claim.
+   *
+   * fork (1070): a fork of this workspace's family that its maker knows of, being in both: `subject`, its ID; `from`, the
+   * workspace it was forked from; `person`, who made it; `made`, when, as its own beginning says (forksKnown.ts).
    */
   places?: [string, string, 'admin' | 'member'][];
   /** founded (0753): the claim contests the owner's place rather than reclaiming it. */
   contests?: true;
+  /** fork: the workspace it was forked from, by its ID. */
+  from?: string;
+  /** fork: when it was made (ms). */
+  made?: number;
   /** The device that made it, hex key. */
   by: string;
   /** When (ms), as the device that made it says: which key a device last said it signs with, and a person's latest name. */
@@ -224,7 +231,9 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const device = r.device !== undefined ? ['device', r.device, r.deviceProof ?? ''] : [];
   // The keys a person's own key is never sealed to (1041), likewise.
   const without = r.without !== undefined ? ['without', signedList(r.without)] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret, ...under, ...sealed, ...device, ...without));
+  // Which workspace a fork told of is of, and when it was made (1070), likewise.
+  const from = r.from !== undefined ? ['from', r.from, r.made ?? 0] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret, ...under, ...sealed, ...device, ...without, ...from));
 }
 
 /** What a signing key signed to say a device signs with it, before bindings were numbered (0713: read, never made). */
@@ -386,7 +395,7 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent, under: absent, of: absent, sealed: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent, under: absent, of: absent, sealed: absent, from: absent, made: absent,
 });
 
 /** A fork (1069): by its ID; one made before forks had an ID of their own, by its genesis. */
@@ -424,6 +433,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('founded'), subject: forkNamed, person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional(), n: z.int().positive().optional() }),
   // Someone gone on in a claim of ownership (0753): the fork, by its ID, the person, their signing key.
   anyRecord.extend({ kind: z.literal('joined'), subject: forkNamed, person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
+  // A fork someone in both told this workspace of (1070): its ID, the workspace it is of, who made it, and when.
+  anyRecord.extend({ kind: z.literal('fork'), subject: z.string().regex(WORKSPACE_ID), from: z.string().regex(WORKSPACE_ID), person: hexKey, made: z.int().nonnegative() }),
   // Its maker (0918): the person, and in one made before 1067 a statement's number (entrySigned checks them against the operation's signature).
   anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature, n: z.int().positive().optional() }).refine((r) => r.n === undefined || r.person !== undefined),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads, n: z.int().positive().optional(), under: hexKey.optional() }),

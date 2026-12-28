@@ -45,6 +45,7 @@ import type { HubFolders } from './hub-folders.js';
 import type { HubJoins } from './hub-joins.js';
 import type { HubProfile } from './hub-profile.js';
 import type { HubNodes } from './hub-nodes.js';
+import type { HubForks } from './hub-forks.js';
 import type { HubServers } from './hub-servers.js';
 import type { NewerData } from './base/newerData.js';
 import type { HubYours } from './hub-yours.js';
@@ -114,7 +115,9 @@ export interface HubParts {
   readonly diskReader: Pick<DiskUseReader, 'read'>;
   readonly leftHistories: Pick<LeftHistories, 'remove' | 'putBack'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
-  readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'folders' | 'found' | 'takeBack' | 'move'>;
+  readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'fork' | 'folders' | 'found' | 'takeBack' | 'move'>;
+  /** The forks of the workspaces here (hub-forks.ts): those one knows of. */
+  readonly forks: Pick<HubForks, 'of'>;
   /** Joining and copying (hub-joins.ts): a workspace joined by a link, or copied from a repository, and how a join goes. */
   readonly joining: Pick<HubJoins, 'join' | 'fromRepository' | 'joinStatus'>;
   /** Your servers and what is given to them (hub-servers.ts); a server device's, as its page may know them. */
@@ -780,6 +783,9 @@ const workspaceRoutes: HubRoute[] = [
     const b = await read(body({ sealed: z.boolean().optional() }));
     return withStatus(201, { workspace: own.shown(await parts.places.duplicate(params.id, b.sealed === true)) });
   }),
+  // Forked beside itself (1070): the copy a workspace of its own, the one forked as it was. And the forks known of one.
+  served(HUB_WORKSPACES.fork, ['owner', 'add'], async ({ parts, own, params }) => withStatus(201, { workspace: own.shown(await parts.places.fork(params.id)) })),
+  served(HUB_WORKSPACES.forks, 'owner', async ({ parts, params }) => parts.forks.of(params.id)),
   // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
   served(HUB_WORKSPACES.whyNotDelete, ['owner', 'add'], async ({ hub, params }) => ({ why: await hub.mayDelete(params.id) })),
   served(HUB_WORKSPACES.delete, ['owner', 'add'], async ({ hub, params }) => ({ ok: true as const, went: await hub.deleteWorkspace(params.id) })),

@@ -8,7 +8,7 @@ import { randomBytes } from './base/crypto.js';
 import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { absent, syncTree, writeAtomic } from './base/files.js';
+import { absent, copyInUse, syncTree, writeAtomic } from './base/files.js';
 import { homePersonFile, kuraaHome } from './peers/index.js';
 import { repositoryAt } from './repositoryAt.js';
 
@@ -335,13 +335,7 @@ export async function separateRepository(folder: string, home: string, turn?: (c
   if (!shared || !(await isDir(shared))) throw new Error(`${folder} has no history beside it to copy`);
   const to = await newPlace(folder, home);
   const copying = `${to}.kuraa-copying-${randomBytes(3).toString('hex')}`;
-  const how = { recursive: true, preserveTimestamps: true, verbatimSymlinks: true } as const;
-  const copy = async () => {
-    await mkdir(copying, { recursive: true, mode: 0o700 });
-    const names = await readdir(shared);
-    for (const name of names) if (name !== 'objects') await cp(join(shared, name), join(copying, name), how);
-    if (names.includes('objects')) await cp(join(shared, 'objects'), join(copying, 'objects'), how);
-  };
+  const copy = () => copyInUse(shared, copying, shared, { mode: 0o700 });
   try {
     await (turn ? turn(copy) : copy());
     // The original's host's lock is its own: the copy is another history, opened by its own host.

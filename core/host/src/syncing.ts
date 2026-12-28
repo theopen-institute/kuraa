@@ -20,7 +20,7 @@ export interface SyncingPort {
   shelves(): DeviceShelves;
   /** The work done for the other devices and asked of them (0368: device-work.ts). */
   work(): WorkGiven;
-  /** This copy gone on in a fork (1067: PersonScope.movedTo). */
+  /** This copy gone on in a fork (1068: PersonScope.movedTo). */
   movedTo(from: string, to: string, device: string): Promise<void>;
 }
 
@@ -99,7 +99,7 @@ export class Syncing {
   }
 
   /**
-   * Claim ownership of the workspace (0753): a fork, a workspace of its own (1067) this copy goes on in with this person
+   * Claim ownership of the workspace (0753): a fork, a workspace of its own (1068) this copy goes on in with this person
    * its owner, its permissions and spaces as this copy judges them. Begun beside the copy first (peers/going-on.ts), so
    * that it is in one or the other whatever stops it; gone on in as syncing starts. Reclaiming (`reclaims`: they say they are the owner, under a new
    * identity), the owner's place theirs; else the claim contests it. Those who stay told by its notice, before this

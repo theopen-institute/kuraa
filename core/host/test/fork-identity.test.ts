@@ -1,4 +1,4 @@
-// A fork is a workspace of its own (1067): its own ID, a beginning that says which workspaces it came from, and data
+// A fork is a workspace of its own (1068): its own ID, a beginning that says which workspaces it came from, and data
 // named as the first of them named it. Over the real Identity and Checkpointing, on copies that pass their records.
 import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ const claimsOn = async (d: Dev) => {
   return foundedRecords(records, await d.id.policyEntries(), await d.id.policy(), await d.id.pin(), (k) => people.get(k) ?? null);
 };
 
-describe('a fork, a workspace of its own (1067)', () => {
+describe('a fork, a workspace of its own (1068)', () => {
   it('has an ID and a secret of its own; its beginning says each workspace it came from, over tidying, a handover and a fork of it', async () => {
     const [ada, bo, cy] = [someone('Ada'), someone('Bo'), someone('Cy')];
     const adas = await found(ada);

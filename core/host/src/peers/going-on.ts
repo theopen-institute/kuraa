@@ -3,7 +3,7 @@
 // one there, it was in neither, under an ID made anew. What it is let in with (the claim's records, its genesis and
 // secret) is taken into an empty repository in the copy's own state, `device/going-on/`, as this same device; `let-in` in it
 // says it is whole. From then on the copy goes on, however often it is stopped: finishGoingOn, as syncing starts.
-// A fork made here is begun the same way (1067): beside the copy, and then gone on in.
+// A fork made here is begun the same way (1068): beside the copy, and then gone on in.
 import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from '../base/crypto.js';
@@ -80,7 +80,7 @@ export async function letInAside(at: GoingOnAt, o: Omit<JoinOptions, 'dir' | 'in
 }
 
 /**
- * The fork `f` of the copy's workspace begun beside it (0753, 1067): a workspace of its own, `by.person` its owner,
+ * The fork `f` of the copy's workspace begun beside it (0753, 1068): a workspace of its own, `by.person` its owner,
  * its secret new. Who people are is said again in it, as the copy's workspace has it (each record names its workspace,
  * and is passed on in no other): this person first, whose word its genesis is; then the others, by name to whoever
  * joins, with each key of theirs revoked, revoked there too.
@@ -100,16 +100,16 @@ export async function beginForkAside(at: GoingOnAt, f: Founding, by: { person: s
   });
 }
 
-/** Whether what let the copy in is a claim: another workspace, a fork (1067), not the one it is in, its record begun again since (1020). */
+/** Whether what let the copy in is a claim: another workspace, a fork (1068), not the one it is in, its record begun again since (1020). */
 export async function asideIsClaim(at: GoingOnAt): Promise<boolean> {
   const { ws, genesis, records } = await letInWith(at);
   const mine = new Identity(at.git, at.stateDir, at.personFile);
-  // TRANSITION(1067, until 0.41): a claim made before forks had an ID of their own is told by the geneses held here and there.
+  // TRANSITION(1068, until 0.41): a claim made before forks had an ID of their own is told by the geneses held here and there.
   return (await mine.workspace())?.id !== ws.id || !(await mine.sameLog({ genesis, records }));
 }
 
 /**
- * The copy gone on in what it was let in by, or began (1067), beside it, if it was: a fork, a workspace of its own,
+ * The copy gone on in what it was let in by, or began (1068), beside it, if it was: a fork, a workspace of its own,
  * moved to whole (Identity.moveTo). Of the same workspace (asideIsClaim), its new beginning followed as any device
  * follows one, so that changes made here are made again (1059); left behind by it only where it cannot follow. Each
  * step may run twice; what was begun beside goes last. One not whole (stopped while it began) is let go of. `moved`:

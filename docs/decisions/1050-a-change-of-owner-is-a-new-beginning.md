@@ -6,7 +6,7 @@ changes: [0942, 0979, 1020, 1021]
 # 1050 · A change of owner is a new beginning of the log
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1051](1051-one-kind-of-beginning.md), [1057](1057-the-reviews-of-27-december.md) and [1067](1067-a-fork-is-a-workspace-of-its-own.md).
+> Changed by [1051](1051-one-kind-of-beginning.md), [1057](1057-the-reviews-of-27-december.md) and [1068](1068-a-fork-is-a-workspace-of-its-own.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-27: "Do Part 1 as decided, with the discoverability features you

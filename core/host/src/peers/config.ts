@@ -34,7 +34,7 @@ export interface WorkspaceIdentity {
   /** The workspace's secret, hex: devices find each other by it. */
   secret: string;
   /**
-   * A fork's origin (1067): the ID of the first workspace of its line, which its paths and sealed work are named by
+   * A fork's origin (1068): the ID of the first workspace of its line, which its paths and sealed work are named by
    * (origin.ts); null where it is no fork. Where it came from in full is its genesis's to say (GenesisState.forks).
    */
   forkedFrom: string | null;
@@ -143,7 +143,7 @@ export class WorkspaceConfig {
   /** The workspace's identity, or null if this repository is not yet a peer workspace. */
   async workspace(): Promise<WorkspaceIdentity | null> {
     const { workspace: id, secret, forkedFrom } = await this.file();
-    // One made by `kuraa fork` of before 1067 names a commit too: a workspace of its own, whose data it named by its own ID.
+    // One made by `kuraa fork` of before 1068 names a commit too: a workspace of its own, whose data it named by its own ID.
     return id && secret ? { id, secret, forkedFrom: forkedFrom && WORKSPACE_ID.test(forkedFrom) ? forkedFrom : null } : null;
   }
 

@@ -61,7 +61,7 @@ export interface HubPersonPort {
   accountServer(): void;
   /** The server keeping your identity, by name, where it gives you a workspace to keep (0698). */
   keptBy(workspace: string): Promise<string | null>;
-  /** A copy here gone on in a fork (1067: PersonScope.movedTo). */
+  /** A copy here gone on in a fork (1068: PersonScope.movedTo). */
   movedTo(from: string, to: string, device: string): Promise<void>;
   /** Your workspaces the meeting point found (0806, step 3), offered as on any computer of yours. */
   foundYours(list: readonly FoundYours[]): void;

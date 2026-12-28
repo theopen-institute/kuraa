@@ -173,7 +173,7 @@ export interface GenesisState {
   /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
   privateSealed?: true;
   /**
-   * The workspaces it came from (1067), where it is a fork: each it was forked from in turn, the first of them first,
+   * The workspaces it came from (1068), where it is a fork: each it was forked from in turn, the first of them first,
    * the one it was made of last. Said again by every beginning after, so a fork always says where it came from.
    */
   forks?: ForkedFrom[];
@@ -213,7 +213,7 @@ export interface GenesisState {
   at?: string;
 }
 
-/** A workspace that one was forked from (1067): its ID, its beginning as the fork was made (none where it had no policy), who made the fork, and when, by their device's clock. */
+/** A workspace that one was forked from (1068): its ID, its beginning as the fork was made (none where it had no policy), who made the fork, and when, by their device's clock. */
 export interface ForkedFrom {
   workspace: string;
   genesis?: string;

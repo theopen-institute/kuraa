@@ -1,5 +1,5 @@
 // Claiming ownership (docs/decisions/0753-recovery-made-simple.md): a fork, and the layers on it. The fork itself is
-// a workspace of its own (1067): an ID and a secret of its own, this person its owner, whose beginning says which
+// a workspace of its own (1068): an ID and a secret of its own, this person its owner, whose beginning says which
 // workspaces it came from; begun beside the copy, which then goes on in it (going-on.ts, beginForkAside). The layers,
 // each a convenience that can be left out: reclaiming (the claimant says they are the owner, under a new identity: the
 // owner's place theirs), the notice (a founded record, 0689, made before the copy leaves, so those who stay see the
@@ -16,7 +16,7 @@ import { saidLater } from './recordIndex.js';
 
 /** A claim of ownership as made here: whose ownership it claims, whether it reclaims it, and the places offered. */
 export interface Founding {
-  /** The fork's own ID (1067), drawn as the claim is made: what its notice names, before the copy goes on in it. */
+  /** The fork's own ID (1068), drawn as the claim is made: what its notice names, before the copy goes on in it. */
   workspace: string;
   /** The owner the claim is made in place of; null where there is none to name (no policy). */
   owner: string | null;
@@ -39,7 +39,7 @@ export interface Claim {
   owner: string;
   /** Whether the claimant says they are the owner, under a new identity; else they contest the owner's place. */
   reclaims: boolean;
-  /** The fork's ID (1067); of a claim made before forks had one of their own, its genesis. */
+  /** The fork's ID (1068); of a claim made before forks had one of their own, its genesis. */
   fork: string;
   /** When it was made, as the claimant's device says. */
   at: number;
@@ -105,7 +105,7 @@ export function genesisStateOf(p: Policy): GenesisState {
  * were, `swap` (the owner who lost their identity, if they take that place) named this person wherever they were named,
  * each space made again by this person. Sealed, it stays so: whom the genesis names in the lost one's place is added as
  * someone who did not read it adds (0073, step 2b), reading it, and sealed for, only once one of its readers who follows
- * agrees. Nothing but its owner where `old` has no policy. And which workspaces it came from (1067): those `old` came
+ * agrees. Nothing but its owner where `old` has no policy. And which workspaces it came from (1068): those `old` came
  * from, then `old` itself, forked by this person at `at`.
  */
 export function foundedState(old: Policy, person: string, swap: string | null, at = Date.now()): GenesisState {
@@ -138,14 +138,14 @@ export function foundedState(old: Policy, person: string, swap: string | null, a
  * The claims of ownership the records say (0753): `here`, the one this copy is (the places to give back), by whoever
  * its beginning says forked it; `claims`, every other one made in this workspace by someone whose key counts here, the
  * latest word of each, with who joined it. The newest first. Whoever owns the workspace now: a claim is where its
- * people went (1067), and was hidden from everyone who stayed once the owner it named gave the role to someone else.
+ * people went (1068), and was hidden from everyone who stayed once the owner it named gave the role to someone else.
  */
 export function foundedRecords(records: MemberRecord[], entries: Map<string, PolicyEntry>, policy: Policy, pin: string | null, personOfKey: (key: string) => string | null): { here: Places | null; claims: Claim[] } {
   let here: MemberRecord | null = null;
   const made = new Map<string, MemberRecord>();
   const joined = new Map<string, Set<string>>();
   const forkedBy = policy.forks.at(-1)?.by;
-  // TRANSITION(1067, until 0.41): a claim made before forks had an ID of their own goes by its genesis, in the workspace it was made in.
+  // TRANSITION(1068, until 0.41): a claim made before forks had an ID of their own goes by its genesis, in the workspace it was made in.
   const before = pin !== null ? entries.get(pin)?.signer : undefined;
   for (const r of records) {
     if (r.kind === 'joined') {

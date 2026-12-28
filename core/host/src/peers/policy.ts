@@ -188,7 +188,7 @@ export interface PolicyParts {
   unlinkedIn?: Set<string>;
   /** The workspace it is of. */
   workspace?: string;
-  /** The workspaces it was forked from (1067), the first of them first. */
+  /** The workspaces it was forked from (1068), the first of them first. */
   forks?: readonly ForkedFrom[];
   /** Servers in the workspace (0099): their signing keys. */
   servers?: Set<string>;
@@ -246,10 +246,10 @@ export class Policy {
   readonly unlinked: Set<string>;
   private readonly unlinkedIn: Set<string>;
   readonly workspace: string;
-  /** The workspaces it was forked from (1067), the first of them first; none where it is no fork. */
+  /** The workspaces it was forked from (1068), the first of them first; none where it is no fork. */
   readonly forks: readonly ForkedFrom[];
   /**
-   * The ID what is written in it is named by (1067): the first workspace of its line, its own where it is no fork. Its
+   * The ID what is written in it is named by (1068): the first workspace of its line, its own where it is no fork. Its
    * private paths are hashed with it, and its history sealed as a space of it: a fork goes on from data named so, whose
    * permissions and sealed work would else say nothing in it.
    */

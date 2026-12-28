@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0688, 0753, 1030, 1050, 1065]
 ---
-# 1067 · A fork is a workspace of its own, which says where it came from
+# 1068 · A fork is a workspace of its own, which says where it came from
 
 **Status: done (2026-12-28).** A fork had no name. Claiming ownership ([0753](0753-recovery-made-simple.md)) kept the
 workspace's ID and drew a new secret and a new genesis, so a workspace and its forks were told apart by their geneses.

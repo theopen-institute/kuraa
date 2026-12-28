@@ -44,7 +44,7 @@ export interface PersonScope {
   /** What is sealed for you opened with your backup key after a recovery (0806, 1041: PeerNode.reopenWith): in how many workspaces. */
   spacesReopened(backups: BoxPair[]): Promise<number>;
   /**
-   * This copy goes on in the fork `to` of the workspace `from` (1067), both by their own ids, on the device `device`: what your
+   * This copy goes on in the fork `to` of the workspace `from` (1068), both by their own ids, on the device `device`: what your
    * settings keep by the workspace kept for the fork too. None on a host on its own, which keeps no settings.
    */
   movedTo?(from: string, to: string, device: string): Promise<void>;

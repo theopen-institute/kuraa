@@ -2539,14 +2539,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A beginning not heard of here is still asked about in a claim's words before the copy is let in, though nothing is left if it proves the same workspace.
 - What a server's join, a link, a page published, or a reader's yes lost at a beginning is still only said.
 
-### [1067](1067-a-fork-is-a-workspace-of-its-own.md) A fork is a workspace of its own, which says where it came from
+### [1068](1068-a-fork-is-a-workspace-of-its-own.md) A fork is a workspace of its own, which says where it came from
 
-*Not decided* ([Not decided](1067-a-fork-is-a-workspace-of-its-own.md#not-decided)):
+*Not decided* ([Not decided](1068-a-fork-is-a-workspace-of-its-own.md#not-decided)):
 
 - What passes between a workspace and its forks: Someone in one hears of a fork only from its notice, or a link sent to them; a fork begun by someone already out leaves no notice.
 - Whether an owner may fork: They must still give the owner's role to someone else first, as a fork leaves the workspace it came from.
 
-*Later* ([Later](1067-a-fork-is-a-workspace-of-its-own.md#later)):
+*Later* ([Later](1068-a-fork-is-a-workspace-of-its-own.md#later)):
 
 - The interface: the forks of a workspace shown with who is in each, going from one to another, and joining one beside the copy held as well as by moving it over.
 - Forks of the same workspace do not know of each other where one was made after the other had left.

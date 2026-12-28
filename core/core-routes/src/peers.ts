@@ -148,7 +148,7 @@ export interface InviteLinkInfo {
 export interface Named { id: string; name: string | null }
 
 /** A claim of ownership made in a workspace (0753): by whom, whose ownership, reclaimed or contested, who joined it. */
-export interface ClaimShown { claimant: Named; owner: Named; reclaims: boolean; /** The fork's own ID (1067); of one made before forks had one, its genesis. */ fork: string; at: number; joined: Named[]; /** Sealed: your spaces that wait for you to come along. */ waitsForYou?: (string | null)[] }
+export interface ClaimShown { claimant: Named; owner: Named; reclaims: boolean; /** The fork's own ID (1068); of one made before forks had one, its genesis. */ fork: string; at: number; joined: Named[]; /** Sealed: your spaces that wait for you to come along. */ waitsForYou?: (string | null)[] }
 
 /**
  * Where a workspace can be taken back to (1020), latest first: `from`, what to ask for (how many confirmations of

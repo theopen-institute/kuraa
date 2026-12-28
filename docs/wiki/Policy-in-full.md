@@ -125,7 +125,7 @@ carries is where the policy begins, and what comes after is judged by the rules 
 workspace's genesis names its owner as its one admin; one founded again ([0753](../decisions/0753-recovery-made-simple.md))
 carries the permissions and spaces as they were, the lost owner's place given to the claimant where they reclaim it, and
 the line it was forked from (`state.forks`: each workspace, the genesis it was forked at, by whom and when, the first of
-them first; [1067](../decisions/1067-a-fork-is-a-workspace-of-its-own.md)). It is a workspace with an ID and a secret of
+them first; [1068](../decisions/1068-a-fork-is-a-workspace-of-its-own.md)). It is a workspace with an ID and a secret of
 its own. The hashed paths of private files, the space of everyone and what sealed work is bound to go by the ID of the first
 workspace of its line, as what is written already does; and a commit naming a workspace of the line counts as its
 signer's, its policy not waited for. A

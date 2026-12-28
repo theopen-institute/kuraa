@@ -218,7 +218,7 @@ export interface GateContext {
   /** The policy operations this device holds whole (bringing.ts, wholeOps): those a commit's policy line names, for it to count as made here (0975). None: `known`. */
   held?: Set<string>;
   /**
-   * This workspace's ID, for what a commit says it was made in (0975): here, or in one it was forked from (1067:
+   * This workspace's ID, for what a commit says it was made in (0975): here, or in one it was forked from (1068:
    * Policy.forks), whose work it goes on from. None: not asked (a commit counts as its signer's wherever it was made,
    * as before).
    */
@@ -326,10 +326,10 @@ function membersOnly(ctx: GateContext): GateContext {
   };
 }
 
-/** Whether a workspace is one this one was forked from (1067). */
+/** Whether a workspace is one this one was forked from (1068). */
 const cameFrom = (policy: Policy, workspace: string): boolean => policy.forks.some((f) => f.workspace === workspace);
 
-/** Whether a commit was made in a workspace this one was forked from alone (1067): the policy it names is that one's, which never comes here. */
+/** Whether a commit was made in a workspace this one was forked from alone (1068): the policy it names is that one's, which never comes here. */
 const madeBefore = (message: string, policy: Policy): boolean => {
   const names = trailers(message, WORKSPACE_TRAILER).flatMap((n) => n.split(/\s+/)).filter((n) => n);
   return names.length > 0 && names.every((n) => cameFrom(policy, n));
@@ -337,7 +337,7 @@ const madeBefore = (message: string, policy: Policy): boolean => {
 
 /**
  * Whether a signed commit was made in this workspace (0975), so counts as its signer's here. One naming its workspace,
- * where every name is this one's, or one it was forked from (1067: its past, and what was written there and not brought
+ * where every name is this one's, or one it was forked from (1068: its past, and what was written there and not brought
  * together yet as it was forked); and, unless the history is judged whole, every policy operation it names held here whole. A commit made in another workspace names
  * that one, or (made before commits named one) that workspace's operations, which are never this one's. An honest
  * commit of this workspace names operations its maker held: here too, once they come, as they are waited for.

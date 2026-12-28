@@ -281,7 +281,7 @@ interface State {
   ownerReads: boolean;
   /** Its sealed work carried on refs of its own (0868): as its start says, and never changed after. */
   sealedRefs: boolean;
-  /** The workspaces it was forked from (1067), as its beginning says: no operation changes them. */
+  /** The workspaces it was forked from (1068), as its beginning says: no operation changes them. */
   forks: readonly ForkedFrom[];
   /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
   privateSealed: boolean;

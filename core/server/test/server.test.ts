@@ -256,7 +256,7 @@ describe('a server, run from its folder (0099)', () => {
     expect((await a.host.peers!.people()).servers[0]!.devices.some((d) => !first.includes(d))).toBe(true);
   }, 150_000 * SLOW);
 
-  it('holds a workspace and a fork of it side by side, each its own (1067)', async () => {
+  it('holds a workspace and a fork of it side by side, each its own (1068)', async () => {
     const a = await owner();
     const data = tmp('data');
     await server(data);

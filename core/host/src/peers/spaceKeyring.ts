@@ -89,8 +89,31 @@ export class SpaceKeyring {
   /** Keys opened here, by epoch: never written down (0073: they open what is sealed, and are opened again in microseconds). */
   private readonly opened = new Map<string, EpochKey>();
   private readonly serial = serialQueue();
+  /** Spaces this device could seal nothing of, as no key to seal under opens here (prepare), each since when (0868, step 7). */
+  private readonly waiting = new Map<string, number>();
 
   constructor(private readonly ctx: KeyringContext) {}
+
+  /**
+   * Since when this device has been unable to seal its work in some space its person reads, its key not come (prepare):
+   * the earliest; null where none waits. Counted from this start of the app, as the other waits for a key are (0777).
+   */
+  async keyAwaitedSince(): Promise<number | null> {
+    if (!this.waiting.size) return null;
+    const r = await this.readers();
+    const mine = r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
+    const since = [...this.waiting].filter(([space]) => !!mine && r.policy.audienceReaders(space).has(mine)).map(([, at]) => at);
+    return since.length ? Math.min(...since) : null;
+  }
+
+  /** A space this device cannot seal in for want of its key: noted since when, and said in the log once. */
+  private waits(space: string): null {
+    if (!this.waiting.has(space)) {
+      this.waiting.set(space, Date.now());
+      this.ctx.log(`peers: nothing sealed in space ${space.slice(0, 8)}… yet: its key is not open on this device`);
+    }
+    return null;
+  }
 
   private get file(): string {
     return join(this.ctx.stateDir(), 'space-keys.json');
@@ -212,6 +235,12 @@ export class SpaceKeyring {
     return own && seals.includes(own) ? own : (seals.find((x) => boxes.some((b) => b.publicKey.toString('hex') === x)) ?? own);
   }
 
+  /** This device's own X-Wing key, and what a lockbox names it by; null where it has none. */
+  private async deviceSeal(): Promise<{ id: string; key: string } | null> {
+    const key = (await this.ctx.xwing().catch(() => null))?.publicKey.toString('hex');
+    return key ? { id: lockboxFor(key), key } : null;
+  }
+
   /** What opens a lockbox here: this device's box key and X-Wing key (0755), and its person's own key, with those before it (1041). */
   private async mine(): Promise<BoxPair[]> {
     const [box, xwing, person] = await Promise.all([this.ctx.box(), this.ctx.xwing().catch(() => null), this.ctx.personKeys()]);
@@ -238,7 +267,12 @@ export class SpaceKeyring {
    * that reads no more (a reader or a device gone), or where several heads open here, so that they come together, or
    * where no epoch's maker reads now (a new one following the latest it opens, whoever made them); and
    * lockboxes for each box key that reads and has none of it. Null where this device's person does not read the space,
-   * or none of the latest epochs opens here yet (its lockbox not come).
+   * or none of the latest epochs opens here yet (its lockbox not come: noted, keyAwaitedSince).
+   *
+   * One sealed for no one, as far as is known here, is not waited for (0868, step 7): from 0871 until then a device
+   * whose identity had named no X-Wing key made such epochs, and lost their keys as it stopped, so that every device
+   * waited for good. A new one is made, following the latest that open here, as where no maker reads now. Should its
+   * lockboxes come after all, both are heads, and the next follows both.
    */
   prepare(space: string): Promise<{ epoch: string; key: EpochKey } | null> {
     return this.serial(async () => {
@@ -249,29 +283,50 @@ export class SpaceKeyring {
       const want = this.sealFor(r, space);
       const boxes = await this.mine();
       const keys = this.keysOf(r, space, await this.records(space));
-      const heads = keys.heads();
-      const tips = keys.tips();
+      const lost = (e: { id: string }) => keys.sealedForNone(e.id) && !this.keyOf(keys, e.id, boxes);
+      const heads = keys.heads().filter((e) => !lost(e));
+      const allTips = keys.tips();
+      let tips = allTips.filter((e) => !lost(e));
+      // Only such epochs left: from the latest that open here, if any does.
+      if (!heads.length && !tips.length && allTips.length) {
+        const open = keys.allEpochs().filter((e) => this.keyOf(keys, e.id, boxes));
+        const followed = new Set(open.flatMap((e) => e.after));
+        tips = open.filter((e) => !followed.has(e.id));
+        if (!tips.length) return this.waits(space);
+        this.ctx.log(`peers: the latest key of space ${space.slice(0, 8)}… is sealed for no one: a new one made`);
+      }
       const openAll = (list: { id: string }[]) => list.map((h) => ({ id: h.id, key: this.keyOf(keys, h.id, boxes) })).filter((h): h is { id: string; key: EpochKey } => !!h.key);
       const opened = openAll(heads);
       const openedTips = openAll(tips);
       // Its lockbox not come yet: waited for, not a new start that would leave the history behind.
-      if (heads.length && !opened.length) return null;
-      if (!heads.length && tips.length && !openedTips.length) return null;
+      if (heads.length && !opened.length) return this.waits(space);
+      if (!heads.length && tips.length && !openedTips.length) return this.waits(space);
       const still = this.still(r, space);
-      const fresh = opened.filter((h) => [...keys.sealedFor(h.id)].every((b) => want.has(b) || still.has(b)));
+      // Not to those withheld from (1039); they count as readers still for whether a new epoch is due, below.
+      const not = this.notSealedTo(r, space);
+      // This device's own key, of a reader's device whether its identity has named it or not (below).
+      const device = await this.deviceSeal();
+      const fresh = opened.filter((h) => [...keys.sealedFor(h.id)].every((b) => want.has(b) || still.has(b) || b === device?.id));
       const made: SpaceKeyRecord[] = [];
       let chosen: { id: string; key: EpochKey; sealed: Set<string> };
       if (!heads.length || !fresh.length || (heads.length > 1 && opened.length === heads.length)) {
+        // Never an epoch this device could not open once the app starts again: where nothing it is sealed to is a key
+        // this device has (its identity has named none yet, or it waits for its person's), sealed to its own key too.
+        const opens = boxes.some((b) => ((id) => want.has(id) && !not.has(id))(lockboxFor(b.publicKey.toString('hex'))));
+        if (!opens && !device) return this.waits(space);
         const earlier = [...new Map([...opened, ...openedTips].map((e) => [e.id, e])).values()];
         const { epoch, key } = makeEpoch(this.ctx.workspace(), space, me, earlier);
         made.push(epoch);
         this.opened.set(epoch.id, key);
         chosen = { id: epoch.id, key, sealed: new Set() };
+        if (!opens && device) {
+          made.push(makeLockbox(this.ctx.workspace(), space, epoch.id, key, device.key, me));
+          chosen.sealed.add(device.id);
+        }
       } else chosen = { ...fresh[0]!, sealed: keys.sealedFor(fresh[0]!.id) };
-      // Not to those withheld from (1039); they count as readers still for whether a new epoch is due, above.
-      const not = this.notSealedTo(r, space);
       for (const [id, b] of want) if (!chosen.sealed.has(id) && !not.has(id)) made.push(makeLockbox(this.ctx.workspace(), space, chosen.id, chosen.key, b, me));
       if ((await this.keep(made)).length) this.sayAll();
+      this.waiting.delete(space);
       return { epoch: chosen.id, key: chosen.key };
     });
   }
@@ -295,6 +350,8 @@ export class SpaceKeyring {
       const mine = r.personOfKey.get(me.publicKey.toString('hex'));
       if (!mine) return 0;
       const boxes = await this.mine();
+      // Its own key, which an epoch it made may be sealed to alone until its person's is named (prepare).
+      const device = await this.deviceSeal();
       const made: SpaceKeyRecord[] = [];
       for (const space of new Set((await this.records()).map((x) => x.space))) {
         if (!r.policy.audienceReaders(space).has(mine)) continue;
@@ -304,7 +361,7 @@ export class SpaceKeyring {
         const still = this.still(r, space);
         for (const h of keys.heads()) {
           const sealed = keys.sealedFor(h.id);
-          if (![...sealed].every((b) => want.has(b) || still.has(b))) continue;
+          if (![...sealed].every((b) => want.has(b) || still.has(b) || b === device?.id)) continue;
           const lacking = [...want].filter(([id]) => !sealed.has(id) && !not.has(id));
           if (!lacking.length) continue;
           const key = this.keyOf(keys, h.id, boxes);

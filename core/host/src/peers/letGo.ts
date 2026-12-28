@@ -40,10 +40,11 @@ export interface LetGoItem {
   path: string;
   /** Challenges about it, worked out while it was here, to ask a whole copy now and then (each asked once). */
   challenges?: { word: string; proof: string }[];
+  // TRANSITION(0868, until 0.41): one let go of on a carrier's word, fetched back at the next round (PastVersionsKeeping).
   /**
-   * In a sealed space (0756, step 8): the pack of this device's own log that holds it whole (the log, the pack's
-   * envelope's index, its entry's place). Its challenges are about the blocks that hold it, as sealed, which a carrier
-   * keeps; it is fetched as those blocks, opened here.
+   * Let go of in a sealed space before 0868's step 7, on the word of a carrier that held it in a pack log unopened: the
+   * pack that holds it whole (the log, the pack's envelope's index, its entry's place), whose blocks are fetched and
+   * opened here. Its challenges are about those blocks, and are asked of no one.
    */
   sealed?: { log: string; at: number; entry: [number, number] };
 }
@@ -57,17 +58,12 @@ export interface WholeCopies {
   /** The answer to each version's word, from a whole copy that says it has it; none where none does. */
   prove(asked: { oid: string; item: LetGoItem; word: string }[]): Promise<Map<string, string>>;
   /**
-   * Where a version of a sealed space is held whole in this device's own log (0756, step 8), and the blocks that hold
-   * it as sealed, which its challenges are worked out over. Null where it is not (its challenges then about itself).
+   * Set where none that may read is linked now, carriers alone: they hold a sealed space unopened, so nothing is let go
+   * of on their word (0868, step 7), and what once was (LetGoItem.sealed) is all they are asked for.
    */
-  sealed?(space: string, oid: string): Promise<{ place: NonNullable<LetGoItem['sealed']>; raw: Buffer } | null>;
-  /**
-   * The blocks of this device's own sealed logs (0756, step 8): cleared where a carrier proves it holds them, while the
-   * device lets go of past versions; fetched back where it keeps them again. How many.
-   */
-  lend?(): Promise<number>;
-  /** The blocks lent asked again, a few by a challenge kept (step 8): how many asked, answered wrongly, unanswered. */
-  auditLent?(): Promise<{ asked: number; wrong: number; unanswered: number }>;
+  carriersOnly?: true;
+  /** How many bytes fetching back may bring now: the room on the disk, less what a fetch leaves free. */
+  room?(): Promise<number>;
   /**
    * The whole of a space's history ('' for the workspace's own), as a whole copy has it (0860): its pack, in a quarantine
    * that sees nothing here, for this device's damaged commits, trees and files to be read from by their ids; dropped by
@@ -669,9 +665,7 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
  * has now (no branch, space, peer's or Kuraa's own), found in what each commit of the workspace's branches and spaces
  * changed, each with where a whole copy finds it (its space, that commit, its path). Each is read, its challenges
  * worked out, and one of them asked of the whole copies: only a version one answers rightly is put in the list, and
- * only once the list is saved is it taken out of the history's objects. Versions a merge alone brought are kept. In
- * a sealed space (step 8), a version held whole in a pack of this device's own log is asked of its carriers by the
- * blocks that hold it.
+ * only once the list is saved is it taken out of the history's objects. Versions a merge alone brought are kept.
  */
 export async function letGoRound(
   repo: Repository, copies: WholeCopies, o: { minBytes?: number; now?: number; turn?: <T>(fn: () => Promise<T>) => Promise<T> } = {},
@@ -754,11 +748,7 @@ export async function letGoRound(
   for (let at = 0; at < all.length; at += BATCH) {
     const asked: { oid: string; item: LetGoItem; word: string }[] = [];
     for (const [oid, item] of all.slice(at, at + BATCH)) {
-      // In a sealed space, about the blocks a carrier keeps it in; else about the version itself.
-      const sealed = copies.sealed ? await copies.sealed(item.space, oid) : null;
-      if (sealed) item.sealed = sealed.place;
-      const data = sealed ? sealed.raw : await repo.read(oid);
-      item.challenges = challengesFor(data);
+      item.challenges = challengesFor(await repo.read(oid));
       asked.push({ oid, item, word: item.challenges[0]!.word });
     }
     const proofs = await copies.prove(asked);
@@ -814,8 +804,8 @@ const BACK_BYTES = 64 << 20;
 
 /**
  * Every version in the device's list fetched back from the whole copies, a batch at a time, each checked against its
- * id; the list emptied as they come (its file gone with the last). How many came back, and how many did not, noted in
- * the device's `facts` for Health where given.
+ * id; the list emptied as they come (its file gone with the last), while there is room on the disk. How many came back,
+ * and how many did not, noted in the device's `facts` for Health where given.
  */
 export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only?: (item: LetGoItem) => boolean; facts?: PastVersionsFacts } = {}): Promise<{ back: number; lacking: number }> {
   const gitDir = await repo.gitDir();
@@ -830,10 +820,12 @@ export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only
       batch.push({ oid, item });
       bytes += item.size;
     }
-    const kept: string[] = [];
-    // One here already (fetched when read) is only taken off the list.
-    for (const { oid } of batch) if (await repo.has(oid)) kept.push(oid);
-    const got = await copies.get(batch.filter((b) => !kept.includes(b.oid)));
+    if (copies.room && bytes > (await copies.room())) break;
+    // One here already (fetched when read) is only taken off the list. By `missing`, not `has`, which says those let go
+    // of are had (fetchingFirst): the host's own repository is asked.
+    const gone = new Set(await repo.missing(batch.map((b) => b.oid)));
+    const kept = batch.map((b) => b.oid).filter((oid) => !gone.has(oid));
+    const got = await copies.get(batch.filter((b) => gone.has(b.oid)));
     for (const [oid, data] of got) if ((await repo.writeBlob(data)) === oid) kept.push(oid);
     await list.remove(kept);
     back += kept.length;
@@ -851,7 +843,7 @@ export async function fetchBack(repo: Repository, copies: WholeCopies, o: { only
  */
 export async function audit(repo: Repository, copies: WholeCopies, o: { count?: number; facts?: PastVersionsFacts } = {}): Promise<boolean> {
   const list = letGoListFor(await repo.gitDir());
-  const open = (await list.entries()).filter(([, item]) => item.challenges?.length);
+  const open = (await list.entries()).filter(([, item]) => item.challenges?.length && !item.sealed);
   const picked: [string, LetGoItem][] = [];
   for (let n = o.count ?? 2; n > 0 && open.length; n--) picked.push(...open.splice(randomBytes(4).readUInt32BE(0) % open.length, 1));
   if (!picked.length) return true;
@@ -905,26 +897,21 @@ export class PastVersionsKeeping {
     const list = letGoListFor(await repo.gitDir());
     const facts = this.o.facts?.();
     const fetchedWhenOpened = this.o.setting?.().fetched ?? false;
-    // The versions let go of, and the blocks lent (step 8), asked again; how they were answered kept for Health.
-    const versionsRight = fetchedWhenOpened ? await audit(repo, copies, facts ? { facts } : {}) : false;
-    const lent = fetchedWhenOpened && copies.auditLent ? await copies.auditLent() : null;
-    if (lent?.asked && facts) {
-      const before = facts.checked(await repo.gitDir());
-      const fresh = before && Date.now() - before.at < 60_000 ? before : { asked: 0, wrong: 0, unanswered: 0 };
-      facts.noteChecked(await repo.gitDir(), { asked: fresh.asked + lent.asked, wrong: fresh.wrong + lent.wrong, unanswered: fresh.unanswered + lent.unanswered });
+    // Those let go of on a carrier's word (LetGoItem.sealed) back first, whatever the setting: let go of again below, on
+    // the word of a whole copy that reads them.
+    if ((await list.entries()).some(([, item]) => item.sealed)) {
+      const r = await fetchBack(repo, copies, { only: (item) => !!item.sealed, ...(facts ? { facts } : {}) });
+      if (!r.lacking) facts?.noteLacking(await repo.gitDir(), 0);
+      this.o.log(`past versions: ${r.back} let go of on a carrier's word fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);
     }
-    if (fetchedWhenOpened && versionsRight && !lent?.wrong && !lent?.unanswered) {
+    if (copies.carriersOnly) return;
+    // The versions let go of asked again; how they were answered kept for Health.
+    if (fetchedWhenOpened && (await audit(repo, copies, facts ? { facts } : {}))) {
       const r = await letGoRound(repo, copies, this.o.turn ? { turn: this.o.turn } : {});
       if (r.versions) this.o.log(`past versions: let go of ${r.versions} (${Math.round(r.bytes / 1048576)} MB), a whole copy has them`);
-      const lent = (await copies.lend?.()) ?? 0;
-      if (lent) this.o.log(`past versions: ${lent} blocks of this device's sealed logs let go of, a carrier has them`);
       return;
     }
-    if (!(await list.size())) {
-      const back = (await copies.lend?.()) ?? 0;
-      if (back) this.o.log(`past versions: ${back} blocks of this device's sealed logs fetched back`);
-      return;
-    }
+    if (!(await list.size())) return;
     if (fetchedWhenOpened) this.o.log('past versions: a whole copy did not answer for what it holds rightly: fetching back what was let go of');
     const r = await fetchBack(repo, copies, facts ? { facts } : {});
     this.o.log(`past versions: ${r.back} fetched back${r.lacking ? `, ${r.lacking} not to be had now` : ''}`);
@@ -932,8 +919,7 @@ export class PastVersionsKeeping {
 
   /**
    * Who reads what changed (0756): what was let go of in a space this device's person reads no more fetched back now,
-   * while whole copies and carriers still hold it for them (a carrier keeps such a log UNREAD_GRACE_MS). `reads`: whether
-   * they read a space now. How many came, and how many could not.
+   * while it is still to be had. `reads`: whether they read a space now. How many came, and how many could not.
    */
   async unread(reads: (space: string) => boolean): Promise<{ back: number; lacking: number } | null> {
     const copies = this.o.copies();

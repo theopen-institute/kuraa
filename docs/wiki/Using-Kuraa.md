@@ -61,8 +61,9 @@ experimental, and said so in its option, under it while chosen and in Health
 people are signed in on the device, each one's choice holds for their own workspaces alone
 ([0831](../decisions/0831-what-the-core-audit-of-15-december-found.md)). Kept,
 the device is a whole copy of what it reads. Fetched when
-opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history (a server, or
-someone's computer) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
+opened, it lets go of earlier versions of files of 1 MB or more once a device that keeps the whole history and can read it
+(someone's computer, or a server of a workspace that is not sealed:
+[0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md)) has shown it holds them, fetches one back when it is opened and keeps it for 30 days after it was
 last opened (each workspace says how many it keeps so, with *Let them go now*); the files as they are now, and the
 history itself, always stay. Either way, in a sealed workspace the device carries, sealed and whole, what others read
 there, which it cannot open ([0829](../decisions/0829-carrying-apart-from-past-versions.md)). Such a device takes others' history without those earlier

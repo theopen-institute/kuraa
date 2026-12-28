@@ -1,6 +1,6 @@
 // TRANSITION(0868, until 0.35): the pack logs, the way sealed work travelled before sealed refs (0868), carried and read
 // beside them until the trial ends (step 7): this module, its store (`pack-logs/`, `pack-logs.json`), the `pack-logs`
-// message (messages.ts) and what counts on them (`large`, `away`, lent blocks) go together, once refs are the one way.
+// message (messages.ts) and what counts on them (`large`, `away`) go together, once refs are the one way.
 //
 // Sealed pack logs between readers (0073, step 3a): for each space its person reads, this device keeps a Hypercore of
 // its own, sealed by the space's keys (spaceKeyring.ts), and appends a pack to it as the space's branches move here:
@@ -28,7 +28,7 @@
 // sealed), and so passes them on to readers who meet it and not each other; one it keeps already it keeps on once its
 // key is cut, while that key's person reads the space still (0859), as readers read it (0830). It counts what it keeps against each
 // log's signer (CARRY_MOST), lets go of a log whose signer reads its space no more (a week after, UNREAD_GRACE_MS, so
-// that what that device lent comes back to it first: 0756), and clears what the log's own device says it keeps no more
+// that what that device let go of comes back to it first: 0756), and clears what the log's own device says it keeps no more
 // (its older snapshot). A reader too reads nothing more of a log whose signer reads its space no more (readLog): what
 // that device writes after, under an epoch it still holds, is not taken in.
 //
@@ -48,16 +48,14 @@
 // (16); the log's key and the block's index its associated data, so a block opens only where it was written. A carrier
 // (step 4) keeps the blocks as they are, padding and all, and opens none.
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
-import { challengesFor, LARGE_FILE_BYTES, letGoFile, letGoListFor, openedListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
+import { LARGE_FILE_BYTES, letGoFile, letGoListFor, openedListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { fileFromEntry, largeEntries } from './packEntries.js';
-import { MAX_PROVED_BLOCKS, type BlocksAsked } from './pastVersions.js';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import Corestore, { type Core, type Encryption } from 'corestore';
 import Protomux from 'protomux';
 import { packLogText } from '@kuraa-writer/kernel/signed';
-import { hashing, randomBytes } from '../base/crypto.js';
 import { readIfThere, setAsideUnreadable, isThereFollowing } from '../base/files.js';
 import { writePrivate, type KeyPair } from '../base/keys.js';
 import type { Repository } from '../repository.js';
@@ -362,17 +360,15 @@ export interface Snapshot {
 interface State {
   /**
    * `base`: where its first pack built on others' logs (0757), about how large their snapshot was: its own comes then.
-   * `data`: the shelves its last pack carried (the everyone-space's). `large`, `lent`, `lentChecks`: where its large
-   * files are, and its blocks cleared once a carrier held them (0756). `named`: the log's name in the store, where it
-   * is not the first, `packs/<space>`; `former`: the logs this device wrote the space in before, bound to signing keys
+   * `data`: the shelves its last pack carried (the everyone-space's). `large`: where its large
+   * files are (0756). `named`: the log's name in the store, where it is not the first, `packs/<space>`; `former`: the logs this device wrote the space in before, bound to signing keys
    * it has no more (0859: cut in a rotation or a recovery), the latest last.
    */
-  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; base?: number; data?: Record<string, string>; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[]; named?: string; former?: PackLogBinding[] }>;
+  mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number; base?: number; data?: Record<string, string>; large?: Record<string, OwnPlace>; named?: string; former?: PackLogBinding[] }>;
   /**
-   * `large`: where each of its packs this device took holds a large file whole, while its log keeps the pack; `lent`,
-   * `lentChecks`: its blocks cleared here once a carrier held them, on a device that let go of past versions (0756).
+   * `large`: where each of its packs this device took holds a large file whole, while its log keeps the pack.
    */
-  theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number; large?: Record<string, OwnPlace>; lent?: number; lentChecks?: LentCheck[] }>;
+  theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number; large?: Record<string, OwnPlace> }>;
   /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
   carried?: Record<string, { binding: PackLogBinding; snapshots?: number[]; unread?: number }>;
 }
@@ -384,25 +380,6 @@ interface Leaving {
   data: Buffer;
   large: Record<string, [number, number]> | undefined;
 }
-
-/** A challenge about a run of blocks this device cleared once a carrier held them (0756, step 8), kept to ask again. */
-interface LentCheck {
-  first: number;
-  last: number;
-  word: string;
-  proof: string;
-}
-
-/** A log whose blocks a device that let go of past versions lends to the carriers (0756): its own, or another's it reads. */
-interface Lendable {
-  binding: PackLogBinding;
-  snapshots?: Snapshot[];
-  lent?: number;
-  lentChecks?: LentCheck[];
-}
-
-/** Challenges kept for each run cleared, beside the one asked as it was. */
-const LENT_CHECKS = 3;
 
 /** How long a carrier keeps the log of a signer who reads its space no more (0756): time for what it let go of to come back. */
 export const UNREAD_GRACE_MS = 7 * 24 * 3600_000;
@@ -736,9 +713,6 @@ export class SealedPacks {
       ...(base !== undefined && !snapshots.length ? { base } : {}),
       ...(Object.keys(shelves).length ? { data: shelves } : {}),
       ...(Object.keys(places).length ? { large: places } : {}),
-      // Its blocks cleared once a carrier held them, kept as they were (lendLogs, auditLent).
-      ...(before?.lent !== undefined ? { lent: before.lent } : {}),
-      ...(before?.lentChecks?.length ? { lentChecks: before.lentChecks } : {}),
       ...((named ?? before?.named) ? { named: named ?? before!.named } : {}),
       ...(rebound ? { former: [...(held!.former ?? []), held!.binding].slice(-MOST_FORMER) } : before?.former?.length ? { former: before.former } : {}),
     };
@@ -819,8 +793,7 @@ export class SealedPacks {
 
   /**
    * After this device's snapshot that left versions out (0769): what it let go of moved in its list to where the
-   * snapshot says, its challenges worked out afresh over those blocks as sealed (none where they are not here):
-   * those carried, to the snapshot itself; those left out, to the snapshot that holds them.
+   * snapshot says: those carried, to the snapshot itself; those left out, to the snapshot that holds them.
    */
   private async followOwn(log: string, at: number, leaving: Leaving): Promise<void> {
     const list = letGoListFor(await this.ctx.git().gitDir());
@@ -831,18 +804,14 @@ export class SealedPacks {
     ];
     for (const [oid, place] of places) {
       const item = await list.get(oid);
-      if (!item) continue;
-      const [first, last] = blocksOf(place);
-      const raw = last - first < MAX_PROVED_BLOCKS ? await this.rawBlocks(place) : null;
-      moved.set(oid, { ...item, sealed: place, challenges: raw ? challengesFor(raw) : [] });
+      if (item) moved.set(oid, { ...item, sealed: place, challenges: [] });
     }
     if (moved.size) await list.add(moved);
   }
 
   /**
    * The versions a snapshot of another's left out (0769) that are not here: listed as let go of, at the place it
-   * names, their challenges worked out over those blocks as sealed where they are here. A device of full history
-   * fetches them back at its next round, told now; one that lets them go keeps them listed.
+   * names, and fetched back at this device's next round, told now.
    */
   private async listAway(space: string, away: Record<string, Away>): Promise<void> {
     const git = this.ctx.git();
@@ -851,10 +820,7 @@ export class SealedPacks {
     const items = new Map<string, LetGoItem>();
     for (const [oid, a] of Object.entries(away)) {
       if ((await list.get(oid)) || (await git.has(oid))) continue;
-      const sealed = { log: a.log, at: a.at, entry: a.entry };
-      const [first, last] = blocksOf(sealed);
-      const raw = last - first < MAX_PROVED_BLOCKS ? await this.rawBlocks(sealed) : null;
-      items.set(oid, { type: 'blob', size: a.size, space: named, commit: a.commit, path: a.path, sealed, ...(raw ? { challenges: challengesFor(raw) } : {}) });
+      items.set(oid, { type: 'blob', size: a.size, space: named, commit: a.commit, path: a.path, sealed: { log: a.log, at: a.at, entry: a.entry } });
     }
     if (!items.size) return;
     await list.add(items);
@@ -1128,7 +1094,7 @@ export class SealedPacks {
       const reads = r.signerReads(x.binding.by, x.binding.space);
       // Its signer reads it no more (its key no reader's, now or once: a key cut while its person reads the space still
       // is kept on, 0859, as readers read it, 0830): kept a while (UNREAD_GRACE_MS), so that what their device let go
-      // of, and lent to carriers, comes back to it first (0756).
+      // of comes back to it first (0756).
       if (!reads && x.unread === undefined) {
         x.unread = now;
         gone = true;
@@ -1378,8 +1344,8 @@ export class SealedPacks {
 
   /**
    * Versions this device let go of held in another's log (0756), that log having taken a snapshot that holds them
-   * (`large`, at `at`): moved there, with challenges worked out afresh over its blocks as sealed, here as it was just
-   * read, where they were in that log, or in one that no longer keeps where they were. Before the log clears the packs
+   * (`large`, at `at`): moved there, where they were in that log, or in one that no longer keeps where they were.
+   * Before the log clears the packs
    * between its two snapshots, which carriers no longer keep either. Never one in this device's own logs, which roll no
    * more once it let go.
    */
@@ -1399,10 +1365,7 @@ export class SealedPacks {
       if (!item?.sealed || Object.values(state.mine).some((m) => m.binding.core === item.sealed!.log)) continue;
       const was = state.theirs[item.sealed.log];
       if (item.sealed.log !== log && was && keptBy(was.snapshots, item.sealed.at)) continue;
-      const [first, last] = blocksOf(place);
-      if (last - first >= MAX_PROVED_BLOCKS) continue;
-      const raw = await this.rawBlocks(place);
-      if (raw) moved.set(oid, { ...item, sealed: place, challenges: challengesFor(raw) });
+      moved.set(oid, { ...item, sealed: place, challenges: [] });
     }
     if (!moved.size) return;
     await list.add(moved);
@@ -1438,202 +1401,9 @@ export class SealedPacks {
     }
   }
 
-  /**
-   * The logs whose blocks a device that let go of past versions (0756, step 8) lends: its own, and others' it reads
-   * and has taken in (how far: `to`), each with its log open here. Another's not open now (not read since this device
-   * started) is left for a round when it is.
-   */
-  private async lendable(): Promise<{ log: Lendable; core: Core; to: number }[]> {
-    const state = await this.load();
-    const out: { log: Lendable; core: Core; to: number }[] = [];
-    for (const mine of Object.values(state.mine)) {
-      if (!mine.binding.core) continue;
-      const { core } = await this.core(mine.binding, true);
-      out.push({ log: mine, core, to: core.length });
-    }
-    for (const theirs of Object.values(state.theirs)) {
-      const core = this.cores.get(theirs.binding.core);
-      if (core) out.push({ log: theirs, core, to: Math.min(theirs.taken, core.length) });
-    }
-    return out;
-  }
-
-  /**
-   * A device that let go of past versions (0756, step 8) keeps none of the blocks of the logs it holds that a carrier
-   * holds: of its own, and of others' it has taken in, those their snapshots keep (0073, *Decided* 11), in runs, each
-   * asked of the carriers by a challenge about them as sealed (`prove`) and cleared here once one answers rightly; how
-   * far each log is cleared so kept (`lent`). Its personal backup keeps its own as they were. A device that keeps its
-   * past versions again fetches them back. How many blocks were cleared, or fetched back.
-   */
-  async lendLogs(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>): Promise<number> {
-    const letGo = isThereFollowing(letGoFile(await this.ctx.git().gitDir()));
-    let n = 0;
-    for (const { log, core, to: end } of await this.lendable()) {
-      if (!letGo) {
-        n += await this.fetchLentBack(log, core);
-        continue;
-      }
-      // Runs of blocks held here, from where it was cleared to the end taken in.
-      const runs: [number, number][] = [];
-      for (let i = log.lent ?? 0; i < end; i++) {
-        if (!keptBy(log.snapshots, i) || !(await core.has(i))) continue;
-        const run = runs.at(-1);
-        if (run && run[1] === i - 1 && i - run[0] < MAX_PROVED_BLOCKS) run[1] = i;
-        else runs.push([i, i]);
-      }
-      if (!runs.length) continue;
-      const asked: BlocksAsked[] = [];
-      const answers = new Map<string, string>();
-      const later = new Map<string, LentCheck[]>();
-      for (const [first, last] of runs) {
-        // One challenge asked now, and LENT_CHECKS more kept to ask later (auditLent): worked out in one reading.
-        const words = Array.from({ length: 1 + LENT_CHECKS }, () => randomBytes(32).toString('hex'));
-        const hs = words.map((w) => hashing('sha256').update(Buffer.from(w, 'hex')));
-        let whole = true;
-        for (let i = first; i <= last && whole; i++) {
-          const b = await core.get(i, { raw: true, wait: false }).catch(() => null);
-          if (b) for (const h of hs) h.update(b);
-          else whole = false;
-        }
-        if (!whole) break;
-        const proofs = hs.map((h) => h.digest('hex'));
-        const oid = randomBytes(20).toString('hex');
-        asked.push({ oid, log: log.binding.core, first, last, word: words[0]! });
-        answers.set(oid, proofs[0]!);
-        later.set(oid, words.slice(1).map((word, i) => ({ first, last, word, proof: proofs[i + 1]! })));
-      }
-      const proofs = await prove(asked);
-      // Cleared in order, up to the first run no carrier answered for rightly.
-      let to = log.lent ?? 0;
-      for (const a of asked) {
-        if (proofs.get(a.oid) !== answers.get(a.oid)) break;
-        await core.clear(a.first, a.last + 1);
-        n += a.last + 1 - a.first;
-        to = a.last + 1;
-        log.lentChecks = [...(log.lentChecks ?? []), ...later.get(a.oid)!];
-      }
-      if (to > (log.lent ?? 0)) {
-        log.lent = to;
-        await this.save();
-      }
-    }
-    return n;
-  }
-
-  /**
-   * A log's blocks this device cleared once a carrier held them (lendLogs), fetched back from whoever holds them; once
-   * all are here, no longer lent. How many came.
-   */
-  private async fetchLentBack(log: Lendable, core: Core): Promise<number> {
-    if (!log.lent) return 0;
-    let back = 0;
-    for (let i = 0; i < log.lent; i++) {
-      if (!keptBy(log.snapshots, i) || (await core.has(i))) continue;
-      if (!(await core.get(i, { timeout: 60_000 }).catch(() => null))) break;
-      back++;
-    }
-    if (await this.allHeld(core, log.snapshots, log.lent)) {
-      delete log.lent;
-      delete log.lentChecks;
-      await this.save();
-    }
-    return back;
-  }
-
-  /**
-   * The blocks this device cleared once a carrier held them, asked again (0756): a few runs, each by a challenge kept as
-   * it was cleared (asked once). A log any of whose runs a carrier answers for wrongly, or none answers for, has its
-   * blocks fetched back from whoever still holds them, and is no longer lent (lendLogs lends them again to a carrier
-   * that proves them). How many were asked, answered wrongly, and not answered.
-   */
-  async auditLent(prove: (asked: BlocksAsked[]) => Promise<Map<string, string>>, o: { count?: number } = {}): Promise<{ asked: number; wrong: number; unanswered: number }> {
-    const held = await this.lendable();
-    const open = held.flatMap((h) => (h.log.lentChecks ?? []).map((c) => ({ h, c })));
-    const picked: typeof open = [];
-    for (let n = o.count ?? 2; n > 0 && open.length; n--) picked.push(...open.splice(randomBytes(4).readUInt32BE(0) % open.length, 1));
-    if (!picked.length) return { asked: 0, wrong: 0, unanswered: 0 };
-    for (const { h, c } of picked) h.log.lentChecks = h.log.lentChecks!.filter((x) => x !== c);
-    await this.save();
-    const asked = picked.map(({ h, c }) => ({ oid: randomBytes(20).toString('hex'), h, c }));
-    const proofs = await prove(asked.map(({ oid, h, c }) => ({ oid, log: h.log.binding.core, first: c.first, last: c.last, word: c.word })));
-    let wrong = 0;
-    let unanswered = 0;
-    const failed = new Set<(typeof held)[number]>();
-    for (const { oid, h, c } of asked) {
-      const p = proofs.get(oid);
-      if (p === c.proof) continue;
-      if (p === undefined) unanswered++;
-      else wrong++;
-      failed.add(h);
-    }
-    for (const { log, core } of failed) {
-      const back = await this.fetchLentBack(log, core);
-      this.ctx.log(`peers: a carrier did not answer for the blocks of pack log ${log.binding.core.slice(0, 8)}… it holds: ${back} fetched back${log.lent ? ', not all to be had now' : ''}`);
-    }
-    return { asked: asked.length, wrong, unanswered };
-  }
-
-  /** Whether a log holds here every block below `to` its snapshots keep. */
-  private async allHeld(core: Core, snapshots: Snapshot[] | undefined, to: number): Promise<boolean> {
-    for (let i = 0; i < to; i++) if (keptBy(snapshots, i) && !(await core.has(i))) return false;
-    return true;
-  }
-
-  /** Whether this device carries others' logs (0073, steps 4 and 6): any device of a sealed workspace, a server's or a person's (0829). */
-  carries(): boolean {
-    return this.ctx.carrier() || this.ctx.carriesForOthers();
-  }
-
-  /** Whether another device is a server that carries (step 4). */
-  isCarrier(device: string): boolean {
-    return this.ctx.isCarrier(device);
-  }
-
   /** Whether another device may carry: a server, or in a sealed workspace any person's device, by its mode (step 6). */
   mayCarry(device: string): boolean {
     return this.ctx.isCarrier(device) || this.ctx.sealed();
-  }
-
-  /**
-   * The blocks a place spans, as sealed (0756, step 8), of a log held here: this device's own, or another's it reads.
-   * What a challenge to a carrier is worked out over. Null where a block is not here.
-   */
-  async rawBlocks(place: SealedPlace): Promise<Buffer | null> {
-    const core = await this.heldCore(place.log);
-    if (!core) return null;
-    const [first, last] = blocksOf(place);
-    const parts: Buffer[] = [];
-    for (let i = first; i <= last; i++) {
-      const b = await core.get(i, { raw: true, wait: false }).catch(() => null);
-      if (!b) return null;
-      parts.push(Buffer.from(b));
-    }
-    return Buffer.concat(parts);
-  }
-
-  /** A log open here by its key: this device's own (opened if it is not), another's it reads, or one it carries. */
-  private async heldCore(log: string): Promise<Core | null> {
-    const own = Object.values((await this.load()).mine).find((m) => m.binding.core === log);
-    if (own) return (await this.core(own.binding, true)).core;
-    return this.cores.get(log) ?? this.carriedOpen.get(log)?.core ?? null;
-  }
-
-  /**
-   * A carrier's answer to a challenge about blocks of a log it keeps (0756, step 8): SHA-256 of the word and the blocks,
-   * as sealed, one after another. A log it carries, reads or wrote (every device keeps those it carries whole). Only from
-   * blocks held here: null where one is not, or it keeps no such log.
-   */
-  async proveBlocks(log: string, first: number, last: number, word: string): Promise<string | null> {
-    if (!this.carries()) return null;
-    const core = await this.heldCore(log);
-    if (!core) return null;
-    const h = hashing('sha256').update(Buffer.from(word, 'hex'));
-    for (let i = first; i <= last; i++) {
-      const b = await core.get(i, { raw: true, wait: false }).catch(() => null);
-      if (!b) return null;
-      h.update(b);
-    }
-    return h.digest('hex');
   }
 
   /**

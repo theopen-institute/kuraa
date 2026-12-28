@@ -7,7 +7,6 @@
 // its envelope says; a carrier that keeps a log whole and opens none of it.
 import { afterEach, describe, expect, it } from 'vitest';
 import { duplexPair } from 'node:stream';
-import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +14,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import fc from 'fast-check';
-import Corestore from 'corestore';
+import Corestore, { type Core } from 'corestore';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
 import { STATE_FOLDERS } from '../src/base/stateFolder.js';
 import { makeOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
@@ -24,7 +23,7 @@ import type { Identity } from '../src/peers/identity.js';
 import type { PeerLink } from '../src/peers/link.js';
 import { checkMessage } from '../src/peers/messages.js';
 import { SpaceKeyring } from '../src/peers/spaceKeyring.js';
-import { bindLog, BLOCK, blocksOf, NoKey, SEALED_SPACES, SealedPacks, SpaceSealing } from '../src/peers/sealedPacks.js';
+import { bindLog, BLOCK, NoKey, SEALED_SPACES, SealedPacks, SpaceSealing } from '../src/peers/sealedPacks.js';
 import type { BoxPair } from '../src/peers/spaceKeys.js';
 import { makeEpochKey, type EpochKey } from '../src/signer.js';
 import { repositoryAt } from '../src/repositoryAt.js';
@@ -306,10 +305,16 @@ const sealedRef = (of: Device) => `${SEALED_SPACES}${hex(of.signing)}/${SPACE}/h
 /** The log a device keeps of the space, as its own state says. */
 const ownLog = (d: Device): string => (JSON.parse(readFileSync(join(d.dir, '.git', 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string } }> }).mine[SPACE]!.binding.core;
 
+/** A block of a log a device holds, as it is sealed: its own log, or another's it reads. */
+async function rawBlock(d: Device, log: string, index: number): Promise<Buffer> {
+  const { cores, mineOpen } = d.packs as unknown as { cores: Map<string, Core>; mineOpen: Map<string, { core: Core }> };
+  const core = cores.get(log) ?? [...mineOpen.values()].map((o) => o.core).find((c) => c.key?.toString('hex') === log);
+  return Buffer.from((await core!.get(index, { raw: true, wait: false }))!);
+}
+
 /** The epoch a block of a log is sealed under, as its padding says (read raw: as a carrier holds it). */
 async function epochOf(d: Device, log: string, index: number): Promise<string> {
-  const raw = await d.packs.rawBlocks({ log, at: index - 1, entry: [0, 1] });
-  return raw!.subarray(0, 32).toString('hex');
+  return (await rawBlock(d, log, index)).subarray(0, 32).toString('hex');
 }
 
 /** Moves of the space packed, and every message they bring about delivered. */
@@ -356,8 +361,7 @@ describe('a sealed pack log (0073, step 3; 0792, A3)', () => {
     expect(await c.packs.held(log)).toBeNull();
     // And its blocks, had they come, open for no key here: Cy's keyring has no lockbox for him.
     const sealing = new SpaceSealing((epoch) => c.ring.open(SPACE, epoch));
-    const raw = await a.packs.rawBlocks({ log, at: -1, entry: [0, 1] });
-    await expect(sealing.decrypt(0, Buffer.from(raw!), { key: Buffer.from(log, 'hex') })).rejects.toBeInstanceOf(NoKey);
+    await expect(sealing.decrypt(0, await rawBlock(a, log, 0), { key: Buffer.from(log, 'hex') })).rejects.toBeInstanceOf(NoKey);
     expect(git(c.dir, 'for-each-ref', SEALED_SPACES)).toBe('');
   }, 60_000);
 
@@ -499,7 +503,7 @@ describe('a log bound to a signing key cut since (0859)', () => {
     expect(ownLog(a)).toBe(after);
   }, 60_000);
 
-  it('keeps a large file’s past version in the old log checkable and readable: its carrier proves the same blocks after the rotation, and the device reads it from there (0859, 0756)', async () => {
+  it('keeps a large file’s past version in the old log readable after the rotation (0859, 0756)', async () => {
     const a = device('ada', ada);
     const s = device('server', null, { carrier: true });
     await join2(a, s);
@@ -513,15 +517,8 @@ describe('a log bound to a signing key cut since (0859)', () => {
     const large = (JSON.parse(readFileSync(join(a.dir, '.git', 'kuraa', 'history', 'pack-logs.json'), 'utf8')) as { mine: Record<string, Mine> }).mine[SPACE]!.large?.[oid];
     expect(large).toBeDefined();
     const place = { log: before, ...large! };
-    const [first, last] = blocksOf(place);
     const length = (await a.packs.held(before))!.length;
     await until(async () => ((await s.packs.carriedHeld(before))?.held.length ?? 0) === length, 20_000, 'the log carried whole');
-    // A challenge as letting the version go asks one (letGo.ts audit): SHA-256 of a word and the blocks, as sealed.
-    const word = randomBytes(32).toString('hex');
-    const raw = (await a.packs.rawBlocks(place))!;
-    const proof = createHash('sha256').update(Buffer.from(word, 'hex')).update(raw).digest('hex');
-    expect(await s.packs.proveBlocks(before, first, last, word)).toBe(proof);
-
     // Ada's recovery key rotated: her next pack goes to a new log, the old one hers as a former log.
     world.once.set(hex(a.signing), ada.id);
     a.signing = crypto.keyPair();
@@ -530,9 +527,7 @@ describe('a log bound to a signing key cut since (0859)', () => {
     commit(a, 'plan.md', 'after the key was rotated\n');
     await moved(a);
     expect(ownLog(a)).not.toBe(before);
-    // Its carrier answers the same challenge about the old log as before: the audit of a version let go into it holds.
-    expect(await s.packs.proveBlocks(before, first, last, word)).toBe(proof);
-    // And the device reads the version from the old log, by its key, checked against its id.
+    // The device reads the version from the old log, by its key, checked against its id.
     expect((await a.packs.versionFrom(place, oid))?.equals(photo)).toBe(true);
   }, 60_000);
 });

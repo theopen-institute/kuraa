@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson } from '../src/peers/person.js';
 import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
-import { audit, fetchBack, KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, openedListFor, versionSourceFor } from '../src/peers/letGo.js';
+import { KEPT_OPENED_MS, letGoFile, letGoListFor, letGoRound, PastVersionsKeeping, PastVersionsSetting, versionSourceFor } from '../src/peers/letGo.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -80,6 +80,29 @@ const here = (dir: string, oid: string) => {
     return false;
   }
 };
+
+/**
+ * A version let go of as it was until 0868's step 7, on the word of a carrier: listed at the place in a pack log that
+ * holds it whole, and gone from here.
+ */
+async function letGoByLog(h: RunningHost, v: { oid: string; size: number; space: string; commit: string; path: string }): Promise<void> {
+  const place = await h.host.peers!.node.sealedPacks.whereIs(v.space, v.oid);
+  expect(place).not.toBeNull();
+  await letGoListFor(await h.host.git.gitDir()).add(new Map([[v.oid, { type: 'blob', size: v.size, space: v.space, commit: v.commit, path: v.path, sealed: place! }]]));
+  await h.host.git.dropVersions([v.oid]);
+}
+
+/** A round of a device's as its host makes one, past versions fetched when opened. */
+async function roundOf(h: RunningHost, dir: string): Promise<string[]> {
+  const said: string[] = [];
+  const keeping = new PastVersionsKeeping({ repo: () => h.host.git, copies: () => versionSourceFor(dir), log: (m) => void said.push(m), setting: () => new PastVersionsSetting(true) });
+  try {
+    await keeping.round();
+  } finally {
+    keeping.close();
+  }
+  return said;
+}
 
 async function start(dir: string, who: Awaited<ReturnType<typeof createPerson>> | null, signing: { publicKey: Buffer; secretKey: Buffer }, net: { spacesSealedOnly?: boolean; packLogs?: boolean; unsealed?: boolean } = {}): Promise<RunningHost> {
   // PEER_LOG=1: what each device does, said by the last letters of its folder.
@@ -151,7 +174,7 @@ describe('past versions let go of, with a server as the whole copy (0756)', () =
 });
 
 describe('past versions let go of in a sealed workspace, its server a carrier (0756, step 8)', () => {
-  it('lets a version of a space go once the server proves it holds the blocks of Ada’s log that hold it, and reads it from them', async () => {
+  it('lets nothing go on the server’s word, and fetches back from Ada’s log there what was let go of on it before (0868, step 7)', async () => {
     // By pack logs, as devices wrote them until 0868's step 7.
     const byLogs = { packLogs: true };
     const ada = await createPerson('Ada', join(tmp('person'), 'person.json'));
@@ -201,41 +224,25 @@ describe('past versions let go of in a sealed workspace, its server a carrier (0
     }, 30_000, 'Ada’s log carried whole by the server');
     expect(here(dirS, version)).toBe(false);
 
-    // A round: the server, no whole copy, proves the blocks that hold the first take; Ada's device lets it go.
+    // The server holds the first take sealed, and cannot say it has it: a round lets nothing go.
     const copies = versionSourceFor(dirA);
-    expect(copies).not.toBeNull();
-    expect(await letGoRound(a.host.git, copies!)).toEqual({ versions: 1, bytes: first.length });
-    expect(here(dirA, version)).toBe(false);
-    const item = await letGoListFor(await a.host.git.gitDir()).get(version);
-    expect(item).toMatchObject({ space, commit: made, path: 'photo.bin', sealed: { log: core } });
-
-    // Her device keeps none of her log's blocks the server proves it holds: cleared here, carried there.
-    // (What it held before: not every block of the log where the log has taken a second snapshot by now, which lets
-    // go of the blocks between the two; counted by the log's length, the blocks never came "back" one run in four.)
-    const had = (await a.host.peers!.node.sealedPacks.held(core))!.held;
-    expect(await copies!.lend!()).toBeGreaterThan(2);
-    const kept = (await a.host.peers!.node.sealedPacks.held(core))!;
-    expect(kept.held).toEqual([]);
-    expect((await s.host.peers!.node.sealedPacks.carriedHeld(core))!.held.length).toBe(kept.length);
-
-    // The blocks lent asked again now and then, by challenges kept as they were cleared: the server holds them.
-    expect(await copies!.auditLent!()).toEqual({ asked: 2, wrong: 0, unanswered: 0 });
-
-    // Read as the history reads it: from the blocks of her log the server holds, opened here, checked against its id.
-    expect((await a.host.git.fileAt(made, 'photo.bin'))?.equals(first)).toBe(true);
+    expect(copies?.carriersOnly).toBe(true);
+    expect((await a.host.peers!.node.wholeCopies()).known).toMatchObject([{ here: true }]);
+    expect(await letGoRound(a.host.git, copies!)).toEqual({ versions: 0, bytes: 0 });
     expect(here(dirA, version)).toBe(true);
 
-    // She keeps past versions again: what was let go of comes back, and her log's blocks with it.
-    expect(await fetchBack(a.host.git, copies!)).toEqual({ back: 0, lacking: 0 });
+    // As her device was before: the take let go of on the server's word, and her log's blocks with it, held there alone.
+    await letGoByLog(a, { oid: version, size: first.length, space, commit: made, path: 'photo.bin' });
+    const { core: log } = [...(a.host.peers!.node.sealedPacks as unknown as { mineOpen: Map<string, { core: { key: Buffer; length: number; clear(from: number, to: number): Promise<unknown> } }> }).mineOpen.values()].find((o) => o.core.key.toString('hex') === core)!;
+    await log.clear(0, log.length);
+    expect((await a.host.peers!.node.sealedPacks.held(core))!.held).toEqual([]);
+    expect(here(dirA, version)).toBe(false);
+
+    // Her next round has it back, from those blocks, opened here; and keeps it, as no copy that reads it is reached.
+    expect(await roundOf(a, dirA)).toEqual(['past versions: 1 let go of on a carrier\'s word fetched back']);
+    expect(here(dirA, version)).toBe(true);
     expect(existsSync(letGoFile(await a.host.git.gitDir()))).toBe(false);
-    expect(await copies!.lend!()).toBeGreaterThan(2);
-    // Each block back here once it has come. A round fetches them back in order and stops at the first that does not come
-    // (fetchLentBack), the rest left for the next round: as the host lends now and then, rounds until all are here (two of
-    // seven, once, and on CI none more in 60 s, as nothing asked for them again).
-    await until(async () => {
-      await copies!.lend!();
-      return (await a.host.peers!.node.sealedPacks.held(core))!.held.length >= had.length;
-    }, 30_000, 'her log’s blocks back');
+    expect((await a.host.git.fileAt(made, 'photo.bin'))?.equals(first)).toBe(true);
   }, 150_000);
 });
 
@@ -287,48 +294,54 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     expect(here(dirA, version)).toBe(true);
   }, 120_000);
 
-  it('in a sealed workspace with no server, lets a version of Ada’s own space go once Bo’s computer, which carries her log, proves its blocks', async () => {
-    const { a, b, dirA } = await adaAndBo({ packLogs: true });
+  it('in a sealed workspace, lets go of what Bo’s computer reads on its word, and nothing of Ada’s own space, which it carries unopened (0868, step 7)', async () => {
+    const { a, b, dirA, dirB } = await adaAndBo();
     await a.host.peers!.seal();
     await until(async () => !!(await b.host.peers!.people()).sealed, 20_000, 'the workspace sealed, on Bo’s device');
     const me = (await a.host.peers!.node.me())!.id;
-    writeFileSync(join(dirA, 'photo.bin'), 'to come');
-    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Photo to come'));
-    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'photo.bin', audience: [me] }) })).status).toBe(200);
+    // The diary, for Ada alone, and a chapter for everyone: the first version of each now only in the history.
+    const text = (what: string) => `# ${what}\n\n${'The tide was out, and the boats lay on their sides. '.repeat(60)}\n`;
+    writeFileSync(join(dirA, 'diary.md'), 'To come.\n');
+    writeFileSync(join(dirA, 'chapter.md'), text('Chapter'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['diary.md', 'chapter.md'], 'Begun'));
+    const begun = git(dirA, 'rev-parse', 'HEAD');
+    const chapter = git(dirA, 'rev-parse', `${begun}:chapter.md`);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'diary.md', audience: [me] }) })).status).toBe(200);
     const spaceRef = () => git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
-    await until(() => /^refs\/spaces\/[0-9a-f]{32}\/heads\/main$/.test(spaceRef()), 20_000, 'the photo’s space');
+    await until(() => /^refs\/spaces\/[0-9a-f]{32}\/heads\/main$/.test(spaceRef()), 20_000, 'the diary’s space');
     const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spaceRef())![1]!;
-    const take = (n: number) => Buffer.from(Array.from({ length: 1536 * 1024 }, (_, i) => ((i * 2654435761 + n * 40503) >>> 24) ^ ((i >> 3) & 0xff) ^ n));
-    const first = take(1);
-    writeFileSync(join(dirA, 'photo.bin'), first);
-    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'First take'));
-    const made = git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`);
-    const version = git(dirA, 'rev-parse', `${made}:photo.bin`);
-    writeFileSync(join(dirA, 'photo.bin'), take(2));
-    await a.host.serial((turn) => a.host.commitPaths(turn, ['photo.bin'], 'Second take'));
-    type Logs = { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
-    const logs = (): Logs => {
-      const file = join(git(dirA, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'history', 'pack-logs.json');
-      return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Logs) : { mine: {} };
-    };
-    await until(() => logs().mine[space]?.refs.main === git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`), 30_000, 'both takes in Ada’s log');
-    const core = logs().mine[space]!.binding.core;
+    const tip = () => git(dirA, 'rev-parse', `refs/spaces/${space}/heads/main`);
+    writeFileSync(join(dirA, 'diary.md'), text('Diary'));
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['diary.md'], 'Diary'));
+    const diary = git(dirA, 'rev-parse', `${tip()}:diary.md`);
+    writeFileSync(join(dirA, 'diary.md'), 'Written over.\n');
+    writeFileSync(join(dirA, 'chapter.md'), 'Written over.\n');
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['diary.md', 'chapter.md'], 'Written over'));
+    // Bo's computer: the chapter read, and Ada's chain of the diary's space carried.
+    const mine = a.host.peers!.node.myKey;
     await until(async () => {
-      return holdsAllOf(await a.host.peers!.node.sealedPacks.held(core), await b.host.peers!.node.sealedPacks.carriedHeld(core));
-    }, 60_000, 'Ada’s log carried whole by Bo’s computer');
+      const carried = (await b.host.peers!.node.sealedRefs.said())[`${space}/${mine}`];
+      return read(dirB, 'chapter.md') === 'Written over.\n' && !!carried && (await a.host.peers!.node.sealedHolds(space, 'main', tip(), carried));
+    }, 60_000, 'Bo’s computer with the chapter, and carrying the diary');
+    expect(here(dirB, chapter)).toBe(true);
+    expect(here(dirB, diary)).toBe(false);
 
     const copies = versionSourceFor(dirA);
     expect(copies).not.toBeNull();
-    expect(await letGoRound(a.host.git, copies!)).toEqual({ versions: 1, bytes: first.length });
-    expect(await letGoListFor(await a.host.git.gitDir()).get(version)).toMatchObject({ space, sealed: { log: core } });
-    expect(await copies!.lend!()).toBeGreaterThan(2);
-    expect((await a.host.peers!.node.sealedPacks.held(core))!.held).toEqual([]);
-    expect((await a.host.git.fileAt(made, 'photo.bin'))?.equals(first)).toBe(true);
+    expect(copies!.carriersOnly).toBeUndefined();
+    // Until no ref of Ada's has the chapter in its tree still, as the first test's rounds.
+    await until(async () => {
+      await letGoRound(a.host.git, copies!, { minBytes: 1000 });
+      return !here(dirA, chapter);
+    }, 30_000, 'the chapter let go of on Bo’s word');
+    expect(here(dirA, diary)).toBe(true);
+    expect((await letGoListFor(await a.host.git.gitDir()).entries()).map(([oid]) => oid)).toEqual([chapter]);
+    expect((await a.host.git.fileAt(begun, 'chapter.md'))?.toString()).toBe(text('Chapter'));
   }, 150_000);
 });
 
 describe('past versions held only in another reader’s log (0756)', () => {
-  it('lets a version Ada made before Bo read her space go from his device once the server proves the blocks of her log that hold it, follows it into her next snapshot, and reads it back', async () => {
+  it('follows a version let go of on Bo’s device, held in Ada’s log, into her next snapshot, and reads it back from there', async () => {
     // Spaces passed on in sealed logs alone: Bo's device has the photo's from Ada's log, and its first pack builds on
     // hers (0757), so what she made before is held in her log alone.
     const sealedOnly = { spacesSealedOnly: true, packLogs: true };
@@ -404,38 +417,27 @@ describe('past versions held only in another reader’s log (0756)', () => {
     await until(() => !!tip(dirB) && tip(dirB) === tip(dirA), 45_000, 'the space on Bo’s device from Ada’s log');
     await until(() => logsOf(dirB).mine[space]?.refs.main === tip(dirB), 30_000, 'Bo’s first pack of the space');
 
-    // His round: the first take, held in her snapshot, proved by the server, let go of on his device.
-    const copies = versionSourceFor(dirB);
-    expect(copies).not.toBeNull();
-    await letGoRound(b.host.git, copies!);
+    // The first take, held in her snapshot, let go of on his device as it was on the server's word.
+    const letGo = () => letGoByLog(b, { oid: version, size: take(1).length, space, commit: made, path: 'photo.bin' });
+    await letGo();
     expect(here(dirB, version)).toBe(false);
     const list = letGoListFor(await b.host.git.gitDir());
     expect(await list.get(version)).toMatchObject({ space, commit: made, path: 'photo.bin', sealed: { log: adaCore, at: first } });
 
-    // His device keeps none of the blocks of her log the server proves it holds, as of its own.
-    expect(await copies!.lend!()).toBeGreaterThan(0);
-    expect((await b.host.peers!.node.sealedPacks.held(adaCore))!.held).toEqual([]);
-    expect(await copies!.auditLent!()).toMatchObject({ wrong: 0, unanswered: 0 });
-
     // Her log takes another snapshot (a large take, then a small change): the take is followed to where the new one
-    // holds it, before the older place goes; the server answers for it there, and it is read back from there.
+    // holds it, before the older place goes, and it is read back from there.
     await adaWrites(take(4, 8192), 'Take 4');
     await adaWrites('Done.\n', 'Done');
     await until(() => adaLog().snapshots!.at(-1)!.at > first, 30_000, 'a new snapshot of Ada’s log');
     const next = adaLog().snapshots!.at(-1)!.at;
     await until(async () => (await list.get(version))?.sealed?.at === next, 45_000, 'the take followed into Ada’s new snapshot');
-    // And the space on Bo's device where hers is (Done): followed as her snapshot is read, before its branch is set. Until
-    // then Take 4 is on a branch here, kept by his round below, and his snapshot, holding it, cannot leave out what it
-    // carries in its stead (the cover, packed as a change of another).
+    // And the space on Bo's device where hers is (Done): followed as her snapshot is read, before its branch is set.
     await until(() => tip(dirB) === tip(dirA), 45_000, 'Ada’s last change on Bo’s device');
-    expect((await list.get(version))!.challenges).toHaveLength(4);
     await carriedWhole();
-    expect(await audit(b.host.git, copies!)).toBe(true);
     expect((await b.host.git.fileAt(made, 'photo.bin'))?.equals(take(1))).toBe(true);
 
-    // Let go of again (0769: those opened let go of at once), held in her newest snapshot.
-    await openedListFor(await b.host.git.gitDir()).clear();
-    await letGoRound(b.host.git, copies!);
+    // Let go of again, held in her newest snapshot.
+    await letGo();
     expect(here(dirB, version)).toBe(false);
     expect(await list.get(version)).toMatchObject({ sealed: { log: adaCore, at: next } });
 

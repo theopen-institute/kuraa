@@ -120,7 +120,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   const whole = f.counted?.wholeCopies;
   // None known is failing only where a device let past versions go (0771), relying on one; one whole copy is not warned
   // of, only said where it is, in the all-well line.
-  if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: experimental(S.health.noWholeCopy), ...addServer });
+  if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: experimental(S.health.noWholeCopy) });
   // Whole sealed packs that do not hold the whole history (0868, step 6): another's read no further, this device's own
   // not written, till the history it was made from is mended.
   // Another's (0995 step 6): only that device's work does not arrive, delayed, its person to have it repaired; this

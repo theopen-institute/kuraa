@@ -20,7 +20,7 @@ const CONTENTS = {
     'records.json', 'logs-before', 'log-from-before', 'met-since.json', 'beginnings.json', 'written-before.json',
     'readers-withheld.json', 'readers-before.json', 'policy-reading.json', 'policy-reread.json', 'names-seen.json', 'hints.json',
   ],
-  device: ['workspace.json', 'device.json', 'device-before.json', 'space-keys.json', 'links.json', 'joined-link', 'join-waiting.json', 'made-again.json', 'going-on', 'waiting-runs.json'],
+  device: ['workspace.json', 'device.json', 'device-before.json', 'space-keys.json', 'links.json', 'joined-link', 'join-waiting.json', 'made-again.json', 'going-on', 'waiting-runs.json', 'backup-wanted.json'],
   history: [
     'pack-logs', 'pack-logs.json', 'sealed.git', 'sealed-refs.json', 'sealed-copies.json', 'sealed-refused.json', 'sealed-read.json', 'sealed-collected.json', 'sealed-damaged.json',
     'let-go.json', 'opened.json', 'history-awaited', 'fetch-checking', 'mending', 'returned.json', 'allowed_signers',

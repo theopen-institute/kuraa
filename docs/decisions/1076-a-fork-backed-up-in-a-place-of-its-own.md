@@ -5,6 +5,10 @@ changes: [0422, 0445, 0544, 1069]
 ---
 # 1076 · A fork backed up in a place of its own
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [1077](1077-a-backup-of-its-own-for-each-copy.md).
+<!-- /made -->
+
 **Status: done (2026-12-28).** What [1069](1069-a-fork-is-a-workspace-of-its-own.md) left for later: a fork and the
 workspace it came from share a backup's address where both are yours.
 
@@ -49,4 +53,4 @@ by name, but the page doesn't list them.
 ## Later
 
 - An address emptied of its backup in Kuraa still holds what was there. Another workspace backed up there afterwards takes
-  that in. Give each a new, empty repository, as the wiki says.
+  that in. Give each a new, empty repository, as the wiki says. *Dropped: left open again in [1077](1077-a-backup-of-its-own-for-each-copy.md).*

@@ -23,8 +23,8 @@ workspace you already have, make the repository on GitHub and paste its address 
 **Remove** on a backup whose repository Kuraa made asks first, with **Also delete its repository on
 github.com**, unticked. Ticked, Kuraa deletes that repository, found by the id GitHub gave it, and no
 other: it leaves one that is no longer yours, has been made public, has forks, or is shared with or
-offered to anyone else, saying why, and keeps the backup. It isn't offered while another workspace of yours
-is backed up to the same repository. A classic token needs the `delete_repo` scope
+offered to anyone else, saying why, and keeps the backup. It is left too while another workspace
+of yours is backed up there. A classic token needs the `delete_repo` scope
 for this, beside `repo`; a fine-grained one, *Administration* read and write. GitHub keeps a deleted
 repository for 90 days, to restore from your account's Settings › Repositories. A repository whose
 address you pasted, or one made before Kuraa kept which it made, is never deleted from Kuraa, and
@@ -74,11 +74,11 @@ and by everyone else's devices the same way once it reaches them. It is not a wa
 people: a backup two people share lets each act as the other. To meet people whose computers cannot
 reach yours, give the workspace a server ([Running a server](Running-a-server.md)).
 
-**One address, one workspace** ([decision 1076](../decisions/1076-a-fork-backed-up-in-a-place-of-its-own.md)). Give each
-workspace an empty repository of its own. A separate copy you go on in, after a claim of ownership, is the exception: it
-keeps the backups of the workspace you left, in a place of its own in the same repository, so neither takes in the
-other's work. The same goes for a second workspace given an address already in use. The site's page shows only the first
-workspace's files; the other's are there too, under `refs/kuraa/workspaces/`, and Kuraa copies either back.
+**One address, one workspace** ([decision 1077](../decisions/1077-a-backup-of-its-own-for-each-copy.md)). Give each
+workspace a new, empty repository. An address another workspace of yours is backed up at is refused, as what is there is
+merged in. A copy of a workspace that is backed up (one you duplicate, or a separate copy you move to or join beside
+yours) gets a repository of its own where Kuraa made the original's. Otherwise the copy says it has no backup, with **Add
+a backup…** to give it an address. The original's backup stays as it is.
 
 **Keep it private.** A backup is a copy of your computer's, as a backup of a folder on your disk is: everything you
 read in the workspace is kept there as it is, plain, even where the workspace is sealed, files only some people read

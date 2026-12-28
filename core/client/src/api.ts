@@ -3,7 +3,8 @@
 export type { YouSettings, SyncTargetInfo } from './apiTypes.js';
 export type { TreeFile, FileFieldsInfo, CommitInfo, PackageInfo, PackageResult, RunRequest, RunSessionInfo, RunSessionState, WorkspaceInfo, RunInfo, ComponentsInfo, HostAllows, RoomInfo, FileAccess, PermissionsInfo, RulesInfo, WorkspaceHealthInfo, PeersInfo, PeopleInfo, InviteLinkInfo, ToolInfo, ToolsInfo, RenderFormat, RenderState, RenderInfo, ImportStanding, OutsideLinkView, CredentialSharing, CredentialView, CredentialsInfo } from '@kuraa-writer/core-routes';
 /** Your personal backups of this workspace (0422, `/api/backups`): the kinds offered, and how each backup stands. */
-export type { Backups as BackupsInfo, BackupView } from '@kuraa-writer/page-kit';
+export type { BackupsHere as BackupsInfo } from '@kuraa-writer/core-routes';
+export type { BackupView } from '@kuraa-writer/page-kit';
 /** A file's pages published (0268), for its Publish dialog: the feature contract's (0328). */
 export type { Publications as PublicationsInfo } from '@kuraa-writer/page-kit';
 export { ApiError, creditChangesTo, HostApi } from './hostApi.js';

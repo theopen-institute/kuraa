@@ -719,7 +719,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
   });
 
   // A workspace of its own (1069): the one before stays on your list as it was, held by no computer of yours any more.
-  it('lists a workspace claimed here as the workspace of its own it is, no computer of yours holding the one before; its backups kept for it too (1069)', async () => {
+  it('lists a workspace claimed here as the workspace of its own it is, no computer of yours holding the one before; a backup asked for, as that one had (1069, 1077)', async () => {
     const [adas, laptop] = [await own('Studio'), await own('Laptop')];
     for (const [c, name] of [[adas, 'Ada'], [laptop, 'Bo']] as const) {
       expect((await c.call('/api/person', { name })).status).toBe(201);
@@ -753,8 +753,9 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(await listed(now.id)).toMatchObject({ id: now.id, secret: now.secret, forkedFrom: id, genesis: await identity().pin() });
     expect(await listed()).toMatchObject({ secret: was.secret, genesis: was.genesis });
     expect([await holders(now.id), await holders(id)]).toEqual([1, 0]);
-    // In a place of the fork's own there (1076).
-    expect((await laptop.you()!.backups())?.map((x) => [x.workspace, x.url, !!x.apart]).sort()).toEqual([[id, backup.url, false], [now.id, backup.url, true]].sort());
+    // The one before is backed up where it was; for its own, none can be made here, so its person is asked (1077).
+    expect((await laptop.you()!.backups())?.map((x) => [x.workspace, x.url])).toEqual([[id, backup.url]]);
+    expect(await host.backups!.wanted()).toEqual(backup);
     expect((await identity().records()).filter((r) => r.workspace !== now.id)).toEqual([]);
   });
 

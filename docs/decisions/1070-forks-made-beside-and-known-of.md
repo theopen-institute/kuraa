@@ -6,7 +6,7 @@ changes: [0753, 1069]
 # 1070 · A fork made beside the workspace, and forks known of each other
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1071](1071-a-copy-made-with-its-whole-history.md) and [1074](1074-a-workspaces-separate-copies-shown.md).
+> Changed by [1071](1071-a-copy-made-with-its-whole-history.md), [1074](1074-a-workspaces-separate-copies-shown.md) and [1077](1077-a-backup-of-its-own-for-each-copy.md).
 <!-- /made -->
 
 **Status: done (2026-12-28).** A fork has been a workspace of its own since

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 579 left for later, in 429 records.
+360 not decided and 580 left for later, in 429 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 138
-- [Identity, keys and permissions](#identity-keys-and-permissions): 195
+- [Identity, keys and permissions](#identity-keys-and-permissions): 196
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -2558,11 +2558,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Asking, from a fork that is shown and not held here, to be let into it.
 - Bringing work from a fork back into the workspace it was made of, or the other way.
 
-### [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) A fork backed up in a place of its own
+### [1077](1077-a-backup-of-its-own-for-each-copy.md) A backup of its own for each copy
 
-*Later* ([Later](1076-a-fork-backed-up-in-a-place-of-its-own.md#later)):
+*Later* ([Later](1077-a-backup-of-its-own-for-each-copy.md#later)):
 
 - An address emptied of its backup in Kuraa still holds what was there.
+- Two computers of yours moving to the same fork at the same moment, before either hears of the other, each make a repository.
 
 ## Hosts, hubs and servers
 

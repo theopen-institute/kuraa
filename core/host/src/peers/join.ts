@@ -29,7 +29,7 @@ import { gate, restsOnAbsent, type GateContext } from './gate.js';
 import { Identity } from './identity.js';
 import { REMOVED } from './inviting.js';
 import type { RefusalCode } from './link.js';
-import { addBackupRemote, backupBranches, syncGitOf, type BackupPlace, type TokensAt } from '../syncGit.js';
+import { syncGitOf, type TokensAt } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
 import { parseAddress } from './tcp.js';
@@ -805,7 +805,7 @@ export interface BackupCopyOptions {
   /** The workspace, as your settings list it (0376): its id, secret, genesis, branch and records. */
   workspace: CopyOptions['workspace'];
   /** Its personal backups, as your settings keep them (0422): each tried in turn until one has its branch. */
-  backups: ({ name: string } & BackupPlace)[];
+  backups: { name: string; url: string }[];
   /** The sign-in for an address's site (0285, 0440): the token you gave Kuraa for it, here or on another computer of yours. */
   login?: (url: string) => Promise<Login | null>;
   /** Where a token for a site is added, said where the site asks for one (syncGit.ts). */
@@ -852,9 +852,10 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   for (const b of o.backups) {
     stopIf(o.signal);
     const remote = b.name;
+    await git.addRemote(remote, b.url);
     // The backup's (backups.ts): its host syncs with it, and takes the remote away with it.
-    await addBackupRemote(git, remote, b);
-    const f = await sync.fetch(remote, [backupBranches(b, remote)], { timeoutMs: o.timeoutMs ?? 30 * 60_000, ...(o.env ? { env: o.env } : {}) });
+    await git.setSetting(`remote.${remote}.kuraaonline`, 'true');
+    const f = await sync.fetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`], { timeoutMs: o.timeoutMs ?? 30 * 60_000, ...(o.env ? { env: o.env } : {}) });
     stopIf(o.signal);
     const tip = f.ok ? (await git.refs(`refs/remotes/${remote}/`)).find((r) => r.name === `refs/remotes/${remote}/${branch}`) : undefined;
     if (tip) {

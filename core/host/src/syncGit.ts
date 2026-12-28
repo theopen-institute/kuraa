@@ -40,35 +40,6 @@ export interface SyncGit {
   push(remote: string, refspecs: string[], o?: { env?: Record<string, string>; timeoutMs?: number }): Promise<SyncNetworkResult>;
 }
 
-/** A backup as far as where it is kept: at an address, for a workspace, there alone or beside another's (`apart`, 1076). */
-export interface BackupPlace {
-  url: string;
-  workspace: string;
-  apart?: true;
-}
-
-/**
- * Where a backup keeps its refs at its address: as they are here, or, beside another workspace of yours' there (1076),
- * under the workspace's id, which only that workspace's backup fetches and pushes. Two at one place would each merge the
- * other's work into its own, as yours.
- */
-export const backupPlace = (b: BackupPlace): string => (b.apart ? `refs/kuraa/workspaces/${b.workspace}/` : 'refs/');
-
-/** What a backup's branches are fetched by, into its remote's own. */
-export const backupBranches = (b: BackupPlace, remote: string): string => `+${backupPlace(b)}heads/*:refs/remotes/${remote}/*`;
-
-/** Whether a remote whose `fetch` settings are these is one for `b`'s place, not another workspace's at the same address. */
-export const remoteIsFor = (b: BackupPlace, fetches: readonly string[]): boolean =>
-  fetches.some((f) => f.startsWith(b.apart ? `+${backupPlace(b)}` : '+refs/kuraa/workspaces/')) === !!b.apart;
-
-/** The remote a backup is copied through, made: marked as the backup's, which takes it away with it (backups.ts). */
-export async function addBackupRemote(git: Pick<SyncGit, 'addRemote' | 'setSetting'>, remote: string, b: BackupPlace): Promise<void> {
-  await git.addRemote(remote, b.url);
-  await git.setSetting(`remote.${remote}.kuraaonline`, 'true');
-  // What git moves its remote-tracking branches by, after a push too.
-  if (b.apart) await git.setSetting(`remote.${remote}.fetch`, backupBranches(b, remote));
-}
-
 /** What a site said that means it wants a sign-in: libgit2's words, and git's. */
 const ASKS_SIGN_IN = /authentication|credential|401|403|could not read Username|terminal prompts disabled/i;
 

@@ -6,7 +6,7 @@ changes: [0688, 0753, 1030, 1050, 1065]
 # 1069 · A fork is a workspace of its own, which says where it came from
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1070](1070-forks-made-beside-and-known-of.md) and [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md).
+> Changed by [1070](1070-forks-made-beside-and-known-of.md), [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) and [1077](1077-a-backup-of-its-own-for-each-copy.md).
 <!-- /made -->
 
 **Status: done (2026-12-28).** A fork had no name. Claiming ownership ([0753](0753-recovery-made-simple.md)) kept the
@@ -97,4 +97,4 @@ field with it.
 - Forks of the same workspace do not know of each other where one was made after the other had left. *Done in [1070](1070-forks-made-beside-and-known-of.md), where someone is in both.*
 - Places are offered back by themselves only until a fork's log is first begun again; after that an admin gives them.
 - A backup kept by a fork and one kept by the workspace it came from share an address where both are yours. *Done in
-  [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md).*
+  [1077](1077-a-backup-of-its-own-for-each-copy.md).*

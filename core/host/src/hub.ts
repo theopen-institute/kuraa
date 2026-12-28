@@ -31,7 +31,6 @@
 import { applyUpdates } from './component-sources.js';
 import { TRIAL_MS, trialPassed, withCatalogueComponents } from './catalogue-start.js';
 import { randomBytes } from './base/crypto.js';
-import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -113,7 +112,7 @@ import { OnceCodes } from './once-codes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import type { Entry, HubList, HubOptions, HubWorkspace, JoinStatus, Left, ServerGiven, ServerHub, ShownWorkspace, SwitchOptions } from './hub-types.js';
 import { stateDirOf } from './stateDir.js';
-import { workspaceAt, workspaceIdAt } from './base/workspaceFile.js';
+import { workspaceAt } from './base/workspaceFile.js';
 
 export type { AppHubOptions, Copied, CopiedHere, DeviceServer, DeviceServers, DeviceSource, Entry, FolderListing, HubCommonOptions, HubList, HubOptions, HubWorkspace, JoinStatus, ServerDeviceHubOptions, ServerGiven, ServerHub, ServerHubOptions, ServerRole, ServerWorkspace, ShownWorkspace } from './hub-types.js';
 
@@ -285,7 +284,7 @@ export class Hub implements HubServed, HubParts {
     });
     this.yourWorkspaces = new HubYours({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
-      entries: () => this.table.entries(), you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.places.apartFor(),
+      entries: () => this.table.entries(), you: () => this.you, yours: () => this.yours, nodes: this.nodes, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.places.apartFor(),
       deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace),
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.nodes.sourceOf(e), copyHere: (w, name, copy) => this.joining.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.joining.copyFromDevices(...a), metIn: () => this.person.metIn(), log: (m) => this.log(m),
@@ -1288,9 +1287,7 @@ export class Hub implements HubServed, HubParts {
    */
   private async readOwnIds(): Promise<void> {
     await Promise.all(this.table.entries().map(async (e) => {
-      const open = this.hosts.get(e.id)?.host.peers?.node.ws.id;
-      const id = open ?? (isThereFollowing(e.dir) ? await workspaceIdAt(repositoryAt(e.dir)) : null);
-      this.table.noteOwnId(e.id, id);
+      this.table.noteOwnId(e.id, await this.nodes.ownId(e));
     }));
   }
 
@@ -1728,9 +1725,8 @@ export class Hub implements HubServed, HubParts {
   /** A workspace deleted on another computer of yours (0545), by its workspace id: put away here, where you are alone in it here too. */
   private async deletedElsewhere(workspace: string): Promise<void> {
     await this.opened();
-    for (const e of [...this.table.entries()]) {
-      // eslint-disable-next-line kuraa/read-not-absent -- passed over: nothing put away for it
-      if (!existsSync(e.dir) || (await workspaceIdAt(repositoryAt(e.dir))) !== workspace) continue;
+    for (const { entry: e, workspace: id } of await this.nodes.held()) {
+      if (id !== workspace) continue;
       if (this.hosts.has(e.id)) {
         const why = await this.whyNotDelete(e.id).catch((err: Error) => err.message);
         if (why) return void this.log(`[${e.id}] deleted on another computer of yours, but kept here: ${why}`);
@@ -1779,6 +1775,7 @@ export class Hub implements HubServed, HubParts {
     entries: () => this.table.entries(),
     list: () => this.list(),
     peersOf: (id) => this.hosts.get(id)?.host.peers ?? null,
+    ownId: (e) => this.nodes.ownId(e),
     opening: (id) => this.table.opening(id),
     waiting: (id, until) => void this.table.openingUntil(id, until),
     open: (e) => this.open(e),

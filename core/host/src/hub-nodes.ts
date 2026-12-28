@@ -38,16 +38,24 @@ export type HubQueries = Pick<HubNodes, 'workspacesOf' | 'sealsOf' | 'source' | 
 export class HubNodes {
   constructor(private readonly p: HubNodesPort) {}
 
+  /**
+   * The own ID of the workspace of an entry, null where it does not sync: an open one's as its devices have it (0783: a
+   * copy whose settings cannot be read just now is still the one held), else as its folder's settings say, where the
+   * folder is there. The one place this is asked (1072); what is held here is below.
+   */
+  async ownId(e: Entry): Promise<string | null> {
+    return this.p.hosts.get(e.id)?.host.peers?.node.ws.id ?? (isThereFollowing(e.dir) ? await workspaceIdAt(repositoryAt(e.dir)) : null);
+  }
+
+  /** The entries that hold a workspace, each with its own ID: none whose folder is gone (0151: listed, with why, but it holds nothing). */
+  async held(): Promise<{ entry: Entry; workspace: string }[]> {
+    const all = await Promise.all(this.p.entries().map(async (entry) => ({ entry, workspace: isThereFollowing(entry.dir) ? await this.ownId(entry) : null })));
+    return all.filter((h): h is { entry: Entry; workspace: string } => !!h.workspace);
+  }
+
   /** The entry whose folder is of a workspace (by its id), if this hub holds it. */
   async heldWorkspace(workspace: string): Promise<Entry | null> {
-    for (const e of this.p.entries()) {
-      // One whose folder is gone holds nothing (0151): listed, with why, but git cannot run there, and no join waits on it.
-      if (!isThereFollowing(e.dir)) continue;
-      // An open one by its devices' id (0783): a copy whose settings cannot be read just now is still the one held.
-      const id = this.p.hosts.get(e.id)?.host.peers?.node.ws.id ?? ((await workspaceIdAt(repositoryAt(e.dir))) ?? '');
-      if (id === workspace) return e;
-    }
-    return null;
+    return (await this.held()).find((h) => h.workspace === workspace)?.entry ?? null;
   }
 
   /**

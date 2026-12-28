@@ -26,7 +26,7 @@ import FormerServers from './FormerServers.vue';
 import HandBackOwner from './HandBackOwner.vue';
 import HelpTip from './HelpTip.vue';
 import MemberRow from './MemberRow.vue';
-import { deviceState, deviceSync, isAdmin, label, onServer, managesServers, members, networkSaid, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
+import { deviceState, deviceSync, isAdmin, label, onServer, managesServers, members, networkSaid, NO_CONTACT_MS, others, type Info, type Who, unsettledOf } from './peopleView.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -106,15 +106,19 @@ const claims = computed(() => peopleHere.value?.claims ?? []);
 const shownClaims = computed(() => claims.value.filter((c) => !dismissed.value.includes(c.fork)));
 const foldedClaims = computed(() => claims.value.filter((c) => dismissed.value.includes(c.fork)));
 
-/** How long the policy's changes may go unsettled before it is said (0504, 0903): an hour. */
-const UNSETTLED_MS = 60 * 60_000;
-/** Since when, as words, changes to who is in have not settled, once that is long. */
-const unsettled = (i: Info) => {
-  const s = i.removed ? null : i.settling;
-  // Said at once where it waits for this person to choose which of their devices is the primary one (1026).
-  // And where the primary device is an earlier sign-in of theirs that no device uses (1044): theirs to end, here.
-  if (!s || s.unmovedSince === null || (!s.canTake && !s.writerGone && Date.now() - s.unmovedSince < UNSETTLED_MS)) return null;
-  return time(new Date(s.unmovedSince).toISOString());
+/** Why changes to who is in have not settled, in words, where that is to be said (peopleView.ts, unsettledOf). */
+const unsettled = (i: Info): string | null => {
+  const u = i.removed ? null : unsettledOf(i.settling);
+  if (!u) return null;
+  const since = time(new Date(u.since).toISOString());
+  switch (u.why) {
+    case 'awaiting': return S.devices.unsettledAwaiting(since);
+    case 'choose': return S.devices.unsettledChoose;
+    case 'gone': return S.devices.unsettledGone;
+    case 'yours': return S.devices.unsettledYours(since);
+    case 'notBegun': return S.devices.unsettledNotBegun;
+    case 'waiting': return S.devices.unsettled(since);
+  }
 };
 
 /** What People proposes (0702, H5): yours to do, asked first. */
@@ -177,7 +181,7 @@ const noContact = (i: Info) =>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->
     <p v-for="h in info.writesHeld ?? []" :key="`${h.settings ? 's' : 'r'}:${h.kind}`" class="menu-facts warn" role="status" data-testid="writes-held">{{ S.devices.writesHeld(h.made, S.devices.writesHeldWhat(h.kind, !!h.settings)) }}</p>
-    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : info.settling?.canTake ? S.devices.unsettledChoose : info.settling?.writerGone ? S.devices.unsettledGone : info.settling?.ownersOther ? S.devices.unsettledYours(unsettled(info)!) : info.settling?.notBegun ? S.devices.unsettledNotBegun : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
+    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ unsettled(info) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
     <p v-if="!info.removed && info.settling?.disagrees" class="menu-facts warn" role="status" data-testid="disagrees">{{ S.devices.disagrees }}</p>
     <p v-if="!info.removed && networkSaid(info)" class="menu-facts warn" data-testid="this-network">{{ networkSaid(info) }}</p>
 

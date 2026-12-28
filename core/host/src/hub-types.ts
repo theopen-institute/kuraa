@@ -325,6 +325,8 @@ export interface ServerHub {
   list(): HubWorkspace[];
   /** A workspace's connection to the others, while it is open. */
   peersOf(id: string): Peers | null;
+  /** The own ID of a workspace on its list (HubNodes.ownId); null where it does not sync. */
+  ownId(e: Entry): Promise<string | null>;
   /** Still opening (a server's start opens them a few at a time). */
   opening(id: string): boolean;
   /** Listed as opening from now until `until` settles: waiting its turn to open (open() then takes its place). */

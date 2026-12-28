@@ -88,6 +88,8 @@ export interface WorkspaceLink {
   historyProblem?: string | null;
   /** Claims of ownership made in it, and that it goes on as two copies (1074): said over the page until dismissed. */
   copies?: CopiesNews[];
+  /** A copy of a workspace that is backed up, itself with no backup (1077): of which kind, and where the other's is. */
+  backupWanted?: { kind: string; url: string } | null;
 }
 
 /** Many files deleted on another device, put away on this one (0822). */

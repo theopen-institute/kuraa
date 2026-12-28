@@ -77,12 +77,16 @@ export async function makeBackup(o: {
   name: string;
   signIn: (site: string) => Promise<{ username: string; password: string } | null>;
   log: (message: string) => void;
+  /** Given up on once this says so. */
+  signal?: AbortSignal;
 }): Promise<{ kind: string; url: string; label: string; made?: { site: string; id: string } }> {
   const m = o.makers.find((x) => x.key === o.key);
   if (!m) throw new Error(`${o.key} can’t make a repository here. Is its component on?`);
   const login = await o.signIn(m.site);
   if (!login) throw new Error(`No token for ${m.site}. Add one in Settings › Connections › ${m.siteLabel}.`);
-  const fetch = checkedFetch({ id: m.feature, may: () => true, hosts: () => m.maker.hosts });
+  const reach = checkedFetch({ id: m.feature, may: () => true, hosts: () => m.maker.hosts });
+  const { signal } = o;
+  const fetch: typeof reach = signal ? (input, init) => reach(input, { ...init, signal }) : reach;
   const { url, id } = await m.maker.make({ name: o.name, site: m.site, token: login.password, user: login.username }, { fetch, log: o.log });
   if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error(`${m.label}: no https address came back for the repository.`);
   // Which one it made, as the site knows it (0544): only where its kind could delete it, so that nothing else is kept.

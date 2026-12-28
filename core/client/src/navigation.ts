@@ -252,6 +252,7 @@ export function linkFrom(answers: LinkAnswers): WorkspaceLink {
       deletedElsewhere: elsewhere?.notices ?? [],
       historyProblem: history?.checked?.problem ?? null,
       copies: copiesNews(peers),
+      backupWanted: (backups?.canManage && backups.wanted) || null,
     };
   } catch {
     return { reachable: false, devices: null, online: null, state: null, trouble: [], health: null };

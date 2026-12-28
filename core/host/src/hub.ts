@@ -66,7 +66,8 @@ import { LeftHistories } from './leftHistories.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
-import { backupKindOn, backupsForFork, type YouSettings } from './you.js';
+import { backupKindOn, type YouSettings } from './you.js';
+import { askForBackup, backUpCopy } from './copyBackups.js';
 import { knownFeatures } from './feature-shape.js';
 import type { FeatureSettings, PersonChoices } from '@kuraa-writer/feature-kit';
 import { HubPass } from './hub-pass.js';
@@ -136,6 +137,8 @@ const NO_PAGE_MS = 1500;
  * (0861): a fetch and a push to a git host over https, each a second or two, with room for one refused and tried again.
  */
 const BACKUP_SHARE_MS = 8000;
+/** How long a site is waited for to make a repository for a copy's backup (1077), before its person is asked for one. */
+const MAKE_MS = 15_000;
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 export async function shared(dir: string): Promise<boolean> {
@@ -272,7 +275,7 @@ export class Hub implements HubServed, HubParts {
     this.places = new HubFolders({
       profile: this.profile, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
       root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), whenOpen: (id) => this.whenOpen(id), freeId: (name) => this.freeId(name),
-      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace), yours: () => this.yours, reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
+      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace), yours: () => this.yours, reopening: (ids) => this.reopening(ids), copyBackedUp: (from, id) => this.copyBackedUp(from, id), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
@@ -280,7 +283,7 @@ export class Hub implements HubServed, HubParts {
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id, r) => this.remove(id, r), peerOptions: () => this.peerOptions(),
       deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace), deviceKeyOut: (workspace) => this.deviceKeyOut(workspace),
-      joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, relays: async () => (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [], openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
+      joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, relays: async () => (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [], openYours: (workspace) => this.yourWorkspaces.openYours(workspace), copyBackedUp: (from, id) => this.copyBackedUp(from, id), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
@@ -1707,19 +1710,48 @@ export class Hub implements HubServed, HubParts {
   }
 
   /**
-   * A copy here gone on in the fork `to` of the workspace `from` (1069): your backups of the one kept for the other too,
-   * or the fork would be in none, with nothing said, each in a place of its own there (1076); and this device (`device`) taken off the one on your list, where
-   * your other computers would look for it. The backups of `from` stay as they are: a computer of yours may hold it still.
+   * A copy here gone on in the fork `to` of the workspace `from` (1069): the fork backed up as the one left was (1077),
+   * or its person asked where; and this device (`device`) taken off the one on your list, where your other computers
+   * would look for it. The backups of `from` stay as they are: a computer of yours may hold it still.
    */
   private async movedTo(from: string, to: string, device: string): Promise<void> {
-    try {
-      const kept = backupsForFork((await this.you?.backups()) ?? [], from, to);
-      if (kept.length) await this.you!.changeBackups(kept, 'Keep the backups of a workspace for its fork');
-    } catch (e) {
-      this.log(`the backups of ${from.slice(0, 8)}… are not kept for its fork ${to.slice(0, 8)}…: ${(e as Error).message}. Add them again in Settings`);
-    }
+    // Finished as Kuraa starts, your settings may be opening still: without them, whether it was backed up is not known.
+    for (const end = Date.now() + 10_000; this.you && !this.you.readable && Date.now() < end;) await new Promise((r) => setTimeout(r, 200));
+    await this.backedUpToo(from, to, await this.nodes.heldWorkspace(to));
     await this.yours?.removed(from, device);
     void this.yours?.note();
+  }
+
+  /** A copy on the list (`id`), made or joined beside the workspace of `from`: backed up as that one is (1077), or its person asked where. */
+  private async copyBackedUp(from: Entry, id: string): Promise<void> {
+    try {
+      const [was, host, e] = [await this.nodes.ownId(from), this.hosts.get(id)?.host, this.table.get(id)];
+      if (!was || !host || !e || !(await this.you?.backups())?.some((b) => b.workspace === was)) return;
+      // Its backups are kept by its own ID, which a duplicate has once it syncs.
+      await host.peersForInvites();
+      const own = await this.nodes.ownId(e);
+      if (own && own !== was) await this.backedUpToo(was, own, e);
+    } catch (e) {
+      this.log(`[${id}] not backed up as ${from.name} is: ${(e as Error).message}. Add a backup in Settings`);
+    }
+  }
+
+  /** The workspace `to`, held at `at`, backed up as `from` is, which it came of (copyBackups.ts). Never a reason for either to fail. */
+  private async backedUpToo(from: string, to: string, at: Entry | null): Promise<void> {
+    const { you } = this;
+    if (!you?.host || !at) return;
+    try {
+      const makers = this.profile.managesPerson && this.budget.budget().online ? await this.backupMakersHere() : null;
+      const wanted = await backUpCopy({
+        store: you, from, to, log: (m) => this.log(`[${at.id}] ${m}`),
+        make: makers && ((b) => makeBackup({ makers, key: `${b.kind}@${b.made.site}`, name: at.name, signIn: (site) => this.backupToken(site), log: (m) => this.log(`[${at.id}] ${m}`), signal: AbortSignal.timeout(MAKE_MS) })),
+      });
+      if (!wanted) return;
+      await askForBackup(repositoryAt(at.dir), wanted);
+      this.hosts.get(at.id)?.host.changes?.told('backups');
+    } catch (e) {
+      this.log(`[${at.id}] not backed up as the workspace it came of is: ${(e as Error).message}. Add a backup in Settings`);
+    }
   }
 
   /** A workspace deleted on another computer of yours (0545), by its workspace id: put away here, where you are alone in it here too. */

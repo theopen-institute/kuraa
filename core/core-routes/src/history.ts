@@ -39,9 +39,14 @@ export const HISTORY = {
   storage: coreRoute({ method: 'GET', path: '/api/storage', reply: wire<{ history: number }>() }),
 } as const;
 
+/** Your backups of a workspace, and one asked for (1077): of a workspace that has none, where the one it came from is backed up. */
+export interface BackupsHere extends Backups {
+  wanted?: { kind: string; url: string };
+}
+
 export const BACKUPS = {
   /** Your personal backups of this workspace (0422), by their kinds, and whether this host keeps them. */
-  list: coreRoute({ method: 'GET', path: '/api/backups', reply: wire<Backups>() }),
+  list: coreRoute({ method: 'GET', path: '/api/backups', reply: wire<BackupsHere>() }),
   /** One added (201), of a kind (none: the first on), kept in your settings for this workspace. */
   add: coreRoute({ method: 'POST', path: '/api/backups', body: wire<{ kind: string; target: string }>(), reply: wire<Backups>() }),
   /** One removed; `repository`, the repository Kuraa made for it deleted on its site first (0544: 409 where it could not be). */

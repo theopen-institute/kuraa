@@ -634,9 +634,7 @@ export class YourWorkspaces {
     const store = this.o.store();
     if (!store) return null;
     const want = sameAddress(url);
-    const there = (await this.backups(store)).filter((b) => sameAddress(b.url) === want);
-    // Of several there, the one whose branches are the repository's own (1076).
-    const found = there.find((b) => !b.apart) ?? there[0];
+    const found = (await this.backups(store)).find((b) => sameAddress(b.url) === want);
     return found ? { id: found.workspace, here: (await this.o.heldIds()).has(found.workspace) } : null;
   }
 

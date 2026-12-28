@@ -115,6 +115,8 @@ new one from any of them ([0755](../decisions/0755-sealed-to-devices-against-a-q
 own key is named later is sealed the latest keys then by any reader's device, not only from the next change
 ([0777](../decisions/0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), 1041). Work whose key has not reached a
 device after ten minutes is said by the sync light: its key comes from another reader's device, once one is online.
+So is a device's own work in a space whose key has not reached it, which goes to no one until it does; a latest key
+found sealed for no one is not waited for, and a new one made ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md), step 7).
 Someone who stops reading a space opens nothing written in it after, and what their devices write in it after is
 not taken in. What a carrier sees of a space it does not read: that it exists and who reads it (the workspace's policy
 says so), which devices write it, how much each writes and when, and when its key changes; never a file, a branch's

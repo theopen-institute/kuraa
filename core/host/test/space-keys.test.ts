@@ -69,6 +69,8 @@ interface Device {
   /** Its person's own keys as it has them (1041): the one named, unless it waits for it; and those of before. */
   owns: BoxPair[] | null;
   ring: SpaceKeyring;
+  /** Another keyring on the same state (restarted). */
+  again: () => SpaceKeyring;
   links: FakeLink[];
   /** Whether it reads itself as out and listens (nodeMembership.ts, listenOut): no device told anything until it is in again. */
   listeningOut: boolean;
@@ -141,7 +143,7 @@ function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carr
       return true;
     },
   } as unknown as Identity;
-  d.ring = new SpaceKeyring({
+  d.again = () => new SpaceKeyring({
     stateDir: () => dir,
     workspace: () => WS,
     identity,
@@ -157,9 +159,13 @@ function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carr
     carries: () => world.sealed && d.carries,
     log: () => undefined,
   });
+  d.ring = d.again();
   world.devices.push(d);
   return d;
 }
+
+/** A device's app started again: a keyring reading what the one before wrote, nothing opened in memory. */
+const restarted = (d: Device): SpaceKeyring => (d.ring = d.again());
 
 /** Join two devices both ways, as being let in does: each says what it holds. */
 async function join2(a: Device, b: Device) {
@@ -403,6 +409,105 @@ describe('a space’s keys', () => {
       expect(await olds.ring.open(SPACE, before.epoch.id)).toEqual(before.key);
       expect(await old.ring.sealToNamed()).toBe(2);
       expect((await old.ring.prepare(SPACE))!.epoch).toBe(before.epoch.id);
+    } finally {
+      bo.own = was;
+    }
+  });
+
+  it('are sealed to the device that made them where its identity has named no key, so that it opens them once started again (0868, step 7)', async () => {
+    world.devices = [];
+    world.sealed = true;
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
+    const [adas, bos] = [ada.own, bo.own];
+    ada.own = null;
+    bo.own = null;
+    try {
+      const laptop = device(ada);
+      device(bo);
+      const made = (await laptop.ring.prepare(SPACE))!;
+      expect((await laptop.ring.records(SPACE)).filter((r): r is Lockbox => r.kind === 'lockbox').map((l) => l.for)).toEqual([lockboxFor(hex(laptop.xwing!))]);
+      // Started again: what it opened was in memory alone. It opens the same epoch, and seals under it still.
+      const again = restarted(laptop);
+      expect(await again.open(SPACE, made.epoch)).toEqual(made.key);
+      expect((await again.prepare(SPACE))!.epoch).toBe(made.epoch);
+      expect(await again.keyAwaitedSince()).toBeNull();
+      // Their keys named later: the same epoch sealed to them.
+      ada.own = xwingMake();
+      bo.own = xwingMake();
+      expect(await again.sealToNamed()).toBe(2);
+      expect((await again.prepare(SPACE))!.epoch).toBe(made.epoch);
+      // A device with no key to seal to at all makes no epoch, and says it waits.
+      ada.own = null;
+      world.devices = [];
+      const bare = device(ada, { xwing: false });
+      expect(await bare.ring.prepare(SPACE)).toBeNull();
+      expect(await bare.ring.records(SPACE)).toEqual([]);
+      expect(await bare.ring.keyAwaitedSince()).not.toBeNull();
+    } finally {
+      [ada.own, bo.own] = [adas, bos];
+    }
+  });
+
+  it('are made anew, following those that open, where the latest is sealed for no one (0868, step 7)', async () => {
+    world.devices = [];
+    world.sealed = true;
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
+    const laptop = device(ada);
+    const phone = device(ada);
+    const bos = device(bo);
+    const first = (await laptop.ring.prepare(SPACE))!;
+    // As one made from 0871 until this: an epoch following the first, and no lockbox of it anywhere.
+    const lost = makeEpoch(WS, SPACE, phone.signing, [{ id: first.epoch, key: first.key }]);
+    await join2(laptop, phone);
+    await laptop.ring.take(laptop.links[0] as unknown as PeerLink, { type: 'space-keys', records: [lost.epoch] });
+    await settle();
+    expect(await laptop.ring.open(SPACE, lost.epoch.id)).toBeNull();
+    const next = (await laptop.ring.prepare(SPACE))!;
+    expect([first.epoch, lost.epoch.id]).not.toContain(next.epoch);
+    expect(((await laptop.ring.records(SPACE)).find((r) => r.kind === 'epoch' && r.id === next.epoch) as { after: string[] }).after).toEqual([first.epoch]);
+    await settle();
+    // Settled on by each device, with no epoch more, and opened by every reader, with what came before.
+    await join2(phone, bos);
+    for (const d of [laptop, phone, bos]) {
+      expect((await d.ring.prepare(SPACE))!.epoch).toBe(next.epoch);
+      expect(await d.ring.open(SPACE, first.epoch)).toEqual(first.key);
+    }
+    expect((await laptop.ring.records(SPACE)).filter((r) => r.kind === 'epoch')).toHaveLength(3);
+  });
+
+  it('are waited for, and it is said since when, where the latest is sealed for someone else (0777, 0868 step 7)', async () => {
+    world.devices = [];
+    world.sealed = true;
+    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id] });
+    const was = bo.own;
+    bo.own = null;
+    try {
+      const laptop = device(ada);
+      const bos = device(bo);
+      const made = (await laptop.ring.prepare(SPACE))!;
+      await join2(laptop, bos);
+      expect(await bos.ring.keyAwaitedSince()).toBeNull();
+      const before = Date.now();
+      expect(await bos.ring.prepare(SPACE)).toBeNull();
+      const since = await bos.ring.keyAwaitedSince();
+      expect(since).toBeGreaterThanOrEqual(before);
+      // Asked again: since the first time. And no epoch made meanwhile.
+      expect(await bos.ring.prepare(SPACE)).toBeNull();
+      expect(await bos.ring.keyAwaitedSince()).toBe(since);
+      expect((await bos.ring.records(SPACE)).filter((r) => r.kind === 'epoch')).toHaveLength(1);
+      // Its key come: sealed under, and waited for no more.
+      bo.own = xwingMake();
+      await laptop.ring.sealToNamed();
+      await settle();
+      expect((await bos.ring.prepare(SPACE))!.epoch).toBe(made.epoch);
+      expect(await bos.ring.keyAwaitedSince()).toBeNull();
+      // Not of a space its person reads no more.
+      bo.own = null;
+      const other = device(bo);
+      await join2(laptop, other);
+      expect(await other.ring.prepare(SPACE)).toBeNull();
+      world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id] });
+      expect(await other.ring.keyAwaitedSince()).toBeNull();
     } finally {
       bo.own = was;
     }

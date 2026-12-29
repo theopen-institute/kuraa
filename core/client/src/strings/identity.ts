@@ -40,6 +40,10 @@ export const identityStrings = {
     /** In Your identity's (?) (0767): its key's first digits, beside what it does. */
     identityKey: (start: string) => `Your identity key begins ${start}. It confirms each device is yours.`,
     /** Add a device…, where another device of yours has your identity (0748). */
+    /** One of your devices, in its view where it can't be removed from here: another holds your identity's key, which signs that. */
+    removeElsewhere: (holder: string | null) => `Remove it from ${holder ?? 'the device that has your identity key'}.`,
+    /** The same, of the device that has the key itself: moved first, or, the device lost, recovered. */
+    removeHolder: 'It has your identity key. Keep the key on this device first, or say that it is lost.',
     identityKeyElsewhere: (holder: string | null) => `Add devices from ${holder ?? 'the device that has your identity key'}.`,
     /** Your settings say this device keeps your identity, but it has not the key (0748): moved, and not yet said, or gone from its key store. */
     identityKeyGone: 'Your identity key is no longer on this device. Add devices from the one that has it, or recover it under Recovery options….',

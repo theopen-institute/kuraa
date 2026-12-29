@@ -1746,25 +1746,18 @@ html:has(.app.page-alone) body { background: var(--surface); }
   --sp-76: calc(76px * var(--density));
 }
 /*
- * A setting of yours set differently on this device (0241): the offer beside its name, seen as the setting is pointed
- * at or focused (always where nothing points), and once set, a quiet note beneath it with the way back.
+ * Where a setting of yours is set (1084): everywhere, or this device alone, a small menu beside its name, no taller than
+ * the name so that it moves nothing as it comes; in the accent colour while it is this device's.
  */
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8); min-height: 1.4em; }
 /* Your name changed, waiting for Change name (0292). */
 .name-confirm { margin-top: var(--sp-6); }
 .name-confirm .menu-facts { margin: 0 0 var(--sp-6); }
 .name-confirm-buttons { display: flex; gap: var(--sp-6); }
-.device-set { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12); cursor: pointer; opacity: 0; transition: opacity 0.12s; }
-/* Beside a heading (Your workspaces, its (?)): room before it, in the heading's size but not its weight (0895). */
-legend .device-set { margin-left: var(--sp-8); font-weight: 400; }
-.device-set:hover { text-decoration: underline; text-underline-offset: 2px; }
-.you-setting:hover .device-set, .you-setting:focus-within .device-set, .device-set:focus-visible { opacity: 1; }
-@media (hover: none) { .device-set { opacity: 1; } }
-.device-note { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); font-size: var(--fs-12_5); color: var(--muted); }
-.device-note strong { color: var(--text); font-weight: 500; }
-.device-badge { padding: 0 var(--sp-6); border: 1px solid var(--accent, var(--border)); border-radius: var(--r-6); color: var(--accent, var(--text)); font-size: var(--fs-12); }
-.device-swatch { display: inline-block; width: 0.9em; height: 0.9em; margin-right: var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-3); vertical-align: -0.1em; }
-.device-note .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.you-setting .device-choice { width: auto; max-width: 16em; height: 1.8em; padding: 0 var(--sp-4); font: inherit; font-size: var(--fs-12); font-weight: 400; color: var(--muted); text-overflow: ellipsis; }
+.you-setting .device-choice.set { color: var(--accent, var(--text)); border-color: var(--accent, var(--border)); }
+/* Beside a heading (Your workspaces, its (?)): room before it (0895). */
+.you-setting legend .device-choice { margin-left: var(--sp-8); vertical-align: baseline; }
 /* The welcome's recovery key (1002): a line below the ways in, not one of them. */
 .welcome-lost { margin: var(--sp-12) 0 0; }
 .welcome-lost .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

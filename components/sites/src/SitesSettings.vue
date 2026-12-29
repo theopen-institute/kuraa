@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Your sites (decision 0873): for each kind of site its providers give, the site you have given, or, where its address
 // and key are not entered in the same card (1009), a link to where they are; and, with a workspace open, the places of it linked to a site:
-// how each stands, kept in step now, or unlinked; and a site linked to the whole workspace or to a folder of it.
+// how each stands, kept in step now, or unlinked; and a site linked to a folder of it, or, while it is empty, to all of
+// it (1084: never among a workspace's own writing).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { SiteLinkView } from './contract.js';
@@ -21,7 +22,9 @@ const problem = ref<string | null>(null);
 const done = ref<string | null>(null);
 
 const kind = ref('');
-const where = ref<'whole' | 'folder'>('whole');
+/** The workspace holds nothing yet: all of it may be linked. */
+const empty = ref(false);
+const where = ref<'whole' | 'folder'>('folder');
 const folder = ref('');
 
 async function load() {
@@ -32,7 +35,12 @@ async function load() {
     failed.value = e instanceof Error ? e.message : String(e);
   }
   try {
-    links.value = (await props.ctx.route(LINKS)).links;
+    const here = await props.ctx.route(LINKS);
+    links.value = here.links;
+    if (here.empty !== empty.value) {
+      empty.value = here.empty;
+      where.value = here.empty ? 'whole' : 'folder';
+    }
     noWorkspace.value = false;
   } catch {
     // No workspace open (Settings with none), or none here this feature runs in.
@@ -142,7 +150,12 @@ const unlink = (l: SiteLinkView) => act(`unlink:${l.path}`, async () => {
               <option v-for="s in given" :key="s.id" :value="s.id">{{ s.account!.name }} ({{ s.label }})</option>
             </select>
           </label>
-          <fieldset class="sites-where">
+          <label v-if="!empty" class="field">
+            <span>{{ S.folderName }}</span>
+            <input v-model="folder" type="text" data-testid="sites-folder">
+          </label>
+          <p v-if="!empty" class="sites-note" data-testid="sites-own-workspace">{{ S.ownWorkspace }}</p>
+          <fieldset v-else class="sites-where">
             <legend>{{ S.where }}</legend>
             <label class="pref-check"><input v-model="where" type="radio" value="whole" data-testid="sites-whole"><span>{{ S.whereWhole }}</span></label>
             <label class="pref-check"><input v-model="where" type="radio" value="folder" data-testid="sites-in-folder"><span>{{ S.whereFolder }}</span></label>

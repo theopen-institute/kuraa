@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { seal, readSealKey } from '../src/sealing.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces, withLater, holderSetting, workspaceSetting } from '../src/you.js';
-import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, HOLDER_STALE_MS, metIn, noting, offered, openingAgain, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
+import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, HOLDER_STALE_MS, metIn, namedOnce, noting, offered, openingAgain, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import type { ForksShown } from '@kuraa-writer/core-routes';
 import { startHub, type RunningHub } from './kuraa-host.js';
@@ -965,6 +965,12 @@ describe('where each workspace is (1025)', () => {
   const k = (key: string, name: string, seen: number | null, within: string | null = null) => ({ key, names: [name], held: false, seen, within });
 
   it('a workspace says which of your other computers it met in the last fortnight, by name', () => {
-    expect(metIn({ keys: [k('lap', 'Laptop', days(1)), k('old', 'Old Mac', days(30)), k('gone', 'Lost', now), k('me', 'iPhone', now)], cut: ['gone'] }, 'me', now)).toEqual(['Laptop']);
+    expect(metIn({ keys: [k('lap', 'Laptop', days(1)), k('old', 'Old Mac', days(30)), k('gone', 'Lost', now), k('me', 'iPhone', now)], cut: ['gone'] }, 'me', now)).toEqual([{ key: 'lap', name: 'Laptop' }]);
+  });
+
+  it('a computer known by two names is one, by its latest; two of one name are said once (1084)', () => {
+    const listed = [{ key: 'srv', name: 'kuraa.example.org' }, { key: 'a', name: 'Laptop' }];
+    const seen = [{ key: 'srv', name: 'Old name' }, { key: 'b', name: 'Laptop' }];
+    expect(namedOnce(listed, seen)).toEqual(['kuraa.example.org', 'Laptop']);
   });
 });

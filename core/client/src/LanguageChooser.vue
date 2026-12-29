@@ -10,7 +10,7 @@ import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import { fileOf, usePlatform } from './webPlatform.js';
-import { addOwnLanguageFile, chooseLanguage, chosenLanguage, ENGLISH_ID, languageOptions, ownLanguages, removeOwnLanguage, type LanguageOption, type OfferedLanguage } from './language.js';
+import { addOwnLanguageFile, chooseLanguage, chosenLanguage, languageOptions, ownLanguages, removeOwnLanguage, type LanguageOption, type OfferedLanguage } from './language.js';
 
 const props = defineProps<{ api: HostApi }>();
 
@@ -32,7 +32,7 @@ const options = computed(() => languageOptions(offered.value, own.value));
 /** The choice as the select shows it: '' for English, else the language's tag. */
 const value = chosen && chosen !== SOURCE_LOCALE ? chosen : '';
 const option = computed(() => options.value.find((o) => o.locale === (value || SOURCE_LOCALE)) ?? null);
-const labelOf = (o: LanguageOption) => (o.own.length ? S.language.yours(o.label) : o.locale === SOURCE_LOCALE || o.host.some((h) => h.id === ENGLISH_ID) ? S.language.builtIn(o.label) : o.label);
+const labelOf = (o: LanguageOption) => (o.own.length ? S.language.yours(o.label) : o.label);
 /** How much of what is loaded the language shown gives, and what it gives that is not used: for a language other than English. */
 const covered = chosen ? coverage() : null;
 const refused = chosen ? refusedMessages() : [];

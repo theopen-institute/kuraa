@@ -326,14 +326,21 @@ export class NodeHistory {
     const here = this.ctx.access.isServerDevice(mine);
     if (here ? this.ctx.can(mine, 'wholeCopy') : this.fullHistory()) known.push({ name: this.ctx.name(), here: true, server: here, said: null });
     let relying = this.letGoAny ? 1 : 0;
+    const names = await this.memberNames();
     for (const m of members) {
       const server = this.ctx.access.isServerDevice(m.key);
       const heard = this.ctx.offersOf(m.key);
       const keeps = !!heard?.offers.some((o) => o.work === 'keep');
-      if (server ? this.ctx.can(m.key, 'wholeCopy') : keeps) known.push({ name: m.name, here: false, server, said: keeps ? heard!.at : null });
+      if (server ? this.ctx.can(m.key, 'wholeCopy') : keeps) known.push({ name: names.get(m.key)!, here: false, server, said: keeps ? heard!.at : null });
       if (heard?.offers.some((o) => o.work === 'letGo')) relying++;
     }
     return { devices: members.length + 1, relying, known };
+  }
+
+  /** Each other member's name by its key, as it names itself (1084), else the short one git knows it by ("iphone-3"). */
+  private async memberNames(): Promise<Map<string, string>> {
+    const said = await this.ctx.identity.deviceNames();
+    return new Map((await this.ctx.identity.members()).map((m) => [m.key, said.get(m.key) ?? m.name]));
   }
 
   /**
@@ -344,7 +351,7 @@ export class NodeHistory {
     if (!this.chains()) return [];
     const refused = await this.sealedRefs.refused();
     if (!refused.length) return [];
-    const names = new Map((await this.ctx.identity.members()).map((m) => [m.key, m.name]));
+    const names = await this.memberNames();
     return refused.map((r) => {
       const here = r.device === this.ctx.myKey();
       return { name: here ? this.ctx.name() : (names.get(r.device) ?? `${r.device.slice(0, 8)}…`), here, why: r.why, at: r.at };
@@ -355,7 +362,7 @@ export class NodeHistory {
   async sealedDamaged(): Promise<{ name: string; at: number }[]> {
     const damaged = await this.chains()?.unmended() ?? [];
     if (!damaged.length) return [];
-    const names = new Map((await this.ctx.identity.members()).map((m) => [m.key, m.name]));
+    const names = await this.memberNames();
     const out = new Map<string, number>();
     for (const { device, at } of damaged) {
       const name = device === this.ctx.myKey() ? this.ctx.name() : (names.get(device) ?? `${device.slice(0, 8)}…`);
@@ -368,7 +375,7 @@ export class NodeHistory {
   async logsKept(): Promise<{ name: string; why: string }[]> {
     const kept = await this.sealedPacks.logsKept();
     if (!kept.length) return [];
-    const names = new Map((await this.ctx.identity.members()).map((m) => [m.key, m.name]));
+    const names = await this.memberNames();
     const out = new Map<string, string>();
     for (const { by, why } of kept) {
       const device = (await this.ctx.identity.devicesSigningWith(by))[0];

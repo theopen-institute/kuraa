@@ -51,7 +51,7 @@ export interface Settling {
   dispute?: boolean;
   /** The writer (1013): this device, another, or none yet; and whether this device is the owner's and not the writer (it goes on once the writer is signed out). */
   writer: 'here' | 'elsewhere' | 'none';
-  /** Where it is another device: its name, as that device says it (How it is kept says which device confirms the changes). */
+  /** Where it is another device: its name, as that device says it (Statistics says which device confirms the changes). */
   writerName?: string;
   ownersOther: boolean;
   /** The writer is this device, and its owner has another device here that could be: the writing can be moved (passTo). */

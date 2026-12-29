@@ -31,8 +31,8 @@ const SiteLink = z.object({
   waiting: z.number(),
 });
 
-/** The places of this workspace linked to a site, as they stand. */
-export const LINKS = defineRoute({ method: 'GET', path: 'links', reply: z.object({ links: z.array(SiteLink) }) });
+/** The places of this workspace linked to a site, as they stand; and whether it is empty, so that all of it may be linked (1084). */
+export const LINKS = defineRoute({ method: 'GET', path: 'links', reply: z.object({ links: z.array(SiteLink), empty: z.boolean() }) });
 
 const NOT_A_PLACE = 'A site can’t be linked there.';
 /** The person's site of a kind linked to a folder of the workspace (`''`: the whole workspace), kept in step from a round a moment after. */

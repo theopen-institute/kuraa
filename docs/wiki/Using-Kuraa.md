@@ -207,7 +207,8 @@ off, setting the reMarkable **Always off** for the people using it ([0950](../de
 
 A site of yours can be kept in a workspace whole. With your Ghost site's address (the one Ghost Admin opens at) and the
 Admin API key of a custom integration given in Settings › Connections, under *Sites* (both stay on your computers), the
-same card links the site to the whole workspace or to a folder of it. The place then holds
+same card links the site to a folder of the open workspace, or, while the workspace is still empty, to all of it
+([1084](../decisions/1084-once-each-and-said-plainly.md)): for a site in a workspace of its own, make a new one first. The place then holds
 the site: its posts in *Posts*, each in the folder of the year it was published and its drafts in *Posts/Drafts*, its
 pages in *Pages*, each a document whose header carries the post's status, tags (as keywords), excerpt (as synopsis),
 authors and date, with its images kept beside it (Unsplash photos chosen in Ghost among them) and Ghost's own record of it (its HTML, its Lexical, every field)
@@ -1085,9 +1086,9 @@ workspace…**; for its owner and admins, **Health** first, a warning shown only
 what the sync light warns of, changes to who is in it not settling, its records growing unusually fast or put in
 their order twice, anything Kuraa could not bring up to its version there, and a workspace your own devices alone keep, with no one else, no server and no personal backup, which losing them would lose ([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)), and, where it uses the new encrypted sync (sealed refs), a device's full copy of the history found missing a part, which is then not read, or, this device's own, not sent ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md)), and a device not in step, its copy having no history in common with the workspace's: it adds its work by itself once it is on and has the workspace's history, or once its Kuraa is updated where that is older ([0962](../decisions/0962-health-says-a-device-not-in-step.md)); beneath, quietly, what it did bring up
 to its version since it started ([0754](../decisions/0754-transitions-marked-to-go.md)), and the changes to the workspace itself made in the last 30 days from a server someone made their device or keeps their identity on, each with who, from which server and when ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)); packages, people and computers, its groups and permissions, which feature does what where several
-offer to; for its owner and admins, **How it is kept**: its files, their history, its records, its people and rules,
-and how it syncs, each said in a sentence and counted, with the Kuraa each device runs side by side
-([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md)); and removing it from the list; in the
+offer to; for its owner and admins, **Statistics**, folded until you open it: its files, their history, its people and rules,
+how it syncs, with the Kuraa each device runs, and its records, each said in a line and counted
+([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md), [1084](../decisions/1084-once-each-and-said-plainly.md)); and removing it from the list; in the
 workspace) and **Host** ([0485](../decisions/0485-this-host.md):
 first the features switched for this device alone, as popup menus and the menu bar, with their settings, and which
 navigation is drawn here where there is more than one, kept on this computer or in this browser; then the host's

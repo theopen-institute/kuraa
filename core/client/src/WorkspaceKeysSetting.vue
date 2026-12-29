@@ -113,7 +113,7 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
   <fieldset v-if="listed || $slots.default" class="pref-group you-setting" data-testid="settings-workspace-keys">
     <legend>
       {{ S.workspaceKeys.legend }}<HelpTip :text="`${S.workspaceKeys.intro} ${S.workspaceKeys.about}`" :about="S.workspaceKeys.legend" />
-      <DeviceOverride v-if="here && listed" setting="workspaceOrder" :also="['workspaceHidden']" :overrides="here" part="offer" offered />
+      <DeviceOverride v-if="here && listed" setting="workspaceOrder" :also="['workspaceHidden']" :title="S.workspaceKeys.legend" :overrides="here" offered />
     </legend>
     <template v-if="wk && listed">
     <ul v-rows class="workspace-order" :aria-label="S.workspaceKeys.order">
@@ -146,7 +146,6 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
       </li>
     </ul>
     <p v-if="!wk.available" class="muted" data-testid="workspace-keys-none">{{ S.workspaceKeys.notHere }}</p>
-    <DeviceOverride v-if="here" setting="workspaceOrder" :also="['workspaceHidden']" :overrides="here" part="note" kind="choices" />
     </template>
     <!-- Your workspaces on your other devices and not here (0376), beneath. -->
     <slot />

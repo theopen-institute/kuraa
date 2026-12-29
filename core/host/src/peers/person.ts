@@ -1004,13 +1004,13 @@ export interface KeysKnown {
   passed?: string[];
 }
 
-/** What several workspaces know of a person's keys (KeysKnown), as one: names together, held if any says so, the latest seen. */
+/** What several workspaces know of a person's keys (KeysKnown), as one: names together, those of the workspace that saw it last first (1084), held if any says so, the latest seen. */
 export function keysTogether(all: KeysKnown[]): KeysKnown {
   const keys = new Map<string, { key: string; names: string[]; held: boolean; stated?: boolean; seen: number | null; within?: string | null; boxes?: string[] }>();
   for (const k of all.flatMap((a) => a.keys)) {
     const had = keys.get(k.key);
     keys.set(k.key, had
-      ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, stated: !!(had.stated || k.stated), seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen), within: had.within ?? k.within ?? null, boxes: [...new Set([...(had.boxes ?? []), ...(k.boxes ?? [])])] }
+      ? { key: k.key, names: [...new Set((k.seen ?? 0) > (had.seen ?? 0) ? [...k.names, ...had.names] : [...had.names, ...k.names])], held: had.held || k.held, stated: !!(had.stated || k.stated), seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen), within: had.within ?? k.within ?? null, boxes: [...new Set([...(had.boxes ?? []), ...(k.boxes ?? [])])] }
       : { ...k, names: [...new Set(k.names)], boxes: [...new Set(k.boxes ?? [])] });
   }
   const revoked = new Map<string, { key: string; by: string; names: string[] }>();

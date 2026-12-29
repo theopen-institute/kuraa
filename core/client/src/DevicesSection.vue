@@ -228,7 +228,7 @@ const noContact = (i: Info) =>
       <button v-if="!hasServers(info) && addsServers(info)" type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
       <button v-if="!info.people?.founded" type="button" :disabled="busy" data-testid="rename-device" @click="rename(info.device.name)">{{ S.devices.rename }}</button>
       <!-- The owner's device, where none of theirs is the primary one, settling the changes to who is in (1013, 1021): made so here. Moving
-           it off the device that does, and tidying the record, are How it is kept's (WorkspaceKept; the owner, 25 December). -->
+           it off the device that does, and tidying the record, are Statistics' (WorkspaceKept; the owner, 25 December). -->
       <button v-if="info.settling?.canTake" type="button" :disabled="busy" data-testid="order-here" @click="act(() => api.orderHere(true))">{{ S.devices.orderHere }}</button>
       <!-- The primary device an earlier sign-in of theirs that no device uses (1044): signed out by their identity, then this one made it. -->
       <button v-else-if="info.settling?.writerGone" type="button" :disabled="busy" data-testid="order-here-gone" @click="act(takeFromGone)">{{ S.devices.orderHere }}</button>

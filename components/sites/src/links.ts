@@ -73,6 +73,12 @@ export const shownPlace = (path: string) => (path ? `${path}/` : 'the whole work
 export const claimsOf = (path: string, kind: Pick<SiteKindView, 'collections' | 'siteFolder'>) =>
   [...kind.collections.map((c) => c.folder), kind.siteFolder].map((f) => (path ? `${path}/${f}` : f));
 
+/**
+ * Whether the workspace holds nothing yet (1084): no file but Kuraa's and other apps' own (a name beginning with a dot).
+ * Only then may a site be linked to all of it: elsewhere it goes in a folder, never among the workspace's own writing.
+ */
+export const isEmpty = (files: readonly string[]) => !files.some((f) => !f.split('/').some((p) => p.startsWith('.')));
+
 /** Whether two folders are one, or one is inside the other (`''`, the top, holds every folder). */
 const overlap = (a: string, b: string) => a === b || !a || !b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
 
@@ -437,7 +443,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
    * The person's site of a kind linked to a place (`''`: the whole workspace): declared there, kept in step from the
    * next round. Refused, in words, where it cannot be: no credential for it here, the place linked already or inside a
    * place another link claims, a folder it would claim claimed by another or holding files already, the site linked
-   * elsewhere here already.
+   * elsewhere here already; or the whole of a workspace that holds files (1084).
    */
   const link = (kindId: string, path: string, by: Person | null) => queue(async () => {
     const svc = sites();
@@ -449,6 +455,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const at = path.trim().replace(/^\/+|\/+$/g, '');
     if (at.split('/').some((p) => p === '.' || p === '..' || (at && !p) || p.startsWith('.'))) throw new Error(`${at}/ can’t be linked. Choose another folder.`);
     const files = await ctx.list();
+    if (!at && !isEmpty(files)) throw new Error('This workspace already has files. Link the site to a folder, or to a new, empty workspace.');
     const claims = claimsOf(at, kind);
     for (const o of await everyClaim(files)) {
       if (o.path === at) throw new Error(`${shownPlace(at)} is linked already.`);
@@ -579,5 +586,8 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     },
   };
 
-  return { round, link, unlink, views, outside };
+  /** Whether the whole workspace may be linked (isEmpty). */
+  const empty = async () => isEmpty(await ctx.list());
+
+  return { round, link, unlink, views, empty, outside };
 }

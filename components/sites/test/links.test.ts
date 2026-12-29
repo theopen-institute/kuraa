@@ -112,9 +112,13 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('linked to the whole workspace, brings in its posts, pages and own files, with their images and its record beside them', async () => {
+    t = setup({ files: {} });
+    expect((await callRoute(t.part.routes, LINKS, {})).empty).toBe(true);
     expect(await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' }, person: { name: 'Ana', email: 'ana@example.org', color: '#3366cc' } })).toEqual({ path: '' });
     expect(JSON.parse(t.host.files.get(LINK_FILE)!)).toMatchObject({ kind: 'ghost', site: SITE, name: 'The Daily', 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME, left: [] });
 
+    // Written there since: left alone.
+    t.host.files.set('Notes/idea.md', 'Mine.');
     const { links } = await t.keep();
     expect(links).toEqual([expect.objectContaining({ path: '', state: 'in-step', documents: 4, waiting: 0, why: [expect.stringMatching(/^offers\.json not read/), expect.stringMatching(/An image not copied here/)] })]);
     const files = [...t.host.files.keys()].sort();
@@ -141,6 +145,7 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('writes nothing again where nothing changed, and follows what changed on the site', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     await t.keep();
     const commits = t.host.commits.length;
@@ -169,6 +174,7 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('puts back what changed here: a document deleted made again, one moved moved back', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     await t.keep();
     await t.host.remove('Posts/2024/p2.md');
@@ -194,7 +200,11 @@ describe('a site linked to a place (0873)', () => {
       await expect(callRoute(s.part.routes, LINK, { body: { kind: 'ghost', path } })).rejects.toThrow(re);
     };
     // A folder it would claim holding files already.
-    await refused('', /Posts\/ already has files/, { files: { 'Posts/mine.md': 'Mine.' } });
+    await refused('Blog', /Blog\/Posts\/ already has files/, { files: { 'Blog/Posts/mine.md': 'Mine.' } });
+    // The whole of a workspace with files of its own (1084); what an app keeps in it is none.
+    await refused('', /This workspace already has files/);
+    expect((await callRoute(t.part.routes, LINKS, {})).empty).toBe(false);
+    expect((await callRoute(setup({ files: { '.kuraa/workspace.json': '{}' } }).part.routes, LINKS, {})).empty).toBe(true);
     // Inside a tablet's folder link (0465), or claiming one.
     await refused('Notebooks/Blog', /is inside Notebooks\/, which is linked already/, { files: { 'Notebooks/.kuraa-link': '{"device":"remarkable","folder":""}' } });
     await refused('', /Posts\/ is part of Posts\//, { files: { 'Posts/.kuraa-link': '{"device":"remarkable","folder":""}' } });
@@ -281,12 +291,14 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('says why where the key here is missing or for another site', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     t.setAccount(false);
     expect((await t.keep()).links[0]).toMatchObject({ state: 'problem', why: [expect.stringMatching(/Enter your Ghost site’s address and key/)] });
   });
 
   it('unlinked, leaves its documents as the workspace’s own, their link’s fields taken out', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     await t.keep();
     await callRoute(t.part.routes, UNLINK, { body: { path: '' } });
@@ -298,6 +310,7 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('shows a banner above each of its documents, and one unlinked there is left out from then', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     await t.keep();
     const outside = t.part.contributes!.find((c) => c.point.id === 'kuraa.outside-links')!.contribution as OutsideLinks;

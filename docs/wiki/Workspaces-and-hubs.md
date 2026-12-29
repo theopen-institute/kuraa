@@ -155,8 +155,8 @@ in the menu whether or not ([0880](../decisions/0880-workspaces-hidden-from-the-
 In the desktop app, the menu bar's **Go** lists the same workspaces beneath Back and Forward, each with its key, the open
 one greyed; and Go to file lists them after `>`, under *Workspaces*, so those after the ninth open by the keyboard too
 ([0909](../decisions/0909-the-workspaces-in-the-go-menu.md)).
-The order and the boxes are your setting, the same on all your computers, unless **Set differently on this
-device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
+The order and the boxes are your setting, the same on all your computers, unless you choose **This device** beside
+it ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
 [0532](../decisions/0532-workspace-keys-by-their-place.md)).
 
 **A workspace has one name, the same for everyone in it**

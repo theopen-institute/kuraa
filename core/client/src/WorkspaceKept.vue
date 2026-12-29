@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Settings › Workspace, How it is kept (0744): what the workspace is made of, layer by layer, each built on the one
-// before (its files, their history, the records of who is in it, its people and rules, and how changes travel), each
-// said in a sentence and counted; the longer lists folded under one Details, each a name and its count side by side
-// (0900), so the part stays under a window high (0722).
+// Settings › Workspace, Statistics (0744; "How it is kept" before 1084): what the workspace is made of, layer by layer,
+// each built on the one before (its files, their history, the records of who is in it, its people and rules, and how
+// changes travel), each said in a line and counted, with its own longer list beneath it, a name and its count side by
+// side (0900). All of it folded under its name until asked for (1084).
 // For its owner and admins; the facts are its section's, read as it opens (workspaceHealth.ts).
 // And what its owner does to the record of who is in it, on the primary device (the owner, 25
 // December: here, not among People's buttons): another device of theirs made the primary one (1013), and the record
@@ -79,7 +79,7 @@ const records = computed(() => {
   // Which device is the primary one (1013): this one, another by its name, or none said.
   const s = peers.value?.settling;
   const primary = s?.writer === 'here' ? S.kept.confirmedHere : s?.writer === 'elsewhere' ? (s.writerName ? S.kept.confirmedOn(s.writerName) : S.kept.confirmedElsewhere) : '';
-  return { line, began, kinds: r.kinds, primary };
+  return { line, began, primary };
 });
 
 const people = computed(() => {
@@ -134,116 +134,105 @@ const split = (path: string) => {
 </script>
 
 <template>
-  <fieldset class="settings-part pref-group" data-testid="workspace-kept">
-    <legend>{{ S.kept.legend }}</legend>
-    <p v-if="!facts" class="muted">{{ S.kept.counting }}</p>
-    <template v-else>
-      <p v-if="!counted" class="pref-hint">{{ S.kept.notCounted }}</p>
-      <dl class="kept">
-        <div data-testid="kept-files">
-          <dt>{{ S.kept.files }}</dt>
-          <dd>
-            <span>{{ files?.line ?? S.kept.noFiles }}</span>
-          </dd>
-        </div>
-        <div data-testid="kept-history">
-          <dt>{{ S.kept.history }}</dt>
-          <dd>
-            <span>{{ history?.line ?? S.kept.noHistory }}</span>
-            <span v-if="wholeKept" data-testid="kept-whole">{{ wholeKept }}</span>
-          </dd>
-        </div>
-        <div data-testid="kept-records">
-          <dt>{{ S.kept.records }}</dt>
-          <dd>
-            <template v-if="records">
-              <span>{{ records.line }}</span>
-              <span>{{ records.began }}</span>
-              <span v-if="records.primary" data-testid="kept-primary">{{ records.primary }}</span>
-            </template>
-            <span v-else>{{ S.kept.noSync }}</span>
-          </dd>
-        </div>
-        <div data-testid="kept-people">
-          <dt>{{ S.kept.people }}</dt>
-          <dd>
-            <template v-if="people">
-              <span>{{ people.line }}</span>
-              <span v-if="people.rules">{{ people.rules }}</span>
-              <span v-if="people.clashes">{{ S.kept.clashes(people.clashes) }}</span>
-            </template>
-            <span v-else>{{ S.kept.noPeople }}</span>
-          </dd>
-        </div>
-        <div data-testid="kept-sync">
-          <dt>{{ S.kept.sync }}</dt>
-          <dd>
-            <template v-if="sync">
-              <span v-if="sync.line">{{ sync.line }}</span>
-              <span v-if="sync.network">{{ sync.network }}</span>
-              <span v-for="c in sync.copies" :key="c">{{ c }}</span>
-            </template>
-            <span v-else>{{ S.kept.noSync }}</span>
-          </dd>
-        </div>
-      </dl>
-      <ErrorBanner v-if="error" :error="error" inline />
-      <div v-if="peers?.settling?.writer === 'here'" class="menu-actions">
-        <template v-if="peers.settling.canMove && choosing !== null">
-          <select v-model="choosing" :aria-label="S.devices.orderToChoose" :disabled="busy" data-testid="order-to">
-            <option v-for="o in others" :key="o.key" :value="o.key">{{ named(o) }}</option>
-          </select>
-          <button type="button" :disabled="busy" data-testid="order-to-ok" @click="orderTo(others.find((o) => o.key === choosing))">{{ S.devices.orderToButton }}</button>
-          <button type="button" :disabled="busy" @click="choosing = null">{{ S.common.cancel }}</button>
-        </template>
-        <button v-else-if="peers.settling.canMove" type="button" :disabled="busy" data-testid="order-elsewhere" @click="orderElsewhere">{{ S.devices.orderElsewhere }}</button>
-        <button type="button" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.tidy }}</button>
-      </div>
-      <!-- The longer lists, under one Details (0900): each a name on the left, its count on the right. -->
-      <details v-if="files?.largest.length || history?.by.length || records?.kinds.length || sync" class="kept-details" data-testid="kept-details">
-        <summary>{{ S.kept.details }}</summary>
-        <template v-if="files?.largest.length">
-          <h4 class="menu-subhead">{{ S.kept.largest }}</h4>
-          <ul class="kept-list">
-            <li v-for="l in files.largest" :key="l.path" :title="l.path">
-              <span class="kept-path"><span class="kept-folder">{{ split(l.path).folder }}</span><span class="kept-file">{{ split(l.path).name }}</span></span>
-              <span class="kept-count">{{ S.images.bytes(l.bytes) }}</span>
-            </li>
-          </ul>
-        </template>
-        <template v-if="history?.by.length">
-          <h4 class="menu-subhead">{{ S.kept.byWhom }}</h4>
-          <ul class="kept-list">
-            <li v-for="b in history.by" :key="b.name"><span class="kept-name">{{ b.name }}</span><span class="kept-count">{{ S.health.versions(b.versions) }}</span></li>
-          </ul>
-        </template>
-        <template v-if="records?.kinds.length">
-          <h4 class="menu-subhead">{{ S.kept.byKind }}</h4>
-          <ul class="kept-list">
-            <li v-for="k in records.kinds" :key="k.kind" :data-testid="`kept-kind-${k.kind}`"><span class="kept-name">{{ S.kept.kinds[k.kind] ?? k.kind }}</span><span class="kept-count">{{ S.kept.kindRow(k.held, k.inOrder, k.lastWeek) }}</span></li>
-          </ul>
-        </template>
-        <template v-if="sync">
-          <h4 class="menu-subhead">{{ S.kept.eachDevice }}</h4>
-          <p class="kept-about" data-testid="kept-releases">{{ sync.releases }}</p>
-          <ul class="kept-list">
-            <li v-for="d in sync.each" :key="d.key"><span class="kept-name">{{ d.name }}</span><span class="kept-count">{{ d.said }}</span></li>
-          </ul>
-        </template>
-      </details>
-    </template>
-  </fieldset>
+  <section class="settings-part" data-testid="workspace-kept">
+    <details class="kept-all">
+      <summary data-testid="kept-open">{{ S.kept.legend }}</summary>
+      <p v-if="!facts" class="muted">{{ S.kept.counting }}</p>
+      <template v-else>
+        <p v-if="!counted" class="pref-hint">{{ S.kept.notCounted }}</p>
+        <dl class="kept">
+          <div data-testid="kept-files">
+            <dt>{{ S.kept.files }}</dt>
+            <dd>
+              <span>{{ files?.line ?? S.kept.noFiles }}</span>
+              <template v-if="files?.largest.length">
+                <h5>{{ S.kept.largest }}</h5>
+                <ul class="kept-list">
+                  <li v-for="l in files.largest" :key="l.path" :title="l.path">
+                    <span class="kept-path"><span v-if="split(l.path).folder" class="kept-folder">{{ split(l.path).folder }}</span><span class="kept-file">{{ split(l.path).name }}</span></span>
+                    <span class="kept-count">{{ S.images.bytes(l.bytes) }}</span>
+                  </li>
+                </ul>
+              </template>
+            </dd>
+          </div>
+          <div data-testid="kept-history">
+            <dt>{{ S.kept.history }}</dt>
+            <dd>
+              <span>{{ history?.line ?? S.kept.noHistory }}</span>
+              <span v-if="wholeKept" data-testid="kept-whole">{{ wholeKept }}</span>
+              <template v-if="history?.by.length">
+                <h5>{{ S.kept.byWhom }}</h5>
+                <ul class="kept-list">
+                  <li v-for="b in history.by" :key="b.name"><span class="kept-name">{{ b.name }}</span><span class="kept-count">{{ S.health.versions(b.versions) }}</span></li>
+                </ul>
+              </template>
+            </dd>
+          </div>
+          <div data-testid="kept-people">
+            <dt>{{ S.kept.people }}</dt>
+            <dd>
+              <template v-if="people">
+                <span>{{ people.line }}</span>
+                <span v-if="people.rules">{{ people.rules }}</span>
+                <span v-if="people.clashes">{{ S.kept.clashes(people.clashes) }}</span>
+              </template>
+              <span v-else>{{ S.kept.noPeople }}</span>
+            </dd>
+          </div>
+          <div data-testid="kept-sync">
+            <dt>{{ S.kept.sync }}</dt>
+            <dd>
+              <template v-if="sync">
+                <span v-if="sync.line">{{ sync.line }}</span>
+                <span v-if="sync.network">{{ sync.network }}</span>
+                <span v-for="c in sync.copies" :key="c">{{ c }}</span>
+                <h5>{{ S.kept.eachDevice }}</h5>
+                <span data-testid="kept-releases">{{ sync.releases }}</span>
+                <ul v-if="sync.each.length" class="kept-list">
+                  <li v-for="d in sync.each" :key="d.key"><span class="kept-name">{{ d.name }}</span><span class="kept-count">{{ d.said }}</span></li>
+                </ul>
+              </template>
+              <span v-else>{{ S.kept.noSync }}</span>
+            </dd>
+          </div>
+          <div data-testid="kept-records">
+            <dt>{{ S.kept.records }}</dt>
+            <dd>
+              <template v-if="records">
+                <span>{{ records.line }}</span>
+                <span>{{ records.began }}</span>
+                <span v-if="records.primary" data-testid="kept-primary">{{ records.primary }}</span>
+              </template>
+              <span v-else>{{ S.kept.noSync }}</span>
+              <ErrorBanner v-if="error" :error="error" inline />
+              <div v-if="peers?.settling?.writer === 'here'" class="menu-actions">
+                <template v-if="peers.settling.canMove && choosing !== null">
+                  <select v-model="choosing" :aria-label="S.devices.orderToChoose" :disabled="busy" data-testid="order-to">
+                    <option v-for="o in others" :key="o.key" :value="o.key">{{ named(o) }}</option>
+                  </select>
+                  <button type="button" :disabled="busy" data-testid="order-to-ok" @click="orderTo(others.find((o) => o.key === choosing))">{{ S.devices.orderToButton }}</button>
+                  <button type="button" :disabled="busy" @click="choosing = null">{{ S.common.cancel }}</button>
+                </template>
+                <button v-else-if="peers.settling.canMove" type="button" :disabled="busy" data-testid="order-elsewhere" @click="orderElsewhere">{{ S.devices.orderElsewhere }}</button>
+                <button type="button" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.tidy }}</button>
+              </div>
+            </dd>
+          </div>
+        </dl>
+      </template>
+    </details>
+  </section>
 </template>
 
 <style scoped>
-.kept { display: grid; gap: var(--sp-12); margin: 0; }
-.kept > div { display: grid; grid-template-columns: 11em 1fr; column-gap: var(--sp-12); }
+.kept-all > summary { width: fit-content; font-size: var(--fs-15); font-weight: 600; color: var(--text); cursor: pointer; }
+.kept-all[open] > summary { margin-bottom: var(--sp-12); }
+.kept { display: grid; gap: var(--sp-16); margin: 0; }
+.kept > div { display: grid; grid-template-columns: 8em minmax(0, 1fr); column-gap: var(--sp-12); }
 .kept dt { font-weight: 600; }
-.kept dd { margin: 0; display: grid; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
-.kept-about { font-size: var(--fs-12); color: var(--muted); }
-.kept-details { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); margin-top: var(--sp-12); }
-.kept-details summary { width: fit-content; font-size: var(--fs-13); cursor: pointer; }
-.kept-details .menu-subhead { margin-top: var(--sp-8); }
+.kept dd { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); font-variant-numeric: tabular-nums; }
+.kept h5 { margin: var(--sp-6) 0 0; font-size: var(--fs-12); font-weight: 500; color: var(--muted); }
 /* A name and its count in two columns, without bullets: a path's folder muted and cut short first, its whole in the title. */
 .kept-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); font-size: var(--fs-13); font-variant-numeric: tabular-nums; }
 .kept-list li { display: flex; align-items: baseline; gap: var(--sp-12); }

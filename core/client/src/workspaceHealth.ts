@@ -1,4 +1,4 @@
-// A workspace's health (0744), for Settings › Workspace's Health and How it is kept, its owner's and admins': the facts
+// A workspace's health (0744), for Settings › Workspace's Health and Statistics, its owner's and admins': the facts
 // read as the section opens (who is in it and how it syncs, its rules, its online copies, and what it is made of,
 // counted by its host), and what among them is wrong, a line each. What keeps it from syncing is the sync light's
 // (syncTrouble.ts, 0666), said here as there; the rest is what People says where it is, and what only the counts show:
@@ -175,7 +175,7 @@ export function fromServersLines(f: HealthFacts): string[] {
 
 /**
  * Where the whole history is kept, where the workspace has other devices and a device keeping it is known (0771): said in
- * How it is kept (0876: Health shows nothing when all is well). Null where there is nothing to say.
+ * Statistics (0876: Health shows nothing when all is well). Null where there is nothing to say.
  */
 export function wholeKeptLine(f: HealthFacts): string | null {
   const whole = f.counted?.wholeCopies;

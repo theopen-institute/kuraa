@@ -16,7 +16,7 @@ import type { WakeAddress } from './wake.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
 import type { SyncHost } from './sync-host.js';
-import { onlyHere } from './onlyHere.js';
+import { letGoAmong, onlyHere } from './onlyHere.js';
 import type { HistoryWait } from '@kuraa-writer/core-routes';
 import { PROTOCOL, refsSeqNow, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
@@ -805,7 +805,9 @@ export class Peers {
    * everything here is held elsewhere too, as far as this device last heard.
    */
   async onlyHere(): Promise<string[]> {
-    return onlyHere(this.host.git, await this.node.heads(), this.workspaceLinks().map((l) => l.spaces ?? {}));
+    const letGo = letGoAmong(await this.node.identity.members(), (key) => this.node.offersOf(key));
+    const said = this.workspaceLinks().filter((l) => !letGo.has(l.remote ?? '')).map((l) => l.spaces ?? {});
+    return onlyHere(this.host.git, await this.node.heads(), { said, letGo });
   }
 
   /** Which of the owner's devices confirms the changes to who is in (1013): no longer this one, or this one again (node.ts, orderHere). */

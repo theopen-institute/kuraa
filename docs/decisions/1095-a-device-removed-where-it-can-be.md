@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0433, 0454, 0767]
 ---
-# 1093 · A device removed only where it can be
+# 1095 · A device removed only where it can be
 
 **Status: built (2026-12-29).** From the owner's report in App Testing of the same day: **Remove…**, on an iPhone, asked
 to be confirmed and then said *"Your identity key is on another device of yours. Do this there."*

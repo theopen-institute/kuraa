@@ -317,7 +317,7 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await expect(page.getByTestId('person-status')).toHaveText('Ada’s iPhone is blocked, and your identity key recovered.');
 });
 
-test('a device removed only where it can be: where another device has your identity key, that one named, no button that fails (1093)', async ({ page }) => {
+test('a device removed only where it can be: where another device has your identity key, that one named, no button that fails (1095)', async ({ page }) => {
   const id = 'a'.repeat(64);
   const MAC = '1'.repeat(64), OLD = '2'.repeat(64);
   const keys = [

@@ -579,11 +579,15 @@ describe('your settings’ workspace (0205)', () => {
         hubs.push(h);
         return { h, call: (init: RequestInit = {}) => fetch(`${h.url}/hub/api/you`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } }) };
       };
-      const off = { features: { editor: { smartPunctuation: false } } };
+      const off: { features: { editor: Record<string, boolean> } } = { features: { editor: { smartPunctuation: false } } };
       const first = await start();
       // Asked, and changed, at once, the store being founded: both answered once it is open.
       const [asked, changed] = await Promise.all([first.call(), first.call({ method: 'PATCH', body: JSON.stringify({ change: off }) })]);
       expect([asked.status, changed.status]).toEqual([200, 200]);
+      // One made before that, reaching it only now (1091): what was set since stays.
+      const late = { change: { features: { editor: { smartPunctuation: true, formatBar: false } } }, at: 1 };
+      expect(await (await first.call({ method: 'PATCH', body: JSON.stringify(late) })).json()).toEqual({ settings: { features: { editor: { smartPunctuation: false, formatBar: false } } } });
+      off.features.editor = { smartPunctuation: false, formatBar: false };
       await first.h.close();
       const again = await (await start()).call();
       expect(again.status).toBe(200);

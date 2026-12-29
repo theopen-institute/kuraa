@@ -17,7 +17,14 @@ function fakeHub(kept: YouSettings | null, readOnly = false) {
       if (!state.kept) throw new ApiError(404, 'This host does not have your settings');
       if (readOnly && !fill) throw new ApiError(409, 'pnpm dev only reads your settings');
       calls.push({ change, fill });
-      if (!readOnly) for (const [k, v] of Object.entries(change)) if (!fill || (state.kept as Record<string, unknown>)[k] === undefined) (state.kept as Record<string, unknown>)[k] = v;
+      // Components' settings each on its own, as the host keeps them (changeYou): null, none left.
+      const { features, ...rest } = change;
+      if (!readOnly && features) {
+        const now = { ...state.kept.features };
+        for (const [id, v] of Object.entries(features)) if (!fill || !now[id]) now[id] = v;
+        state.kept.features = Object.fromEntries(Object.entries(now).filter(([, v]) => v !== null));
+      }
+      if (!readOnly) for (const [k, v] of Object.entries(rest)) if (!fill || (state.kept as Record<string, unknown>)[k] === undefined) (state.kept as Record<string, unknown>)[k] = v;
       return { ...state.kept };
     },
     youAsKept: async (fill?: YouSettings) => {

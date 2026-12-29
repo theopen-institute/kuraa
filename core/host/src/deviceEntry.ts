@@ -52,13 +52,16 @@ const addressIn = (file: string) =>
 
 /**
  * Whether nothing listens on a port at an address: it is taken for a moment, and let go. By `listen(port, host)`, the
- * form Bare's net takes too (an options object it does not).
+ * form Bare's net takes too (an options object it does not). Said in a turn after the one it closed in (1091): Bare's
+ * TCP tells that a server has closed before it has let go of it, and one made meanwhile, as a hub listening at once is,
+ * may be given its memory and refused ("Teardown callback has already been registered").
  */
 export function portFree(port: number, host = '127.0.0.1'): Promise<boolean> {
   return new Promise((done) => {
+    const said = (free: boolean) => setImmediate(() => done(free));
     const probe = createServer();
-    probe.once('error', () => done(false));
-    probe.listen(port, host, () => probe.close(() => done(true)));
+    probe.once('error', () => said(false));
+    probe.listen(port, host, () => probe.close(() => said(true)));
   });
 }
 

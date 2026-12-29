@@ -87,7 +87,7 @@ import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import type SettingsWindowView from './SettingsWindow.vue';
 import { later } from './later.js';
-import { tellStart } from './startMarks.js';
+import { markShown, tellStart } from './startMarks.js';
 // Settings on their own, the first time the welcome: with the page, the first thing it may show.
 import SettingsDialog from './SettingsDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, waitingWords } from './navigation.js';
@@ -188,7 +188,8 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
 });
 // How the page's start went, told to the workspace's host once (0981), once all its first screen asked is answered (0986).
 const startQueries = useQueryClient();
-tellStart(() => (ready.value ? api.value : null), () => startQueries.isFetching() + startQueries.isMutating());
+const startAsking = () => startQueries.isFetching() + startQueries.isMutating();
+tellStart(() => (ready.value ? api.value : null), startAsking);
 /** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
 const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
 // The other workspaces open, as Move to… offers them (0393) and a link may import from them (0415), and how an import
@@ -1386,6 +1387,16 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   folderMountOf,
   pageMountOf,
 });
+
+// The page's first screen there (1091): its documents open, each as its surface says; else Settings, no workspace chosen, or
+// a workspace's files and what else is shown, once all it asked is answered.
+markShown(() => {
+  if (editingSettings.value) return 'once answered';
+  if (!hubKnown.value || (chosen.value !== null && !workspace.value)) return 'no';
+  const documents = chosen.value === null ? [] : treeViews.value.filter((v) => v.documentMount);
+  if (!documents.length) return 'once answered';
+  return documents.every((v) => docs.of(v.id)) ? 'yes' : 'no';
+}, startAsking);
 
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
 const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({

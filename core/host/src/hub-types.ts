@@ -115,6 +115,11 @@ export interface AppHubOptions extends HubCommonOptions {
   /** The built web client, served at `/`. */
   staticDir?: string;
   /**
+   * Its page served (1091), before the hub is ready: its app may load it now, and what the page asks is answered once
+   * the hub is. Said once, as it starts; a start that fails then is said as any is (startHub throws).
+   */
+  pageServed?(at: { url: string; token: string }): void;
+  /**
    * The device's log files (0936: deviceEntry.ts's keepConsole), the log now first and then the one put aside: what a
    * report holds. None: a report holds what the page said alone.
    */

@@ -36,6 +36,10 @@ class KuraaPlugin: Plugin {
   private static let rendersWaitS: TimeInterval = 5
   /** The host's page, as it last said (each start of the host a new address): the one page answered. */
   private var page: URL?
+  /** The page loaded before its host was ready (1091), which has not said yet that it is. */
+  private var opening = false
+  /** The screen as it was left, over the page until its own first screen is there (1091). */
+  private var lastScreen: LastScreen?
   /** What the app tells the page (the device's facts as they change, a notification clicked, links waiting). */
   private var teller: PlatformTeller?
   private var observers: [NSObjectProtocol] = []
@@ -62,11 +66,19 @@ class KuraaPlugin: Plugin {
     SystemNotifications.shared.listen()
     Arrivals.listen()
     let centre = NotificationCenter.default
-    observers.append(centre.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-      MainActor.assumeIsolated { KuraaHost.shared.toBackground() }
+    observers.append(centre.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated {
+        KuraaHost.shared.toBackground()
+        // The host told first, which has the least time.
+        self?.keepScreen()
+      }
     })
-    observers.append(centre.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-      MainActor.assumeIsolated { KuraaHost.shared.toForeground() }
+    observers.append(centre.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated {
+        // Still over the page, it is kept until it goes: left again before then, it is the next start's too.
+        if self?.lastScreen?.over != true { LastScreen.forget() }
+        KuraaHost.shared.toForeground()
+      }
     })
     observers.append(centre.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
       appLog.warning("memory warning: \(Memory.said, privacy: .public)")
@@ -91,6 +103,11 @@ class KuraaPlugin: Plugin {
       webview.isOpaque = false
       webview.backgroundColor = colour
       webview.scrollView.backgroundColor = colour
+    }
+    MainActor.assumeIsolated {
+      lastScreen = LastScreen.show(over: webview)
+      // Said once it is on the screen: the main thread free again, the app's launch behind it.
+      if lastScreen != nil { DispatchQueue.main.async { MainActor.assumeIsolated { KuraaHost.shared.tellStart("the last screen shown") } } }
     }
     webview.allowsBackForwardNavigationGestures = false
     // A long press on a link is the page's (0342: its menu, or a word selected in the text), not Safari's preview of
@@ -133,10 +150,30 @@ class KuraaPlugin: Plugin {
     }
   }
 
+  /** The screen kept as the app goes to the background (1091), but not a picture of the last one, still over it. */
+  @MainActor private func keepScreen() {
+    guard let view, page != nil, lastScreen?.over != true else { return }
+    LastScreen.keep(view)
+  }
+
   /** What the host says, shown: its page, or why there is none. */
   private func heard(_ said: KuraaHost.Said) {
     guard let view else { return }
     switch said {
+    case .opening(let page):
+      // Loaded while its host gets ready (1091), which answers what it asks once it is. A host started again finds the
+      // page there: looked at once that host is ready, as below.
+      guard self.page == nil else { return }
+      self.page = page
+      opening = true
+      view.load(URLRequest(url: page))
+    case .served(_, let renderPage) where opening:
+      // The page loading already, or loaded: this is the host it asked.
+      opening = false
+      if view.isLoading { showRenderPageLater(renderPage, beside: view) } else { showRenderPage(renderPage, beside: view) }
+      #if DEBUG
+      tryScript(in: view)
+      #endif
     case .served(let page, let renderPage):
       // A host started again (iOS takes its socket while the app is away) takes the page it finds (1036: its access code
       // is the app's, the same at each start): looked at, told to make its connections anew, and loaded only where it is
@@ -155,9 +192,13 @@ class KuraaPlugin: Plugin {
       tryScript(in: view)
       #endif
     case .failed(let why):
+      if opening { self.page = nil }
+      opening = false
+      MainActor.assumeIsolated { lastScreen?.goAway() }
       view.loadHTMLString(Self.said("Kuraa could not start", why), baseURL: nil)
     case .measured(let measured):
       // The host measured (KURAA_BENCH, 0327), in place of the page.
+      MainActor.assumeIsolated { lastScreen?.goAway() }
       view.loadHTMLString(Self.said("Measured", measured), baseURL: nil)
     }
   }

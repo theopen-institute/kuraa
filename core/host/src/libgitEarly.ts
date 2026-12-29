@@ -5,6 +5,9 @@
 // at once.
 import { Worker } from 'node:worker_threads';
 
+/** When the first of the host's code ran (1091): what comes before is the engine's start and the reading of its bundle. */
+export const codeBegan = Date.now();
+
 /** What a worker of libgit2's is started with, early or not. */
 export function libgitWorkerData(): { env: Record<string, string> } {
   return { env: { KURAA_GIT_NATIVE: process.env.KURAA_GIT_NATIVE ?? '' } };

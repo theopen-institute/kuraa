@@ -1,13 +1,14 @@
-// What the Devices view and a device's document say.
+// What the Devices view and a device's document say. Called *Tablets* to people (1086), as a person's own computers and
+// phones are their devices; its ids stay `devices`.
 export const S = {
-  title: 'Devices',
+  title: 'Tablets',
   loading: 'Loading…',
   /** The library not read, for the reason the device's line above says (0678). */
   libraryNotRead: 'The library could not be read.',
-  none: 'This version of Kuraa has no devices.',
+  none: 'This version of Kuraa has no tablets.',
   /** Where devices are paired: the words made a link to there (0183). */
   settingsPlace: 'Settings',
-  settingsPlaceTitle: 'Open Settings at Devices',
+  settingsPlaceTitle: 'Open Settings at Tablets',
   notPaired: (labels: string) => `Pair your ${labels} in Settings to see it here.`,
   account: (name: string) => `Paired with ${name}`,
   refresh: 'Look again',
@@ -49,8 +50,8 @@ export const S = {
   linkedAt: (path: string) => `↔ ${path}/`,
   linkedAtTitle: (path: string, label: string) => `Linked to ${path}/, synced from your ${label}`,
   unlinkFolder: 'Unlink',
-  unlinkFolderTitle: (path: string) => `Stop syncing ${path}/ from the device`,
-  unlinkFolderAsk: (path: string) => `Unlink ${path}/? Its documents stay here, and no longer follow the device.`,
+  unlinkFolderTitle: (path: string) => `Stop syncing ${path}/ from the tablet`,
+  unlinkFolderAsk: (path: string) => `Unlink ${path}/? Its documents stay here, and no longer follow the tablet.`,
   trash: 'Move to trash',
   trashTitle: (label: string) => `Move it to your ${label}’s trash`,
   trashAsk: (label: string, what: string, inside: string) =>
@@ -72,7 +73,7 @@ export const S = {
   tooLarge: (names: string[], most: string) => `Not added, larger than ${most}: ${names.join(', ')}.`,
   adding: (name: string, n: number, of: number) => (of > 1 ? `Adding ${name} (${n} of ${of})…` : `Adding ${name}…`),
   added: (n: number, where: string) => `Added ${n === 1 ? 'it' : `${n} files`} to ${where}.`,
-  documentPage: 'A document on your device',
+  documentPage: 'A document on your tablet',
 
   reading: (label: string) => `Reading from your ${label}…`,
   readFailed: (why: string) => `It could not be read: ${why}`,
@@ -147,10 +148,10 @@ export const S = {
     linkTo: (source: string) => `Link to ${source}`,
   },
   // Your devices, in Settings (0298: the Devices' settings, below each device's pairing, and as its own panel).
-  settingsYou: 'Your devices',
+  settingsYou: 'Tablets',
   writes: 'Change it from Kuraa',
   writesAbout: (label: string) => `Kuraa can then draw, add files and move things to the trash on your ${label}.`,
   pairFirst: 'Not paired yet.',
   pairIt: (label: string) => `Pair your ${label}`,
-  noDevices: 'This host has no devices.',
+  noDevices: 'This host has no tablets.',
 };

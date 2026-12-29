@@ -307,7 +307,7 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
       hidden: true,
       summary: 'Gone: your personal backups are in the app',
       usage: ['online'],
-      about: ['Your personal backups are kept in your settings, the same on each of your computers: add one in the app, in Settings › You › Personal backup.'],
+      about: ['Your personal backups are kept in your settings, the same on each of your computers: add one in the app, in Settings › Workspace › Personal backup.'],
     },
   ];
 }

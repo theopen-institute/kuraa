@@ -5,6 +5,10 @@ changes: [1007, 0212, 0428, 0557, 0560, 0766]
 ---
 # 1008 · You, Document, Workspace and Host are drawn by the core; components give them choices and fields
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1086](1086-connections-a-line-each.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-22); built.** After [1007](1007-a-components-settings-on-its-page.md), two
 places were still blurred: the theme editor opened inside You, and a format drew the form in Document. The owner: *"How
 should we deal with these? I'd like this principle to hold consistently."*

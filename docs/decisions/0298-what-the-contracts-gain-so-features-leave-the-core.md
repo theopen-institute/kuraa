@@ -5,7 +5,7 @@ area: components
 # 0298 · What the contracts gain so that features leave the core
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0427](0427-run-kits-kinds-become-brokers-points.md) and [0428](0428-format-4-a-formats-meaning-the-editors-look.md).
+> Changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) and [1086](1086-connections-a-line-each.md).
 <!-- /made -->
 
 > Follows the second review of the core (3 December 2026: *what should leave the core, and what a library should do*,

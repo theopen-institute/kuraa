@@ -1378,6 +1378,19 @@ button.device-tag:disabled { cursor: progress; }
 .settings-topic .topic-formats select { width: auto; font-size: var(--fs-12_5); }
 .topic-off { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10); }
 .topic-off > h4 { margin: 0; }
+/* What a card connects to, a line each (1086): what it is, whose is connected, and the button that shows its fields. */
+.settings-topic .credential-folded { padding: var(--sp-8) 0; }
+.settings-topic .settings-card-head + .topic-part > .credential-folded { padding-top: 0; }
+.settings-topic .topic-part:last-child > .credential-folded { padding-bottom: 0; }
+.credential-line { display: flex; align-items: center; gap: var(--sp-4) var(--sp-10); min-height: 28px; }
+.credential-what { flex: none; font-weight: 600; }
+.credential-state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12_5); color: var(--muted); }
+.credential-line > button { flex: none; }
+.credential-folded > button { justify-self: start; }
+.credential-folded > p { margin: 0; }
+.settings-topic .topic-part + .component-page-panel { margin-top: var(--sp-10); }
+/* No room kept for a panel that draws nothing. */
+.settings-topic .topic-part + .component-page-panel:not(:has(:not(div, [hidden]))) { display: none; }
 /* What serves a card's component (Zotero, the Library), beneath its own. */
 .settings-topic .topic-part > .topic-off { padding-top: var(--sp-12); border-top: 1px solid var(--border); }
 .settings-topic .component-page-panel h3 { margin: var(--sp-8) 0 var(--sp-6); font-size: var(--fs-13); font-weight: 600; }

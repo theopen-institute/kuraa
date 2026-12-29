@@ -113,9 +113,8 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
     // A personal backup is kept in your settings (0422), which pnpm dev keeps only with KURAA_YOU=on: its panel says
     // where to add one, and offers no address (backup.spec adds one where they are kept).
     await openSettings(page);
-    await page.getByTestId('settings-tab-connections').click();
-    await expect(page.getByTestId('feature-you-sync-git')).toContainText('Add backups in the desktop app');
-    await expect(page.getByTestId('feature-you-sync-git').getByTestId('sync-address')).toBeHidden();
+    await expect(page.getByTestId('workspace-panel-sync-git')).toContainText('Add backups in the desktop app');
+    await expect(page.getByTestId('workspace-panel-sync-git').getByTestId('sync-address')).toBeHidden();
   } finally {
     process.kill(-dev.pid!, 'SIGINT');
     await exited;

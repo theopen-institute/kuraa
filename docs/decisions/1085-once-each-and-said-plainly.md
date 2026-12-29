@@ -30,9 +30,11 @@ changes: [0241, 0744, 0873, 1025]
 
 ## Not decided
 
-- What Connections is to hold, and in what order.
+- What Connections is to hold, and in what order. *Settled by [1086](1086-connections-a-line-each.md).*
 - Another name for the devices that are paper tablets, as *Devices* is also a person's computers and phones.
+  *Settled by [1086](1086-connections-a-line-each.md).*
 
 ## Later
 
 - A new workspace for a site, made and linked in one step; and unlinking a site offering to delete its documents too.
+  *Done in [1086](1086-connections-a-line-each.md).*

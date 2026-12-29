@@ -117,6 +117,9 @@ export interface FeatureHostOptions {
   openWhenMade?(title: string, made: Promise<string>, o?: { in?: OpenIn }): void;
   /** Settings, opened at a place (0183). */
   openSettings?(place: SettingsPlace): void;
+  /** Whether a workspace may be made here, and one made for something of a component's (1086). */
+  mayMakeWorkspace?(): boolean;
+  newWorkspace?(name: string): Promise<{ name: string; api: HostApi; open(): void } | null>;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
   filesChanged?(): void;
   /** A live document is open (a document's panels can be shown, its keys work). */
@@ -236,6 +239,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     waysToOpen: () => o.waysToOpen?.() ?? [],
     openWhenMade: (title, made, how) => o.openWhenMade?.(title, made, how),
     openSettings: (place) => o.openSettings?.(place),
+    mayMakeWorkspace: () => o.mayMakeWorkspace?.() ?? false,
+    newWorkspace: async (name) => (await o.newWorkspace?.(name)) ?? null,
     filesChanged: () => o.filesChanged?.(),
     marksChanged: () => o.marksChanged?.(),
     marks: (p) => fileMarks(p),

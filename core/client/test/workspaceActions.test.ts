@@ -65,6 +65,8 @@ async function aWindow() {
     shell: () => ({}) as never,
     carryYours: () => undefined,
     addingWorkspace: ref(false),
+    namingWorkspace: shallowRef(null),
+    closeSettings: () => Promise.resolve(true),
     inviting,
     claiming: shallowRef(null),
     historyKey: ref(0),

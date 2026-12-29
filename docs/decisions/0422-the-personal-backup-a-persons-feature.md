@@ -6,7 +6,7 @@ changes: [0059, 0115, 0382, 0383]
 # 0422 · The personal backup, a person's feature on the core's copying
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) and [1077](1077-a-backup-of-its-own-for-each-copy.md).
+> Changed by [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md), [1077](1077-a-backup-of-its-own-for-each-copy.md) and [1086](1086-connections-a-line-each.md).
 <!-- /made -->
 
 **Status: built (2026-12-06).** Builds 0418's worked example (*Personal backup*) and the part of 0418 §9

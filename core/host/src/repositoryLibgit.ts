@@ -33,7 +33,7 @@ import { collectSoon } from './collect.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
 import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
-import { allIds, dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseBytes, looseIds, looseOutweighs, PACK_LIMIT, packedAgain, packsIn, packsWithoutIndex, prunePacked } from './housekeeping.js';
+import { allIds, dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseBatches, looseBytes, looseIds, outweighsPacks, PACK_LIMIT, packedAgain, packLoose, packsIn, packsWithoutIndex, prunePacked } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -155,6 +155,15 @@ const KEEP_GRACE_MS = 60 * 60_000;
 
 /** Calls made of each repository opened (`repo()`), by whoever holds it: one for merging shares its repository's. */
 const callsOf = new WeakMap<EsRepository, number>();
+
+/** The last packing of what outweighs the packs, of any repository here (onePacking). */
+let packings: Promise<unknown> = Promise.resolve();
+/** Done once every packing asked for before it is (LibgitRepository.packSoon, 1088). */
+function onePacking(run: () => Promise<void>): Promise<void> {
+  const mine = packings.then(run);
+  packings = mine.catch(() => undefined);
+  return mine;
+}
 
 export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
@@ -1647,8 +1656,9 @@ export class LibgitRepository implements Repository {
 
   /** When loose objects a pack holds too were last taken away here (tidy, 0956). */
   private prunedAt = 0;
-  /** What the last packing of what outweighed the packs left loose, in bytes (tidy, 1088). */
+  /** What the last packing of what outweighed the packs left loose, in bytes (packOutweighed, 1088). */
   private leftLoose = 0;
+  /** What outweighs the packs being packed, or waiting to be (packSoon). */
   private packingLoose: Promise<void> | null = null;
   private tidying: Promise<boolean> | null = null;
   /** The last of what writes the packs again, done one after another (inTurn). */
@@ -1656,18 +1666,18 @@ export class LibgitRepository implements Repository {
 
   /**
    * Housekeeping, and what takes objects away for good, one after another: a pack being made of loose objects would
-   * bring back a version let go of meanwhile (1088). A pack git makes in the background keeps its turn until it is made.
+   * bring back a version let go of meanwhile (1088).
    */
   private inTurn<T>(run: () => Promise<T>): Promise<T> {
     const mine = this.turn.then(run);
-    this.turn = mine.then(() => this.packingLoose, () => this.packingLoose);
+    this.turn = mine.catch(() => undefined);
     return mine;
   }
 
   /** One at a time: a fetch and a commit may both ask. */
   tidy(): Promise<boolean> {
     if (this.tidiedLast) return Promise.resolve(false);
-    // Being packed already, in the background: nothing more to do, and a fetch does not wait for it.
+    // Being packed already, or waiting to be, in the background: nothing more to do, and a fetch does not wait for it.
     if (this.packingLoose) return Promise.resolve(false);
     return (this.tidying ??= this.inTurn(() => this.tidyNow()).finally(() => {
       this.tidying = null;
@@ -1680,9 +1690,40 @@ export class LibgitRepository implements Repository {
   async stopTidying(): Promise<void> {
     this.tidiedLast = true;
     this.program?.stopTidying();
-    await this.tidying?.catch(() => undefined);
-    // Begun by the last look, and stopped as it began.
-    await this.packingLoose;
+    // What has its turn now ends; a pack waiting for another workspace's (packSoon) never begins, and is not waited for.
+    await this.turn;
+  }
+
+  /**
+   * What outweighs the packs packed (1088), one repository at a time in all of Kuraa (0099: a server's own, each opened
+   * after an update, would all be packed at once). In the background: a fetch may be waiting for what asked. Where it
+   * fails, said, and tried again once as much more has come, or the next time Kuraa starts.
+   */
+  private packSoon(objects: string): void {
+    this.packingLoose ??= onePacking(async () => {
+      if (!this.tidiedLast) await this.inTurn(() => this.packOutweighed(objects));
+    }).catch((e: Error) => {
+      if (!this.tidiedLast) console.warn(`[kuraa] ${this.dir}: its history could not be packed smaller: ${e.message}`);
+    }).finally(() => {
+      this.packingLoose = null;
+    });
+  }
+
+  private async packOutweighed(objects: string): Promise<void> {
+    // Packed or taken away while it waited.
+    if (this.tidiedLast || !outweighsPacks(objects, (await looseBytes(objects)) - this.leftLoose)) return;
+    try {
+      if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) return await this.program.packLoose();
+      const { write } = await this.packing();
+      for (const ids of await looseBatches(objects)) {
+        if (this.tidiedLast) return;
+        packLoose(objects, ids, write);
+        // What waits for this thread, between one and the next: another workspace's fetch.
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    } finally {
+      this.leftLoose = await looseBytes(objects);
+    }
   }
 
   private async tidyNow(): Promise<boolean> {
@@ -1714,19 +1755,17 @@ export class LibgitRepository implements Repository {
     const objects = join(await this.gitDir(), 'objects');
     const looseLimit = await limit('gc.auto', LOOSE_LIMIT);
     // By what they weigh too (1088), not by how many alone; never where the repository says no housekeeping (`gc.auto` 0).
-    const outweighed = looseLimit > 0 && (await looseOutweighs(objects, this.leftLoose)) > 0;
-    if (this.tidiedLast) return gathered;
-    if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
-      // Not waited for, as git's own housekeeping is not: a fetch may be waiting for this.
-      if (outweighed) {
-        this.packingLoose ??= this.program.packLoose()
-          .then(async () => void (this.leftLoose = await looseBytes(objects)))
-          .catch(() => undefined)
-          .finally(() => {
-            this.packingLoose = null;
-          });
+    if (looseLimit > 0) {
+      // Less is left loose than was: packed since by others (a fetch's pack, prunePacked), or let go of.
+      const loose = await looseBytes(objects);
+      this.leftLoose = Math.min(this.leftLoose, loose);
+      if (!this.tidiedLast && outweighsPacks(objects, loose - this.leftLoose)) {
+        this.packSoon(objects);
         return gathered;
       }
+    }
+    if (this.tidiedLast) return gathered;
+    if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
       if (gone) this.reopen();
@@ -1735,11 +1774,9 @@ export class LibgitRepository implements Repository {
     const done = gather({
       objects,
       looseLimit,
-      outweighed,
       packLimit: await limit('gc.autoPackLimit', PACK_LIMIT),
       ...(await this.packing()),
     });
-    if (outweighed) this.leftLoose = await looseBytes(objects);
     // Opened again where packs were taken away: libgit2 keeps the packs it found open.
     if (done?.packsRemoved) this.reopen();
     return !!done?.packsRemoved || gathered;

@@ -817,6 +817,8 @@ export class Bringing {
   /** Those tried again later (the policy their work names not here yet, or who signs with the log's key), backing off. */
   private readonly sealedRetries = new Map<string, NodeJS.Timeout>();
   private readonly sealedRetryMs = new Map<string, number>();
+  /** What each device's sealed packs of a space named when housekeeping was last asked for after them, by the same (bringSealed). */
+  private readonly sealedTidied = new Map<string, string>();
 
   /**
    * Bring in a space as a device's sealed packs left it (`refs/kuraa/sealed-spaces/<its signing key>/<space>/…`, 0073
@@ -831,8 +833,11 @@ export class Bringing {
       if (await this.bringSealedNow(by, space)) this.retrySealedLater(by, space);
       else this.sealedRetryMs.delete(k);
       // Housekeeping where due, as after a fetch (1088): a device that takes in only sealed work, making no commits of its
-      // own, never came to it. Not waited for.
-      if (!this.port.closed()) void this.host.git.tidy().catch((e: Error) => this.host.log(`housekeeping failed: ${e.message}`));
+      // own, never came to it. Not waited for; and not where nothing came (one tried again waits for a policy).
+      const named = JSON.stringify(await this.host.git.refs(`${SEALED_SPACES}${k}/`));
+      if (this.port.closed() || this.sealedTidied.get(k) === named) return;
+      this.sealedTidied.set(k, named);
+      void this.host.git.tidy().catch((e: Error) => this.host.log(`housekeeping failed: ${e.message}`));
     });
   }
 

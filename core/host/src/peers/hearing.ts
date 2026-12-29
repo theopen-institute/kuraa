@@ -488,7 +488,7 @@ export class Hearing {
     if (link.closed) return;
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
-    if (same && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
+    if (same && this.ctx.access.hintsFrom(link.key) && this.ctx.hintsStore.noteHints(link.key, h)) this.ctx.events().reached?.(link);
     this.ctx.hints().seen[link.key] = Date.now();
     // A server says how it stands to each member let in, and every few minutes after (0121).
     if (this.ctx.can(this.ctx.myKey(), 'exposed')) void this.ctx.sayHealth(link).catch(() => undefined);

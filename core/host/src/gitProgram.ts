@@ -51,6 +51,9 @@ function confine(env: Record<string, string>): string[] {
   return ['-c', 'credential.helper=', '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'http.followRedirects=false'];
 }
 
+/** How long git may take to pack what is loose before it is taken as hanging (packLoose): far longer than any took. */
+const PACK_LOOSE_MS = 30 * 60_000;
+
 export class GitProgram {
   constructor(readonly git: Git) {}
 
@@ -190,9 +193,13 @@ export class GitProgram {
     this.ending.abort();
   }
 
-  /** Loose objects packed now, however few (1088: housekeeping.ts, looseOutweighs), and their files taken away; the packs left as they are. */
+  /**
+   * Loose objects packed now, however few (1088: housekeeping.ts, outweighsPacks), and their files taken away; the packs
+   * left as they are. Thrown where git could not, or took so long that it hangs; not where it was stopped (stopTidying).
+   */
   async packLoose(): Promise<void> {
-    await this.git.run(['repack', '-d', '-l', '-q'], { allowFail: true, signal: this.ending.signal });
+    const r = await this.git.run(['repack', '-d', '-l', '-q'], { allowFail: true, signal: this.ending.signal, timeoutMs: PACK_LOOSE_MS });
+    if (r.code !== 0 && !this.ending.signal.aborted) throw new Error(r.stderr.trim() || `git repack ended with ${r.code}`);
   }
 
   async tidy(): Promise<boolean> {

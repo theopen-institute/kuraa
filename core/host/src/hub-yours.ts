@@ -61,6 +61,8 @@ export interface HubYoursPort {
   /** Your settings' keeper (0205) and your workspaces' list (0376), where the hub keeps them. */
   you(): YouKeeper | null;
   yours(): YourWorkspaces | null;
+  /** A workspace here could not be told of now (heldHere): your list looked at again a while on, as nothing else may ask (1088). */
+  lookAgain?(): void;
   /** Syncing: the settings' servers to find computers through, else the hub's. */
   peerOptions(): PeerOptions;
   /** What this hub's device is called in a workspace it copies. */
@@ -149,6 +151,7 @@ export class HubYours {
         });
       } catch (err) {
         this.p.log(`[${e.id}] not listed for your other computers: ${(err as Error).message}`);
+        this.p.lookAgain?.();
       }
     }
     return out;

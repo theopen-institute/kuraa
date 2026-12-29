@@ -276,16 +276,27 @@ const entryDiffers = (a: YourWorkspace, b: YourWorkspace): string[] => [
 const sameEntry = (a: YourWorkspace, b: YourWorkspace) => !entryDiffers(a, b).length;
 
 /**
- * Whether a computer of yours other than this one (`self`, its device key there) holds a workspace still, by its entry:
- * a holder that opens, not a computer your identity removed (`cut`). However long ago it said so (1088): it says so once,
- * and takes itself off when it finds you out.
+ * Whether a holder is this computer: by its device key there, or by its signing key, which stays as it joins again under
+ * another device key.
  */
-function heldElsewhere(keys: Keys, id: string, s: StoredWorkspace, self: string, cut?: ReadonlySet<string>): boolean {
+const isSelf = (keys: Keys, id: string, h: StoredWorkspace['holders'][number], self: { key?: string | null; signer?: string | undefined }) =>
+  h.key === self.key || (!!self.signer && holderBy(keys, id, h)?.signer === self.signer);
+
+/**
+ * Whether a computer of yours other than this one (`self`) holds a workspace still, by its entry: a holder that opens,
+ * not a computer your identity removed (`cut`). However long ago it said so (1088): it says so once, and takes itself off
+ * when it finds you out.
+ */
+function heldElsewhere(keys: Keys, id: string, s: StoredWorkspace, self: HeldHere, cut?: ReadonlySet<string>): boolean {
   return s.holders.some((x) => {
-    if (x.key === self) return false;
-    const says = holderBy(keys, id, x);
+    const says = isSelf(keys, id, x, self) ? null : holderBy(keys, id, x);
     return !!says && !(says.signer && cut?.has(says.signer));
   });
+}
+
+/** This computer's holders of a workspace (by whichever device key), to be taken off its entry. */
+function takenOff(keys: Keys, id: string, s: StoredWorkspace | undefined, self: { key?: string | null; signer?: string | undefined }): NonNullable<WorkspacesChange['holders']> {
+  return (s?.holders ?? []).filter((h) => h.sealed && isSelf(keys, id, h, self)).map((h) => ({ id, key: h.key, sealed: null }));
 }
 
 /**
@@ -332,8 +343,8 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
       // the entry back as it reads it marked out: where this computer's copy is behind (or forked), the two marked it
       // out and wrote it back by turns, a write each, each write noting again (400 commits in three hours, 2026-12-15).
       // The last of them to find you out marks it.
-      if (s?.sealed && !heldElsewhere(keys, id, s, h.key, o.cut)) workspaces[id] = null;
-      if (mine?.sealed) holders.push({ id, key: h.key, sealed: null });
+      if (s?.sealed && !heldElsewhere(keys, id, s, h, o.cut)) workspaces[id] = null;
+      holders.push(...takenOff(keys, id, s, h));
       continue;
     }
     const key = ring(keys)[0]!;
@@ -359,8 +370,8 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
 }
 
 /**
- * The entries written with key records in them (before 1088, or by a Kuraa from then), the same without, whichever
- * computer holds them; but those in `written`, written anyway.
+ * TRANSITION(1088, until 0.41): the entries written with key records in them (before 1088, or by a Kuraa from then), the
+ * same without, whichever computer holds them; but those in `written`, written anyway. `leaner` (you.ts) goes with it.
  */
 function lean(keys: Keys, stored: Record<string, StoredWorkspace>, written: Record<string, string | null>): NonNullable<WorkspacesChange['leaner']> {
   const out: NonNullable<WorkspacesChange['leaner']> = {};
@@ -499,6 +510,8 @@ export class YourWorkspaces {
   private busy = false;
   /** How many times in a row the list could not be written. */
   private failed = 0;
+  /** The workspaces taken off this computer that the list may still say it holds, by id: each with its device key there, where known. */
+  private readonly gone = new Map<string, string | null>();
 
   constructor(private readonly o: YourWorkspacesOptions) {}
 
@@ -591,6 +604,7 @@ export class YourWorkspaces {
       const change = noting(keys.keys, stored, await this.heldTaken(keys.keys, stored), { ...(known ? { now: known.now, cut: known.cut } : {}), why });
       if (change) await store.changeWorkspaces(change);
     }
+    await this.goneSaid(store, keys.keys);
     // Deleted on another computer of yours (0545): its copy here put away too. Started, not waited for: the hub puts it
     // away in its own turn, which may be waiting for this (Hub.deleteWorkspace's `deleted`).
     if (this.o.deleted) {
@@ -631,12 +645,27 @@ export class YourWorkspaces {
     this.o.log(`your workspaces: ${id.slice(0, 8)}… was deleted, and is opened again`);
   }
 
-  /** This computer taken off a workspace (Remove this device from this workspace…): off its entry, which stays. */
-  async removed(id: string, deviceKey: string): Promise<void> {
-    await this.noting;
-    const store = this.o.store();
-    if (!store) return;
-    await store.changeWorkspaces({ holders: [{ id, key: deviceKey, sealed: null }] }).catch((e: Error) => this.o.log(`your workspaces: ${e.message}`));
+  /**
+   * This computer taken off a workspace (Remove this device from this workspace…), once it is off this hub's list: off
+   * its entry, which stays; under a device key it had before too. `deviceKey`: its own there; null where the workspace was
+   * not open to say it. Where your store is not open or cannot be written, said as the list next is (1088): nothing else
+   * would ever take it off.
+   */
+  removed(id: string, deviceKey: string | null): Promise<void> {
+    this.gone.set(id, deviceKey);
+    return this.note();
+  }
+
+  /** The workspaces taken off this computer said so in your store; none here again since (copied back, or in another folder). */
+  private async goneSaid(store: WorkspaceStore, keys: Keys): Promise<void> {
+    if (!this.gone.size) return;
+    const here = await this.o.heldIds();
+    const signer = (await this.known())?.self;
+    const stored = (await store.workspaces()) ?? {};
+    const said = [...this.gone];
+    const holders = said.flatMap(([id, key]) => (here.has(id) ? [] : takenOff(keys, id, stored[id], { key, signer })));
+    if (holders.length) await store.changeWorkspaces({ holders });
+    for (const [id, key] of said) if (this.gone.get(id) === key) this.gone.delete(id);
   }
 
   /** The workspaces offered here; null where your store is not kept here. */

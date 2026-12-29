@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { dropObjects, gather, indexIds, looseBytes, looseIds, packedAgain, packsIn, prunePacked } from '../src/housekeeping.js';
+import { dropObjects, gather, indexIds, LOOSE_LEAST, looseBatches, looseBytes, looseIds, outweighsPacks, packedAgain, packsIn, prunePacked } from '../src/housekeeping.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
@@ -165,6 +165,148 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     await repo.tidy();
     expect(looseIds(objects).length).toBeGreaterThan(0);
     expect(packsIn(objects)).toHaveLength(1);
+  });
+
+  /** A repository with git's program or without, housekeeping on, and a commit of `mb` megabytes no compression makes smaller. */
+  const weighing = (which: string) => {
+    const { dir, objects } = repository();
+    git(dir, 'config', 'gc.auto', '6700');
+    const program = which === 'the git program' ? GitProgram.at(dir) : null;
+    const repo = new LibgitRepository(lg!, dir, {}, program);
+    opened.push(repo);
+    let n = 0;
+    const commit = (mb: number) => {
+      writeFileSync(join(dir, `big-${++n}.bin`), randomBytes(mb * 1024 * 1024));
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `Big ${n}`);
+    };
+    /** What was asked for in the background, ended. */
+    const ended = () => vi.waitFor(() => expect((repo as unknown as { packingLoose: unknown }).packingLoose).toBeNull(), { timeout: 20_000 });
+    return { dir, objects, repo, program, commit, ended };
+  };
+
+  it.each(['no git program', 'the git program'])('weighs what is loose against the packs, not by the least alone (1088), with %s', async (which) => {
+    const { dir, objects, repo, commit, ended } = weighing(which);
+    commit(8);
+    git(dir, 'repack', '-q', '-a', '-d');
+    // More than the least, less than the pack: left.
+    commit(6);
+    expect(await looseBytes(objects)).toBeGreaterThan(LOOSE_LEAST);
+    await repo.tidy();
+    await ended();
+    expect(looseIds(objects).length).toBeGreaterThan(0);
+    expect(packsIn(objects)).toHaveLength(1);
+    // More than the pack: packed, the pack there was left as it is.
+    commit(4);
+    const before = everything(dir);
+    const [had] = packsIn(objects);
+    await repo.tidy();
+    await ended();
+    expect(looseIds(objects)).toEqual([]);
+    expect(packsIn(objects)).toHaveLength(2);
+    expect(packsIn(objects).map((p) => p.name)).toContain(had!.name);
+    expect(everything(dir)).toEqual(before);
+    git(dir, 'fsck', '--full', '--strict', '--no-dangling');
+  });
+
+  it('does not weigh again what git left loose, as nothing reaches it, but what comes beside it (1088)', async () => {
+    const { objects, repo, program, commit, ended } = weighing('the git program');
+    const packs = vi.spyOn(program!, 'packLoose');
+    await repo.writeBlob(randomBytes(5 * 1024 * 1024));
+    for (let i = 0; i < 2; i++) {
+      await repo.tidy();
+      await ended();
+    }
+    expect(packs).toHaveBeenCalledTimes(1);
+    expect(await looseBytes(objects)).toBeGreaterThan(LOOSE_LEAST);
+    commit(5);
+    await repo.tidy();
+    await ended();
+    expect(packs).toHaveBeenCalledTimes(2);
+  });
+
+  it('says that git could not pack, and tries again once as much more has come (1088)', async () => {
+    const { objects, repo, program, commit, ended } = weighing('the git program');
+    const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const packs = vi.spyOn(program!, 'packLoose').mockRejectedValueOnce(new Error('No space left on device'));
+      commit(5);
+      for (let i = 0; i < 2; i++) {
+        await repo.tidy();
+        await ended();
+      }
+      expect(packs).toHaveBeenCalledTimes(1);
+      expect(said.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringContaining('No space left on device')]);
+      commit(5);
+      await repo.tidy();
+      await ended();
+      expect(packs).toHaveBeenCalledTimes(2);
+      expect(looseIds(objects)).toEqual([]);
+    } finally {
+      said.mockRestore();
+    }
+  });
+
+  it('git’s own word of why it could not, where it fails (1088)', async () => {
+    const { dir, program, commit } = weighing('the git program');
+    commit(1);
+    // A commit whose tree is gone: git's repack stops there.
+    const tree = git(dir, 'rev-parse', 'HEAD^{tree}');
+    rmSync(join(dir, '.git', 'objects', tree.slice(0, 2), tree.slice(2)), { force: true });
+    await expect(program!.packLoose()).rejects.toThrow(tree);
+    // Stopped as its repository closes: nothing to say.
+    program!.stopTidying();
+    await program!.packLoose();
+  });
+
+  it('packs one repository at a time, however many ask; one that closes as it waits never begins (0099, 1088)', async () => {
+    const all = [0, 1, 2].map(() => weighing('the git program'));
+    const begun: number[] = [];
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    all.forEach((w, i) => vi.spyOn(w.program!, 'packLoose').mockImplementation(async () => {
+      begun.push(i);
+      if (i === 0) await held;
+    }));
+    for (const w of all) {
+      w.commit(5);
+      await w.repo.tidy();
+    }
+    await vi.waitFor(() => expect(begun).toEqual([0]));
+    await all[1]!.repo.stopTidying();
+    // Asked again as it waits: not twice.
+    await all[2]!.repo.tidy();
+    expect(begun).toEqual([0]);
+    go();
+    await all[2]!.ended();
+    expect(begun).toEqual([0, 2]);
+  });
+
+  it('groups loose objects by weight, in the order they were written; one larger alone', async () => {
+    const { objects, repo } = weighing('no git program');
+    for (const id of looseIds(objects)) rmSync(join(objects, id.slice(0, 2), id.slice(2)));
+    const ids: string[] = [];
+    for (const [i, kb] of [40, 40, 40, 200, 40].entries()) {
+      const id = await repo.writeBlob(randomBytes(kb * 1024));
+      ids.push(id);
+      const at = new Date(Date.UTC(2026, 0, 1 + i));
+      utimesSync(join(objects, id.slice(0, 2), id.slice(2)), at, at);
+    }
+    const [a, b, c, big, d] = ids;
+    expect(await looseBatches(objects, 100 * 1024)).toEqual([[a, b], [c], [big], [d]]);
+    expect(outweighsPacks(objects, LOOSE_LEAST)).toBe(false);
+    expect(outweighsPacks(objects, LOOSE_LEAST + 1)).toBe(true);
+  });
+
+  it('takes away a pack git left half written a day ago, never one being written', async () => {
+    const { objects, repo } = weighing('no git program');
+    const [old, now] = ['tmp_pack_aB3dE5', 'tmp_pack_xY7zW9'].map((f) => join(objects, 'pack', f)) as [string, string];
+    mkdirSync(join(objects, 'pack'), { recursive: true });
+    for (const f of [old, now]) writeFileSync(f, 'PACK');
+    const before = new Date(Date.now() - 25 * 60 * 60 * 1000);
+    utimesSync(old, before, before);
+    await repo.tidy();
+    expect([existsSync(old), existsSync(now)]).toEqual([false, true]);
   });
 
   it('gathers many packs into one, all but the largest and those kept', async () => {

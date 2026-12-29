@@ -2,7 +2,8 @@
 // worker started again (the one before stopped) numbers on from the last, so that a handle from before names nothing
 // there, never what another workspace has in flight (1000 B10).
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { createReadStream, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { createReadStream, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Worker } from 'node:worker_threads';
@@ -50,6 +51,29 @@ describe('a worker of libgit2’s started again', () => {
     await expect(before.drop()).rejects.toThrow(/No repository/);
     expect(await after.ids()).toEqual([]);
     await after.drop();
+  });
+});
+
+describe('what is said on libgit2’s threads', () => {
+  it('is said by the host’s console, which the device’s log keeps (1093)', async () => {
+    const at = join(dir, 'said');
+    const repo = ThreadedRepository.at(at, { GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@x' }, null);
+    await repo.init('main');
+    await repo.setSetting('gc.auto', '6700');
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) ids.push(await repo.writeBlob(randomBytes(1024 * 1024)));
+    // One's file cut short: left out of the pack made in the background, and said there.
+    const file = join(at, '.git', 'objects', ids[2]!.slice(0, 2), ids[2]!.slice(2));
+    const whole = readFileSync(file);
+    rmSync(file, { force: true });
+    writeFileSync(file, whole.subarray(0, whole.length >> 1));
+    const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      await repo.tidy();
+      await vi.waitFor(() => expect(said.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringContaining(ids[2]!)]), { timeout: 20_000 });
+    } finally {
+      said.mockRestore();
+    }
   });
 });
 

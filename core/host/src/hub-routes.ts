@@ -18,7 +18,7 @@ import { HttpError } from './base/errors.js';
 import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
-import { HUB_DEVICE, HUB_PEOPLE, HUB_SERVERS, HUB_SETTINGS, HUB_WORKSPACES, HUB_YOURS, type CoreRoute, type YouSettings } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, HUB_PEOPLE, HUB_SERVERS, HUB_SETTINGS, HUB_WORKSPACES, HUB_YOURS, isYouStep, type CoreRoute, type YouSettings } from '@kuraa-writer/core-routes';
 import { dispatch, MAX_BODY, PART_BODY, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
 import { anyObject, body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
@@ -231,6 +231,12 @@ async function youOr404({ own, res }: Pick<HubContext, 'own' | 'res'>): Promise<
     return null;
   }
   return you;
+}
+
+/** Your settings shut between being asked for and read: why, as their keeper says it (1093). */
+function notReadNow(res: HubContext['res'], you: YouKeeper): typeof SENT {
+  const why = you.notKept();
+  return refused(res, why.status, why.message);
 }
 
 /** Your servers, or null, said so. */
@@ -500,18 +506,19 @@ const yoursRoutes: HubRoute[] = [
     // What the server keeping your identity sets for you (0699), beside them: the page lays it over them as it draws them.
     const setBy = settings ? await own.servers()?.setForYou().catch(() => null) : null;
     // Only read here (0582): the page keeps its changes on this device.
-    return settings ? { settings: asSent(settings), ...(you.readOnly ? { readOnly: true as const } : {}), ...(setBy ? { setBy } : {}) } : refused(res, 404, NOT_KEPT);
+    return settings ? { settings: asSent(settings), ...(you.readOnly ? { readOnly: true as const } : {}), ...(setBy ? { setBy } : {}) } : notReadNow(res, you);
   }),
   served(HUB_YOURS.change, 'yours', { body: { max: PART_BODY } }, async (c) => {
-    const b = await c.body(z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional(), at: z.number().int().nonnegative().optional() }, { error: 'The settings to change (change), whether only to fill in those not set (fill), and when it was made (at)' }));
+    const b = await c.body(z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional(), steps: z.array(z.unknown()).max(10_000).optional(), ago: z.number().nonnegative().optional() }, { error: 'The settings to change (change), whether only to fill in those not set (fill), what was changed of them (steps), and how long ago (ago)' }));
     const you = await youOr404(c);
     if (!you) return SENT;
     // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).
     if (you.readOnly && b.fill === true) {
       const settings = await you.read();
-      return settings ? { settings: asSent(settings), readOnly: true as const } : refused(c.res, 404, NOT_KEPT);
+      return settings ? { settings: asSent(settings), readOnly: true as const } : notReadNow(c.res, you);
     }
-    return { settings: asSent(await you.change(b.change, { fill: b.fill === true, ...(b.at === undefined ? {} : { at: b.at }) })) };
+    // Its steps, where it says them (1093); dated by this device's clock, whatever the page's says.
+    return { settings: asSent(await you.change(b.steps ? b.steps.filter(isYouStep) : b.change, { fill: b.fill === true, ...(b.ago === undefined ? {} : { at: Math.floor(Date.now() - b.ago) }) })) };
   }),
   // Your own themes (0471, step 5), kept with your settings where this hub keeps them: listed, a font of one, one
   // kept (its fonts as base64, in its fontFiles' order; none given: those it has), one taken away.
@@ -910,6 +917,12 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
     serve: ({ hub, own, req, res }) => tradeOnce(hub.once!, hub.token, own.gate(), req, res),
   },
 ];
+
+/** Whether a request is for one of the page's own files (HUB_OPEN's), which a hub answers before it is ready (1094). */
+export function asksPageFile(req: IncomingMessage, staticDir: string | undefined): boolean {
+  const url = requestUrl(req);
+  return !!url && READS.has(req.method ?? 'GET') && pageFile(staticDir, url.pathname);
+}
 
 /** Every request to the hub: its API, a workspace's (passed to its host), your identity's, and the app's own files. */
 export async function hubRequest(hub: HubServed, parts: HubParts, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {

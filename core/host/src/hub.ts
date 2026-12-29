@@ -109,7 +109,7 @@ import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './base/newerData.js';
-import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
+import { asksPageFile, hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { OnceCodes } from './once-codes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
@@ -548,6 +548,52 @@ export class Hub implements HubServed, HubParts {
     this.optionsGiven = givenOptions(this.o.componentOptions ?? [], (id) => this.device.optionsSchemaOf(id));
     // Headless (0099): a server serves no app, until people sign in to one somehow.
     if (this.profile.headless && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
+    // Its page served from the first (1094), the rest once it is ready: a page takes a while to load, and asks nothing
+    // of the hub until it has.
+    const readied = this.o.staticDir ? this.holdRequests() : null;
+    if (readied) {
+      try {
+        this.address = await this.listening.begin(this.o.port ?? 0, this.o.host ?? '127.0.0.1');
+        const line = startLine('the page served');
+        if (line) this.log(line);
+        this.o.pageServed?.({ url: localUrl(this.address), token: this.token });
+        await this.makeReady();
+      } catch (e) {
+        readied(false);
+        await this.listening.close();
+        throw e;
+      }
+    } else {
+      await this.makeReady();
+      this.address = await this.listening.begin(this.o.port ?? 0, this.o.host ?? '127.0.0.1');
+    }
+    const listed = this.table.entries().length;
+    this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
+    const serving = startLine('the hub serving');
+    if (serving) this.log(serving);
+    readied?.(true);
+    // Joins cut short as it last stopped (1040), gone on with once what it holds has opened.
+    if (!this.newerData) void this.opened().then(() => this.joining.resumeLeft()).catch((e: Error) => this.log(`joins cut short: ${e.message}`));
+    // What it put away itself (0545), deleted once kept thirty days.
+    void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
+    return this.address;
+  }
+
+  /** Whether it is ready, for what is asked of it while it is not (1094); null once it is. */
+  private readying: Promise<boolean> | null = null;
+
+  /** What is asked from now on held, but for the page's own files, until told whether the hub is ready, or could not start. */
+  private holdRequests(): (ready: boolean) => void {
+    let tell!: (ready: boolean) => void;
+    this.readying = new Promise<boolean>((r) => (tell = r));
+    return (ready) => {
+      if (ready) this.readying = null;
+      tell(ready);
+    };
+  }
+
+  /** Everything a start does before the hub answers: what this device keeps carried and read, its workspaces opening. */
+  private async makeReady(): Promise<void> {
     this.o.server?.attach(this.forServer);
     // The person's folder (`~/.kuraa`: their keys, settings and servers' data) opened by them alone (0579), however it was
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
@@ -757,16 +803,6 @@ export class Hub implements HubServed, HubParts {
         }).catch((e: Error) => this.youFailed(e));
       }
     }
-    this.address = await this.listening.begin(this.o.port ?? 0, this.o.host ?? '127.0.0.1');
-    const listed = this.table.entries().length;
-    this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
-    const serving = startLine('the hub serving');
-    if (serving) this.log(serving);
-    // Joins cut short as it last stopped (1040), gone on with once what it holds has opened.
-    if (!this.newerData) void this.opened().then(() => this.joining.resumeLeft()).catch((e: Error) => this.log(`joins cut short: ${e.message}`));
-    // What it put away itself (0545), deleted once kept thirty days.
-    void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
-    return this.address;
   }
 
   /** A server that answers as this hub does, not listening yet (listening.ts). */
@@ -776,7 +812,13 @@ export class Hub implements HubServed, HubParts {
       if (status === 500) this.log(`error: ${err.stack ?? err}`);
       if (!res.headersSent) send(res, status, errorBody(err, status));
     }));
-    server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
+    server.on('upgrade', (req, socket, head) => {
+      const take = () => this.passing.upgrade(req, socket as import('node:net').Socket, head);
+      if (!this.readying) return take();
+      // Asked for before the hub is ready: a client gone while it waits, no one else listens for its error yet.
+      socket.on('error', () => socket.destroy());
+      void this.readying.then((ready) => (ready && !socket.destroyed ? take() : socket.destroy()));
+    });
     return server;
   }
 
@@ -1786,7 +1828,8 @@ export class Hub implements HubServed, HubParts {
 
   // HTTP ----------------------------------------------------------------------
 
-  private handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (this.readying && !asksPageFile(req, this.o.staticDir) && !(await this.readying)) return void res.destroy();
     return hubRequest(this, this, this.forRoutes, req, res);
   }
 

@@ -20,7 +20,7 @@
 //   KURAA_RENDER_PAGE  1: renders' programs run in the render page (render.html) outside an app too (tests); in an
 //                      app, always (0300: V8 there runs no WebAssembly, and Bare has no WASI)
 // First: libgit2's thread starts while the rest is evaluated (0358).
-import '@kuraa-writer/host/early';
+import { codeBegan } from '@kuraa-writer/host/early';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { bareFeatures, bareManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/bare';
@@ -82,8 +82,9 @@ const { logFile } = begun;
 // How its start went (0981): when the app began, as it says, and how long after the host's code had been read.
 appBegan(env.KURAA_APP_STARTED);
 {
-  const read = startLine('the host’s code read');
-  if (read) console.log(read);
+  // What came before it (1094): the app asking for its host, and the first of its code run.
+  const asked = Number(env.KURAA_HOST_ASKED);
+  for (const line of [asked > 0 ? startLine('the host asked for', asked) : null, startLine('the first of its code run', codeBegan), startLine('the host’s code read')]) if (line) console.log(line);
 }
 
 /** What the app says before then: the device's facts, from before the hub starts. */
@@ -91,9 +92,16 @@ const early: unknown[] = [];
 
 /**
  * What the app says, a JSON object a line: `{ device }`, the device's facts; `{ memory }`, memory short (0401);
- * `{ answer }`, its answer to a call.
+ * `{ answer }`, its answer to a call; `{ start, at }`, a step of its start, and when it came.
  */
 function heard(o: unknown): void {
+  // A step of the app's own start (1094), as it came: said in the log beside the host's.
+  if (o && typeof o === 'object' && 'start' in o) {
+    const { start, at } = o as { start: unknown; at?: unknown };
+    const line = startLine(String(start), Number(at));
+    if (line) console.log(line);
+    return;
+  }
   if (!entry) return void early.push(o);
   // Memory short (0401), and the network changed under the phone (0985: Wi-Fi to cellular, one Wi-Fi to another),
   // online all the while: the start's (deviceStart), told every hub.
@@ -173,6 +181,8 @@ async function main(): Promise<void> {
     const n = moveWorkspaces(registryOf(DevicePeople.dataOf(app, folder)), root, awayOf(folder), say);
     if (n) say(`${n} workspace${n === 1 ? '' : 's'} of someone signed out put out of the Files app's sight`);
   };
+  /** Whether the app was told where its page is, before the hub was ready: once, as it starts. */
+  let pageTold = false;
   /** A person's hub, as a phone has it (the rest as every device's: deviceEntry.ts), their workspaces in sight first. */
   const hubFor = async (person: PersonStart): Promise<DeviceHubFor> => {
     inSight(person);
@@ -191,6 +201,12 @@ async function main(): Promise<void> {
         // What a report holds (0936): the log now and the one put aside. No stop reported: iOS ends the app as it pleases.
         ...(logFile ? { logs: [logFile, logFile.replace(/\.log$/, '.old.log')] } : {}),
         staticDir: env.KURAA_WEB_DIR,
+        // The window's page loads while its hub gets ready (1094): told once, as the app starts its host.
+        ...(person.alongside || pageTold ? {} : { pageServed: ({ url }) => {
+          pageTold = true;
+          tell({ page: url, token });
+          if (!ipc) console.log(`KURAA_PAGE ${url} ${token}`);
+        } }),
         // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
         withoutComponents: true,
         // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.

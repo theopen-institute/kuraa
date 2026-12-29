@@ -6,6 +6,8 @@ import { themeProblem, type Theme } from '@kuraa-writer/theme-kit';
 import { FEATURE_ID, pointOwner } from '@kuraa-writer/host-kit';
 import { onForYou, type PersonChoices, type SwitchedFeature } from '@kuraa-writer/feature-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
+import { asItWas, changeOf, type YouSettings as SentYou, type YouStep } from '@kuraa-writer/core-routes';
+import { HttpError } from './base/errors.js';
 import { stable } from './featureFiles.js';
 import { isHexKey, isSignature } from './peers/index.js';
 
@@ -339,17 +341,15 @@ export function readYou(textOf: string): YouSettings {
 /**
  * The file with `change` made at `at`: each setting given, checked, and dated. With `fill`, only those the file does
  * not have yet (what a browser kept before the store, sent once: a computer joining takes your settings, rather
- * than overwriting them); with `late` (made at `at`, before now, 1092), only those not set since then. Settings of other
- * kinds the file holds (a newer Kuraa's) are kept as they are.
+ * than overwriting them). Settings of other kinds the file holds (a newer Kuraa's) are kept as they are.
  */
-export function changeYou(textOf: string, change: Partial<Record<keyof YouSettings, unknown>>, at: number, o: { fill?: boolean; late?: boolean } = {}): string {
+export function changeYou(textOf: string, change: Partial<Record<keyof YouSettings, unknown>>, at: number, o: { fill?: boolean } = {}): string {
   const e = entries(textOf);
-  const setSince = (k: string) => o.late === true && (e[k]?.at ?? 0) >= at;
   for (const k of KEYS) {
     if (!(k in change)) continue;
     const v = CHECKS[k](change[k]);
     if (v === undefined) continue;
-    if ((o.fill && e[k]) || setSince(k)) continue;
+    if (o.fill && e[k]) continue;
     // Never dated before what it replaces: a computer whose clock is behind still makes the later change.
     e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   }
@@ -368,7 +368,6 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
         const value = v[key] ?? null;
         if (stable(value) === stable(was?.get(key)?.value ?? null)) continue;
         const k = `${FEATURE_PREFIX}${id}:${key}`;
-        if (setSince(k) || setSince(`${FEATURE_PREFIX}${id}`)) continue;
         e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1, whole + 1) };
       }
     }
@@ -382,7 +381,7 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
         const v = given === null ? null : featureSettings(given);
         if (v === undefined) continue;
         const k = featureInKey(id, ws);
-        if ((o.fill && e[k]) || setSince(k)) continue;
+        if (o.fill && e[k]) continue;
         const value = v && Object.keys(v).length ? v : null;
         if (stable(value) === stable(e[k]?.value ?? null)) continue;
         e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
@@ -391,6 +390,27 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
   }
   return stable(e);
 }
+
+/**
+ * The file with the steps of a change made at `at` (1093), each over what it holds now. `late`, made before now: not one
+ * whose setting was set since then, but where that setting holds more than it (your shortcuts, a workspace's exceptions)
+ * and its own place is still as it was: another was changed since, and both stand.
+ */
+export function stepYou(textOf: string, steps: readonly YouStep[], at: number, late = false): string {
+  const e = entries(textOf);
+  const now = readYou(textOf) as SentYou;
+  const features = featureKeys(e);
+  const setAt = ([k, a, b]: string[]): number =>
+    (k === 'features' ? features.get(a!)?.get(b!)?.at : e[k === 'featuresIn' ? featureInKey(b!, a!) : k!]?.at) ?? 0;
+  const some = steps.filter((s) => !late || setAt(s.path) < at || (s.path.length > 1 && s.path[0] !== 'features' && asItWas(now, s)));
+  const change = changeOf(now, some);
+  const large = [...Object.entries(change.features ?? {}), ...Object.values(change.featuresIn ?? {}).flatMap((m) => Object.entries(m))].find(([, v]) => v && !featureSettings(v));
+  if (large) throw new HttpError(413, `The settings of “${large[0]}” are too large to keep`);
+  return changeYou(textOf, change, at);
+}
+
+/** When the last of the file's settings was set; 0 with none. */
+export const lastSet = (textOf: string): number => Object.values(entries(textOf)).reduce((n, e) => Math.max(n, e.at), 0);
 
 /**
  * Two versions of the file merged by setting: each the later one (by when it was set, then by its value, so every

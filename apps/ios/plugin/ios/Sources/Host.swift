@@ -29,10 +29,11 @@ final class KuraaHost {
   nonisolated static let longTask = "org.kuraa.ios.sync-long"
 
   /**
-   * What the plugin is told: the page (with its access code) and the render page (0300, its code after the #), once the
-   * host serves them; why it could not start; or what it measured, when launched to measure it (KURAA_BENCH, 0327).
+   * What the plugin is told: the page (with its access code) as soon as the host serves it, while it gets ready (1094);
+   * the page and the render page (0300, its code after the #), once it is ready for what they ask; why it could not
+   * start; or what it measured, when launched to measure it (KURAA_BENCH, 0327).
    */
-  enum Said { case served(page: URL, renders: URL), failed(String), measured(String) }
+  enum Said { case opening(page: URL), served(page: URL, renders: URL), failed(String), measured(String) }
   /** Whoever shows what the host says: told the last thing said as it is set, then each as it is said. */
   var onSaid: ((Said) -> Void)? {
     didSet { if let last { onSaid?(last) } }
@@ -195,6 +196,8 @@ final class KuraaHost {
         "KURAA_APP_VERSION=\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")",
         // When the app began (0981): the host says in its log how long after it each step of its start came.
         "KURAA_APP_STARTED=\(Self.appBegan)",
+        // And when it asked for its host (1094).
+        "KURAA_HOST_ASKED=\(Int64(Date().timeIntervalSince1970 * 1000))",
         // Why it is started again, where it is (1015).
         "KURAA_STARTED_AGAIN=\(startedAgain ?? "")",
         "KURAA_HOST_TOKEN=\(code)",
@@ -235,6 +238,14 @@ final class KuraaHost {
   private func networkChanged() {
     appLog.info("the network changed: the host told")
     guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["network": "changed"]) else { return }
+    line.append(10)
+    Task { try? await ipc.write(line) }
+  }
+
+  /** A step of the app's own start (1094), for the host's log, where each start is read from afterwards. */
+  func tellStart(_ what: String) {
+    let at = Int64(Date().timeIntervalSince1970 * 1000)
+    guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["start": what, "at": at]) else { return }
     line.append(10)
     Task { try? await ipc.write(line) }
   }
@@ -326,16 +337,25 @@ final class KuraaHost {
       pagePeople = Dictionary(zip(pages, people).compactMap { page, said in
         URL(string: page)?.port.flatMap { port in personOf(said).map { (port, $0) } }
       }, uniquingKeysWith: { first, _ in first })
+    } else if let url = told["page"] as? String, let token = told["token"] as? String {
+      appLog.info("page served, \(Self.sinceAppBegan) ms after the app began")
+      if let page = Self.pageAt(url, token) { say(.opening(page: page)) }
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
       let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
       appLog.info("host serving in \(took) ms, \(Self.sinceAppBegan) ms after the app began: \(Memory.said, privacy: .public)")
-      // Each start's page at an address of its own before the #, too: to a web view, an address that differs only after
-      // the # is a place in the page it shows, not a page to load, where the plugin does load it (a page that is gone).
-      let start = Int64(Date().timeIntervalSince1970 * 1000)
-      guard let page = URL(string: "\(url)/?start=\(start)#token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
+      guard let page = Self.pageAt(url, token), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
       served = URL(string: url)
       say(.served(page: page, renders: renders))
     }
+  }
+
+  /**
+   * The host's page, with its access code. Each start's at an address of its own before the #, too: to a web view, an
+   * address that differs only after the # is a place in the page it shows, not a page to load, where the plugin does
+   * load it (a page that is gone).
+   */
+  private static func pageAt(_ url: String, _ token: String) -> URL? {
+    URL(string: "\(url)/?start=\(Int64(Date().timeIntervalSince1970 * 1000))#token=\(token)")
   }
 
   /**

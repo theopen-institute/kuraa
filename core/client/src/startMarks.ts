@@ -27,6 +27,23 @@ export function startMark(step: string): void {
   }
 }
 
+/**
+ * The first screen there (1094), marked `shown` once, two frames on, as it is drawn by then: what an app waits for that
+ * shows a picture of the last screen meanwhile. `there`: whether it is, or is as soon as nothing asked for is on its
+ * way for a moment (`asking`), where what it shows does not say so itself.
+ */
+export function markShown(there: () => 'yes' | 'once answered' | 'no', asking: () => number): void {
+  let quietSince: number | null = null;
+  const looking = setInterval(() => {
+    const now = Date.now();
+    const is = there();
+    quietSince = is === 'once answered' && asking() === 0 ? (quietSince ?? now) : null;
+    if (is !== 'yes' && (quietSince === null || now - quietSince < QUIET_MS)) return;
+    clearInterval(looking);
+    requestAnimationFrame(() => requestAnimationFrame(() => startMark('shown')));
+  }, 50);
+}
+
 /** The steps marked so far, each in milliseconds from the page beginning to load, with what the browser timed itself. */
 function marks(): Record<string, number> {
   const out: Record<string, number> = {};

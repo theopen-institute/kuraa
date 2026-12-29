@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0402, 0545]
 ---
-# 1090 · A device that let past versions go does not hold all of your work
+# 1091 · A device that let past versions go does not hold all of your work
 
 **Status: done (2026-12-29).** Asked for by the owner, from what
 [1089](1089-only-what-is-checked-is-deleted.md) left for later.

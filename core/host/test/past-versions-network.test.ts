@@ -294,7 +294,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     // (his Health is the owner's and admins', so asked of his device).
     expect((await whole())?.relying).toBe(1);
     await until(async () => (await b.host.peers!.node.wholeCopies()).relying === 1, 20_000, 'Ada’s device saying it let a version go');
-    // The version is on Bo's computer alone now, so Ada's device, as far as his is, no longer holds all he has (1090): said
+    // The version is on Bo's computer alone now, so Ada's device, as far as his is, no longer holds all he has (1091): said
     // before his copy is removed. His holds all of hers.
     expect(await b.host.peers!.onlyHere()).toEqual(['main']);
     await until(async () => (await a.host.peers!.onlyHere()).length === 0, 20_000, 'Ada’s device hearing that Bo’s is as far');

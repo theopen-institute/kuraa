@@ -70,7 +70,7 @@ describe('work held only here', () => {
     expect(await onlyHere(r, { main: head }, { said: [{}, { [`${SPACE}/main`]: head }] })).toEqual([]);
   });
 
-  it('is not held by a device that let past versions go, though it is as far (1090)', async () => {
+  it('is not held by a device that let past versions go, though it is as far (1091)', async () => {
     const { git, commit, repo: r } = repo();
     const head = commit('one');
     git('update-ref', `refs/spaces/${SPACE}/heads/main`, head);
@@ -83,7 +83,7 @@ describe('work held only here', () => {
     expect(await onlyHere(r, { main: head }, { letGo: new Set(['phone', 'laptop']) })).toEqual(['main', `space ${SPACE}/main`]);
   });
 
-  it('is told of a workspace not open by what its devices last said (1090)', async () => {
+  it('is told of a workspace not open by what its devices last said (1091)', async () => {
     const { dir, git, commit } = repo();
     const head = commit('one');
     const [phone, laptop] = ['a1'.repeat(32), 'b2'.repeat(32)];

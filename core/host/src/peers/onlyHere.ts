@@ -3,7 +3,7 @@
 // it last said it. Another device's branches are its tracking branches here (`refs/remotes/<device>/<branch>`, moved to
 // what it says as it says it), and its spaces as fetched from it (`PEER_SPACES`), or as it says them while connected: one that
 // holds what this device made is never fetched from. A device that let past versions of large files go (0756) holds none
-// of it whole, however far its branches are (1090): it let each go because another had it, which may be this one.
+// of it whole, however far its branches are (1091): it let each go because another had it, which may be this one.
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { inState, stateDirIn } from '../base/stateFolder.js';

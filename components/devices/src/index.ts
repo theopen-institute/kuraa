@@ -87,7 +87,10 @@ export const devicesFeature = defineHost({
       if (!r) throw routeError('not-found', 'This host renders nothing for a workspace.');
       return r;
     };
-    const marks = new SentMarks(devices, async () => (await ctx.service(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p));
+    const marks = new SentMarks(devices, async () => (await ctx.service(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p), (device) => {
+      // Marks that came after their answer (1082): each page asks again, as when a device says it changed, and has them at once.
+      ctx.tell({ type: 'changed', device });
+    });
     // The folders linked whole (0465), kept in step first in each of the notebooks' rounds; their notebooks then kept as
     // any linked notebook is.
     let folders: ReturnType<typeof folderLinks> | null = null;

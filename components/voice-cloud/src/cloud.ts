@@ -47,6 +47,28 @@ const keyOf = (key: string) => {
 
 /** Voices listed a while, by key: the player asks often. */
 const LIST_FOR_MS = 15 * 60_000;
+/** How long an answer waits for a listing, from when the service was asked (1082): the listing goes on past it, for the next answer. */
+const LIST_WAIT_MS = 5_000;
+/** How long after a listing failed the service is asked again (1082): one answer of read aloud's asks for its voices several times. */
+const ASK_AGAIN_MS = 15_000;
+
+/** One listing of a service's voices: when it was asked for, and until when it stands (while under way, until it ends). */
+interface Listing {
+  asked: number;
+  until: number;
+  voices: Promise<VoiceInfo[]>;
+}
+
+/** `p`, waited for `ms` at most: then refused with `late`, `p` going on. */
+function waited<T>(p: Promise<T>, ms: number, late: () => Error): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(late()), Math.max(0, ms));
+    p.then(resolve, reject).finally(() => clearTimeout(t));
+  });
+}
+
+/** Whether a listing failed for the service being away or busy, not for refusing the key: its voices are then still the account's. */
+const away = (e: unknown): boolean => e instanceof VoiceServiceError && (e.status >= 500 || e.status === 429);
 
 /** A service's key, as the feature keeps it: what was entered, and whose account it reaches. */
 export interface CloudKey {
@@ -80,7 +102,9 @@ export function cloudCredential(provider: CloudProvider, o: { fetchImpl?: typeof
  * it), the service reached with `fetchImpl` (the part's `fetch`, to the hosts its credential declares).
  */
 export function cloudVoices(provider: CloudProvider, o: { key: () => Promise<CloudKey | null>; fetchImpl?: typeof fetch }): VoiceSource {
-  const lists = new Map<string, { at: number; voices: Promise<VoiceInfo[]> }>();
+  const lists = new Map<string, Listing>();
+  /** The voices last listed, by key: given where the service is away. */
+  const known = new Map<string, VoiceInfo[]>();
   const net = o.fetchImpl ? { fetchImpl: o.fetchImpl } : {};
   const need = async (): Promise<string> => {
     const key = (await o.key())?.secret.trim();
@@ -100,12 +124,24 @@ export function cloudVoices(provider: CloudProvider, o: { key: () => Promise<Clo
       const key = (await o.key())?.secret.trim();
       if (!key) return [];
       const k = keyOf(key);
-      const had = lists.get(k);
-      if (had && Date.now() - had.at < LIST_FOR_MS) return had.voices;
-      const voices = provider.voices(http(provider.label, net), key);
-      voices.catch(() => lists.delete(k));
-      lists.set(k, { at: Date.now(), voices });
-      return voices;
+      let list = lists.get(k);
+      if (!list || Date.now() >= list.until) {
+        const made: Listing = { asked: Date.now(), until: Infinity, voices: provider.voices(http(provider.label, net), key) };
+        made.voices.then((v) => {
+          made.until = Date.now() + LIST_FOR_MS;
+          known.set(k, v);
+        }, () => {
+          made.until = Date.now() + ASK_AGAIN_MS;
+        });
+        lists.set(k, (list = made));
+      }
+      try {
+        return await waited(list.voices, list.asked + LIST_WAIT_MS - Date.now(), () => new VoiceServiceError(`${provider.label} has not answered yet.`, 504));
+      } catch (e) {
+        const last = known.get(k);
+        if (last && away(e)) return last;
+        throw e;
+      }
     },
     say: (voice, text, opts) => saying(async (): Promise<SaidPassage> => {
       const key = await need();

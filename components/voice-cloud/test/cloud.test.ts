@@ -1,8 +1,9 @@
 // Cloud voices (0254, step 4): what is the same for every service (timings of every shape turned into a mark at each
 // word of the passage, audio decoded and joined, a passage split to what a service takes, requests tried again and
 // refusals said in words), and the two services as built, against stand-ins that answer as their documentation says.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { passageOf } from '@kuraa-writer/read-aloud/contract';
+import { VoiceServiceError } from '../src/http.js';
 import { chunksOf, cloudCredential, cloudVoices, defineProvider, elevenlabs, http, marksFrom, speechify, toPcm, type CloudProvider } from '../src/index.js';
 
 /** A key as the feature's part has it: what was entered, and whose account. */
@@ -154,6 +155,75 @@ describe('any service, as a voice source', () => {
     expect(await keyless.say('v', text, {})).toEqual({ failed: expect.stringContaining('Acme needs your API key'), status: 409 });
     expect(await keyless.voices()).toEqual([]);
     expect(await keyless.account!()).toBeNull();
+  });
+});
+
+describe('a service that does not answer (1082)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const V = { id: 'v', name: 'V', language: 'en-US', quality: 'premium' as const };
+  function service() {
+    const t = { asked: 0, answer: async () => [V] };
+    const source = cloudVoices(defineProvider({
+      id: 'acme', label: 'Acme', description: '', privacy: '', key: { label: 'API key' }, maxChars: 30, hosts: ['api.acme.test'],
+      account: async () => 'Acme plan',
+      voices: () => {
+        t.asked++;
+        return t.answer();
+      },
+      synthesize: () => Promise.reject(new Error('not here')),
+    }), keyed('k'));
+    /** The voices as asked for now, or why there are none, and how long that took. */
+    const ask = async () => {
+      const from = Date.now();
+      let out: { got: unknown; ms: number } | null = null;
+      const done = (got: unknown) => (out = { got, ms: Date.now() - from });
+      void Promise.resolve(source.voices()).then(done, (e: Error) => done(e.message));
+      while (!out) await vi.advanceTimersByTimeAsync(100);
+      return out as { got: unknown; ms: number };
+    };
+    return { t, ask };
+  }
+  const slow = (ms: number, then: () => (typeof V)[]) => () => new Promise<(typeof V)[]>((resolve, reject) => setTimeout(() => {
+    try {
+      resolve(then());
+    } catch (e) {
+      reject(e as Error);
+    }
+  }, ms));
+  const down = () => {
+    throw new VoiceServiceError('Acme could not be reached: fetch failed', 502);
+  };
+
+  it('is waited for five seconds, once for all who ask; its voices are there once it has answered', async () => {
+    const { t, ask } = service();
+    t.answer = slow(40_000, () => [V]);
+    const first = await ask();
+    expect(first.got).toBe('Acme has not answered yet.');
+    expect(first.ms).toBeLessThanOrEqual(5_100);
+    // Read aloud asks several times for one answer: the wait is not had again for each.
+    expect((await ask()).ms).toBeLessThanOrEqual(100);
+    expect(t.asked).toBe(1);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect((await ask()).got).toEqual([V]);
+    expect(t.asked).toBe(1);
+  });
+
+  it('is asked again a while after it failed, its voices as last listed given meanwhile, unless it refused the key', async () => {
+    const { t, ask } = service();
+    expect((await ask()).got).toEqual([V]);
+    await vi.advanceTimersByTimeAsync(16 * 60_000);
+    t.answer = slow(1_000, down);
+    expect((await ask()).got).toEqual([V]);
+    expect((await ask()).got).toEqual([V]);
+    expect(t.asked).toBe(2);
+    await vi.advanceTimersByTimeAsync(16_000);
+    t.answer = slow(0, () => {
+      throw new VoiceServiceError('Acme did not accept your key.', 401);
+    });
+    expect((await ask()).got).toBe('Acme did not accept your key.');
+    expect(t.asked).toBe(3);
   });
 });
 

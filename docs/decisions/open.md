@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 588 left for later, in 436 records.
+362 not decided and 586 left for later, in 436 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 143
-- [Identity, keys and permissions](#identity-keys-and-permissions): 197
+- [Identity, keys and permissions](#identity-keys-and-permissions): 194
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 65
@@ -2428,17 +2428,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Someone let in under the beginning left, who is out under the new one: their device says it cannot follow (`missed`); the others say nothing of them.
 - A role changed, or a device signed out, under the beginning left.
 
-### [1048](1048-a-beginning-beside-by-a-writer-put-out.md) Devices left under a beginning by a writer since signed out are brought back
-
-*Not decided* ([Not decided](1048-a-beginning-beside-by-a-writer-put-out.md#not-decided)):
-
-- A split this does not mend (a review's replay of the random histories): the primary device ends its term, a device already signed out takes it up and begins the log again, and the first follows, letting go of the…
-
-*Later* ([Later](1048-a-beginning-beside-by-a-writer-put-out.md#later)):
-
-- A writer put out that began the log again twice: the devices two beginnings down do not cross (`goOnIfBegun` looks one beginning back).
-- The random histories weighted so that these orders of events come by the dozen, as the acceptance of this mend.
-
 ### [1050](1050-a-change-of-owner-is-a-new-beginning.md) A change of owner is a new beginning of the log
 
 *Not decided* ([Not decided](1050-a-change-of-owner-is-a-new-beginning.md#not-decided)):
@@ -2546,7 +2535,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided, then](1063-the-writers-rules-on-random-histories.md#not-decided-then)):
 
 - Whether the writer begins again by itself: where it holds a beginning it does not follow: both reviews propose it, at once where nothing was settled under the other beginning, by asking the owner otherwise, never…
-- Whether a device offering a beginning also offers the chain up to where it goes on from (1039's first finding), which would mend the fourth split.
 - Parts 1 and 2 as a protocol: shelved in both reviews' view, twice: for their cost, and as the handover can be undone through the giver's log.
 - The identity's signature on today's appointing checkpoint, inside the chain: one review's way to keep "the identity says who the writer is" with operations rooted as they are and no state on trust.
 
@@ -2610,6 +2598,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Seen on one of your devices, seen on them all: each browser keeps what it has shown.
 - Kuraa Notes says nothing of them.
+
+### [1086](1086-the-beginning-the-owner-stands-by.md) Of several beginnings, the one the owner stands by
+
+*Not decided* ([Not decided](1086-the-beginning-the-owner-stands-by.md#not-decided)):
+
+- The message for a device that cannot follow stays, for what this does not reach: a beginning whose state its own record contradicts.
 
 ## Hosts, hubs and servers
 

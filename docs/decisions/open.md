@@ -9,10 +9,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 362 not decided and 587 left for later, in 434 records.
+363 not decided and 586 left for later, in 434 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
-- [Reading and research](#reading-and-research): 112
+- [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
@@ -699,6 +700,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0999-a-books-comments-in-word.md#later)):
 
 - A book's comments by one person only (Only yours).
+
+### [1082](1082-a-list-waits-five-seconds.md) A list from outside waits five seconds
+
+*Later* ([Later](1082-a-list-waits-five-seconds.md#later)):
+
+- The Devices view's overview reads the same cloud with no limit on the whole: it is asked for by opening that view, and says it is loading.
 
 ## The window
 

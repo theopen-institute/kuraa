@@ -221,10 +221,10 @@ function peopleOr404({ hub, res }: Pick<HubContext, 'hub' | 'res'>): NonNullable
   return hub.o.people ?? null;
 }
 
-/** Your settings' keeper, with your settings in it, or null, said so. */
+/** Your settings' keeper, with your settings in it, once they are open (1090), or null, said so: this host keeps none of yours. */
 async function youOr404({ own, res }: Pick<HubContext, 'own' | 'res'>): Promise<YouKeeper | null> {
   const you = own.you();
-  if (!you || !(await you.read())) {
+  if (!you || !(await you.whenOpened())) {
     send(res, 404, { error: NOT_KEPT });
     return null;
   }
@@ -490,21 +490,25 @@ const ownerRoutes: HubRoute[] = [
  * your settings, as before.
  */
 const yoursRoutes: HubRoute[] = [
-  served(HUB_YOURS.you, 'yours', async ({ own, res }) => {
-    const you = own.you();
-    const settings = await you?.read();
+  served(HUB_YOURS.you, 'yours', async (c) => {
+    const { own, res } = c;
+    const you = await youOr404(c);
+    if (!you) return SENT;
+    const settings = await you.read();
     // What the server keeping your identity sets for you (0699), beside them: the page lays it over them as it draws them.
     const setBy = settings ? await own.servers()?.setForYou().catch(() => null) : null;
     // Only read here (0582): the page keeps its changes on this device.
-    return settings ? { settings: asSent(settings), ...(you?.readOnly ? { readOnly: true as const } : {}), ...(setBy ? { setBy } : {}) } : refused(res, 404, NOT_KEPT);
+    return settings ? { settings: asSent(settings), ...(you.readOnly ? { readOnly: true as const } : {}), ...(setBy ? { setBy } : {}) } : refused(res, 404, NOT_KEPT);
   }),
-  served(HUB_YOURS.change, 'yours', { body: { max: PART_BODY } }, async ({ own, res, body: read }) => {
-    const b = await read(z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
-    const you = own.you();
-    const kept = you ? await you.read() : null;
-    if (!you || !kept) return refused(res, 404, NOT_KEPT);
+  served(HUB_YOURS.change, 'yours', { body: { max: PART_BODY } }, async (c) => {
+    const b = await c.body(z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
+    const you = await youOr404(c);
+    if (!you) return SENT;
     // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).
-    if (you.readOnly && b.fill === true) return { settings: asSent((await you.read()) ?? kept), readOnly: true as const };
+    if (you.readOnly && b.fill === true) {
+      const settings = await you.read();
+      return settings ? { settings: asSent(settings), readOnly: true as const } : refused(c.res, 404, NOT_KEPT);
+    }
     return { settings: asSent(await you.change(b.change, { fill: b.fill === true })) };
   }),
   // Your own themes (0471, step 5), kept with your settings where this hub keeps them: listed, a font of one, one

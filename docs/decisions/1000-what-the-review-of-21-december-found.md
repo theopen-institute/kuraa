@@ -5,7 +5,7 @@ area: process
 # 1000 · What the review of 21 December found
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1001](1001-a-server-takes-components.md) and [1072](1072-one-place-for-each-answer.md).
+> Changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md) and [1090](1090-settings-asked-for-as-they-open.md).
 <!-- /made -->
 
 > Follows [0831](0831-what-the-core-audit-of-15-december-found.md), the core audit of 15 December, whose items are all

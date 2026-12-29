@@ -26,7 +26,8 @@ import { copyFromDevice, deviceFor, isHexKey, portableFrom, type PastVersionsSet
 import { startHost, type KeptHost } from './host-start.js';
 import type { Turn } from './base/serial.js';
 import { keyId, readSealKey, sealKeys } from './sealing.js';
-import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import type { YouStep } from '@kuraa-writer/core-routes';
+import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, lastSet, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, stepYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, takenFile, type Judge } from './settingsTaken.js';
@@ -361,18 +362,20 @@ export class YouKeeper {
   }
 
   /**
-   * Waits for your settings where they are being opened now, as Kuraa starts (1090): whether they can be read here. Kept
-   * here and still not to be read (longer than `ms`, or their opening failed): refused, to be asked again, never said as
+   * Waits for your settings where they are being opened now, as Kuraa starts (1090): whether they can be read here, are
+   * awaited from another device of yours (1018), or are not kept here. Kept here and still not to be read (longer than `ms`, or their opening failed): refused, to be asked again, never said as
    * kept nowhere.
    */
-  async whenOpened(ms = OPENING_MOST_MS): Promise<boolean> {
-    if (this.readable) return true;
+  async whenOpened(ms = OPENING_MOST_MS): Promise<'open' | 'awaited' | 'none'> {
+    if (this.readable) return 'open';
+    if (this.arriving) return 'awaited';
     let timer: NodeJS.Timeout | undefined;
     const late = await Promise.race([this.opening.then(() => false), new Promise<boolean>((r) => (timer = setTimeout(() => r(true), ms)))]);
     clearTimeout(timer);
-    if (this.readable) return true;
+    if (this.readable) return 'open';
+    if (this.arriving) return 'awaited';
     if (late || this.notOpened) throw new HttpError(503, NOT_OPEN);
-    return false;
+    return 'none';
   }
 
   /** Read here, not kept (0582): every change refused, the keeper's to make. */
@@ -380,9 +383,10 @@ export class YouKeeper {
     return !this.running && !!this.reading;
   }
 
-  /** Why a change is refused here. */
-  private notKept(): HttpError {
-    return this.readOnly ? new HttpError(409, this.o.readOnly ? DEV_READ_ONLY : READ_ONLY) : new HttpError(404, NOT_KEPT);
+  /** Why they are not read, or a change is refused, here: kept here and shut just now is not kept nowhere (1093). */
+  notKept(): HttpError {
+    if (this.readOnly) return new HttpError(409, this.o.readOnly ? DEV_READ_ONLY : READ_ONLY);
+    return this.made ? new HttpError(503, NOT_OPEN) : new HttpError(404, NOT_KEPT);
   }
 
   /** Open it, if there is a person to keep it for and no other process here keeps it; again now and then until then. */
@@ -400,9 +404,12 @@ export class YouKeeper {
    */
   open(): Promise<void> {
     if (this.o.serverDevice && !this.made) {
-      return this.o.serverDevice.source().then((src) => {
+      const next = this.o.serverDevice.source().then((src) => {
         if (src && !this.joining && !this.running) void this.join(src).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
       });
+      // Asked meanwhile whether they are here (whenOpened): told once it is known where they are to come from.
+      this.opening = next.then(() => void (this.notOpened = false), () => void (this.notOpened = true));
+      return next;
     }
     // A store still to be taken from another device of yours is taken, and none founded meanwhile (1018).
     const next = this.opening.then(async () => {
@@ -538,14 +545,15 @@ export class YouKeeper {
   }
 
   /**
-   * What another store had (one put aside, or a lost identity's, 0752), filled into this one where it has nothing yet.
-   * How many settings it had to give.
+   * What another store had (one put aside, or a lost identity's, 0752), filled into this one where it has nothing yet;
+   * as set when the last of it was, so that what was changed since, and comes later, is the later word (1093). How many
+   * settings it had to give.
    */
   async fillFrom(aside: string): Promise<number> {
     // eslint-disable-next-line kuraa/read-not-absent -- nothing filled; aside or source kept
     const before = await readFile(join(aside, YOU_FILE), 'utf8').catch(() => '');
     const kept = readYou(before);
-    if (Object.keys(kept).length) await this.change(kept, { fill: true }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));
+    if (Object.keys(kept).length) await this.change(kept, { fill: true, at: lastSet(before) }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));
     return Object.keys(kept).length;
   }
 
@@ -555,12 +563,17 @@ export class YouKeeper {
     return readYou((await this.judged()).text);
   }
 
-  /** Change some of your settings (with `fill`, only those not set yet), committed at once; what they are now. */
-  async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean } = {}): Promise<YouSettings> {
+  /**
+   * Change some of your settings (with `fill`, only those not set yet), committed at once; what they are now. Given as
+   * its steps, made over what is kept here (1093); `at`: made then, not now.
+   */
+  async change(change: Partial<Record<keyof YouSettings, unknown>> | YouStep[], o: { fill?: boolean; at?: number } = {}): Promise<YouSettings> {
     const r = this.running;
     if (!r) throw this.notKept();
-    if (this.o.serverDevice) return readYou((await this.changeOnServerDevice(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings', o.fill === true)).text);
-    await this.write(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings');
+    const at = Math.min(o.at ?? Infinity, Date.now());
+    const changed = (before: string) => (Array.isArray(change) ? stepYou(before, change, at, o.at !== undefined) : changeYou(before, change, at, { fill: o.fill === true }));
+    if (this.o.serverDevice) return readYou((await this.changeOnServerDevice(r, changed, 'Change your settings', o.fill === true)).text);
+    await this.write(r, changed, 'Change your settings');
     return readYou((await this.judged()).text);
   }
 
@@ -964,7 +977,7 @@ export class YouKeeper {
   private async taken(aside: string | null, node?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
     // What this computer kept of the store before (settings-taken.json, by identity, not by store) is not laid over
     // this one: signed by a key no other device counts, it stayed for good, and the devices read different settings
-    // (the audit of 24 December). What the store put aside had is filled in below, as changes of now.
+    // (the audit of 24 December). What the store put aside had is filled in below.
     if (this.o.said) await rm(takenFile(this.o.said.person), { force: true });
     await this.openNow(node);
     if (!this.running) return;

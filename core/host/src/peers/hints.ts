@@ -69,17 +69,7 @@ export class HintsStore {
 
   /** The hints kept by the last run, as they are now. */
   async read(): Promise<void> {
-    this.data = await this.readHints();
-  }
-
-  private async readHints(): Promise<Hints> {
-    try {
-      const h = JSON.parse(await readFile(this.hintsFile, 'utf8')) as Partial<Hints>;
-      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, synced: h.synced && typeof h.synced === 'object' ? h.synced : {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {}, offers: readHeard(h.offers), wakes: readWakes(h.wakes) };
-      // eslint-disable-next-line kuraa/read-not-absent -- network hints and last-seen times
-    } catch {
-      return NONE();
-    }
+    this.data = await hintsAt(this.hintsFile);
   }
 
   /** Kept soon (once for a burst of changes). Not once the node has closed (flush): nothing is written after. */
@@ -180,6 +170,17 @@ export class HintsStore {
       }).catch((e: Error) => this.ctx.log(`peers: could not start from the DHT node at ${h.dht}: ${e.message}`));
     }
     return JSON.stringify(this.data.tcp[key] ?? []) !== tcpBefore;
+  }
+}
+
+/** The hints kept in a file, as a run left them: none where there are none, or they cannot be read. */
+export async function hintsAt(file: string): Promise<Hints> {
+  try {
+    const h = JSON.parse(await readFile(file, 'utf8')) as Partial<Hints>;
+    return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, synced: h.synced && typeof h.synced === 'object' ? h.synced : {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {}, offers: readHeard(h.offers), wakes: readWakes(h.wakes) };
+    // eslint-disable-next-line kuraa/read-not-absent -- network hints and last-seen times
+  } catch {
+    return NONE();
   }
 }
 

@@ -4,6 +4,10 @@ area: components
 ---
 # 0669 · A component's settings for you set otherwise in a workspace or on this device
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1093](1093-a-change-to-your-settings-as-its-steps.md).
+<!-- /made -->
+
 > Extends [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) and
 > [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) (whether a feature or a format is on: your default,
 > with exceptions for a workspace or this device) to a component's own settings for you (`ctx.you`,

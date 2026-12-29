@@ -10,6 +10,7 @@
 // workspace changes. Everything downstream (the tree, the open file's room, the
 // history) reloads when they do, so changing your name or colour, or the hub's
 // list being read again, must not make new ones.
+import { keptAs } from './keptAs.js';
 import { computed, markRaw, ref, shallowRef, watch, type Ref } from 'vue';
 import { HostApi, HubApi, type HubWorkspace } from './api.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
@@ -193,18 +194,4 @@ export function useWorkspaces(options: {
   const scope = workspaceScopes(api, chosen);
 
   return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, newer, hasTrash, joining, known, chosen, ready, api, scope, load, whileUnderWay };
-}
-
-/**
- * The address the workspace last open is kept by: a host on this computer by
- * its name alone, not its port, as the desktop app's host takes another port
- * each time it starts (and the last workspace would otherwise be forgotten).
- * Pages served by different hosts on this computer have storage of their own anyway.
- */
-export function keptAs(url: string): string {
-  try {
-    const u = new URL(url);
-    if (u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.hostname === '[::1]') return `${u.protocol}//${u.hostname}`;
-  } catch { /* not an address: kept as it is */ }
-  return url;
 }

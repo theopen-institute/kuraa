@@ -44,7 +44,8 @@ held; a past version goes once a whole copy has proved that it has it. Five did 
 
 - The last device with the whole history, removed while the others let past versions go
   ([0756](0756-past-versions-of-large-files-fetched-when-opened.md)), is not warned of: what is only here is told by the
-  latest commits alone. To be settled before that setting is no longer experimental.
+  latest commits alone. *Done in [1091](1091-a-device-that-let-versions-go-holds-not-all.md)*, for removing it on the
+  device itself.
 - A chain no device can mend, and no base here holds, keeps the sealed repository from being collected: it grows until then.
 - What a kept pack still has, read back by Kuraa itself: libgit2 does not go on to a sound copy where the one in the pack
   is damaged, as git does, so it takes a step of its own. Until then the log says where the pack is.

@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 364 not decided and 601 left for later, in 439 records.
+363 not decided and 593 left for later, in 438 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 158
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 150
+- [Sync, history and backups](#sync-history-and-backups): 149
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1293,12 +1294,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A tablet's folders linked to a workspace, among its settings as its sites are: they are seen and unlinked in Tablets.
 
-### [1090](1090-settings-asked-for-as-they-open.md) Your settings asked for while they are opening
+### [1093](1093-a-change-to-your-settings-as-its-steps.md) A change to your settings is what was changed, not the list it is in
 
-*Later* ([Later](1090-settings-asked-for-as-they-open.md#later)):
+*Later* ([Later](1093-a-change-to-your-settings-as-its-steps.md#later)):
 
-- A change made while your settings are awaited from another device of yours (1018) is still kept in that browser alone where it is a component's setting: the host has none of yours yet, and says so.
-- What is changed before the host first answers is kept by the page while it is open: closed before then, a component's setting changed is lost.
+- Two devices that each change your shortcuts (or another setting dated whole) while apart still keep only the later one's when their settings meet: the file dates the list, not each entry.
+- What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked for, and many packs gathered at once in a single call.
 
 ## Rendering, export and publishing
 
@@ -1931,7 +1932,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1089-only-what-is-checked-is-deleted.md#later)):
 
-- The last device with the whole history, removed while the others let past versions go (0756), is not warned of: what is only here is told by the latest commits alone.
 - A chain no device can mend, and no base here holds, keeps the sealed repository from being collected: it grows until then.
 - What a kept pack still has, read back by Kuraa itself: libgit2 does not go on to a sound copy where the one in the pack is damaged, as git does, so it takes a step of its own.
 

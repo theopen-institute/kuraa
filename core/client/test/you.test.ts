@@ -17,7 +17,14 @@ function fakeHub(kept: YouSettings | null, readOnly = false) {
       if (!state.kept) throw new ApiError(404, 'This host does not have your settings');
       if (readOnly && !fill) throw new ApiError(409, 'pnpm dev only reads your settings');
       calls.push({ change, fill });
-      if (!readOnly) for (const [k, v] of Object.entries(change)) if (!fill || (state.kept as Record<string, unknown>)[k] === undefined) (state.kept as Record<string, unknown>)[k] = v;
+      // Components' settings each on its own, as the host keeps them (changeYou): null, none left.
+      const { features, ...rest } = change;
+      if (!readOnly && features) {
+        const now = { ...state.kept.features };
+        for (const [id, v] of Object.entries(features)) if (!fill || !now[id]) now[id] = v;
+        state.kept.features = Object.fromEntries(Object.entries(now).filter(([, v]) => v !== null));
+      }
+      if (!readOnly) for (const [k, v] of Object.entries(rest)) if (!fill || (state.kept as Record<string, unknown>)[k] === undefined) (state.kept as Record<string, unknown>)[k] = v;
       return { ...state.kept };
     },
     youAsKept: async (fill?: YouSettings) => {
@@ -334,6 +341,103 @@ describe('your settings in the page (0205)', () => {
     expect(state.kept).toMatchObject({ name: 'Ada', color: '#0090ff', features: { editor: { smartPunctuation: false, formatBar: false } } });
     expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBar: false });
     expect([...kept.keys()]).not.toContain('kuraa:you-feature:editor');
+  });
+
+  /** A browser's storage, for this test alone. */
+  function browser(): Map<string, string> {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    onTestFinished(() => void vi.unstubAllGlobals());
+    return kept;
+  }
+
+  it('keeps a change the hub never had past the page’s closing, and sends the next page’s hub it, with when it was made (1092)', async () => {
+    const kept = browser();
+    const { hub, state } = fakeHub({ name: 'Ada', color: '#30a46c', features: { editor: { smartPunctuation: true, formatBar: false } } });
+    const yourSettings = hub.yourSettings as unknown as { youAsKept: (fill?: YouSettings) => Promise<unknown>; changeYou: (c: YouSettings, fill?: boolean, made?: { ago?: number }) => Promise<YouSettings> };
+    const { youAsKept, changeYou } = yourSettings;
+    /** How long before each was made. */
+    const at: (number | undefined)[] = [];
+    yourSettings.changeYou = (c, fill, made) => {
+      if (!fill) at.push(made?.ago);
+      return changeYou(c, fill);
+    };
+    const page = () => youOn(hub, { owner: () => true, local: () => ({}), apply: () => undefined });
+    // Changed before the hub first answered, and the page closed.
+    yourSettings.youAsKept = async () => { throw new ApiError(503, 'Your settings are not open yet'); };
+    page().setFeatureSettings('editor', { smartPunctuation: false });
+    await settle();
+    yourSettings.youAsKept = youAsKept;
+    const next = page();
+    await settle();
+    expect(next.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBar: false });
+    expect(state.kept!.features).toEqual({ editor: { smartPunctuation: false, formatBar: false } });
+    expect(at).toHaveLength(1);
+    expect(at[0]).toBeGreaterThanOrEqual(0);
+    expect(kept.has('kuraa:you-held')).toBe(false);
+
+    // And one that did not reach a hub that keeps them.
+    const reached = yourSettings.changeYou;
+    yourSettings.changeYou = async () => { throw new ApiError(0, 'Cannot reach the host'); };
+    next.change({ color: '#0090ff' });
+    await settle();
+    expect(kept.has('kuraa:you-held')).toBe(true);
+    yourSettings.changeYou = reached;
+    page();
+    await settle();
+    expect(state.kept!.color).toBe('#0090ff');
+    expect(at).toHaveLength(2);
+    expect(at[1]).toBeGreaterThanOrEqual(0);
+    expect(kept.has('kuraa:you-held')).toBe(false);
+  });
+
+  it('holds a component’s setting changed while yours are awaited from another device, and never replaces a list of yours (1092)', async () => {
+    const kept = browser();
+    const { hub, calls, state } = fakeHub({ name: 'Ada', shortcuts: { bold: 'Mod-b' }, features: { editor: { smartPunctuation: true, formatBar: false }, references: { libraries: ['mine', 'ours'] } } });
+    const yourSettings = hub.yourSettings as unknown as { youAsKept: (fill?: YouSettings) => Promise<unknown> };
+    const { youAsKept } = yourSettings;
+    yourSettings.youAsKept = async () => 'awaited';
+    const page = () => youOn(hub, { owner: () => true, local: () => ({}), apply: () => undefined });
+    const you = page();
+    await settle();
+    expect(you.kept.value).toBe(false);
+    you.setFeatureSettings('editor', { smartPunctuation: false });
+    you.setFeatureSettings('references', { libraries: ['new'], recent: ['a'] });
+    you.change({ shortcuts: {} });
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false });
+    expect(you.featureSettings('references')).toEqual({ libraries: ['new'], recent: ['a'] });
+    expect(calls).toEqual([]);
+    expect(kept.has('kuraa:you-feature:editor')).toBe(false);
+
+    // The app closed and opened again, and yours here now: the value changed is the later word; your list, your shortcuts, yours.
+    yourSettings.youAsKept = youAsKept;
+    const next = page();
+    await settle();
+    expect(next.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBar: false });
+    expect(next.featureSettings('references')).toEqual({ libraries: ['mine', 'ours'], recent: ['a'] });
+    expect(state.kept!.shortcuts).toEqual({ bold: 'Mod-b' });
+    expect(calls.filter((c) => !c.fill).flatMap((c) => Object.keys(c.change.features ?? {})).sort()).toEqual(['editor', 'references']);
+    expect(kept.has('kuraa:you-held')).toBe(false);
+  });
+
+  it('goes on showing your settings where they come to be awaited while the page is open, and holds a change refused so (1092)', async () => {
+    browser();
+    const { hub, state } = fakeHub({ features: { editor: { smartPunctuation: false } } });
+    const yourSettings = hub.yourSettings as unknown as { youAsKept: () => Promise<unknown>; changeYou: () => Promise<unknown> };
+    const { youAsKept, changeYou } = yourSettings;
+    const you = youOn(hub, { owner: () => true, local: () => ({}), apply: () => undefined });
+    await settle();
+    // Your store being taken anew from another device.
+    yourSettings.youAsKept = async () => 'awaited';
+    yourSettings.changeYou = async () => { throw new ApiError(404, 'Your settings are not kept by this host', { error: '', awaited: true }); };
+    you.setFeatureSettings('editor', { smartPunctuation: false, formatBar: false });
+    await settle();
+    expect(you.kept.value).toBe(false);
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBar: false });
+    Object.assign(yourSettings, { youAsKept, changeYou });
+    await you.load();
+    await settle();
+    expect(state.kept!.features).toEqual({ editor: { smartPunctuation: false, formatBar: false } });
   });
 
   it('keeps a change that did not reach the hub, laid over its answer, and sends it again as it next answers; not one it refused (1000 S8)', async () => {

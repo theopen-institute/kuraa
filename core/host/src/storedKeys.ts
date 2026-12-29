@@ -174,7 +174,7 @@ export interface StoredPair {
  * The pair kept in `file`, moved to the store where it goes there; null where there is none (or it is to be made anew).
  * Thrown (KeyStoreUnavailable) where its file names the store and the store cannot give it now.
  */
-export async function readPair(file: string, k: StoredPair): Promise<SecretPair | null> {
+export async function readPair(file: string, k: StoredPair, o: { stays?: boolean } = {}): Promise<SecretPair | null> {
   const v = await keyFileAt(file);
   if (!v) return null;
   const damaged = (): null => {
@@ -196,8 +196,10 @@ export async function readPair(file: string, k: StoredPair): Promise<SecretPair 
   }
   const pair = k.pair(v.secretKey);
   if (!pair || (v.publicKey !== undefined && v.publicKey !== pair.publicKey.toString('hex'))) return damaged();
-  // Kept in its file from before the store was there: moved over, the file keeping the public half and the name.
-  if (goesInStore(k.place ?? file, false)) await writePair(file, pair, k).catch((e: Error) => systemKeyStore(file)?.log(`${basename(file)} stays in its file: ${e.message}`));
+  // Kept in its file from before the store was there: moved over, the file keeping the public half and the name. Not
+  // where the app's signer holds such keys (`stays`, 0971): its store takes none from the host, so the key stays in its
+  // file, and is not offered, written again and refused at each read.
+  if (!o.stays && goesInStore(k.place ?? file, false)) await writePair(file, pair, k).catch((e: Error) => systemKeyStore(file)?.log(`${basename(file)} stays in its file: ${e.message}`));
   return pair;
 }
 
@@ -242,12 +244,12 @@ const reading = new Map<string, Promise<SecretPair>>();
  * hosts starting at once agree on one. Read from the file each time (it may be another by then: signed in again), its
  * secret from memory once the store has given it.
  */
-export function storedPair(file: string, k: StoredPair, make: () => SecretPair): Promise<SecretPair> {
+export function storedPair(file: string, k: StoredPair, make: () => SecretPair, o: { stays?: boolean } = {}): Promise<SecretPair> {
   const path = resolve(file);
   let p = reading.get(path);
   if (!p) {
     p = (async () => {
-      const now = await readPair(path, k);
+      const now = await readPair(path, k, o);
       if (now) return now;
       const made = make();
       // A damaged box key: written over (what was sealed to it is sealed again to the new one by another computer).
@@ -319,8 +321,9 @@ async function heldIn(ks: NonNullable<ReturnType<typeof heldBy>>, path: string, 
   if (v) {
     const usable = typeof v.keyStore === 'string' || typeof v.secretKey === 'string';
     if (writtenByNewer(v, { fields: ['publicKey', 'secretKey', 'keyStore'], usable })) throw new NewerData(path);
-    // A secret in its file, from before the store: read here (it was in a file the host reads), moved over, given.
-    if (before === null) return hold(kind, await storedPair(path, k, make));
+    // A secret in its file, from before the store: read here (it was in a file the host reads) and given. It stays in
+    // its file: the app's store takes its signer's keys from no host (0971).
+    if (before === null) return hold(kind, await storedPair(path, k, make, { stays: true }));
     const pub = typeof v.publicKey === 'string' && PUBLIC_TEXT.test(v.publicKey) ? v.publicKey : null;
     // Given to the signer by this process already: held there still.
     if (pub && inSigner.has(before)) return { publicKey: Buffer.from(pub, 'hex') };

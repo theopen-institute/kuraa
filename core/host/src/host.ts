@@ -101,6 +101,8 @@ const HISTORY_EVERY_MS = 24 * 60 * 60_000;
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
+/** How long stopping waits for the repository's housekeeping to end (Kuraa's own cannot be broken off; what it writes is whole at any moment). */
+const TIDY_STOP_MS = 5_000;
 /** How long a file heard changing on the disk is remembered: longer than a run waits on one (namesKeptMs). */
 const HEARD_KEPT_MS = 30_000;
 
@@ -481,6 +483,10 @@ export class Host implements HostPorts, HostServed {
   /** The workspace's other devices, when this host is one of them (see peers/). */
   get peers(): Peers | null {
     return this.syncing.peers;
+  }
+  /** Leaving its workspace for a fork of it, in which it goes on in a moment (syncing.ts). */
+  get leavingForFork(): boolean {
+    return this.syncing.leaving;
   }
   /** What its carries came to as syncing last started (0754, 1000 R8): each that was needed, carried or not. */
   get carried(): Promise<Carried[]> {
@@ -1054,6 +1060,10 @@ export class Host implements HostPorts, HostServed {
     await this.desk.roomCache.journal.close();
     for (const rec of this.desk.records.values()) clearTimers(rec);
     forgetLinkedDocuments(this.workspaceFiles);
+    // Nothing writes in its folder once it is closed: it may be moved or deleted next. Not waited for without end.
+    let waited: NodeJS.Timeout | undefined;
+    await parts.time('its housekeeping', Promise.race([this.git.stopTidying().catch(() => undefined), new Promise<void>((r) => (waited = setTimeout(r, TIDY_STOP_MS)))]));
+    clearTimeout(waited);
     this.git.close();
     await parts.time('letting go of its folder', this.letGoOfFolder?.() ?? Promise.resolve());
     o.step?.({ phase: 'done' });

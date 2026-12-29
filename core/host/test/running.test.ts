@@ -410,7 +410,9 @@ describe('a session that cannot start', () => {
     for (const r of runs) await t.finished(r);
     expect(runs.map((r) => [r.state, r.outputs])).toEqual([0, 1, 2].map(() => ['failed', [{ type: 'error', text: 'The image could not be built.' }]]));
     expect(t.opened).toHaveLength(2);
-    // What each chunk last made stays its output, and so what other devices are given.
+    // What each chunk last made stays its output, and so what other devices are given: each kept by now, and a moment
+    // left for a failed run to write over one, were it to.
+    await until(async () => (await t.runner.outputs('doc.Rmd')).length === 3);
     await sleep(30);
     expect((await t.runner.outputs('doc.Rmd')).map((r) => r.outputs)).toEqual([0, 1, 2].map((i) => [{ type: 'text', text: `ok ${i}` }]));
     // Asked again, it is tried again.

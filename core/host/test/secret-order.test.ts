@@ -8,6 +8,7 @@ import type { SealedSecret } from '../src/peers/policyOps.js';
 import { currentSecret, revocationCarries } from '../src/peers/workspaceSecret.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { identitiesOf, whoOf } from '../src/peers/who.js';
+import { withoutKeyRecords } from '../src/peers/portable.js';
 
 const WS = 'ws-secret-order';
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
@@ -151,6 +152,17 @@ describe('a secret counts only from a removal that counts (0974)', () => {
     it('its revocation carries the secret still, by another of the person’s devices or by an admin’s', () => {
       expect(read(revocation(mal, hex(phone.signing), laptop, sealed('c3')))).toBe('c3'.repeat(32));
       expect(read(revocation(mal, hex(phone.signing), desk, sealed('c4')))).toBe('c4'.repeat(32));
+    });
+
+    // The list in your settings leaves key records out (1088): a copy made from one alone read the secret of before.
+    it('and read the same from what your settings’ list keeps of the workspace', () => {
+      for (const [r, hash] of [[revocation(mal, hex(phone.signing), laptop, sealed('c3')), 'c3'], [revocation(mal, hex(phone.signing), desk, sealed('c4')), 'c4'], [revocation(mal, hex(phone.signing), again, sealed('d1')), 'a2']] as const) {
+        const { records } = withoutKeyRecords({ id: WS, secret: 'b2'.repeat(32), forkedFrom: null, genesis: null, branch: 'main', records: [...kept, ...xwings, r] });
+        expect(read(r, (records as MemberRecord[]).filter((x) => x !== r))).toBe(hash.repeat(32));
+      }
+      // Those of no sign-out that carries a secret are left out.
+      const { records } = withoutKeyRecords({ id: WS, secret: 'b2'.repeat(32), forkedFrom: null, genesis: null, branch: 'main', records: [...kept, ...xwings] });
+      expect((records as MemberRecord[]).some((x) => x.kind === 'xwing')).toBe(false);
     });
 
     it('never one passed on by the device itself, nor another’s, nor of a key no device is known by, nor by a device not in', () => {

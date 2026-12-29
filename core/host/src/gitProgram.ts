@@ -51,6 +51,9 @@ function confine(env: Record<string, string>): string[] {
   return ['-c', 'credential.helper=', '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'http.followRedirects=false'];
 }
 
+/** How long git may take to pack what is loose before it is taken as hanging (packLoose): far longer than any took. */
+const PACK_LOOSE_MS = 30 * 60_000;
+
 export class GitProgram {
   constructor(readonly git: Git) {}
 
@@ -182,9 +185,21 @@ export class GitProgram {
     return this.network(['push', '--receive-pack=git-receive-pack', '--porcelain', remote, ...refspecs], o);
   }
 
-  /** Loose objects packed now, however few (1088: housekeeping.ts, looseOutweighs), and their files taken away; the packs left as they are. */
+  /** Aborted as the repository closes (stopTidying). */
+  private readonly ending = new AbortController();
+
+  /** Housekeeping under way stopped, and none begun from now on. git takes away what a pack half made left. */
+  stopTidying(): void {
+    this.ending.abort();
+  }
+
+  /**
+   * Loose objects packed now, however few (1088: housekeeping.ts, outweighsPacks), and their files taken away; the packs
+   * left as they are. Thrown where git could not, or took so long that it hangs; not where it was stopped (stopTidying).
+   */
   async packLoose(): Promise<void> {
-    await this.git.run(['repack', '-d', '-l', '-q'], { allowFail: true });
+    const r = await this.git.run(['repack', '-d', '-l', '-q'], { allowFail: true, signal: this.ending.signal, timeoutMs: PACK_LOOSE_MS });
+    if (r.code !== 0 && !this.ending.signal.aborted) throw new Error(r.stderr.trim() || `git repack ended with ${r.code}`);
   }
 
   async tidy(): Promise<boolean> {
@@ -192,7 +207,7 @@ export class GitProgram {
     // server's, 0099: not). Whether packs went, by those there before (one in the background may take them later).
     const objects = join(await this.git.gitDir(), 'objects');
     const before = packsIn(objects).map((p) => p.name);
-    await this.git.run(['gc', '--auto', '--quiet'], { allowFail: true });
+    await this.git.run(['gc', '--auto', '--quiet'], { allowFail: true, signal: this.ending.signal });
     const after = new Set(packsIn(objects).map((p) => p.name));
     return before.some((p) => !after.has(p));
   }

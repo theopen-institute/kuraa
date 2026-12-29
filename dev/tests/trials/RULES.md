@@ -79,3 +79,17 @@ Each rule is numbered so that a broken test or a past failure can name the rule 
   them, whichever side closes a stream first or goes to the background.
 - **R24. Old state is carried.** A device coming from an older version ends in the same state as one that
   began on this version; none is stranded by an update.
+
+## Two versions together
+
+Devices do not all update on one day, so R6, R13 and R24 hold between a release and the next too. `versions.test.ts`
+asks it of your settings, which every device of yours writes. It needs the earlier release beside this checkout, and is
+passed over without it:
+
+```
+git worktree add --detach .claude/worktrees/before v<version>
+# in it: pnpm install, node core/git-native/build/build-es-git.mjs, node core/host-bare/build.mjs
+KURAA_TRIALS_BEFORE=<its folder> TMPDIR=/private/tmp/<short> pnpm exec vitest run --project trials dev/tests/trials/versions.test.ts
+```
+
+Days and weeks pass by the devices' clocks set ahead (`clock.mjs`): Node devices only.

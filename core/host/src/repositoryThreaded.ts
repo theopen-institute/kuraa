@@ -82,7 +82,7 @@ const WHERE = {
   files: 'folder', status: 'folder', ignoredOf: 'folder', stage: 'folder', unstage: 'folder', indexTree: 'folder', checkoutFiles: 'folder',
   checkoutBranch: 'folder', fastForward: 'folder', commitAll: 'folder',
   fetch: 'folder', push: 'folder',
-  writePack: 'long', writePackLeaving: 'long', binaryFiles: 'long', quarantine: 'long', takePack: 'long', unpack: 'long', tidy: 'long',
+  writePack: 'long', writePackLeaving: 'long', binaryFiles: 'long', quarantine: 'long', takePack: 'long', unpack: 'long', tidy: 'long', stopTidying: 'long',
   dropVersions: 'long', keepOnly: 'long', objectIds: 'long', zip: 'long',
 } as const satisfies Record<keyof Repository, 'here' | 'folder' | 'long'>;
 /** Where `key` is done; null where the contract has no such member (`then`, `toJSON` and the like). */
@@ -412,7 +412,12 @@ export class ThreadedRepository {
     }) as unknown as Repository;
   }
 
+  /** Whether housekeeping was ever asked for here: else there is none to stop, and no thread started to say so. */
+  private tidied = false;
+
   private call(method: keyof Repository, args: unknown[]): Promise<unknown> {
+    if (method === 'tidy') this.tidied = true;
+    if (method === 'stopTidying' && !this.tidied) return Promise.resolve();
     const long = WHERE[method] === 'long' && this.own !== null;
     if (long) threads.long.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own!.env, program: this.program !== null });
     const thread = long ? threads.long : this.thread;
@@ -476,13 +481,15 @@ export function longOnThread(repo: LibgitRepository, env: Record<string, string>
   const h = nextHandle++;
   const opened = { t: 'open', h, dir: repo.dir, env, program: repo.program !== null } satisfies FromHost;
   const onThread = (key: PropertyKey) => whereOf(key) === 'long' && key !== 'quarantine' && key !== 'takePack' && key !== 'unpack';
+  let tidied = false;
   const wrapped = new Proxy(repo, {
     get: (target, key, receiver) => {
       if (key === 'close') return () => (threads.long.close(h), target.close());
       if (typeof key !== 'string' || !onThread(key)) return Reflect.get(target, key, receiver);
       const here = (Reflect.get(target, key, receiver) as (...a: unknown[]) => Promise<unknown>).bind(target);
       return async (...args: unknown[]) => {
-        if (longFailed) return here(...args);
+        if (key === 'tidy') tidied = true;
+        if (longFailed || (key === 'stopTidying' && !tidied)) return here(...args);
         try {
           threads.long.open(opened);
           const done = await threads.long.call(h, key, args, (v) => v);

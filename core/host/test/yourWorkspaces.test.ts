@@ -320,6 +320,63 @@ describe('the devices offered from (0464)', () => {
     expect(noting(key, readWorkspaces(text), mine, { now: 30 * DAY, cut: new Set([MAC_SIGNS, OLD_PHONE_SIGNS]) })!.holders).toEqual([{ id: ID, key: PHONE, sealed: null }]);
   });
 
+  it('marks a workspace out where the only other holder is this computer under the device key it had before (1088)', () => {
+    // It joined again under another key, the same computer by the key it signs with; then its person was taken out.
+    const before = apply('', noting(key, readWorkspaces(''), [held({ key: OLD, signer: MAC_SIGNS })], { now: DAY }), DAY);
+    const text = apply(before, noting(key, readWorkspaces(before), [held({ signer: MAC_SIGNS })], { now: 2 * DAY }), 2 * DAY);
+    expect(readWorkspaces(text)[ID]!.holders.filter((h) => h.sealed)).toHaveLength(2);
+    const out = apply(text, noting(key, readWorkspaces(text), [held({ signer: MAC_SIGNS, inside: false })], { now: 60 * DAY }), 60 * DAY);
+    expect(readWorkspaces(out)[ID]!.sealed).toBeNull();
+    expect(readWorkspaces(out)[ID]!.holders.filter((h) => h.sealed)).toEqual([]);
+    expect(offered(key, readWorkspaces(out), new Set(), new Map(), known(60 * DAY))).toEqual([]);
+    expect(noting(key, readWorkspaces(out), [held({ signer: MAC_SIGNS, inside: false })], { now: 61 * DAY })).toBeNull();
+    // Another computer holding it still: it stays listed, from that one alone.
+    const both = mergeYouFile('', text, store(DAY, DAY)).text;
+    const left = apply(both, noting(key, readWorkspaces(both), [held({ signer: MAC_SIGNS, inside: false })], { now: 60 * DAY }), 60 * DAY);
+    expect(offered(key, readWorkspaces(left), new Set())[0]!.on).toEqual(['iPhone']);
+  });
+
+  it('a workspace taken off this computer is off the list however it went: not open then, under a key of before, or the list not to be written yet (1088)', async () => {
+    const OTHER = 'd4'.repeat(16);
+    let text = store(DAY, DAY);
+    text = apply(text, noting(key, readWorkspaces(text), [held({ key: OLD, signer: MAC_SIGNS })], { now: DAY }), DAY);
+    text = apply(text, noting(key, readWorkspaces(text), [held({ signer: MAC_SIGNS, workspace: { ...held().workspace, id: OTHER } })], { now: DAY }), DAY);
+    const here = new Set([ID, OTHER]);
+    const again: number[] = [];
+    let way: 'closed' | 'full' | 'open' = 'closed';
+    const person = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
+    const yours = new YourWorkspaces({
+      store: () => (way === 'closed' ? null : {
+        workspaces: async () => readWorkspaces(text),
+        changeWorkspaces: async (c) => {
+          if (way === 'full') throw new Error('No space left on the disk');
+          text = changeWorkspaces(text, c, 2 * DAY);
+        },
+      } as WorkspaceStore),
+      person: async () => person, keys: new PersonKeys(join(temp('kuraa-yours-keys-'), 'person.json')), sealKey: async () => key,
+      computers: async () => known(2 * DAY, { self: MAC_SIGNS }), held: async () => [], heldIds: async () => here, tryAgain: (ms) => void again.push(ms), log: () => undefined,
+    });
+    const holders = (id: string) => readWorkspaces(text)[id]!.holders.filter((h) => h.sealed).map((h) => h.key);
+    expect(holders(ID).sort()).toEqual([LAPTOP, PHONE, OLD].sort());
+    here.delete(ID);
+    await yours.removed(ID, null);
+    way = 'full';
+    await yours.note();
+    expect(again).toEqual([60_000]);
+    expect(holders(ID)).toHaveLength(3);
+    way = 'open';
+    await yours.note();
+    // The Mac's, by both its keys; never another computer's, nor of what is here still.
+    expect(holders(ID)).toEqual([PHONE]);
+    expect(holders(OTHER)).toEqual([LAPTOP]);
+    // Here again before it was said: it stays on.
+    way = 'closed';
+    await yours.removed(OTHER, LAPTOP);
+    way = 'open';
+    await yours.note();
+    expect(holders(OTHER)).toEqual([LAPTOP]);
+  });
+
   it('leaves out this computer’s own leftover holder, and one from an earlier release is offered as before', () => {
     const text = mergeYouFile('', store(30 * DAY, 30 * DAY),
       apply('', noting(key, readWorkspaces(''), [held({ key: OLD, device: 'This one', signer: THIS_SIGNS })], { now: 30 * DAY }), 30 * DAY)).text;
@@ -846,7 +903,18 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const backup = { kind: 'sync-git.git', url: 'https://example.org/ada/grant' };
     await laptop.you()!.changeBackups([{ workspace: id, name: 'online-ada-grant', backup }]);
 
+    // The list looked at while it waits for the others to have heard it leave, as it does a second after (1088): on a slow
+    // network, that is before it has gone on in the fork.
+    const peers = host.peers!;
+    const reached = peers.reachedSince.bind(peers);
+    let looked = 0;
+    peers.reachedSince = async (...a) => {
+      await yours.note();
+      looked++;
+      return reached(...a);
+    };
     await host.fork();
+    expect(looked).toBe(1);
     const now = (await identity().workspace())!;
     expect(now.id).not.toBe(id);
     expect([now.forkedFrom, now.secret === was.secret]).toEqual([id, false]);
@@ -889,7 +957,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     await [...(laptop.h.hub as unknown as { hosts: Map<string, { host: Host }> }).hosts.values()][0]!.host.fork();
     const claimed = (await node(laptop)!.identity.workspace())!;
     expect(claimed.id).not.toBe(id);
-    // As each computer does every five minutes, and as your settings change (hub.ts).
+    // As each computer does where what the list says may have changed, and as your settings change (hub.ts).
     const note = (c: Own) => (c.h.hub as unknown as { yours: { note(): Promise<void> } }).yours.note();
     await note(laptop);
 

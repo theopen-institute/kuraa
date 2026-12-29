@@ -330,8 +330,6 @@ export class Peers {
       // Work waiting for a device (0368): sent, where this one would do it.
       this.elsewhere.devices();
       this.statusChanged();
-      // A server says where it takes connections as it connects.
-      this.opts.listedChanged?.();
     },
     // This device listened as out until now: the sessions it is in were not said to the device (rooms' linksFor), so it
     // would not see this one in them, nor reach a holder through it.
@@ -416,6 +414,7 @@ export class Peers {
       this.elsewhere.devices();
       this.statusChanged();
     },
+    // Where it takes connections, another than before, said as it connected or since: your list names a server's (0789).
     reached: () => this.opts.listedChanged?.(),
     shown: (link) => {
       this.statusChanged();

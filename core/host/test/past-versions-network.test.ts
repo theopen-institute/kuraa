@@ -297,7 +297,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     // The version is on Bo's computer alone now, so Ada's device, as far as his is, no longer holds all he has (1090): said
     // before his copy is removed. His holds all of hers.
     expect(await b.host.peers!.onlyHere()).toEqual(['main']);
-    expect(await a.host.peers!.onlyHere()).toEqual([]);
+    await until(async () => (await a.host.peers!.onlyHere()).length === 0, 20_000, 'Ada’s device hearing that Bo’s is as far');
     expect((await a.host.git.fileAt(made, 'chapter.md'))?.toString()).toBe(chapter);
     expect(here(dirA, version)).toBe(true);
   }, 120_000);

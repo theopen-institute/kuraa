@@ -153,10 +153,11 @@ export class Reader {
   }
 
   /** Exactly `size` bytes more, at once, whatever follows them (a frame, as a stream that goes back and forth has). */
-  async exactly(size: number): Promise<Buffer> {
-    // A piece at a time, each taken whole from what came: never what came so far joined again with each piece.
-    const pieces: Buffer[] = [];
-    let got = 0;
+  async exactly(size: number, pieces: Buffer[] = []): Promise<Buffer> {
+    // A piece at a time, each taken whole from what came: never what came so far joined again with each piece. Given
+    // `pieces`, what came of it before (a fetch broken off and taken up again): the rest is added to them as it comes,
+    // so whoever gave them has what came where the stream ends short.
+    let got = pieces.reduce((n, p) => n + p.length, 0);
     while (got < size) {
       if (!this.buffered.length && !(await this.more())) throw new Error(`the stream ended ${size - got} bytes short`);
       const piece = this.buffered.subarray(0, size - got);

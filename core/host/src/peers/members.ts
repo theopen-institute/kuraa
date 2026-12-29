@@ -8,7 +8,7 @@ import type { PeerNode } from './node.js';
 import { NamesSeen } from './namesSeen.js';
 import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
 import type { KeysKnown, Person, PersonKeys } from './person.js';
-import { WORKSPACE, type Role } from './policy.js';
+import { WORKSPACE, type Policy, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
 import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
@@ -74,8 +74,20 @@ export interface ClaimPlan {
   servers: { key: string; name: string }[];
 }
 
+/** The spaces a person does not read: each by the shortest path a permission gives it (null: none, as for a file shared on its own, whose name only its readers have), and who reads it. */
+function unreadBy(policy: Policy, person: string): { path: string | null; readers: string[] }[] {
+  return [...policy.spaces].flatMap(([space, sp]) => {
+    const readers = policy.people().filter((p) => policy.audienceHolds(sp.agreed ?? sp.audience, p.id)).map((p) => p.id);
+    if (readers.includes(person)) return [];
+    const paths = [...policy.perms].filter(([, perm]) => perm.space === space).map(([path]) => path).sort((a, b) => a.length - b.length);
+    return [{ path: paths[0] ?? null, readers }];
+  });
+}
+
 /** The workspace's people, by its policy (0066). */
 export interface PeopleInfo {
+  /** Whether some files in it are for others alone: not on this person's devices to read, so in no copy they make of it (1074). */
+  othersFiles?: true;
   /** Whether the workspace has a policy yet (no: every member has the same say, 0038). */
   founded: boolean;
   /** Whether this person may invite people, remove devices and change who is in it. */
@@ -488,6 +500,7 @@ export class Members {
       ...(handing ? { handBack: { owner: named(handing), ...(handLink ? { invited: handLink.created } : {}) } } : {}),
       ...(policy.founded && policy.sealed ? { sealed: { ownerReads: policy.ownerReads } } : {}),
       ...(policy.founded && !policy.sealed ? { unsealed: true as const } : {}),
+      ...(policy.founded && me && unreadBy(policy, me).some((s) => s.readers.length) ? { othersFiles: true as const } : {}),
       people: policy.people().map((p) => {
         const k = known.get(p.id);
         // Not said of yourself: it is there so others know who you are, and you know what you were called.
@@ -819,15 +832,7 @@ export class Members {
     const named = (who: string) => ({ id: who, name: known.get(who)?.name || null });
     const live = policy.founded;
     const people = live ? policy.people().filter((p) => p.id !== me).map((p) => ({ ...named(p.id), role: policy.isOwner(p.id) ? ('owner' as const) : p.role })) : [];
-    const sealed: ClaimPlan['sealed'] = [];
-    if (live && policy.sealed) {
-      for (const [space, sp] of policy.spaces) {
-        const readers = policy.people().filter((p) => policy.audienceHolds(sp.agreed ?? sp.audience, p.id)).map((p) => p.id);
-        if (readers.includes(me)) continue;
-        const paths = [...policy.perms].filter(([, perm]) => perm.space === space).map(([path]) => path).sort((a, b) => a.length - b.length);
-        sealed.push({ path: paths[0] ?? null, readers: readers.map(named) });
-      }
-    }
+    const sealed: ClaimPlan['sealed'] = live && policy.sealed ? unreadBy(policy, me).map(({ path, readers }) => ({ path, readers: readers.map(named) })) : [];
     const now = Date.now();
     const shut = await id.linksShut();
     const links = live ? (await id.links()).filter((l) => linkState(l, shut, now) === 'active').length : 0;

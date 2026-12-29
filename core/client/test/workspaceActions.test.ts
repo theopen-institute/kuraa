@@ -12,12 +12,12 @@ import { useWorkspaceActions } from '../src/workspaceActions.js';
 import { useWorkspaces } from '../src/workspaces.js';
 
 /** The questions the page asks, answered as each test says. */
-const asked = vi.hoisted(() => ({ text: null as null | ((said: string | null) => void), choice: 'ok' as 'ok' | 'other' | null, sure: true, said: [] as string[], boxes: [] as string[], ticked: null as number | null }));
+const asked = vi.hoisted(() => ({ text: null as null | ((said: string | null) => void), choice: 'ok' as 'ok' | 'other' | null, sure: true, said: [] as string[], question: '', boxes: [] as string[], ticked: null as number | null }));
 vi.mock('../src/ask.js', () => ({
   askText: () => new Promise<string | null>((resolve) => (asked.text = resolve)),
   askConfirm: (m: string) => (asked.said.push(m), Promise.resolve(asked.sure)),
   askConfirmChecked: () => Promise.resolve({ yes: true, checked: false }),
-  askConfirmOneOf: (_: string, _ok: string, boxes: string[]) => ((asked.boxes = boxes), Promise.resolve({ yes: true, ticked: asked.ticked })),
+  askConfirmOneOf: (said: string, _ok: string, boxes: string[]) => ((asked.question = said), (asked.boxes = boxes), Promise.resolve({ yes: true, ticked: asked.ticked })),
   askChoice: (m: string) => (asked.said.push(m), Promise.resolve(asked.choice)),
   askChoiceChecked: () => Promise.resolve({ chose: 'ok', checked: false }),
   askTell: () => Promise.resolve(),
@@ -242,10 +242,10 @@ describe('Duplicate… (0914, 1070, 1074)', () => {
   });
 
   /** The workspace duplicated, with others in it or not; what the hub was asked. */
-  async function duplicating(others: boolean, refusal?: ApiError) {
+  async function duplicating(others: boolean, refusal?: ApiError, othersFiles = false) {
     const win = await aWindow();
     const people = [{ id: 'ada', you: true }, ...(others ? [{ id: 'bo' }] : [])];
-    vi.spyOn(HostApi.prototype, 'peers').mockResolvedValue({ enabled: true, people: { founded: true, people } } as never);
+    vi.spyOn(HostApi.prototype, 'peers').mockResolvedValue({ enabled: true, people: { founded: true, people, ...(othersFiles ? { othersFiles } : {}) } } as never);
     win.answer([OLD, NEW]);
     const answer = (without: string[] = []) => (refusal && !without.length ? Promise.reject(refusal) : Promise.resolve(NEW));
     const duplicate = vi.spyOn(HubApi.prototype, 'duplicate').mockImplementation((_id, _sealed, without) => answer(without));
@@ -261,6 +261,14 @@ describe('Duplicate… (0914, 1070, 1074)', () => {
     expect(duplicate.mock.calls).toEqual([['old', true, []]]);
     expect(fork).not.toHaveBeenCalled();
     expect(win.w.chosen.value).toBe('new');
+  });
+
+  it('says what it leaves out only where some files are for others alone', async () => {
+    await duplicating(true);
+    expect(asked.question).not.toContain('except');
+    vi.restoreAllMocks();
+    await duplicating(true, undefined, true);
+    expect(asked.question).toContain('except the files you can’t read');
   });
 
   it('of a shared one, everyone’s place kept: a fork made beside it; else a copy of your own', async () => {

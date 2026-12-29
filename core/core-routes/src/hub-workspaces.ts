@@ -179,9 +179,9 @@ export interface ForkHere { id: string; name: string; people?: Named[] }
 export interface ForksShown {
   /** This workspace's own ID; null where it syncs with no one, and so is no fork and has none that could be known. */
   workspace: string | null;
-  /** The first workspace of the family, which is no fork; `here`, its entry on this device's list and what it is called there, null where it is not on it. */
+  /** The first workspace of the family, which is no fork; `here`, its entry on this device's list and what it is called there, null where it is not on it. None said where you deleted it. */
   origin: { id: string; here: ForkHere | null } | null;
-  /** The oldest first: each the fork's ID, the workspace it was forked from, who made it (their name where known here), and when. */
+  /** The oldest first, those you deleted left out: each the fork's ID, the workspace it was forked from, who made it (their name where known here), and when. */
   forks: { id: string; from: string; by: { id: string; name: string | null }; at: number; here: ForkHere | null }[];
 }
 

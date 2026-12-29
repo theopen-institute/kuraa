@@ -1528,7 +1528,7 @@ export class Hub implements HubServed, HubParts {
   readonly nodes = new HubNodes({ entries: () => this.table.entries(), removed: (id) => this.removed(id), hosts: this.hosts, opened: () => this.opened(), log: (m) => this.log(m) });
 
   /** The forks of the workspaces here (hub-forks.ts): each told of those the others know, and what one knows. */
-  readonly forks = new HubForks({ entry: (id) => this.table.get(id), hosts: this.hosts, nodes: this.nodes, log: (m) => this.log(m) });
+  readonly forks = new HubForks({ entry: (id) => this.table.get(id), hosts: this.hosts, nodes: this.nodes, deleted: async () => (await this.yours?.deletedIds()) ?? new Set(), log: (m) => this.log(m) });
 
   /**
    * Its devices at their workspaces' meeting places (0828: hub-meeting.ts), for someone in one with only their recovery

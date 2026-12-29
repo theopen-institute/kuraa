@@ -2,7 +2,8 @@
 // opened and taken in as a pack log's packs were, and brought into the space; no pack log is
 // written there.
 import { describe, expect, it } from 'vitest';
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { NodeHistory } from '../src/peers/nodeHistory.js';
 import { makeEpoch } from '../src/peers/spaceKeys.js';
@@ -144,12 +145,59 @@ describe('spaces brought in from sealed refs (0868, step 4)', () => {
     await until(() => readFileSync(join(dirA, 'notes.md'), 'utf8').includes('Bo was here'), 30_000, 'Bo’s change on Ada’s device');
   }, 150_000);
 
+  it('give a device brought back from a backup its own later work, which only another that can’t read it has, before it writes there again (item 8)', async () => {
+    const refs = { net: { spacesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(refs, refs);
+    const ada = (await a.host.peers!.node.me())!.id;
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada] }) })).status).toBe(200);
+    const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    const chain = a.host.peers!.node.sealedRefs.refOf(spaceRef.split('/')[2]!);
+    const tip = (dir: string) => refOr(join(stateOf(dir), 'sealed.git'), chain);
+    await until(() => !!tip(dirA) && tip(dirB) === tip(dirA), 30_000, 'Ada’s chain of her own space on Bo’s device');
+    // Bo is told there are files for others alone, which no copy of his would have (1074); Ada, who reads all, is not.
+    await until(async () => !!(await b.host.peers!.people()).othersFiles, 15_000, 'Bo told of files he can’t read');
+    expect((await a.host.peers!.people()).othersFiles).toBeUndefined();
+    await a.close();
+    const backup = mkdtempSync(join(tmpdir(), 'kuraa-backup-'));
+    cpSync(dirA, backup, { recursive: true });
+    const write = async (h: Awaited<ReturnType<typeof start>>, line: string) => {
+      writeFileSync(join(dirA, 'plan.md'), `${readFileSync(join(dirA, 'plan.md'), 'utf8')}\n${line}\n`);
+      await h.host.serial((turn) => h.host.commitPaths(turn, ['plan.md'], line));
+    };
+    const a2 = await start(dirA, refs);
+    const was = tip(dirA);
+    await write(a2, 'Bo knows nothing.');
+    await until(() => tip(dirA) !== was && tip(dirB) === tip(dirA), 30_000, 'what she wrote since on Bo’s device');
+    await a2.close();
+    // Her folder put back as it was.
+    rmSync(dirA, { recursive: true, force: true });
+    cpSync(backup, dirA, { recursive: true });
+    rmSync(backup, { recursive: true, force: true });
+    const a3 = await start(dirA, refs);
+    await write(a3, 'Written once it was put back.');
+    const plan = () => readFileSync(join(dirA, 'plan.md'), 'utf8');
+    await until(() => plan().includes('Bo knows nothing.') && plan().includes('Written once it was put back.'), 45_000, 'what she had written since, in her folder with what she writes now');
+    await until(() => git(dirA, 'show', `${spaceRef}:plan.md`).includes('Bo knows nothing.') && tip(dirB) === tip(dirA), 30_000, 'her chain begun again on Bo’s device too');
+    expect(existsSync(join(dirB, 'plan.md'))).toBe(false);
+  }, 150_000);
+
   it('mend a sealed copy damaged on one device from the other, with nothing asked', async () => {
     const refs = { net: { spacesSealedOnly: true } };
     const { a, b, dirA, dirB } = await pair(refs, refs);
     const everyone = (await a.host.peers!.node.identity.policy()).everyone!;
     const both = (dir: string) => new Set(chainsOf(dir).filter((c) => c.startsWith(`${everyone}/`)).map((c) => c.split('/')[1])).size === 2;
     await until(() => both(dirA) && both(dirB), 30_000, 'both devices’ chains on both');
+    // Settled: the same on both, and begun on the one full copy. Each may have begun one, one of which then goes with its parts.
+    const lines = (dir: string) => {
+      const sealed = join(stateOf(dir), 'sealed.git');
+      const tips = git(sealed, 'for-each-ref', '--format=%(refname) %(objectname)', `refs/sealed/${everyone}/`).split('\n');
+      return { tips: tips.join('\n'), roots: new Set(tips.map((t) => git(sealed, 'rev-list', '--first-parent', t.split(' ')[1]!).split('\n').at(-1))).size };
+    };
+    await until(() => {
+      const [x, y] = [lines(dirA), lines(dirB)];
+      return x.tips === y.tips && x.roots === 1 && y.roots === 1;
+    }, 30_000, 'both chains on one full copy, the same on both devices');
     const { sealedRefs } = b.host.peers!.node;
     // A part of Ada's chain cut short on Bo's device, as a disk's fault may leave it.
     const sealed = join(stateOf(dirB), 'sealed.git');

@@ -55,13 +55,13 @@
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { LARGE_FILE_BYTES, letGoFile, letGoListFor, openedListFor, unaccountedFor, type LetGoItem, type WholeCopies } from './letGo.js';
 import { fileFromEntry, largeEntries } from './packEntries.js';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import sodium from 'sodium-universal';
 import Corestore, { type Core, type Encryption } from 'corestore';
 import Protomux from 'protomux';
 import { packLogText } from '@kuraa-writer/kernel/signed';
-import { readIfThere, setAsideUnreadable, isThereFollowing } from '../base/files.js';
+import { absent, readIfThere, setAsideUnreadable, isThereFollowing } from '../base/files.js';
 import { writePrivate, type KeyPair } from '../base/keys.js';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
@@ -493,6 +493,8 @@ export class SealedPacks {
   /** Logs a personal backup holds, by their key: the backup's commit of each, read before the log's core (step 4c). */
   private readonly backed = new Map<string, string>();
   private closed = false;
+  /** Said once that the store's folder stays, what is kept of its logs unread (dropStore). */
+  private keptSaid = false;
 
   constructor(private readonly ctx: SealedPacksContext) {}
 
@@ -1231,7 +1233,9 @@ export class SealedPacks {
       const git = this.ctx.git();
       const r = await this.readers();
       const me = this.ctx.carrier() ? undefined : r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
-      const awaited = new Set((await letGoListFor(await git.gitDir()).entries()).flatMap(([, item]) => (item.sealed ? [item.sealed.log] : [])));
+      // The logs past versions let go of here are still to be had back from: none that a chain here holds (versionHere).
+      const awaited = new Set<string>();
+      for (const [oid, item] of await letGoListFor(await git.gitDir()).entries()) if (item.sealed && !awaited.has(item.sealed.log) && !(await chains.holdsVersion(oid))) awaited.add(item.sealed.log);
       const numbers = await chains.numbers();
       const why = new Map<string, string>();
       const gone: { core: string; g: Gone; name?: string }[] = [];
@@ -1362,6 +1366,15 @@ export class SealedPacks {
   /** The store's folder deleted, no log left in it: while it is not open, as Kuraa next starts where it is now. */
   private async dropStore(): Promise<void> {
     if (this.store || this.opening) return;
+    // Only where what is kept of the logs was read, and lists none. Where that file was set aside as unreadable (load),
+    // or is not there, none listed says nothing of the folder: its blocks may be the last copy of a log's work, a
+    // carrier's above all, and they stay (the audit of 28 December).
+    const [name, beside] = [basename(this.file), await readdir(dirname(this.file)).catch((e) => absent(e, [] as string[]))];
+    if (!beside.includes(name) || beside.some((n) => n.startsWith(`${name}.unreadable-`))) {
+      if (beside.includes(basename(this.dir)) && !this.keptSaid) this.ctx.log('peers: the sealed packs’ logs are kept as they are: what was kept of them could not be read, so none is known to be on a newer copy');
+      this.keptSaid = true;
+      return;
+    }
     await rm(this.dir, { recursive: true, force: true });
   }
 

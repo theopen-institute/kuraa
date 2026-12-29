@@ -10,6 +10,7 @@ import { seal, readSealKey } from '../src/sealing.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces, withLater, holderSetting, workspaceSetting } from '../src/you.js';
 import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, HOLDER_STALE_MS, metIn, noting, offered, openingAgain, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
+import type { ForksShown } from '@kuraa-writer/core-routes';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import type { YouKeeper } from '../src/youStore.js';
 import type { Host } from '../src/host.js';
@@ -350,6 +351,25 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     };
     return { h, home, call, close, you: () => (h.hub as unknown as { you: YouKeeper | null }).you };
   };
+  it('a separate copy deleted is listed no more in the workspace it was made of, nor that one, deleted, in its copy (1074)', async () => {
+    const mac = await computer(await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json')), 'Mac');
+    const post = async (path: string, body: object = {}) => {
+      const r = await mac.call<{ workspace: { id: string } }>(path, { method: 'POST', body: JSON.stringify(body) });
+      expect(r.status, JSON.stringify(r.body)).toBeLessThan(300);
+      return r.body.workspace?.id;
+    };
+    const shown = async (id: string) => (await mac.call<ForksShown>(`/hub/api/workspaces/${id}/forks`)).body;
+    const field = await post('/hub/api/workspaces', { kind: 'new', name: 'Field' });
+    const [one, two] = [await post(`/hub/api/workspaces/${field}/fork`), await post(`/hub/api/workspaces/${field}/fork`)];
+    await until(async () => (await shown(field)).forks.length === 2, 20_000, 'both copies listed');
+    await post(`/hub/api/workspaces/${one}/delete`);
+    expect((await shown(field)).forks.map((f) => f.here?.id)).toEqual([two]);
+    expect((await shown(two)).origin?.here?.id).toBe(field);
+    await post(`/hub/api/workspaces/${field}/delete`);
+    expect((await shown(two)).origin).toBeNull();
+    expect((await shown(two)).forks.map((f) => f.here?.id)).toEqual([two]);
+  }, 90_000);
+
   type Own = Awaited<ReturnType<typeof own>>;
   const secretOf = async (c: Own) => (await c.you()?.host?.host.peers?.node.identity.workspace())?.secret ?? null;
   /** `device` shows its words; typed on `holder`, whose person says it is theirs. Its signing key from then on. */

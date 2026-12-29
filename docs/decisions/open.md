@@ -9,15 +9,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 361 not decided and 583 left for later, in 430 records.
+362 not decided and 582 left for later, in 432 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 156
+- [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 142
 - [Identity, keys and permissions](#identity-keys-and-permissions): 196
+- [Sync, history and backups](#sync-history-and-backups): 140
+- [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
@@ -1287,6 +1290,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
 
+### [1080](1080-the-workspace-list-held-to-its-card.md) The list of your workspaces held to its card
+
+*Not decided* ([Not decided](1080-the-workspace-list-held-to-its-card.md#not-decided)):
+
+- Two devices of one name ("from Laptop or Laptop", in the same report's picture): how the list tells them apart.
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -1898,6 +1907,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A device leaving out what another has read: Devices already say which chains they hold; saying too "read through, sound, at this commit" would let a phone skip what a server or a computer read lately, and read in…
 - A read that fails elsewhere in the host (a version opened, a pack made for another device) putting the history in doubt too: today it is found by the next day's light check, or the pass.
 - A damaged object that no history reaches (left by a merge given up, say) is found by each pass, and each pass then checks in full, which finds nothing to mend: such objects taken out instead.
+### [1079](1079-a-phone-open-for-seconds-still-syncs.md) A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is
+
+*Not decided* ([Not decided](1079-a-phone-open-for-seconds-still-syncs.md#not-decided)):
+
+- Whether the phone's host can listen again at its address, in place of being started again, when iOS has taken its socket while the app was suspended (Apple's TN2277; 0291, 0984).
+
+*Later* ([Later](1079-a-phone-open-for-seconds-still-syncs.md#later)):
+
+- Steps 1–3 tried on the owner's iPhone and server, once both run a build that has them.
 
 ## Identity, keys and permissions
 
@@ -2569,6 +2587,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Asking, from a fork that is shown and not held here, to be let into it.
 - Bringing work from a fork back into the workspace it was made of, or the other way.
+
+### [1074](1074-a-workspaces-separate-copies-shown.md) A workspace's separate copies shown
+
+*Later* ([Later](1074-a-workspaces-separate-copies-shown.md#later)):
+
+- A copy someone else deleted is still listed for those who had heard of it: only its maker's own settings say it is gone.
 
 ### [1077](1077-a-backup-of-its-own-for-each-copy.md) A backup of its own for each copy
 

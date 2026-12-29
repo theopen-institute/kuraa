@@ -16,6 +16,8 @@ export interface HubForksPort {
   /** The workspaces' hosts, while open. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
   readonly nodes: Pick<HubNodes, 'heldWorkspace'>;
+  /** The workspaces you deleted (0545), by their IDs: each yours alone, on no server, so there is no such copy any more. */
+  deleted(): Promise<ReadonlySet<string>>;
   log(m: string): void;
 }
 
@@ -52,6 +54,7 @@ export class HubForks {
   }
 
   private async tellNow(): Promise<void> {
+    const deleted = await this.p.deleted();
     for (const family of (await this.families()).values()) {
       // Only those this person is in: someone taken out of one neither says anything there nor carries out what it knows.
       const isIn: Peers[] = [];
@@ -60,7 +63,7 @@ export class HubForks {
         if (me && policy.role(me) !== null) isIn.push(peers);
       }
       if (isIn.length < 2) continue;
-      const known = (await Promise.all(isIn.map((peers) => peers.forksKnown()))).flat();
+      const known = (await Promise.all(isIn.map((peers) => peers.forksKnown()))).flat().filter((f) => !deleted.has(f.fork));
       for (const peers of isIn) await peers.tellForks(known);
     }
   }
@@ -75,7 +78,10 @@ export class HubForks {
     return out;
   }
 
-  /** The forks a workspace knows of, with the first workspace they all come from, and where each is on this device's list. */
+  /**
+   * The forks a workspace knows of, with the first workspace they all come from, and where each is on this device's list;
+   * not one you deleted (1074), unless it is here again.
+   */
   async of(id: string): Promise<ForksShown> {
     if (!this.p.entry(id)) throw new HttpError(404, `No workspace ${id}`);
     const peers = this.p.hosts.get(id)?.host.peers;
@@ -94,8 +100,13 @@ export class HubForks {
       const isIn = people && [...people].sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')).map((p) => ({ id: p.id, name: p.name || null }));
       return { id: e.id, name: e.name, ...(isIn?.length ? { people: isIn } : {}) };
     };
+    const deleted = await this.p.deleted();
     const forks: ForksShown['forks'] = [];
-    for (const f of await peers.forksKnown()) forks.push({ id: f.fork, from: f.from, by: { id: f.by, name: names.get(f.by) ?? null }, at: f.at, here: await here(f.fork) });
-    return { workspace: ws.id, origin: { id: origin, here: await here(origin) }, forks };
+    for (const f of await peers.forksKnown()) {
+      const at = await here(f.fork);
+      if (at || !deleted.has(f.fork)) forks.push({ id: f.fork, from: f.from, by: { id: f.by, name: names.get(f.by) ?? null }, at: f.at, here: at });
+    }
+    const first = await here(origin);
+    return { workspace: ws.id, origin: first || !deleted.has(origin) ? { id: origin, here: first } : null, forks };
   }
 }

@@ -148,7 +148,7 @@ describe('a report', () => {
 });
 
 describe('the hub’s reports', () => {
-  function hub(o: { daily: boolean; to?: string; stops?: boolean; now?: () => number }) {
+  function hub(o: { daily: boolean; to?: string; stops?: boolean; now?: () => number; you?: () => Promise<null> }) {
     const d = temp();
     const log = join(d, 'kuraa.log');
     writeFileSync(log, 'a line\n');
@@ -156,7 +156,7 @@ describe('the hub’s reports', () => {
     const said: string[] = [];
     const you = { reportsTo: o.to ?? 'kuraa.example.org', reportsDaily: o.daily };
     const reports = new HubReports({
-      logs: [log], stops: o.stops ?? true, personFile: join(d, 'person.json'), you: async () => you, places: async () => [{ name: 'Field server', to: 'https://kuraa.example.org', reached: true }, { name: 'Library', to: null, reached: true }, { name: 'Attic', to: null, reached: false }],
+      logs: [log], stops: o.stops ?? true, personFile: join(d, 'person.json'), you: o.you ?? (async () => you), places: async () => [{ name: 'Field server', to: 'https://kuraa.example.org', reached: true }, { name: 'Library', to: null, reached: true }, { name: 'Attic', to: null, reached: false }],
       deviceName: async () => 'Laptop', list: () => [], version: () => '0.34.1', log: (m) => said.push(m), fetch: box.f, ...(o.now ? { now: o.now } : {}),
     });
     return { d, reports, box, said };
@@ -199,6 +199,14 @@ describe('the hub’s reports', () => {
   it('says where to send first, where no server is set', async () => {
     const h = hub({ daily: true, to: '' });
     await expect(h.reports.send({})).rejects.toThrow('Say where reports go first.');
+  });
+
+  it('says that your settings were not read, not that reports have nowhere to go, where they could not be', async () => {
+    const failed = hub({ daily: true, you: () => Promise.reject(new Error('the key store did not answer')) });
+    await expect(failed.reports.send({})).rejects.toThrow('Your settings could not be read just now. Try again in a moment.');
+    expect(failed.said).toEqual(['reports: not sent, as your settings could not be read: the key store did not answer']);
+    const closed = hub({ daily: true, you: async () => null });
+    await expect(closed.reports.send({})).rejects.toThrow('Your settings are not open yet. Try again in a moment.');
   });
 
   it('says where reports may go: your servers that take them, those that take none or did not answer, and where yours go now', async () => {

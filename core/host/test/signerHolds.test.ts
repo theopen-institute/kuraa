@@ -171,6 +171,24 @@ describe('this device’s keys held by the app’s signer (0743, step 2)', () =>
     expect(() => sign('device', signing, 'kuraa-policy\0w')).not.toThrow();
   });
 
+  it('leaves a signing key kept in its file from before there, the store not asked to take it (0971)', async () => {
+    const pair = crypto.keyPair();
+    const body = JSON.stringify({ publicKey: hex(pair.publicKey), secretKey: hex(pair.secretKey) });
+    writeFileSync(signingFile(), body);
+    // The app's store takes its signer's keys from no host, as the iPhone's and the desktop app's refuse them.
+    const sets: string[] = [];
+    app.store.set = async (name) => {
+      sets.push(name);
+      throw new Error('This device’s keys are put in the store only by the app’s signer (keyStore.make).');
+    };
+    const signing = await signingKey();
+    await signingKey();
+    expect(hex(signing.publicKey)).toBe(hex(pair.publicKey));
+    expect(() => sign('device', signing, 'kuraa-policy\0w')).not.toThrow();
+    expect(sets).toEqual([]);
+    expect(readFileSync(signingFile(), 'utf8')).toBe(body);
+  });
+
   it('refuses a signing key its file names that the store keeps as another’s, and makes a box key anew', async () => {
     const pair = crypto.keyPair();
     const other = crypto.keyPair();

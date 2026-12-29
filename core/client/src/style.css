@@ -777,7 +777,8 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 /* Settings › You › Workspaces (0463, 0532): each workspace a row in the order arranged, dragged by it (its grip shows
    it can be) or moved by ↑ and ↓ (seen as the pointer is on it, always on a touch screen), with its key at its right,
    as the menu shows it. */
-.workspace-order { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+/* One column, as wide as the card and no wider (1080): a long line of where else one is ends in … within its row. */
+.workspace-order { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
 .workspace-key-row { display: flex; align-items: center; gap: var(--sp-6); min-height: 30px; padding: 0 var(--sp-2); border-radius: var(--r-6); cursor: grab; user-select: none; -webkit-user-select: none; }
 .workspace-key-row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .workspace-key-row.workspace-dragging { opacity: 0.45; }

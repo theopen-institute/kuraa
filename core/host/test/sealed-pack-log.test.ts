@@ -131,9 +131,11 @@ interface Chains {
   numbers: Record<string, number>;
   holds: Set<string>;
   read: Record<string, string>;
+  /** The past versions a chain here holds a copy of. */
+  versions: Set<string>;
   put: { refs: Record<string, string>; data: Record<string, string> }[];
 }
-const chainsWith = (o: Partial<Chains> = {}): Chains => ({ numbers: {}, holds: new Set(), read: {}, put: [], ...o });
+const chainsWith = (o: Partial<Chains> = {}): Chains => ({ numbers: {}, holds: new Set(), read: {}, versions: new Set(), put: [], ...o });
 
 const world = { policy: policyWith([ada, bo]), devices: [] as Device[], /** Signing keys cut since (0830), whose person each was. */ once: new Map<string, string>() };
 const dirs: string[] = [];
@@ -283,6 +285,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
         offered: async () => c.numbers,
         ownChain: async (space: string) => (c.numbers[`${space}/${d.key}`] === undefined ? null : { seq: c.numbers[`${space}/${d.key}`]!, holds: async (oid: string) => c.holds.has(oid) }),
         readBySigner: (space: string, by: string) => c.read[`${space}/${by}`] ?? null,
+        holdsVersion: async (oid: string) => c.versions.has(oid),
         chainRead: (by: string, space: string) => !!c.read[`${space}/${by}`],
         append: async (_: string, refs: Record<string, string>, data: Record<string, string>) => void c.put.push({ refs, data }),
       } as unknown as SealedRefs);
@@ -649,7 +652,7 @@ describe('pack logs let go of, their work on chains (0868, step 7, part 5)', () 
     expect(kept(b).gone![log]).toMatchObject({ chain: a.key, seq: 5 });
   }, 60_000);
 
-  it('goes from the device that wrote it once its own chain holds it, and stays while a past version is to be had back from it', async () => {
+  it('goes from the device that wrote it once its own chain holds it, and stays while a past version is to be had back from it alone', async () => {
     const { a, at, log } = await three();
     a.chains = chainsWith({ numbers: { [own(a)]: 1 }, holds: new Set([at]) });
     const list = letGoListFor(await repositoryAt(a.dir).gitDir());
@@ -658,7 +661,8 @@ describe('pack logs let go of, their work on chains (0868, step 7, part 5)', () 
     await look(a);
     expect(logsOf(a)).toEqual([SPACE]);
     expect(whyOf(a)).toEqual(['a past version is still to be fetched from it']);
-    await list.remove([oid]);
+    // On a chain here too, which it is had back from: it waits for the log no more.
+    a.chains!.versions.add(oid);
     await look(a);
     expect(logsOf(a)).toEqual([]);
   }, 60_000);
@@ -755,6 +759,31 @@ describe('pack logs let go of, their work on chains (0868, step 7, part 5)', () 
     await again.letGoOfLogs();
     expect(readdirSync(join(folder, '..'))).not.toContain('pack-logs');
     await again.close();
+  }, 60_000);
+
+  it('keeps the folder where what was kept of the logs cannot be read, or is not there', async () => {
+    const { b } = await three();
+    await look(b);
+    const folder = join(b.dir, '.git', 'kuraa', 'history', 'pack-logs');
+    const file = join(folder, '..', 'pack-logs.json');
+    expect(readdirSync(folder).length).toBeGreaterThan(0);
+    await b.packs.close();
+    const ctx = (b.packs as unknown as { ctx: ConstructorParameters<typeof SealedPacks>[0] }).ctx;
+    // Not JSON: set aside, and taken for none listed; the blocks stay, at this start and at each after.
+    writeFileSync(file, '{"mine":');
+    for (let i = 0; i < 2; i++) {
+      const again = new SealedPacks(ctx);
+      await again.letGoOfLogs();
+      await again.close();
+      expect(readdirSync(folder).length).toBeGreaterThan(0);
+    }
+    expect(readdirSync(join(folder, '..')).some((n) => n.startsWith('pack-logs.json.unreadable-'))).toBe(true);
+    // Not there at all.
+    for (const n of readdirSync(join(folder, '..'))) if (n.startsWith('pack-logs.json')) rmSync(join(folder, '..', n));
+    const again = new SealedPacks(ctx);
+    await again.letGoOfLogs();
+    await again.close();
+    expect(readdirSync(folder).length).toBeGreaterThan(0);
   }, 60_000);
 });
 

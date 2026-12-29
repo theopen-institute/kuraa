@@ -29,6 +29,10 @@ none, there is nothing. Opened, it lists the original and each fork known here, 
 - Where the workspace goes on as two ([1050](1050-a-change-of-owner-is-a-new-beginning.md)), that is said here too, to everyone in it.
   Only Health said it before, which members don't see.
 
+A copy you deleted ([0545](0545-a-workspace-deleted.md)) isn't listed, nor is the original once you've deleted that: only
+someone alone in a workspace that no server holds may delete it, so there is nothing left to go to. Your settings say it was
+deleted, so this holds on each of your computers. No other workspace is told of a copy you deleted from then on.
+
 *Built* (`WorkspaceCopies.vue`; `GET /hub/api/workspaces/:id/forks` now gives the name of each one here).
 
 ## 2. Made by Duplicate…
@@ -36,6 +40,9 @@ none, there is nothing. Opened, it lists the original and each fork known here, 
 There is no new command. **Duplicate…** has a second box where others are in the workspace: *Keep everyone's place in the
 copy, for when you invite them to it*. Ticked, the copy is a fork made beside (1070). It is encrypted if the workspace
 is, so that box and *End-to-end encrypted* can't both be ticked.
+
+Files only others can read are in no copy you make, whichever box is ticked, and don't come along later when their
+readers join. Where there are such files, the question says so.
 
 *Built* (`workspaceActions.ts`, `askConfirmOneOf`).
 
@@ -62,5 +69,6 @@ the app asks whether to copy without those versions. The copy then lists them as
 
 ## Later
 
+- A copy someone else deleted is still listed for those who had heard of it: only its maker's own settings say it is gone.
 - Joining a claim beside the copy held here, as a fork made beside is joined, and not only by moving the copy over. *Done in [1075](1075-a-claim-joined-beside-the-copy-here.md).*
 - Who is in each separate copy, where it is on this device. *Done in [1075](1075-a-claim-joined-beside-the-copy-here.md).*

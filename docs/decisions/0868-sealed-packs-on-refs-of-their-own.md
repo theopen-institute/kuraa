@@ -6,7 +6,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 # 0868 · Sealed packs on refs of their own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md) and [1079](1079-history-read-through-a-little-at-a-time.md).
+> Changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md) and [1079](1079-a-phone-open-for-seconds-still-syncs.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on
@@ -160,6 +160,16 @@ and the libraries, stay; the pack logs' store goes.
    repository), it takes that tip, and seals what it has not passed on again on top of it: the sealed commits are
    wrappers it can make again, as it reads what it seals. So a device's ref never forks, and never needs a new one, as
    a pack log did (0830, 0859).
+
+   *Built otherwise.* A device read no chain of its own, and the next it wrote after taking a further tip began again, in
+   that tip's place everywhere. What it had written after the backup was made was then lost where only a server held it.
+   And one that wrote before it met another device had a line beside the one held there: each refused the other's, and
+   nothing said so, so its later work reached that server no more (both found in the audit of 28 December, by reading;
+   shown by test). So, from 0.39.1:
+   - a tip of its own further than it has, or on a line beside its own since that began, is taken, and **read back into
+     its history before it writes again**, as another device's chain is read;
+   - its chain then begins again with a number past both lines', so every device takes it as made whole since;
+   - it does not wait for another device to merge what it read back, and it says in the log that it did this.
 
 ### Taking a sealed ref
 
@@ -555,14 +565,22 @@ others; step 7 ends the trial.
       - one that does not read the space, as a server, goes by such a word, from a device whose person reads it, once it
         holds that chain as far as the word says, and has no more of the log than the word covers;
       - one of its own is let go of the same way, by its own chain, and with it those it wrote under keys it has no more;
-      - a log that holds a past version still to be had back (part 3) waits for it;
+      - a log that holds a past version still to be had back (part 3) waits for it, on the device that let the version go,
+        unless a chain it holds has a copy. A server can't know who still waits, and deleted such a log on a reader's word.
+        The chain that word names holds each such version, sealed, but it was looked for only in the logs, so it was as
+        good as gone where no device that reads the space was there to give it. A version let go of is now had back from a
+        chain here first (`versionHere`), asked of no one. A text file of 1 MB or more is in a chain's pack and not a copy
+        of its own, so it still comes from a device that keeps every version (the audit of 28 December);
       - a log said again is not taken back, but where it is said to be longer than it was: then it is read on from there;
       - a log whose signer reads its space no more is no longer let go of after a week by those who carry it: as a chain
         (part 4), it goes once its work is held;
       - the shelves of a device that has no chain, one away since before chains, are in no chain but would keep its log for
         good. Each reader's chain now carries those a log left here, until that device has a chain or is out. A shelf of
         one who is out counts for nothing, here or in what a base says it holds (*One full copy*): no device keeps it;
-      - the logs' folder is deleted as Kuraa next starts once the last is gone;
+      - the logs' folder is deleted as Kuraa next starts once the last is gone: only where what is kept of the logs
+        (`pack-logs.json`) was read and lists none. Set aside as unreadable, or not there, it was taken for none listed,
+        and the folder went with every log in it, a carrier's among them (the audit of 28 December). It stays then, and
+        the log says so;
       - what stays is said in Health, whose and why, a week after the device first looked. On a server, in its own.
 
       Not one of the carries (0754), which run as a workspace opens and say in Health at once what they could not: this waits

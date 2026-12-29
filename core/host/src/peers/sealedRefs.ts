@@ -298,6 +298,12 @@ interface Chain {
   data?: Record<string, string>;
   /** The commit of each other device's chain it last named as a parent (item 3), by the device's key. */
   named?: Record<string, string>;
+  /**
+   * Its chain as another device held it further (item 8), taken in the place of what was here: read back before the next
+   * is written, which begins again. `past`: the number of what was here, where higher.
+   */
+  back?: string;
+  past?: number;
 }
 
 type State = Record<string, Chain>;
@@ -596,6 +602,12 @@ export class SealedRefs {
     const hurt = this.damaged[`${space}/${this.ctx.myKey()}`];
     if (hurt && !line && !this.waitedOut(hurt)) return null;
     const before = line && state[space]?.commit === at ? state[space] : undefined;
+    // Taken from another device, further than it was here (take): what this device wrote there and has no more, in a
+    // server's keeping alone perhaps, read back first. What is written now begins again, in its place on every device.
+    if (at && state[space]?.back === at && !hurt && !this.unreadable.has(at) && (await this.loadRead())[`${space}/${this.ctx.myKey()}`]?.commit !== at) {
+      void this.read().catch((e: Error) => this.ctx.log(`peers: sealed refs not read: ${e.message}`));
+      return null;
+    }
     // Its chain begun with a signing key this device has no more (1004): removed and signed in again (0433), say. Each
     // commit of a chain is taken only signed by its device's key now, so the others take nothing written onto it: it
     // begins again, by its key now, though nothing moved.
@@ -721,7 +733,7 @@ export class SealedRefs {
     const who = `${device} <sealed@kuraa> 0 +0000`;
     // Its last commit lost with its number: the time in seconds, past any count, as a number no higher is taken by no one.
     const last = at ? await sealed.rawCommit(at) : null;
-    const seq = (last ? (seqOf(last) ?? 0) : at ? Math.floor(Date.now() / 1000) : 0) + 1;
+    const seq = Math.max(last ? (seqOf(last) ?? 0) : at ? Math.floor(Date.now() / 1000) : 0, state[space]?.past ?? 0) + 1;
     // A base's generation, and the chains whose work it holds: by these a carrier, who opens nothing, lets go of a chain.
     const says = whole ? [`Kuraa-Sealed-Base: ${(bases[0]?.generation ?? 0) + 1}\n`, ...[...(await this.holding(space, want))].sort().map(([d, n]) => `Kuraa-Sealed-Holds: ${d} ${n}\n`)].join('') : '';
     const raw = Buffer.from(`tree ${tree}\n${parents.map((p) => `parent ${p}\n`).join('')}author ${who}\ncommitter ${who}\n\nKuraa-Sealed: ${envelope.kind}\nKuraa-Sealed-Seq: ${seq}\n${says}`);
@@ -820,6 +832,52 @@ export class SealedRefs {
 
   private async saveCopies(): Promise<void> {
     await writePrivate(this.copiesFile, JSON.stringify(this.copies ?? {}));
+  }
+
+  /** The sealed copies of binary files a whole pack holds, kept as where each is found. */
+  private async nameCopies(sealed: Repository, space: string, commit: string, envelope: RefEnvelope): Promise<void> {
+    const copies = ((await this.loadCopies())[space] ??= {});
+    for (const [oid, name] of Object.entries(envelope.large ?? {})) {
+      const tree = await sealed.objectAt(commit, copyAt(name));
+      if (tree) copies[oid] = { name, tree };
+    }
+    await this.saveCopies();
+  }
+
+  /** A version's sealed copy on a chain here, with its space; null where none is, or not whole. */
+  private async copyOf(oid: string): Promise<{ space: string; name: string; tree: string } | null> {
+    for (const [space, of] of Object.entries(await this.loadCopies())) {
+      const copy = of[oid];
+      if (copy && (await this.copyHere(await this.sealed(), copy.tree))) return { space, ...copy };
+    }
+    return null;
+  }
+
+  /**
+   * A past version this device let go of (0756), opened from its sealed copy on a chain here and checked by its id: had
+   * back with no other device, and whether or not the pack log it was let go of on is anywhere still (step 7, part 5).
+   * Null where no chain here holds a copy of it, or its key is not here.
+   */
+  async versionHere(oid: string): Promise<Buffer | null> {
+    const copy = await this.copyOf(oid);
+    if (!copy) return null;
+    const sealed = await this.sealed();
+    const bodies: Buffer[] = [];
+    for (const e of (await sealed.list(copy.tree)).sort((a, b) => (a.path < b.path ? -1 : 1))) {
+      const blob = sealedHead(await sealed.read(e.oid));
+      const key = blob && (await this.ctx.open(copy.space, blob.epoch));
+      if (!key) return null;
+      const body = Buffer.from(blob.body);
+      if (!openBlock(key, copyPlaceOf(this.ctx.workspace(), copy.space, copy.name, e.path), body, { nonce: blob.nonce, tag: blob.tag })) return null;
+      bodies.push(body);
+    }
+    const file = Buffer.concat(bodies);
+    return fileId(file) === oid ? file : null;
+  }
+
+  /** Whether a past version let go of can be had from a chain here (versionHere), and so waits for no pack log. */
+  async holdsVersion(oid: string): Promise<boolean> {
+    return !!(await this.copyOf(oid));
   }
 
   /** Whether a sealed copy's tree is here with all its parts. */
@@ -987,7 +1045,7 @@ export class SealedRefs {
       await send(stream, frame({ refs: Object.fromEntries(refs.map((r) => [r.name.slice(SEALED_REFS.length), r.oid])), objects: objects.map((o) => ({ type: o.type, size: o.data.length })), ...(sized ? { sizes } : {}) }));
       for (const o of objects) await send(stream, o.data);
       for (;;) {
-        const more = (await reader.frame().catch(() => null)) as { blobs?: unknown; done?: unknown } | null;
+        const more = (await reader.frame().catch(() => null)) as { blobs?: unknown; from?: unknown; done?: unknown } | null;
         if (!more || more.done || !Array.isArray(more.blobs)) break;
         const ids = more.blobs.filter((b): b is string => typeof b === 'string' && ID.test(b)).slice(0, BLOBS_ASKED);
         // In order, until they come to a part: those after are asked again.
@@ -1001,8 +1059,12 @@ export class SealedRefs {
           bytes += body?.length ?? 0;
           bodies.push(body);
         }
-        await send(stream, frame({ sizes: bodies.map((b) => b?.length ?? null) }));
-        for (const b of bodies) if (b) await send(stream, b);
+        // The first of them from where the asking device has it to (`from`), said back so that it knows: a part broken
+        // off as a link went is gone on with, not sent whole each time (a phone open for seconds never got one across).
+        const first = bodies[0];
+        const from = first && typeof more.from === 'number' && Number.isSafeInteger(more.from) && more.from > 0 && more.from < first.length ? more.from : 0;
+        await send(stream, frame({ sizes: bodies.map((b) => b?.length ?? null), ...(from ? { from } : {}) }));
+        for (const [i, b] of bodies.entries()) if (b) await send(stream, i === 0 && from ? b.subarray(from) : b);
       }
       await new Promise<void>((done) => {
         stream.once('finish', done).once('close', done);
@@ -1121,6 +1183,8 @@ export class SealedRefs {
     quiet();
     const reader = new Reader(stream, quiet);
     const wanted: { space: string; device: string; oid: string }[] = [];
+    /** This fetch, as the one filling a part (partBegun). */
+    const filling = {};
     try {
       const mine = await this.said();
       stream.write(frame({ have: [...new Set(Object.values(mine))].slice(0, MAX_HAVES) }));
@@ -1176,10 +1240,21 @@ export class SealedRefs {
           }
         }
       }
-      for (let ids = [...needed]; ids.length; ) {
+      // What came of a part before its link went (`partBegun`) is asked for first, from where it came to: taken up by
+      // this fetch alone (`by`), where no other is filling it; one nothing here needs any more is let go of.
+      let begun = this.partBegun && !this.partBegun.by ? this.partBegun : null;
+      if (begun && !needed.has(begun.id)) begun = this.partBegun = null;
+      if (begun) begun.by = filling;
+      const first = begun?.id;
+      for (let ids = first ? [first, ...[...needed].filter((id) => id !== first)] : [...needed]; ids.length; ) {
         const asked = ids.slice(0, BLOBS_ASKED);
-        stream.write(frame({ blobs: asked }));
-        const answer = (await reader.frame()) as { sizes?: unknown };
+        const had = begun ? begun.pieces.reduce((n, p) => n + p.length, 0) : 0;
+        stream.write(frame({ blobs: asked, ...(had ? { from: had } : {}) }));
+        const answer = (await reader.frame()) as { sizes?: unknown; from?: unknown };
+        // Gone on with only where the other device says it sends from there (one of before sends the part whole).
+        const goesOn = begun && had > 0 && answer.from === had ? begun.pieces : null;
+        if (begun && this.partBegun === begun) this.partBegun = null;
+        begun = null;
         // The first of those asked, as many as come to a part: the rest asked again.
         const sizes = Array.isArray(answer.sizes) && answer.sizes.length >= 1 && answer.sizes.length <= asked.length ? answer.sizes : null;
         if (!sizes) throw new Error('the other device answered wrongly');
@@ -1188,7 +1263,12 @@ export class SealedRefs {
           if (size === null) continue;
           if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES) throw new Error('a blob larger than a part');
           if ((room -= size) < 0) throw new Error(NO_ROOM);
-          if ((await sealed.writeObject('blob', await reader.exactly(size))) !== asked[j]) throw new Error('a blob not what it was asked for');
+          // One part's worth is kept as it comes, so that a link that goes before its end loses none of it.
+          const now = { id: asked[j]!, pieces: (j === 0 && goesOn) || [], by: filling as object | null };
+          if (!this.partBegun?.by || this.partBegun.by === filling) this.partBegun = now;
+          const data = await reader.exactly(size, now.pieces);
+          if (this.partBegun === now) this.partBegun = null;
+          if ((await sealed.writeObject('blob', data)) !== asked[j]) throw new Error('a blob not what it was asked for');
           counted?.done(asked[j]!);
         }
       }
@@ -1200,6 +1280,8 @@ export class SealedRefs {
     } finally {
       clearTimeout(timer);
       clearTimeout(idle);
+      // A part this fetch was in the middle of: the next one's to go on with.
+      if (this.partBegun?.by === filling) this.partBegun.by = null;
       if (!stream.destroyed) stream.end();
       // What is here changed: what is kept is worked out again (a commit another names may have come).
       this.keptMemo.clear();
@@ -1299,7 +1381,12 @@ export class SealedRefs {
       const whole = !tip.parents.length && !!raw && /\n\nKuraa-Sealed: whole\n/.test(raw.toString('latin1'));
       const seq = seqOf(raw);
       const heldSeq = held ? (seqOf(await sealed.rawCommit(held)) ?? 0) : 0;
-      const behind = seq === null || (held && seq <= heldSeq);
+      // This device's own, on a line beside the one here since that began: written before it was brought back from a
+      // backup, which it has written on since (item 8). Not the line of before it last began again, which others say yet.
+      const mine = device === this.ctx.myKey();
+      const from = mine && held && !forward && seq !== null && !(await this.lineOf(sealed, held)).includes(oid) ? (await this.lineAt(sealed, held))?.start : undefined;
+      const beside = !!from && seq! >= (seqOf(await sealed.rawCommit(from)) ?? Infinity);
+      const behind = seq === null || (held && seq <= heldSeq && !beside);
       // A chain said behind what is held, by the number its device signed (which runs on across its whole packs): a
       // device the later pushes have not reached yet, saying the chain as it last saw it (the phone, waking, each
       // quarter hour); this device's own chain too, as every push leaves the others behind. Nothing to take, and
@@ -1316,13 +1403,10 @@ export class SealedRefs {
       const begun = based || (kindOf(rawStart) === 'whole' && !(await sealed.commit(start))?.parents.length);
       const startSeq = seqOf(rawStart);
       const madeWhole = !forward && !whole && begun && startSeq !== null && startSeq > heldSeq;
-      // This device's own chain as another holds it beside this one's (every whole pack leaves the others beside):
-      // nothing to take, and nothing to say.
-      if (device === this.ctx.myKey() && !forward && !whole && !madeWhole) return false;
       // Said with the numbers and the first commit of what was offered (the Issues review, 2026-12-18): a fork told
       // from a chain made whole since. Remembered only where its line is all here, down to a whole pack: one a fetch
       // broke off in is asked again.
-      if (!forward && !whole && !madeWhole) return refused(`not a fast-forward of what is held (${heldSeq}), nor a whole pack, nor made whole since (${seq}, on ${start.slice(0, 8)}… ${begun ? `whole at ${startSeq}` : 'not whole'})`, begun);
+      if (!forward && !whole && !madeWhole && !beside) return refused(`not a fast-forward of what is held (${heldSeq}), nor a whole pack, nor made whole since (${seq}, on ${start.slice(0, 8)}… ${begun ? `whole at ${startSeq}` : 'not whole'})`, begun);
       // Each commit new to it on the chain itself (its first parents) signed by that device's key now, as that device's
       // (author), and said a sealed pack; each commit of other chains it names as parents (item 3) here whole, as made.
       const line = new Set(await this.lineOf(sealed, oid, held && forward ? held : undefined));
@@ -1352,15 +1436,18 @@ export class SealedRefs {
       // Within what this device carries for that device: its other chains, and this one as it would be.
       const others = (await this.heldOf(device)) - (held ? await this.chainBytes(sealed, held) : 0);
       if (others + (await this.chainBytes(sealed, oid)) > this.carryMost) return refused(this.overSaid);
-      if (!(await sealed.setRef(ref, oid, { expect: at, mayFail: true }))) return false;
-      // Made whole since what was held: the line before let go of, collected soon (0956).
-      if (held && !forward) this.collectSoon();
-      // Its own chain, further elsewhere (item 8): this device's state of it set aside, so its next is whole on it.
-      if (device === this.ctx.myKey()) {
+      // Its own chain, further elsewhere (item 8): its next begins again, once this is read back (write). Kept first, so
+      // that one stopped between the two is read back all the same as it is taken again.
+      if (mine) {
         const state = await this.load();
-        delete state[space];
+        const past = Math.max(heldSeq, state[space]?.past ?? 0);
+        state[space] = { commit: '', refs: {}, back: oid, ...(past > seq! ? { past } : {}) };
         await writePrivate(this.file, JSON.stringify(state));
       }
+      if (!(await sealed.setRef(ref, oid, { expect: at, mayFail: true }))) return false;
+      if (mine) this.ctx.log('peers: this device’s own sealed work of a space was further on another device than here (a backup put back, say): read back before more is written');
+      // Made whole since what was held: the line before let go of, collected soon (0956).
+      if (held && !forward) this.collectSoon();
       return true;
     });
   }
@@ -1443,7 +1530,7 @@ export class SealedRefs {
 
   /** Whether a device's chain of a space, by the key it signs with, is read here: its pack log's packs set no refs (SealedPacks). */
   chainRead(by: string, space: string): boolean {
-    return Object.entries(this.readState ?? {}).some(([name, r]) => r.by === by && name.startsWith(`${space}/`));
+    return !!this.readBySigner(space, by);
   }
 
   /**
@@ -1452,7 +1539,7 @@ export class SealedRefs {
    */
   async ownChain(space: string): Promise<{ seq: number; holds(commit: string): Promise<boolean> } | null> {
     const chain = this.damaged[`${space}/${this.ctx.myKey()}`] ? undefined : (await this.load())[space];
-    const seq = chain ? seqOf(await (await this.sealed()).rawCommit(chain.commit)) : null;
+    const seq = chain?.commit ? seqOf(await (await this.sealed()).rawCommit(chain.commit)) : null;
     if (!chain || seq === null) return null;
     const tips = [...new Set([...Object.values(chain.refs), ...Object.values(chain.data ?? {})])];
     const git = this.ctx.git();
@@ -1480,9 +1567,9 @@ export class SealedRefs {
     return out;
   }
 
-  /** The device whose chain of a space, signed by the key `by`, was read here; null where none was. */
+  /** The other device whose chain of a space, signed by the key `by`, was read here; null where none was. */
   readBySigner(space: string, by: string): string | null {
-    const name = Object.entries(this.readState ?? {}).find(([n, r]) => r.by === by && n.startsWith(`${space}/`))?.[0];
+    const name = Object.entries(this.readState ?? {}).find(([n, r]) => r.by === by && n.startsWith(`${space}/`) && !n.endsWith(this.ctx.myKey()))?.[0];
     return name?.slice(space.length + 1) ?? null;
   }
 
@@ -1499,10 +1586,14 @@ export class SealedRefs {
         while (this.readAgain && !this.closed) {
           this.readAgain = false;
           took = (await this.readRound()) || took;
+          if (this.readAgain || this.closed) continue;
+          // What a chain of this device's own waited for may be in what was read.
+          // Or a better base than its own chain's, or its work on it to be made one.
+          // One asked for while this looks is read too, in the round after: it was let go by, and what it was for not read.
+          const [own, any] = [this.ownRead, took];
+          this.ownRead = took = false;
+          if (own || (any && (this.lacks || (await this.basesMoved())))) this.ctx.again?.();
         }
-        // What a chain of this device's own waited for may be in what was read.
-        // Or a better base than its own chain's, or its work on it to be made one.
-        if (took && !this.closed && (this.lacks || (await this.basesMoved()))) this.ctx.again?.();
       } finally {
         this.readRunning = null;
       }
@@ -1510,10 +1601,14 @@ export class SealedRefs {
     return this.readRunning;
   }
 
+  /** Whether this device's own chain, taken from another device, was read back since `again` was last asked. */
+  private ownRead = false;
+
   /** Whether a base is here that this device's chain of some space may move to, or a next one is due. */
   private async basesMoved(): Promise<boolean> {
     const sealed = await this.sealed();
     for (const [space, chain] of Object.entries(await this.load())) {
+      if (!chain.commit) continue;
       const mine = await this.lineAt(sealed, chain.commit);
       const best = (await this.basesOf(sealed, space))[0];
       if (mine && best && (better(best, mine) || (best.root === mine.root && best.since >= (this.ctx.wholeLeast?.() ?? WHOLE_LEAST)))) return true;
@@ -1543,12 +1638,7 @@ export class SealedRefs {
     if (hole) this.ctx.log(`peers: a base of ${maker.slice(0, 8)}… not begun on: ${hole}`);
     else {
       // Its sealed copies of binary files are the ones named from now on, so that each file is held once.
-      const copies = ((await this.loadCopies())[space] ??= {});
-      for (const [oid, name] of Object.entries(envelope!.large ?? {})) {
-        const tree = await sealed.objectAt(base, copyAt(name));
-        if (tree) copies[oid] = { name, tree };
-      }
-      await this.saveCopies();
+      await this.nameCopies(sealed, space, base, envelope!);
     }
     this.stood.set(base, hole ? null : envelope);
     return hole ? null : envelope;
@@ -1642,9 +1732,13 @@ export class SealedRefs {
       for (const { name, oid } of await sealed.refs(SEALED_REFS)) {
         if (this.closed) return took;
         const m = CHAIN.exec(name.slice(SEALED_REFS.length));
-        if (!m || m[2] === this.ctx.myKey() || !this.ctx.readsHere(m[1]!) || this.unreadable.has(oid) || this.damaged[m[0]]) continue;
+        // Its own is in its history, but where another device had it further (Chain.back).
+        const own = m?.[2] === this.ctx.myKey();
+        if (!m || (own && (await this.load())[m[1]!]?.back !== oid) || !this.ctx.readsHere(m[1]!) || this.unreadable.has(oid) || this.damaged[m[0]]) continue;
         if ((await this.loadRead())[`${m[1]}/${m[2]}`]?.commit === oid) continue;
         if ((await this.reading(() => this.readChain(m[1]!, m[2]!, oid))) > 0) progress = took = true;
+        // Read back, or not to be read at all: its chain may be written again.
+        if (own && (this.unreadable.has(oid) || (await this.loadRead())[m[0]]?.commit === oid)) this.ownRead = true;
       }
     }
     return took;
@@ -1729,7 +1823,11 @@ export class SealedRefs {
         // Had already, by another chain on it or the work it was made of: nothing to take in.
         let had = true;
         for (const oid of tipsOf(envelope)) had &&= await git.has(oid);
-        if (had) continue;
+        if (had) {
+          // But the past versions let go of here that it has are found in it from now on (versionHere).
+          await this.nameCopies(sealed, space, commit, envelope);
+          continue;
+        }
       }
       // It waits until the commits it builds on have come, from another chain or this one's whole pack.
       for (const oid of envelope.builds) if (!(await git.has(oid))) return taken;
@@ -1996,6 +2094,11 @@ export class SealedRefs {
   private damaged: Damaged = {};
   /** What a device has already given all it has of, for a damaged chain: `<device> <chain> <its tip there>`, not asked again for it. */
   private readonly gaveNone = new Set<string>();
+  /**
+   * The sealed blob a fetch was in the middle of as its link went, and what had come of it: one, of a part's size at
+   * most, in memory. The next fetch from any device goes on from there, and the blob is checked by its name as any is.
+   */
+  private partBegun: { id: string; pieces: Buffer[]; by: object | null } | null = null;
   private mendTimer: ReturnType<typeof setTimeout> | null = null;
   private doubtTimer: ReturnType<typeof setTimeout> | null = null;
   private doubtedAt = -Infinity;
@@ -2236,6 +2339,7 @@ export class SealedRefs {
 
   close(): void {
     this.closed = true;
+    this.partBegun = null;
     if (this.collectTimer) clearTimeout(this.collectTimer);
     this.collectTimer = null;
     if (this.baseTimer) clearTimeout(this.baseTimer);

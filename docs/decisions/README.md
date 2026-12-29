@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 206 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 159 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 160 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 214 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
@@ -660,7 +660,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0823](0823-what-is-kept-found-again.md) | What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0824](0824-put-back-for-everyone.md) | Put back for everyone, and the bars tried in a browser | done |
 | [0825](0825-libgit2-1-9-7.md) | libgit2 1.9.7, its security fixes | done |
-| [0826](0826-history-checked-and-mended.md) | This device's history checked, and mended from whole copies | done; changed by [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) |
+| [0826](0826-history-checked-and-mended.md) | This device's history checked, and mended from whole copies | done; changed by [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md), [1081](1081-history-read-through-a-little-at-a-time.md) |
 | [0829](0829-carrying-apart-from-past-versions.md) | Carrying apart from past versions | done |
 | [0832](0832-no-step-taken-on-a-guess.md) | No step taken on a guess | done |
 | [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) | What differs between two trees, by libgit2's diff | done |
@@ -675,7 +675,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) | A device whose git is busy leads no session | done |
 | [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) | A merger that merges nothing is passed over | done |
 | [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) | Pairing words of your own go through your relays, and a link with no server says so | done; changed by [0876](0876-the-invite-and-move-pages-say-less.md) |
-| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md) |
+| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1081](1081-history-read-through-a-little-at-a-time.md) |
 | [0892](0892-merge-version-12-fewer-conflicts-kept.md) | Merge version 12: fewer conflicts kept for nothing | done; changed by [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) |
 | [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) | Merge version 13: a change both made taken once where a word repeats | done |
 | [0896](0896-behind-since-the-oldest-work-it-lacks.md) | Behind since the oldest work it lacks | done |
@@ -704,6 +704,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1066](1066-the-state-folder-sorted.md) | What Kuraa keeps of a workspace on a device, sorted by what may be done with it | done; changed by [1068](1068-a-history-put-back-as-a-folder.md) |
 | [1068](1068-a-history-put-back-as-a-folder.md) | A history whose folder is gone put back as a folder | done |
 | [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress |
+| [1081](1081-history-read-through-a-little-at-a-time.md) | A device's history read through a little at a time, and all at once only where its disk is in doubt | done |
 
 ## Identity, keys and permissions
 
@@ -1299,7 +1300,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0811](0811-cloud-voices-on-an-iphone.md) | Cloud voices on an iPhone | in progress; changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0812](0812-kokoro-on-an-iphone.md) | Kokoro on an iPhone | in progress; changed by [0881](0881-kokoros-model-a-choice-for-the-device.md) |
 | [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) | The iPhone's keyboard, and its folders as the app starts | in progress |
-| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md) |
+| [0868](0868-sealed-packs-on-refs-of-their-own.md) | Sealed packs on refs of their own | in progress; changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md), [1079](1079-a-phone-open-for-seconds-still-syncs.md), [1081](1081-history-read-through-a-little-at-a-time.md) |
 | [0873](0873-a-site-linked-whole.md) | A site linked whole: Sites, and Ghost | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [1014](1014-a-line-earns-its-place.md), [1071](1071-a-copy-made-with-its-whole-history.md), [1074](1074-a-workspaces-separate-copies-shown.md), [1077](1077-a-backup-of-its-own-for-each-copy.md) |

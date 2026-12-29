@@ -24,7 +24,7 @@ device sends a full copy of a space, the others only what they add to it, and a 
 each full copy is checked to hold the whole history by itself, and one missing a part is not read (or, this device's
 own, not sent), said in Health. What someone wrote who reads a space no more is kept until a full copy holds it. What devices
 wrote before still comes in, and each of those older logs is deleted once its work is known to be on sealed refs; one
-that stays more than a week is said in Health. Once a week each device reads through the sealed copies it keeps; what is
+that stays more than a week is said in Health. Each device reads through the sealed copies it keeps a little at a time ([1081](../decisions/1081-history-read-through-a-little-at-a-time.md)); what is
 damaged it has again from another device, or, where none has it, seals again from its own history
 ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); pictures, PDFs and other binary files of 64 KiB or more are sent on their own, each version once, not inside the
 copies; a `.gitattributes` line such as `*.dta text` keeps a kind with the text). **Add a workspace › Repository** copies a git repository by its address

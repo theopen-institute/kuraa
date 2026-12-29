@@ -6,7 +6,7 @@ changes: [0756, 0804]
 # 0826 · This device's history checked, and mended from whole copies
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md).
+> Changed by [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) and [1081](1081-history-read-through-a-little-at-a-time.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-15), after a review of git, libgit2 and es-git; built.** What another device

@@ -2,7 +2,8 @@
 // file cut short, a pack another program broke. Nothing else would find it: devices compare their chains by the last
 // commit's id, which says nothing of whether the bytes under it can still be read, so a damaged chain took nothing again,
 // and a new device could not have the whole from it. As the history people read is checked (history-check.ts, 0826):
-// lightly each day, every object a chain needs looked for; in full once a week, every object read, too.
+// lightly each day, every object a chain needs looked for; every object read, too, a little at a time and going on
+// from where it stopped (1081: history-walk.ts), and all at once where something could not be read.
 //
 // A damaged object is taken out, so that it is one not here: libgit2 writes no object it takes itself to have, and
 // everything else (what is served, fetched and taken) already knows what to do about one not here. Which chains then lack

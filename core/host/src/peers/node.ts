@@ -56,6 +56,7 @@ import type { SealedRefs } from './sealedRefs.js';
 import type { CopyCount } from './copyProgress.js';
 import type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 import type { WholeCopies } from './letGo.js';
+import type { ReadOn } from './readOn.js';
 import type { Try } from './pair-diagnosis.js';
 export type { MemberOptions, NodeEvents, NodeOptions } from './nodeTypes.js';
 
@@ -224,6 +225,11 @@ export class PeerNode {
   /** The sealed copies kept here looked over for damage (0868; nodeHistory.ts), as the history is (0826). */
   checkSealed(o: { full: boolean }): Promise<void> {
     return this.history.checkSealed(o);
+  }
+
+  /** A step of the pass through the sealed copies kept here (1081; nodeHistory.ts); null where none are kept. */
+  readSealedOn(after: string, maxBytes: number): Promise<ReadOn | null> {
+    return this.history.readSealedOn(after, maxBytes);
   }
 
   /** The pack logs kept still, not known to be on a chain (0868, step 7), for Health (nodeHistory.ts). */

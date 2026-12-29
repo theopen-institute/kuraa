@@ -72,6 +72,31 @@ export function lockHolder(text: string): number {
   return processAlive(pid) ? pid : 0;
 }
 
+/**
+ * Whether a lock's text was written under another start of this computer than this one: its holder did not let go of
+ * it, and the computer has started since (as lockHolder tells the start: by the kernel's name where both have one,
+ * else by when it began).
+ */
+export function fromAnotherStart(text: string): boolean {
+  const [pidText, bootText, bootName] = text.trim().split(/\s+/).filter((t) => !t.startsWith(AS));
+  if (!Number.isInteger(Number(pidText)) || !bootText) return false;
+  const here = bootId();
+  if (bootName && here) return bootName !== here;
+  return Number.isFinite(Number(bootText)) && Math.abs(Number(bootText) - bootedAt()) >= SAME_BOOT_MS;
+}
+
+/**
+ * Whether the computer went down, or was started again, with this workspace's folder held (1081): the lock of the Kuraa
+ * that last held it is there still, from another start of the computer. Asked before the folder is held (holdFolder).
+ * A Kuraa that was only killed, as a phone's is whenever its system wants the room, left its lock under this start:
+ * what it had written, the system kept.
+ */
+export async function heldAcrossRestart(gitDir: string): Promise<boolean> {
+  // eslint-disable-next-line kuraa/read-not-absent -- most often none is there
+  const text = await readFile(join(stateDirIn(gitDir), 'host.lock'), 'utf8').catch(() => '');
+  return !!text && fromAnotherStart(text);
+}
+
 /** What says, in a lock, which program holds it (`as=kuraa`): last, where a Kuraa that does not know it passes over it. */
 const AS = 'as=';
 

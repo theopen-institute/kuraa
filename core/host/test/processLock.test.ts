@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { bootedAt, bootId, clearRefLocks, holdFolder, holdShared, lockForProcess, lockHolder, takeLock } from '../src/processLock.js';
+import { bootedAt, bootId, clearRefLocks, fromAnotherStart, heldAcrossRestart, holdFolder, holdShared, lockForProcess, lockHolder, lockText, takeLock } from '../src/processLock.js';
 import { initWorkspace, startHost } from './kuraa-host.js';
 
 const dirs: string[] = [];
@@ -18,6 +18,21 @@ const lockIn = () => {
 };
 
 describe('a lock held by one process', () => {
+  it('says whether it was left under another start of the computer (1081)', async () => {
+    // This start's own: a Kuraa killed since the computer started left it, and what it wrote the system kept.
+    expect(fromAnotherStart(lockText())).toBe(false);
+    expect(fromAnotherStart('')).toBe(false);
+    // Another start: by the kernel's name for it where there is one, else by when it began.
+    if (bootId()) expect(fromAnotherStart(`${process.ppid} ${bootedAt()} not-this-boot\n`)).toBe(true);
+    else expect(fromAnotherStart(`${process.ppid} ${bootedAt() - 3_600_000}\n`)).toBe(true);
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-lock-'));
+    dirs.push(dir);
+    expect(await heldAcrossRestart(dir)).toBe(false);
+    mkdirSync(join(dir, 'kuraa'), { recursive: true });
+    writeFileSync(join(dir, 'kuraa', 'host.lock'), `${process.ppid} ${bootedAt() - 3_600_000} not-this-boot\n`);
+    expect(await heldAcrossRestart(dir)).toBe(true);
+  });
+
   it('is not taken while another process running since the computer started holds it', async () => {
     const file = lockIn();
     // This process's parent: alive, and started since the computer did.

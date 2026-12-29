@@ -47,6 +47,9 @@ function repository(): { dir: string; objects: string; repo: LibgitRepository } 
 /** Every object git can reach or finds there, each with its type: what must be there after housekeeping. */
 const everything = (dir: string) => git(dir, 'cat-file', '--batch-all-objects', '--batch-check').split('\n').sort();
 
+/** How long a test of `heavy` may take: 12 s alone, 80 beside the whole suite on a busy computer. */
+const HEAVY_MS = 240_000;
+
 /** Loose objects enough to be packing for a while, in a commit (git packs only what one names); their ids. */
 function heavy(dir: string): string[] {
   for (let i = 0; i < 60; i++) writeFileSync(join(dir, `heavy-${i}.txt`), randomBytes(400_000).toString('base64'));
@@ -102,7 +105,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     const left = everything(dir).map((l) => l.split(' ')[0]);
     expect(left).not.toContain(ids[7]);
     expect(ids.filter((id) => !left.includes(id))).toEqual([ids[7]]);
-  });
+  }, HEAVY_MS);
 
   it.each(['no git program', 'the git program'])('ends as the repository closes: nothing is written in its folder after, nor begun again (1088), with %s', async (which) => {
     const { dir } = repository();
@@ -127,7 +130,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
       expect(everything(dir)).toEqual(before);
     }
     git(dir, 'fsck', '--full', '--strict', '--no-dangling');
-  });
+  }, HEAVY_MS);
 
   it.each(['no git program', 'the git program'])('packs loose objects however few once they outweigh the packs (1088), with %s', async (which) => {
     const { dir, objects, repo: alone } = repository();

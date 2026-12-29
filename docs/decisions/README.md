@@ -672,7 +672,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0850](0850-joining-through-the-workspaces-server.md) | Joining through the workspace's server | done; changed by [0867](0867-pairing-words-of-your-own-go-through-your-relays.md), [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0851](0851-what-a-busy-device-typed-comes-in-once.md) | What a busy device typed comes in once | done; changed by [0865](0865-a-device-whose-git-is-busy-leads-no-session.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md) |
 | [0859](0859-a-rotated-key-packs-in-a-new-log.md) | A rotated key packs in a new log | done; changed by [0868](0868-sealed-packs-on-refs-of-their-own.md) |
-| [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) | Damaged commits, trees and packs mended from the whole history | done |
+| [0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md) | Damaged commits, trees and packs mended from the whole history | done; changed by [1089](1089-only-what-is-checked-is-deleted.md) |
 | [0861](0861-a-phones-round-syncs-with-its-backup.md) | A phone's round in the background syncs with its backup too | done |
 | [0864](0864-repositories-let-go-of-are-collected.md) | Repositories let go of are collected | done |
 | [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) | A device whose git is busy leads no session | done |

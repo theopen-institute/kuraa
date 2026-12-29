@@ -1,7 +1,7 @@
 ---
 status: done
 area: sync
-changes: [0384, 0545, 0783, 0956, 1018]
+changes: [0384, 0545, 0783, 0860, 0956, 1018]
 ---
 # 1089 · Only what is checked is deleted, and in one way
 
@@ -10,7 +10,7 @@ workspace's history or your settings, on the condition that each mend make the c
 a case to it.
 
 Most of those places know what they delete is elsewhere: a pack goes once a new one, on the disk itself, lists all it
-held; a past version goes once a whole copy has proved that it has it. Four did not.
+held; a past version goes once a whole copy has proved that it has it. Five did not.
 
 ## What it decides
 
@@ -34,12 +34,11 @@ held; a past version goes once a whole copy has proved that it has it. Four did 
    not yet on the disk. A server device's sealed copy is on the disk by its name, too, before what it was made from goes.
    *Built*, by the code that moved a history; a power cut is not tried.
 
-## Not decided
-
-- Whether a damaged pack is set aside as it is mended ([0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md)),
-  where it held something no whole copy has, not dropped. Tried on 2026-12-29: a version only this device had, stored
-  against a damaged one, went with the pack, though its own bytes were sound and git read it once the damaged one was
-  written back. libgit2 did not, so getting it back takes a step of its own; keeping the pack does not.
+6. **A damaged pack is kept where it held something no whole copy has.** Mending from the whole history
+   ([0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md)) took such a pack out, and what only this
+   device had with it: a version stored against a damaged one was lost, though its own bytes were sound. The pack and
+   its index now go to `kuraa/history/damaged-packs` first, where nothing takes them away; if they cannot be kept, the
+   pack is not taken out. Git reads the version from there beside a sound copy of the damaged one. *Built.*
 
 ## Later
 
@@ -47,3 +46,5 @@ held; a past version goes once a whole copy has proved that it has it. Four did 
   ([0756](0756-past-versions-of-large-files-fetched-when-opened.md)), is not warned of: what is only here is told by the
   latest commits alone. To be settled before that setting is no longer experimental.
 - A chain no device can mend, and no base here holds, keeps the sealed repository from being collected: it grows until then.
+- What a kept pack still has, read back by Kuraa itself: libgit2 does not go on to a sound copy where the one in the pack
+  is damaged, as git does, so it takes a step of its own. Until then the log says where the pack is.

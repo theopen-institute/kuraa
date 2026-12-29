@@ -5,6 +5,10 @@ changes: [0826]
 ---
 # 0860 · Damaged commits, trees and packs mended from the whole history
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1089](1089-only-what-is-checked-is-deleted.md).
+<!-- /made -->
+
 **Status: built.** Builds what [0826](0826-history-checked-and-mended.md) left for later, asked for by the owner
 (2026-12-16) from the list of what the records leave open. `PROTOCOL` is unchanged: a device that serves packs today
 serves what this asks for.

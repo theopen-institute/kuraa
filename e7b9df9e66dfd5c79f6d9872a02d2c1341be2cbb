@@ -1,0 +1,30 @@
+Kuraa-Release: v0.39.1
+
+A phone opened for a few seconds at a time syncs again, and several faults found in 0.39.0 are mended.
+
+This version syncs with 0.39.0.
+
+## Changed
+
+- **A device reads through its history a little at a time** (1081), where it read all of it once a week. It reads everything at once only when something may have happened to the disk: the computer went down with the workspace open, the folder was restored or copied, or a check found damage. It pauses while the device saves battery.
+- **Going to a match in Find brings it into sight** (1078).
+- **The Mac's disk image shows where to drag Kuraa** (1078).
+- **Duplicate… says when it leaves out files you can't read** (1074).
+- **Each copy of a workspace that lacks a backup is asked about in turn** (1077).
+
+## Fixed
+
+- **A phone open for seconds at a time could fail to send a large encrypted change** (1079). It began again from the start each time it was opened. It now goes on from where it stopped.
+- **A device restored from a backup could lose what it had written since the backup** in an encrypted space (0868). It now reads that back from the other devices first.
+- **Past versions in an encrypted space could fail to open** although the device had them (0868).
+- **An older workspace could be said to go on as two separate copies** when it had only one (1050, 1072).
+- **A separate copy you deleted is no longer listed** in People (1074).
+- **The list of your workspaces stays within its card on a phone** (1080). A long line no longer lets the page slide sideways.
+- **The strip under the clock on a phone keeps the page's colour** as the sidebar closes (1078).
+- **Send a report… says when it can't read your settings** (1079), where it asked you to say where reports go.
+- **The log is no longer filled with a signing key being refused** (1079).
+
+## Kuraa Notes
+
+- **A note made with Return is typed in at once** (1078), on the Mac and the iPhone.
+- **A phone open for seconds at a time could fail to send a large change** (1079). It now goes on from where it stopped.

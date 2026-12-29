@@ -62,7 +62,8 @@ Loose objects are packed once they take up more than the packs do, and 4 MiB at 
 what came since comes to as much (0868). git's own rule, about 6,700 of them, stays beside it. On a computer with git it is
 git that packs them (`git repack -d`), in the background; elsewhere, Kuraa (0256). `gc.auto` 0 turns it off with the rest.
 Whether it is due is looked at after a fetch and every fifty commits, as before, and at the first commit after a workspace
-opens: counted from nothing at each start, fifty seldom came.
+opens: counted from nothing at each start, fifty seldom came. And after sealed work is brought in, which is how your settings
+and a sealed workspace mostly come: a device that only took such work in never looked (found on the owner's Mac, 29 December).
 
 By this rule the owner's settings (69 MB loose, 26 packed) and Aging Project (52 and 32) are due, App Testing (20 and 70) is not.
 

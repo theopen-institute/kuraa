@@ -830,6 +830,9 @@ export class Bringing {
     return this.sealing.run(k, async () => {
       if (await this.bringSealedNow(by, space)) this.retrySealedLater(by, space);
       else this.sealedRetryMs.delete(k);
+      // Housekeeping where due, as after a fetch (1088): a device that takes in only sealed work, making no commits of its
+      // own, never came to it. Not waited for.
+      if (!this.port.closed()) void this.host.git.tidy().catch((e: Error) => this.host.log(`housekeeping failed: ${e.message}`));
     });
   }
 

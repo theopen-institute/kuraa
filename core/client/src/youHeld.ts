@@ -1,4 +1,4 @@
-// Changes to your settings made here that the hub has not taken yet (decision 1091): each with when it was made, kept in
+// Changes to your settings made here that the hub has not taken yet (decision 1092): each with when it was made, kept in
 // this browser until the hub has it, so that a page closed before then loses none. A component's settings as what was
 // changed of them alone, since what else the hub keeps of them may not be known here. Plain functions over plain values,
 // and the browser's keeping of them: you.ts holds and sends them.

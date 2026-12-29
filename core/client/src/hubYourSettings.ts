@@ -11,7 +11,7 @@ const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): You
   workspaces: r.workspaces, arriving: r.arriving ?? false, ...(r.stalled ? { stalled: true } : {}), computers: r.computers ?? [], ...(r.where ? { where: r.where } : {}), ...(r.ask ? { ask: r.ask } : {}),
 });
 
-/** Whether a hub's refusal says that it awaits your settings from another device of yours (1091), not that it keeps none. */
+/** Whether a hub's refusal says that it awaits your settings from another device of yours (1092), not that it keeps none. */
 export const settingsAwaited = (e: unknown): boolean => e instanceof ApiError && e.status === 404 && (e.body as { awaited?: unknown } | null | undefined)?.awaited === true;
 
 /** Your settings where a hub keeps them (`hub.yourSettings`). */
@@ -89,7 +89,7 @@ export class HubYourSettings {
   /**
    * Your settings and whether the hub only reads them (0582: another process on that computer keeps them, or `pnpm dev`);
    * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none; `awaited` where it
-   * waits for them from another device of yours (1091).
+   * waits for them from another device of yours (1092).
    */
   async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean; setBy: SetBy | null } | 'awaited' | null> {
     try {
@@ -102,7 +102,7 @@ export class HubYourSettings {
     }
   }
 
-  /** Change some of your settings (with `fill`, only those not set yet; `at`: made then, 1091); what they are now. */
+  /** Change some of your settings (with `fill`, only those not set yet; `at`: made then, 1092); what they are now. */
   changeYou(change: YouSettings, fill = false, at?: number) {
     return this.hub.call(HUB_YOURS.change, { body: { change, ...(fill ? { fill } : {}), ...(at === undefined ? {} : { at }) } }).then((r) => r.settings);
   }

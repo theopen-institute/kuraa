@@ -351,7 +351,7 @@ describe('your settings in the page (0205)', () => {
     return kept;
   }
 
-  it('keeps a change the hub never had past the page’s closing, and sends the next page’s hub it, with when it was made (1091)', async () => {
+  it('keeps a change the hub never had past the page’s closing, and sends the next page’s hub it, with when it was made (1092)', async () => {
     const kept = browser();
     const { hub, state } = fakeHub({ name: 'Ada', color: '#30a46c', features: { editor: { smartPunctuation: true, formatBar: false } } });
     const yourSettings = hub.yourSettings as unknown as { youAsKept: (fill?: YouSettings) => Promise<unknown>; changeYou: (c: YouSettings, fill?: boolean, at?: number) => Promise<YouSettings> };
@@ -391,7 +391,7 @@ describe('your settings in the page (0205)', () => {
     expect(kept.has('kuraa:you-held')).toBe(false);
   });
 
-  it('holds a component’s setting changed while yours are awaited from another device, and never replaces a list of yours (1091)', async () => {
+  it('holds a component’s setting changed while yours are awaited from another device, and never replaces a list of yours (1092)', async () => {
     const kept = browser();
     const { hub, calls, state } = fakeHub({ name: 'Ada', shortcuts: { bold: 'Mod-b' }, features: { editor: { smartPunctuation: true, formatBar: false }, references: { libraries: ['mine', 'ours'] } } });
     const yourSettings = hub.yourSettings as unknown as { youAsKept: (fill?: YouSettings) => Promise<unknown> };
@@ -420,7 +420,7 @@ describe('your settings in the page (0205)', () => {
     expect(kept.has('kuraa:you-held')).toBe(false);
   });
 
-  it('goes on showing your settings where they come to be awaited while the page is open, and holds a change refused so (1091)', async () => {
+  it('goes on showing your settings where they come to be awaited while the page is open, and holds a change refused so (1092)', async () => {
     browser();
     const { hub, state } = fakeHub({ features: { editor: { smartPunctuation: false } } });
     const yourSettings = hub.yourSettings as unknown as { youAsKept: () => Promise<unknown>; changeYou: () => Promise<unknown> };

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { backupKindOn, changeBackups, changeYou, mergeYouFile, readBackups, readYou } from '../src/you.js';
 
 describe('your settings’ file (0205)', () => {
-  it('takes a change made earlier only over what was set before it (1091)', () => {
+  it('takes a change made earlier only over what was set before it (1092)', () => {
     const editor = (smartPunctuation: boolean, formatBar: boolean) => ({ features: { editor: { smartPunctuation, formatBar } } });
     const t = changeYou(changeYou('', { ...editor(true, true), name: 'Ada', color: '#e5484d' }, 1000), { ...editor(true, false), color: '#30a46c' }, 3000);
     // Made at 2000: the name and smart punctuation, set at 1000, are changed; the colour and the bar, set at 3000, stay.

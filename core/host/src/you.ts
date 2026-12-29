@@ -339,7 +339,7 @@ export function readYou(textOf: string): YouSettings {
 /**
  * The file with `change` made at `at`: each setting given, checked, and dated. With `fill`, only those the file does
  * not have yet (what a browser kept before the store, sent once: a computer joining takes your settings, rather
- * than overwriting them); with `late` (made at `at`, before now, 1091), only those not set since then. Settings of other
+ * than overwriting them); with `late` (made at `at`, before now, 1092), only those not set since then. Settings of other
  * kinds the file holds (a newer Kuraa's) are kept as they are.
  */
 export function changeYou(textOf: string, change: Partial<Record<keyof YouSettings, unknown>>, at: number, o: { fill?: boolean; late?: boolean } = {}): string {

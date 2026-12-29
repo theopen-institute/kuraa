@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 593 left for later, in 438 records.
+363 not decided and 592 left for later, in 438 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -1293,9 +1293,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A tablet's folders linked to a workspace, among its settings as its sites are: they are seen and unlinked in Tablets.
 
-### [1091](1091-a-change-the-host-has-not-taken-is-kept.md) A change to your settings the host has not taken yet is kept
+### [1092](1092-a-change-the-host-has-not-taken-is-kept.md) A change to your settings the host has not taken yet is kept
 
-*Later* ([Later](1091-a-change-the-host-has-not-taken-is-kept.md#later)):
+*Later* ([Later](1092-a-change-the-host-has-not-taken-is-kept.md#later)):
 
 - Two windows of one browser keep what is held in one place, the last to write winning: a change held in one, the host not reached, may be lost where the other writes and both are closed before it is.
 

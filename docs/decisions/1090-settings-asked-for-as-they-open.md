@@ -6,7 +6,7 @@ changes: [0205, 0857, 1000]
 # 1090 · Your settings asked for while they are opening
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1091](1091-a-change-the-host-has-not-taken-is-kept.md).
+> Changed by [1092](1092-a-change-the-host-has-not-taken-is-kept.md).
 <!-- /made -->
 
 **Status: found on the owner's iPhone (2026-12-29), and asked for by the owner. Built.**
@@ -29,6 +29,6 @@ alone, never sent. Once your settings were open the page asked again, and the ch
 ## Later
 
 - A change made while your settings are awaited from another device of yours (1018) is still kept in that browser alone
-  where it is a component's setting: the host has none of yours yet, and says so. *Done in [1091](1091-a-change-the-host-has-not-taken-is-kept.md).*
+  where it is a component's setting: the host has none of yours yet, and says so. *Done in [1092](1092-a-change-the-host-has-not-taken-is-kept.md).*
 - What is changed before the host first answers is kept by the page while it is open: closed before then, a component's
-  setting changed is lost. *Done in [1091](1091-a-change-the-host-has-not-taken-is-kept.md).*
+  setting changed is lost. *Done in [1092](1092-a-change-the-host-has-not-taken-is-kept.md).*

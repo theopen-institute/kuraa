@@ -561,7 +561,7 @@ export class YouKeeper {
   }
 
   /**
-   * Change some of your settings (with `fill`, only those not set yet; `at`, made then and not now, 1091: each only over
+   * Change some of your settings (with `fill`, only those not set yet; `at`, made then and not now, 1092: each only over
    * what was set before), committed at once; what they are now.
    */
   async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean; at?: number } = {}): Promise<YouSettings> {

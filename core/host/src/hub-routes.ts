@@ -226,7 +226,7 @@ async function youOr404({ own, res }: Pick<HubContext, 'own' | 'res'>): Promise<
   const you = own.you();
   const now = you ? await you.whenOpened() : 'none';
   if (!you || now !== 'open') {
-    // Awaited from another device of yours (1091): said, so that the page holds what is changed until they are here.
+    // Awaited from another device of yours (1092): said, so that the page holds what is changed until they are here.
     send(res, 404, { error: NOT_KEPT, ...(now === 'awaited' ? { awaited: true } : {}) });
     return null;
   }

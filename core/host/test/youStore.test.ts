@@ -336,7 +336,7 @@ describe('your settings’ workspace (0205)', () => {
     // No store here now, least of all a new one of its own, which yours would never meet: still on their way.
     expect(desktop.host).toBeNull();
     expect(desktop.arriving).toBe(true);
-    // Said to a page as awaited, not as kept nowhere (1091).
+    // Said to a page as awaited, not as kept nowhere (1092).
     expect(await desktop.whenOpened()).toBe('awaited');
     expect(existsSync(desktopDir)).toBe(false);
     // Opened again, as the app does now and then: still none founded, and not tried again at once (the pause
@@ -584,7 +584,7 @@ describe('your settings’ workspace (0205)', () => {
       // Asked, and changed, at once, the store being founded: both answered once it is open.
       const [asked, changed] = await Promise.all([first.call(), first.call({ method: 'PATCH', body: JSON.stringify({ change: off }) })]);
       expect([asked.status, changed.status]).toEqual([200, 200]);
-      // One made before that, reaching it only now (1091): what was set since stays.
+      // One made before that, reaching it only now (1092): what was set since stays.
       const late = { change: { features: { editor: { smartPunctuation: true, formatBar: false } } }, at: 1 };
       expect(await (await first.call({ method: 'PATCH', body: JSON.stringify(late) })).json()).toEqual({ settings: { features: { editor: { smartPunctuation: false, formatBar: false } } } });
       off.features.editor = { smartPunctuation: false, formatBar: false };

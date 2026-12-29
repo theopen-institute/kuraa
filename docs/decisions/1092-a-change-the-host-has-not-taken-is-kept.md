@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0205, 1000, 1018, 1090]
 ---
-# 1091 · A change to your settings the host has not taken yet is kept
+# 1092 · A change to your settings the host has not taken yet is kept
 
 **Status: asked for by the owner (2026-12-29): the two cases 1090 left. Built.**
 

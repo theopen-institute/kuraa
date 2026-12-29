@@ -175,7 +175,7 @@ export function useYou(o: YouOptions) {
   const unsent = new Set<number>();
   /**
    * Changes made here before the hub said that it keeps your settings (1000 C3), oldest first; and those of an earlier
-   * page it never had (1091). Laid over its answer and sent then, or they were undone by it. A component's as what was
+   * page it never had (1092). Laid over its answer and sent then, or they were undone by it. A component's as what was
    * changed alone, as it is not known yet what else the hub keeps of it (sent whole, it would take the rest away).
    */
   let early: Held[] = loadHeld();
@@ -257,7 +257,7 @@ export function useYou(o: YouOptions) {
     browserStorage().local.set(HERE_KEY, JSON.stringify(here.value));
   }
 
-  /** What the hub does not have yet, kept in this browser (1091): a page closed before then loses none of it. */
+  /** What the hub does not have yet, kept in this browser (1092): a page closed before then loses none of it. */
   const keep = () => keepHeld([...unanswered.values(), ...early]);
 
   /** A change made here, held until the hub says whether it keeps your settings. */
@@ -397,7 +397,7 @@ export function useYou(o: YouOptions) {
 
   /**
    * A change sent to the hub, which keeps them: laid over what it says until it has answered. `late`: made before now, so
-   * sent with when it was, and taken only over what was set before then (1091): another device's change since stays.
+   * sent with when it was, and taken only over what was set before then (1092): another device's change since stays.
    */
   function send(hub: HubApi, made: Held, late = false): void {
     // Of those not answered yet, none sets again what a later one sets: an older one answered or sent again never undoes it.

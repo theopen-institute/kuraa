@@ -13,18 +13,23 @@
 // anything is taken away.
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isThereFollowing } from './base/files.js';
+import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { packIndexHas, packIndexIds } from './pack-index.js';
 
 /** git's defaults: `gc.auto` (loose objects, about), `gc.autoPackLimit` (packs). */
 export const LOOSE_LIMIT = 6700;
 export const PACK_LIMIT = 50;
+/** The least loose objects take up before they are packed for outweighing the packs (1087), as a chain's whole pack (0868). */
+export const LOOSE_LEAST = 4 * 1024 * 1024;
 
 export interface Gathering {
   /** The repository's objects folder (`.git/objects`). */
   objects: string;
   /** Loose objects, about, past which they are packed; 0: never (as `gc.auto` 0). */
   looseLimit?: number;
+  /** Loose objects packed however few, as they outweigh the packs (looseOutweighs, 1087). */
+  outweighed?: boolean;
   /** Packs past which they are gathered into one; 0: never (as `gc.autoPackLimit` 0). */
   packLimit?: number;
   /** A pack of these objects (deltas found; an id it cannot read, left out), written with its index into the pack folder: its name (`pack-<id>`), or null where none was. */
@@ -57,6 +62,32 @@ function looseEstimate(objects: string): number {
   } catch {
     return 0;
   }
+}
+
+/**
+ * How much the loose objects take up on disk where that is more than the packs do (1087), and LOOSE_LEAST at least; else
+ * 0. Loose, each version of a file is whole; packed, most are what differs from another. git counts them alone, so a few
+ * hundred versions of a large file took more than twice what the whole history does packed, and were not due. `apart`:
+ * those the last packing left loose (none reaches them), not weighed again.
+ */
+export async function looseOutweighs(objects: string, apart = 0): Promise<number> {
+  const packed = packsIn(objects).reduce((n, p) => n + p.size, 0);
+  const loose = await looseBytes(objects);
+  return loose - apart > Math.max(packed, LOOSE_LEAST) ? loose : 0;
+}
+
+/** What the loose objects take up, in bytes. */
+export async function looseBytes(objects: string): Promise<number> {
+  let bytes = 0;
+  // eslint-disable-next-line kuraa/read-not-absent -- weighed as less: packed later
+  const list = (dir: string) => readdir(dir).catch(() => [] as string[]);
+  for (const dir of (await list(objects)).filter((d) => HEX2.test(d))) {
+    const files = (await list(join(objects, dir))).filter((f) => HEX38.test(f));
+    // eslint-disable-next-line kuraa/read-not-absent -- packed meanwhile, or weighed as less: packed later
+    const sizes = await Promise.all(files.map((f) => stat(join(objects, dir, f)).then((s) => s.size, () => 0)));
+    for (const n of sizes) bytes += n;
+  }
+  return bytes;
 }
 
 /** Every loose object's id. */
@@ -100,7 +131,7 @@ function written(objects: string, name: string | null): Pack | null {
 }
 
 /**
- * Housekeeping where due: loose objects packed once there are more than `looseLimit` (about), and packs
+ * Housekeeping where due: loose objects packed once there are more than `looseLimit` (about) or they are `outweighed`, and packs
  * gathered into one once there are more than `packLimit` (all but the largest, and those kept). Null where
  * nothing was due.
  */
@@ -114,7 +145,7 @@ export function gather(o: Gathering): Gathered | null {
   const packLimit = o.packLimit ?? PACK_LIMIT;
   const before = packsIn(o.objects);
   const free = before.filter((p) => !p.kept);
-  const tooManyLoose = looseLimit > 0 && looseEstimate(o.objects) > looseLimit;
+  const tooManyLoose = looseLimit > 0 && (!!o.outweighed || looseEstimate(o.objects) > looseLimit);
   const tooManyPacks = (packLimit > 0 && free.length > packLimit) || (!!o.all && free.length > 1);
   if (!tooManyLoose && !tooManyPacks) return null;
   const packDir = join(o.objects, 'pack');

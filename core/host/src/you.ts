@@ -601,6 +601,11 @@ export interface WorkspacesChange {
    * what it says again and not now, or it would win over what another computer said since (that you opened it again).
    */
   deleted?: Record<string, { sealed: string; again?: true }>;
+  /**
+   * Entries saying the same with less in them (1087), sealed: each dated just after the one it stands for and not now, so
+   * that what another computer said meanwhile (a new secret) wins over it.
+   */
+  leaner?: Record<string, string>;
 }
 
 /**
@@ -615,6 +620,10 @@ export function changeWorkspaces(textOf: string, change: WorkspacesChange, at: n
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   };
   for (const [id, v] of Object.entries(change.workspaces ?? {})) if (WORKSPACE_ID.test(id)) set(workspaceSetting(id), v, MOST_WORKSPACE);
+  for (const [id, v] of Object.entries(change.leaner ?? {})) {
+    const had = e[workspaceSetting(id)];
+    if (had && had.value !== null && v.length <= MOST_WORKSPACE) e[workspaceSetting(id)] = { value: v, at: had.at + 1 };
+  }
   for (const h of change.holders ?? []) if (WORKSPACE_ID.test(h.id) && isHexKey(h.key)) set(holderSetting(h.id, h.key), h.sealed, MOST_HOLDER);
   for (const [id, d] of Object.entries(change.deleted ?? {})) {
     if (!WORKSPACE_ID.test(id) || d.sealed.length > MOST_DELETED) continue;

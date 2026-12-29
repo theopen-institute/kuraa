@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-361 not decided and 588 left for later, in 436 records.
+360 not decided and 589 left for later, in 436 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -1484,12 +1484,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - An empty folder made in the file browser: is not synced: git keeps files, not folders.
 
-### [0376](0376-your-workspaces-on-all-your-computers.md) Your workspaces on all your computers
-
-*Not decided* ([Not decided](0376-your-workspaces-on-all-your-computers.md#not-decided)):
-
-- Records in the entry: signed, every member's to hold, and growing with the workspace's membership.
-
 ### [0383](0383-a-phone-keeps-a-personal-backup.md) A phone keeps a personal backup
 
 *Later* ([Not done here](0383-a-phone-keeps-a-personal-backup.md#not-done-here)):
@@ -1916,6 +1910,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A device leaving out what another has read: Devices already say which chains they hold; saying too "read through, sound, at this commit" would let a phone skip what a server or a computer read lately, and read in…
 - A read that fails elsewhere in the host (a version opened, a pack made for another device) putting the history in doubt too: today it is found by the next day's light check, or the pass.
 - A damaged object that no history reaches (left by a merge given up, say) is found by each pass, and each pass then checks in full, which finds nothing to mend: such objects taken out instead.
+
+### [1087](1087-settings-written-as-something-changes.md) Your settings smaller, and written as something changes, not by the clock
+
+*Later* ([Later](1087-settings-written-as-something-changes.md#later)):
+
+- The old entries in the history: stay in it, as every past version does.
 
 ## Identity, keys and permissions
 

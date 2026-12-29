@@ -4,8 +4,8 @@
 // genesis, branch and records) and its name, and beside it each computer of yours that holds it, by its device's key
 // there and its name: whom a copy is made from.
 //
-// - Written by each computer for what it holds: as a workspace opens here, as the store opens or changes, and every
-//   few minutes (a new secret, a new name, you taken out). Removed from this computer: this one taken off the entry,
+// - Written by each computer for what it holds: as a workspace opens here, as the store opens or changes, and as what
+//   the entry says may have changed (1087: a new secret, a new name, its servers, you taken out). Removed from this computer: this one taken off the entry,
 //   which stays. You out of a workspace (left, or taken out): its entry marked out.
 // - Deleted (0545): said apart from the entry, which no later writer of it undoes (1000 B10).
 // - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no server device or server does: a
@@ -15,14 +15,14 @@
 // - Nothing is copied on its own: the workspace menu offers each workspace this computer does not hold, and copies
 //   one when asked (Hub.copyFrom), from the computers of yours that hold it: one connected now first, else the one
 //   heard from latest.
-// - A holder says too which computer it is (its signing key, 0464), and says so again each day it is on: a computer
-//   of yours removed (its key revoked) is not offered and is taken off; one not heard from in a fortnight, as an app
-//   deleted and installed again leaves its old self, is not offered while another holder of it has been; and one
-//   that was this computer, before the workspace was taken off it some other way, is not offered here.
+// - A holder says too which computer it is (its signing key, 0464), and says so again only as that changes (1087): when
+//   it was last about is told by when this computer last met it. A computer of yours removed (its key revoked) is not
+//   offered and is taken off; one long silent, as an app deleted and installed again leaves its old self, is asked
+//   last; and one that was this computer, before the workspace was taken off it some other way, is not offered here.
 // - A server device of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
 //   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
 import type { DeviceSource } from './hub-types.js';
-import { isHexKey, portableOf, type KeysKnown, type Person, type PersonKeys, type PortableWorkspace } from './peers/index.js';
+import { isHexKey, portableOf, withoutKeyRecords, type KeysKnown, type Person, type PersonKeys, type PortableWorkspace } from './peers/index.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { sameAddress, shownBackup } from './sites.js';
 import { deletedSetting, holderSetting, workspaceSetting, type Kept, type StoredBackup, type StoredWorkspace, type WorkspacesChange } from './you.js';
@@ -140,10 +140,13 @@ export interface WorkspaceStore {
   readonly readOnly?: boolean;
 }
 
-/** How often a holder says again that it holds a workspace, while it is on (0464). */
-export const HOLDER_REFRESH_MS = 24 * 60 * 60 * 1000;
-/** How long since a holder was last heard from before it is passed over, where another holder has been heard from since (0464). */
-export const HOLDER_STALE_MS = 14 * 24 * 60 * 60 * 1000;
+/**
+ * TRANSITION(1087, until 0.41): how long before a holder says again that it holds a workspace, nothing else having
+ * changed. A Kuraa before 1087 passes over one that has not in a fortnight (0464), and marks a workspace out by that.
+ */
+export const HOLDER_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+/** How lately a workspace met a computer of yours, for it to be said to be there (1025). */
+const MET_LATELY_MS = 14 * 24 * 60 * 60 * 1000;
 /** Seen this lately: connected now (a connected computer is seen now as it is asked). */
 const ONLINE_MS = 60 * 1000;
 
@@ -271,21 +274,22 @@ const sameEntry = (a: YourWorkspace, b: YourWorkspace) => !entryDiffers(a, b).le
 
 /**
  * Whether a computer of yours other than this one (`self`, its device key there) holds a workspace still, by its entry:
- * a holder that opens, not a computer your identity removed (`cut`), heard from in the last fortnight (it says so again
- * each day it is on: 0464).
+ * a holder that opens, not a computer your identity removed (`cut`). However long ago it said so (1087): it says so once,
+ * and takes itself off when it finds you out.
  */
-function heldElsewhere(keys: Keys, id: string, s: StoredWorkspace, self: string, at: number, cut?: ReadonlySet<string>): boolean {
+function heldElsewhere(keys: Keys, id: string, s: StoredWorkspace, self: string, cut?: ReadonlySet<string>): boolean {
   return s.holders.some((x) => {
-    if (x.key === self || at - x.at >= HOLDER_STALE_MS) return false;
+    if (x.key === self) return false;
     const says = holderBy(keys, id, x);
     return !!says && !(says.signer && cut?.has(says.signer));
   });
 }
 
 /**
- * What to change in the store for it to say what this computer holds (each holder said again once a day: 0464), and
- * the holders that are computers your identity removed (`cut`, by signing key) taken off; null where it says so
- * already. Sealed with the first of `keys`: what opens only with another is sealed again.
+ * What to change in the store for it to say what this computer holds, and the holders that are computers your identity
+ * removed (`cut`, by signing key) taken off; null where it says so already. Sealed with the first of `keys`: what opens
+ * only with another is sealed again. Where something is to be written, and only then, two things go with it (1087): this
+ * computer's holders are dated now, and entries still carrying key records are written without them.
  */
 export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held: HeldHere[], o: { now?: number; cut?: ReadonlySet<string>; why?: (id: string, said: string) => void } = {}): WorkspacesChange | null {
   const at = o.now ?? Date.now();
@@ -311,13 +315,8 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
       }
     }
   }
-  // Said again once a day (0464): one due takes along every holder of this computer's said more than half a day ago, so
-  // they fall due together, in one write, not one write for each workspace this computer holds, each at its own hour
-  // (0935; a commit each, all day, on each computer).
-  const due = held.some((h) => {
-    const mine = stored[h.workspace.id]?.holders.find((x) => x.key === h.key);
-    return !!mine && at - mine.at >= HOLDER_REFRESH_MS;
-  });
+  // This computer's holders that say what they would now, sealed again only where something else is written.
+  const same: typeof holders = [];
   for (const h of held) {
     const id = h.workspace.id;
     const s = stored[id];
@@ -330,7 +329,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
       // the entry back as it reads it marked out: where this computer's copy is behind (or forked), the two marked it
       // out and wrote it back by turns, a write each, each write noting again (400 commits in three hours, 2026-12-15).
       // The last of them to find you out marks it.
-      if (s?.sealed && !heldElsewhere(keys, id, s, h.key, at, o.cut)) workspaces[id] = null;
+      if (s?.sealed && !heldElsewhere(keys, id, s, h.key, o.cut)) workspaces[id] = null;
       if (mine?.sealed) holders.push({ id, key: h.key, sealed: null });
       continue;
     }
@@ -345,21 +344,37 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
       const differs = now.now ? entryDiffers(now.entry, entry) : ['sealed with a key before the one now'];
       if (differs.length) o.why(id, differs.join(', '));
     }
-    if (!now || !now.now || !sameEntry(now.entry, entry)) workspaces[id] = seal(key, { workspace: entry.workspace, name: entry.name, ...(entry.servers?.length ? { servers: entry.servers } : {}), ...(entry.sealed ? { sealed: true } : {}) } satisfies YourWorkspace, workspaceSetting(id));
+    if (!now || !now.now || !sameEntry(now.entry, entry)) workspaces[id] = seal(key, { workspace: withoutKeyRecords(entry.workspace), name: entry.name, ...(entry.servers?.length ? { servers: entry.servers } : {}), ...(entry.sealed ? { sealed: true } : {}) } satisfies YourWorkspace, workspaceSetting(id));
     const says = mine ? holderBy(keys, id, mine) : null;
-    if (!mine || !says || !says.now || says.name !== h.device || says.signer !== h.signer || at - mine.at >= (due ? HOLDER_REFRESH_MS / 2 : HOLDER_REFRESH_MS)) {
-      holders.push({ id, key: h.key, sealed: seal(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) } satisfies HolderSays, holderSetting(id, h.key)) });
-    }
+    const differs = !mine || !says || !says.now || says.name !== h.device || says.signer !== h.signer || at - mine.at >= HOLDER_REFRESH_MS;
+    if (differs || at > mine.at) (differs ? holders : same).push({ id, key: h.key, sealed: seal(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) } satisfies HolderSays, holderSetting(id, h.key)) });
   }
   const again = Object.keys(deleted).length > 0;
-  return Object.keys(workspaces).length || holders.length || again ? { workspaces, holders, ...(again ? { deleted } : {}) } : null;
+  if (!Object.keys(workspaces).length && !holders.length && !again) return null;
+  const leaner = lean(keys, stored, workspaces);
+  return { workspaces, holders: [...holders, ...same], ...(again ? { deleted } : {}), ...(Object.keys(leaner).length ? { leaner } : {}) };
+}
+
+/**
+ * The entries written with key records in them (before 1087, or by a Kuraa from then), the same without, whichever
+ * computer holds them; but those in `written`, written anyway.
+ */
+function lean(keys: Keys, stored: Record<string, StoredWorkspace>, written: Record<string, string | null>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, s] of Object.entries(stored)) {
+    if (id in written || isDeleted(keys, id, s)) continue;
+    const now = openedBy(keys, id, s);
+    if (!now?.now) continue;
+    const workspace = withoutKeyRecords(now.entry.workspace);
+    if (workspace.records.length < now.entry.workspace.records.length) out[id] = seal(ring(keys)[0]!, { ...now.entry, workspace }, workspaceSetting(id));
+  }
+  return out;
 }
 
 /**
  * A workspace's holders that open, as worth copying from (0464): a computer your identity removed, or this computer
- * (it does not hold the workspace, or it would not be asked), left out; one not heard from in a fortnight left out
- * where another has been; one connected now first, then the one heard from latest (its own word in the store, or
- * seen by your workspaces here). Without `known`, all that open, the latest to write itself there first. A computer
+ * (it does not hold the workspace, or it would not be asked), left out; one connected now first, then the one heard from
+ * latest (its own word in the store, or seen by your workspaces here), so one long silent last (1087). Without `known`, all that open, the latest to write itself there first. A computer
  * that joined again under another device key is one still (its signing key: 1085), as it last said itself.
  */
 function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string; signer?: string; online: boolean }[] {
@@ -373,11 +388,7 @@ function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: Computers
       const seen = signer ? (known?.seen.get(signer) ?? null) : null;
       return { key: h.key, name: h.says.name, signer, heard: Math.max(h.at, seen ?? 0), online: !!known && seen !== null && known.now - seen < ONLINE_MS };
     });
-  if (known) {
-    all = all.filter((h) => !h.signer || (!known.cut.has(h.signer) && h.signer !== known.self));
-    const fresh = all.filter((h) => known.now - h.heard < HOLDER_STALE_MS);
-    if (fresh.length) all = fresh;
-  }
+  if (known) all = all.filter((h) => !h.signer || (!known.cut.has(h.signer) && h.signer !== known.self));
   return all
     .sort((a, b) => Number(b.online) - Number(a.online) || b.heard - a.heard || (a.key < b.key ? -1 : 1))
     .map(({ key: k, name, signer, online }) => ({ key: k, name, ...(signer ? { signer } : {}), online }));
@@ -419,7 +430,7 @@ export function namedOnce(...lists: readonly WhereAt[][]): string[] {
 
 /** Your other computers a workspace has met in the last fortnight (1025), as it knows your keys (keysOf); `self`: this one's. */
 export function metIn(workspace: KeysKnown, self: string, now = Date.now()): WhereAt[] {
-  return workspace.keys.filter((k) => k.key !== self && !workspace.cut.includes(k.key) && !k.within && k.seen !== null && now - k.seen < HOLDER_STALE_MS).flatMap((k) => k.names.slice(0, 1).map((name) => ({ key: k.key, name })));
+  return workspace.keys.filter((k) => k.key !== self && !workspace.cut.includes(k.key) && !k.within && k.seen !== null && now - k.seen < MET_LATELY_MS).flatMap((k) => k.names.slice(0, 1).map((name) => ({ key: k.key, name })));
 }
 
 /** Your other computers that hold a workspace held here, as your settings list it (1025); null: not listed. */

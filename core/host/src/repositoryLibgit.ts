@@ -33,7 +33,7 @@ import { collectSoon } from './collect.js';
 import { commitFiles } from './commit-files.js';
 import { hashing } from './base/crypto.js';
 import { absent, readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
-import { allIds, dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseIds, PACK_LIMIT, packedAgain, packsIn, packsWithoutIndex, prunePacked } from './housekeeping.js';
+import { allIds, dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseBytes, looseIds, looseOutweighs, PACK_LIMIT, packedAgain, packsIn, packsWithoutIndex, prunePacked } from './housekeeping.js';
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -1647,8 +1647,19 @@ export class LibgitRepository implements Repository {
 
   /** When loose objects a pack holds too were last taken away here (tidy, 0956). */
   private prunedAt = 0;
+  /** What the last packing of what outweighed the packs left loose, in bytes (tidy, 1087). */
+  private leftLoose = 0;
+  private packingLoose: Promise<void> | null = null;
+  private tidying: Promise<boolean> | null = null;
 
-  async tidy(): Promise<boolean> {
+  /** One at a time: a fetch and a commit may both ask. */
+  tidy(): Promise<boolean> {
+    return (this.tidying ??= this.tidyNow().finally(() => {
+      this.tidying = null;
+    }));
+  }
+
+  private async tidyNow(): Promise<boolean> {
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
     // nor where this device let go of past versions (0756: git's repack stops at the first it lacks).
     await this.boundPacks();
@@ -1669,22 +1680,38 @@ export class LibgitRepository implements Repository {
         if (gathered) this.reopen();
       }
     }
+    const limit = async (key: string, otherwise: number) => {
+      const n = Number.parseInt((await this.setting(key)) ?? '', 10);
+      return Number.isFinite(n) && n >= 0 ? n : otherwise;
+    };
+    const objects = join(await this.gitDir(), 'objects');
+    const looseLimit = await limit('gc.auto', LOOSE_LIMIT);
+    // By what they weigh too (1087), not by how many alone; never where the repository says no housekeeping (`gc.auto` 0).
+    const outweighed = looseLimit > 0 && (await looseOutweighs(objects, this.leftLoose)) > 0;
     if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
+      // Not waited for, as git's own housekeeping is not: a fetch may be waiting for this.
+      if (outweighed) {
+        this.packingLoose ??= this.program.packLoose()
+          .then(async () => void (this.leftLoose = await looseBytes(objects)))
+          .catch(() => undefined)
+          .finally(() => {
+            this.packingLoose = null;
+          });
+        return gathered;
+      }
       // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
       const gone = await this.program.tidy();
       if (gone) this.reopen();
       return gone || gathered;
     }
-    const limit = async (key: string, otherwise: number) => {
-      const n = Number.parseInt((await this.setting(key)) ?? '', 10);
-      return Number.isFinite(n) && n >= 0 ? n : otherwise;
-    };
     const done = gather({
-      objects: join(await this.gitDir(), 'objects'),
-      looseLimit: await limit('gc.auto', LOOSE_LIMIT),
+      objects,
+      looseLimit,
+      outweighed,
       packLimit: await limit('gc.autoPackLimit', PACK_LIMIT),
       ...(await this.packing()),
     });
+    if (outweighed) this.leftLoose = await looseBytes(objects);
     // Opened again where packs were taken away: libgit2 keeps the packs it found open.
     if (done?.packsRemoved) this.reopen();
     return !!done?.packsRemoved || gathered;

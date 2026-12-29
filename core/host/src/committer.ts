@@ -34,8 +34,8 @@ const TIDY_EVERY = 50;
 
 export class Committer {
   constructor(private readonly host: CommitterHost) {}
-  /** Commits made since housekeeping was last looked at. */
-  private untidied = 0;
+  /** Commits made since housekeeping was last looked at: at the first here (1087), as a count begun again at each start seldom came to its end. */
+  private untidied = TIDY_EVERY - 1;
 
   /** Told when a branch moves (a commit, a merge): the peer layer tells other devices. */
   private readonly refsListeners = new Set<() => void>();

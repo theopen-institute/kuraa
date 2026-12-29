@@ -1,14 +1,14 @@
 // A repository's housekeeping where there is no git program (0256): loose objects and many packs gathered into a
 // pack, and only what that pack is seen to hold taken away; checked by git's own fsck. Skipped where libgit2 is not
 // built here (node core/git-native/build/build-es-git.mjs).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { dropObjects, gather, indexIds, looseIds, packedAgain, packsIn, prunePacked } from '../src/housekeeping.js';
+import { dropObjects, gather, indexIds, looseBytes, looseIds, packedAgain, packsIn, prunePacked } from '../src/housekeeping.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
@@ -76,6 +76,44 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     // And read through libgit2 as before.
     expect(await repo.commitAt('HEAD')).toBe(head);
     expect((await repo.read((await repo.objectAt('HEAD', 'note-1.md'))!)).toString()).toContain('# Note 1');
+  });
+
+  it.each(['no git program', 'the git program'])('packs loose objects however few once they outweigh the packs (1087), with %s', async (which) => {
+    const { dir, objects, repo: alone } = repository();
+    const repo = which === 'the git program' ? new LibgitRepository(lg!, dir, {}, GitProgram.at(dir)) : alone;
+    if (repo !== alone) opened.push(repo);
+    // A large file changed a little at each commit, that no compression makes smaller: loose, each version whole.
+    const pages = Array.from({ length: 1000 }, () => randomBytes(1024).toString('base64'));
+    const write = (n: number) => {
+      pages[n] = 'changed';
+      writeFileSync(join(dir, 'list.json'), pages.join('\n'));
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `Change ${n}`);
+    };
+    for (let i = 0; i < 3; i++) write(i);
+    git(dir, 'config', 'gc.auto', '6700');
+    await repo.tidy();
+    // Under the least: left.
+    expect(packsIn(objects)).toEqual([]);
+    for (let i = 3; i < 8; i++) write(i);
+    const before = everything(dir);
+    const heavy = await looseBytes(objects);
+    // None where the repository says no housekeeping.
+    git(dir, 'config', 'gc.auto', '0');
+    await repo.tidy();
+    expect(packsIn(objects)).toEqual([]);
+    git(dir, 'config', 'gc.auto', '6700');
+    await repo.tidy();
+    await vi.waitFor(() => expect(looseIds(objects)).toEqual([]), { timeout: 20_000 });
+    expect(everything(dir)).toEqual(before);
+    // Most of each version was the last one's.
+    expect(packsIn(objects)[0]!.size).toBeLessThan(heavy / 3);
+    git(dir, 'fsck', '--full', '--strict', '--no-dangling');
+    // Not again until as much has come since.
+    write(8);
+    await repo.tidy();
+    expect(looseIds(objects).length).toBeGreaterThan(0);
+    expect(packsIn(objects)).toHaveLength(1);
   });
 
   it('gathers many packs into one, all but the largest and those kept', async () => {

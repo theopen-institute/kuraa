@@ -81,6 +81,8 @@ export interface PeerOptions {
   personMade?: () => void;
   /** Told as a workspace's word of whose the devices are may have changed (DeviceFor.whoseChanged). */
   whoseChanged?: () => void;
+  /** Told as what your settings' list says of this workspace may have changed (1087): its members, its secret, where its servers are. */
+  listedChanged?: () => void;
   /**
    * A person whose identity is on another computer, which vouched for this
    * computer's signing key (0170: a server device, approved from their own
@@ -328,6 +330,8 @@ export class Peers {
       // Work waiting for a device (0368): sent, where this one would do it.
       this.elsewhere.devices();
       this.statusChanged();
+      // A server says where it takes connections as it connects.
+      this.opts.listedChanged?.();
     },
     // This device listened as out until now: the sessions it is in were not said to the device (rooms' linksFor), so it
     // would not see this one in them, nor reach a holder through it.
@@ -392,6 +396,7 @@ export class Peers {
       this.sync.retryNow();
       this.rooms?.rulesMoved?.();
       this.statusChanged();
+      this.opts.listedChanged?.();
       // What the change brings about here (0919, reacting.ts): places given back or by links, a lost key's links closed,
       // stale links unlinked; each once per change.
       void this.members.reacting.changed().catch((e: Error) => this.host.log(`reacting to the policy: ${e.message}`));
@@ -577,6 +582,7 @@ export class Peers {
     await this.returned.note().catch((e: Error) => this.host.log(`peers: the key this device signs with not noted: ${e.message}`));
     if (this.opts.node) await this.node.becomeMember(this.memberOptions(), this.events);
     else await this.node.start(true);
+    this.opts.listedChanged?.();
     // The policy as it stands reacted to (0919): what a stop left undone, and links expired meanwhile.
     void this.members.reacting.changed().catch((e: Error) => this.host.log(`reacting to the policy: ${e.message}`));
     this.stopRefs = this.host.onRefsChanged(() => {

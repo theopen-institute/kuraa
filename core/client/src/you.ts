@@ -196,6 +196,12 @@ export function useYou(o: YouOptions) {
   let earlyFeatures: Record<string, Differences> = {};
   /** Askings of the hub on their way. */
   let onItsWay = 0;
+  /**
+   * Whether the hub asked has said if it keeps your settings (1090): not where it was not reached, or has them not open
+   * yet. Until it says, what was last known is shown and what is changed waits for it, as while an asking is on its way.
+   */
+  let said = false;
+  const notSaid = () => !!asking && asking === hubApi.value && (onItsWay > 0 || !said);
   /** Components' settings set otherwise on this device (0669). */
   const featuresHere = ref<Record<string, Differences>>(loadFeaturesHere());
   /** Told, by feature, when its settings for you change (here, or on another computer of yours). */
@@ -301,13 +307,17 @@ export function useYou(o: YouOptions) {
       earlyFeatures = {};
       unanswered.clear();
       unsent.clear();
+      said = false;
     }
     asking = hub;
+    // Not answered yet by this hub: filled as at first, whoever asks.
+    const filling = fill || !said;
     const n = ++sent;
     onItsWay++;
     try {
-      const r = await hub.yourSettings.youAsKept(fill ? without(fillable(o.local()), Object.keys(here.value)) : undefined);
+      const r = await hub.yourSettings.youAsKept(filling ? without(fillable(o.local()), Object.keys(here.value)) : undefined);
       if (asking !== hub) return;
+      said = true;
       if (!r) {
         kept.value = false;
         readOnly.value = false;
@@ -335,8 +345,10 @@ export function useYou(o: YouOptions) {
       for (const c of again) if (Object.keys(c).length) send(hub, c);
       if (meanwhile) change(meanwhile);
     } catch (e) {
-      // Not kept there (an older host, or none for this hub): the page keeps them. Unreachable: as they are.
+      if (asking !== hub) return;
+      // Not kept there (an older host, or none for this hub): the page keeps them. Unreachable, or not open yet: as they are.
       if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 400)) {
+        said = true;
         kept.value = false;
         readOnly.value = false;
         early = null;
@@ -361,7 +373,7 @@ export function useYou(o: YouOptions) {
     if (!hub || !Object.keys(out).length) return;
     if (!kept.value) {
       // Whether the hub keeps them not yet known: kept until it says (load).
-      if (onItsWay && asking === hub) early = withChange(early ?? {}, out);
+      if (notSaid()) early = withChange(early ?? {}, out);
       return;
     }
     if (readOnly.value) {
@@ -399,7 +411,7 @@ export function useYou(o: YouOptions) {
   }
 
   /** The hub asked, not yet having said whether it keeps your settings: a change to a component's waits for it (`earlyFeatures`). */
-  const waitsForHub = (id: string) => !kept.value && !!asking && asking === hubApi.value && (onItsWay > 0 || id in earlyFeatures);
+  const waitsForHub = (id: string) => !kept.value && (notSaid() || (asking === hubApi.value && id in earlyFeatures));
 
   /** Whether a component's settings may be set otherwise here (0669): where your settings follow you. */
   const placed = () => kept.value && !readOnly.value;

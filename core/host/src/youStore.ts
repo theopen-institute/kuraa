@@ -56,6 +56,10 @@ export type { YouSource } from './peers/index.js';
 
 /** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
 const NOT_KEPT = 'Your settings are not kept by this host';
+/** Kept here, and not to be read now (1090): never said as none, which a page would take for no settings of yours. */
+const NOT_OPEN = 'Your settings are not open yet';
+/** How long one who asks for your settings waits for them to open (whenOpened). */
+const OPENING_MOST_MS = 20_000;
 /** Why a change is refused where your settings are only read (0582). */
 const READ_ONLY = 'Another Kuraa on this computer has your settings. Change them there.';
 const DEV_READ_ONLY = 'pnpm dev only reads your settings: change them in the Kuraa app';
@@ -179,6 +183,8 @@ export class YouKeeper {
   /** The file as last read, to tell a change; and what stops watching the store's refs. */
   private lastText = '';
   private unwatch: (() => void) | null = null;
+  /** The last opening failed (1090): your settings are kept here, and cannot be read now. */
+  private notOpened = false;
   /** Read here, as another process keeps it (0582): what stops watching its file. */
   private reading: (() => void) | null = null;
 
@@ -354,6 +360,21 @@ export class YouKeeper {
     return !!this.running || !!this.reading;
   }
 
+  /**
+   * Waits for your settings where they are being opened now, as Kuraa starts (1090): whether they can be read here. Kept
+   * here and still not to be read (longer than `ms`, or their opening failed): refused, to be asked again, never said as
+   * kept nowhere.
+   */
+  async whenOpened(ms = OPENING_MOST_MS): Promise<boolean> {
+    if (this.readable) return true;
+    let timer: NodeJS.Timeout | undefined;
+    const late = await Promise.race([this.opening.then(() => false), new Promise<boolean>((r) => (timer = setTimeout(() => r(true), ms)))]);
+    clearTimeout(timer);
+    if (this.readable) return true;
+    if (late || this.notOpened) throw new HttpError(503, NOT_OPEN);
+    return false;
+  }
+
   /** Read here, not kept (0582): every change refused, the keeper's to make. */
   get readOnly(): boolean {
     return !this.running && !!this.reading;
@@ -387,7 +408,7 @@ export class YouKeeper {
     const next = this.opening.then(async () => {
       if (!(await this.takeAgain())) await this.openNow();
     });
-    this.opening = next.catch(() => undefined);
+    this.opening = next.then(() => void (this.notOpened = false), () => void (this.notOpened = true));
     return next;
   }
 
@@ -437,7 +458,7 @@ export class YouKeeper {
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
     this.lastText = await this.fileText();
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
-    // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
+    // Opened (again): pages told that they were not open yet (whenOpened), or had none here, ask again.
     this.o.changed?.();
     if (aside) await this.fillFrom(aside);
     this.carry();

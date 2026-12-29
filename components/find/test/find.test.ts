@@ -17,10 +17,11 @@ const schema = new Schema({
 });
 const doc = (...paragraphs: string[]) => schema.node('doc', null, paragraphs.map((t) => schema.node('paragraph', null, t ? [schema.text(t)] : [])));
 
-/** Enough of a view for find's functions: its state, whether it may be changed, and dispatch. */
+/** Enough of a view for find's functions: its state, whether it may be changed, dispatch, and a page that draws no match (reveal, 1078). */
 function viewOf(d = doc(), editable = true, code?: (node: ProseMirrorNode) => boolean) {
   const view = {
     editable,
+    dom: { querySelector: () => null },
     state: EditorState.create({ doc: d, plugins: [codeIn(code), findPlugin()] }),
     dispatch(tr: Transaction) {
       view.state = view.state.apply(tr);

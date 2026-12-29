@@ -498,11 +498,9 @@ const yoursRoutes: HubRoute[] = [
     // Only read here (0582): the page keeps its changes on this device.
     return settings ? { settings: asSent(settings), ...(you?.readOnly ? { readOnly: true as const } : {}), ...(setBy ? { setBy } : {}) } : refused(res, 404, NOT_KEPT);
   }),
-  served(HUB_YOURS.change, 'yours', { body: { max: PART_BODY } }, async ({ hub, own, res, body: read }) => {
+  served(HUB_YOURS.change, 'yours', { body: { max: PART_BODY } }, async ({ own, res, body: read }) => {
     const b = await read(z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
     const you = own.you();
-    // A server device of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
-    if (you && hub.profile.isServerDevice && !(await you.read())) await you.found();
     const kept = you ? await you.read() : null;
     if (!you || !kept) return refused(res, 404, NOT_KEPT);
     // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).

@@ -610,7 +610,7 @@ class DeviceSide {
       },
       peers: { ...s.peers, ...who, signing, lan: false, computer: `server-device:${s.id}` } as PeerOptions,
       // Its person's settings (0384): taken from the store their identity's word names.
-      you: { dir: join(dir, 'you'), serverDevice: { found: false, source: () => youSource(dir) } },
+      you: { dir: join(dir, 'you'), serverDevice: { source: () => youSource(dir) } },
       deviceServer: () => this.here(),
       // Your workspaces as last listed for it (0649), kept beside its keys, so its page offers them after it starts again.
       serverDeviceListed: join(dir, 'yours-listed.json'),

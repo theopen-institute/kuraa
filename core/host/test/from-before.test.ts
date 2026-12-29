@@ -98,6 +98,10 @@ describe('a workspace from before 0915, carried', () => {
     expect(p.spaces.size).toBe(0);
     // Carried once: not needed again.
     expect(await carry()).toEqual([]);
+    // One workspace still: the genesis the start goes on from is of its own line, not another copy's.
+    expect(await id.linesBeside()).toEqual([]);
+    expect(await id.beginningsBeside()).toEqual(new Set());
+    expect(await id.sameLog({ genesis: genesis.id, records: [] })).toBe(true);
     // Bo's word counts in it now, as the start says he is an admin.
     const cy = person('Cy');
     await id.makePolicy({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, boKey);

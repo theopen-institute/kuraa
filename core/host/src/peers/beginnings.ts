@@ -21,7 +21,10 @@ export function beginningsIn(records: Iterable<MemberRecord | null>, workspace: 
     if (r?.kind !== 'policy' || r.workspace !== workspace) continue;
     const op = policyEntry(r).op;
     if (op.t !== 'genesis') continue;
-    out.set(r.subject, { id: r.subject, record: r, ...(op.state.after ? { from: op.state.after } : {}), owner: op.state.owner ?? null, handed: !!op.handed });
+    // A fresh start of before 0915, read as a genesis, says beside its state which it goes on from: without that, the
+    // workspace's own first genesis was read as another copy's.
+    const from = op.state.after ?? (r.op?.t === 'start' ? r.op.from : undefined);
+    out.set(r.subject, { id: r.subject, record: r, ...(from ? { from } : {}), owner: op.state.owner ?? null, handed: !!op.handed });
   }
   return out;
 }

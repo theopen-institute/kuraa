@@ -194,7 +194,7 @@ export class Hub implements HubServed, HubParts {
   private servers: YourServers | null = null;
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
-  private yoursSoon: ReturnType<typeof setTimeout> | undefined;
+  private yoursSoon: { timer: ReturnType<typeof setTimeout>; at: number } | undefined;
   /** The server keeping your identity kept among your servers and handed your workspaces (0697), hourly. */
   private accountTimer: ReturnType<typeof setInterval> | undefined;
   /**
@@ -689,6 +689,7 @@ export class Hub implements HubServed, HubParts {
         heldIds: () => this.yourWorkspaces.heldWorkspaceIds(),
         computers: () => this.person.yourComputers(),
         deleted: (id) => this.deletedElsewhere(id),
+        tryAgain: (ms) => this.noteYoursSoon(ms),
         log: (m) => this.log(m),
       });
       this.servers = new YourServers({
@@ -952,15 +953,18 @@ export class Hub implements HubServed, HubParts {
   /**
    * What your settings' list says of a workspace here may have changed (1087: its secret, its name, its servers, whether you
    * are in it, this device's name): said again there, where it did. Once for what comes together: a device that connects
-   * says it in every workspace it shares with this one.
+   * says it in every workspace it shares with this one. `ms`: later, where it could not be written.
    */
-  private noteYoursSoon(): void {
-    if (this.yoursSoon || this.closing || !this.yours) return;
-    this.yoursSoon = setTimeout(() => {
+  private noteYoursSoon(ms = NOTE_TOGETHER_MS): void {
+    const at = Date.now() + ms;
+    if (this.closing || !this.yours || (this.yoursSoon && this.yoursSoon.at <= at)) return;
+    clearTimeout(this.yoursSoon?.timer);
+    const timer = setTimeout(() => {
       this.yoursSoon = undefined;
       if (!this.closing) void this.yours?.note();
-    }, NOTE_TOGETHER_MS);
-    this.yoursSoon.unref?.();
+    }, ms);
+    timer.unref?.();
+    this.yoursSoon = { timer, at };
   }
 
   /** Where the workspaces this device's one key is out of are noted (deviceKeyFrom). */
@@ -1908,7 +1912,7 @@ export class Hub implements HubServed, HubParts {
     this.components.close();
     this.o.server?.stop();
     this.forks.close();
-    clearTimeout(this.yoursSoon);
+    clearTimeout(this.yoursSoon?.timer);
     clearInterval(this.accountTimer);
     await this.reports.stop();
     this.giving.accountServer.stop();

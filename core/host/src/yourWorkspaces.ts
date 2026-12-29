@@ -147,6 +147,9 @@ export interface WorkspaceStore {
 export const HOLDER_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 /** How lately a workspace met a computer of yours, for it to be said to be there (1025). */
 const MET_LATELY_MS = 14 * 24 * 60 * 60 * 1000;
+/** How long before a list that could not be written is tried again: at first, and at most. */
+const AGAIN_MS = 60_000;
+const AGAIN_MOST_MS = 60 * 60_000;
 /** Seen this lately: connected now (a connected computer is seen now as it is asked). */
 const ONLINE_MS = 60 * 1000;
 
@@ -359,14 +362,14 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
  * The entries written with key records in them (before 1087, or by a Kuraa from then), the same without, whichever
  * computer holds them; but those in `written`, written anyway.
  */
-function lean(keys: Keys, stored: Record<string, StoredWorkspace>, written: Record<string, string | null>): Record<string, string> {
-  const out: Record<string, string> = {};
+function lean(keys: Keys, stored: Record<string, StoredWorkspace>, written: Record<string, string | null>): NonNullable<WorkspacesChange['leaner']> {
+  const out: NonNullable<WorkspacesChange['leaner']> = {};
   for (const [id, s] of Object.entries(stored)) {
     if (id in written || isDeleted(keys, id, s)) continue;
     const now = openedBy(keys, id, s);
     if (!now?.now) continue;
     const workspace = withoutKeyRecords(now.entry.workspace);
-    if (workspace.records.length < now.entry.workspace.records.length) out[id] = seal(ring(keys)[0]!, { ...now.entry, workspace }, workspaceSetting(id));
+    if (workspace.records.length < now.entry.workspace.records.length) out[id] = { sealed: seal(ring(keys)[0]!, { ...now.entry, workspace }, workspaceSetting(id)), of: s.at };
   }
   return out;
 }
@@ -484,6 +487,8 @@ export interface YourWorkspacesOptions {
   computers?: () => Promise<ComputersKnown | null>;
   /** A workspace this computer holds that your store says was deleted (0545), by its workspace id: put away here. */
   deleted?: (id: string) => Promise<void>;
+  /** The list could not be written: `note` called again after this long, or sooner where something changes. */
+  tryAgain?: (ms: number) => void;
   log: (m: string) => void;
 }
 
@@ -492,6 +497,8 @@ export class YourWorkspaces {
   private noting: Promise<void> = Promise.resolve();
   private again = false;
   private busy = false;
+  /** How many times in a row the list could not be written. */
+  private failed = 0;
 
   constructor(private readonly o: YourWorkspacesOptions) {}
 
@@ -531,7 +538,13 @@ export class YourWorkspaces {
       try {
         do {
           this.again = false;
-          await this.noteNow().catch((e: Error) => this.o.log(`your workspaces: could not list them for your other computers: ${e.message}`));
+          await this.noteNow().then(() => {
+            this.failed = 0;
+          }, (e: Error) => {
+            this.o.log(`your workspaces: could not list them for your other computers: ${e.message}`);
+            // Tried again (1087), as nothing else may change here for days: after a minute, then twice as long each time.
+            this.o.tryAgain?.(Math.min(AGAIN_MS * 2 ** this.failed++, AGAIN_MOST_MS));
+          });
         } while (this.again);
       } finally {
         this.busy = false;

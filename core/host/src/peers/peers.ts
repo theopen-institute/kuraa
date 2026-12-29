@@ -416,6 +416,7 @@ export class Peers {
       this.elsewhere.devices();
       this.statusChanged();
     },
+    reached: () => this.opts.listedChanged?.(),
     shown: (link) => {
       this.statusChanged();
       // A server of a sealed workspace saying what it holds (its health): told at once which of its plain heads this

@@ -321,7 +321,7 @@ export class Hearing {
     link.hello = h;
     // Its refs, unless it said newer since this hello was made (1000 A6: a hello made before they moved, come after).
     link.takeRefs(h);
-    if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
+    if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key) && this.ctx.hintsStore.noteHints(link.key, h)) this.ctx.events().reached?.(link);
     if (h.workspace === this.ctx.ws().id) await this.ctx.gossiping.asked(link, { gossip: true });
     if (link.closed) return;
     // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).

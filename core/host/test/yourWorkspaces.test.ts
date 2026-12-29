@@ -8,8 +8,9 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { seal, readSealKey } from '../src/sealing.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces, withLater, holderSetting, workspaceSetting } from '../src/you.js';
-import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, metIn, namedOnce, noting, offered, openingAgain, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
+import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, metIn, namedOnce, noting, offered, openingAgain, YourWorkspaces, type ComputersKnown, type HeldHere, type WorkspaceStore } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 import type { ForksShown } from '@kuraa-writer/core-routes';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import type { YouKeeper } from '../src/youStore.js';
@@ -91,6 +92,8 @@ describe('the entries (0376)', () => {
     const secret = 'd4'.repeat(32);
     const elsewhere = apply(before, noting(key, readWorkspaces(before), [held({ workspace: { ...full, secret } })], { now: 5000 }), 5000);
     for (const merged of [mergeYouFile(before, after, elsewhere).text, mergeYouFile(before, elsewhere, after).text]) expect(entryOf(key, readWorkspaces(merged), ID)!.workspace.secret).toBe(secret);
+    // Come into this file after it was read for that, and before it was written: it stays too.
+    expect(entryOf(key, readWorkspaces(changeWorkspaces(elsewhere, change, 9000)), ID)!.workspace.secret).toBe(secret);
     expect(noting(key, readWorkspaces(after), [other2], { now: 9001 })).toBeNull();
   });
 
@@ -231,6 +234,32 @@ describe('the entries (0376)', () => {
     expect(deletedHeld(key, readWorkspaces(late), [ID])).toEqual([ID]);
     // Another identity's keys: nothing to say.
     expect(deletionsBefore(other, readWorkspaces(before))).toEqual({});
+  });
+});
+
+describe('a list that cannot be written (1087)', () => {
+  it('is tried again, each time later, until it is; then from the start', async () => {
+    const again: number[] = [];
+    let refuse = true;
+    const person = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
+    const yours = new YourWorkspaces({
+      store: () => ({
+        workspaces: async () => ({}),
+        changeWorkspaces: async () => {
+          if (refuse) throw new Error('No space left on the disk');
+        },
+      }) as unknown as WorkspaceStore,
+      person: async () => person, keys: new PersonKeys(join(temp('kuraa-yours-keys-'), 'person.json')), sealKey: async () => Buffer.alloc(32, 7),
+      held: async () => [held()], heldIds: async () => new Set([ID]), tryAgain: (ms) => void again.push(ms), log: () => undefined,
+    });
+    for (let i = 0; i < 8; i++) await yours.note();
+    expect(again.map((ms) => ms / 60_000)).toEqual([1, 2, 4, 8, 16, 32, 60, 60]);
+    refuse = false;
+    await yours.note();
+    expect(again).toHaveLength(8);
+    refuse = true;
+    await yours.note();
+    expect(again.at(-1)).toBe(60_000);
   });
 });
 

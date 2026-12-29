@@ -86,6 +86,20 @@ describe('offers remembered', () => {
 
 // 0970: any member's hello had every device add the DHT node it named, any IPv4 address (this computer's, its network's),
 // to the DHT shared by every workspace of the process.
+describe('where a server says it takes connections', () => {
+  it('is told as changed only where it did (1087): your settings’ list says it too', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-hints-'));
+    try {
+      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => true, dialThisComputer: () => false });
+      const hello = (tcp?: string[]) => ({ type: 'hello', ...(tcp ? { tcp } : {}) }) as unknown as Parameters<HintsStore['noteHints']>[1];
+      const said = [hello(['203.0.113.5:4100']), hello(['203.0.113.5:4100']), hello(), hello(['203.0.113.6:4100']), hello([])].map((h) => store.noteHints(KEY, h));
+      expect(said).toEqual([true, false, false, true, true]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('a DHT node another device names', () => {
   it('is started from only where a server names it, at an address this device would dial a member’s word to', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-hints-'));

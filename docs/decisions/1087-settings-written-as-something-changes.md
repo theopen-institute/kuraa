@@ -25,8 +25,8 @@ them all. The rest stay, for good: a personal backup holds no record (0445), so 
 owns it and who is in it from its entry.
 
 An entry written with them loses them as any computer of yours next writes to the list for a reason of its own, whether it
-holds that workspace or not: no pass of its own, and dated just after what it stands for, so that a new secret said
-meanwhile elsewhere wins. An older Kuraa reads such an entry as it is, and does not write it back, as it never compared the
+holds that workspace or not: no pass of its own. It is written only where the entry it was made from is there still, and dated
+just after that one, so that a new secret said meanwhile elsewhere wins. An older Kuraa reads such an entry as it is, and does not write it back, as it never compared the
 records. No change to the protocol. *Built.*
 
 ## A holder said as it changes
@@ -41,7 +41,9 @@ So a fortnight's silence decides nothing now:
   silent (the app deleted and installed again) is named last, until it is removed in Settings › You.
 - A workspace you are out of is marked out by the last of your computers to find it so, as before, but one that is silent
   counts as holding it still. By its date alone, a computer holding it and saying so once would have been passed over
-  after a fortnight, and the two would have marked it out and written it back by turns.
+  after a fortnight, and the two would have marked it out and written it back by turns. So while an old copy of the app is
+  listed as holding a workspace you have left, your other computers go on offering it, until that copy is removed.
+- A holder written before 0464 says no signing key, so it cannot be told to be a computer removed: it stays, last.
 
 A Kuraa from before still goes by the fortnight, so until 0.41 a holder a week old is said again: a week rather than a
 day, as that is well within it.
@@ -50,8 +52,9 @@ day, as that is well within it.
 
 Every five minutes each computer looked at whether the list still said what it held. Now it looks as what the list says may
 have changed: a workspace's members or secret, a device or server connected (a server says where it takes connections),
-its syncing started, its name; and as before when a workspace opens and when your settings change. What comes within a
-second is looked at once.
+its syncing started, its name, a server connected already saying another address; and as before when a workspace opens and when your settings change. What comes within a
+second is looked at once. A list that could not be written is tried again after a minute, then twice as long each time, an
+hour at most, as the five minutes no longer come round to it.
 
 ## Loose objects packed by what they weigh
 

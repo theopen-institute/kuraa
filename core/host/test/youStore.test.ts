@@ -336,6 +336,8 @@ describe('your settings’ workspace (0205)', () => {
     // No store here now, least of all a new one of its own, which yours would never meet: still on their way.
     expect(desktop.host).toBeNull();
     expect(desktop.arriving).toBe(true);
+    // Said to a page as awaited, not as kept nowhere (1091).
+    expect(await desktop.whenOpened()).toBe('awaited');
     expect(existsSync(desktopDir)).toBe(false);
     // Opened again, as the app does now and then: still none founded, and not tried again at once (the pause
     // doubles with each try that failed).
@@ -598,7 +600,7 @@ describe('your settings’ workspace (0205)', () => {
     const started = slow.start();
     await expect(slow.whenOpened(0)).rejects.toMatchObject({ status: 503 });
     await started;
-    expect(await slow.whenOpened(0)).toBe(true);
+    expect(await slow.whenOpened(0)).toBe('open');
     // Its folder's place taken by a file: not opened.
     const place = join(temp('kuraa-you-place-'), 'file');
     writeFileSync(place, '');

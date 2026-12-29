@@ -339,15 +339,17 @@ export function readYou(textOf: string): YouSettings {
 /**
  * The file with `change` made at `at`: each setting given, checked, and dated. With `fill`, only those the file does
  * not have yet (what a browser kept before the store, sent once: a computer joining takes your settings, rather
- * than overwriting them). Settings of other kinds the file holds (a newer Kuraa's) are kept as they are.
+ * than overwriting them); with `late` (made at `at`, before now, 1091), only those not set since then. Settings of other
+ * kinds the file holds (a newer Kuraa's) are kept as they are.
  */
-export function changeYou(textOf: string, change: Partial<Record<keyof YouSettings, unknown>>, at: number, o: { fill?: boolean } = {}): string {
+export function changeYou(textOf: string, change: Partial<Record<keyof YouSettings, unknown>>, at: number, o: { fill?: boolean; late?: boolean } = {}): string {
   const e = entries(textOf);
+  const setSince = (k: string) => o.late === true && (e[k]?.at ?? 0) >= at;
   for (const k of KEYS) {
     if (!(k in change)) continue;
     const v = CHECKS[k](change[k]);
     if (v === undefined) continue;
-    if (o.fill && e[k]) continue;
+    if ((o.fill && e[k]) || setSince(k)) continue;
     // Never dated before what it replaces: a computer whose clock is behind still makes the later change.
     e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   }
@@ -366,6 +368,7 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
         const value = v[key] ?? null;
         if (stable(value) === stable(was?.get(key)?.value ?? null)) continue;
         const k = `${FEATURE_PREFIX}${id}:${key}`;
+        if (setSince(k) || setSince(`${FEATURE_PREFIX}${id}`)) continue;
         e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1, whole + 1) };
       }
     }
@@ -379,7 +382,7 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
         const v = given === null ? null : featureSettings(given);
         if (v === undefined) continue;
         const k = featureInKey(id, ws);
-        if (o.fill && e[k]) continue;
+        if ((o.fill && e[k]) || setSince(k)) continue;
         const value = v && Object.keys(v).length ? v : null;
         if (stable(value) === stable(e[k]?.value ?? null)) continue;
         e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };

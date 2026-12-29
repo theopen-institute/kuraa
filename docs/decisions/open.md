@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 594 left for later, in 438 records.
+363 not decided and 593 left for later, in 438 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 158
+- [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 150
@@ -1293,12 +1293,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A tablet's folders linked to a workspace, among its settings as its sites are: they are seen and unlinked in Tablets.
 
-### [1090](1090-settings-asked-for-as-they-open.md) Your settings asked for while they are opening
+### [1091](1091-a-change-the-host-has-not-taken-is-kept.md) A change to your settings the host has not taken yet is kept
 
-*Later* ([Later](1090-settings-asked-for-as-they-open.md#later)):
+*Later* ([Later](1091-a-change-the-host-has-not-taken-is-kept.md#later)):
 
-- A change made while your settings are awaited from another device of yours (1018) is still kept in that browser alone where it is a component's setting: the host has none of yours yet, and says so.
-- What is changed before the host first answers is kept by the page while it is open: closed before then, a component's setting changed is lost.
+- Two windows of one browser keep what is held in one place, the last to write winning: a change held in one, the host not reached, may be lost where the other writes and both are closed before it is.
 
 ## Rendering, export and publishing
 

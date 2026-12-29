@@ -361,18 +361,20 @@ export class YouKeeper {
   }
 
   /**
-   * Waits for your settings where they are being opened now, as Kuraa starts (1090): whether they can be read here. Kept
-   * here and still not to be read (longer than `ms`, or their opening failed): refused, to be asked again, never said as
+   * Waits for your settings where they are being opened now, as Kuraa starts (1090): whether they can be read here, are
+   * awaited from another device of yours (1018), or are not kept here. Kept here and still not to be read (longer than `ms`, or their opening failed): refused, to be asked again, never said as
    * kept nowhere.
    */
-  async whenOpened(ms = OPENING_MOST_MS): Promise<boolean> {
-    if (this.readable) return true;
+  async whenOpened(ms = OPENING_MOST_MS): Promise<'open' | 'awaited' | 'none'> {
+    if (this.readable) return 'open';
+    if (this.arriving) return 'awaited';
     let timer: NodeJS.Timeout | undefined;
     const late = await Promise.race([this.opening.then(() => false), new Promise<boolean>((r) => (timer = setTimeout(() => r(true), ms)))]);
     clearTimeout(timer);
-    if (this.readable) return true;
+    if (this.readable) return 'open';
+    if (this.arriving) return 'awaited';
     if (late || this.notOpened) throw new HttpError(503, NOT_OPEN);
-    return false;
+    return 'none';
   }
 
   /** Read here, not kept (0582): every change refused, the keeper's to make. */
@@ -400,9 +402,12 @@ export class YouKeeper {
    */
   open(): Promise<void> {
     if (this.o.serverDevice && !this.made) {
-      return this.o.serverDevice.source().then((src) => {
+      const next = this.o.serverDevice.source().then((src) => {
         if (src && !this.joining && !this.running) void this.join(src).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
       });
+      // Asked meanwhile whether they are here (whenOpened): told once it is known where they are to come from.
+      this.opening = next.catch(() => undefined);
+      return next;
     }
     // A store still to be taken from another device of yours is taken, and none founded meanwhile (1018).
     const next = this.opening.then(async () => {
@@ -555,12 +560,16 @@ export class YouKeeper {
     return readYou((await this.judged()).text);
   }
 
-  /** Change some of your settings (with `fill`, only those not set yet), committed at once; what they are now. */
-  async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean } = {}): Promise<YouSettings> {
+  /**
+   * Change some of your settings (with `fill`, only those not set yet; `at`, made then and not now, 1091: each only over
+   * what was set before), committed at once; what they are now.
+   */
+  async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean; at?: number } = {}): Promise<YouSettings> {
     const r = this.running;
     if (!r) throw this.notKept();
-    if (this.o.serverDevice) return readYou((await this.changeOnServerDevice(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings', o.fill === true)).text);
-    await this.write(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings');
+    const changed = (before: string) => changeYou(before, change, Math.min(o.at ?? Infinity, Date.now()), { fill: o.fill === true, late: o.at !== undefined });
+    if (this.o.serverDevice) return readYou((await this.changeOnServerDevice(r, changed, 'Change your settings', o.fill === true)).text);
+    await this.write(r, changed, 'Change your settings');
     return readYou((await this.judged()).text);
   }
 

@@ -100,10 +100,10 @@ const THEME = { id: '[a-z0-9][a-z0-9-]{0,63}' } as const;
 const THEMES = wire<{ themes: OwnTheme[] | null }>();
 
 export const HUB_YOURS = {
-  /** Your settings, where the hub keeps them (0205; 404 where it does not; 503 where they are not open yet, 1090), with what the server keeping your identity sets for you (0699). */
+  /** Your settings, where the hub keeps them (0205; 404 where it does not, `awaited` where they are to come from another device of yours, 1091; 503 where they are not open yet, 1090), with what the server keeping your identity sets for you (0699). */
   you: coreRoute({ method: 'GET', path: '/hub/api/you', reply: wire<{ settings: YouSettings; readOnly?: true; setBy?: SetBy }>() }),
-  /** Some of your settings changed (with `fill`, only those not set yet); what they are now. Refused (409) where the hub only reads them. */
-  change: coreRoute({ method: 'PATCH', path: '/hub/api/you', body: wire<{ change: YouSettings; fill?: boolean }>(), reply: KEPT }),
+  /** Some of your settings changed (with `fill`, only those not set yet; `at`: made then, so only over what was set before, 1091); what they are now. Refused (409) where the hub only reads them. */
+  change: coreRoute({ method: 'PATCH', path: '/hub/api/you', body: wire<{ change: YouSettings; fill?: boolean; at?: number }>(), reply: KEPT }),
   /** Your own themes, kept with your settings (0471, step 5). */
   themes: coreRoute({ method: 'GET', path: '/hub/api/you/themes', reply: THEMES }),
   /** A font one of your themes brings, by its file: its bytes. */

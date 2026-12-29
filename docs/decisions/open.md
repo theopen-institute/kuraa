@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 593 left for later, in 438 records.
+364 not decided and 600 left for later, in 439 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 65
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 73
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -3166,10 +3166,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) A start timed in the log, and the iPhone's host started as the app begins
 
-*Not decided* ([Not decided](0981-a-start-timed-and-the-iphones-host-started-first.md#not-decided)):
-
-- Whether the page keeps its last file list and tabs to draw before the host answers.
-
 *Later* ([Later](0981-a-start-timed-and-the-iphones-host-started-first.md#later)):
 
 - Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
@@ -3257,6 +3253,26 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Tried on the owner's iPhone over days: how often its log still says the host was started again, and why.
 - The error that ended the host three times on 28 December (`Cannot read properties of null (reading 'byteLength')`, from a TCP socket's close while suspended) is another fault, not looked into here.
+
+### [1094](1094-the-last-screen-shown-as-the-app-starts.md) The last screen shown as the iPhone app starts, and its page loaded while the host gets ready
+
+*Later* ([What was tried and is not done](1094-the-last-screen-shown-as-the-app-starts.md#what-was-tried-and-is-not-done)):
+
+- Less of the host's code at the start: The libraries for PDFs and fonts (6.7 MB) kept out of what is read, and the code packed so that Bare does not look through it for imports: 434, 432 and 434 ms to read it on a…
+- The carries' questions asked without git: The wait only moved to the next to ask, as every workspace needs git's thread to open.
+- Your settings opened after the first screen: They cost a healthy start little, and since 1090 the page waits for them.
+
+*Not decided* ([Not decided](1094-the-last-screen-shown-as-the-app-starts.md#not-decided)):
+
+- A picture of what the page does not come back to: an open dialog, Settings, the keyboard's room under the text.
+- Whether the picture should say that it is one, where a start is slow.
+
+*Later* ([Later](1094-the-last-screen-shown-as-the-app-starts.md#later)):
+
+- Measured on an iPhone, by the log's lines.
+- The desktop app's page loaded while its hub gets ready, as the hub now allows.
+- The page's files served by the app itself, before the host's code is read: a second or more on the iPhone.
+- Bare's TCP tells that a server has closed before it has let go of it, and refuses a new one made at the same place in memory meanwhile: its authors to be told.
 
 ## How Kuraa is made
 

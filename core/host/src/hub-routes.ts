@@ -918,6 +918,12 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
   },
 ];
 
+/** Whether a request is for one of the page's own files (HUB_OPEN's), which a hub answers before it is ready (1094). */
+export function asksPageFile(req: IncomingMessage, staticDir: string | undefined): boolean {
+  const url = requestUrl(req);
+  return !!url && READS.has(req.method ?? 'GET') && pageFile(staticDir, url.pathname);
+}
+
 /** Every request to the hub: its API, a workspace's (passed to its host), your identity's, and the app's own files. */
 export async function hubRequest(hub: HubServed, parts: HubParts, own: HubOwn, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = requestUrl(req);

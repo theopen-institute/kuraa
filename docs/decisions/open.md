@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 584 left for later, in 434 records.
-362 not decided and 588 left for later, in 435 records.
+362 not decided and 587 left for later, in 436 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -21,10 +20,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 63
-- [How Kuraa is made](#how-kuraa-is-made): 35
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 65
-- [How Kuraa is made](#how-kuraa-is-made): 36
+- [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
 
@@ -2602,9 +2599,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - An address emptied of its backup in Kuraa still holds what was there.
 - Two computers of yours moving to the same fork at the same moment, before either hears of the other, each make a repository.
 
-### [1082](1082-changes-not-kept-said-wherever-you-are.md) Changes of yours not kept, said wherever you are
+### [1084](1084-changes-not-kept-said-wherever-you-are.md) Changes of yours not kept, said wherever you are
 
-*Later* ([Later](1082-changes-not-kept-said-wherever-you-are.md#later)):
+*Later* ([Later](1084-changes-not-kept-said-wherever-you-are.md#later)):
 
 - Seen on one of your devices, seen on them all: each browser keeps what it has shown.
 - Kuraa Notes says nothing of them.

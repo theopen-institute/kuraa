@@ -11,7 +11,7 @@ import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { clashLines, fromServersLines, healthLines, type HealthFacts, type HealthLine } from './workspaceHealth.js';
 
-/** `yours`: for someone who sees no more of it (seesHealth), their own changes that had no effect alone (1082). */
+/** `yours`: for someone who sees no more of it (seesHealth), their own changes that had no effect alone (1084). */
 const props = defineProps<{ api: HostApi; facts: HealthFacts | null; yours?: boolean }>();
 /** The facts changed by something done here: read again by whoever holds them. */
 const emit = defineEmits<{ changed: [] }>();

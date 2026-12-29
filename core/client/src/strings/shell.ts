@@ -322,7 +322,7 @@ export const shellStrings = {
     which: (paths: string[]) => (paths.length > 12 ? `${paths.slice(0, 12).join('\n')}\n…and ${paths.length - 12} more` : paths.join('\n')),
   }, 'heldDeletions'),
 
-  /** Changes of yours that were not kept (1082), over the page; and their files, in its dialog. */
+  /** Changes of yours that were not kept (1084), over the page; and their files, in its dialog. */
   notKept: messages('core', {
     title: (n: number) => `Your changes to ${count(n, 'file', 'files')} were not kept.`,
     see: 'See them…',

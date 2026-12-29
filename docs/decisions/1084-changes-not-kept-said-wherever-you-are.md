@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0072, 0744, 1005]
 ---
-# 1082 · Changes of yours not kept, said wherever you are
+# 1084 · Changes of yours not kept, said wherever you are
 
 **Status: done (2026-12-29).** Asked for by the owner, from the open items, on the condition that the mend improve the
 code generally and not add a case to it.

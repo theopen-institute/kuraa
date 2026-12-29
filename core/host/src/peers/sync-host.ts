@@ -42,7 +42,7 @@ export interface SyncHost {
   onRefsChanged(fn: () => void): () => void;
   /** The commit that last changed a file, as committed. */
   committedAt(path: string): Promise<string | null>;
-  /** Every file's changes not kept lately (1082), whoever made them, the latest first (not-kept.ts). */
+  /** Every file's changes not kept lately (1084), whoever made them, the latest first (not-kept.ts). */
   notKeptLately(): Promise<{ path: string; commit: string; at: number; signer: string | null }[]>;
 
   /** Bring a device's branch into the working tree (0066: judged by `gate`). */

@@ -62,7 +62,7 @@ async function loadPeers() {
 onMounted(() => void loadPeers());
 /**
  * Its health and what it is made of (0744), its owner's and admins' (anyone's where there is no policy yet): read as
- * the section opens, never kept. Anyone else is told there of their own changes that had no effect alone (1082).
+ * the section opens, never kept. Anyone else is told there of their own changes that had no effect alone (1084).
  */
 const { facts, load: loadHealth } = useHealthFacts(() => props.api);
 const health = computed(() => seesHealth(peers.value));

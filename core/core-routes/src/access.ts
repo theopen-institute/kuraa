@@ -24,7 +24,7 @@ export interface FileAccess {
   notYours?: true;
 }
 
-/** A file with changes of yours that were not kept lately (1082). */
+/** A file with changes of yours that were not kept lately (1084). */
 export interface NotKeptFile {
   path: string;
   /** Those changes' commits, the latest first; and the file they changed, where it is your own beside `path`. */
@@ -144,7 +144,7 @@ type Whom = string[];
 export const ACCESS = {
   /** Who may change a file (0066), and who reads it. */
   file: coreRoute({ method: 'GET', path: '/api/access', query: wire<{ path: string }>(), reply: wire<FileAccess>() }),
-  /** Your changes that were not kept lately (1082), in every file, the latest first. */
+  /** Your changes that were not kept lately (1084), in every file, the latest first. */
   notKept: coreRoute({ method: 'GET', path: '/api/not-kept', reply: wire<{ files: NotKeptFile[] }>() }),
   /** Whether you may make a file in a folder ('' the top), by the rules there (0508). */
   mayMake: coreRoute({ method: 'GET', path: '/api/access/make', query: wire<{ folder: string }>(), reply: wire<{ may?: boolean }>() }),

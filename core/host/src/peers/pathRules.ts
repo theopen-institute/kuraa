@@ -17,7 +17,7 @@ import { HttpError, NotAllowed } from '../base/errors.js';
 import { interchangeOf, runsCode } from '@kuraa-writer/kernel/semantics';
 import type { Publications } from '@kuraa-writer/page-kit';
 
-/** A file with changes of this person's that were not kept lately (1082). */
+/** A file with changes of this person's that were not kept lately (1084). */
 export interface NotKeptFile {
   path: string;
   /** Those changes' commits, the latest first; and the file they changed, where it is their own beside `path`. */
@@ -243,7 +243,7 @@ export class PathRules {
     return mayChangeHere(policy, o.person !== undefined ? o.person : me, path, space, beside);
   }
 
-  /** This person's changes not kept lately, of every file (1082), the latest first: whose each is, by its signature. */
+  /** This person's changes not kept lately, of every file (1084), the latest first: whose each is, by its signature. */
   private async yoursNotKept(me: string | null): Promise<{ path: string; commit: string; at: number }[]> {
     if (!me) return [];
     const out: { path: string; commit: string; at: number }[] = [];
@@ -252,7 +252,7 @@ export class PathRules {
   }
 
   /**
-   * The files with changes of this person's that were not kept lately (1082), the latest first, to tell them wherever
+   * The files with changes of this person's that were not kept lately (1084), the latest first, to tell them wherever
    * they are: each with those changes, and whether it is here to be opened. Their own file beside a document (0082) is
    * said as the document.
    */

@@ -368,7 +368,7 @@ export class HostApi {
   access(path: string) { return this.call(ACCESS.file, { query: { path } }); }
   /** Whether you may make a file in a folder ('' the top), by the rules there (0508); a host from before says nothing: you may. */
   async mayMake(folder: string) { return (await this.call(ACCESS.mayMake, { query: { folder } })).may !== false; }
-  /** Your changes that were not kept lately (1082), in every file. */
+  /** Your changes that were not kept lately (1084), in every file. */
   notKept() { return this.call(ACCESS.notKept); }
   rules() { return this.call(ACCESS.rules); }
   /** What the workspace is made of, counted (0744): its owner's and admins'. */

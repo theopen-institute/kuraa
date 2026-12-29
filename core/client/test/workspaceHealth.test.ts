@@ -54,7 +54,7 @@ describe('a workspace’s health', () => {
     ]);
   });
 
-  it('says to someone who sees no more of it their own changes that had no effect, alone (1082)', () => {
+  it('says to someone who sees no more of it their own changes that had no effect, alone (1084)', () => {
     const rules = { admin: false, rules: [], groups: [], clashes: [
       { lost: 'a'.repeat(64), words: 'You put Di in editors, but it had no effect', redo: false, yours: true as const },
       { lost: 'b'.repeat(64), words: 'Cy took Di out, but it had no effect', redo: false },

@@ -13,7 +13,7 @@ export interface ClashInfo {
   /** The change that did not count: refused where it fell in the order. */
   lost: string;
   words: string;
-  /** Made by this person (1082): said to them, whoever else is told. */
+  /** Made by this person (1084): said to them, whoever else is told. */
   yours?: true;
   /** Whether this person may make the change that lost again, after both. */
   redo: boolean;

@@ -432,7 +432,7 @@ describe('equal members, and forks', () => {
     expect((await history(b)).map((c) => c.kind)).toContain('not-kept');
     expect((await b.host.peers!.access('chapters/two.md')).notKept.map((n) => n.commit)).toEqual([notKept!.hash]);
     expect((await a.host.peers!.access('chapters/two.md')).notKept).toEqual([]);
-    // And told wherever he is (1082): the file is in no list to be opened. A picture beside it, byte for byte. Not Ada.
+    // And told wherever he is (1084): the file is in no list to be opened. A picture beside it, byte for byte. Not Ada.
     const said = async (h: RunningHost) => ((await (await api(h, '/api/not-kept')).json()) as { files: { path: string; commits: string[]; here: boolean }[] }).files;
     expect(await said(b)).toEqual([expect.objectContaining({ path: 'chapters/two.md', commits: [notKept!.hash], here: false })]);
     expect(await said(a)).toEqual([]);

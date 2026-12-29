@@ -1,4 +1,4 @@
-// Your changes that were not kept (0072, 1082), said once on this browser: over the page, wherever you are in the
+// Your changes that were not kept (0072, 1084), said once on this browser: over the page, wherever you are in the
 // workspace, and above the document they were made in. Seen in one place, they are seen in the other.
 import { ref } from 'vue';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';

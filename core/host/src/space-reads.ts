@@ -131,7 +131,7 @@ export class SpaceReads {
 
   private lately: NotKeptLately | null = null;
 
-  /** Every file's changes not kept lately (1082), whoever made them, the latest first (not-kept.ts, NotKeptLately). */
+  /** Every file's changes not kept lately (1084), whoever made them, the latest first (not-kept.ts, NotKeptLately). */
   notKeptLately(): Promise<NotKeptLate[]> {
     this.lately ??= new NotKeptLately(this.host.git);
     return this.lately.in(['HEAD', ...(this.host.spaces?.ids() ?? []).flatMap((id) => this.host.spaces.refOf(id) ?? [])]);

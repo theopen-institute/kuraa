@@ -68,7 +68,7 @@ export function seesHealth(peers: PeersInfo | null): boolean {
   return !peers.removed && (!peers.people?.founded || !!peers.people.admin);
 }
 
-/** Changes to the workspace itself that had no effect, a line each; `yours`: those this person made alone (1082). */
+/** Changes to the workspace itself that had no effect, a line each; `yours`: those this person made alone (1084). */
 export function clashLines(f: HealthFacts, yours = false): HealthLine[] {
   return (f.rules?.clashes ?? []).filter((c) => !yours || c.yours).map((c) => ({ level: 'failing', text: c.words, ...(c.where ? { detail: c.where } : {}), dismiss: c.lost, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) }));
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Your changes that were not kept lately (1082), from the bar over the page: each file, with a way to them. One that is
+// Your changes that were not kept lately (1084), from the bar over the page: each file, with a way to them. One that is
 // here is opened, where its own bar shows them (AccessBar.vue); one that is not (never taken in, or deleted since) is
 // saved as a copy, from the history.
 import { ref, shallowRef } from 'vue';

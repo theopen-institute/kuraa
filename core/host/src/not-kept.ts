@@ -67,7 +67,7 @@ export interface NotKeptLate extends NotKept {
 export const TOLD_MS = 30 * 24 * 60 * 60_000;
 
 /**
- * Every file's changes not kept lately (1082), whoever made them, for the person whose they are to be told of them
+ * Every file's changes not kept lately (1084), whoever made them, for the person whose they are to be told of them
  * wherever they are: a file never taken in is not there to be opened, and nothing said so (1005). Each history is read
  * once, then only what came to it since. One whose file has had the same text since, put back by whoever may (1005,
  * 1039) or made again, is told of no more.

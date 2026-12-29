@@ -1179,7 +1179,7 @@ const saving = computed(() => status.value?.saving ?? null);
 // Files deleted many at once, outside the app or on another device: your answers, from the bars over the page (0821,
 // 0822, 0824; heldDeletions.ts).
 const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
-// Your changes that were not kept, in any file (1082; notKept.ts): over the page until seen. Not said of the one open,
+// Your changes that were not kept, in any file (1084; notKept.ts): over the page until seen. Not said of the one open,
 // whose own bar says so.
 const notKeptToSay = computed(() => unseenOf(link.value?.notKept ?? []).filter((f) => f.path !== path.value));
 /** Those the dialog lists, while it is open. */
@@ -1556,7 +1556,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <button type="button" data-testid="deleted-elsewhere-put-back" :title="S.deletedElsewhere.putBackTitle" @click="putBackDeletedElsewhere(d.id)">{{ S.deletedElsewhere.putBack }}</button>
       <button type="button" data-testid="deleted-elsewhere-ok" @click="seenDeletedElsewhere(d.id)">{{ S.deletedElsewhere.ok }}</button>
     </div>
-    <!-- Changes of yours that were not kept, in any file (1082): said once, wherever you are in it. -->
+    <!-- Changes of yours that were not kept, in any file (1084): said once, wherever you are in it. -->
     <div v-if="notKeptToSay.length" class="banner warn" role="status" data-testid="not-kept-banner">
       {{ S.notKept.title(notKeptToSay.length) }}
       <button type="button" data-testid="not-kept-see" @click="notKeptShown = notKeptToSay">{{ S.notKept.see }}</button>

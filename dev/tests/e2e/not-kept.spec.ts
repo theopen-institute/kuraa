@@ -1,4 +1,4 @@
-// Your changes that were not kept, said over the page (1082): how many files, a list of them, one that is here opened,
+// Your changes that were not kept, said over the page (1084): how many files, a list of them, one that is here opened,
 // one that is not saved as a copy, and said no more once seen. Which there are is the host's to say (peers-forks.test.ts):
 // here its answer is given.
 import { expect, test } from '@playwright/test';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { startHost } from '../../../core/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 
-test('changes of yours not kept are said over the page: the file here opened, the other saved as a copy (1082)', async ({ page }) => {
+test('changes of yours not kept are said over the page: the file here opened, the other saved as a copy (1084)', async ({ page }) => {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-not-kept-'));
   const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' }).trim();
   git('init', '-q', '-b', 'main');

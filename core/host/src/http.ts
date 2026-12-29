@@ -554,7 +554,7 @@ const historyRoutes: Route[] = [
 
   served(HISTORY.textAt, async ({ host, res, query, params }) => {
     const path = host.relPath(query(PathIn).path);
-    // As it is, byte for byte: a picture's too (1082).
+    // As it is, byte for byte: a picture's too (1084).
     const bytes = await host.git.fileAt(params.commit, path);
     if (bytes === null) throw new HttpError(404, 'Not found at that commit');
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'x-content-type-options': 'nosniff' });
@@ -782,7 +782,7 @@ const peerRoutes: Route[] = [
     const { path } = query(PathIn);
     return host.peers ? await host.peers.access(path) : { canWrite: true, rule: null, admin: false, you: null, readers: null, notKept: [] };
   }),
-  // Your changes that were not kept lately (1082), in every file.
+  // Your changes that were not kept lately (1084), in every file.
   served(ACCESS.notKept, async ({ host }) => ({ files: host.peers ? await host.peers.notKept() : [] })),
   // Whether this person may make a file in a folder ('' the top), by the rules that hold there (0508): ＋ offered or not.
   served(ACCESS.mayMake, async ({ host, q }) => {

@@ -1923,7 +1923,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1089-only-what-is-checked-is-deleted.md#not-decided)):
 
-- Whether a damaged pack's objects that no whole copy has are set aside as the pack is mended (0860), not dropped with it.
+- Whether a damaged pack is set aside as it is mended (0860), where it held something no whole copy has, not dropped.
 
 *Later* ([Later](1089-only-what-is-checked-is-deleted.md#later)):
 

@@ -36,8 +36,10 @@ held; a past version goes once a whole copy has proved that it has it. Four did 
 
 ## Not decided
 
-- Whether a damaged pack's objects that no whole copy has are set aside as the pack is mended
-  ([0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md)), not dropped with it.
+- Whether a damaged pack is set aside as it is mended ([0860](0860-damaged-commits-and-packs-mended-from-the-whole-history.md)),
+  where it held something no whole copy has, not dropped. Tried on 2026-12-29: a version only this device had, stored
+  against a damaged one, went with the pack, though its own bytes were sound and git read it once the damaged one was
+  written back. libgit2 did not, so getting it back takes a step of its own; keeping the pack does not.
 
 ## Later
 

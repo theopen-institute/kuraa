@@ -6,7 +6,7 @@ import type { Page } from '@kuraa-writer/page-kit';
 import type { SyncState } from '@kuraa-writer/page-kit';
 import type { ConnectionStatus, Peer } from '@kuraa-writer/session/client';
 import type { DeletedElsewhere } from '@kuraa-writer/core-routes';
-import type { RoomInfo } from './api.js';
+import type { NotKeptFile, RoomInfo } from './api.js';
 import type { CopiesNews } from './claims.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
@@ -84,6 +84,8 @@ export interface WorkspaceLink {
   heldDeletions?: string[];
   /** Many files deleted on another device, put away on this one (0822), not yet seen. */
   deletedElsewhere?: DeletedElsewhere[];
+  /** Files with changes of yours that were not kept lately (1082): said over the page until seen. */
+  notKept?: NotKeptFile[];
   /** What this device's last check of its history found damaged and could not mend (0826); null where nothing. */
   historyProblem?: string | null;
   /** Claims of ownership made in it, and that it goes on as two copies (1074): said over the page until dismissed. */

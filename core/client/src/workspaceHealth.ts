@@ -68,6 +68,11 @@ export function seesHealth(peers: PeersInfo | null): boolean {
   return !peers.removed && (!peers.people?.founded || !!peers.people.admin);
 }
 
+/** Changes to the workspace itself that had no effect, a line each; `yours`: those this person made alone (1082). */
+export function clashLines(f: HealthFacts, yours = false): HealthLine[] {
+  return (f.rules?.clashes ?? []).filter((c) => !yours || c.yours).map((c) => ({ level: 'failing', text: c.words, ...(c.where ? { detail: c.where } : {}), dismiss: c.lost, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) }));
+}
+
 /** What is wrong, a line each, the failing first; none where all is well. */
 export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   const out: HealthLine[] = [];
@@ -160,7 +165,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   for (const c of f.counted?.carries ?? []) if (!c.carried) out.push({ level: 'delayed', text: S.health.notCarried(c.what, c.why ?? '') });
   // Changes that did not count (0078, 0504): each with why, made again by whoever may (0876: here, from a tile of their own).
   // Each may be dismissed (0937): nothing changes but that it is no longer said here.
-  for (const c of f.rules?.clashes ?? []) out.push({ level: 'failing', text: c.words, ...(c.where ? { detail: c.where } : {}), dismiss: c.lost, ...(c.redo ? { redo: c.lost, ...(c.redoWords ? { redoWords: c.redoWords } : {}) } : {}) });
+  out.push(...clashLines(f));
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'failing' ? -1 : 1));
 }
 

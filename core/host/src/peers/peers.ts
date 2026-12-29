@@ -43,7 +43,7 @@ import { ReturnedWork } from './returned.js';
 import { Members, type ClaimLink, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { mayChange as mayChangeAt } from './gate.js';
 import { commitSigner } from '../signing.js';
-import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
+import { PathRules, type FileAccess, type NotKeptFile, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
@@ -871,6 +871,11 @@ export class Peers {
   }
 
   /** Who may change and read what, and pages published (0066, 0069, 0268): pathRules.ts. */
+  /** The files with changes of this person's that were not kept lately (1082). */
+  notKept(): Promise<NotKeptFile[]> {
+    return this.paths.notKept();
+  }
+
   access(path: string): Promise<FileAccess> {
     return this.paths.access(path);
   }

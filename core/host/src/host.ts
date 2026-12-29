@@ -38,6 +38,7 @@ import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
+import type { NotKeptLate } from './not-kept.js';
 import { type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
 import type { WorkRun } from './run-work.js';
 import { Drawings } from './drawings.js';
@@ -1514,6 +1515,11 @@ export class Host implements HostPorts, HostServed {
   /** Changes to a file that were not kept (0072): each the commit proposing its text, and the merge; newest first. */
   notKept(path: string): Promise<{ commit: string; merge: string | null }[]> {
     return this.reads.notKept(path);
+  }
+
+  /** Every file's changes not kept lately (1082), whoever made them, the latest first. */
+  notKeptLately(): Promise<NotKeptLate[]> {
+    return this.reads.notKeptLately();
   }
 
   /**

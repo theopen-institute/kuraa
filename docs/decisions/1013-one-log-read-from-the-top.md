@@ -422,7 +422,7 @@ In full in this file's history. In short:
   device to keep what it had read as settled, and would speak in harmless cases too (two of the owner's devices
   that began apart). The owner, 24 December: not in 0.37.
 - **A member whose own change was refused is told** (the audit of 23 December): Health shows refusals to the owner
-  and the admins alone.
+  and the admins alone. *Done in [1082](1082-changes-not-kept-said-wherever-you-are.md).*
 - **Changes made without knowing of each other, in the order of their makers' dates** where no other rule orders
   them (they go by ID now): closer to what people expect, and a wrong clock would reach only what is not placed.
 - **A writer that has written 60 checkpoints in an hour tries again by itself**: it waited for the next change.

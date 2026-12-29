@@ -13,6 +13,8 @@ export interface ClashInfo {
   /** The change that did not count: refused where it fell in the order. */
   lost: string;
   words: string;
+  /** Made by this person (1082): said to them, whoever else is told. */
+  yours?: true;
   /** Whether this person may make the change that lost again, after both. */
   redo: boolean;
   /** What making it again does, where it is not the same change (a join made again is a grant of its place: 0923). */
@@ -110,7 +112,7 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
     const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}${when ? ` on ${day(when)}` : ''}, but it had no effect: ${why}.${first ? ` ${first}` : ''}`;
     const again = redo && lost.op.t === 'join' ? joinAgain(lost.op.group, name(lostBy)) : null;
     const placed = refusals ? await whereOf(refusals, c.lost, lost, c.refused, lostBy, signedOut.has(c.lost), counted, personOf, name, path, madeAt) : {};
-    out.push({ lost: c.lost, words, redo, ...(again ? { redoWords: again } : {}), ...placed });
+    out.push({ lost: c.lost, words, redo, ...(lostBy && lostBy === me ? { yours: true as const } : {}), ...(again ? { redoWords: again } : {}), ...placed });
   }
   return out;
 }

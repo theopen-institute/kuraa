@@ -605,7 +605,8 @@ Each item a branch of its own with the test that shows it, merged one at a time,
 ## Later
 
 - A removal made on a device still waiting for the workspace's history names no commits, so nothing of the removed
-  person's counts by it (A1): made to wait, or refused there, without stopping someone from leaving such a copy.
+  person's counts by it (A1): made to wait, or refused there, without stopping someone from leaving such a copy. *Done in 0.37.0:
+  refused there (`cutoffFor` in node.ts), leaving too, until the history is here.*
 - A first copy refused for want of a commit that says whether a removed person's work still counts (A1) stays refused
   if that commit never comes; it could be taken as its sender holds it.
 - What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`,

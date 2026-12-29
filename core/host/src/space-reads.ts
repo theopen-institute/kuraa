@@ -5,7 +5,7 @@ import { relative, sep } from 'node:path';
 import { HttpError } from './base/errors.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import type { Peers } from './peers/index.js';
-import { notKeptAt, notTaken, type NotKept } from './not-kept.js';
+import { notKeptAt, NotKeptLately, notTaken, type NotKept, type NotKeptLate } from './not-kept.js';
 import type { Repository } from './repository.js';
 import type { RoomRecord } from './room-records.js';
 import type { Spaces } from './spaces.js';
@@ -127,6 +127,14 @@ export class SpaceReads {
    */
   async notKept(path: string): Promise<NotKept[]> {
     return [...(await notTaken(this.host.git, path)), ...(await this.keptOut(path))];
+  }
+
+  private lately: NotKeptLately | null = null;
+
+  /** Every file's changes not kept lately (1082), whoever made them, the latest first (not-kept.ts, NotKeptLately). */
+  notKeptLately(): Promise<NotKeptLate[]> {
+    this.lately ??= new NotKeptLately(this.host.git);
+    return this.lately.in(['HEAD', ...(this.host.spaces?.ids() ?? []).flatMap((id) => this.host.spaces.refOf(id) ?? [])]);
   }
 
   private async keptOut(path: string): Promise<NotKept[]> {

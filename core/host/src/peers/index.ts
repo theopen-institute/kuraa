@@ -12,7 +12,7 @@ export { backupXwingHere } from './backupXwing.js';
 export { DEVICE_NAME_MAX, deviceLabel, unnamedDevice } from './config.js';
 export { opCounts } from './cuts.js';
 export { DATA, dataRefs, fetchedFrom, type DataChannel, type PeerData } from './data.js';
-export { POLICY_TRAILER, REFUSED_TRAILER, WORKSPACE_TRAILER, trailers, type GateResult } from './gate.js';
+export { POLICY_TRAILER, REFUSING, WORKSPACE_TRAILER, refusalsIn, trailers, type GateResult } from './gate.js';
 export type { AskedKey, MoveInPending } from './holder.js';
 export { portableFrom, portableOf, type PortableWorkspace, type YouSource } from './portable.js';
 export { Identity } from './identity.js';

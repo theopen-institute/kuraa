@@ -51,7 +51,7 @@ function mountBare(setup: () => void) {
   return app;
 }
 
-/** A host answering its link's five questions; `peers` as given. */
+/** A host answering its six questions; `peers` as given. */
 function host(baseUrl: string, peers: () => Promise<PeersInfo>) {
   return {
     baseUrl,
@@ -59,6 +59,7 @@ function host(baseUrl: string, peers: () => Promise<PeersInfo>) {
     backups: vi.fn(async () => ({ backups: [] })),
     heldDeletions: vi.fn(async () => ({ held: [] })),
     deletedElsewhere: vi.fn(async () => ({ notices: [] })),
+    notKept: vi.fn(async () => ({ files: [] })),
     historyChecked: vi.fn(async () => ({ checked: null })),
   };
 }

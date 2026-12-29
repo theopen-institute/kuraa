@@ -352,6 +352,8 @@ export class HostApi {
   restoreDeleted(undo: string) { return this.call(FILES.restore, { body: { undo, by: credited() } }); }
   version(path: string | null, message: string) { return this.call(HISTORY.version, { body: { path, message } }); }
   history(path: string) { return this.call(HISTORY.commits, { query: { path } }).then((r) => r.commits); }
+  /** The same, any file's, as it is (a picture's). */
+  async bytesAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).blob(); }
   async textAt(commit: string, path: string) { return (await this.call(HISTORY.textAt, { params: { commit }, query: { path } })).text(); }
   components() { return this.call(WORKSPACE.components); }
   /** Tools, and how each stands on the host's computer. */
@@ -366,6 +368,8 @@ export class HostApi {
   access(path: string) { return this.call(ACCESS.file, { query: { path } }); }
   /** Whether you may make a file in a folder ('' the top), by the rules there (0508); a host from before says nothing: you may. */
   async mayMake(folder: string) { return (await this.call(ACCESS.mayMake, { query: { folder } })).may !== false; }
+  /** Your changes that were not kept lately (1082), in every file. */
+  notKept() { return this.call(ACCESS.notKept); }
   rules() { return this.call(ACCESS.rules); }
   /** What the workspace is made of, counted (0744): its owner's and admins'. */
   health() { return this.call(ACCESS.health); }

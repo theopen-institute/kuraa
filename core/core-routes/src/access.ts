@@ -24,6 +24,18 @@ export interface FileAccess {
   notYours?: true;
 }
 
+/** A file with changes of yours that were not kept lately (1082). */
+export interface NotKeptFile {
+  path: string;
+  /** Those changes' commits, the latest first; and the file they changed, where it is your own beside `path`. */
+  commits: string[];
+  file: string;
+  /** When the latest was made. */
+  date: string;
+  /** Whether the file is here, to be opened. */
+  here: boolean;
+}
+
 /** A file's or folder's permissions (0069), for its Permissions… dialog. */
 export interface PermissionsInfo {
   path: string;
@@ -49,7 +61,7 @@ export interface RulesInfo {
   /** The owner's alone (0687): files they hold that their file list leaves out, their readers not including them; who reads each in words. */
   notListed?: { path: string; readers: string }[];
   /** Changes that did not count, the latest first: refused where they fell in the one order (0504), or of two made at the same time the one giving more (0078); in words, with why, and whether you may make it again (not where that would change nothing), and what that does where it is not the same change (0923). */
-  clashes?: { lost: string; words: string; redo: boolean; redoWords?: string; place?: number; cause?: { id: string; place?: number }; where?: string }[];
+  clashes?: { lost: string; words: string; yours?: true; redo: boolean; redoWords?: string; place?: number; cause?: { id: string; place?: number }; where?: string }[];
   /**
    * Sealed (0073, step 5): spaces you read whose audience proposes someone you have not agreed to (the owner, by the
    * workspace's rule), each by one of its files, with how many it holds, who reads it now and who is proposed, in words.
@@ -132,6 +144,8 @@ type Whom = string[];
 export const ACCESS = {
   /** Who may change a file (0066), and who reads it. */
   file: coreRoute({ method: 'GET', path: '/api/access', query: wire<{ path: string }>(), reply: wire<FileAccess>() }),
+  /** Your changes that were not kept lately (1082), in every file, the latest first. */
+  notKept: coreRoute({ method: 'GET', path: '/api/not-kept', reply: wire<{ files: NotKeptFile[] }>() }),
   /** Whether you may make a file in a folder ('' the top), by the rules there (0508). */
   mayMake: coreRoute({ method: 'GET', path: '/api/access/make', query: wire<{ folder: string }>(), reply: wire<{ may?: boolean }>() }),
   /** A file's or folder's permissions (0069). */

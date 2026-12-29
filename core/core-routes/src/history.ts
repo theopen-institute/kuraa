@@ -31,7 +31,7 @@ export const HISTORY = {
   version: coreRoute({ method: 'POST', path: '/api/versions', body: wire<{ path: string | null; message: string }>(), reply: wire<{ commit: string | null }>() }),
   /** A file's history, newest first, with changes not kept (0072) among it. */
   commits: coreRoute({ method: 'GET', path: '/api/history', query: wire<{ path: string }>(), reply: wire<{ commits: CommitInfo[] }>() }),
-  /** A file's text at a commit. */
+  /** A file at a commit, byte for byte. */
   textAt: coreRoute({ method: 'GET', path: '/api/history/:commit', params: { commit: HASH }, query: wire<{ path: string }>(), reply: BYTES }),
   /** Who made a commit, and when (ISO). */
   commit: coreRoute({ method: 'GET', path: '/api/commits/:hash', params: { hash: HASH }, reply: wire<{ author: string; date: string }>() }),

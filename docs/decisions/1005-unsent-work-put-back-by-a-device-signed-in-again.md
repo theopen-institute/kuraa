@@ -5,6 +5,10 @@ changes: [0433, 0066]
 ---
 # 1005 · Unsent work put back by a device signed in again
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1082](1082-changes-not-kept-said-wherever-you-are.md).
+<!-- /made -->
+
 > Changes [0433](0433-your-devices-and-a-device-removed-comes-back.md) (what a device signed in again brings back) and
 > [0066](0066-permissions-without-a-centre.md) (what becomes of a change a cutoff refuses, on the device that made it).
 
@@ -34,3 +38,4 @@ Decided:
 - A device removed as lost or stolen (0916) joins again as a new copy: work it had not sent stays in the copy before,
   and is not brought over.
 - Work refused for another reason, in a file never taken in, is still said nowhere in the app.
+  *Done in [1082](1082-changes-not-kept-said-wherever-you-are.md).*

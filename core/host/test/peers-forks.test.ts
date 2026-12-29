@@ -432,7 +432,25 @@ describe('equal members, and forks', () => {
     expect((await history(b)).map((c) => c.kind)).toContain('not-kept');
     expect((await b.host.peers!.access('chapters/two.md')).notKept.map((n) => n.commit)).toEqual([notKept!.hash]);
     expect((await a.host.peers!.access('chapters/two.md')).notKept).toEqual([]);
-  });
+    // And told wherever he is (1082): the file is in no list to be opened. A picture beside it, byte for byte. Not Ada.
+    const said = async (h: RunningHost) => ((await (await api(h, '/api/not-kept')).json()) as { files: { path: string; commits: string[]; here: boolean }[] }).files;
+    expect(await said(b)).toEqual([expect.objectContaining({ path: 'chapters/two.md', commits: [notKept!.hash], here: false })]);
+    expect(await said(a)).toEqual([]);
+    const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xfe]);
+    writeFileSync(join(dirB, 'chapters', 'two.png'), picture);
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['chapters/two.png'], 'Add chapters/two.png'));
+    await until(async () => (await said(b)).length === 2, 20_000, 'the picture said too');
+    const png = (await said(b)).find((f) => f.path === 'chapters/two.png')!;
+    expect(Buffer.from(await (await api(b, `/api/history/${png.commits[0]}?path=${encodeURIComponent('chapters/two.png')}`)).arrayBuffer())).toEqual(picture);
+    // Ada makes his chapter hers, as he left it: it is kept now, and said no more; nor once it is changed since.
+    writeFileSync(join(dirA, 'chapters', 'two.md'), '# Two\n\nBo’s.\n');
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['chapters/two.md'], 'Take up chapters/two.md'));
+    await until(async () => (await said(b)).every((f) => f.path !== 'chapters/two.md'), 20_000, 'his chapter said no more');
+    writeFileSync(join(dirA, 'chapters', 'two.md'), '# Two\n\nBo’s, and Ada’s.\n');
+    await a.host.serial((turn) => a.host.commitPaths(turn, ['chapters/two.md'], 'Edit chapters/two.md'));
+    await until(() => git(dirB, 'show', 'HEAD:chapters/two.md').includes('and Ada’s'), 20_000, 'her edit at Bo’s');
+    expect((await said(b)).map((f) => f.path)).toEqual(['chapters/two.png']);
+  }, 120_000 * SLOW);
 
   it('take live edits only from those who may change the document; theirs reach everyone (0066)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));

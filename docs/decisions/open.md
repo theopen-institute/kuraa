@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 585 left for later, in 433 records.
+363 not decided and 584 left for later, in 434 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
-- [How Kuraa is made](#how-kuraa-is-made): 36
+- [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
 
@@ -2302,7 +2302,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1005-unsent-work-put-back-by-a-device-signed-in-again.md#later)):
 
 - A device removed as lost or stolen (0916) joins again as a new copy: work it had not sent stays in the copy before, and is not brought over.
-- Work refused for another reason, in a file never taken in, is still said nowhere in the app.
 
 ### [1010](1010-an-identity-retired-without-a-new-rule.md) An identity retired without a new rule
 
@@ -2330,7 +2329,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1013-one-log-read-from-the-top.md#later)):
 
 - Health saying when what a device had read as settled is settled no more (the seventh audit): the sign that another branch was read over the one it knew, which would also show the two-key case left above.
-- A member whose own change was refused is told (the audit of 23 December): Health shows refusals to the owner and the admins alone.
 - Changes made without knowing of each other, in the order of their makers' dates: where no other rule orders them (they go by ID now): closer to what people expect, and a wrong clock would reach only what is not placed.
 - A test that opens a data folder really written by 0.36 (the audit of 23 December): there is none; records made by 0.36.4's code are read (`histories-0.36.4`).
 - The limits on records as they arrive, and the chain reader's "could this key ever be an owner's", made simpler: they are each device's own, and need no change of protocol.
@@ -2598,6 +2596,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - An address emptied of its backup in Kuraa still holds what was there.
 - Two computers of yours moving to the same fork at the same moment, before either hears of the other, each make a repository.
+
+### [1082](1082-changes-not-kept-said-wherever-you-are.md) Changes of yours not kept, said wherever you are
+
+*Later* ([Later](1082-changes-not-kept-said-wherever-you-are.md#later)):
+
+- Seen on one of your devices, seen on them all: each browser keeps what it has shown.
+- Kuraa Notes says nothing of them.
 
 ## Hosts, hubs and servers
 
@@ -3334,7 +3339,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1000-what-the-review-of-21-december-found.md#later)):
 
-- A removal made on a device still waiting for the workspace's history names no commits, so nothing of the removed person's counts by it (A1): made to wait, or refused there, without stopping someone from leaving such…
 - A first copy refused for want of a commit that says whether a removed person's work still counts (A1) stays refused if that commit never comes; it could be taken as its sender holds it.
 - What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`, `sealing.ts`, `boxKey.ts` and most of `core/signer`; the transports (relay, TCP, LAN, tunnels,…
 - History synced by tips alone (0227's): the tracking refs of every remote said as haves, which mends two devices that each synced through a server and never with each other.

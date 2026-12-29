@@ -43,7 +43,7 @@ import { backupNamed } from './backupKey.js';
 import type { Refusals } from './clashes.js';
 import { checkpointsBefore } from './checkpoints.js';
 import { followsFrom, pinIn, policyRead, possibleOwners, recordOrder, stateBegun, type SettledRecords } from './policyOrder.js';
-import { beginningsIn, byKeyOnceOf, goesOnFrom, lineOf, linesOf, sameLine, type Lines } from './beginnings.js';
+import { beginningsIn, byKeyOnceOf, elsewhere, goesOnFrom, lineOf, linesOf, sameLine, type Lines, type Stands } from './beginnings.js';
 import { placesDevices } from './log.js';
 import { Readings, type Reread } from './reading.js';
 import { Inviting, type LinksShut } from './inviting.js';
@@ -1645,9 +1645,9 @@ export class Identity {
       const pin = await this.pin();
       if (!ws || !pin) return went;
       const policies = (await this.records()).filter((r) => r.kind === 'policy' && r.workspace === ws.id && !!r.signer);
-      const pinned = policies.find((r) => r.subject === pin);
-      const from = pinned ? goesOnFrom(pinned) : undefined;
-      if (!policies.some((r) => r.subject !== pin && (goesOnFrom(r) === pin || (!!from && goesOnFrom(r) === from)))) return went;
+      const from = new Map(policies.flatMap((r) => (r.op?.t === 'genesis' ? [[r.subject, goesOnFrom(r)] as const] : [])));
+      const line = lineOf(pin, (id) => from.get(id));
+      if (![...from.keys()].some((id) => !line.has(id))) return went;
       const read = await this.settled();
       // Whose the workspace is at the chain's end; with no chain, over all that is held (as who may be the writer).
       const owner = read.chain.length ? read.owner : (await this.policy()).owner;
@@ -1656,12 +1656,24 @@ export class Identity {
       const owners = (key: string) => !!owner && who.personOf.get(key)?.key === owner;
       // Not one this device found to differ from the log it held as it went on (below): it holds that log no more.
       const differed = new Set((await this.beginnings.get()).filter((b) => b.under === pin).flatMap((b) => b.differed ?? []));
-      // Of two beginnings from one genesis: the one by a key that is the owner's now, then the lesser ID (the third
-      // full audit: by the lesser ID alone, a writer that began the log again and was signed out after kept the
-      // devices under its beginning there for good, half the time).
-      const beside = (r: MemberRecord) => !!from && r.subject !== pin && goesOnFrom(r) === from && !differed.has(r.subject) && owners(r.signer!) && (!owners(pinned!.signer!) || r.subject < pin);
+      // Who confirms changes under each other beginning held, as far as that is held here.
+      const records = await this.records();
+      const under = followsFrom(records, ws.id, pin).beside;
+      const signers = new Map(records.flatMap((r) => ((r.kind === 'checkpoint' || r.op?.t === 'genesis') && r.signer ? [[r.subject, r.signer] as const] : [])));
+      const handed = new Set(policies.flatMap((r) => { const op = policyEntry(r).op; return op.t === 'genesis' && op.handed ? [r.subject] : []; }));
+      const stands = (id: string): Stands => {
+        if (differed.has(id)) return 0;
+        if (owners(signers.get(id) ?? '')) return 2;
+        // Made by the giver's device, by the owner's word handing the workspace on: whoever made it is the owner's no more.
+        if (handed.has(id)) return 1;
+        const confirmed = id === pin ? read.chain.map((c) => c.id) : [...(under.get(id) ?? [])];
+        return confirmed.some((c) => owners(signers.get(c) ?? '')) ? 1 : 0;
+      };
+      // Another way the log was begun again, further back or from the same beginning (beginnings.ts, elsewhere); else
+      // one that goes on from this device's own.
+      const cross = elsewhere(from, pin, stands);
       const least = (a: MemberRecord, b: MemberRecord) => (a.subject < b.subject ? -1 : 1);
-      const next = [...policies.filter(beside).sort(least), ...policies.filter((r) => goesOnFrom(r) === pin).sort(least)];
+      const next = [...policies.filter((r) => r.subject === cross), ...policies.filter((r) => goesOnFrom(r) === pin).sort(least)];
       if (!next.length) return went;
       let by: MemberRecord | undefined;
       let disagreed = false;
@@ -1671,17 +1683,9 @@ export class Identity {
         // handing it on, made by the device the word names or by one of whoever takes it. A tidying names no new owner.
         const word = await this.handedBy(r, owner);
         if (word === false) continue;
-        // A handover's beginning made by its taker's device (the giver's never made one): followed where the handover
-        // was made with the key of the chain's writer as this device reads it, so not by a device that has gone on
-        // by itself since (it stays, with what it settled, and the other line is said: linesBeside).
-        const taken = !!word && !beside(r) && !!read.chain.length && word.signer === read.writer;
-        // A handover's beginning by the device its word names, a key that was the giver's and is theirs no more (signed
-        // out since), where this device holds no checkpoint under its own beginning: no device has gone on by itself
-        // that it knows of, and a sign-out since does not undo a handover, as a recovery does not (the reviews of 27
-        // December: handed on twice, the second giver's device signed out before the others heard, the devices that
-        // had not heard stayed under the first, with no one who could confirm a change).
-        const unheard = !!word && !beside(r) && !read.chain.length && r.signer === word.signer && personOfKey(who, r.signer!) === owner;
-        if (!(owners(r.signer!) || taken || unheard || (!beside(r) && !!read.chain.length && r.signer === read.writer))) continue;
+        // The owner stands by it, or it was made by the writer of this device's own log, as this device reads it: signed
+        // out since, maybe, with nothing confirmed after it yet.
+        if (!(stands(r.subject) || (!!read.chain.length && r.signer === read.writer))) continue;
         // Not one that is no beginning to this device (differs: it says not where it stood, is less sealed, stands
         // earlier in the chain, or hands on by a word that does not fit): said, begunSaid. One whose state alone is
         // not what this device works out is followed, and said (1059): as a checkpoint whose state differs is
@@ -1819,7 +1823,7 @@ export class Identity {
     const { ownerKeys, ownerIdKeys } = await this.managers(records);
     const gone = (r: MemberRecord): boolean => {
       if (r.workspace !== ws.id) return false;
-      if (r.kind === 'checkpoint') return !follows.checkpoints.has(r.subject);
+      if (r.kind === 'checkpoint') return ![follows.checkpoints, ...follows.beside.values()].some((c) => c.has(r.subject));
       if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under !== pin;
       if (r.kind !== 'policy') return false;
       const op = policyEntry(r).op;

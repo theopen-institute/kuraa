@@ -104,6 +104,15 @@ const MARKED_PAGES = 256;
 /** What each device has sent, listed at most this often (it lists the whole library), unless asked afresh. */
 const SENT_MS = 60_000;
 
+/** How long a document's marks wait for the devices, all of them together (1082): what they read goes on past it, and the page is told once it is here. */
+const WAIT_MS = 5_000;
+
+/** An item sent of a document, and the marks on it. */
+interface Marked {
+  item: SentItem;
+  pages: MarkedPage[];
+}
+
 /** Whether what was sent was made from this document: it, or a folder compiled that holds it. */
 export const madeFrom = (origin: PdfOrigin, path: string) => origin.path === path || origin.path === '/' || (origin.path.endsWith('/') && path.startsWith(origin.path));
 
@@ -111,13 +120,22 @@ export const madeFrom = (origin: PdfOrigin, path: string) => origin.path === pat
  * What the devices have sent and the marks made on it, read from them and kept in this process's memory: what each
  * has sent, with where each came from (as the device reads it from the file: `SentItem.origin`); each item's marks
  * once for each of its versions (marking it makes another), and again once the device says it changed, or when asked
- * afresh.
+ * afresh. A device that does not answer in time, or fails, is said, with what was last read of it given meanwhile
+ * (1082); `late` is told of one whose marks came after all.
  */
 export class SentMarks {
   private readonly pages = new Map<string, Promise<MarkedPage[]>>();
-  private readonly listed = new Map<string, { at: number; items: Promise<SentItem[]> }>();
+  /** What each has sent, and until when that stands (while it is being listed, until it is). */
+  private readonly listed = new Map<string, { until: number; items: Promise<SentItem[]> }>();
+  /** What was last read for a document on a device, by both. */
+  private readonly last = new Map<string, Marked[]>();
 
-  constructor(private readonly devices: () => DeviceConnections | null, private readonly workspace: () => Promise<string | null>, private readonly typeOf: (path: string) => DocumentType | undefined = () => undefined) {}
+  constructor(
+    private readonly devices: () => DeviceConnections | null,
+    private readonly workspace: () => Promise<string | null>,
+    private readonly typeOf: (path: string) => DocumentType | undefined = () => undefined,
+    private readonly late: (device: string) => void = () => undefined,
+  ) {}
 
   /** What was kept of a device let go: it said it changed. */
   changed(device: string): void {
@@ -140,11 +158,58 @@ export class SentMarks {
 
   sent(device: string, connection: DeviceConnection, fresh: boolean): Promise<SentItem[]> {
     const have = this.listed.get(device);
-    if (have && !fresh && Date.now() - have.at < SENT_MS) return have.items;
-    const items = connection.send!.sent();
-    this.listed.set(device, { at: Date.now(), items });
-    items.catch(() => this.listed.delete(device));
-    return items;
+    if (have && !fresh && Date.now() < have.until) return have.items;
+    // It stands from when it is here, not from when it was asked for: a listing slower than that would be made again
+    // each time its page asked for what it had been told of.
+    const made = { until: Infinity, items: connection.send!.sent() };
+    this.listed.set(device, made);
+    made.items.then(() => {
+      made.until = Date.now() + SENT_MS;
+    }, () => {
+      if (this.listed.get(device) === made) this.listed.delete(device);
+    });
+    return made.items;
+  }
+
+  /** What a device was sent of a document from this workspace, with the marks on it, read from it; null where it gives none. */
+  private async read(svc: DeviceConnections, device: string, workspace: string, path: string, fresh: boolean): Promise<Marked[] | null> {
+    if (!(await svc.paired(device))) {
+      // Nothing of a pairing let go is given for the next one's.
+      for (const key of [...this.last.keys()]) if (key.startsWith(`${device}\0`)) this.last.delete(key);
+      return null;
+    }
+    const connection = await svc.connection(device);
+    if (!connection?.send || !connection.marks) return null;
+    const out: Marked[] = [];
+    for (const item of await this.sent(device, connection, fresh)) {
+      const from = item.origin;
+      if (!from || from.workspace !== workspace || !madeFrom(from, path)) continue;
+      out.push({ item, pages: await this.marksOf(device, connection, item, fresh) });
+    }
+    const key = `${device}\0${path}`;
+    this.last.delete(key);
+    this.last.set(key, out);
+    if (this.last.size > MARKED_PAGES) this.last.delete(this.last.keys().next().value!);
+    return out;
+  }
+
+  /** `reading`, waited for until `until`: what it gave, or what was last read with the problem in words. */
+  private async inTime(reading: Promise<Marked[] | null>, until: number, device: string, path: string): Promise<{ read: Marked[]; problem: string | null }> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = Symbol('late');
+    const waited = new Promise<typeof late>((r) => (timer = setTimeout(() => r(late), Math.max(0, until - Date.now()))));
+    const last = () => this.last.get(`${device}\0${path}`) ?? [];
+    try {
+      const got = await Promise.race([reading, waited]);
+      if (got !== late) return { read: got ?? [], problem: null };
+      // One that fails after all is not told of: the page would ask again, and wait again, for as long as it is away.
+      reading.then(() => this.late(device), () => undefined);
+      return { read: last(), problem: 'no answer yet.' };
+    } catch (e) {
+      return { read: last(), problem: (e as Error).message };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -162,15 +227,15 @@ export class SentMarks {
     const type = this.typeOf(path);
     let reading: { text: string; at: number[] } | null = null;
     const read = () => (reading ??= type ? readableOf(type, source) : readable(source, false));
-    for (const device of svc.devices()) {
-      if (!(await svc.paired(device.id))) continue;
-      const connection = await svc.connection(device.id);
-      if (!connection?.send || !connection.marks) continue;
+    // Every device asked at once, and waited for together.
+    const until = Date.now() + WAIT_MS;
+    const asked = await Promise.all(svc.devices().map(async (device) => ({ device, ...(await this.inTime(this.read(svc, device.id, workspace, path, !!o.fresh), until, device.id, path)) })));
+    for (const { device, read: given, problem } of asked) {
+      if (problem) problems.push(`${device.label}: ${problem}`);
       try {
-        for (const item of await this.sent(device.id, connection, !!o.fresh)) {
-          const from = item.origin;
-          if (!from || from.workspace !== workspace || !madeFrom(from, path)) continue;
-          for (const page of await this.marksOf(device.id, connection, item, !!o.fresh)) {
+        for (const { item, pages } of given) {
+          const from = item.origin!;
+          for (const page of pages) {
             const common = { device, sent: item.name, page: page.page === null ? null : page.page + 1 };
             for (const m of page.marks as (DeviceHighlight | DeviceInk)[]) {
               const id = `urn:kuraa:${device.id}:${item.id}:${m.id}`;

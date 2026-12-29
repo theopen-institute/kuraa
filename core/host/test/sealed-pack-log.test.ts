@@ -756,6 +756,31 @@ describe('pack logs let go of, their work on chains (0868, step 7, part 5)', () 
     expect(readdirSync(join(folder, '..'))).not.toContain('pack-logs');
     await again.close();
   }, 60_000);
+
+  it('keeps the folder where what was kept of the logs cannot be read, or is not there', async () => {
+    const { b } = await three();
+    await look(b);
+    const folder = join(b.dir, '.git', 'kuraa', 'history', 'pack-logs');
+    const file = join(folder, '..', 'pack-logs.json');
+    expect(readdirSync(folder).length).toBeGreaterThan(0);
+    await b.packs.close();
+    const ctx = (b.packs as unknown as { ctx: ConstructorParameters<typeof SealedPacks>[0] }).ctx;
+    // Not JSON: set aside, and taken for none listed; the blocks stay, at this start and at each after.
+    writeFileSync(file, '{"mine":');
+    for (let i = 0; i < 2; i++) {
+      const again = new SealedPacks(ctx);
+      await again.letGoOfLogs();
+      await again.close();
+      expect(readdirSync(folder).length).toBeGreaterThan(0);
+    }
+    expect(readdirSync(join(folder, '..')).some((n) => n.startsWith('pack-logs.json.unreadable-'))).toBe(true);
+    // Not there at all.
+    for (const n of readdirSync(join(folder, '..'))) if (n.startsWith('pack-logs.json')) rmSync(join(folder, '..', n));
+    const again = new SealedPacks(ctx);
+    await again.letGoOfLogs();
+    await again.close();
+    expect(readdirSync(folder).length).toBeGreaterThan(0);
+  }, 60_000);
 });
 
 describe('a sealed block (0073: Hypercore\'s padding, the log and index its associated data)', () => {

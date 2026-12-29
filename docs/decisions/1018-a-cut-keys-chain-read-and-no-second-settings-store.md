@@ -6,7 +6,7 @@ changes: [0205]
 # 1018 · A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) and [1089](1089-only-what-is-checked-is-deleted.md).
+> Changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1089](1089-only-what-is-checked-is-deleted.md) and [1092](1092-a-change-the-host-has-not-taken-is-kept.md).
 <!-- /made -->
 
 **Status: two faults the audit of 23 December found, mended. Neither tried on devices.**

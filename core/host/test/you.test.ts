@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { backupKindOn, changeBackups, changeYou, mergeYouFile, readBackups, readYou } from '../src/you.js';
 
 describe('your settings’ file (0205)', () => {
+  it('takes a change made earlier only over what was set before it (1092)', () => {
+    const editor = (smartPunctuation: boolean, formatBar: boolean) => ({ features: { editor: { smartPunctuation, formatBar } } });
+    const t = changeYou(changeYou('', { ...editor(true, true), name: 'Ada', color: '#e5484d' }, 1000), { ...editor(true, false), color: '#30a46c' }, 3000);
+    // Made at 2000: the name and smart punctuation, set at 1000, are changed; the colour and the bar, set at 3000, stay.
+    const late = { ...editor(false, true), name: 'Ada L.', color: '#0090ff', featuresIn: { w1w1w1w1: { editor: { formatBar: false } } } };
+    const after = changeYou(t, late, 2000, { late: true });
+    expect(readYou(after)).toMatchObject({ name: 'Ada L.', color: '#30a46c', ...editor(false, false) });
+    // The same again changes nothing.
+    expect(changeYou(after, late, 2000, { late: true })).toBe(after);
+  });
+
   it('keeps each setting with when it was set, checked to be of its kind', () => {
     const t = changeYou('', { name: 'Ada', color: '#E5484D', editorsOff: ['rmarkdown', 'rmarkdown', 3], email: 7 }, 1000);
     expect(readYou(t)).toEqual({ name: 'Ada', color: '#e5484d', editorsOff: ['rmarkdown'] });

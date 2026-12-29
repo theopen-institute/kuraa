@@ -11,6 +11,9 @@ const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): You
   workspaces: r.workspaces, arriving: r.arriving ?? false, ...(r.stalled ? { stalled: true } : {}), computers: r.computers ?? [], ...(r.where ? { where: r.where } : {}), ...(r.ask ? { ask: r.ask } : {}),
 });
 
+/** Whether a hub's refusal says that it awaits your settings from another device of yours (1092), not that it keeps none. */
+export const settingsAwaited = (e: unknown): boolean => e instanceof ApiError && e.status === 404 && (e.body as { awaited?: unknown } | null | undefined)?.awaited === true;
+
 /** Your settings where a hub keeps them (`hub.yourSettings`). */
 export class HubYourSettings {
   constructor(private readonly hub: HubAsk) {}
@@ -85,20 +88,22 @@ export class HubYourSettings {
 
   /**
    * Your settings and whether the hub only reads them (0582: another process on that computer keeps them, or `pnpm dev`);
-   * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none.
+   * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none; `awaited` where it
+   * waits for them from another device of yours (1092).
    */
-  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean; setBy: SetBy | null } | null> {
+  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean; setBy: SetBy | null } | 'awaited' | null> {
     try {
       const r: { settings: YouSettings; readOnly?: true; setBy?: SetBy } = fill ? await this.hub.call(HUB_YOURS.change, { body: { change: fill, fill: true } }) : await this.hub.call(HUB_YOURS.you);
       return { settings: r.settings, readOnly: r.readOnly === true, setBy: r.setBy ?? null };
     } catch (e) {
+      if (settingsAwaited(e)) return 'awaited';
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
   }
 
-  /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
-  changeYou(change: YouSettings, fill = false) {
-    return this.hub.call(HUB_YOURS.change, { body: { change, ...(fill ? { fill } : {}) } }).then((r) => r.settings);
+  /** Change some of your settings (with `fill`, only those not set yet; `at`: made then, 1092); what they are now. */
+  changeYou(change: YouSettings, fill = false, at?: number) {
+    return this.hub.call(HUB_YOURS.change, { body: { change, ...(fill ? { fill } : {}), ...(at === undefined ? {} : { at }) } }).then((r) => r.settings);
   }
 }

@@ -224,8 +224,10 @@ function peopleOr404({ hub, res }: Pick<HubContext, 'hub' | 'res'>): NonNullable
 /** Your settings' keeper, with your settings in it, once they are open (1090), or null, said so: this host keeps none of yours. */
 async function youOr404({ own, res }: Pick<HubContext, 'own' | 'res'>): Promise<YouKeeper | null> {
   const you = own.you();
-  if (!you || !(await you.whenOpened())) {
-    send(res, 404, { error: NOT_KEPT });
+  const now = you ? await you.whenOpened() : 'none';
+  if (!you || now !== 'open') {
+    // Awaited from another device of yours (1092): said, so that the page holds what is changed until they are here.
+    send(res, 404, { error: NOT_KEPT, ...(now === 'awaited' ? { awaited: true } : {}) });
     return null;
   }
   return you;
@@ -501,7 +503,7 @@ const yoursRoutes: HubRoute[] = [
     return settings ? { settings: asSent(settings), ...(you.readOnly ? { readOnly: true as const } : {}), ...(setBy ? { setBy } : {}) } : refused(res, 404, NOT_KEPT);
   }),
   served(HUB_YOURS.change, 'yours', { body: { max: PART_BODY } }, async (c) => {
-    const b = await c.body(z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
+    const b = await c.body(z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional(), at: z.number().int().nonnegative().optional() }, { error: 'The settings to change (change), whether only to fill in those not set (fill), and when it was made (at)' }));
     const you = await youOr404(c);
     if (!you) return SENT;
     // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).
@@ -509,7 +511,7 @@ const yoursRoutes: HubRoute[] = [
       const settings = await you.read();
       return settings ? { settings: asSent(settings), readOnly: true as const } : refused(c.res, 404, NOT_KEPT);
     }
-    return { settings: asSent(await you.change(b.change, { fill: b.fill === true })) };
+    return { settings: asSent(await you.change(b.change, { fill: b.fill === true, ...(b.at === undefined ? {} : { at: b.at }) })) };
   }),
   // Your own themes (0471, step 5), kept with your settings where this hub keeps them: listed, a font of one, one
   // kept (its fonts as base64, in its fontFiles' order; none given: those it has), one taken away.

@@ -336,6 +336,8 @@ describe('your settings’ workspace (0205)', () => {
     // No store here now, least of all a new one of its own, which yours would never meet: still on their way.
     expect(desktop.host).toBeNull();
     expect(desktop.arriving).toBe(true);
+    // Said to a page as awaited, not as kept nowhere (1092).
+    expect(await desktop.whenOpened()).toBe('awaited');
     expect(existsSync(desktopDir)).toBe(false);
     // Opened again, as the app does now and then: still none founded, and not tried again at once (the pause
     // doubles with each try that failed).
@@ -577,11 +579,15 @@ describe('your settings’ workspace (0205)', () => {
         hubs.push(h);
         return { h, call: (init: RequestInit = {}) => fetch(`${h.url}/hub/api/you`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } }) };
       };
-      const off = { features: { editor: { smartPunctuation: false } } };
+      const off: { features: { editor: Record<string, boolean> } } = { features: { editor: { smartPunctuation: false } } };
       const first = await start();
       // Asked, and changed, at once, the store being founded: both answered once it is open.
       const [asked, changed] = await Promise.all([first.call(), first.call({ method: 'PATCH', body: JSON.stringify({ change: off }) })]);
       expect([asked.status, changed.status]).toEqual([200, 200]);
+      // One made before that, reaching it only now (1092): what was set since stays.
+      const late = { change: { features: { editor: { smartPunctuation: true, formatBar: false } } }, at: 1 };
+      expect(await (await first.call({ method: 'PATCH', body: JSON.stringify(late) })).json()).toEqual({ settings: { features: { editor: { smartPunctuation: false, formatBar: false } } } });
+      off.features.editor = { smartPunctuation: false, formatBar: false };
       await first.h.close();
       const again = await (await start()).call();
       expect(again.status).toBe(200);
@@ -598,7 +604,7 @@ describe('your settings’ workspace (0205)', () => {
     const started = slow.start();
     await expect(slow.whenOpened(0)).rejects.toMatchObject({ status: 503 });
     await started;
-    expect(await slow.whenOpened(0)).toBe(true);
+    expect(await slow.whenOpened(0)).toBe('open');
     // Its folder's place taken by a file: not opened.
     const place = join(temp('kuraa-you-place-'), 'file');
     writeFileSync(place, '');

@@ -114,6 +114,30 @@ test('replacing changes the words found, after a letter whose lower case is long
   await expect(editor.locator('p').nth(1)).toHaveText('No sea today.');
 });
 
+test('going to a match brings it into sight', async ({ page }) => {
+  const path = `find-far-${Date.now().toString(36)}.md`;
+  await create(path, `# Far\n\nA heron here.\n\n${'Words and more words. '.repeat(900)}\n\nA heron there.\n`);
+  await page.goto(`/?token=${E2E.token}&name=Finder`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  await editor.locator('p').first().click();
+  await page.waitForTimeout(100);
+  await page.keyboard.press(KEYS.docStart);
+  await page.waitForTimeout(100);
+  await page.keyboard.press(`${MOD}+f`);
+  await page.getByTestId('find-input').fill('heron');
+  await expect(page.getByTestId('find-count')).toHaveText('1 of 2');
+  const active = editor.locator('.ProseMirror-active-search-match');
+  // The cursor is in the bar's field, where ProseMirror's own scrolling to the selection does nothing (1078).
+  await page.getByTestId('find-next').click();
+  await expect(page.getByTestId('find-count')).toHaveText('2 of 2');
+  await expect(active).toBeInViewport();
+  await page.keyboard.press('Shift+Enter');
+  await expect(page.getByTestId('find-count')).toHaveText('1 of 2');
+  await expect(active).toBeInViewport();
+});
+
 test('the outline lists the headings, follows the document and goes to them', async ({ page }) => {
   const path = `outline-${Date.now().toString(36)}.md`;
   await create(path, `# Introduction\n\n${'Words. '.repeat(400)}\n\n## Methods\n\n${'More words. '.repeat(400)}\n\n## Results\n\nSome.\n`);

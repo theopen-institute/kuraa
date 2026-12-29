@@ -359,12 +359,15 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
  * A workspace's holders that open, as worth copying from (0464): a computer your identity removed, or this computer
  * (it does not hold the workspace, or it would not be asked), left out; one not heard from in a fortnight left out
  * where another has been; one connected now first, then the one heard from latest (its own word in the store, or
- * seen by your workspaces here). Without `known`, all that open, the latest to write itself there first.
+ * seen by your workspaces here). Without `known`, all that open, the latest to write itself there first. A computer
+ * that joined again under another device key is one still (its signing key: 1085), as it last said itself.
  */
-function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string; online: boolean }[] {
-  let all = s.holders
+function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string; signer?: string; online: boolean }[] {
+  const said = s.holders
     .map((h) => ({ key: h.key, says: holderBy(keys, id, h), at: h.at }))
-    .filter((h): h is { key: string; says: HolderSays & { now: boolean }; at: number } => h.says !== null)
+    .filter((h): h is { key: string; says: HolderSays & { now: boolean }; at: number } => h.says !== null);
+  let all = said
+    .filter((h) => !h.says.signer || !said.some((o) => o !== h && o.says.signer === h.says.signer && (o.at > h.at || (o.at === h.at && o.key < h.key))))
     .map((h) => {
       const signer = h.says.signer;
       const seen = signer ? (known?.seen.get(signer) ?? null) : null;
@@ -377,7 +380,7 @@ function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: Computers
   }
   return all
     .sort((a, b) => Number(b.online) - Number(a.online) || b.heard - a.heard || (a.key < b.key ? -1 : 1))
-    .map(({ key: k, name, online }) => ({ key: k, name, online }));
+    .map(({ key: k, name, signer, online }) => ({ key: k, name, ...(signer ? { signer } : {}), online }));
 }
 
 /**
@@ -396,18 +399,35 @@ export function offered(key: Keys, stored: Record<string, StoredWorkspace>, held
   return out.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
 }
 
-/** Your other computers a workspace has met in the last fortnight (1025), by name, as it knows your keys (keysOf); `self`: this one's. */
-export function metIn(workspace: KeysKnown, self: string, now = Date.now()): string[] {
-  return workspace.keys.filter((k) => k.key !== self && !workspace.cut.includes(k.key) && !k.within && k.seen !== null && now - k.seen < HOLDER_STALE_MS).flatMap((k) => k.names.slice(0, 1));
+/** A computer of yours or a server, as where a workspace is says it (1025): by its signing key (1085; none: a holder of an earlier release), with its name now. */
+export interface WhereAt {
+  key?: string;
+  name: string;
 }
 
-/** Where else a workspace held here is, as your settings list it (1025): your other computers that hold it, then its servers, by name, each once; null: not listed. */
-export function elsewhere(key: Keys, stored: Record<string, StoredWorkspace>, id: string, known: ComputersKnown): string[] | null {
+/** The names of what `lists` say, each computer once (1085): by its key, so that one renamed is said by the first name given alone; then by name, as one name said twice tells nothing. */
+export function namedOnce(...lists: readonly WhereAt[][]): string[] {
+  const keys = new Set<string>();
+  const names = new Set<string>();
+  for (const { key, name } of lists.flat()) {
+    if (key && keys.has(key)) continue;
+    if (key) keys.add(key);
+    names.add(name);
+  }
+  return [...names];
+}
+
+/** Your other computers a workspace has met in the last fortnight (1025), as it knows your keys (keysOf); `self`: this one's. */
+export function metIn(workspace: KeysKnown, self: string, now = Date.now()): WhereAt[] {
+  return workspace.keys.filter((k) => k.key !== self && !workspace.cut.includes(k.key) && !k.within && k.seen !== null && now - k.seen < HOLDER_STALE_MS).flatMap((k) => k.names.slice(0, 1).map((name) => ({ key: k.key, name })));
+}
+
+/** Your other computers that hold a workspace held here, as your settings list it (1025); null: not listed. */
+export function elsewhere(key: Keys, stored: Record<string, StoredWorkspace>, id: string, known: ComputersKnown): WhereAt[] | null {
   const s = stored[id];
   const entry = s && opened(key, id, s);
   if (!entry) return null;
-  const servers = Array.isArray(entry.servers) ? entry.servers.map((x) => x.name).filter(isString) : [];
-  return [...new Set([...holdersOf(key, id, s, known).map((h) => h.name), ...servers])];
+  return holdersOf(key, id, s, known).map((h) => ({ ...(h.signer ? { key: h.signer } : {}), name: h.name }));
 }
 
 /** A workspace's entry in your store, where it opens, is not marked out and was not deleted. */
@@ -607,7 +627,7 @@ export class YourWorkspaces {
   }
 
   /** Where else each of these workspaces is (elsewhere), by its own id, those your settings list; null where that cannot be told here. */
-  async where(ids: Iterable<string>): Promise<Map<string, string[]> | null> {
+  async where(ids: Iterable<string>): Promise<Map<string, WhereAt[]> | null> {
     const key = await this.key();
     const stored = await this.o.store()?.workspaces();
     const known = await this.known();

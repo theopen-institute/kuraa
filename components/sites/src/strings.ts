@@ -34,6 +34,7 @@ export const S = {
   whereWhole: 'The whole workspace',
   whereFolder: 'A folder',
   folderName: 'Folder',
+  ownWorkspace: 'To give it a workspace of its own, make a new workspace and link it there.',
   linkIt: 'Link',
   linking: 'Linking…',
   linked: (place: string) => `Linked to ${place}. Its documents arrive in a few minutes.`,

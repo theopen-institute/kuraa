@@ -46,7 +46,7 @@ test('a language chosen in Settings › You: the host’s, one’s own from a fi
     let language = await you(page);
     const choice = language.getByTestId('language-choice');
     await expect(choice).toHaveValue('');
-    await expect(choice.locator('option')).toHaveText(['English (built in)', 'Français']);
+    await expect(choice.locator('option')).toHaveText(['English', 'Français']);
     await expect(language.locator('legend')).toHaveText(/^Language/);
 
     // The host's French: the page opens again in it, its words where the pack gives them, the English elsewhere.
@@ -80,7 +80,7 @@ test('a language chosen in Settings › You: the host’s, one’s own from a fi
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     language = await you(page);
     await expect(language.locator('legend')).toHaveText(/^Language/);
-    await expect(language.getByTestId('language-choice').locator('option')).toHaveText(['English (built in)', 'Français']);
+    await expect(language.getByTestId('language-choice').locator('option')).toHaveText(['English', 'Français']);
   } finally {
     await hub.close();
   }

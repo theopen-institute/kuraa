@@ -12,7 +12,7 @@ import { NON_INTERACTIVE } from './git.js';
 import { copyFromBackup, NOT_A_COMPUTER, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom, Unreached, type YoursAsk, yoursAskMessage, yoursNonce } from './peers/index.js';
 import { backupSignIn } from './shared-credentials.js';
 import { shownBackup } from './sites.js';
-import { readServerDeviceEntry, readServerDeviceOffered, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type Taken, type YourWorkspace, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
+import { namedOnce, readServerDeviceEntry, readServerDeviceOffered, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type Taken, type YourWorkspace, type YourWorkspaces, type WhereAt, type YoursNow } from './yourWorkspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
@@ -68,7 +68,7 @@ export interface HubYoursPort {
   /** A new copy's git folder kept beside its folder (0700), where the hub keeps them so. */
   apart(): ((dir: string) => Promise<void>) | undefined;
   /** Your other computers each workspace open here has met lately, by its id on the list (1025). */
-  metIn(): Promise<ReadonlyMap<string, string[]>>;
+  metIn(): Promise<ReadonlyMap<string, WhereAt[]>>;
   /** Once every workspace that was opening has opened (or could not). */
   opened(): Promise<void>;
   /** Workspaces may be added (not to a hub of one folder; not while it closes). */
@@ -207,18 +207,36 @@ export class HubYours {
     return { workspaces, arriving, computers, ask: (await this.serverDeviceListed()) ? 'asked' : 'ask' };
   }
 
-  /** Where else each workspace on this hub's list is (1025), by its id here; none said of one that does not sync. */
+  /**
+   * The servers a workspace open here syncs with, as it knows them now (1085): each once, by the key it signs with, by the
+   * device of it met last (one taken out and joined again, or carried to another key, leaves the one before in the
+   * records, by the name it had then). Never as your settings list them, whose names are as they were when written.
+   */
+  private async serversOf(id: string): Promise<WhereAt[]> {
+    const node = this.p.hosts.get(id)?.host.peers?.node;
+    if (!node) return [];
+    const { policy } = await node.policy();
+    const met = (key: string) => (node.links.get(key)?.accepted ? Infinity : node.lastSeen(key) ?? 0);
+    const devices = [...(await node.identity.devices()).in].filter(([, d]) => policy.isServer(d.person) && d.name);
+    const all = await Promise.all(devices.map(async ([key, d]) => ({ key: (await node.identity.signingKeyOf(key)) ?? key, name: d.name, met: met(key) })));
+    return all.sort((a, b) => b.met - a.met).map(({ key, name }) => ({ key, name }));
+  }
+
+  /** Where else each workspace on this hub's list is (1025), by its id here, by name, each computer and server once (1085); none said of one that does not sync. */
   private async where(): Promise<Record<string, string[]> | null> {
     const held = (await this.p.nodes.held()).map((h) => [h.entry.id, h.workspace] as const);
     const where = await this.p.yours()?.where(held.map(([, id]) => id));
     if (!where) return null;
     // And as the workspace itself has met them: your settings may not have met a computer it syncs with.
     const met = await this.p.metIn();
-    return Object.fromEntries(held.flatMap(([here, id]) => {
+    const said = await Promise.all(held.map(async ([here, id]) => {
       const listed = where.get(id);
       const seen = met.get(here) ?? [];
-      return listed || seen.length ? [[here, [...new Set([...seen, ...(listed ?? [])])]]] : [];
+      const servers = await this.serversOf(here).catch(() => []);
+      // By the name each says itself in your settings before the one the workspace has for it.
+      return listed || seen.length || servers.length ? ([here, namedOnce(listed ?? [], seen, servers)] as const) : null;
     }));
+    return Object.fromEntries(said.filter((x) => x !== null));
   }
 
   /** The workspaces this hub holds, by their own ids (shared or not). */

@@ -781,7 +781,7 @@ test('the drawer swiped out from anywhere on the page (1024): not up or down it,
   await expect(open).toHaveCount(1);
 });
 
-test('how the workspace is kept, in Settings (1026): its Details within the part\'s width, a long path cut short, each count beneath its name', async ({ page }) => {
+test('how the workspace is kept, in Settings (1026): its lists within the part\'s width, a long path cut short, each count beneath its name', async ({ page }) => {
   const folder = `kept-${Date.now().toString(36)}`;
   const name = `${'a-picture-pasted-into-a-document-with-a-long-title-'.repeat(3)}1.png`;
   mkdirSync(join(E2E.dir, folder), { recursive: true });
@@ -791,7 +791,7 @@ test('how the workspace is kept, in Settings (1026): its Details within the part
   await page.getByTestId('sidebar-settings').tap();
   await page.getByTestId('settings-tab-workspace').tap();
   const kept = page.getByTestId('workspace-kept');
-  await kept.getByTestId('kept-details').locator('summary').tap();
+  await kept.getByTestId('kept-open').tap();
   const row = kept.locator('.kept-list li', { hasText: '.png' }).filter({ hasText: folder });
   await expect(row).toBeVisible();
   const part = (await kept.boundingBox())!;
@@ -801,7 +801,7 @@ test('how the workspace is kept, in Settings (1026): its Details within the part
   }
   const [path, count] = await Promise.all([row.locator('.kept-path').boundingBox(), row.locator('.kept-count').boundingBox()]);
   expect(count!.y).toBeGreaterThanOrEqual(path!.y + path!.height - 1);
-  await kept.getByTestId('kept-details').scrollIntoViewIfNeeded();
+  await kept.getByTestId('kept-files').scrollIntoViewIfNeeded();
 });
 
 test('back in Settings by a swipe (0992): drawn in from the left edge, a section back to the list and a component\'s page back to its section; a short draw or a scroll does nothing, and the drawer behind is left as it was', async ({ page }) => {

@@ -143,7 +143,7 @@ describe('a workspace’s health', () => {
     // None known, failing only where a device let past versions go, relying on one (0771).
     expect(healthLines(withWhole({ relying: 1, devices: 2, known: [] }), NOW).map((l) => l.level)).toEqual(['failing']);
     expect(healthLines(withWhole({ relying: 0, devices: 2, known: [] }), NOW)).toEqual([]);
-    // One whole copy others rely on is no warning: said in How it is kept (0876).
+    // One whole copy others rely on is no warning: said in Statistics (0876).
     expect(healthLines(withWhole({ relying: 0, devices: 3, known: [laptop] }), NOW)).toEqual([]);
     expect(healthLines(withWhole({ relying: 0, devices: 2, known: [here] }), NOW)).toEqual([]);
     expect(wholeKeptLine(withWhole({ relying: 0, devices: 2, known: [here] }))).toBe(S.health.wholeKept(S.health.thisDevice));

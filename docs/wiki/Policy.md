@@ -194,7 +194,7 @@ names the signing key it is said with and carries that key's signature
   A writer whose key no device signs with any more (its device signed in again, the key of before never signed out)
   is said to the owner's devices at once, and **Make this the primary device** there signs that key out by their
   identity and takes the term ([1044](../decisions/1044-a-primary-device-left-behind-by-a-sign-in.md)).
-  **The owner moves the writing** off a device seldom open, on that device (How it is kept, **Change the primary
+  **The owner moves the writing** off a device seldom open, on that device (Statistics, **Change the primary
   device…**, then the device it goes to, of the owner's others in the workspace): its next checkpoint names that
   device's key, which is the writer from there, with no time between in which nothing settles and nothing to do on
   the other device, which need not be on ([1053](../decisions/1053-the-primary-device-passed-on-by-itself.md)). A
@@ -410,7 +410,7 @@ device that holds the log to its end works the state out itself first; where the
 all the same and Health says so for a week ([1059](../decisions/1059-nothing-lost-at-a-beginning.md)); none follows a beginning less sealed than the policy it holds.
 What a device had made that the beginning did not keep (the primary device had not heard of it: someone let in by a
 link, a role, a rule) it makes again by itself under the new beginning, where its person still may. Where two of the owner's devices each began again apart, every device ends under the
-same one of the two. The owner does this by hand (Settings › Workspace, How it is kept: *Tidy the record of changes…*), and the
+same one of the two. The owner does this by hand (Settings › Workspace, Statistics: *Tidy the record of changes…*), and the
 primary device by itself once only, for a log from before protocol 34, when it has met every device in the workspace
 since the update; no log is tidied by itself for its size (1058);
 nothing changes for anyone, but that invitation links not used yet stop working. There is no going back to an

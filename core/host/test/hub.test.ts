@@ -1,6 +1,8 @@
 // A hub: many workspaces behind one address and token, added from the app.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFile, execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { connect, createServer } from 'node:net';
 import { promisify } from 'node:util';
 import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -451,6 +453,47 @@ describe('a hub', () => {
     await h.hub.suspend();
     expect(node().away.suspended).toBe(true);
   });
+
+  it('listens no more while its app is away, and again at the same address once it is back, those connected staying (1083)', async () => {
+    const h = await hub();
+    const port = Number(new URL(h.url).port);
+    const asked = () => fetch(`${h.url}/hub/api/workspaces`, { headers: { authorization: `Bearer ${h.token}`, connection: 'close' } }).then((r) => r.status, () => 'refused');
+    expect(await asked()).toBe(200);
+    // Someone connected, as the page is.
+    const there = connect(port, '127.0.0.1');
+    await once(there, 'connect');
+    let gone = false;
+    there.once('close', () => (gone = true));
+    there.write('GET /hub/api/workspaces HTTP/1.1\r\nHost: 127.0.0.1\r\n');
+    await h.hub.suspend();
+    await until(async () => (await asked()) === 'refused', 2000, 'no one listening');
+    // A round in the background has no page to answer.
+    await h.hub.round(200);
+    expect(await asked()).toBe('refused');
+    await h.hub.suspend();
+    // Another at the address meanwhile: said, and nothing thrown.
+    const other = createServer().listen(port, '127.0.0.1');
+    await once(other, 'listening');
+    const said: boolean[] = [];
+    await h.hub.resume({ listens: (ok) => said.push(ok) });
+    await until(() => said.length === 1, 5000, 'said that it could not');
+    expect(said).toEqual([false]);
+    await new Promise((r) => other.close(r));
+    await h.hub.suspend();
+    await h.hub.resume({ listens: (ok) => said.push(ok) });
+    await until(() => said.length === 2, 5000, 'said that it listens');
+    expect(said).toEqual([false, true]);
+    expect(await asked()).toBe(200);
+    // Away and back in one breath, over and over: listening at the end of it.
+    for (let i = 0; i < 5; i++) void h.hub.suspend().then(() => undefined);
+    await h.hub.resume();
+    await until(async () => (await asked()) === 200, 5000, 'listening after it all');
+    // The one connected before goes on where it was, and is answered.
+    expect(gone).toBe(false);
+    there.write(`Authorization: Bearer ${h.token}\r\n\r\n`);
+    expect(String((await once(there, 'data'))[0])).toContain('200 OK');
+    there.destroy();
+  }, 30_000);
 
   it('answers as soon as it listens, its workspaces opening meanwhile: what is asked of one waits for it (0103)', async () => {
     const root = temp('kuraa-hub-');

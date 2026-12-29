@@ -63,6 +63,7 @@ import { DeviceSettings } from './hub-device-settings.js';
 import { HubReports } from './hub-reports.js';
 import { DiskUseReader } from './diskUse.js';
 import { LeftHistories } from './leftHistories.js';
+import { Listening } from './listening.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
@@ -200,7 +201,8 @@ export class Hub implements HubServed, HubParts {
    */
   private newerData: NewerData | null = null;
   private youNewer = false;
-  private server: Server | null = null;
+  /** Where it listens (listening.ts). */
+  private readonly listening = new Listening(() => this.makeServer(), (m) => this.log(m));
   readonly token: string;
   private rootDir: string;
   private readonly registry: string;
@@ -753,17 +755,7 @@ export class Hub implements HubServed, HubParts {
         }).catch((e: Error) => this.youFailed(e));
       }
     }
-    this.server = createServer((req, res) => void this.handle(req, res).catch((err: Error) => {
-      const status = errorStatus(err);
-      if (status === 500) this.log(`error: ${err.stack ?? err}`);
-      if (!res.headersSent) send(res, status, errorBody(err, status));
-    }));
-    this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
-    await new Promise<void>((resolveListen, reject) => {
-      this.server!.once('error', reject);
-      this.server!.listen(this.o.port ?? 0, this.o.host ?? '127.0.0.1', () => resolveListen());
-    });
-    this.address = this.server.address() as AddressInfo;
+    this.address = await this.listening.begin(this.o.port ?? 0, this.o.host ?? '127.0.0.1');
     const listed = this.table.entries().length;
     this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
     const serving = startLine('the hub serving');
@@ -773,6 +765,17 @@ export class Hub implements HubServed, HubParts {
     // What it put away itself (0545), deleted once kept thirty days.
     void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
     return this.address;
+  }
+
+  /** A server that answers as this hub does, not listening yet (listening.ts). */
+  private makeServer(): Server {
+    const server = createServer((req, res) => void this.handle(req, res).catch((err: Error) => {
+      const status = errorStatus(err);
+      if (status === 500) this.log(`error: ${err.stack ?? err}`);
+      if (!res.headersSent) send(res, status, errorBody(err, status));
+    }));
+    server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
+    return server;
   }
 
   /** Once every workspace that was opening has opened (or could not). */
@@ -802,7 +805,7 @@ export class Hub implements HubServed, HubParts {
   /**
    * The app going to the background (a phone's, 0221's step 8): every workspace's open edits written and committed,
    * then each workspace's devices let go of and its DHT node suspended (PeerNode.suspend), as the system is about to
-   * stop the process. Each on its own, as saveAll.
+   * stop the process. Each on its own, as saveAll. Where it listens is let go of too (1083), once all is saved.
    */
   async suspend(): Promise<void> {
     this.away = true;
@@ -816,6 +819,7 @@ export class Hub implements HubServed, HubParts {
       saved = Date.now();
       // Back meanwhile (saving takes a second or two on a phone): its devices kept.
       if (!this.away) return;
+      void this.listening.letGo();
       await Promise.all(this.nodesToTell().map(async ([id, node]) => {
         try {
           await node.suspend();
@@ -860,9 +864,14 @@ export class Hub implements HubServed, HubParts {
   /** The last suspend, which coming back waits for: else one that ends after it would leave the devices let go of. */
   private suspending: Promise<void> = Promise.resolve();
 
-  /** Back from the background: each workspace's devices reached again (PeerNode.resume), once a suspend under way is done. */
-  async resume(o: { round?: boolean } = {}): Promise<void> {
+  /**
+   * Back from the background: listened at its address again first (1083), as its page waits on it (`listens` told
+   * whether it is), then each workspace's devices reached again (PeerNode.resume), once a suspend under way is done. A
+   * round in the background has no page to answer, and listens for none.
+   */
+  async resume(o: { round?: boolean; listens?: (ok: boolean) => void } = {}): Promise<void> {
     this.away = false;
+    if (!o.round) void this.listening.again().then((ok) => o.listens?.(ok));
     // What was put off for the backups (0984); a round in the background syncs with them itself, and goes away again.
     if (!o.round) for (const h of this.hosts.values()) h.host.backups?.back();
     await this.suspending.catch(() => undefined);
@@ -1893,8 +1902,7 @@ export class Hub implements HubServed, HubParts {
     this.settingsKeys?.close();
     this.person.close();
     await this.meeting?.close();
-    const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
-    this.server?.closeAllConnections();
+    const closed = this.listening.close();
     this.passing.closeSockets();
     await parts.time('its server', closed);
     // Joins and copies under way waited for (0613 M7), then what was asked of the list before it closed: none opens a

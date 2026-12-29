@@ -119,6 +119,9 @@ export interface FeatureApp {
   openWhenMade?(title: string, made: Promise<string>, o?: { in?: OpenIn }): void;
   /** Settings, opened at a place (0183). */
   openSettings(place: SettingsPlace): void;
+  /** Whether a workspace may be made here, and one made for something of a component's (1086), its API and its opening given. */
+  mayMakeWorkspace?(): boolean;
+  newWorkspace?(name: string): Promise<{ name: string; api: HostApi; open(): void } | null>;
   /** Files made or changed by a feature's host part (0142): the file list asked for again. */
   filesChanged(): void;
   /** A feature's settings for you (0205, part 4: `ctx.you`), setting them, and being told, by feature, when they change. */
@@ -748,6 +751,13 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       shownPage: () => app.shownPage(id),
       waysToOpen: () => app.waysToOpen?.() ?? [],
       openSettings: (place) => app.openSettings(place),
+      mayMakeWorkspace: () => app.mayMakeWorkspace?.() ?? false,
+      newWorkspace: async (name) => {
+        const made = await app.newWorkspace?.(name);
+        if (!made) return null;
+        // The part's own routes there, and no others: the same as `ctx.route`, of the workspace made.
+        return { name: made.name, route: ((def: RouteDef, input: Parameters<HostApi['featureRoute']>[2] = {}) => made.api.featureRoute(id, def, input, app.person())) as PageContext['route'], open: () => made.open() };
+      },
       setPageAlone: (on) => app.setPageAlone(on),
       pageAlone: () => app.pageAlone(),
       onPageAlone: (fn) => app.onPageAlone(fn),

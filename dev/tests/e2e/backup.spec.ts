@@ -1,4 +1,4 @@
-// A personal backup added from its panel (0422): the Personal backup feature's, in Settings › Connections,
+// A personal backup added from its panel (0422): the Personal backup feature's, in Settings › Workspace,
 // drawn through the page's `kuraa.backups` service. Kept in the person's settings (here in memory, as a computer of
 // theirs keeps them), and copied to by the core: a plain git repository each save is pushed to.
 import { expect, test } from '@playwright/test';
@@ -33,8 +33,7 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await expect(page.getByTestId('file:notes.md')).toBeVisible();
     await openSettings(page);
-    await page.getByTestId('settings-tab-connections').click();
-    const panel = page.getByTestId('feature-you-sync-git');
+    const panel = page.getByTestId('workspace-panel-sync-git');
     await expect(panel).toContainText('Anyone who can read a backup’s repository');
     const kind = panel.getByTestId('sync:sync-git.git');
     await kind.getByTestId('sync-address').fill(bare);
@@ -87,8 +86,7 @@ test('removing a backup whose repository Kuraa made asks first, its repository k
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await expect(page.getByTestId('file:notes.md')).toBeVisible();
     await openSettings(page);
-    await page.getByTestId('settings-tab-connections').click();
-    const kind = page.getByTestId('feature-you-sync-git').getByTestId('sync:sync-git.git');
+    const kind = page.getByTestId('workspace-panel-sync-git').getByTestId('sync:sync-git.git');
     const row = kind.getByTestId('sync-target:online-made');
     const confirm = kind.getByTestId('sync-remove-confirm');
     const tick = confirm.getByTestId('sync-delete-repository');

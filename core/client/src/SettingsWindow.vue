@@ -209,6 +209,18 @@ function showTopic(t: SettingsTopic, id: string | null) {
   section.value = t;
   topicAt.value = id ? { id } : null;
 }
+/** The component whose card in Workspace was asked for (1086): there, at it; none, at its head. */
+const workspaceAt = shallowRef<{ id: string } | null>(null);
+function showWorkspaceCard(id: string | null) {
+  section.value = 'workspace';
+  workspaceAt.value = id ? { id } : null;
+}
+/** A component's page asked for from its card in Workspace: that page, not the place its settings are at (`at`). */
+const pageAsked = shallowRef<{ id: string } | null>(null);
+function openComponent(id: string) {
+  section.value = 'components';
+  pageAsked.value = { id };
+}
 /** A section chosen in the list: shown, on a phone in the list's place. */
 function show(id: SettingsSection) {
   section.value = id;
@@ -366,7 +378,7 @@ async function beforeSwitch(): Promise<boolean> {
 async function chooseWorkspace(id: string) {
   if (await beforeSwitch()) emit('switchWorkspace', id);
 }
-defineExpose({ beforeSwitch });
+defineExpose({ beforeSwitch, close });
 
 function onEscape() {
   if (section.value === 'document' && documentPart.value?.escape()) return;
@@ -465,6 +477,10 @@ function onEscape() {
             :hub-workspace="hubWorkspace ?? null"
             :workspace="workspace"
             :can-remove="canRemoveWorkspace"
+            :parts="featureParts ?? []"
+            :features="[...(features ?? []), ...(scopedFeatures ?? [])]"
+            :card-at="workspaceAt"
+            @component="openComponent"
             @you="section = 'you'"
             @switch="chooseWorkspace"
             @remove="thenClose(() => emit('removeWorkspace'))"
@@ -490,6 +506,7 @@ function onEscape() {
             :at="componentsAt"
             :topic="topic"
             :topic-at="topicAt"
+            :page-asked="pageAsked"
             :here="youHere ?? null"
             :api="api"
             :hub="hub"
@@ -522,6 +539,7 @@ function onEscape() {
             @topic="showTopic"
             @list="section = 'components'"
             @you="show('you')"
+            @workspace="showWorkspaceCard"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the Device tab (0614). -->

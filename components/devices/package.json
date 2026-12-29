@@ -6,10 +6,10 @@
   "type": "module",
   "kuraa": {
     "id": "devices",
-    "label": "Devices",
+    "label": "Tablets",
     "after": "links",
     "broker": true,
-    "description": "Your paired devices in the sidebar: their library, notebooks and marks.",
+    "description": "Your paired tablets in the sidebar: their library, notebooks and marks.",
     "onByDefault": true,
     "scope": "person",
     "category": "devices",

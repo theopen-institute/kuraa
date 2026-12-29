@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 588 left for later, in 436 records.
+361 not decided and 588 left for later, in 436 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 159
+- [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 143
@@ -1293,16 +1293,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
 
-### [1085](1085-once-each-and-said-plainly.md) A computer listed once, a site never linked over a workspace's writing, and Settings said plainly
+### [1086](1086-connections-a-line-each.md) Connections a line each, a workspace's own links with the workspace, Tablets, and a site given a workspace
 
-*Not decided* ([Not decided](1085-once-each-and-said-plainly.md#not-decided)):
+*Later* ([Later](1086-connections-a-line-each.md#later)):
 
-- What Connections is to hold, and in what order.
-- Another name for the devices that are paper tablets, as Devices is also a person's computers and phones.
-
-*Later* ([Later](1085-once-each-and-said-plainly.md#later)):
-
-- A new workspace for a site, made and linked in one step; and unlinking a site offering to delete its documents too.
+- A tablet's folders linked to a workspace, among its settings as its sites are: they are seen and unlinked in Tablets.
 
 ## Rendering, export and publishing
 

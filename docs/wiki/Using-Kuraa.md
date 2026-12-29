@@ -176,14 +176,14 @@ entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
 ([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired in
-Settings › Connections, under *Your devices* (a one-time code from my.remarkable.com; the pairing stays on your
+Settings › Connections, under *Tablets* (a one-time code from my.remarkable.com; the pairing stays on your
 computer), a document's or a folder's Export offers **Send to reMarkable**: the document or book rendered as a PDF and added to
 `Kuraa/<workspace>/` on the tablet, named by its title and when, saying in the PDF where it came from;
 Kuraa adds only to that folder, and nothing of the tablet comes into the workspace. What you highlight
 there is shown to you alone, underlined in the document and listed in the Comments panel (*From your
 reMarkable*), and so is what you write by hand, its drawing beside the words it is on or next to;
 **Keep** makes one a highlight, or a comment with the drawing, of yours, which others see. The Comments
-panel's **Send to reMarkable with comments** sends the document with its comments drawn in. **Devices**, in
+panel's **Send to reMarkable with comments** sends the document with its comments drawn in. **Tablets**, in
 the menu of the sidebar's header beside the Library, shows the tablet's whole library: a PDF or a notebook opened
 from it is read from the tablet, in a tab of its own, and never put in the workspace
 ([decision 0181](../decisions/0181-devices.md), [0233](../decisions/0233-the-devices-view-is-for-browsing.md)). Above a
@@ -201,14 +201,16 @@ only the computer you linked it on keeps it in step, and the same for a notebook
 else's, leave it to that one ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md), [0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)). PDFs and EPUBs dragged from your
 computer onto a folder of the tablet there, or onto its name for the top, are added in that folder, named by their files
 ([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)). Changing the tablet from Kuraa (writing on its pages, making
-folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Settings › Connections, under *Your devices*. In a browser signed in to a server, you pair it in
+folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Settings › Connections, under *Tablets*. In a browser signed in to a server, you pair it in
 your server device there, the pairing kept on the server, which can read it (a server's owner can turn this
 off, setting the reMarkable **Always off** for the people using it ([0950](../decisions/0950-who-uses-a-server-from-a-browser.md)); [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 
 A site of yours can be kept in a workspace whole. With your Ghost site's address (the one Ghost Admin opens at) and the
-Admin API key of a custom integration given in Settings › Connections, under *Sites* (both stay on your computers), the
-same card links the site to a folder of the open workspace, or, while the workspace is still empty, to all of it
-([1085](../decisions/1085-once-each-and-said-plainly.md)): for a site in a workspace of its own, make a new one first. The place then holds
+Admin API key of a custom integration given in Settings › Connections, under *Sites* (both stay on your computers),
+**New workspace for …** there makes a workspace, links the site to all of it and opens it
+([1086](../decisions/1086-connections-a-line-each.md)). **Linked sites**, in Settings › Workspace, links it to a folder of
+the open workspace instead, or, while that is still empty, to all of it
+([1085](../decisions/1085-once-each-and-said-plainly.md)). The place then holds
 the site: its posts in *Posts*, each in the folder of the year it was published and its drafts in *Posts/Drafts*, its
 pages in *Pages*, each a document whose header carries the post's status, tags (as keywords), excerpt (as synopsis),
 authors and date, with its images kept beside it (Unsplash photos chosen in Ghost among them) and Ghost's own record of it (its HTML, its Lexical, every field)
@@ -217,7 +219,8 @@ among them; and the site's details, settings, tags, staff (without their address
 when you press **Sync now**, and what you change in those folders is put back; the place's other folders are
 left alone, so a workspace linked whole holds other writing too. Only the computer you linked it on keeps it in step
 ([0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)); **Unlink** leaves the
-documents as the workspace's own ([decision 0873](../decisions/0873-a-site-linked-whole.md)).
+documents as the workspace's own, or, with **Also delete its documents here** ticked, deletes them with the link, and
+nothing you put among them ([decision 0873](../decisions/0873-a-site-linked-whole.md)).
 
 Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
@@ -320,8 +323,10 @@ component brings them, before **Components**, where all of them are turned on an
 - **Editor**: smart punctuation, the formatting bar, how each kind of document opens (as formatted text or as source), and Composition
   mode;
 - **Notifications**: which system notifications this device shows;
-- **Connections**: your library's sources (Zotero, a CSL JSON file), your devices, your sites and your personal backup,
-  each with its key or address, and what Kuraa may change there. The servers a workspace syncs with are in *You*;
+- **Connections**: your library's sources (Zotero, a CSL JSON file), your sites and your tablets, a line each saying
+  whose is connected, with **Connect…** or **Change…** for its key or address, and what Kuraa may change there. Your
+  servers are in *You*; the sites linked to a workspace and your personal backup of it are in *Workspace*
+  ([1086](../decisions/1086-connections-a-line-each.md));
 - **Running code**: whether code in documents runs on this computer, where, for whom and within what limits, the
   packages of the open workspace, and the settings of Pandoc, R and Podman. Listed only where code can run: a phone has none.
 
@@ -340,7 +345,7 @@ group is a card of its own, its name and how many as its heading, folded and unf
 each stays as you leave it, in this browser ([1007](../decisions/1007-a-components-settings-on-its-page.md)):
 
 - **You**: grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
-  Bringing in and sending out, Devices and copies); then **Document formats**, and
+  Bringing in and sending out, Tablets and copies); then **Document formats**, and
   the blocks no feature brings; the app's own (Sidebar, File tree, the theme editor) last
   ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
 - **Workspace**: the open workspace's (Writing, Organising, Research, Bringing in and sending out, The app itself), and
@@ -352,7 +357,7 @@ each stays as you leave it, in this browser ([1007](../decisions/1007-a-componen
 
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
-Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:
+Annotations, reMarkable under Tablets; each keeps its own switch. A feature's blocks are said in its row (Mermaid:
 *Draws \`\`\`mermaid blocks*), and only blocks no feature brings are listed under Blocks
 ([0585](../decisions/0585-components-listed-by-what-they-are.md)).
 
@@ -941,7 +946,7 @@ same way ([0877](../decisions/0877-a-notes-workspace-shown-as-the-notes-app-show
 name, with ▾ after it, is a menu: the workspace's other views, where it has some, then a new file of another kind, a new
 folder and what the views add (as **＋** right-clicked) ([decision 0156](../decisions/0156-the-sidebars-header.md),
 [0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)).
-The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
+The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Tablets** (and what other
 components add), the same whichever workspace is open. The quiet gear at the top line's right, beside it, opens Settings
 at You ([decision 0590](../decisions/0590-settings-beside-the-workspace-name.md); the menu has no
 **Settings…** of its own, [0770](../decisions/0770-no-settings-in-the-workspace-menu.md)). At one of yours, the bar
@@ -1088,13 +1093,12 @@ their order twice, anything Kuraa could not bring up to its version there, and a
 to its version since it started ([0754](../decisions/0754-transitions-marked-to-go.md)), and the changes to the workspace itself made in the last 30 days from a server someone made their device or keeps their identity on, each with who, from which server and when ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)); packages, people and computers, its groups and permissions, which feature does what where several
 offer to; for its owner and admins, **Statistics**, folded until you open it: its files, their history, its people and rules,
 how it syncs, with the Kuraa each device runs, and its records, each said in a line and counted
-([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md), [1085](../decisions/1085-once-each-and-said-plainly.md)); and removing it from the list; in the
+([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md), [1085](../decisions/1085-once-each-and-said-plainly.md)); the sites linked to it and your personal backup of it, which are yours alone ([1086](../decisions/1086-connections-a-line-each.md)); and removing it from the list; in the
 workspace) and **Host** ([0485](../decisions/0485-this-host.md):
 first the features switched for this device alone, as popup menus and the menu bar, with their settings, and which
 navigation is drawn here where there is more than one, kept on this computer or in this browser; then the host's
 settings, which only its owner changes, read-only in a browser signed in to a server), then **Components** (every
-component the host has, in a tab for each level: You (with the document formats), Workspace and Device; your
-personal backup is under *You*, with its settings for the open workspace). Settings opens at
+component the host has, in a tab for each level: You (with the document formats), Workspace and Device). Settings opens at
 **You**, however it is opened (the sidebar's gear, ⌘, or Ctrl+,, ⌥⌘, or Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
 file open it at the document, a component's link at its own settings
 ([0483](../decisions/0483-settings-open-at-you.md)). On a phone, the list of sections is a screen of its own, as the

@@ -1,4 +1,4 @@
-// The personal backup's page part (0422, step 2): its panel on its page in Settings › Components: the open
+// The personal backup's page part (0422, step 2): its card in Settings › Workspace (1086): the open
 // workspace's backups of each kind it offers (one today, a git address), how each stands, an address to add, and the
 // core's row for the token each https address's site signs in with. All through the page's service
 // (`kuraa.backups`): the backups are your settings, copied to by the core; this part only draws them.
@@ -236,7 +236,7 @@ function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
 }
 
 export const syncGitPage = definePage('sync-git', (ctx) => ({
-  contributes: [contribute(SHELL_SETTINGS, { place: 'you', label: S.label, mount: (element) => mountPanel(ctx, element) })],
+  contributes: [contribute(SHELL_SETTINGS, { place: 'open-workspace', label: S.label, mount: (element) => mountPanel(ctx, element) })],
   styles: STYLES,
 }));
 

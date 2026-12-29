@@ -2,7 +2,7 @@
 // added or taken off the list, one kept in a cloud service's folder moved out of it (0103), the open one renamed for
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
-import type { CopiedFolder, HubWorkspace, NotRepository, YourWorkspace } from './api.js';
+import type { CopiedFolder, HostApi, HubWorkspace, NotRepository, YourWorkspace } from './api.js';
 import { askChoice, askChoiceChecked, askConfirm, askConfirmChecked, askConfirmOneOf, askTell, askText } from './ask.js';
 import { lackingOf, type PutAway } from './hubApi.js';
 import type { Shell } from './shell.js';
@@ -39,6 +39,10 @@ export interface WorkspaceActionsContext {
   carryYours: () => void;
   /** Add a workspace… open; or, joining one again from its People (0730), which, by its id on the hub and its name. */
   addingWorkspace: Ref<boolean | { id: string; name: string }>;
+  /** A new one asked for by a component (1086), by the name it suggests, and told what was made: null where cancelled. */
+  namingWorkspace: Ref<{ name: string; done: (made: HubWorkspace | null) => void } | null>;
+  /** Settings closed, where it may be (what it holds written first): whether nothing keeps it open. */
+  closeSettings: () => Promise<boolean>;
   inviting: Ref<{ syncing: boolean } | null>;
   /** Claim ownership… open on a workspace of the hub's (0753), by its id and name: Open a folder… opens a copy to claim. */
   claiming: Ref<{ id: string; name: string } | null>;
@@ -227,6 +231,22 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   async function workspaceAdded(w: HubWorkspace) {
     ctx.addingWorkspace.value = false;
     if (await choose(w.id)) notice.value = { kind: 'info', text: w.peers ? S.app.joined(w.name) : S.app.made(w.name) };
+  }
+
+  /**
+   * A workspace made for something of a component's (1086): asked for in the app's own dialog, on the list once made,
+   * the open one left only as the component says to open it, with what it is for in place there.
+   */
+  async function newWorkspace(name: string): Promise<{ name: string; api: HostApi; open(): void } | null> {
+    if (!canAdd.value || ctx.namingWorkspace.value) return null;
+    const made = await new Promise<HubWorkspace | null>((done) => (ctx.namingWorkspace.value = { name, done })).finally(() => (ctx.namingWorkspace.value = null));
+    if (!made) return null;
+    await ctx.loadHub();
+    return {
+      name: made.name,
+      api: hubApi.value.workspaceApi(made.id),
+      open: () => void ctx.closeSettings().then((closed) => (closed ? choose(made.id) : false)),
+    };
   }
 
   /**
@@ -430,5 +450,5 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace, takeBackWorkspace };
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace, takeBackWorkspace };
 }

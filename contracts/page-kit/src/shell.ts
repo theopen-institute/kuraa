@@ -135,8 +135,10 @@ export const SHELL_MENUS = contributionPoint<ShellMenus1>('shell.menus', 1);
 /**
  * Where a settings panel is drawn (0417 §1): Settings › Components, the workspace's tier (its settings, while it is on
  * there), or yours; or this device's (`device`, 0417 §10), for a setting this device keeps: all on its feature's page there (1007). @since shell.settings 1.0
+ * Or, from 1.3 (said here in words, as a tag would ask 1.3 of every panel that names its place), `open-workspace` (1086): what is yours of the open workspace alone (its links to your sites, your backups of it), a
+ * card of its own in Settings › Workspace, and on its feature's page; drawn only with a workspace open.
  */
-export type SettingsPanelPlace = 'workspace' | 'you' | 'device';
+export type SettingsPanelPlace = 'workspace' | 'you' | 'device' | 'open-workspace';
 
 /** What a settings panel is given as it is drawn: which credential it is drawn below, where it is. @since shell.settings 1.0 */
 export interface SettingsPanelFrame {
@@ -155,6 +157,12 @@ export interface SettingsPanelFrame {
    * @since shell.settings 1.2
    */
   readonly keyHere?: (feature: string) => boolean;
+  /**
+   * An `open-workspace` panel's card shown or left out (1086), as it has something for this workspace or not: shown
+   * until told otherwise. Absent on its feature's page, where it is always drawn.
+   * @since shell.settings 1.3
+   */
+  readonly show?: (on: boolean) => void;
 }
 
 /** A part of Settings a feature draws (0417 §1): one for each place. @since shell.settings 1.0 */

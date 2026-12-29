@@ -12,7 +12,7 @@ import { LONG_PRESS_MENU } from './longPress.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa-writer/kernel';
-import { creditChangesTo, type NotKeptFile, type TreeFile, type WorkspaceInfo } from './api.js';
+import { creditChangesTo, type HubWorkspace, type NotKeptFile, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { isComplete, loadSettings, type Settings } from './settings.js';
@@ -329,6 +329,7 @@ const updateWaiting = ref<UpdateWaiting | null>(null);
 const toolsKey = ref(0);
 /** Add a workspace… open; or opened to join one again (0730: from its People, where this device was removed). */
 const addingWorkspace = ref<boolean | { id: string; name: string }>(false);
+const namingWorkspace = shallowRef<{ name: string; done: (made: HubWorkspace | null) => void } | null>(null);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);
 /** Claim ownership… open on a workspace of the hub's (0753): a copy Open a folder… opened to claim. */
@@ -447,6 +448,8 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   settingsOpen: () => settingsOpen.value,
   closeSettings: () => closeSettings(),
   openSettings: (place) => openSettingsAt(place),
+  mayMakeWorkspace: () => canAdd.value,
+  newWorkspace: (name) => newWorkspace(name),
   waysToOpen: () => waysToOpen(room()),
   openWhenMade: (title, made, o) => openWhenMade(title, made, o),
   nav: () => navApp,
@@ -729,7 +732,7 @@ watch(scope, () => {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
   hub,
   chosen,
   canAdd,
@@ -743,6 +746,8 @@ const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, w
   // What you were reading from one of yours, taken into the next workspace's panes where asked (0605).
   carryYours: () => carryInto(fromYours),
   addingWorkspace,
+  namingWorkspace,
+  closeSettings: async () => !settingsOpen.value || !settingsWindow.value || settingsWindow.value.close(),
   inviting,
   claiming,
   historyKey,
@@ -1934,6 +1939,8 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       @open-file="(p: string) => (fileByPath.has(p) ? select(p) : void refreshTree().then(() => select(p)))"
       @close="closeSettings"
     />
+    <!-- A workspace made for something of a component's (1086: a site linked to it), over Settings, where it is asked for. -->
+    <AddWorkspaceDialog v-if="namingWorkspace" :hub="hubApi" :suggested="namingWorkspace.name" @added="(w: HubWorkspace) => namingWorkspace?.done(w)" @cancel="namingWorkspace?.done(null)" />
     <FolderPicker v-if="pickingFolder" :hub="hubApi" :title="S.openFolder.choose" @chosen="(p) => pickingFolder?.(p)" @cancel="pickingFolder?.(null)" />
     <!-- Features' dialogs (0092): over the whole page, Settings among it. -->
     <FeaturePanel

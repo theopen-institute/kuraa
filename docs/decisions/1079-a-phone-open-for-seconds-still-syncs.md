@@ -5,6 +5,10 @@ changes: [0868, 0936, 0971]
 ---
 # 1079 · A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md).
+<!-- /made -->
+
 **Status: in progress (2026-12-28).** Steps 1–3 built, tried by their tests alone: not yet on an iPhone, nor against the
 owner's server. Step 4 is not built.
 
@@ -42,6 +46,8 @@ said why:
   seconds. To be tried on an iPhone: what Bare's server does once its socket is gone is not known, and an error thrown
   there while suspended (`Cannot read properties of null (reading 'byteLength')`, from a TCP socket's close) ended the
   host three times on 2026-12-28.
+  *Settled by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md): the host lets go of the address itself, and
+  listens again on return.*
 
 ## Later
 

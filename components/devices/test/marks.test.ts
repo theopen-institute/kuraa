@@ -2,9 +2,10 @@
 // tablet read it from the rendered PDF, found in the Markdown it was rendered from. The four passages are those
 // the owner highlighted on their reMarkable, on field-note.md rendered by Kuraa's own renderer (the spike).
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readable, readableQuote } from '@kuraa-writer/feature-kit/workspace';
-import { placeHighlight } from '../src/marks.js';
+import type { DeviceConnections, SentItem } from '../src/contract.js';
+import { placeHighlight, SentMarks } from '../src/marks.js';
 
 const NOTE = readFileSync(new URL('./field-note.md', import.meta.url), 'utf8');
 
@@ -52,5 +53,73 @@ describe('placing a highlight made on a device (0181, step 2)', () => {
       .toBe('Her neighbour put it differently: the officials were never cruel, only *overwhelmed*');
     expect(placeHighlight(NOTE, 'Nothing like this is in the field note at all')).toBeNull();
     expect(placeHighlight(NOTE, '   ')).toBeNull();
+  });
+});
+
+describe('a device that does not answer (1082)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** Tablets, each with one item sent of a.md with one highlight; `answer` is how each listing goes. */
+  function tablets(answer: Record<string, () => Promise<void>>) {
+    const asked: string[] = [];
+    const item = { id: 'doc-1', version: 'v1', name: 'A', folder: [], origin: { workspace: 'ws', path: 'a.md' } } as unknown as SentItem;
+    const svc = {
+      devices: () => Object.keys(answer).map((id) => ({ id, label: id })),
+      paired: async () => ({ account: 'ana' }),
+      connection: async (id: string) => ({
+        send: { sent: async () => {
+          asked.push(id);
+          await answer[id]!();
+          return [item];
+        } },
+        marks: { marks: async () => [{ id: 'p1', page: 0, marks: [{ kind: 'highlight', id: 'm1', text: 'some words', colour: 'yellow' }] }] },
+      }),
+    } as unknown as DeviceConnections;
+    const late: string[] = [];
+    return { asked, late, marks: new SentMarks(() => svc, async () => 'ws', undefined, (d) => late.push(d)) };
+  }
+  const after = (ms: number) => () => new Promise<void>((r) => setTimeout(r, ms));
+  const SOURCE = 'Here are some words.';
+  /** The answer, and how long it took. */
+  async function timed<T>(p: Promise<T>): Promise<{ got: T; ms: number }> {
+    const from = Date.now();
+    let ms = -1;
+    void p.then(() => (ms = Date.now() - from), () => undefined);
+    while (ms < 0) await vi.advanceTimersByTimeAsync(100);
+    return { got: await p, ms };
+  }
+
+  it('is waited for five seconds in all, the others’ marks given; what it reads after is told of, and then here at once', async () => {
+    const t = tablets({ slow: after(90_000), slower: after(100_000), quick: async () => undefined });
+    const { got, ms } = await timed(t.marks.marksFor('a.md', SOURCE));
+    expect(ms).toBeLessThanOrEqual(5_100);
+    expect(got.marks.map((m) => m.device.id)).toEqual(['quick']);
+    expect(got.problems).toEqual(['slow: no answer yet.', 'slower: no answer yet.']);
+    expect(t.late).toEqual([]);
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(t.late).toEqual(['slow', 'slower']);
+    // Asked again as it is told: from what is here, no device that took longer than a listing stands listed again.
+    const again = await timed(t.marks.marksFor('a.md', SOURCE));
+    expect(again.ms).toBeLessThanOrEqual(100);
+    expect(again.got.problems).toEqual([]);
+    expect(again.got.marks.map((m) => m.device.id)).toEqual(['slow', 'slower', 'quick']);
+    expect(t.asked.filter((d) => d === 'slower')).toHaveLength(1);
+  });
+
+  it('gives what was last read of it while it is away, saying so, and is not told of where it fails after all', async () => {
+    let go: () => Promise<void> = async () => undefined;
+    const t = tablets({ tablet: () => go() });
+    expect((await timed(t.marks.marksFor('a.md', SOURCE))).got.marks).toHaveLength(1);
+    go = async () => {
+      await after(46_000)();
+      throw new Error('could not be reached.');
+    };
+    const { got, ms } = await timed(t.marks.marksFor('a.md', SOURCE, { fresh: true }));
+    expect(ms).toBeLessThanOrEqual(5_100);
+    expect(got.marks).toHaveLength(1);
+    expect(got.problems).toEqual(['tablet: no answer yet.']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.late).toEqual([]);
   });
 });

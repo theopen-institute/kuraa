@@ -9,19 +9,22 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 363 not decided and 584 left for later, in 434 records.
+362 not decided and 588 left for later, in 435 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
-- [Reading and research](#reading-and-research): 112
+- [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 144
+- [Sync, history and backups](#sync-history-and-backups): 143
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63
 - [How Kuraa is made](#how-kuraa-is-made): 35
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 65
+- [How Kuraa is made](#how-kuraa-is-made): 36
 
 ## Writing in the editor
 
@@ -699,6 +702,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0999-a-books-comments-in-word.md#later)):
 
 - A book's comments by one person only (Only yours).
+
+### [1082](1082-a-list-waits-five-seconds.md) A list from outside waits five seconds
+
+*Later* ([Later](1082-a-list-waits-five-seconds.md#later)):
+
+- The Devices view's overview reads the same cloud with no limit on the whole: it is asked for by opening that view, and says it is loading.
 
 ## The window
 
@@ -1894,10 +1903,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - At 0.41, the carry and the reading of git's config in its place dropped.
 
 ### [1079](1079-a-phone-open-for-seconds-still-syncs.md) A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is
-
-*Not decided* ([Not decided](1079-a-phone-open-for-seconds-still-syncs.md#not-decided)):
-
-- Whether the phone's host can listen again at its address, in place of being started again, when iOS has taken its socket while the app was suspended (Apple's TN2277; 0291, 0984).
 
 *Later* ([Later](1079-a-phone-open-for-seconds-still-syncs.md#later)):
 
@@ -3231,6 +3236,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The apps already so: the next release differs in its shell, so they take it whole, and their signer with it.
 - Whether code should say which signer it needs and the shell refuse code it cannot answer, apart from the fingerprint.
+
+### [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) Where the host listens let go of as the app leaves, and listened at again as it returns
+
+*Later* ([Later](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md#later)):
+
+- Tried on the owner's iPhone over days: how often its log still says the host was started again, and why.
+- The error that ended the host three times on 28 December (`Cannot read properties of null (reading 'byteLength')`, from a TCP socket's close while suspended) is another fault, not looked into here.
 
 ## How Kuraa is made
 

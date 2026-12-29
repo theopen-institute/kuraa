@@ -2,6 +2,7 @@
 // with the git program beside it where there is one, as repositoryAt makes it), and what they make (a quarantine, a
 // repository for merging), each by a number the host's side knows it by; it answers each call made of one, in the
 // order the calls come. Under Node a worker_threads worker; under Bare, bare-worker (the same names, mapped).
+import { format } from 'node:util';
 import { parentPort, workerData } from 'node:worker_threads';
 import { libgit, libgitError } from '@kuraa-writer/git-native';
 import { LibgitRepository } from './repositoryLibgit.js';
@@ -26,6 +27,8 @@ let made = 2 ** 30;
 const streams = new Map<number, { chunks: Uint8Array[]; ended: boolean; failed?: Error; wake: (() => void) | null }>();
 
 const send = (m: ToHost) => port.postMessage(m);
+// What is said here, said by the host (1093): its console is the one the device's log keeps.
+for (const level of ['log', 'info', 'warn', 'error'] as const) console[level] = (...args: unknown[]) => send({ t: 'said', level, text: format(...args) });
 /** Callbacks called on the host's thread, waiting for what they give. */
 const replies = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
 let nextReply = 1;

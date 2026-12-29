@@ -6,7 +6,7 @@ changes: [0205, 0857, 1000]
 # 1090 · Your settings asked for while they are opening
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1092](1092-a-change-the-host-has-not-taken-is-kept.md).
+> Changed by [1092](1092-a-change-the-host-has-not-taken-is-kept.md) and [1093](1093-a-change-to-your-settings-as-its-steps.md).
 <!-- /made -->
 
 **Status: found on the owner's iPhone (2026-12-29), and asked for by the owner. Built.**

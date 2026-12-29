@@ -2,6 +2,7 @@
 // identity; each computer saying what it holds, offering what it does not, and copying one when asked, with no invite.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -356,7 +357,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
   }
 
   /** A computer of Ada's: a hub of its own, keeping her settings, with its own signing key. */
-  async function computer(ada: Person, name: string, before?: (home: string) => Promise<void>) {
+  async function computer(ada: Person, name: string, before?: (home: string) => Promise<void>, peers: { branchesSealedOnly?: boolean } = {}) {
     const home = temp(`kuraa-yours-${name}-`);
     await before?.(home);
     const h = await startHub({
@@ -365,7 +366,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
       yoursReachMs: 3000 * SLOW,
       // Personal backup, as a person's feature (0422), pushing soon after a commit.
       hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 }, features: [syncGit], manifests: [syncGitPackage.kuraa] },
-      peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name },
+      peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name, ...peers },
       log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
     });
     hubs.push(h);
@@ -502,6 +503,38 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     };
     await until(async () => (await chains(desktop, copied.body.workspace.id)).size === 2 && (await chains(laptop, made.body.workspace.id)).size === 2, 60_000, 'each to hold both chains');
     expect(await chains(desktop, copied.body.workspace.id)).toEqual(await chains(laptop, made.body.workspace.id));
+  });
+
+  it('packs what outweighs the packs on a computer that only takes in sealed work, making no commits of its own (1088)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop', undefined, { branchesSealedOnly: true });
+    const desktop = await computer(ada, 'Desktop', undefined, { branchesSealedOnly: true });
+    await desktop.you.join((await laptop.you.source())!);
+    const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Refs', sealed: true }) });
+    let offered: { id: string }[] = [];
+    await until(async () => {
+      const r = await desktop.call<{ workspaces: typeof offered }>('/hub/api/yours');
+      offered = r.status === 200 ? r.body.workspaces : [];
+      return offered.length === 1;
+    }, 60_000, 'the desktop to be offered the laptop’s workspace');
+    const copied = await desktop.call<{ workspace: { id: string } }>(`/hub/api/yours/${offered[0]!.id}`, { method: 'POST' });
+    const [there, here] = [laptop.host(made.body.workspace.id)!, desktop.host(copied.body.workspace.id)!];
+    const write = async (name: string) => {
+      writeFileSync(join(there.dir, name), 'Written on the laptop.\n');
+      await until(() => existsSync(join(here.dir, name)), 60_000, `${name} on the desktop`);
+    };
+    await write('one.md');
+    // Five megabytes loose on the desktop, reached by a ref of its own: nothing it does itself looks at them.
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: here.dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'Ada', GIT_AUTHOR_EMAIL: 'ada@example.org', GIT_COMMITTER_NAME: 'Ada', GIT_COMMITTER_EMAIL: 'ada@example.org' } }).trim();
+    const big = join(temp('kuraa-yours-big-'), 'big');
+    writeFileSync(big, randomBytes(5 * 1024 * 1024));
+    const blob = git('hash-object', '-w', big);
+    const loose = join(git('rev-parse', '--absolute-git-dir'), 'objects', blob.slice(0, 2), blob.slice(2));
+    git('update-ref', 'refs/kept/big', blob);
+    expect(existsSync(loose)).toBe(true);
+    await write('two.md');
+    await until(() => !existsSync(loose), 30_000, 'the large loose object to be packed');
+    expect(git('cat-file', '-s', blob)).toBe(String(5 * 1024 * 1024));
   });
 
   it('lists a workspace made on one for the other, which copies it when asked, with no invite; removed there, off the list', async () => {

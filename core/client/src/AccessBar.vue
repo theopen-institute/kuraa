@@ -3,9 +3,9 @@
 // not change it, a quiet "Read only" at its top right, who may in its tooltip
 // (0066, 0508, 0639). And, once, that changes of this person's were not kept
 // (0072), with a way to see them.
-import { computed, ref } from 'vue';
-import { browserStorage } from '@kuraa-writer/feature-kit/storage';
+import { computed } from 'vue';
 import type { FileAccess } from './api.js';
+import { isSeen, seen } from './notKept.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ access: FileAccess }>();
@@ -15,19 +15,8 @@ const readOnlyWhy = computed(() => props.access.onlyReading
   : S.access.readOnly(props.access.rule?.by ?? []));
 const emit = defineEmits<{ show: [commit: string] }>();
 
-/** Told once, on this browser: the changes not kept that this person has seen to. */
-const seenKey = (commit: string) => `kuraa.notKept.${commit}`;
-const seenNow = ref(0);
-const unseen = computed(() => {
-  void seenNow.value;
-  return (props.access.notKept ?? []).find((n) => {
-    return !browserStorage().local.get(seenKey(n.commit));
-  }) ?? null;
-});
-function seen(commit: string) {
-  browserStorage().local.set(seenKey(commit), '1');
-  seenNow.value++;
-}
+/** The latest not seen yet, here or over the page (notKept.ts). */
+const unseen = computed(() => (props.access.notKept ?? []).find((n) => !isSeen(n.commit)) ?? null);
 </script>
 
 <template>

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PeersInfo, WorkspaceHealthInfo } from '../src/api.js';
 import { S } from '../src/strings.js';
 import { time } from '../src/labels.js';
-import { FAST_FLOOR, fromServersLines, healthLines, seesHealth, wholeKeptLine, type HealthFacts } from '../src/workspaceHealth.js';
+import { clashLines, FAST_FLOOR, fromServersLines, healthLines, seesHealth, wholeKeptLine, type HealthFacts } from '../src/workspaceHealth.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;
 type Device = Info['devices'][number];
@@ -52,6 +52,14 @@ describe('a workspace’s health', () => {
       // A join made again is said by what it does (0923).
       { level: 'failing', text: rules.clashes[2]!.words, dismiss: rules.clashes[2]!.lost, redo: rules.clashes[2]!.lost, redoWords: 'Let Mateo change things' },
     ]);
+  });
+
+  it('says to someone who sees no more of it their own changes that had no effect, alone (1084)', () => {
+    const rules = { admin: false, rules: [], groups: [], clashes: [
+      { lost: 'a'.repeat(64), words: 'You put Di in editors, but it had no effect', redo: false, yours: true as const },
+      { lost: 'b'.repeat(64), words: 'Cy took Di out, but it had no effect', redo: false },
+    ] };
+    expect(clashLines(facts({ rules }), true)).toEqual([{ level: 'failing', text: rules.clashes[0]!.words, dismiss: rules.clashes[0]!.lost }]);
   });
 
   it('says changes not settled for long, and one placed that has not come (0903)', () => {

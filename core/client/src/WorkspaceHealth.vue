@@ -9,9 +9,10 @@ import { computed, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
-import { fromServersLines, healthLines, type HealthFacts, type HealthLine } from './workspaceHealth.js';
+import { clashLines, fromServersLines, healthLines, type HealthFacts, type HealthLine } from './workspaceHealth.js';
 
-const props = defineProps<{ api: HostApi; facts: HealthFacts | null }>();
+/** `yours`: for someone who sees no more of it (seesHealth), their own changes that had no effect alone (1084). */
+const props = defineProps<{ api: HostApi; facts: HealthFacts | null; yours?: boolean }>();
 /** The facts changed by something done here: read again by whoever holds them. */
 const emit = defineEmits<{ changed: [] }>();
 
@@ -45,8 +46,8 @@ async function dismiss(lost: string) {
   }
 }
 
-const lines = computed(() => (props.facts ? healthLines(props.facts) : []));
-const fromServers = computed(() => (props.facts ? fromServersLines(props.facts) : []));
+const lines = computed(() => (props.facts ? (props.yours ? clashLines(props.facts, true) : healthLines(props.facts)) : []));
+const fromServers = computed(() => (props.facts && !props.yours ? fromServersLines(props.facts) : []));
 /** Something to warn of: a line, or a change made from a server. */
 const shown = computed(() => lines.value.length > 0 || fromServers.value.length > 0);
 

@@ -15,7 +15,7 @@ import { readIfThere } from '../base/files.js';
 import { writePrivate, type KeyPair } from '../base/keys.js';
 import { SPACES } from '../base/spaceRefs.js';
 import { commitUnder, type Cut } from './cuts.js';
-import { POLICY_TRAILER, REFUSED_TRAILER, WORKSPACE_TRAILER, trailers } from './gate.js';
+import { POLICY_TRAILER, REFUSING, WORKSPACE_TRAILER, refusalsIn } from './gate.js';
 import { isHexKey } from './shapes.js';
 import type { FileChange, Repository } from '../repository.js';
 import { inState } from '../base/stateFolder.js';
@@ -134,13 +134,10 @@ export class ReturnedWork {
       return seen.get(c)!;
     };
     let any = false;
-    const merges = await git.log({ from: [at], merges: 'only', max: 500, grep: `^${REFUSED_TRAILER}: ` });
+    const merges = await git.log({ from: [at], ...REFUSING });
     for (const merge of merges.reverse()) {
       const paths = new Map<string, string>();
-      for (const v of trailers(merge.message, REFUSED_TRAILER)) {
-        const m = /^([0-9a-f]{40,64}) (.+)$/.exec(v);
-        if (m && (await own(m[1]!))) paths.set(m[2]!, m[1]!);
-      }
+      for (const r of refusalsIn(merge.message)) if (await own(r.commit)) paths.set(r.path, r.commit);
       const base = paths.size && merge.parents.length === 2 ? await git.mergeBase(merge.parents[0]!, merge.parents[1]!) : null;
       if (!base) continue;
       any = true;

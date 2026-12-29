@@ -154,6 +154,15 @@ const GATE_CACHE_MAX = 50_000;
 
 /** A merge's record of a change it refused: `<commit> <path>`. */
 export const REFUSED_TRAILER = 'Kuraa-Refused';
+/** The changes a merge says it refused (REFUSED_TRAILER), as it says them. The one place that reads it. */
+export function refusalsIn(message: string): { commit: string; path: string }[] {
+  return trailers(message, REFUSED_TRAILER).flatMap((v) => {
+    const m = /^([0-9a-f]{40,64}) (.+)$/.exec(v);
+    return m ? [{ commit: m[1]!, path: m[2]! }] : [];
+  });
+}
+/** The merges that refused a change, asked of a log (Repository.log). */
+export const REFUSING = { merges: 'only', max: 500, grep: `^${REFUSED_TRAILER}: ` } as const;
 /**
  * A merge's record that a change it refused was refused by what was here (1039, the gate's 2; 1058): its maker out of
  * the workspace and a commit their cutoff names not held, their join not here, or policy it names not held, each

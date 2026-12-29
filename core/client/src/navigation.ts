@@ -210,6 +210,7 @@ export interface LinkAnswers {
   backups: BackupsInfo | null;
   held: Awaited<ReturnType<HostApi['heldDeletions']>> | null;
   elsewhere: Awaited<ReturnType<HostApi['deletedElsewhere']>> | null;
+  notKept: Awaited<ReturnType<HostApi['notKept']>> | null;
   history: Awaited<ReturnType<HostApi['historyChecked']>> | null;
 }
 
@@ -227,13 +228,13 @@ export function peersForLink(api: HostApi): Promise<LinkPeers> {
  * queries (hostQueries.ts).
  */
 export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
-  const [peers, backups, held, elsewhere, history] = await Promise.all([peersForLink(api), api.backups().catch(() => null), api.heldDeletions().catch(() => null), api.deletedElsewhere().catch(() => null), api.historyChecked().catch(() => null)]);
-  return linkFrom({ peers, backups, held, elsewhere, history });
+  const [peers, backups, held, elsewhere, notKept, history] = await Promise.all([peersForLink(api), api.backups().catch(() => null), api.heldDeletions().catch(() => null), api.deletedElsewhere().catch(() => null), api.notKept().catch(() => null), api.historyChecked().catch(() => null)]);
+  return linkFrom({ peers, backups, held, elsewhere, notKept, history });
 }
 
 /** How a workspace syncs, from what its host answered (loadWorkspaceLink, hostQueries.ts). */
 export function linkFrom(answers: LinkAnswers): WorkspaceLink {
-  const { backups, held, elsewhere, history } = answers;
+  const { backups, held, elsewhere, notKept, history } = answers;
   if (!('info' in answers.peers)) return { reachable: answers.peers.reachable, devices: null, online: null, state: null, trouble: [], health: null };
   const peers = answers.peers.info;
   try {
@@ -250,6 +251,7 @@ export function linkFrom(answers: LinkAnswers): WorkspaceLink {
       health: healthOf(state),
       heldDeletions: held?.held ?? [],
       deletedElsewhere: elsewhere?.notices ?? [],
+      notKept: notKept?.files ?? [],
       historyProblem: history?.checked?.problem ?? null,
       copies: copiesNews(peers),
       backupWanted: (backups?.canManage && backups.wanted) || null,

@@ -62,7 +62,7 @@ async function loadPeers() {
 onMounted(() => void loadPeers());
 /**
  * Its health and what it is made of (0744), its owner's and admins' (anyone's where there is no policy yet): read as
- * the section opens, never kept.
+ * the section opens, never kept. Anyone else is told there of their own changes that had no effect alone (1084).
  */
 const { facts, load: loadHealth } = useHealthFacts(() => props.api);
 const health = computed(() => seesHealth(peers.value));
@@ -120,7 +120,7 @@ async function claimed() {
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" :workspace-name="workspace.name" @back="member = null" />
       <RemovalView v-else-if="removal" :key="removal" :api="api" :op="removal" @back="removal = null" @invite="emit('invite')" />
       <div v-show="!member && !removal" class="workspace-main">
-      <WorkspaceHealth v-if="health" :api="api" :facts="facts" @changed="loadHealth" />
+      <WorkspaceHealth v-if="peers" :api="api" :facts="facts" :yours="!health" @changed="loadHealth" />
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" :workspace-name="workspace.name" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" @switch="(id) => emit('switch', id)" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->

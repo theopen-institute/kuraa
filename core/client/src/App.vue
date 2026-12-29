@@ -12,7 +12,7 @@ import { LONG_PRESS_MENU } from './longPress.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa-writer/kernel';
-import { creditChangesTo, type TreeFile, type WorkspaceInfo } from './api.js';
+import { creditChangesTo, type NotKeptFile, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { isComplete, loadSettings, type Settings } from './settings.js';
@@ -22,6 +22,7 @@ import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
 import { useHeldDeletions } from './heldDeletions.js';
+import { seen, unseenOf } from './notKept.js';
 import { useDismissed, type CopiesNews } from './claims.js';
 import { useBackupWanted } from './backupWanted.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
@@ -126,6 +127,7 @@ import { onThemeChosen, refreshOwnThemes, setThemeKeeper } from './theme.js';
 const HelpSheet = later(() => import('./HelpSheet.vue'));
 const ReleaseNotesDialog = later(() => import('./ReleaseNotesDialog.vue'));
 const SendReportDialog = later(() => import('./SendReportDialog.vue'));
+const NotKeptDialog = later(() => import('./NotKeptDialog.vue'));
 const OpenInDialog = later(() => import('./OpenInDialog.vue'));
 const PermissionsDialog = later(() => import('./PermissionsDialog.vue'));
 const AddWorkspaceDialog = later(() => import('./AddWorkspaceDialog.vue'));
@@ -1177,6 +1179,17 @@ const saving = computed(() => status.value?.saving ?? null);
 // Files deleted many at once, outside the app or on another device: your answers, from the bars over the page (0821,
 // 0822, 0824; heldDeletions.ts).
 const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
+// Your changes that were not kept, in any file (1084; notKept.ts): over the page until seen. Not said of the one open,
+// whose own bar says so.
+const notKeptToSay = computed(() => unseenOf(link.value?.notKept ?? []).filter((f) => f.path !== path.value));
+/** Those the dialog lists, while it is open. */
+const notKeptShown = shallowRef<NotKeptFile[] | null>(null);
+/** Seen: one saved as a copy, or all of them dismissed. One opened is seen in its own bar. */
+const seeNotKept = (files: NotKeptFile[]) => seen(...files.flatMap((f) => f.commits));
+function closeNotKept(open?: string) {
+  notKeptShown.value = null;
+  if (open) void select(open);
+}
 // What is to be seen of the workspace's copies (1074), until dismissed here or in People. One gone on as two is dismissed
 // by the workspace it is said of; a claim by its own ID, the same wherever it is said.
 const { isDismissed: isCopiesDismissed, dismiss: dismissCopies } = useDismissed();
@@ -1543,6 +1556,12 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <button type="button" data-testid="deleted-elsewhere-put-back" :title="S.deletedElsewhere.putBackTitle" @click="putBackDeletedElsewhere(d.id)">{{ S.deletedElsewhere.putBack }}</button>
       <button type="button" data-testid="deleted-elsewhere-ok" @click="seenDeletedElsewhere(d.id)">{{ S.deletedElsewhere.ok }}</button>
     </div>
+    <!-- Changes of yours that were not kept, in any file (1084): said once, wherever you are in it. -->
+    <div v-if="notKeptToSay.length" class="banner warn" role="status" data-testid="not-kept-banner">
+      {{ S.notKept.title(notKeptToSay.length) }}
+      <button type="button" data-testid="not-kept-see" @click="notKeptShown = notKeptToSay">{{ S.notKept.see }}</button>
+      <button type="button" data-testid="not-kept-dismiss" @click="seeNotKept(notKeptToSay)">{{ S.common.dismiss }}</button>
+    </div>
     <!-- Someone claimed ownership of it, or it goes on as two copies (1074): said once, wherever you are in it. -->
     <div v-for="n in copiesToSay" :key="n.key" class="banner warn" role="status" data-testid="copies-banner">
       {{ n.text }}
@@ -1838,6 +1857,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     />
     <SendReportDialog v-if="reporting && hubApi" :hub="hubApi" @done="reporting = false" />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
+    <NotKeptDialog v-if="notKeptShown" :api="api" :files="notKeptShown" :platform="shell.platform" @close="closeNotKept()" @open="closeNotKept" @saved="(f) => seeNotKept([f])" />
     <OpenInDialog v-if="openInFor" :api="api" :path="openInFor" :name="openInFor === path ? fileName : null" @close="openInFor = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <ClaimOwnershipDialog v-if="claiming" :api="hubApi.workspaceApi(claiming.id)" :workspace="claiming.name" @cancel="claiming = null" @claimed="claiming = null; void loadHub()" />

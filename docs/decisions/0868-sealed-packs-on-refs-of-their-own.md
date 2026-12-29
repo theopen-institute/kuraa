@@ -6,7 +6,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 # 0868 · Sealed packs on refs of their own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md) and [1043](1043-a-sealed-commit-here-without-its-trees.md).
+> Changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [1043](1043-a-sealed-commit-here-without-its-trees.md) and [1079](1079-history-read-through-a-little-at-a-time.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on
@@ -599,7 +599,9 @@ others; step 7 ends the trial.
       within 13 s, every pack log let go of within half a minute but the same two, nothing said damaged. Each branch is
       at the same commit as on the Mac, and the documents are the same. The week's reading of every object is not timed
       there yet: it falls due from 29 December, in the busiest workspace on 2 January, and the log
-      says how long a check in full took from the build after (`history checked in full: …`).
+      says how long a check in full took from the build after (`history checked in full: …`). Since
+      [1079](1079-history-read-through-a-little-at-a-time.md) nothing falls due by the week: the phone reads through a
+      little at a time, and says how long it took as each pass ends (`history read through: …`).
 
       *To do: the check timed on the iPhone; the owner's server.*
    7. **Taken out**: `sealedPacks.ts` but for what chains use of it (taking a pack in, and when a space moved), the

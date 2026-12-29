@@ -56,7 +56,7 @@ import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { describeOutcome, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
-import { holdFolder } from './processLock.js';
+import { heldAcrossRestart, holdFolder } from './processLock.js';
 import type { Carried } from './carries/index.js';
 import { Spaces } from './spaces.js';
 import type { MadeFrom } from './madefrom.js';
@@ -77,7 +77,8 @@ import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
 import { OutsideFiles } from './outside-files.js';
 import { WorkspaceFolder } from './workspace-folder.js';
-import { checkHistory, fullDue, lastChecked, type HistoryChecked } from './history-check.js';
+import { checkHistory, doubt, folderLookedAt, fullDue, keepChecked, lastChecked, type HistoryChecked } from './history-check.js';
+import { readOn, REST_MS, STEP_BYTES, STEP_EVERY_MS, STEP_FIRST_MS, walkBegun } from './history-walk.js';
 import { IncomingDeletions } from './incoming-deletions.js';
 import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
@@ -641,6 +642,8 @@ export class Host implements HostPorts, HostServed {
     }
     steps.begin('holding its folder');
     this.gitDirPath = await this.git.gitDir();
+    // Whether the computer went down with this folder open, asked before the lock that says so is taken (1079).
+    this.wentDown = await heldAcrossRestart(this.gitDirPath);
     // Before anything is written: no host in another process works in the same folder (two leaders, one room's marks).
     this.letGoOfFolder = await holdFolder(this.gitDirPath);
     steps.begin('reading its name');
@@ -948,8 +951,12 @@ export class Host implements HostPorts, HostServed {
       else this.outsideFiles.soon(null);
     }
     // This device's history checked, and mended where it can be (0826): a minute after it starts, then each day, in
-    // full once a week. Not where it is to look for nothing of the kind (a test's host, say: `checkHistory: false`).
-    if (this.options.checkHistory !== false) this.historyCheckSoon(HISTORY_FIRST_MS);
+    // full where it is in doubt; and read through a little at a time (1079). Not where it is to look for nothing of the
+    // kind (a test's host, say: `checkHistory: false`).
+    if (this.options.checkHistory !== false) {
+      this.historyCheckSoon(HISTORY_FIRST_MS);
+      this.historyStepSoon(STEP_FIRST_MS);
+    }
   }
 
   /** A request to it, handed to it by its hub (0497), at its own path (the hub's `/w/<id>` taken off): as if it had come to its port. */
@@ -978,6 +985,7 @@ export class Host implements HostPorts, HostServed {
     if (this.closed) return void o.saved?.();
     this.closed = true;
     if (this.historyTimer) clearTimeout(this.historyTimer);
+    if (this.stepTimer) clearTimeout(this.stepTimer);
     const began = Date.now();
     o.step?.({ phase: 'saving' });
     this.stopBudget();
@@ -1712,33 +1720,104 @@ export class Host implements HostPorts, HostServed {
     return lastChecked(this.git);
   }
 
-  /** Check this device's history now, mending what can be (0826): in full where a week has gone by, else lightly. */
+  /** Check this device's history now, mending what can be (0826): in full where it is in doubt (1079), else lightly. */
   async checkHistoryNow(o: { full?: boolean } = {}): Promise<HistoryChecked> {
     const full = o.full ?? (await fullDue(this.git));
     const began = Date.now();
-    const checked = await checkHistory(
-      { git: this.git, wholeCopies: () => this.peers?.node.wholeCopySource() ?? null, turn: (fn) => this.serial(fn), log: (m) => this.log(m) },
-      { full },
-    );
+    const check = { git: this.git, wholeCopies: () => this.peers?.node.wholeCopySource() ?? null, turn: <T>(fn: () => Promise<T>) => this.serial(fn), log: (m: string) => this.log(m) };
+    let checked = await checkHistory(check, { full });
+    // What a light check found puts it in doubt: in full at once.
+    const then = !full && !!checked.doubt;
+    if (then) checked = await checkHistory(check, { full: true });
     // The sealed copies it keeps of it too, others' among them (0868).
     const read = Date.now();
-    await this.peers?.node.checkSealed({ full }).catch((e: Error) => this.log(`could not check this device's sealed copies: ${e.message}`));
-    // Once a week a workspace: how long reading everything takes on this device, a phone above all (0868), sleep counted in.
-    if (full) this.log(`history checked in full: its own took ${read - began} ms, its sealed copies ${Date.now() - read} ms`);
+    await this.peers?.node.checkSealed({ full: full || then }).catch((e: Error) => this.log(`could not check this device's sealed copies: ${e.message}`));
+    // How long reading everything takes on this device, a phone above all (0868), sleep counted in.
+    if (full || then) this.log(`history checked in full: its own took ${read - began} ms, its sealed copies ${Date.now() - read} ms`);
     return checked;
   }
 
   private historyTimer: NodeJS.Timeout | null = null;
+  /** The computer went down, or was started again, with this folder open (processLock.ts): said at the first check. */
+  private wentDown = false;
 
   /** The next check of this device's history, after `ms`, and the one after that a day later. */
   private historyCheckSoon(ms: number): void {
     if (this.closed) return;
+    if (this.historyTimer) clearTimeout(this.historyTimer);
     this.historyTimer = setTimeout(() => {
-      void this.checkHistoryNow()
+      void this.historyInDoubt()
+        .then(() => this.checkHistoryNow())
         .catch((e: Error) => this.log(`could not check this device's history: ${e.message}`))
         .finally(() => this.historyCheckSoon(HISTORY_EVERY_MS));
     }, ms);
     this.historyTimer.unref();
+  }
+
+  /** What happened to the disk since the last check (1079), which puts the history in doubt: said once. */
+  private async historyInDoubt(): Promise<void> {
+    if (this.wentDown) {
+      this.wentDown = false;
+      await this.historyDoubted('the computer went down, or was started again, with the workspace open');
+    }
+    await folderLookedAt(this.git);
+    const why = (await lastChecked(this.git))?.doubt;
+    if (why) this.log(`history in doubt (${why}): checked in full`);
+  }
+
+  /** This device's history put in doubt (1079): the next check reads everything, and mends. */
+  historyDoubted(why: string): Promise<void> {
+    return doubt(this.git, why);
+  }
+
+  private stepTimer: NodeJS.Timeout | null = null;
+
+  /** The next step of the pass through this device's history (1079), after `ms`, and the one after that ten minutes on. */
+  private historyStepSoon(ms: number): void {
+    if (this.closed) return;
+    this.stepTimer = setTimeout(() => {
+      void this.historyStep()
+        .catch((e: Error) => this.log(`could not read on through this device's history: ${e.message}`))
+        .finally(() => this.historyStepSoon(STEP_EVERY_MS));
+    }, ms);
+    this.stepTimer.unref();
+  }
+
+  /**
+   * A step of the pass through everything this device keeps of the workspace (1079; history-walk.ts): its own history,
+   * then the sealed copies. None while saving battery, while a check in full is owed (it reads everything itself), or
+   * within a day of the last pass ending. An object that cannot be read puts the history in doubt, checked in a minute.
+   */
+  async historyStep(o: { bytes?: number } = {}): Promise<void> {
+    if (this.closed || this.budget.budget().battery === 'save') return;
+    const was = await lastChecked(this.git);
+    if (was?.doubt) return;
+    if (!was?.walk && was?.readAt && Date.now() - Date.parse(was.readAt) < REST_MS) return;
+    const walk = { ...(was?.walk ?? walkBegun()) };
+    const began = Date.now();
+    const sealed = walk.part === 'sealed';
+    const read = sealed
+      ? ((await this.peers?.node.readSealedOn(walk.after, o.bytes ?? STEP_BYTES)) ?? { after: walk.after, done: true, objects: 0, bytes: 0, unsound: [] })
+      : await readOn(this.git, walk.after, o.bytes ?? STEP_BYTES, () => this.closed);
+    if (this.closed) return;
+    walk.ms += Date.now() - began;
+    walk.objects += read.objects;
+    walk.bytes += read.bytes;
+    walk.after = read.after;
+    const ended = read.done && sealed;
+    if (read.done && !sealed) Object.assign(walk, { part: 'sealed', after: '' });
+    // Kept unless a check in full ran meanwhile: that was a pass of its own.
+    await keepChecked(this.git, (now) => {
+      if (now.readAt !== was?.readAt) return now;
+      const { walk: _walk, ...rest } = now;
+      return ended ? { ...rest, readAt: new Date().toISOString() } : { ...now, walk };
+    });
+    if (ended) this.log(`history read through: ${walk.objects} objects, ${Math.round(walk.bytes / 1024 / 1024)} MB, in ${walk.ms} ms of reading since ${walk.began}`);
+    // The sealed copies' own doubt is theirs (SealedRefs.readOn).
+    if (read.unsound.length && !sealed) {
+      await this.historyDoubted(`${read.unsound.length} object${read.unsound.length > 1 ? 's' : ''} could not be read (${read.unsound[0]})`);
+      this.historyCheckSoon(HISTORY_FIRST_MS);
+    }
   }
 
   answerHeldDeletions(answer: 'delete' | 'restore'): Promise<string[]> {

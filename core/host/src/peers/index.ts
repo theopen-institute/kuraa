@@ -48,6 +48,7 @@ export { keepRevoked, revokedByItself, revokedFile, revokedKeys, type Revoked } 
 export type { RoomsAcross, RoomView, RoomsHost } from './rooms.js';
 export type { AskOptions, AsIdentity, CheckedIdentity, IdentitySigner, JoinAnswer, JoinRequest, ListenOptions, Named, RefusalCode, Refused, ServerPeopleRole } from './serverAdd.js';
 export { SEALED_REFS } from './sealedDamage.js';
+export { readOn, type ReadOn } from './readOn.js';
 export { checkLine, checkName, readServerLine, type ServerLine } from './serverLine.js';
 export { hexKey, isHexKey, isSignature } from './shapes.js';
 export type { BoxPair } from './spaceKeys.js';

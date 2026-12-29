@@ -25,6 +25,7 @@ import { SealedRefs } from './sealedRefs.js';
 import { CopyProgress, type CopyCount } from './copyProgress.js';
 import { letGoListFor, PastVersionsKeeping, PastVersionsSetting, setVersionSource } from './letGo.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
+import type { ReadOn } from './readOn.js';
 import { originHere } from './origin.js';
 
 /** What the history part reaches of the node it is part of (node.ts builds it): each read when asked. */
@@ -696,6 +697,11 @@ export class NodeHistory {
   /** The sealed copies kept here looked over for damage (0868): each object looked for, and in `full`, read (SealedRefs.check). */
   async checkSealed(o: { full: boolean }): Promise<void> {
     await this.chains()?.check(o);
+  }
+
+  /** The sealed repository's objects read on from `after` (1079: SealedRefs.readOn); null where there is none. */
+  async readSealedOn(after: string, maxBytes: number): Promise<ReadOn | null> {
+    return (await this.chains()?.readOn(after, maxBytes)) ?? null;
   }
 
   /** The node closing: past versions no longer kept nor fetched by it, nor what it offers of them followed. */

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 580 left for later, in 429 records.
+361 not decided and 583 left for later, in 430 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 138
+- [Sync, history and backups](#sync-history-and-backups): 142
 - [Identity, keys and permissions](#identity-keys-and-permissions): 196
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1886,6 +1886,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1066-the-state-folder-sorted.md#later)):
 
 - At 0.41, the carry and the reading of git's config in its place dropped.
+
+### [1079](1079-history-read-through-a-little-at-a-time.md) A device's history read through a little at a time, and all at once only where its disk is in doubt
+
+*Not decided* ([Not decided](1079-history-read-through-a-little-at-a-time.md#not-decided)):
+
+- Whether a phone's host, run in the background while it charges (0400, A), should take steps one after another then, without the ten minutes between.
+
+*Later* ([Later](1079-history-read-through-a-little-at-a-time.md#later)):
+
+- A device leaving out what another has read: Devices already say which chains they hold; saying too "read through, sound, at this commit" would let a phone skip what a server or a computer read lately, and read in…
+- A read that fails elsewhere in the host (a version opened, a pack made for another device) putting the history in doubt too: today it is found by the next day's light check, or the pass.
+- A damaged object that no history reaches (left by a merge given up, say) is found by each pass, and each pass then checks in full, which finds nothing to mend: such objects taken out instead.
 
 ## Identity, keys and permissions
 

@@ -9,7 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
-import { checkHistory, fullDue, lastChecked, type HistoryCheckHost } from '../src/history-check.js';
+import { checkHistory, doubt, folderLookedAt, fullDue, keepChecked, lastChecked, type HistoryCheckHost } from '../src/history-check.js';
+import { readOn } from '../src/history-walk.js';
+import { initWorkspace, startHost } from './kuraa-host.js';
 import type { WholeCopies } from '../src/peers/letGo.js';
 import { fetchWhole, servePack } from '../src/peers/packs.js';
 
@@ -75,9 +77,98 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     expect(await checkHistory(h, { full: false })).toMatchObject({ mended: 0, problem: null });
     expect(await checkHistory(h, { full: true })).toMatchObject({ full: true, mended: 1, problem: null });
     expect(git(w.dir, 'cat-file', '-p', w.blob)).toContain('The tide was out.');
-    // A week from now, in full again.
+    // In full again only where the history is in doubt (1079), however long ago this was.
     expect(await fullDue(h.git)).toBe(false);
-    expect(await fullDue(h.git, Date.now() + 8 * 24 * 60 * 60_000)).toBe(true);
+  });
+
+  it('is checked in full where it is in doubt, and the doubt ends with that check (1079)', async () => {
+    const w = workspace();
+    const { h } = host(w.dir, new Map([[w.blob, w.bytes]]));
+    await checkHistory(h, { full: false });
+    expect(await fullDue(h.git)).toBe(false);
+    await doubt(h.git, 'the computer went down');
+    await doubt(h.git, 'another reason, later');
+    expect(await lastChecked(h.git)).toMatchObject({ doubt: 'the computer went down' });
+    expect(await fullDue(h.git)).toBe(true);
+    // A light check leaves it in doubt; one in full ends it.
+    expect(await checkHistory(h, { full: false })).toMatchObject({ doubt: 'the computer went down' });
+    expect((await checkHistory(h, { full: true })).doubt).toBeUndefined();
+    expect(await fullDue(h.git)).toBe(false);
+  });
+
+  it('is in doubt once a light check finds something, and where its folder is a copy (1079)', async () => {
+    const w = workspace();
+    rmSync(w.object);
+    const { h } = host(w.dir, new Map([[w.blob, w.bytes]]));
+    expect(await checkHistory(h, { full: false })).toMatchObject({ mended: 1, doubt: 'a check found something missing or damaged' });
+    await checkHistory(h, { full: true });
+    // The folder as first looked at, and looked at again: the same folder, no doubt.
+    await folderLookedAt(h.git);
+    await folderLookedAt(h.git);
+    expect(await fullDue(h.git)).toBe(false);
+    // Another number than the one kept: a copy of the folder.
+    await keepChecked(h.git, (was) => ({ ...was, folder: was.folder! + 1 }));
+    await folderLookedAt(h.git);
+    expect(await lastChecked(h.git)).toMatchObject({ doubt: 'its folder is a copy of the one last checked' });
+  });
+
+  it('is read through a few objects at a time, going on from where it stopped, and a damaged one found (1079)', async () => {
+    const w = workspace();
+    const repo = new LibgitRepository(lg!, w.dir);
+    const all = [...new Set(await repo.objectIds())].sort();
+    // A step of one byte reads the first few and stops; the next goes on after them.
+    const first = await readOn(repo, '', 1);
+    expect(first).toMatchObject({ done: false, unsound: [] });
+    expect(first.objects).toBeLessThan(all.length);
+    expect(first.after).toBe(all[first.objects - 1]);
+    const seen = first.objects;
+    let at = first;
+    let steps = 1;
+    let read = seen;
+    while (!at.done) {
+      at = await readOn(repo, at.after, 1);
+      read += at.objects;
+      steps++;
+    }
+    expect(read).toBe(all.length);
+    expect(steps).toBeGreaterThan(1);
+    // Damaged where it lies: found by the step that reaches it, and by no other.
+    chmodSync(w.object, 0o644);
+    writeFileSync(w.object, Buffer.from('not a git object at all'));
+    const again = new LibgitRepository(lg!, w.dir);
+    expect((await readOn(again, '', Infinity)).unsound).toEqual([w.blob]);
+    expect((await readOn(again, w.blob, Infinity)).unsound).toEqual([]);
+  });
+
+  it('a host reads its history through in steps, rests a day once through, and checks in full where a step finds damage (1079)', async () => {
+    const w = workspace();
+    initWorkspace(w.dir);
+    const running = await startHost({ dir: w.dir, run: { engines: [] }, watchFiles: false, checkHistory: false });
+    const h = running.host;
+    try {
+      // Step by step through its own history, then the sealed copies (none here): a pass ended.
+      for (let i = 0; i < 200 && !(await h.historyChecked())?.readAt; i++) await h.historyStep({ bytes: 1 });
+      const through = await h.historyChecked();
+      expect(through?.readAt).toBeTruthy();
+      expect(through?.walk).toBeUndefined();
+      // Within a day of that, no pass begins.
+      await h.historyStep({ bytes: 1 });
+      expect((await h.historyChecked())?.walk).toBeUndefined();
+      // A day on, with a file damaged: the pass that reaches it puts the history in doubt, and no step goes on meanwhile.
+      await keepChecked(h.git, (was) => ({ ...was, readAt: new Date(Date.now() - 25 * 60 * 60_000).toISOString() }));
+      chmodSync(w.object, 0o644);
+      writeFileSync(w.object, Buffer.from('not a git object at all'));
+      await h.historyStep();
+      expect((await h.historyChecked())?.doubt).toMatch(/1 object could not be read/);
+      const walk = (await h.historyChecked())?.walk;
+      await h.historyStep();
+      expect((await h.historyChecked())?.walk).toEqual(walk);
+      // The check then is in full, and ends the doubt.
+      expect((await h.checkHistoryNow()).full).toBe(true);
+      expect((await h.historyChecked())?.doubt).toBeUndefined();
+    } finally {
+      await running.close();
+    }
   });
 
   it('takes no damaged file out for bytes a whole copy sends that are not what its id says (0832)', async () => {

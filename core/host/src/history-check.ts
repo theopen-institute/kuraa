@@ -3,15 +3,17 @@
 // short by a stop before 0809's syncing, a pack broken by another program), and was found only when something read it,
 // failing then, and every sync after. Now each history this device holds (the workspace's own branches, and each space's)
 // is walked as a pack from another device is, every commit and tree read:
-// - lightly as the host starts, each file looked for;
-// - in full once a week, each file read too, libgit2 checking it against its id.
+// - lightly as the host starts, and each day, each file looked for;
+// - in full, each file read too (libgit2 checking it against its id), where the history is in doubt (1079): the computer
+//   went down with the workspace open, the folder is a copy of what it was (restored, say), or a check or a read found
+//   something wrong. Not by the calendar: what nothing reads is read through a little at a time (history-walk.ts).
 // A file not here or damaged, and not let go of on purpose (0756), is fetched again from a device that keeps a whole
 // copy (the way past versions let go of are), a damaged one taken out first: libgit2 writes no object it takes itself
 // to have. Where the check still fails (a commit or tree damaged, or a file whose pack holds others stored against it),
 // the whole of that history is asked of a whole copy, by a pack that leaves out nothing this device says it has (it says
 // it has nothing), and every damaged object read from it by its id (0860). What cannot be mended (no whole copy to ask,
 // or none that has it) is said: the log, and the page.
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { absent, isThereFollowing, readBytesIfThere, writeAtomic } from './base/files.js';
 import { blobId, objectId } from './git.js';
@@ -20,9 +22,7 @@ import { checkReached, type LetGoItem, unaccountedFor, unreadableOf, type WholeC
 import { SPACES } from './base/spaceRefs.js';
 import type { Repository } from './repository.js';
 import { inState, stateDirIn } from './base/stateFolder.js';
-
-/** How long between full checks, every file read: a week. */
-export const FULL_EVERY_MS = 7 * 24 * 60 * 60_000;
+import type { Walk } from './history-walk.js';
 
 /** How a check went: when, in full or not, what it mended, and what it could not (null: nothing). */
 export interface HistoryChecked {
@@ -32,6 +32,13 @@ export interface HistoryChecked {
   fullAt?: string;
   mended: number;
   problem: string | null;
+  /** Why the history is in doubt (1079), until a check in full has run. */
+  doubt?: string;
+  /** The folder its objects are in, as the disk numbers it: another number is a copy of the folder (1079). */
+  folder?: number;
+  /** A pass through everything, under way (history-walk.ts); and when the last one ended. */
+  walk?: Walk;
+  readAt?: string;
 }
 
 export interface HistoryCheckHost {
@@ -56,10 +63,45 @@ export async function lastChecked(git: HistoryCheckHost['git']): Promise<History
   }
 }
 
-/** Whether the next check is to be in full: none in full yet, or not for a week. */
-export async function fullDue(git: HistoryCheckHost['git'], now = Date.now()): Promise<boolean> {
-  const fullAt = (await lastChecked(git))?.fullAt;
-  return !fullAt || now - Date.parse(fullAt) >= FULL_EVERY_MS;
+/** What is kept being changed, by file: one change at a time, as a check and a step of the walk both keep theirs. */
+const keeping = new Map<string, Promise<unknown>>();
+
+/** What is kept of the checks changed (`change` is given what is kept, or what a first check would keep), and kept. */
+export async function keepChecked(git: HistoryCheckHost['git'], change: (was: HistoryChecked) => HistoryChecked): Promise<HistoryChecked> {
+  const file = await checkedFile(git);
+  const next = (keeping.get(file) ?? Promise.resolve()).then(async () => {
+    const now = change((await lastChecked(git)) ?? { at: new Date().toISOString(), full: false, mended: 0, problem: null });
+    await mkdir(dirname(file), { recursive: true });
+    await writeAtomic(file, JSON.stringify(now)).catch(() => undefined);
+    return now;
+  });
+  const settled = next.catch(() => undefined).finally(() => {
+    if (keeping.get(file) === settled) keeping.delete(file);
+  });
+  keeping.set(file, settled);
+  return next;
+}
+
+/** The history put in doubt (1079), and why: the next check is in full. The first reason is kept. */
+export async function doubt(git: HistoryCheckHost['git'], why: string): Promise<void> {
+  await keepChecked(git, (was) => (was.doubt ? was : { ...was, doubt: why }));
+}
+
+/** Whether the next check is to be in full: the history is in doubt (1079). */
+export async function fullDue(git: HistoryCheckHost['git']): Promise<boolean> {
+  return !!(await lastChecked(git))?.doubt;
+}
+
+/**
+ * The folder its objects are in looked at (1079): where the disk numbers it otherwise than when it was last looked at,
+ * it is a copy of that folder (restored from a backup, copied to another disk), and its history is in doubt. Moved on
+ * its own disk it is the same folder still.
+ */
+export async function folderLookedAt(git: HistoryCheckHost['git']): Promise<void> {
+  // eslint-disable-next-line kuraa/read-not-absent -- no number to read: nothing said
+  const ino = (await stat(join(await git.gitDir(), 'objects')).catch(() => null))?.ino;
+  if (!ino) return;
+  await keepChecked(git, (was) => (was.folder === ino ? was : { ...was, folder: ino, ...(was.folder && !was.doubt ? { doubt: 'its folder is a copy of the one last checked' } : {}) }));
 }
 
 /** The histories this device holds, by space ('' for the workspace's own): their tips. */
@@ -145,13 +187,17 @@ export async function checkHistory(h: HistoryCheckHost, o: { full: boolean }): P
     problem = (e as Error).message;
   }
   const at = new Date().toISOString();
-  const fullAt = o.full ? at : (await lastChecked(h.git))?.fullAt;
-  const checked: HistoryChecked = { at, full: o.full, ...(fullAt ? { fullAt } : {}), mended, problem };
+  // What a light check finds that it had not found before puts the history in doubt: the next is in full (1079). One in
+  // full ends the doubt, and is a pass through everything the history reaches.
+  const checked = await keepChecked(h.git, (was) => {
+    const { doubt: _doubt, walk: _walk, ...rest } = was;
+    const found = mended || (problem && problem !== was.problem) ? 'a check found something missing or damaged' : undefined;
+    return o.full
+      ? { ...rest, at, full: true, fullAt: at, readAt: at, mended, problem }
+      : { ...was, at, full: false, mended, problem, ...(found && !was.doubt ? { doubt: found } : {}) };
+  });
   if (mended) h.log(`history checked: ${mended} file${mended > 1 ? 's' : ''} damaged or missing, mended from a whole copy`);
   if (problem) h.log(`history checked: ${problem}${h.wholeCopies() ? '' : ' (no device keeping a whole copy could be reached to mend it)'}`);
-  const file = await checkedFile(h.git);
-  await mkdir(dirname(file), { recursive: true });
-  await writeAtomic(file, JSON.stringify(checked)).catch(() => undefined);
   return checked;
 }
 

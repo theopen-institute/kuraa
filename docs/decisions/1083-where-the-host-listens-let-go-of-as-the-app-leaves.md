@@ -5,6 +5,10 @@ changes: [0984, 1015, 1079]
 ---
 # 1083 · Where the host listens let go of as the app leaves, and listened at again as it returns
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1085](1085-a-connection-that-dies-without-a-word-on-the-phone.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-29), from the open items, on the condition that it improve the code generally
 and not add a case to it. Built, and tried by a test, under Bare on a Mac, and in the Simulator: away 1, 20 and 28 s, no
 one listened meanwhile, the host was not started again, and the page was there 0.1 s after the return (1.1 s once). Not
@@ -36,4 +40,5 @@ An error on a listening socket is written to the log now; the second one had not
 
 - Tried on the owner's iPhone over days: how often its log still says the host was started again, and why.
 - The error that ended the host three times on 28 December (`Cannot read properties of null (reading 'byteLength')`, from
-  a TCP socket's close while suspended) is another fault, not looked into here.
+  a TCP socket's close while suspended) is another fault, not looked into here. *Done in [1085](1085-a-connection-that-dies-without-a-word-on-the-phone.md):
+  it had not ended the host.*

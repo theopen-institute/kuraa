@@ -6,7 +6,7 @@ changes: [0868, 0936, 0971]
 # 1079 · A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md).
+> Changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) and [1085](1085-a-connection-that-dies-without-a-word-on-the-phone.md).
 <!-- /made -->
 
 **Status: in progress (2026-12-28).** Steps 1–3 built, tried by their tests alone: not yet on an iPhone, nor against the

@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 589 left for later, in 435 records.
-362 not decided and 587 left for later, in 436 records.
+363 not decided and 588 left for later, in 436 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -1294,14 +1293,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
 
-### [1084](1084-once-each-and-said-plainly.md) A computer listed once, a site never linked over a workspace's writing, and Settings said plainly
+### [1085](1085-once-each-and-said-plainly.md) A computer listed once, a site never linked over a workspace's writing, and Settings said plainly
 
-*Not decided* ([Not decided](1084-once-each-and-said-plainly.md#not-decided)):
+*Not decided* ([Not decided](1085-once-each-and-said-plainly.md#not-decided)):
 
 - What Connections is to hold, and in what order.
 - Another name for the devices that are paper tablets, as Devices is also a person's computers and phones.
 
-*Later* ([Later](1084-once-each-and-said-plainly.md#later)):
+*Later* ([Later](1085-once-each-and-said-plainly.md#later)):
 
 - A new workspace for a site, made and linked in one step; and unlinking a site offering to delete its documents too.
 

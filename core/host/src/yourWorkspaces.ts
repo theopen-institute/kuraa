@@ -360,7 +360,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
  * (it does not hold the workspace, or it would not be asked), left out; one not heard from in a fortnight left out
  * where another has been; one connected now first, then the one heard from latest (its own word in the store, or
  * seen by your workspaces here). Without `known`, all that open, the latest to write itself there first. A computer
- * that joined again under another device key is one still (its signing key: 1084), as it last said itself.
+ * that joined again under another device key is one still (its signing key: 1085), as it last said itself.
  */
 function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string; signer?: string; online: boolean }[] {
   const said = s.holders
@@ -399,13 +399,13 @@ export function offered(key: Keys, stored: Record<string, StoredWorkspace>, held
   return out.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
 }
 
-/** A computer of yours or a server, as where a workspace is says it (1025): by its signing key (1084; none: a holder of an earlier release), with its name now. */
+/** A computer of yours or a server, as where a workspace is says it (1025): by its signing key (1085; none: a holder of an earlier release), with its name now. */
 export interface WhereAt {
   key?: string;
   name: string;
 }
 
-/** The names of what `lists` say, each computer once (1084): by its key, so that one renamed is said by the first name given alone; then by name, as one name said twice tells nothing. */
+/** The names of what `lists` say, each computer once (1085): by its key, so that one renamed is said by the first name given alone; then by name, as one name said twice tells nothing. */
 export function namedOnce(...lists: readonly WhereAt[][]): string[] {
   const keys = new Set<string>();
   const names = new Set<string>();

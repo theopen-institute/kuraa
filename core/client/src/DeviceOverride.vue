@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Where a setting of yours is set (0201, step 2): *Everywhere*, on every device of yours, or *This device*, kept here
-// alone. A menu beside the setting's name, always there and always in that one place (1084; an offer seen as the pointer
+// alone. A menu beside the setting's name, always there and always in that one place (1085; an offer seen as the pointer
 // was on the setting, and a note beneath it once taken, before: 0241), in the words a component's settings for you
 // have (PlaceMenu, 0669). In the accent colour while it is this device's; what your other devices use is said in its
 // *Everywhere*. A setting set differently here that no longer offers it still shows it, so it can be given up.

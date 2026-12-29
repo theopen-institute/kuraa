@@ -802,7 +802,7 @@ export class Members {
         const seen = k.devices.map((d) => seenAt(d.key)).filter((t): t is number => t !== null);
         // Named by the devices signing with it; or, where none does (a browser's), as its person's identity said (0550).
         // None held by a server (0174's marks read no more since 0712).
-        // The device met last first (1084): one renamed, or joined again, is called what it is called now.
+        // The device met last first (1085): one renamed, or joined again, is called what it is called now.
         const names = [...new Set([...k.devices].sort((a, b) => (seenAt(b.key) ?? 0) - (seenAt(a.key) ?? 0)).map((d) => d.name).filter(Boolean))];
         return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: false, stated: k.stated, seen: seen.length ? Math.max(...seen) : null, within: k.said?.server ?? null, boxes: k.box ? [k.box] : [] };
       }),

@@ -208,7 +208,7 @@ export class HubYours {
   }
 
   /**
-   * The servers a workspace open here syncs with, as it knows them now (1084): each once, by the key it signs with, by the
+   * The servers a workspace open here syncs with, as it knows them now (1085): each once, by the key it signs with, by the
    * device of it met last (one taken out and joined again, or carried to another key, leaves the one before in the
    * records, by the name it had then). Never as your settings list them, whose names are as they were when written.
    */
@@ -222,7 +222,7 @@ export class HubYours {
     return all.sort((a, b) => b.met - a.met).map(({ key, name }) => ({ key, name }));
   }
 
-  /** Where else each workspace on this hub's list is (1025), by its id here, by name, each computer and server once (1084); none said of one that does not sync. */
+  /** Where else each workspace on this hub's list is (1025), by its id here, by name, each computer and server once (1085); none said of one that does not sync. */
   private async where(): Promise<Record<string, string[]> | null> {
     const held = (await this.p.nodes.held()).map((h) => [h.entry.id, h.workspace] as const);
     const where = await this.p.yours()?.where(held.map(([, id]) => id));

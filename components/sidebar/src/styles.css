@@ -16,7 +16,7 @@
 .sidebar-trouble.sidebar-sync-delayed { color: #f5b524; --sidebar-sync-ink: #3d2c00; }
 .sidebar-trouble.sidebar-sync-failing { color: #e5484d; --sidebar-sync-ink: #fff; }
 /* No light (nothing to sync with, or not known yet): the element stays, with its words for screen readers. Before a name
-   its room is kept (1084), so that the name does not move as the light comes; the names of the files below start there. */
+   its room is kept (1085), so that the name does not move as the light comes; the names of the files below start there. */
 .sidebar-connection-light.sidebar-no-light { position: absolute; }
 .sidebar-bar-place > .sidebar-connection-light.sidebar-no-light, .sidebar-into > .sidebar-connection-light.sidebar-no-light { position: static; width: 8px; height: 8px; }
 /* Below the header, the view shown, the bar above it. */
@@ -47,7 +47,7 @@
 @keyframes sidebar-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sidebar-waiting-turn, .sidebar-waiting-fill { animation: none; transition: none; } }
 /* The workspace's light before the view's name (0565; in the header before).
-   The light above the files' icons, its name above theirs (1084), a warning in the light's place taking no more room. */
+   The light above the files' icons, its name above theirs (1085), a warning in the light's place taking no more room. */
 .sidebar-bar-place { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; margin-left: -3px; }
 .sidebar-bar-place > .sidebar-connection-light.sidebar-trouble { margin: -4px -6px; }
 .sidebar-bar-place > .sidebar-bar-title { flex: 0 1 auto; }

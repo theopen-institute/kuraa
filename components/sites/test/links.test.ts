@@ -201,7 +201,7 @@ describe('a site linked to a place (0873)', () => {
     };
     // A folder it would claim holding files already.
     await refused('Blog', /Blog\/Posts\/ already has files/, { files: { 'Blog/Posts/mine.md': 'Mine.' } });
-    // The whole of a workspace with files of its own (1084); what an app keeps in it is none.
+    // The whole of a workspace with files of its own (1085); what an app keeps in it is none.
     await refused('', /This workspace already has files/);
     expect((await callRoute(t.part.routes, LINKS, {})).empty).toBe(false);
     expect((await callRoute(setup({ files: { '.kuraa/workspace.json': '{}' } }).part.routes, LINKS, {})).empty).toBe(true);

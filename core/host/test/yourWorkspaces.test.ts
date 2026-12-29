@@ -968,7 +968,7 @@ describe('where each workspace is (1025)', () => {
     expect(metIn({ keys: [k('lap', 'Laptop', days(1)), k('old', 'Old Mac', days(30)), k('gone', 'Lost', now), k('me', 'iPhone', now)], cut: ['gone'] }, 'me', now)).toEqual([{ key: 'lap', name: 'Laptop' }]);
   });
 
-  it('a computer known by two names is one, by its latest; two of one name are said once (1084)', () => {
+  it('a computer known by two names is one, by its latest; two of one name are said once (1085)', () => {
     const listed = [{ key: 'srv', name: 'kuraa.example.org' }, { key: 'a', name: 'Laptop' }];
     const seen = [{ key: 'srv', name: 'Old name' }, { key: 'b', name: 'Laptop' }];
     expect(namedOnce(listed, seen)).toEqual(['kuraa.example.org', 'Laptop']);

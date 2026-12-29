@@ -1746,7 +1746,7 @@ html:has(.app.page-alone) body { background: var(--surface); }
   --sp-76: calc(76px * var(--density));
 }
 /*
- * Where a setting of yours is set (1084): everywhere, or this device alone, a small menu beside its name, no taller than
+ * Where a setting of yours is set (1085): everywhere, or this device alone, a small menu beside its name, no taller than
  * the name so that it moves nothing as it comes; in the accent colour while it is this device's.
  */
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-8); min-height: 1.4em; }

@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0241, 0744, 0873, 1025]
 ---
-# 1084 · A computer listed once, a site never linked over a workspace's writing, and Settings said plainly
+# 1085 · A computer listed once, a site never linked over a workspace's writing, and Settings said plainly
 
 **Status: done (2026-12-29).** From the owner's reports in App Testing of 29 December.
 

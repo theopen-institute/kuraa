@@ -31,7 +31,7 @@ const SiteLink = z.object({
   waiting: z.number(),
 });
 
-/** The places of this workspace linked to a site, as they stand; and whether it is empty, so that all of it may be linked (1084). */
+/** The places of this workspace linked to a site, as they stand; and whether it is empty, so that all of it may be linked (1085). */
 export const LINKS = defineRoute({ method: 'GET', path: 'links', reply: z.object({ links: z.array(SiteLink), empty: z.boolean() }) });
 
 const NOT_A_PLACE = 'A site can’t be linked there.';

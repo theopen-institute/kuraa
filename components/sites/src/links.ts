@@ -74,7 +74,7 @@ export const claimsOf = (path: string, kind: Pick<SiteKindView, 'collections' | 
   [...kind.collections.map((c) => c.folder), kind.siteFolder].map((f) => (path ? `${path}/${f}` : f));
 
 /**
- * Whether the workspace holds nothing yet (1084): no file but Kuraa's and other apps' own (a name beginning with a dot).
+ * Whether the workspace holds nothing yet (1085): no file but Kuraa's and other apps' own (a name beginning with a dot).
  * Only then may a site be linked to all of it: elsewhere it goes in a folder, never among the workspace's own writing.
  */
 export const isEmpty = (files: readonly string[]) => !files.some((f) => !f.split('/').some((p) => p.startsWith('.')));
@@ -443,7 +443,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
    * The person's site of a kind linked to a place (`''`: the whole workspace): declared there, kept in step from the
    * next round. Refused, in words, where it cannot be: no credential for it here, the place linked already or inside a
    * place another link claims, a folder it would claim claimed by another or holding files already, the site linked
-   * elsewhere here already; or the whole of a workspace that holds files (1084).
+   * elsewhere here already; or the whole of a workspace that holds files (1085).
    */
   const link = (kindId: string, path: string, by: Person | null) => queue(async () => {
     const svc = sites();

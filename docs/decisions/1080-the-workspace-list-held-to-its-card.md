@@ -24,4 +24,4 @@ phone.
 ## Not decided
 
 - Two devices of one name ("from Laptop or Laptop", in the same report's picture): how the list tells them apart.
-  *Settled by [1084](1084-once-each-and-said-plainly.md): each computer is said once, by its key, and so is each name.*
+  *Settled by [1085](1085-once-each-and-said-plainly.md): each computer is said once, by its key, and so is each name.*

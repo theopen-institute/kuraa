@@ -2,7 +2,7 @@
 // This device's name (0332), in Settings › You where this device runs the host (telling You's keys, 0433): what your other devices, and everyone
 // in your workspaces, call it. Saved as it is changed, in every workspace at once. Not yet chosen, it shows what the
 // workspaces call it now (the computer's name); the suggestion from your name is the welcome's alone. Its field has its
-// place from the first (1084), empty until its name is known, so that nothing beneath it moves as it comes.
+// place from the first (1085), empty until its name is known, so that nothing beneath it moves as it comes.
 import { onMounted, ref, useId } from 'vue';
 import type { HubApi } from './hubApi.js';
 import { S } from './strings.js';

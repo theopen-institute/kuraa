@@ -20,7 +20,7 @@ export const settingsStrings = {
     changeName: 'Change name',
     email: 'Email (optional)',
     colour: 'Cursor colour',
-    /** Beside a setting of yours (0201, step 2; 1084), over its menu: everywhere, or this device alone. */
+    /** Beside a setting of yours (0201, step 2; 1085), over its menu: everywhere, or this device alone. */
     setForLabel: (setting: string) => `${setting}: set for`,
     setForAbout: 'Everywhere: the same on all your devices. This device: changes here stay on this device.',
     host: 'Host address',
@@ -408,7 +408,7 @@ export const settingsStrings = {
     thisDevice: 'this device',
   }, 'health'),
 
-  /** Settings › Workspace, Statistics (0744, 1084): what the workspace is made of, layer by layer, counted. */
+  /** Settings › Workspace, Statistics (0744, 1085): what the workspace is made of, layer by layer, counted. */
   kept: messages('core', {
     legend: 'Statistics',
     counting: 'Counting…',

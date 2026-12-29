@@ -208,7 +208,7 @@ off, setting the reMarkable **Always off** for the people using it ([0950](../de
 A site of yours can be kept in a workspace whole. With your Ghost site's address (the one Ghost Admin opens at) and the
 Admin API key of a custom integration given in Settings › Connections, under *Sites* (both stay on your computers), the
 same card links the site to a folder of the open workspace, or, while the workspace is still empty, to all of it
-([1084](../decisions/1084-once-each-and-said-plainly.md)): for a site in a workspace of its own, make a new one first. The place then holds
+([1085](../decisions/1085-once-each-and-said-plainly.md)): for a site in a workspace of its own, make a new one first. The place then holds
 the site: its posts in *Posts*, each in the folder of the year it was published and its drafts in *Posts/Drafts*, its
 pages in *Pages*, each a document whose header carries the post's status, tags (as keywords), excerpt (as synopsis),
 authors and date, with its images kept beside it (Unsplash photos chosen in Ghost among them) and Ghost's own record of it (its HTML, its Lexical, every field)
@@ -1088,7 +1088,7 @@ their order twice, anything Kuraa could not bring up to its version there, and a
 to its version since it started ([0754](../decisions/0754-transitions-marked-to-go.md)), and the changes to the workspace itself made in the last 30 days from a server someone made their device or keeps their identity on, each with who, from which server and when ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)); packages, people and computers, its groups and permissions, which feature does what where several
 offer to; for its owner and admins, **Statistics**, folded until you open it: its files, their history, its people and rules,
 how it syncs, with the Kuraa each device runs, and its records, each said in a line and counted
-([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md), [1084](../decisions/1084-once-each-and-said-plainly.md)); and removing it from the list; in the
+([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md), [1085](../decisions/1085-once-each-and-said-plainly.md)); and removing it from the list; in the
 workspace) and **Host** ([0485](../decisions/0485-this-host.md):
 first the features switched for this device alone, as popup menus and the menu bar, with their settings, and which
 navigation is drawn here where there is more than one, kept on this computer or in this browser; then the host's

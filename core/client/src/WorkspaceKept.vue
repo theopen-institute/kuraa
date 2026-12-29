@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Settings › Workspace, Statistics (0744; "How it is kept" before 1084): what the workspace is made of, layer by layer,
+// Settings › Workspace, Statistics (0744; "How it is kept" before 1085): what the workspace is made of, layer by layer,
 // each built on the one before (its files, their history, the records of who is in it, its people and rules, and how
 // changes travel), each said in a line and counted, with its own longer list beneath it, a name and its count side by
-// side (0900). All of it folded under its name until asked for (1084).
+// side (0900). All of it folded under its name until asked for (1085).
 // For its owner and admins; the facts are its section's, read as it opens (workspaceHealth.ts).
 // And what its owner does to the record of who is in it, on the primary device (the owner, 25
 // December: here, not among People's buttons): another device of theirs made the primary one (1013), and the record

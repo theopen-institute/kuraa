@@ -337,7 +337,7 @@ export class NodeHistory {
     return { devices: members.length + 1, relying, known };
   }
 
-  /** Each other member's name by its key, as it names itself (1084), else the short one git knows it by ("iphone-3"). */
+  /** Each other member's name by its key, as it names itself (1085), else the short one git knows it by ("iphone-3"). */
   private async memberNames(): Promise<Map<string, string>> {
     const said = await this.ctx.identity.deviceNames();
     return new Map((await this.ctx.identity.members()).map((m) => [m.key, said.get(m.key) ?? m.name]));

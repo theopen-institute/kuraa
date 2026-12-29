@@ -4,7 +4,7 @@
 // computer of yours changed as it is told (0204's feed), and sends each change made here. Where the hub does not
 // keep them (a host that is not yours, or one not given a store), the page keeps them, as before.
 //
-// **Set differently on this device** (0201, step 2; shown as 1084 has it): a setting of yours may be overridden here.
+// **Set differently on this device** (0201, step 2; shown as 1085 has it): a setting of yours may be overridden here.
 // Its value is then kept in this browser alone (`kuraa:you-here`, through the feature kit's storage, so each person
 // signed in has their own: 0173), applied over yours, and never sent; given up again, yours applies.
 //

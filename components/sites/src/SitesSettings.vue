@@ -2,7 +2,7 @@
 // Your sites (decision 0873): for each kind of site its providers give, the site you have given, or, where its address
 // and key are not entered in the same card (1009), a link to where they are; and, with a workspace open, the places of it linked to a site:
 // how each stands, kept in step now, or unlinked; and a site linked to a folder of it, or, while it is empty, to all of
-// it (1084: never among a workspace's own writing).
+// it (1085: never among a workspace's own writing).
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { SiteLinkView } from './contract.js';

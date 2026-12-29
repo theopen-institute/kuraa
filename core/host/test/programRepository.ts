@@ -831,6 +831,10 @@ export class ProgramRepository implements Repository {
     await this.git.run(['unpack-objects', '-q'], { input: pack });
   }
 
+  async stopTidying(): Promise<void> {
+    this.program.stopTidying();
+  }
+
   tidy(): Promise<boolean> {
     return this.program.tidy();
   }

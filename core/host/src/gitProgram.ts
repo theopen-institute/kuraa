@@ -182,9 +182,17 @@ export class GitProgram {
     return this.network(['push', '--receive-pack=git-receive-pack', '--porcelain', remote, ...refspecs], o);
   }
 
+  /** Aborted as the repository closes (stopTidying). */
+  private readonly ending = new AbortController();
+
+  /** Housekeeping under way stopped, and none begun from now on. git takes away what a pack half made left. */
+  stopTidying(): void {
+    this.ending.abort();
+  }
+
   /** Loose objects packed now, however few (1088: housekeeping.ts, looseOutweighs), and their files taken away; the packs left as they are. */
   async packLoose(): Promise<void> {
-    await this.git.run(['repack', '-d', '-l', '-q'], { allowFail: true });
+    await this.git.run(['repack', '-d', '-l', '-q'], { allowFail: true, signal: this.ending.signal });
   }
 
   async tidy(): Promise<boolean> {
@@ -192,7 +200,7 @@ export class GitProgram {
     // server's, 0099: not). Whether packs went, by those there before (one in the background may take them later).
     const objects = join(await this.git.gitDir(), 'objects');
     const before = packsIn(objects).map((p) => p.name);
-    await this.git.run(['gc', '--auto', '--quiet'], { allowFail: true });
+    await this.git.run(['gc', '--auto', '--quiet'], { allowFail: true, signal: this.ending.signal });
     const after = new Set(packsIn(objects).map((p) => p.name));
     return before.some((p) => !after.has(p));
   }

@@ -65,6 +65,10 @@ Whether it is due is looked at after a fetch and every fifty commits, as before,
 opens: counted from nothing at each start, fifty seldom came. And after sealed work is brought in, which is how your settings
 and a sealed workspace mostly come: a device that only took such work in never looked (found on the owner's Mac, 29 December).
 
+Looked at so soon after a workspace opens, it could still be under way as the workspace closed, and write in a folder that
+was moved or deleted next (26 of the host's test files could not clear theirs away). So a workspace that closes ends its housekeeping
+first: git's pack is stopped, which leaves nothing half made, and Kuraa's own waited for, five seconds at most.
+
 By this rule the owner's settings (69 MB loose, 26 packed) and Aging Project (52 and 32) are due, App Testing (20 and 70) is not.
 
 ## Later

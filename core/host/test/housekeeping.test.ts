@@ -78,6 +78,31 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect((await repo.read((await repo.objectAt('HEAD', 'note-1.md'))!)).toString()).toContain('# Note 1');
   });
 
+  it.each(['no git program', 'the git program'])('ends as the repository closes: nothing is written in its folder after, nor begun again (1088), with %s', async (which) => {
+    const { dir, repo } = repository();
+    git(dir, 'config', 'gc.auto', '6700');
+    // Enough to be packing for a while.
+    for (let i = 0; i < 60; i++) await repo.writeBlob(randomBytes(400_000).toString('base64'));
+    const before = everything(dir);
+    const files = () => readdirSync(join(dir, '.git'), { recursive: true }).map(String).sort();
+    // Asked, and closed at once; and closed as the pack is being made.
+    for (const ms of [0, 60]) {
+      const one = new LibgitRepository(lg!, dir, {}, which === 'the git program' ? GitProgram.at(dir) : null);
+      opened.push(one);
+      const asked = one.tidy();
+      if (ms) await new Promise((r) => setTimeout(r, ms));
+      await one.stopTidying();
+      const left = files();
+      expect(left.filter((f) => /tmp_|\.tmp-|\.lock$/.test(f))).toEqual([]);
+      await asked;
+      expect(await one.tidy()).toBe(false);
+      await new Promise((r) => setTimeout(r, 500));
+      expect(files()).toEqual(left);
+      expect(everything(dir)).toEqual(before);
+    }
+    git(dir, 'fsck', '--full', '--strict', '--no-dangling');
+  });
+
   it.each(['no git program', 'the git program'])('packs loose objects however few once they outweigh the packs (1088), with %s', async (which) => {
     const { dir, objects, repo: alone } = repository();
     const repo = which === 'the git program' ? new LibgitRepository(lg!, dir, {}, GitProgram.at(dir)) : alone;

@@ -1654,9 +1654,21 @@ export class LibgitRepository implements Repository {
 
   /** One at a time: a fetch and a commit may both ask. */
   tidy(): Promise<boolean> {
+    if (this.tidiedLast) return Promise.resolve(false);
     return (this.tidying ??= this.tidyNow().finally(() => {
       this.tidying = null;
     }));
+  }
+
+  /** Closing: no more housekeeping (stopTidying). */
+  private tidiedLast = false;
+
+  async stopTidying(): Promise<void> {
+    this.tidiedLast = true;
+    this.program?.stopTidying();
+    await this.tidying?.catch(() => undefined);
+    // Begun by the last look, and stopped as it began.
+    await this.packingLoose;
   }
 
   private async tidyNow(): Promise<boolean> {
@@ -1688,6 +1700,7 @@ export class LibgitRepository implements Repository {
     const looseLimit = await limit('gc.auto', LOOSE_LIMIT);
     // By what they weigh too (1088), not by how many alone; never where the repository says no housekeeping (`gc.auto` 0).
     const outweighed = looseLimit > 0 && (await looseOutweighs(objects, this.leftLoose)) > 0;
+    if (this.tidiedLast) return gathered;
     if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
       // Not waited for, as git's own housekeeping is not: a fetch may be waiting for this.
       if (outweighed) {

@@ -47,13 +47,13 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 208 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 160 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 161 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 215 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 74 records
 - [How Kuraa is made](#how-kuraa-is-made): 62 records
-- [Open](#open): 56 records proposed, decided or in progress
+- [Open](#open): 57 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -290,7 +290,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0128](0128-folders-stay-as-they-were-left.md) | Folders stay open or closed as they were left | done; changed by [0379](0379-folds-follow-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |
 | [0134](0134-a-late-answer-does-not-move-the-page.md) | A late answer does not move the page | done |
 | [0141](0141-the-app-icon.md) | The app icon | done |
-| [0142](0142-document-sets.md) | Document sets | done; changed by [0144](0144-a-sets-title-among-its-columns.md), [0149](0149-a-set-is-one-row.md), [0156](0156-the-sidebars-header.md), [0164](0164-a-set-only-in-its-list.md), [0278](0278-a-sets-new-document-under-its-filters.md), [0388](0388-new-documents-at-a-sets-foot.md), [0437](0437-a-sets-columns-as-a-short-list.md), [0493](0493-a-sets-title-opens-its-document.md), [0535](0535-a-sets-toolbar-drops-down.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md), [0681](0681-a-sets-new-document-box-at-the-top.md) |
+| [0142](0142-document-sets.md) | Document sets | done; changed by [0144](0144-a-sets-title-among-its-columns.md), [0149](0149-a-set-is-one-row.md), [0156](0156-the-sidebars-header.md), [0164](0164-a-set-only-in-its-list.md), [0278](0278-a-sets-new-document-under-its-filters.md), [0388](0388-new-documents-at-a-sets-foot.md), [0437](0437-a-sets-columns-as-a-short-list.md), [0493](0493-a-sets-title-opens-its-document.md), [0535](0535-a-sets-toolbar-drops-down.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md), [0681](0681-a-sets-new-document-box-at-the-top.md), [1087](1087-a-sets-file-merged-by-its-settings.md) |
 | [0144](0144-a-sets-title-among-its-columns.md) | A set's title among its columns, in one grid | done; changed by [0437](0437-a-sets-columns-as-a-short-list.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md) |
 | [0148](0148-a-folder-as-one-text.md) | A folder as one text | done |
 | [0149](0149-a-set-is-one-row.md) | A document set is one row in the file tree | done |
@@ -473,7 +473,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1014](1014-a-line-earns-its-place.md) | A line on screen earns its place: no text that repeats its label, describes the usual, or warns ahead of a confirmation | done |
 | [1022](1022-a-testers-reports-of-23-december.md) | A tester's reports of 23 December: a card opened wherever it is clicked, a move undone to its place, a look for updates shown, who can edit documents | done |
 | [1023](1023-a-testers-reports-of-24-december.md) | A tester's reports of 24 December: a link within its sentence on a phone, a document opened from Document settings, a document being made in its place | done |
-| [1026](1026-the-reports-of-25-december.md) | The reports of 25 December: a workspace's primary device, a peek's head on its document's line, where reports may go | done; changed by [1044](1044-a-primary-device-left-behind-by-a-sign-in.md) |
+| [1026](1026-the-reports-of-25-december.md) | The reports of 25 December: a workspace's primary device, a peek's head on its document's line, where reports may go | done; changed by [1044](1044-a-primary-device-left-behind-by-a-sign-in.md), [1087](1087-a-sets-file-merged-by-its-settings.md) |
 | [1027](1027-a-components-settings-on-its-page-too.md) | A component's settings on its page too, and whose each card is | done |
 | [1028](1028-a-choice-looks-like-a-choice.md) | A choice looks like a choice, not a button | done |
 | [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) | The iPhone's page kept as its host starts again, and a new document written in at once | done |
@@ -575,7 +575,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done; changed by [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) |
 | [0246](0246-the-lead-of-a-session.md) | The lead of a session: held by one device, known to all of it, taken from one that writes nothing | done; changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0865](0865-a-device-whose-git-is-busy-leads-no-session.md), [0866](0866-a-merger-that-merges-nothing-is-passed-over.md), [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) |
-| [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md), [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) |
+| [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md), [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md), [1087](1087-a-sets-file-merged-by-its-settings.md) |
 | [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0968](0968-the-git-program-runs-nothing-a-repository-names.md) |
 | [0253](0253-libgit2-keeps-the-working-tree.md) | libgit2 keeps the working tree and index | done |
 | [0255](0255-libgit2-keeps-settings-and-remotes.md) | libgit2 keeps settings and remotes, and makes repositories | done |
@@ -708,6 +708,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1068](1068-a-history-put-back-as-a-folder.md) | A history whose folder is gone put back as a folder | done |
 | [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [1081](1081-history-read-through-a-little-at-a-time.md) | A device's history read through a little at a time, and all at once only where its disk is in doubt | done |
+| [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided |
 
 ## Identity, keys and permissions
 
@@ -1328,3 +1329,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1041](1041-a-persons-key-and-three-acts.md) | A person's key, and three acts: a device joins a person, a person or a server joins a workspace | decided; changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1056](1056-a-workspaces-secret-that-stays.md), [1058](1058-what-only-fraud-asked-for-taken-out.md) |
 | [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress |
+| [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided |

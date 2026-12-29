@@ -8,15 +8,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-361 not decided and 588 left for later, in 436 records.
+364 not decided and 587 left for later, in 436 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 157
+- [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 143
+- [Sync, history and backups](#sync-history-and-backups): 146
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1278,12 +1278,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What makes the iPhone's app "unbearably and unusually laggy" for the tester, on an older phone.
 - The sidebar on a phone opening behind the page, the page slid aside, in place of over it (0294): the tester asked twice.
 
-### [1026](1026-the-reports-of-25-december.md) The reports of 25 December: a workspace's primary device, a peek's head on its document's line, where reports may go
-
-*Later* ([Later](1026-the-reports-of-25-december.md#later)):
-
-- A set's file merged by its keys, as `features.json` is, so that no marks are made: two changes of one setting would then take one of them, and two of different settings both.
-
 ### [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) The iPhone's page kept as its host starts again, and a new document written in at once
 
 *Later* ([Later](1036-the-iphones-page-kept-as-its-host-starts-again.md#later)):
@@ -1916,6 +1910,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A device leaving out what another has read: Devices already say which chains they hold; saying too "read through, sound, at this commit" would let a phone skip what a server or a computer read lately, and read in…
 - A read that fails elsewhere in the host (a version opened, a pack made for another device) putting the history in doubt too: today it is found by the next day's light check, or the pass.
 - A damaged object that no history reaches (left by a merge given up, say) is found by each pass, and each pass then checks in full, which finds nothing to mend: such objects taken out instead.
+
+### [1087](1087-a-sets-file-merged-by-its-settings.md) A set's file merged by its settings, the later choice kept
+
+*Not decided* ([Not decided](1087-a-sets-file-merged-by-its-settings.md#not-decided)):
+
+- Who merges it: the Sets component, by a merge of its own for its file, or the core, by a rule for any file of settings a component keeps in a folder.
+- What becomes of a property's options where both sides added some: both kept, or the later list whole.
+- A device whose clock is wrong: its change may win or lose wrongly.
 
 ## Identity, keys and permissions
 

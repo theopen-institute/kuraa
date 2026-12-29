@@ -302,6 +302,40 @@ describe('your settings in the page (0205)', () => {
     expect(JSON.parse(kept.get('kuraa:you-feature:editor')!)).toEqual({ formatBar: false });
   });
 
+  it.each([[503, 'Your settings are not open yet'], [0, 'Cannot reach the host']])('shows your settings as last known, and keeps a change made, until a hub that answered %i says whether it keeps them (1090)', async (status, why) => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    onTestFinished(() => void vi.unstubAllGlobals());
+    // Smart punctuation off, as this page last knew it.
+    youOn(fakeHub({ features: { editor: { smartPunctuation: false } } }).hub, { owner: () => true, local: () => ({}), apply: () => undefined });
+    await settle();
+
+    // The app started again: the page asks before the host has opened them.
+    const { hub, calls, state } = fakeHub({ features: { editor: { smartPunctuation: false } } });
+    const yourSettings = hub.yourSettings as unknown as { youAsKept: (fill?: YouSettings) => Promise<unknown> };
+    const opened = yourSettings.youAsKept;
+    yourSettings.youAsKept = async () => { throw new ApiError(status, why); };
+    let page: YouSettings = { name: 'Ada', color: '#30a46c' };
+    const you = youOn(hub, { owner: () => true, local: () => page, apply: (s) => (page = { ...page, ...s }) });
+    await settle();
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false });
+    // Changed meanwhile: a component's setting, and one of the page's.
+    you.setFeatureSettings('editor', { smartPunctuation: false, formatBar: false });
+    page = { ...page, color: '#0090ff' };
+    you.change({ color: '#0090ff' });
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBar: false });
+    expect(calls).toEqual([]);
+
+    // Open: told, it asks again. Filled in with what this browser had, as at first, and the changes sent.
+    yourSettings.youAsKept = opened;
+    await you.load();
+    await settle();
+    expect(calls[0]).toMatchObject({ change: { name: 'Ada' }, fill: true });
+    expect(state.kept).toMatchObject({ name: 'Ada', color: '#0090ff', features: { editor: { smartPunctuation: false, formatBar: false } } });
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBar: false });
+    expect([...kept.keys()]).not.toContain('kuraa:you-feature:editor');
+  });
+
   it('keeps a change that did not reach the hub, laid over its answer, and sends it again as it next answers; not one it refused (1000 S8)', async () => {
     const { hub, calls, state } = fakeHub({ name: 'Ada', nameInFiles: true });
     const yourSettings = hub.yourSettings as unknown as { changeYou: (c: YouSettings, fill?: boolean) => Promise<YouSettings> };

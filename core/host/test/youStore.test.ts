@@ -566,6 +566,47 @@ describe('your settings’ workspace (0205)', () => {
     }
   });
 
+  it('is waited for by a page that asks as the hub starts, never said as not kept (1090)', async () => {
+    const home = temp('kuraa-you-hub-');
+    const before = process.env.KURAA_PERSON;
+    process.env.KURAA_PERSON = join(home, 'person.json');
+    try {
+      await createPerson('Ada', process.env.KURAA_PERSON);
+      const start = async () => {
+        const h = await startHub({ defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false } });
+        hubs.push(h);
+        return { h, call: (init: RequestInit = {}) => fetch(`${h.url}/hub/api/you`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } }) };
+      };
+      const off = { features: { editor: { smartPunctuation: false } } };
+      const first = await start();
+      // Asked, and changed, at once, the store being founded: both answered once it is open.
+      const [asked, changed] = await Promise.all([first.call(), first.call({ method: 'PATCH', body: JSON.stringify({ change: off }) })]);
+      expect([asked.status, changed.status]).toEqual([200, 200]);
+      await first.h.close();
+      const again = await (await start()).call();
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual({ settings: off });
+    } finally {
+      if (before === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = before;
+    }
+  });
+
+  it('says that they are not open yet where they take too long, or could not be opened; none only where none is kept (1090)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const slow = computer(ada, 'slow');
+    const started = slow.start();
+    await expect(slow.whenOpened(0)).rejects.toMatchObject({ status: 503 });
+    await started;
+    expect(await slow.whenOpened(0)).toBe(true);
+    // Its folder's place taken by a file: not opened.
+    const place = join(temp('kuraa-you-place-'), 'file');
+    writeFileSync(place, '');
+    const broken = computer(ada, 'broken', undefined, { dir: join(place, 'you') });
+    await expect(broken.start()).rejects.toThrow();
+    await expect(broken.whenOpened()).rejects.toMatchObject({ status: 503 });
+  });
+
   it('is not kept by a hub not given its folder: the page keeps your settings', async () => {
     const home = temp('kuraa-you-hub-');
     const h = await startHub({ defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), hosts: { timings: FAST } });

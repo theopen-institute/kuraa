@@ -56,12 +56,12 @@ describe('the entries (0376)', () => {
     const copy = copySource(key, stored, ID)!;
     expect(copy.src).toMatchObject({ name: 'Thesis', from: { key: LAPTOP, name: 'Laptop' }, workspace: { secret: 'b2'.repeat(32), records: [{ kind: 'genesis' }] } });
     expect(copy.also).toEqual([]);
-    // Said already: nothing more to write (1087); again after a week, while a Kuraa before then may read it.
+    // Said already: nothing more to write (1088); again after a week, while a Kuraa before then may read it.
     expect(noting(key, stored, [held()], { now: 1500 })).toBeNull();
     expect(noting(key, stored, [held()], { now: 1000 + HOLDER_REFRESH_MS })!.holders).toHaveLength(1);
   });
 
-  it('are dated again with whatever else is written, and never for that alone (1087)', () => {
+  it('are dated again with whatever else is written, and never for that alone (1088)', () => {
     const second = held({ workspace: { ...held().workspace, id: 'd4'.repeat(16) } });
     const third = held({ workspace: { ...held().workspace, id: 'e5'.repeat(16) } });
     const text = apply('', noting(key, readWorkspaces(''), [held(), second], { now: 1000 }), 1000);
@@ -73,13 +73,13 @@ describe('the entries (0376)', () => {
     expect(noting(key, readWorkspaces(apply(text, change, 5000)), [held(), second, third], { now: 5001 })).toBeNull();
   });
 
-  it('keep no key records, those of who is in it stay; one that has them written without as something else is written, never over what was said since (1087)', () => {
+  it('keep no key records, those of who is in it stay; one that has them written without as something else is written, never over what was said since (1088)', () => {
     const records = ['policy', 'key-event', 'vouch', 'xwing', 'backup-xwing', 'person-key', 'person-key-for', 'secret-for', 'revoke-key'].map((kind) => ({ kind }));
     const kept = [{ kind: 'policy' }, { kind: 'key-event' }, { kind: 'vouch' }, { kind: 'revoke-key' }];
     const full = { ...held().workspace, records };
     const written = apply('', noting(key, readWorkspaces(''), [held({ workspace: full })]), 1000);
     expect(entryOf(key, readWorkspaces(written), ID)!.workspace.records).toEqual(kept);
-    // As a Kuraa before 1087 wrote it: read as ever, and nothing written for that alone.
+    // As a Kuraa before 1088 wrote it: read as ever, and nothing written for that alone.
     const before = changeWorkspaces(written, { workspaces: { [ID]: seal(key, { workspace: full, name: 'Thesis' }, workspaceSetting(ID)) } }, 1001);
     expect(noting(key, readWorkspaces(before), [held({ workspace: full })], { now: 2000 })).toBeNull();
     // Another workspace noted, by a computer that does not hold this one: this one written with it, the same but for them.
@@ -155,7 +155,7 @@ describe('the entries (0376)', () => {
     // The laptop finds you out too, the last of them: marked out, and off it.
     const out = apply(text, noting(key, readWorkspaces(text), [held({ inside: false })], { now: 3000 }), 3000);
     expect(readWorkspaces(out)[ID]!.sealed).toBeNull();
-    // A computer your identity removed does not keep it listed; one long silent does, as it says so but once (1087).
+    // A computer your identity removed does not keep it listed; one long silent does, as it says so but once (1088).
     const two = readWorkspaces(mergeYouFile('', apply('', noting(key, readWorkspaces(''), [laptopIn], { now: 1000 }), 1000), apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'Phone', signer: 'bb'.repeat(32) })], { now: 1001 }), 1001)).text);
     expect(noting(key, two, [{ ...laptopIn, inside: false }], { now: 1001 + 60 * 24 * 60 * 60 * 1000 })!.workspaces).toEqual({});
     expect(noting(key, two, [{ ...laptopIn, inside: false }], { now: 2000, cut: new Set(['bb'.repeat(32)]) })!.workspaces).toEqual({ [ID]: null });
@@ -237,7 +237,7 @@ describe('the entries (0376)', () => {
   });
 });
 
-describe('a list that cannot be written (1087)', () => {
+describe('a list that cannot be written (1088)', () => {
   it('is tried again, each time later, until it is; then from the start', async () => {
     const again: number[] = [];
     let refuse = true;
@@ -276,7 +276,7 @@ describe('the devices offered from (0464)', () => {
     apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'iPhone', signer: OLD_PHONE_SIGNS })], { now: phoneAt }), phoneAt)).text;
   const known = (now: number, o: Partial<ComputersKnown> = {}): ComputersKnown => ({ now, self: THIS_SIGNS, cut: new Set(), seen: new Map(), ...o });
 
-  it('puts a device long silent last, and leaves none out for that (1087)', () => {
+  it('puts a device long silent last, and leaves none out for that (1088)', () => {
     const text = store(30 * DAY, 10 * DAY);
     // Without what this computer knows: as before, the latest first.
     expect(offered(key, readWorkspaces(text), new Set())[0]!.on).toEqual(['Mateo’s Mac', 'iPhone']);
@@ -998,7 +998,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     expect(copied.body).toMatchObject({ workspace: { name: 'Grant', peers: true }, backup: bare });
     const there = desktop.host(copied.body.workspace.id)!;
     expect(readFileSync(join(there.dir, 'chapter.md'), 'utf8')).toContain('Written on the laptop.');
-    // Whose it is and who is in it, which no backup holds: from its entry on Ada's list, written without its key records (1087).
+    // Whose it is and who is in it, which no backup holds: from its entry on Ada's list, written without its key records (1088).
     const { policy } = await there.peers!.node.policy();
     expect({ founded: policy.founded, owner: policy.owner }).toEqual({ founded: true, owner: ada.id });
     expect(policy.people().map((p) => p.id)).toEqual([ada.id]);

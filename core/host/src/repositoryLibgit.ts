@@ -1647,7 +1647,7 @@ export class LibgitRepository implements Repository {
 
   /** When loose objects a pack holds too were last taken away here (tidy, 0956). */
   private prunedAt = 0;
-  /** What the last packing of what outweighed the packs left loose, in bytes (tidy, 1087). */
+  /** What the last packing of what outweighed the packs left loose, in bytes (tidy, 1088). */
   private leftLoose = 0;
   private packingLoose: Promise<void> | null = null;
   private tidying: Promise<boolean> | null = null;
@@ -1686,7 +1686,7 @@ export class LibgitRepository implements Repository {
     };
     const objects = join(await this.gitDir(), 'objects');
     const looseLimit = await limit('gc.auto', LOOSE_LIMIT);
-    // By what they weigh too (1087), not by how many alone; never where the repository says no housekeeping (`gc.auto` 0).
+    // By what they weigh too (1088), not by how many alone; never where the repository says no housekeeping (`gc.auto` 0).
     const outweighed = looseLimit > 0 && (await looseOutweighs(objects, this.leftLoose)) > 0;
     if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
       // Not waited for, as git's own housekeeping is not: a fetch may be waiting for this.

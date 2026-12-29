@@ -188,7 +188,7 @@ export interface NodeEvents {
   out?(why: string): void;
   /** A device does not hold these policy operations, asked for as its commits name them (gate.ts). */
   unheld?(link: PeerLink, ids: string[]): void;
-  /** A device connected already says it takes connections elsewhere now (1087: your settings' list says where a server does). */
+  /** A device connected already says it takes connections elsewhere now (1088: your settings' list says where a server does). */
   reached?(link: PeerLink): void;
   /** What is only shown of a device changed (0622): a server's health, or which devices one reaches (0121). */
   shown?(link: PeerLink): void;

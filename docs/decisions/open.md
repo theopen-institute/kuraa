@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 589 left for later, in 436 records.
-364 not decided and 587 left for later, in 436 records.
+363 not decided and 588 left for later, in 436 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -1906,11 +1905,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A read that fails elsewhere in the host (a version opened, a pack made for another device) putting the history in doubt too: today it is found by the next day's light check, or the pass.
 - A damaged object that no history reaches (left by a merge given up, say) is found by each pass, and each pass then checks in full, which finds nothing to mend: such objects taken out instead.
 
-### [1087](1087-settings-written-as-something-changes.md) Your settings smaller, and written as something changes, not by the clock
-
-*Later* ([Later](1087-settings-written-as-something-changes.md#later)):
-
-- The old entries in the history: stay in it, as every past version does.
 ### [1087](1087-a-sets-file-merged-by-its-settings.md) A set's file merged by its settings, the later choice kept
 
 *Not decided* ([Not decided](1087-a-sets-file-merged-by-its-settings.md#not-decided)):
@@ -1918,6 +1912,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Who merges it: the Sets component, by a merge of its own for its file, or the core, by a rule for any file of settings a component keeps in a folder.
 - What becomes of a property's options where both sides added some: both kept, or the later list whole.
 - A device whose clock is wrong: its change may win or lose wrongly.
+
+### [1088](1088-settings-written-as-something-changes.md) Your settings smaller, and written as something changes, not by the clock
+
+*Later* ([Later](1088-settings-written-as-something-changes.md#later)):
+
+- The old entries in the history: stay in it, as every past version does.
 
 ## Identity, keys and permissions
 

@@ -78,7 +78,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect((await repo.read((await repo.objectAt('HEAD', 'note-1.md'))!)).toString()).toContain('# Note 1');
   });
 
-  it.each(['no git program', 'the git program'])('packs loose objects however few once they outweigh the packs (1087), with %s', async (which) => {
+  it.each(['no git program', 'the git program'])('packs loose objects however few once they outweigh the packs (1088), with %s', async (which) => {
     const { dir, objects, repo: alone } = repository();
     const repo = which === 'the git program' ? new LibgitRepository(lg!, dir, {}, GitProgram.at(dir)) : alone;
     if (repo !== alone) opened.push(repo);

@@ -54,7 +54,7 @@ export function youOf(v: unknown): YouSource | null {
 const KEY_RECORDS: ReadonlySet<unknown> = new Set<RecordKind>(['xwing', 'backup-xwing', 'person-key', 'person-key-for', 'secret-for']);
 
 /**
- * A workspace as your settings' list keeps it (1087): without its key records, more than half of what it was. A copy has
+ * A workspace as your settings' list keeps it (1088): without its key records, more than half of what it was. A copy has
  * them from whichever device or server of the workspace it meets, and its own computer says its own again. Those of who
  * is in it, and by whose leave, stay: a personal backup holds none (0445), so a copy from one alone has them from here.
  */

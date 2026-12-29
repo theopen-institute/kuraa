@@ -294,7 +294,7 @@ describe('your servers (0442)', () => {
     expect(gone.body).toMatchObject({ reached: false, role: 'admin', why: expect.stringMatching(/not reached/) });
   }, 240_000);
 
-  // By an entry with no key records in it (1087): sealed, what opens its history comes from the server with the rest.
+  // By an entry with no key records in it (1088): sealed, what opens its history comes from the server with the rest.
   it.each([false, true])('copies one of your workspaces from its server where the computer of yours that holds it is off (0789), sealed: %s', async (sealed) => {
     const file = join(tmp('person'), 'person.json');
     const ada = await (await personKeys()).createPerson('Ada', file);
@@ -320,7 +320,7 @@ describe('your servers (0442)', () => {
     // By its id: a server reads nothing of a sealed one, its name neither.
     const there = () => [...(s.hub.hub as unknown as { hosts: Map<string, { host: Held }> }).hosts.values()].map((h) => h.host).find((h) => h.peers?.node.ws.id === onLaptop.peers!.node.ws.id);
     await until(() => !!there(), 90_000, 'the server to hold Grant');
-    // Its entry in Ada's list names the server, once the laptop has heard it joined: written then, not asked for (1087).
+    // Its entry in Ada's list names the server, once the laptop has heard it joined: written then, not asked for (1088).
     type ForServer = { id: string; holds: boolean };
     await until(async () => (await laptop.call<{ workspaces: ForServer[] }>(`/hub/api/servers/${s.key}/workspaces`)).body.workspaces.find((w) => w.id === made.body.workspace.id)?.holds === true, 60_000, 'the laptop to hear the server joined');
     type Yours = { yours: { source(id: string): Promise<{ entry: { servers?: { key: string }[]; workspace: { records: { kind: string }[] } } } | null> } };

@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0256, 0376, 0464, 0935]
 ---
-# 1087 · Your settings smaller, and written as something changes, not by the clock
+# 1088 · Your settings smaller, and written as something changes, not by the clock
 
 **Status: done (2026-12-29).** Not yet tried on the owner's devices.
 

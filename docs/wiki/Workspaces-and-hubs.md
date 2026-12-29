@@ -101,7 +101,7 @@ until you ask. It comes from a device connected now if one is, else from the one
 in Settings › You is not named, and one long silent, such as the old copy of the app on a phone where it was deleted
 and installed again, is named last until you remove it there
 ([0464](../decisions/0464-offered-from-devices-still-about.md),
-[1087](../decisions/1087-settings-written-as-something-changes.md)). One shows once this computer's settings have synced
+[1088](../decisions/1088-settings-written-as-something-changes.md)). One shows once this computer's settings have synced
 with a computer that holds it, which can take a few minutes; Settings › You shows *On your other devices* only while
 there is a workspace to copy ([0763](../decisions/0763-settings-says-your-other-devices-only-with-one-to-copy.md)).
 A workspace opened from a folder and never shared shows once it syncs (someone invited to it).

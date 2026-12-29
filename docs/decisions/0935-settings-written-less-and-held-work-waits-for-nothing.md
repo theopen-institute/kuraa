@@ -6,7 +6,7 @@ changes: [0376, 0464, 0898]
 # 0935 · Your settings written less; work held here waits for nothing
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1087](1087-settings-written-as-something-changes.md).
+> Changed by [1088](1088-settings-written-as-something-changes.md).
 <!-- /made -->
 
 > Found in the sealed refs trial ([0868](0868-sealed-packs-on-refs-of-their-own.md)), 19 December 2026, before its step

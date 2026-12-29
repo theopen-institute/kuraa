@@ -140,7 +140,7 @@ const NO_PAGE_MS = 1500;
 const BACKUP_SHARE_MS = 8000;
 /** How long a site is waited for to make a repository for a copy's backup (1077), before its person is asked for one. */
 const MAKE_MS = 15_000;
-/** How long what may change your settings' list of workspaces is gathered before it is looked at (1087), once for all of it. */
+/** How long what may change your settings' list of workspaces is gathered before it is looked at (1088), once for all of it. */
 const NOTE_TOGETHER_MS = 1000;
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
@@ -951,7 +951,7 @@ export class Hub implements HubServed, HubParts {
   }
 
   /**
-   * What your settings' list says of a workspace here may have changed (1087: its secret, its name, its servers, whether you
+   * What your settings' list says of a workspace here may have changed (1088: its secret, its name, its servers, whether you
    * are in it, this device's name): said again there, where it did. Once for what comes together: a device that connects
    * says it in every workspace it shares with this one. `ms`: later, where it could not be written.
    */

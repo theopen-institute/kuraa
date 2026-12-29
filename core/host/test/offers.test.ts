@@ -87,7 +87,7 @@ describe('offers remembered', () => {
 // 0970: any member's hello had every device add the DHT node it named, any IPv4 address (this computer's, its network's),
 // to the DHT shared by every workspace of the process.
 describe('where a server says it takes connections', () => {
-  it('is told as changed only where it did (1087): your settings’ list says it too', () => {
+  it('is told as changed only where it did (1088): your settings’ list says it too', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-hints-'));
     try {
       const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => true, dialThisComputer: () => false });

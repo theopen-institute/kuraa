@@ -182,7 +182,7 @@ export class GitProgram {
     return this.network(['push', '--receive-pack=git-receive-pack', '--porcelain', remote, ...refspecs], o);
   }
 
-  /** Loose objects packed now, however few (1087: housekeeping.ts, looseOutweighs), and their files taken away; the packs left as they are. */
+  /** Loose objects packed now, however few (1088: housekeeping.ts, looseOutweighs), and their files taken away; the packs left as they are. */
   async packLoose(): Promise<void> {
     await this.git.run(['repack', '-d', '-l', '-q'], { allowFail: true });
   }

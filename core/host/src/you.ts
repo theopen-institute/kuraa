@@ -602,7 +602,7 @@ export interface WorkspacesChange {
    */
   deleted?: Record<string, { sealed: string; again?: true }>;
   /**
-   * Entries saying the same with less in them (1087), sealed: each only where the one it stands for, by its date (`of`),
+   * Entries saying the same with less in them (1088), sealed: each only where the one it stands for, by its date (`of`),
    * is there still, and dated just after it and not now, so that what another computer said meanwhile (a new secret)
    * wins, whether it reaches this file before this is written or after.
    */

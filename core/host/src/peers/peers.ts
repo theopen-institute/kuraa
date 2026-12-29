@@ -81,7 +81,7 @@ export interface PeerOptions {
   personMade?: () => void;
   /** Told as a workspace's word of whose the devices are may have changed (DeviceFor.whoseChanged). */
   whoseChanged?: () => void;
-  /** Told as what your settings' list says of this workspace may have changed (1087): its members, its secret, where its servers are. */
+  /** Told as what your settings' list says of this workspace may have changed (1088): its members, its secret, where its servers are. */
   listedChanged?: () => void;
   /**
    * A person whose identity is on another computer, which vouched for this

@@ -20,7 +20,7 @@ import { packIndexHas, packIndexIds } from './pack-index.js';
 /** git's defaults: `gc.auto` (loose objects, about), `gc.autoPackLimit` (packs). */
 export const LOOSE_LIMIT = 6700;
 export const PACK_LIMIT = 50;
-/** The least loose objects take up before they are packed for outweighing the packs (1087), as a chain's whole pack (0868). */
+/** The least loose objects take up before they are packed for outweighing the packs (1088), as a chain's whole pack (0868). */
 export const LOOSE_LEAST = 4 * 1024 * 1024;
 
 export interface Gathering {
@@ -28,7 +28,7 @@ export interface Gathering {
   objects: string;
   /** Loose objects, about, past which they are packed; 0: never (as `gc.auto` 0). */
   looseLimit?: number;
-  /** Loose objects packed however few, as they outweigh the packs (looseOutweighs, 1087). */
+  /** Loose objects packed however few, as they outweigh the packs (looseOutweighs, 1088). */
   outweighed?: boolean;
   /** Packs past which they are gathered into one; 0: never (as `gc.autoPackLimit` 0). */
   packLimit?: number;
@@ -65,7 +65,7 @@ function looseEstimate(objects: string): number {
 }
 
 /**
- * How much the loose objects take up on disk where that is more than the packs do (1087), and LOOSE_LEAST at least; else
+ * How much the loose objects take up on disk where that is more than the packs do (1088), and LOOSE_LEAST at least; else
  * 0. Loose, each version of a file is whole; packed, most are what differs from another. git counts them alone, so a few
  * hundred versions of a large file took more than twice what the whole history does packed, and were not due. `apart`:
  * those the last packing left loose (none reaches them), not weighed again.

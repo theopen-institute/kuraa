@@ -5,7 +5,7 @@
 // there and its name: whom a copy is made from.
 //
 // - Written by each computer for what it holds: as a workspace opens here, as the store opens or changes, and as what
-//   the entry says may have changed (1087: a new secret, a new name, its servers, you taken out). Removed from this computer: this one taken off the entry,
+//   the entry says may have changed (1088: a new secret, a new name, its servers, you taken out). Removed from this computer: this one taken off the entry,
 //   which stays. You out of a workspace (left, or taken out): its entry marked out.
 // - Deleted (0545): said apart from the entry, which no later writer of it undoes (1000 B10).
 // - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no server device or server does: a
@@ -15,7 +15,7 @@
 // - Nothing is copied on its own: the workspace menu offers each workspace this computer does not hold, and copies
 //   one when asked (Hub.copyFrom), from the computers of yours that hold it: one connected now first, else the one
 //   heard from latest.
-// - A holder says too which computer it is (its signing key, 0464), and says so again only as that changes (1087): when
+// - A holder says too which computer it is (its signing key, 0464), and says so again only as that changes (1088): when
 //   it was last about is told by when this computer last met it. A computer of yours removed (its key revoked) is not
 //   offered and is taken off; one long silent, as an app deleted and installed again leaves its old self, is asked
 //   last; and one that was this computer, before the workspace was taken off it some other way, is not offered here.
@@ -141,8 +141,8 @@ export interface WorkspaceStore {
 }
 
 /**
- * TRANSITION(1087, until 0.41): how long before a holder says again that it holds a workspace, nothing else having
- * changed. A Kuraa before 1087 passes over one that has not in a fortnight (0464), and marks a workspace out by that.
+ * TRANSITION(1088, until 0.41): how long before a holder says again that it holds a workspace, nothing else having
+ * changed. A Kuraa before 1088 passes over one that has not in a fortnight (0464), and marks a workspace out by that.
  */
 export const HOLDER_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 /** How lately a workspace met a computer of yours, for it to be said to be there (1025). */
@@ -277,7 +277,7 @@ const sameEntry = (a: YourWorkspace, b: YourWorkspace) => !entryDiffers(a, b).le
 
 /**
  * Whether a computer of yours other than this one (`self`, its device key there) holds a workspace still, by its entry:
- * a holder that opens, not a computer your identity removed (`cut`). However long ago it said so (1087): it says so once,
+ * a holder that opens, not a computer your identity removed (`cut`). However long ago it said so (1088): it says so once,
  * and takes itself off when it finds you out.
  */
 function heldElsewhere(keys: Keys, id: string, s: StoredWorkspace, self: string, cut?: ReadonlySet<string>): boolean {
@@ -291,7 +291,7 @@ function heldElsewhere(keys: Keys, id: string, s: StoredWorkspace, self: string,
 /**
  * What to change in the store for it to say what this computer holds, and the holders that are computers your identity
  * removed (`cut`, by signing key) taken off; null where it says so already. Sealed with the first of `keys`: what opens
- * only with another is sealed again. Where something is to be written, and only then, two things go with it (1087): this
+ * only with another is sealed again. Where something is to be written, and only then, two things go with it (1088): this
  * computer's holders are dated now, and entries still carrying key records are written without them.
  */
 export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held: HeldHere[], o: { now?: number; cut?: ReadonlySet<string>; why?: (id: string, said: string) => void } = {}): WorkspacesChange | null {
@@ -359,7 +359,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
 }
 
 /**
- * The entries written with key records in them (before 1087, or by a Kuraa from then), the same without, whichever
+ * The entries written with key records in them (before 1088, or by a Kuraa from then), the same without, whichever
  * computer holds them; but those in `written`, written anyway.
  */
 function lean(keys: Keys, stored: Record<string, StoredWorkspace>, written: Record<string, string | null>): NonNullable<WorkspacesChange['leaner']> {
@@ -377,7 +377,7 @@ function lean(keys: Keys, stored: Record<string, StoredWorkspace>, written: Reco
 /**
  * A workspace's holders that open, as worth copying from (0464): a computer your identity removed, or this computer
  * (it does not hold the workspace, or it would not be asked), left out; one connected now first, then the one heard from
- * latest (its own word in the store, or seen by your workspaces here), so one long silent last (1087). Without `known`, all that open, the latest to write itself there first. A computer
+ * latest (its own word in the store, or seen by your workspaces here), so one long silent last (1088). Without `known`, all that open, the latest to write itself there first. A computer
  * that joined again under another device key is one still (its signing key: 1085), as it last said itself.
  */
 function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string; signer?: string; online: boolean }[] {
@@ -542,7 +542,7 @@ export class YourWorkspaces {
             this.failed = 0;
           }, (e: Error) => {
             this.o.log(`your workspaces: could not list them for your other computers: ${e.message}`);
-            // Tried again (1087), as nothing else may change here for days: after a minute, then twice as long each time.
+            // Tried again (1088), as nothing else may change here for days: after a minute, then twice as long each time.
             this.o.tryAgain?.(Math.min(AGAIN_MS * 2 ** this.failed++, AGAIN_MOST_MS));
           });
         } while (this.again);

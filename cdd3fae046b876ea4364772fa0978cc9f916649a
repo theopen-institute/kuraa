@@ -1,0 +1,32 @@
+Kuraa-Release: v0.39.2
+
+Your settings follow you more reliably, the iPhone app starts and comes back faster, and Settings is easier to find your way in.
+
+This version syncs with 0.39.0 and 0.39.1.
+
+## New
+
+- **A new workspace for a site** (1086). Beside a connected site, **New workspace for …** makes a workspace, links the whole site to it and opens it.
+- **Unlink can delete a site's documents too** (1086). It's unticked. Ticked, it deletes only what the link brought in, and leaves files you added.
+- **Changes of yours that weren't kept are said wherever you are** (1084), for thirty days. Open each one, or save it as a copy.
+
+## Changed
+
+- **The iPhone app shows your last screen at once as it starts** (1094), and loads its page while the rest gets ready. You can read the screen, but not type in it, until the page is there.
+- **Connections shows each service on one line** (1086): whose account is connected, and **Connect…** or **Change…**. Linked sites and your personal backup are now in **Settings › Workspace**.
+- **Devices, for a reMarkable, is now called Tablets** (1086).
+- **A whole site can be linked only to an empty workspace** (1085). In any other, it's linked to a folder.
+- **A setting that can differ on one device has a menu: Everywhere or This device** (1085).
+- **How it is kept is now Statistics**, folded away in Settings › Workspace (1085).
+- **Your settings take less space and are written less often** (1088). Kuraa writes them when something changes, not every day.
+
+## Fixed
+
+- **A setting could look unsaved just after Kuraa started** (1090), and a change made then could be lost. Kuraa now keeps the change until it's saved, even if you close the window first (1092).
+- **A setting changed while a device was out of touch could undo a newer change from another device** (1093). Now only what you changed is sent.
+- **The iPhone app could say "Cannot reach the host" when you came back to it, or take several seconds to return** (1083).
+- **Remove… is no longer offered on a device that can't remove another** (1095). It names the device that can: the one with your identity key.
+- **Your computers and servers are each listed once** (1085).
+- **Kuraa now warns you before you remove a workspace's last full copy** (1091), even where another device has the workspace without its older versions.
+- **History is kept in several rare cases where tidying up could have deleted it** (1089), such as when part of an encrypted space's history was damaged.
+- **Voices and tablet marks no longer hold you up for a minute or more when their service is down** (1082). Kuraa waits five seconds, then shows what it last had.

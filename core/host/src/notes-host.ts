@@ -20,7 +20,7 @@ import { Committer, needed, type CommitterHost } from './committer.js';
 import { exists, writeAtomic } from './base/files.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { mergeJudged, mergeSignature, NotBrought, remakeMergeTree, type JudgedMerge, type MergeGate, type MergeOutcome } from './merging.js';
-import { notKeptAt } from './not-kept.js';
+import { NotKeptLately, type NotKeptLate } from './not-kept.js';
 import { OutsideFiles, type OutsideFilesHost } from './outside-files.js';
 import { WorkspaceFolder } from './workspace-folder.js';
 import { IncomingDeletions } from './incoming-deletions.js';
@@ -381,9 +381,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return commit && (await this.git.objectAt(commit, path)) ? commit : null;
   }
 
-  async notKept(path: string): Promise<{ commit: string; merge: string | null }[]> {
-    const tip = await this.git.commitAt('HEAD');
-    return tip ? notKeptAt(this.git, tip, path) : [];
+  private lately: NotKeptLately | null = null;
+
+  notKeptLately(): Promise<NotKeptLate[]> {
+    this.lately ??= new NotKeptLately(this.git);
+    return this.lately.in(['HEAD']);
   }
 
   private judged(): JudgedMerge {

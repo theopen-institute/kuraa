@@ -5,19 +5,29 @@
 import { join } from 'node:path';
 import { randomBytes } from '../base/crypto.js';
 import type { SyncHost } from './sync-host.js';
-import { commitSigner } from '../signing.js';
 import { besideOne, mayChangeHere } from './gate.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isThereAsync } from '../base/files.js';
 import { clashWords, type ClashInfo } from './clashes.js';
 import { changersOf } from './changers.js';
-import { isoTime } from '../repository.js';
 import type { PeerNode } from './node.js';
-import { WORKSPACE, hashedPath, pathsAbove, type Perm, type Policy, type Role } from './policy.js';
+import { WORKSPACE, documentsBeside, hashedPath, pathsAbove, type Perm, type Policy, type Role } from './policy.js';
 import { isRulePath, isWriter, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
 import { interchangeOf, runsCode } from '@kuraa-writer/kernel/semantics';
 import type { Publications } from '@kuraa-writer/page-kit';
+
+/** A file with changes of this person's that were not kept lately (1084). */
+export interface NotKeptFile {
+  path: string;
+  /** Those changes' commits, the latest first; and the file they changed, where it is their own beside `path`. */
+  commits: string[];
+  file: string;
+  /** When the latest was made. */
+  date: string;
+  /** Whether the file is here, to be opened. */
+  here: boolean;
+}
 
 /** Why someone may not change who reads a space (0110). */
 const SPACE_CHANGERS = 'Only whoever chose its readers, or the owner, can change that';
@@ -196,7 +206,7 @@ export class PathRules {
       // Of them, in a sealed workspace, whom someone who did not read it added, not agreed to by a reader yet (0073, 2b).
       // And whom a beginning of the log named there that this device did not know to read it (1039), asked of its person as those are.
       readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...(proposedIn(policy, withheld, space).length ? { proposed: proposedIn(policy, withheld, space), ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
-      notKept: await this.notKeptOf(path, me),
+      notKept: (await this.yoursNotKept(me)).filter((c) => c.path === path).slice(0, 5).map((c) => ({ commit: c.commit, date: new Date(c.at).toISOString() })),
       ...((await this.notYours(policy, me, path, space)) ? { notYours: true as const } : {}),
     };
   }
@@ -233,19 +243,29 @@ export class PathRules {
     return mayChangeHere(policy, o.person !== undefined ? o.person : me, path, space, beside);
   }
 
-  /** A person's changes to a file that were not kept (Host.notKept), the latest few: whose each is, by its signature. */
-  private async notKeptOf(path: string, me: string | null): Promise<{ commit: string; date: string }[]> {
+  /** This person's changes not kept lately, of every file (1084), the latest first: whose each is, by its signature. */
+  private async yoursNotKept(me: string | null): Promise<{ path: string; commit: string; at: number }[]> {
     if (!me) return [];
-    const out: { commit: string; date: string }[] = [];
-    for (const { commit } of (await this.host.notKept(path)).slice(0, 20)) {
-      const key = await commitSigner(this.host.git, commit);
-      if (!key || (await this.node.identity.personIdOf(key)) !== me) continue;
-      const c = await this.host.git.commit(commit);
-      const date = c ? isoTime(c.author) : '';
-      if (date) out.push({ commit, date });
-      if (out.length >= 5) break;
-    }
+    const out: { path: string; commit: string; at: number }[] = [];
+    for (const c of await this.host.notKeptLately()) if (c.signer && (await this.node.identity.personOfKey(c.signer)) === me) out.push(c);
     return out;
+  }
+
+  /**
+   * The files with changes of this person's that were not kept lately (1084), the latest first, to tell them wherever
+   * they are: each with those changes, and whether it is here to be opened. Their own file beside a document (0082) is
+   * said as the document.
+   */
+  async notKept(): Promise<NotKeptFile[]> {
+    const { me } = await this.node.policy();
+    const files = new Map<string, NotKeptFile>();
+    for (const c of await this.yoursNotKept(me)) {
+      const path = (ownerOf(c.path) && documentsBeside(c.path).at(-1)) || c.path;
+      const had = files.get(path);
+      if (had) had.commits.push(c.commit);
+      else files.set(path, { path, commits: [c.commit], file: c.path, date: new Date(c.at).toISOString(), here: await isThereAsync(join(this.host.dir, path)) });
+    }
+    return [...files.values()];
   }
 
   /**

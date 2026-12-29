@@ -86,6 +86,7 @@
       "account.recoveryMissing": "Your recovery key is not on this device. Without it, a lost identity key can’t be recovered.",
       "account.recoverySaved": "You have your recovery key. Kuraa has no copy.",
       "account.remove": "Remove…",
+      "account.removeHolder": "It has your identity key. Keep the key on this device first, or say that it is lost.",
       "account.removeWhat": "It stops syncing your workspaces. It can come back by signing in again.",
       "account.removedBefore": "removed on another device before your recovery",
       "account.removedHere": "This device was removed from your devices. Sign in again to use your workspaces here.",

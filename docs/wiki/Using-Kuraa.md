@@ -9,7 +9,8 @@ the workspace, a component) goes back with its **‹** link, a mouse's back butt
 finger drawn in from the window's left edge ([0992](../decisions/0992-back-in-settings-by-a-swipe.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
-your devices by name with **Remove…**, **Add a device…**
+your devices by name with **Remove…** (from the device that has your identity key: another names that one instead,
+[1095](../decisions/1095-a-device-removed-where-it-can-be.md)), **Add a device…**
 (another computer or phone, or a browser on a server) under them, and **Sign out…** beside You's name, where the
 device keeps several people; then **Your identity key**: whose it is and where it is kept
 ([0772](../decisions/0772-your-identity-says-where-it-is-kept.md)), your recovery key (while it is on this device only, a warning saying so, with **Save it…**,

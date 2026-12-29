@@ -188,8 +188,10 @@ to its owner and its admins, each in a card of its own:
   a sealed workspace's name), with its size, and beneath it the devices connected and when work last came in; or, one it is not in, why: opening, could not open and why, waiting for a member's
   device to let it in, or taken out), with **Let go…** for its owner, as `server remove` there, its copy deleted: the
   server is still one of the workspace's members until the workspace's owner takes it out. A server holds a workspace
-  once: a second copy of one it is in, not in itself, it lets go of within the minute
-  ([0783](../decisions/0783-a-server-holds-a-workspace-once-and-says-why-not-in.md)); but not one that could not open,
+  once: a second copy of one it is in, not in itself, it lets go of within the minute,
+  its folder kept thirty days in *Deleted workspaces*, beside its workspaces
+  ([0783](../decisions/0783-a-server-holds-a-workspace-once-and-says-why-not-in.md),
+  [1089](../decisions/1089-only-what-is-checked-is-deleted.md)); but not one that could not open,
   which stays, saying why, for its owner to let go of, as what it holds was never read
   ([0832](../decisions/0832-no-step-taken-on-a-guess.md)).
 - **The last changes** to its settings, by whom and which (never what to); one person's changes within ten minutes

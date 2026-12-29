@@ -2264,13 +2264,21 @@ export class SealedRefs {
    * The sealed repository collected by what is kept (0956), every other object taken away (a loose one once older than
    * `graceMs`, an hour where not said) and what is kept packed: what it did, or null where closed. In the order of its
    * writing and reading, so that nothing it takes away is written or read meanwhile but by a fetch, whose objects are
-   * young.
+   * young. Nothing, and null, while what a chain needs cannot be told (untold, 1089).
    */
   collect(o: { graceMs?: number } = {}): Promise<SealedCollected | null> {
     if (this.closed) return Promise.resolve(null);
     return this.writing(() => this.reading(async () => {
       if (this.closed) return null;
       const sealed = await this.sealed();
+      const untold = await this.untold(sealed);
+      if (untold) {
+        this.collectedAt = Date.now();
+        if (this.untoldSaid !== untold) this.ctx.log(`peers: the sealed repository not collected: a part of the sealed ref ${untold} is not here, so what it needs cannot be told`);
+        this.untoldSaid = untold;
+        return null;
+      }
+      this.untoldSaid = null;
       const commits = await this.keptCommits(sealed);
       const before = (await sealed.refs(SEALED_BEFORE)).map((r) => r.oid);
       const keep = new Set<string>();
@@ -2300,6 +2308,27 @@ export class SealedRefs {
       if (done.dropped) this.ctx.log(`peers: the sealed repository collected: ${done.dropped} objects taken away, ${keep.size} kept`);
       return said;
     }));
+  }
+
+  /** The chain last said to keep the sealed repository from being collected (untold): said once. */
+  private untoldSaid: string | null = null;
+
+  /**
+   * A chain here, by `<space>/<device>`, of which not all that it needs can be told (1089): a commit of its line is not
+   * here, or a tree of one, so what lies beneath is named by nothing here, the whole pack it goes on from too, and would be
+   * taken away as no chain's. Null where there is none. Not one a sound base here holds all of: nothing of it is needed.
+   */
+  private async untold(sealed: Repository): Promise<string | null> {
+    for (const { name: ref, oid } of await sealed.refs(SEALED_REFS)) {
+      const name = ref.slice(SEALED_REFS.length);
+      const [space, device] = name.split('/');
+      for (const c of await this.lineOf(sealed, oid)) {
+        if (await this.blobsOf(sealed, c)) continue;
+        if (await this.heldByBase(sealed, space!, device!, oid)) break;
+        return name;
+      }
+    }
+    return null;
   }
 
   /** A collection soon (COLLECT_SOON_MS, or `ms`), no sooner than COLLECT_APART_MS after the last; one for all asked meanwhile. */

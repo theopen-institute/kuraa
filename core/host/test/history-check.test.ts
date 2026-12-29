@@ -3,8 +3,9 @@
 // bytes), a damaged one taken out first; and where no whole copy can be asked, what is wrong is said and kept.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, writeFileSync, writeSync, closeSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, writeFileSync, writeSync, closeSync } from 'node:fs';
 import { duplexPair } from 'node:stream';
+import { deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
@@ -268,9 +269,11 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     expect(git(w.dir, 'cat-file', '-t', tree)).toBe('tree');
   });
 
-  it('mends a file damaged in a pack where others are stored against it, taking the pack out whole (0860)', async () => {
-    const w = workspace();
-    // Versions of one long file, packed as deltas of each other.
+  /**
+   * Four versions of one long file, packed as deltas of each other with whatever `more` commits, and a base others are
+   * stored against damaged inside the pack: its stored bytes written over, so that none of those can be read either.
+   */
+  function damagedBase(w: ReturnType<typeof workspace>, more: (lines: string[]) => void = () => undefined): { base: string; bytes: Buffer; pack: string } {
     const lines = Array.from({ length: 400 }, (_, i) => `Line ${i} of the long chapter, written out in full.`);
     for (let v = 0; v < 4; v++) {
       lines[v * 50] = `Changed in version ${v}.`;
@@ -278,6 +281,7 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
       git(w.dir, 'add', '-A');
       git(w.dir, 'commit', '-qm', `Version ${v}`);
     }
+    more(lines);
     git(w.dir, 'repack', '-adq', '--window=10', '--depth=50');
     git(w.dir, 'prune-packed');
     const packDir = join(w.dir, '.git', 'objects', 'pack');
@@ -287,23 +291,62 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     const bases = new Set(rows.filter((r) => r.length >= 7).map((r) => r[6]!));
     const base = rows.find((r) => bases.has(r[0]!) && r[1] === 'blob' && Number(r[3]) > 40)!;
     expect(base).toBeTruthy();
-    const { h, logs } = host(w.dir, new Map());
-    const { copies } = wholeCopy(w.dir, h.git);
-    // Damaged inside the pack: its stored bytes written over, the base and all stored against it unreadable.
+    const bytes = execFileSync('git', ['cat-file', 'blob', base[0]!], { cwd: w.dir });
     const packFile = join(packDir, idx.replace(/\.idx$/, '.pack'));
     chmodSync(packFile, 0o644);
     const fd = openSync(packFile, 'r+');
     writeSync(fd, Buffer.alloc(16, 0xff), 0, 16, Number(base[4]) + 8);
     closeSync(fd);
     expect(() => git(w.dir, 'cat-file', '-p', base[0]!)).toThrow();
-    h.wholeCopies = () => copies;
+    return { base: base[0]!, bytes, pack: idx.replace(/\.idx$/, '') };
+  }
+
+  it('mends a file damaged in a pack where others are stored against it, taking the pack out whole (0860)', async () => {
+    const w = workspace();
+    const { h, logs } = host(w.dir, new Map());
+    const { base } = damagedBase(w, () => {
+      const { copies } = wholeCopy(w.dir, h.git);
+      h.wholeCopies = () => copies;
+    });
     const checked = await checkHistory(h, { full: true });
     expect(checked).toMatchObject({ problem: null });
     expect(checked.mended).toBeGreaterThan(1);
-    expect(git(w.dir, 'cat-file', '-p', base[0]!)).toContain('Line 399');
+    expect(git(w.dir, 'cat-file', '-p', base)).toContain('Line 399');
     // The whole history whole again, as git's own check finds it.
     expect(() => git(w.dir, 'fsck', '--full', '--no-dangling')).not.toThrow();
     expect(logs.some((l) => /mended from a whole copy/.test(l))).toBe(true);
+    // All of the pack was in the whole copy: nothing kept of it (1089).
+    expect(existsSync(join(w.dir, '.git', 'kuraa', 'history', 'damaged-packs'))).toBe(false);
+  });
+
+  it('keeps a damaged pack that held a version no whole copy has, from which git can still read it (1089)', async () => {
+    const w = workspace();
+    const { h, logs } = host(w.dir, new Map());
+    let mine = '';
+    const { base, bytes, pack } = damagedBase(w, (lines) => {
+      const { copies } = wholeCopy(w.dir, h.git);
+      h.wholeCopies = () => copies;
+      // Shorter than the others, so stored against one of them.
+      writeFileSync(join(w.dir, 'long.md'), lines.slice(0, 390).join('\n') + '\nOnly here.\n');
+      git(w.dir, 'commit', '-qam', 'Only here');
+      mine = git(w.dir, 'rev-parse', 'HEAD:long.md');
+    });
+    expect(() => git(w.dir, 'cat-file', '-p', mine)).toThrow();
+    const checked = await checkHistory(h, { full: true });
+    expect(checked.mended).toBeGreaterThan(1);
+    expect(checked.problem).toContain(mine);
+    const kept = join(w.dir, '.git', 'kuraa', 'history', 'damaged-packs');
+    expect(readdirSync(kept).sort()).toEqual([`${pack}.idx`, `${pack}.pack`]);
+    expect(logs.some((l) => /that pack is kept in/.test(l))).toBe(true);
+    // Beside a sound copy of the damaged base, what only this device had is read from it.
+    const apart = mkdtempSync(join(tmpdir(), 'kuraa-history-apart-'));
+    dirs.push(apart);
+    git(apart, 'init', '-q');
+    for (const f of readdirSync(kept)) copyFileSync(join(kept, f), join(apart, '.git', 'objects', 'pack', f));
+    const loose = join(apart, '.git', 'objects', base.slice(0, 2));
+    mkdirSync(loose, { recursive: true });
+    writeFileSync(join(loose, base.slice(2)), deflateSync(Buffer.concat([Buffer.from(`blob ${bytes.length}\0`), bytes])));
+    expect(git(apart, 'cat-file', '-p', mine)).toContain('Only here.');
   });
 
   it('writes a commit kept from a mending cut short, by its kind (0860)', async () => {

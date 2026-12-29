@@ -1,9 +1,10 @@
 // Your settings' workspace (0205): kept by a hub, on no list; and kept in step between two computers of one person,
 // the second taking it from the first as the holder hands it with its vouch (0454), with no invite link.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
@@ -419,6 +420,43 @@ describe('your settings’ workspace (0205)', () => {
     const aside = (JSON.parse(readFileSync(`${desktopDir}.taking.json`, 'utf8')) as { aside: string | null }).aside;
     expect(aside).toMatch(/\.replaced-\d+$/);
     expect(existsSync(join(aside!, '.git')) || existsSync(join(aside!, 'HEAD'))).toBe(true);
+    await again.close();
+  });
+
+  // The audit of 29 December: two of the three places that clear the store's folder removed whatever was in it.
+  it.each(['nothing was put aside', 'it was not put aside yet'] as const)('goes on with a store opened here, never removed, where you wait no longer and %s (1089)', async (how) => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const dir = join(temp('kuraa-you-desktop-'), 'you');
+    const desktop = computer(ada, 'desktop', undefined, { dir });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    const src = youOf(JSON.parse(JSON.stringify(await desktop.source())))!;
+    await desktop.close();
+    writeFileSync(`${dir}.taking.json`, JSON.stringify({ person: ada.id, source: { workspace: { ...src.workspace, id: 'ab'.repeat(16) }, from: { key: 'cd'.repeat(32), name: 'Laptop' } }, aside: how === 'nothing was put aside' ? null : `${dir}.replaced-1` }));
+    const again = computer(ada, 'desktop', undefined, { dir });
+    await again.startHere();
+    expect((await again.read())?.editorsOff).toEqual(['text']);
+    expect(existsSync(`${dir}.taking.json`)).toBe(false);
+    await again.close();
+  });
+
+  it('puts a store opened here aside, never removes it, where the one awaited was for an identity gone from here (1089)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const dir = join(temp('kuraa-you-desktop-'), 'you');
+    const desktop = computer(ada, 'desktop', undefined, { dir });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    const src = youOf(JSON.parse(JSON.stringify(await desktop.source())))!;
+    await desktop.close();
+    // The store there before it, put aside for it.
+    execFileSync('cp', ['-R', dir, `${dir}.replaced-1`]);
+    writeFileSync(join(dir, 'only-here'), '');
+    writeFileSync(`${dir}.taking.json`, JSON.stringify({ person: 'ef'.repeat(32), source: src, aside: `${dir}.replaced-1` }));
+    const again = computer(ada, 'desktop', undefined, { dir });
+    await again.start();
+    expect((await again.read())?.editorsOff).toEqual(['text']);
+    const beside = readdirSync(dirname(dir)).filter((n) => n.startsWith('you.replaced-'));
+    expect(beside.map((n) => existsSync(join(dirname(dir), n, 'only-here')))).toEqual([true]);
     await again.close();
   });
 

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 588 left for later, in 436 records.
+363 not decided and 591 left for later, in 437 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 146
+- [Sync, history and backups](#sync-history-and-backups): 149
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1918,6 +1918,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1088-settings-written-as-something-changes.md#later)):
 
 - The old entries in the history: stay in it, as every past version does.
+
+### [1089](1089-only-what-is-checked-is-deleted.md) Only what is checked is deleted, and in one way
+
+*Later* ([Later](1089-only-what-is-checked-is-deleted.md#later)):
+
+- The last device with the whole history, removed while the others let past versions go (0756), is not warned of: what is only here is told by the latest commits alone.
+- A chain no device can mend, and no base here holds, keeps the sealed repository from being collected: it grows until then.
+- What a kept pack still has, read back by Kuraa itself: libgit2 does not go on to a sound copy where the one in the pack is damaged, as git does, so it takes a step of its own.
 
 ## Identity, keys and permissions
 

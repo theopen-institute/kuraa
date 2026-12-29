@@ -6,7 +6,7 @@ changes: [0868, 0256]
 # 0956 · The sealed repository collected by what is kept, and copies of the history taken in once
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1043](1043-a-sealed-commit-here-without-its-trees.md).
+> Changed by [1043](1043-a-sealed-commit-here-without-its-trees.md) and [1089](1089-only-what-is-checked-is-deleted.md).
 <!-- /made -->
 
 > Changes [0868](0868-sealed-packs-on-refs-of-their-own.md) (item 7: what clears a chain's old line; *Taking a sealed

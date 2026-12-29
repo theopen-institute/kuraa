@@ -78,7 +78,7 @@ function serverDevice(person: Person, o: { source?: YouSource | null }) {
     peers,
     types: standardTypes, timings: FAST, log: log('serverDevice'),
     // Signing what a page changes with its own key, as a device of Ada's (0702), as the hub gives it.
-    serverDevice: { found: false, source: async () => o.source ?? null, signing: async () => signing },
+    serverDevice: { source: async () => o.source ?? null, signing: async () => signing },
   });
   keepers.push(keeper);
   return { keeper, signing, peers, dir };
@@ -97,10 +97,9 @@ describe('a server device keeps its person’s settings (0384)', () => {
     expect(src).not.toHaveProperty('seal');
     expect(src!.from).not.toHaveProperty('tcp');
 
-    // A server device approved before its person's computer kept a store: none, and none founded, even as a page asks.
+    // A server device approved before its person's computer kept a store: none, and none founded.
     const before = serverDevice(ada, {});
     await before.keeper.start();
-    expect(await before.keeper.found()).toBe(false);
     expect(await before.keeper.read()).toBeNull();
 
     const s = serverDevice(ada, { source: src });

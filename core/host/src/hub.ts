@@ -1840,7 +1840,7 @@ export class Hub implements HubServed, HubParts {
     open: (e) => this.open(e),
     error: (id) => this.table.errorOf(id),
     add: (e) => this.table.add(e),
-    remove: async (id) => void (await this.remove(id)),
+    remove: async (id, o) => void (await this.remove(id, o)),
     forgetDeviceKey: async (workspace) => void (await this.o.forgetDeviceKey?.(workspace)),
     closing: () => this.closing,
     log: (m) => this.log(m),

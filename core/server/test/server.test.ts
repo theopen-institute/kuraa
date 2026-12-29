@@ -521,6 +521,36 @@ describe('a server, run from its folder (0099)', () => {
     expect(existsSync(second)).toBe(true);
   });
 
+  it('lets go of a second copy of a workspace, not in it, beside the one that is, its folder kept thirty days (0783, 1089)', async () => {
+    const a = await owner();
+    const data = tmp('data');
+    const s = await server(data);
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in');
+    await s.close();
+    running.splice(running.indexOf(s), 1);
+    // A second copy listed that opens and is not in the workspace: none of its records here.
+    const second = join(data, 'workspaces', 'shared-workspace-9');
+    execFileSync('cp', ['-R', w.path, second]);
+    rmSync(join(second, '.git', 'kuraa', 'shared'), { recursive: true, force: true });
+    writeFileSync(join(second, 'only-here.md'), '# Only here\n');
+    const list = join(data, 'workspaces', '.kuraa-workspaces.json');
+    const entries = JSON.parse(readFileSync(list, 'utf8')) as { id: string; dir: string }[];
+    writeFileSync(list, JSON.stringify([...entries, { ...entries[0], id: 'shared-workspace-9', dir: second }]));
+    const t = await server(data);
+    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'in again');
+    await until(async () => {
+      await t.sweep();
+      return (await listServer(data)).length === 1;
+    }, 20_000, 'the second let go of');
+    expect((await listServer(data)).map((x) => x.id)).toEqual([w.id]);
+    expect(existsSync(second)).toBe(false);
+    const kept = join(data, 'workspaces', 'Deleted workspaces');
+    const names = readdirSync(kept);
+    expect(names).toEqual([expect.stringMatching(/^shared-workspace-9 \(deleted \d{4}-\d{2}-\d{2}\)$/)]);
+    expect(readFileSync(join(kept, names[0]!, 'only-here.md'), 'utf8')).toBe('# Only here\n');
+  });
+
   it('joins with a workspace listed whose folder is gone: that one listed with why, the join not held up by it (0151)', async () => {
     const [a, b] = [await owner(), await owner()];
     const data = tmp('data');

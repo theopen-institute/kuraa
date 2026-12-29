@@ -1,11 +1,12 @@
 // A device's work no other device is known to hold (0402): asked before a person's workspaces are removed from a device.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { repositoryAt } from '../src/repositoryAt.js';
-import { onlyHere } from '../src/peers/onlyHere.js';
+import { onlyHere, onlyHereAt } from '../src/peers/onlyHere.js';
+import { inState, stateDirIn } from '../src/base/stateFolder.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -63,9 +64,41 @@ describe('work held only here', () => {
     git('update-ref', 'refs/remotes/laptop/main', head);
     git('update-ref', `refs/spaces/${SPACE}/heads/main`, head);
     const only = [`space ${SPACE}/main`];
-    expect(await onlyHere(r, { main: head }, [{ [`${SPACE}/main`]: first }])).toEqual(only);
+    expect(await onlyHere(r, { main: head }, { said: [{ [`${SPACE}/main`]: first }] })).toEqual(only);
     // Ahead of here by work not here yet: not known to hold this.
-    expect(await onlyHere(r, { main: head }, [{ [`${SPACE}/main`]: 'ab'.repeat(20) }])).toEqual(only);
-    expect(await onlyHere(r, { main: head }, [{}, { [`${SPACE}/main`]: head }])).toEqual([]);
+    expect(await onlyHere(r, { main: head }, { said: [{ [`${SPACE}/main`]: 'ab'.repeat(20) }] })).toEqual(only);
+    expect(await onlyHere(r, { main: head }, { said: [{}, { [`${SPACE}/main`]: head }] })).toEqual([]);
+  });
+
+  it('is not held by a device that let past versions go, though it is as far (1091)', async () => {
+    const { git, commit, repo: r } = repo();
+    const head = commit('one');
+    git('update-ref', `refs/spaces/${SPACE}/heads/main`, head);
+    for (const device of ['phone', 'laptop']) {
+      git('update-ref', `refs/remotes/${device}/main`, head);
+      git('update-ref', `refs/kuraa/peer-spaces/${device}/${SPACE}/heads/main`, head);
+    }
+    // The laptop has every version still: held there.
+    expect(await onlyHere(r, { main: head }, { letGo: new Set(['phone']) })).toEqual([]);
+    expect(await onlyHere(r, { main: head }, { letGo: new Set(['phone', 'laptop']) })).toEqual(['main', `space ${SPACE}/main`]);
+  });
+
+  it('is told of a workspace not open by what its devices last said (1091)', async () => {
+    const { dir, git, commit } = repo();
+    const head = commit('one');
+    const [phone, laptop] = ['a1'.repeat(32), 'b2'.repeat(32)];
+    git('remote', 'add', 'phone', `kuraa://${phone}`);
+    git('remote', 'add', 'laptop', `kuraa://${laptop}`);
+    git('update-ref', 'refs/remotes/phone/main', head);
+    const hints = inState(stateDirIn(join(dir, '.git')), 'hints.json');
+    mkdirSync(dirname(hints), { recursive: true });
+    const said = (offers: Record<string, string>) => writeFileSync(hints, JSON.stringify({ offers: Object.fromEntries(Object.entries(offers).map(([key, work]) => [key, { offers: [{ work }], at: 1 }])) }));
+    expect(await onlyHereAt(dir)).toEqual([]);
+    said({ [phone]: 'keep' });
+    expect(await onlyHereAt(dir)).toEqual([]);
+    said({ [phone]: 'letGo' });
+    expect(await onlyHereAt(dir)).toEqual(['main']);
+    git('update-ref', 'refs/remotes/laptop/main', head);
+    expect(await onlyHereAt(dir)).toEqual([]);
   });
 });

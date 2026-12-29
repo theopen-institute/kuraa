@@ -77,7 +77,8 @@ the open workspace off the list (Settings › Workspace › **Remove this device
 another one at once, while this computer finishes syncing it and closes it. Its folder stays, unless you tick **Also
 move its folder to the Trash** (on a device with no Trash, such as an iPhone, **Also remove its folder**: kept 30
 days, then deleted); the dialog says so first where this device has work no other device has yet
-([0545](../decisions/0545-a-workspace-deleted.md)).
+([0545](../decisions/0545-a-workspace-deleted.md)). A device that let past versions of large files go does not count as
+having it all ([1091](../decisions/1091-a-device-that-let-versions-go-holds-not-all.md)).
 
 **Delete this workspace…** (Settings › Workspace, under the other two) is there for a workspace no one else is in.
 It takes it off all your computers: this one at once, the others as they hear through your settings, and each moves

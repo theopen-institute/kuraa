@@ -77,11 +77,11 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     expect(await checkHistory(h, { full: false })).toMatchObject({ mended: 0, problem: null });
     expect(await checkHistory(h, { full: true })).toMatchObject({ full: true, mended: 1, problem: null });
     expect(git(w.dir, 'cat-file', '-p', w.blob)).toContain('The tide was out.');
-    // In full again only where the history is in doubt (1079), however long ago this was.
+    // In full again only where the history is in doubt (1081), however long ago this was.
     expect(await fullDue(h.git)).toBe(false);
   });
 
-  it('is checked in full where it is in doubt, and the doubt ends with that check (1079)', async () => {
+  it('is checked in full where it is in doubt, and the doubt ends with that check (1081)', async () => {
     const w = workspace();
     const { h } = host(w.dir, new Map([[w.blob, w.bytes]]));
     await checkHistory(h, { full: false });
@@ -96,7 +96,7 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     expect(await fullDue(h.git)).toBe(false);
   });
 
-  it('is in doubt once a light check finds something, and where its folder is a copy (1079)', async () => {
+  it('is in doubt once a light check finds something, and where its folder is a copy (1081)', async () => {
     const w = workspace();
     rmSync(w.object);
     const { h } = host(w.dir, new Map([[w.blob, w.bytes]]));
@@ -112,7 +112,7 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     expect(await lastChecked(h.git)).toMatchObject({ doubt: 'its folder is a copy of the one last checked' });
   });
 
-  it('is read through a few objects at a time, going on from where it stopped, and a damaged one found (1079)', async () => {
+  it('is read through a few objects at a time, going on from where it stopped, and a damaged one found (1081)', async () => {
     const w = workspace();
     const repo = new LibgitRepository(lg!, w.dir);
     const all = [...new Set(await repo.objectIds())].sort();
@@ -140,7 +140,7 @@ describe.skipIf(!lg)('this device’s history checked, and mended (0826)', () =>
     expect((await readOn(again, w.blob, Infinity)).unsound).toEqual([]);
   });
 
-  it('a host reads its history through in steps, rests a day once through, and checks in full where a step finds damage (1079)', async () => {
+  it('a host reads its history through in steps, rests a day once through, and checks in full where a step finds damage (1081)', async () => {
     const w = workspace();
     initWorkspace(w.dir);
     const running = await startHost({ dir: w.dir, run: { engines: [] }, watchFiles: false, checkHistory: false });

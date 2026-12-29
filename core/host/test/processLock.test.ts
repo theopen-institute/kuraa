@@ -18,7 +18,7 @@ const lockIn = () => {
 };
 
 describe('a lock held by one process', () => {
-  it('says whether it was left under another start of the computer (1079)', async () => {
+  it('says whether it was left under another start of the computer (1081)', async () => {
     // This start's own: a Kuraa killed since the computer started left it, and what it wrote the system kept.
     expect(fromAnotherStart(lockText())).toBe(false);
     expect(fromAnotherStart('')).toBe(false);

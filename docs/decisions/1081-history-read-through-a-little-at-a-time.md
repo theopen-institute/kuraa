@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0826, 0868]
 ---
-# 1079 · A device's history read through a little at a time, and all at once only where its disk is in doubt
+# 1081 · A device's history read through a little at a time, and all at once only where its disk is in doubt
 
 **Status: done (2026-12-28).** Untried on a phone: how long a pass takes there is said in its log as each ends.
 

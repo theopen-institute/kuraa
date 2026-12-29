@@ -4,7 +4,7 @@
 // failing then, and every sync after. Now each history this device holds (the workspace's own branches, and each space's)
 // is walked as a pack from another device is, every commit and tree read:
 // - lightly as the host starts, and each day, each file looked for;
-// - in full, each file read too (libgit2 checking it against its id), where the history is in doubt (1079): the computer
+// - in full, each file read too (libgit2 checking it against its id), where the history is in doubt (1081): the computer
 //   went down with the workspace open, the folder is a copy of what it was (restored, say), or a check or a read found
 //   something wrong. Not by the calendar: what nothing reads is read through a little at a time (history-walk.ts).
 // A file not here or damaged, and not let go of on purpose (0756), is fetched again from a device that keeps a whole
@@ -32,9 +32,9 @@ export interface HistoryChecked {
   fullAt?: string;
   mended: number;
   problem: string | null;
-  /** Why the history is in doubt (1079), until a check in full has run. */
+  /** Why the history is in doubt (1081), until a check in full has run. */
   doubt?: string;
-  /** The folder its objects are in, as the disk numbers it: another number is a copy of the folder (1079). */
+  /** The folder its objects are in, as the disk numbers it: another number is a copy of the folder (1081). */
   folder?: number;
   /** A pass through everything, under way (history-walk.ts); and when the last one ended. */
   walk?: Walk;
@@ -82,18 +82,18 @@ export async function keepChecked(git: HistoryCheckHost['git'], change: (was: Hi
   return next;
 }
 
-/** The history put in doubt (1079), and why: the next check is in full. The first reason is kept. */
+/** The history put in doubt (1081), and why: the next check is in full. The first reason is kept. */
 export async function doubt(git: HistoryCheckHost['git'], why: string): Promise<void> {
   await keepChecked(git, (was) => (was.doubt ? was : { ...was, doubt: why }));
 }
 
-/** Whether the next check is to be in full: the history is in doubt (1079). */
+/** Whether the next check is to be in full: the history is in doubt (1081). */
 export async function fullDue(git: HistoryCheckHost['git']): Promise<boolean> {
   return !!(await lastChecked(git))?.doubt;
 }
 
 /**
- * The folder its objects are in looked at (1079): where the disk numbers it otherwise than when it was last looked at,
+ * The folder its objects are in looked at (1081): where the disk numbers it otherwise than when it was last looked at,
  * it is a copy of that folder (restored from a backup, copied to another disk), and its history is in doubt. Moved on
  * its own disk it is the same folder still.
  */
@@ -187,7 +187,7 @@ export async function checkHistory(h: HistoryCheckHost, o: { full: boolean }): P
     problem = (e as Error).message;
   }
   const at = new Date().toISOString();
-  // What a light check finds that it had not found before puts the history in doubt: the next is in full (1079). One in
+  // What a light check finds that it had not found before puts the history in doubt: the next is in full (1081). One in
   // full ends the doubt, and is a pass through everything the history reaches.
   const checked = await keepChecked(h.git, (was) => {
     const { doubt: _doubt, walk: _walk, ...rest } = was;

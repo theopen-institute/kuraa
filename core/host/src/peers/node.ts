@@ -227,7 +227,7 @@ export class PeerNode {
     return this.history.checkSealed(o);
   }
 
-  /** A step of the pass through the sealed copies kept here (1079; nodeHistory.ts); null where none are kept. */
+  /** A step of the pass through the sealed copies kept here (1081; nodeHistory.ts); null where none are kept. */
   readSealedOn(after: string, maxBytes: number): Promise<ReadOn | null> {
     return this.history.readSealedOn(after, maxBytes);
   }

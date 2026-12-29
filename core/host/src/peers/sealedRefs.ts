@@ -70,7 +70,7 @@
 // **A chain let go of** (step 7, part 4): one whose signer reads its space no more is said, served and taken no more. It
 // goes once a base made by someone who reads the space says it holds it all, never by the clock (letGoOfUnread).
 //
-// **Damage** (sealedDamage.ts): what is kept is looked over, each object read a few at a time (1079). A damaged one is
+// **Damage** (sealedDamage.ts): what is kept is looked over, each object read a few at a time (1081). A damaged one is
 // taken out, and a chain that lacks one is as one not held: neither said nor served, nor said to be had as others are asked, so that a
 // fetch brings what is missing as it brings a new chain. Where none has brought it for a while (MEND_WAIT_MS), a device
 // that reads the space seals the work again from its own history: its own chain begun again, or a base made.
@@ -2153,7 +2153,7 @@ export class SealedRefs {
   }
 
   /**
-   * A step of the pass through what is kept here (1079; history-walk.ts): its objects after `after` read, each checked
+   * A step of the pass through what is kept here (1081; history-walk.ts): its objects after `after` read, each checked
    * against its id. One that cannot be read: all of it looked over soon, the damaged taken out (check, in full).
    */
   async readOn(after: string, maxBytes: number): Promise<ReadOn> {

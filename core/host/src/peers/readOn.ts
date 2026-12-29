@@ -1,4 +1,4 @@
-// A repository's objects read on from where the last reading stopped, each checked against its id (1079): a step of the
+// A repository's objects read on from where the last reading stopped, each checked against its id (1081): a step of the
 // pass through everything a device keeps (history-walk.ts), its own history and the sealed copies (sealedRefs.ts) alike.
 import { hashing } from '../base/crypto.js';
 import type { Repository } from '../repository.js';

@@ -1,4 +1,4 @@
-// A device's history read through a little at a time (1079), in place of everything read once a week (0826, 0868): each
+// A device's history read through a little at a time (1081), in place of everything read once a week (0826, 0868): each
 // object of a repository read and checked against its id, in the order of their ids, a few megabytes a step, going on
 // from where the last step stopped (kept, so a pass goes on across starts). What is read every day is found damaged as
 // it is read; this is for what nothing reads. A step is small enough to need no quiet moment, so there is no day on

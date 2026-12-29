@@ -642,7 +642,7 @@ export class Host implements HostPorts, HostServed {
     }
     steps.begin('holding its folder');
     this.gitDirPath = await this.git.gitDir();
-    // Whether the computer went down with this folder open, asked before the lock that says so is taken (1079).
+    // Whether the computer went down with this folder open, asked before the lock that says so is taken (1081).
     this.wentDown = await heldAcrossRestart(this.gitDirPath);
     // Before anything is written: no host in another process works in the same folder (two leaders, one room's marks).
     this.letGoOfFolder = await holdFolder(this.gitDirPath);
@@ -951,7 +951,7 @@ export class Host implements HostPorts, HostServed {
       else this.outsideFiles.soon(null);
     }
     // This device's history checked, and mended where it can be (0826): a minute after it starts, then each day, in
-    // full where it is in doubt; and read through a little at a time (1079). Not where it is to look for nothing of the
+    // full where it is in doubt; and read through a little at a time (1081). Not where it is to look for nothing of the
     // kind (a test's host, say: `checkHistory: false`).
     if (this.options.checkHistory !== false) {
       this.historyCheckSoon(HISTORY_FIRST_MS);
@@ -1720,7 +1720,7 @@ export class Host implements HostPorts, HostServed {
     return lastChecked(this.git);
   }
 
-  /** Check this device's history now, mending what can be (0826): in full where it is in doubt (1079), else lightly. */
+  /** Check this device's history now, mending what can be (0826): in full where it is in doubt (1081), else lightly. */
   async checkHistoryNow(o: { full?: boolean } = {}): Promise<HistoryChecked> {
     const full = o.full ?? (await fullDue(this.git));
     const began = Date.now();
@@ -1754,7 +1754,7 @@ export class Host implements HostPorts, HostServed {
     this.historyTimer.unref();
   }
 
-  /** What happened to the disk since the last check (1079), which puts the history in doubt: said once. */
+  /** What happened to the disk since the last check (1081), which puts the history in doubt: said once. */
   private async historyInDoubt(): Promise<void> {
     if (this.wentDown) {
       this.wentDown = false;
@@ -1765,14 +1765,14 @@ export class Host implements HostPorts, HostServed {
     if (why) this.log(`history in doubt (${why}): checked in full`);
   }
 
-  /** This device's history put in doubt (1079): the next check reads everything, and mends. */
+  /** This device's history put in doubt (1081): the next check reads everything, and mends. */
   historyDoubted(why: string): Promise<void> {
     return doubt(this.git, why);
   }
 
   private stepTimer: NodeJS.Timeout | null = null;
 
-  /** The next step of the pass through this device's history (1079), after `ms`, and the one after that ten minutes on. */
+  /** The next step of the pass through this device's history (1081), after `ms`, and the one after that ten minutes on. */
   private historyStepSoon(ms: number): void {
     if (this.closed) return;
     this.stepTimer = setTimeout(() => {
@@ -1784,7 +1784,7 @@ export class Host implements HostPorts, HostServed {
   }
 
   /**
-   * A step of the pass through everything this device keeps of the workspace (1079; history-walk.ts): its own history,
+   * A step of the pass through everything this device keeps of the workspace (1081; history-walk.ts): its own history,
    * then the sealed copies. None while saving battery, while a check in full is owed (it reads everything itself), or
    * within a day of the last pass ending. An object that cannot be read puts the history in doubt, checked in a minute.
    */

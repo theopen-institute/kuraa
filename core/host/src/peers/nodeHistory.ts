@@ -700,7 +700,7 @@ export class NodeHistory {
     await this.chains()?.check(o);
   }
 
-  /** The sealed repository's objects read on from `after` (1079: SealedRefs.readOn); null where there is none. */
+  /** The sealed repository's objects read on from `after` (1081: SealedRefs.readOn); null where there is none. */
   async readSealedOn(after: string, maxBytes: number): Promise<ReadOn | null> {
     return (await this.chains()?.readOn(after, maxBytes)) ?? null;
   }

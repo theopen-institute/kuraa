@@ -86,7 +86,7 @@ export function fromAnotherStart(text: string): boolean {
 }
 
 /**
- * Whether the computer went down, or was started again, with this workspace's folder held (1079): the lock of the Kuraa
+ * Whether the computer went down, or was started again, with this workspace's folder held (1081): the lock of the Kuraa
  * that last held it is there still, from another start of the computer. Asked before the folder is held (holdFolder).
  * A Kuraa that was only killed, as a phone's is whenever its system wants the room, left its lock under this start:
  * what it had written, the system kept.

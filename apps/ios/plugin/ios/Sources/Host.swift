@@ -18,7 +18,7 @@ let hostLog = Logger(subsystem: "org.kuraa.ios", category: "host")
 /**
  * The host: started in a worklet of its own, with its folders and what it carries; its page, once it says it. Going to
  * the background, it saves and lets its devices go while the system gives the app time (a background task), then
- * idles; back, it reaches them again, and is started anew if the system took its loopback server meanwhile.
+ * idles; back, it listens at its address again and reaches them, and is started anew only where it cannot (1083).
  */
 @MainActor
 final class KuraaHost {
@@ -93,6 +93,13 @@ final class KuraaHost {
    * host until the new one serves. A host that ends at all does so in well under a second.
    */
   private static let goneWaitS: TimeInterval = 1.5
+  /**
+   * How long a host just back is given to listen again (1083), where it has not said yet whether it does: it let go of
+   * its address as the app went, so that no one listens there at first says nothing of it.
+   */
+  private static let listenWaitS: TimeInterval = 3
+  /** Whether the host listens again since the app last came back, as it said; nil until it has. */
+  private var listensAgain: Bool?
   /** Why the host was started again, and what it took (1015): told the new one, for its log, which the app's own is not in. */
   private var startedAgain: String?
   /** When the app went to the background, while it is there. */
@@ -298,6 +305,9 @@ final class KuraaHost {
       }
       #endif
       endBackground()
+    } else if let listens = told["listening"] as? Bool {
+      if !listens { appLog.warning("the host could not listen at its address again") }
+      listensAgain = listens
     } else if told["round"] as? Bool == true {
       appLog.info("host synced in the background\(told["back"] as? Bool == true ? " (and the app is back)" : ""): \(Memory.said, privacy: .public)")
       rounds += 1
@@ -491,6 +501,7 @@ final class KuraaHost {
     keptForReading = false
     guard let worklet, suspended else { return }
     suspended = false
+    listensAgain = nil
     endBackground()
     worklet.resume()
     appLog.info("back from the background after \(Int(away)) s: \(Memory.said, privacy: .public)")
@@ -501,7 +512,7 @@ final class KuraaHost {
     Task {
       // A host that says nothing is not taken for one that is gone (0984): back from a long time away it reaches its
       // devices again and does what came due meanwhile, on a thread that may answer nothing for seconds. Started
-      // again only where nothing listens at its address (iOS took the socket), or it has said nothing for backWaitS.
+      // again only where it does not come to listen at its address again, or it has said nothing for backWaitS.
       var told = false
       var gone = false
       while true {
@@ -520,6 +531,12 @@ final class KuraaHost {
           return
         }
         if answer == .nobody {
+          // It listens again as it comes back, a moment from now (1083): gone only where it said it could not, or has
+          // said nothing for listenWaitS.
+          if listensAgain != false, waited < Self.listenWaitS {
+            try? await Task.sleep(for: .milliseconds(30))
+            continue
+          }
           appLog.warning("nothing listens at the host's address: starting it again")
           gone = true
           break
@@ -547,8 +564,8 @@ final class KuraaHost {
   }
 
   /**
-   * The host started again: iOS may take an app's listening socket while it is suspended (Apple's TN2277), and the
-   * page would find no one there. It saved everything going to the background, so nothing is lost.
+   * The host started again, where it did not come back by itself (toForeground): the page would find no one there. It
+   * saved everything going to the background, so nothing is lost.
    */
   private func restart(gone: Bool, looked: TimeInterval) async {
     guard let worklet else { return }

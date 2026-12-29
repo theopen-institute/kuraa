@@ -51,9 +51,9 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 214 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 73 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 74 records
 - [How Kuraa is made](#how-kuraa-is-made): 62 records
-- [Open](#open): 55 records proposed, decided or in progress
+- [Open](#open): 56 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -703,7 +703,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1043](1043-a-sealed-commit-here-without-its-trees.md) | A sealed commit here without its trees stops no fetch, and none is left so | done |
 | [1066](1066-the-state-folder-sorted.md) | What Kuraa keeps of a workspace on a device, sorted by what may be done with it | done; changed by [1068](1068-a-history-put-back-as-a-folder.md) |
 | [1068](1068-a-history-put-back-as-a-folder.md) | A history whose folder is gone put back as a folder | done |
-| [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress |
+| [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [1081](1081-history-read-through-a-little-at-a-time.md) | A device's history read through a little at a time, and all at once only where its disk is in doubt | done |
 
 ## Identity, keys and permissions
@@ -1178,18 +1178,19 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) | Looking for updates can be turned off, and Kuraa's source is linked | done |
 | [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) | A browser opened by a code good once, and phones' photos kept without where they were taken | done |
 | [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress |
-| [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) |
+| [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [0986](0986-the-starts-other-work-after-the-first-screen.md) | The start's other work after the first screen is answered | done |
 | [0992](0992-back-in-settings-by-a-swipe.md) | Back in Settings by a swipe | done |
 | [0994](0994-the-drawers-button-at-the-pages-top.md) | The drawer's button at the page's top, and a grip at the edge | done; changed by [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) |
 | [0998](0998-a-report-holds-its-persons-lines-alone.md) | A report holds its person's lines alone, on a device several people use | done |
 | [1006](1006-the-iphones-reports-of-21-december.md) | The iPhone's reports of 21 December: a host started again loads its page, a peek's × to press, its top kept | done |
-| [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress |
+| [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [1017](1017-the-iphones-own-menus.md) | The iPhone's own menus: a long press's, and ⋯ | done |
 | [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md) | The drawer swiped out from anywhere on the page | done; changed by [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) |
 | [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) | The sidebar beneath the page on a phone | done; changed by [1078](1078-app-testing-round-16.md) |
 | [1049](1049-the-signer-is-the-shells.md) | The signer is the shell's: what is compiled into the app from outside its folder is in its fingerprint | done |
 | [1078](1078-app-testing-round-16.md) | App Testing, round 16: a match gone to is shown, the strip under the clock, a new note typed in, the disk image | done |
+| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress |
 
 ## How Kuraa is made
 
@@ -1310,15 +1311,16 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress |
 | [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress |
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
-| [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) |
+| [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress; changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md) |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) |
-| [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress |
+| [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md), [1047](1047-a-removal-undone-by-a-beginning-said.md), [1048](1048-a-beginning-beside-by-a-writer-put-out.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1051](1051-one-kind-of-beginning.md), [1058](1058-what-only-fraud-asked-for-taken-out.md), [1059](1059-nothing-lost-at-a-beginning.md) |
 | [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress; changed by [1026](1026-the-reports-of-25-december.md), [1044](1044-a-primary-device-left-behind-by-a-sign-in.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1053](1053-the-primary-device-passed-on-by-itself.md) |
 | [1039](1039-the-policy-of-protocol-34-reviewed.md) | The policy of protocol 34 reviewed: three faults shown, and what the gate loses | in progress; changed by [1058](1058-what-only-fraud-asked-for-taken-out.md) |
 | [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md), [1056](1056-a-workspaces-secret-that-stays.md) |
 | [1041](1041-a-persons-key-and-three-acts.md) | A person's key, and three acts: a device joins a person, a person or a server joins a workspace | decided; changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1056](1056-a-workspaces-secret-that-stays.md), [1058](1058-what-only-fraud-asked-for-taken-out.md) |
-| [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress |
+| [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
+| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress |

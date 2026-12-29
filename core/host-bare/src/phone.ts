@@ -249,8 +249,8 @@ async function main(): Promise<void> {
   // Each time the app comes back: a round under way when it does leaves the host as it is, the app's again.
   let back = 0;
   // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
-  // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
-  // reached again.
+  // of and the DHT node quiet, where it listens let go of too (1083), then the app told, which lets the system stop
+  // it; back, listened at its address again and every workspace's devices reached.
   let leaving = 0;
   // Gone away and said so, until back: the system stops the app then, which the watch of the thread below is not to
   // take for the thread held.
@@ -274,7 +274,12 @@ async function main(): Promise<void> {
     back++;
     stopped = false;
     say(leaving ? `back from the background, ${Date.now() - leaving} ms into going away, which is not done` : 'back from the background');
-    for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
+    // Each listens at its address again (1083): the app told once the last does, or that one could not, by which it
+    // starts the host again.
+    const hubs = device.all();
+    void Promise.all(hubs.map((h) => new Promise<boolean>((listens) => {
+      h.hub.resume({ listens }).catch((e: Error) => say(`could not resume: ${e.message}`));
+    }))).then((ok) => tell({ listening: ok.every((x) => x) }));
   });
   // Woken in the background by the app, which the system gave a little time to sync (0327), or by a push (0400): every
   // workspace's devices reached, waited on until they and it have taken each other's work, and its personal backups

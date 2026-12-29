@@ -5,6 +5,10 @@ changes: [0984, 0490, 0787, 1002, 0391]
 ---
 # 1015 · The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md).
+<!-- /made -->
+
 **Status: from the owner's nine reports in App Testing (2026-12-23), written on the iPhone (0.36.3). What was a fault, or
 asked for outright, is built; the questions are under *Not decided*, each with what is recommended.**
 

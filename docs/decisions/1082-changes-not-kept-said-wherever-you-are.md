@@ -22,7 +22,8 @@ was said in Health, which its owner and admins alone see: not to a member who ma
    reads the same list. Each history is read once, then only what came to it since. *Built.*
 2. **Said over the page**, wherever you are in the workspace: how many files, and **See them…**, which lists them. One
    that is here is opened, where its own bar shows the changes; of one that is not, a copy is saved from the history,
-   pictures too, byte for byte. Seen or dismissed once on a browser, in either place, it is not said again there.
+   pictures too, byte for byte. Opened, saved or dismissed once on a browser, it is not said again there; the list closed with
+   nothing done, it is.
    *Built.*
 3. **For thirty days** from the merge that refused it, as long as Kuraa keeps a file it puts away: an old one is not
    brought up on each new device. It stays in the file's history, as before. *Built.*

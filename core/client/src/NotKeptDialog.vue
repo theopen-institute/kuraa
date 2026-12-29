@@ -12,8 +12,8 @@ import ModalDialog from './ModalDialog.vue';
 import { webSave } from './webPlatform.js';
 
 const props = defineProps<{ api: HostApi; files: NotKeptFile[]; platform?: Platform }>();
-/** `open`: a file here, to be opened. */
-const emit = defineEmits<{ close: []; open: [path: string] }>();
+/** `open`: a file here, to be opened; `saved`: a copy of one that is not has been saved. */
+const emit = defineEmits<{ close: []; open: [path: string]; saved: [file: NotKeptFile] }>();
 
 const busy = ref(false);
 const error = shallowRef<unknown>(null);
@@ -23,6 +23,7 @@ async function save(f: NotKeptFile) {
   try {
     const data = await props.api.bytesAt(f.commits[0]!, f.file);
     await (props.platform?.get('save') ?? webSave).save({ name: f.file.slice(f.file.lastIndexOf('/') + 1), data });
+    emit('saved', f);
   } catch (e) {
     error.value = e;
   } finally {

@@ -35,6 +35,10 @@ test('changes of yours not kept are said over the page: the file here opened, th
     await page.getByTestId('not-kept-see').click();
     await expect(page.getByTestId('not-kept-file')).toHaveCount(2);
     if (process.env.KURAA_SHOT) await page.screenshot({ path: process.env.KURAA_SHOT });
+    // Closed with nothing done, they are said still.
+    await page.getByTestId('not-kept-close').click();
+    await expect(bar).toContainText('2 files');
+    await page.getByTestId('not-kept-see').click();
     const saving = page.waitForEvent('download');
     await page.getByTestId('not-kept-save').click();
     const saved = await saving;

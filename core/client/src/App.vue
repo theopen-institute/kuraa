@@ -1184,10 +1184,9 @@ const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDel
 const notKeptToSay = computed(() => unseenOf(link.value?.notKept ?? []).filter((f) => f.path !== path.value));
 /** Those the dialog lists, while it is open. */
 const notKeptShown = shallowRef<NotKeptFile[] | null>(null);
-/** Seen: those not here, or all of them dismissed. One opened is seen in its own bar. */
+/** Seen: one saved as a copy, or all of them dismissed. One opened is seen in its own bar. */
 const seeNotKept = (files: NotKeptFile[]) => seen(...files.flatMap((f) => f.commits));
 function closeNotKept(open?: string) {
-  seeNotKept((notKeptShown.value ?? []).filter((f) => !f.here));
   notKeptShown.value = null;
   if (open) void select(open);
 }
@@ -1858,7 +1857,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     />
     <SendReportDialog v-if="reporting && hubApi" :hub="hubApi" @done="reporting = false" />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
-    <NotKeptDialog v-if="notKeptShown" :api="api" :files="notKeptShown" :platform="shell.platform" @close="closeNotKept()" @open="closeNotKept" />
+    <NotKeptDialog v-if="notKeptShown" :api="api" :files="notKeptShown" :platform="shell.platform" @close="closeNotKept()" @open="closeNotKept" @saved="(f) => seeNotKept([f])" />
     <OpenInDialog v-if="openInFor" :api="api" :path="openInFor" :name="openInFor === path ? fileName : null" @close="openInFor = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <ClaimOwnershipDialog v-if="claiming" :api="hubApi.workspaceApi(claiming.id)" :workspace="claiming.name" @cancel="claiming = null" @claimed="claiming = null; void loadHub()" />

@@ -1713,7 +1713,15 @@ export class LibgitRepository implements Repository {
     // Packed or taken away while it waited.
     if (this.tidiedLast || !outweighsPacks(objects, (await looseBytes(objects)) - this.leftLoose)) return;
     try {
-      if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) return await this.program.packLoose();
+      if (this.program && !isThereFollowing(letGoFile(await this.gitDir()))) {
+        try {
+          return await this.program.packLoose();
+        } catch (e) {
+          // git stops at the first object it cannot read, or lacks: Kuraa's own packs the others (1093).
+          if (this.tidiedLast) return;
+          console.warn(`[kuraa] ${this.dir}: git could not pack its history, so Kuraa does: ${(e as Error).message}`);
+        }
+      }
       const { write } = await this.packing();
       for (const ids of await looseBatches(objects)) {
         if (this.tidiedLast) return;
@@ -1835,13 +1843,35 @@ export class LibgitRepository implements Repository {
         return true;
       },
       write: (ids) => {
-        const builder = repo.packBuilder();
-        for (const id of ids) {
-          try {
-            builder.insert(id);
-          } catch { /* not to be read (a file cut short): left as it is */ }
+        const build = (some: string[]) => {
+          const builder = repo.packBuilder();
+          for (const id of some) {
+            try {
+              builder.insert(id);
+            } catch { /* not to be read (a file cut short): left as it is */ }
+          }
+          return builder.writeInto(folder);
+        };
+        let name: string | null;
+        try {
+          name = build(ids);
+        } catch (e) {
+          // One whose header alone can be read (1093: its file cut short after it): left as it is, the others packed.
+          const odb = this.odbOf(repo);
+          const damaged = ids.filter((id) => {
+            try {
+              odb.read(id);
+              return false;
+            } catch {
+              return true;
+            }
+          });
+          if (!damaged.length) throw e;
+          console.warn(`[kuraa] ${this.dir}: left out of a pack, as they can’t be read: ${damaged.slice(0, 5).join(', ')}${damaged.length > 5 ? ` and ${damaged.length - 5} more` : ''}`);
+          const left = new Set(damaged);
+          const others = ids.filter((id) => !left.has(id));
+          name = others.length ? build(others) : null;
         }
-        const name = builder.writeInto(folder);
         return name ? `pack-${name}` : null;
       },
     };

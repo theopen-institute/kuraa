@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 592 left for later, in 438 records.
+363 not decided and 593 left for later, in 438 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 157
+- [The window](#the-window): 158
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 149
@@ -1293,11 +1293,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A tablet's folders linked to a workspace, among its settings as its sites are: they are seen and unlinked in Tablets.
 
-### [1092](1092-a-change-the-host-has-not-taken-is-kept.md) A change to your settings the host has not taken yet is kept
+### [1093](1093-a-change-to-your-settings-as-its-steps.md) A change to your settings is what was changed, not the list it is in
 
-*Later* ([Later](1092-a-change-the-host-has-not-taken-is-kept.md#later)):
+*Later* ([Later](1093-a-change-to-your-settings-as-its-steps.md#later)):
 
-- Two windows of one browser keep what is held in one place, the last to write winning: a change held in one, the host not reached, may be lost where the other writes and both are closed before it is.
+- Two devices that each change your shortcuts (or another setting dated whole) while apart still keep only the later one's when their settings meet: the file dates the list, not each entry.
+- What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked for, and many packs gathered at once in a single call.
 
 ## Rendering, export and publishing
 

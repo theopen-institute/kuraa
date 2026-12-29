@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 69 records
-- [The window](#the-window): 210 records, 4 replaced
+- [The window](#the-window): 211 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 164 records, 3 replaced
@@ -480,8 +480,9 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1080](1080-the-workspace-list-held-to-its-card.md) | The list of your workspaces held to its card | done |
 | [1085](1085-once-each-and-said-plainly.md) | A computer listed once, a site never linked over a workspace's writing, and Settings said plainly | done |
 | [1086](1086-connections-a-line-each.md) | Connections a line each, a workspace's own links with the workspace, Tablets, and a site given a workspace | done |
-| [1090](1090-settings-asked-for-as-they-open.md) | Your settings asked for while they are opening | done; changed by [1092](1092-a-change-the-host-has-not-taken-is-kept.md) |
-| [1092](1092-a-change-the-host-has-not-taken-is-kept.md) | A change to your settings the host has not taken yet is kept | done |
+| [1090](1090-settings-asked-for-as-they-open.md) | Your settings asked for while they are opening | done; changed by [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
+| [1092](1092-a-change-the-host-has-not-taken-is-kept.md) | A change to your settings the host has not taken yet is kept | done; changed by [1093](1093-a-change-to-your-settings-as-its-steps.md) |
+| [1093](1093-a-change-to-your-settings-as-its-steps.md) | A change to your settings is what was changed, not the list it is in | done |
 
 ## Rendering, export and publishing
 
@@ -701,7 +702,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress; changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) |
 | [0995](0995-warnings-the-colour-says-what-it-does.md) | Warnings: the colour says what it does, the words what to do | done |
 | [0996](0996-a-joins-wait-and-its-report.md) | A join through a server alone opens at once, and a join says what it tried | done |
-| [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md) | A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails | done; changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1089](1089-only-what-is-checked-is-deleted.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md) |
+| [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md) | A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails | done; changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1089](1089-only-what-is-checked-is-deleted.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1032](1032-a-device-turned-away-waits-and-says-so.md) | A device turned away is met less and less often, and the one that turned it away says so | done |
 | [1035](1035-reconnect-answered-before-syncing-starts-again.md) | A device reconnected by its words says so before its syncing starts again | done; changed by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) |
 | [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md), [1056](1056-a-workspaces-secret-that-stays.md) |
@@ -711,7 +712,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [1081](1081-history-read-through-a-little-at-a-time.md) | A device's history read through a little at a time, and all at once only where its disk is in doubt | done |
 | [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided |
-| [1088](1088-settings-written-as-something-changes.md) | Your settings smaller, and written as something changes, not by the clock | done |
+| [1088](1088-settings-written-as-something-changes.md) | Your settings smaller, and written as something changes, not by the clock | done; changed by [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1089](1089-only-what-is-checked-is-deleted.md) | Only what is checked is deleted, and in one way | done |
 | [1091](1091-a-device-that-let-versions-go-holds-not-all.md) | A device that let past versions go does not hold all of your work | done |
 
@@ -1101,7 +1102,7 @@ and [0586](0586-shapes.md).
 | [0632](0632-the-workspaces-files-a-port-of-their-own.md) | The workspace's files, a port of their own | done |
 | [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | done; changed by [0831](0831-what-the-core-audit-of-15-december-found.md) |
 | [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) | A person's feature set otherwise on its page; Settings' explanations behind (?) | done; changed by [0772](0772-your-identity-says-where-it-is-kept.md) |
-| [0669](0669-your-component-settings-set-otherwise.md) | A component's settings for you set otherwise in a workspace or on this device | done |
+| [0669](0669-your-component-settings-set-otherwise.md) | A component's settings for you set otherwise in a workspace or on this device | done; changed by [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [0808](0808-every-published-contract-held-to-the-last-release.md) | Every published contract held to the last release | done |
 | [0835](0835-a-title-typed-told-of-its-file-alone.md) | A title typed told of its file alone | done |
 | [0839](0839-the-example-component-among-the-fixtures.md) | The example component among the fixtures | done; changed by [0844](0844-packages-by-what-they-are.md), [0884](0884-the-fixtures-among-the-tests.md) |
@@ -1268,7 +1269,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress; changed by [0996](0996-a-joins-wait-and-its-report.md) |
 | [0965](0965-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done |
 | [0980](0980-transitions-due-at-0-36-dropped.md) | The transitions due at 0.36, dropped | done |
-| [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md) |
+| [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1031](1031-a-release-sooner.md) | A release sooner: the Intel app on Apple silicon, the host's tests in four, main left to its candidate | done |
 | [1038](1038-kuraa-notes-released-for-its-own-changes.md) | Kuraa Notes released for its own changes, not for each of the host's | done |
 
@@ -1323,7 +1324,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress; changed by [1032](1032-a-device-turned-away-waits-and-says-so.md) |
-| [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md) |
+| [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md), [1072](1072-one-place-for-each-answer.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) |
 | [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |

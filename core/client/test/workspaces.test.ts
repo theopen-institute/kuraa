@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import type { HubWorkspace } from '../src/api.js';
 import type { Settings } from '../src/settings.js';
-import { keptAs, useWorkspaces } from '../src/workspaces.js';
+import { keptAs } from '../src/keptAs.js';
+import { useWorkspaces } from '../src/workspaces.js';
 
 describe('the workspace last open', () => {
   it('is kept for a host on this computer whatever port it takes this time (the desktop app’s changes at each start)', () => {

@@ -331,8 +331,9 @@ describe('your settings’ workspace (0205)', () => {
     const desktopDir = join(temp('kuraa-you-desktop-'), 'you');
     const desktop = computer(ada, 'desktop', undefined, { dir: desktopDir, copyMs: 2_000 });
     await desktop.start();
-    await desktop.change({ editorsOff: ['text'] });
+    await desktop.change({ editorsOff: ['text'], nameInFiles: true });
     await desktop.join(src);
+    const waiting = Date.now();
     // No store here now, least of all a new one of its own, which yours would never meet: still on their way.
     expect(desktop.host).toBeNull();
     expect(desktop.arriving).toBe(true);
@@ -358,6 +359,8 @@ describe('your settings’ workspace (0205)', () => {
     await until(async () => (await desktopAgain.read())?.editorsOff?.[0] === 'text', 20_000, 'what the desktop had filled in');
     await until(() => !existsSync(`${desktopDir}.taking.json`), 20_000, 'nothing awaited any longer');
     expect(desktopAgain.arriving).toBe(false);
+    // One a page changed as yours were awaited, sent once they are here: later than what the store put aside had (1093).
+    expect((await desktopAgain.change([{ path: ['nameInFiles'], was: true, now: false }], { at: waiting })).nameInFiles).toBe(false);
   });
 
   // The review of 24 December: with the device that vouched gone, your others, holding the same store, were never
@@ -585,8 +588,10 @@ describe('your settings’ workspace (0205)', () => {
       const [asked, changed] = await Promise.all([first.call(), first.call({ method: 'PATCH', body: JSON.stringify({ change: off }) })]);
       expect([asked.status, changed.status]).toEqual([200, 200]);
       // One made before that, reaching it only now (1092): what was set since stays.
-      const late = { change: { features: { editor: { smartPunctuation: true, formatBar: false } } }, at: 1 };
+      const late = { change: {}, steps: [{ path: ['features', 'editor', 'smartPunctuation'], now: true }, { path: ['features', 'editor', 'formatBar'], now: false }], ago: 60_000 };
       expect(await (await first.call({ method: 'PATCH', body: JSON.stringify(late) })).json()).toEqual({ settings: { features: { editor: { smartPunctuation: false, formatBar: false } } } });
+      const large = { change: {}, steps: [{ path: ['features', 'words', 'notes'], now: 'x'.repeat(70_000) }] };
+      expect((await first.call({ method: 'PATCH', body: JSON.stringify(large) })).status).toBe(413);
       off.features.editor = { smartPunctuation: false, formatBar: false };
       await first.h.close();
       const again = await (await start()).call();

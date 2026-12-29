@@ -5,6 +5,10 @@ changes: [0256, 0376, 0464, 0935]
 ---
 # 1088 · Your settings smaller, and written as something changes, not by the clock
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1093](1093-a-change-to-your-settings-as-its-steps.md).
+<!-- /made -->
+
 **Status: done (2026-12-29).** Not yet tried on the owner's devices.
 
 ## Why

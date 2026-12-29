@@ -2,7 +2,7 @@
 // the workspaces you are in that your other computers hold, your own themes. One area of HubApi (hubApi.ts), as
 // `hub.yourSettings` (0792 R8). Each route asked as its definition says (core-routes' HUB_YOURS: 0831 L8).
 import type { Theme, ThemeBase, ThemeDraft } from '@kuraa-writer/theme-kit';
-import { HUB_YOURS, type OwnTheme, type SetBy, type YouSettings, type YourWorkspace, type YoursNow } from '@kuraa-writer/core-routes';
+import { HUB_YOURS, type OwnTheme, type SetBy, type YouSettings, type YourWorkspace, type YoursNow, type YouStep } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
 export type { SetBy, YourWorkspace, YoursNow } from '@kuraa-writer/core-routes';
 
@@ -102,8 +102,11 @@ export class HubYourSettings {
     }
   }
 
-  /** Change some of your settings (with `fill`, only those not set yet; `at`: made then, 1092); what they are now. */
-  changeYou(change: YouSettings, fill = false, at?: number) {
-    return this.hub.call(HUB_YOURS.change, { body: { change, ...(fill ? { fill } : {}), ...(at === undefined ? {} : { at }) } }).then((r) => r.settings);
+  /**
+   * Change some of your settings (with `fill`, only those not set yet); what they are now. `steps`, what was changed of
+   * them, made over what the hub keeps, and how long `ago` where not now (1093).
+   */
+  changeYou(change: YouSettings, fill = false, made: { steps?: YouStep[]; ago?: number } = {}) {
+    return this.hub.call(HUB_YOURS.change, { body: { change, ...(fill ? { fill } : {}), ...made } }).then((r) => r.settings);
   }
 }

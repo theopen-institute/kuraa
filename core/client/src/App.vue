@@ -853,7 +853,8 @@ provide(WORKSPACE_KEYS, workspaceKeys.state);
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
   // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
-  owner: () => canChangeSettings.value || !!props.shell.signedIn,
+  owner: () => canChangeSettings.value || !!props.shell.signedIn || (hub.value ? false : null),
+  refused: (why) => (notice.value = { kind: 'warn', text: S.settings.youNotKept(why) }),
   // As this page has each of them (yourSettings.ts).
   ...walked(yours.rows),
   // The open workspace, as a component's settings set otherwise there name it (0669).

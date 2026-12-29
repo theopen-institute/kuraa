@@ -7,6 +7,7 @@ import type { NamedTheme, Theme, ThemeBase, ThemeDraft } from '@kuraa-writer/the
 import { BYTES, coreRoute, wire } from './route.js';
 import type { ComponentSet } from './hub-servers.js';
 import type { HubWorkspace } from './hub-workspaces.js';
+import type { YouStep } from './you-steps.js';
 
 /** Your settings as the hub keeps them (0205): each absent where never set. A type, sent as a record of settings. */
 export type YouSettings = {
@@ -102,8 +103,12 @@ const THEMES = wire<{ themes: OwnTheme[] | null }>();
 export const HUB_YOURS = {
   /** Your settings, where the hub keeps them (0205; 404 where it does not, `awaited` where they are to come from another device of yours, 1092; 503 where they are not open yet, 1090), with what the server keeping your identity sets for you (0699). */
   you: coreRoute({ method: 'GET', path: '/hub/api/you', reply: wire<{ settings: YouSettings; readOnly?: true; setBy?: SetBy }>() }),
-  /** Some of your settings changed (with `fill`, only those not set yet; `at`: made then, so only over what was set before, 1092); what they are now. Refused (409) where the hub only reads them. */
-  change: coreRoute({ method: 'PATCH', path: '/hub/api/you', body: wire<{ change: YouSettings; fill?: boolean; at?: number }>(), reply: KEPT }),
+  /**
+   * Some of your settings changed (with `fill`, only those not set yet); what they are now. `steps`, what was changed of
+   * them, made over what the hub keeps (1093; `change`, the same with each setting whole, is for a hub from before);
+   * `ago`, how long before (ms), so that nothing set since is undone. Refused (409) where the hub only reads them.
+   */
+  change: coreRoute({ method: 'PATCH', path: '/hub/api/you', body: wire<{ change: YouSettings; fill?: boolean; steps?: YouStep[]; ago?: number }>(), reply: KEPT }),
   /** Your own themes, kept with your settings (0471, step 5). */
   themes: coreRoute({ method: 'GET', path: '/hub/api/you/themes', reply: THEMES }),
   /** A font one of your themes brings, by its file: its bytes. */

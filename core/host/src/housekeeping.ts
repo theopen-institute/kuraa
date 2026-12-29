@@ -86,20 +86,21 @@ async function weighed(objects: string): Promise<{ id: string; size: number; at:
   return out;
 }
 
-/** What the loose objects take up, in bytes. */
+/** What the loose objects take up, in bytes: those that are packed for their weight (looseBatches). */
 export async function looseBytes(objects: string): Promise<number> {
-  return (await weighed(objects)).reduce((n, o) => n + o.size, 0);
+  return (await weighed(objects)).reduce((n, o) => n + (o.size > BATCH ? 0 : o.size), 0);
 }
 
 /**
- * The loose objects in groups of `most` bytes at the most (one larger, alone), to be packed one group at a time (1088):
- * all at once held libgit2's thread for seconds, and every fetch with it. In the order they were written, so that
+ * The loose objects in groups of `most` bytes at the most, to be packed one group at a time (1088): all at once held
+ * libgit2's thread for seconds, and every fetch with it. One larger is left loose, and out of the weight (1093): packing
+ * it took three times its size in memory, and most so large are of a kind nothing makes smaller. In the order they were written, so that
  * versions of a file made one after another are in one pack, each most of what the one before is.
  */
 export async function looseBatches(objects: string, most = BATCH): Promise<string[][]> {
   const out: string[][] = [];
   let bytes = 0;
-  for (const o of (await weighed(objects)).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) {
+  for (const o of (await weighed(objects)).filter((x) => x.size <= most).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) {
     if (!out.length || bytes + o.size > most) {
       out.push([]);
       bytes = 0;
@@ -516,7 +517,7 @@ function takePackAway(packDir: string, name: string): boolean {
 /** How long a pack's file is left without its index before it is taken as one whose index was lost: one being
  * written has its index written after it, within moments. */
 const LEFT_MS = 60 * 60 * 1000;
-/** How long a pack git left half written is kept: one being written is never so old. git's own prune keeps them two weeks. */
+/** How long a pack git or libgit2 left half written is kept: one being written is never so old. git's own prune keeps them two weeks. */
 const HALF_WRITTEN_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -545,9 +546,10 @@ function leftWithoutIndex(packDir: string, index?: (packFile: string) => boolean
       if (index?.(join(packDir, f))) indexed++;
     } catch { /* one cut short or damaged: left as it is */ }
   }
-  // What git left of a pack it failed to write (a full disk, 1088: a repack asked for each time what is loose doubles).
+  // What git left of a pack it failed to write (a full disk, 1088: a repack asked for each time what is loose doubles),
+  // and libgit2 of one it was stopped at (a phone's app ended, 1093).
   for (const f of files) {
-    if (!/^tmp_(?:pack|idx|rev)_/.test(f)) continue;
+    if (!/^(?:tmp_(?:pack|idx|rev)|pack_git2)_/.test(f)) continue;
     try {
       if (Date.now() - statSync(join(packDir, f)).mtimeMs > HALF_WRITTEN_MS) rmSync(join(packDir, f), { force: true });
       // eslint-disable-next-line kuraa/read-not-absent -- nothing taken away

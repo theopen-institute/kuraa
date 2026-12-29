@@ -46,7 +46,9 @@ export type ToHost =
   | { t: 'done'; id: number; value?: unknown; json?: string }
   | { t: 'fail'; id: number; error: WireError }
   | { t: 'cb'; call: number; fn: number; args: unknown[]; reply: number }
-  | { t: 'pull'; stream: number };
+  | { t: 'pull'; stream: number }
+  // What the worker's console said, for the host's, whose lines the device's log keeps (deviceStart.ts; 1093).
+  | { t: 'said'; level: 'log' | 'info' | 'warn' | 'error'; text: string };
 /** A repository made in a worker (a quarantine's, one for merging), as the host is told of it. */
 export interface Opened {
   __repo: number;
@@ -233,6 +235,7 @@ class Thread {
   private heard(m: ToHost): void {
     if (m.t === 'pull') return void this.pull(m.stream);
     if (m.t === 'cb') return void this.answer(m);
+    if (m.t === 'said') return console[m.level](m.text);
     const c = this.calls.get(m.id);
     if (!c) return;
     this.calls.delete(m.id);

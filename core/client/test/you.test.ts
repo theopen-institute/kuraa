@@ -354,17 +354,17 @@ describe('your settings in the page (0205)', () => {
   it('keeps a change the hub never had past the page’s closing, and sends the next page’s hub it, with when it was made (1092)', async () => {
     const kept = browser();
     const { hub, state } = fakeHub({ name: 'Ada', color: '#30a46c', features: { editor: { smartPunctuation: true, formatBar: false } } });
-    const yourSettings = hub.yourSettings as unknown as { youAsKept: (fill?: YouSettings) => Promise<unknown>; changeYou: (c: YouSettings, fill?: boolean, at?: number) => Promise<YouSettings> };
+    const yourSettings = hub.yourSettings as unknown as { youAsKept: (fill?: YouSettings) => Promise<unknown>; changeYou: (c: YouSettings, fill?: boolean, made?: { ago?: number }) => Promise<YouSettings> };
     const { youAsKept, changeYou } = yourSettings;
+    /** How long before each was made. */
     const at: (number | undefined)[] = [];
-    yourSettings.changeYou = (c, fill, when) => {
-      if (!fill) at.push(when);
+    yourSettings.changeYou = (c, fill, made) => {
+      if (!fill) at.push(made?.ago);
       return changeYou(c, fill);
     };
     const page = () => youOn(hub, { owner: () => true, local: () => ({}), apply: () => undefined });
     // Changed before the hub first answered, and the page closed.
     yourSettings.youAsKept = async () => { throw new ApiError(503, 'Your settings are not open yet'); };
-    const before = Date.now();
     page().setFeatureSettings('editor', { smartPunctuation: false });
     await settle();
     yourSettings.youAsKept = youAsKept;
@@ -373,7 +373,7 @@ describe('your settings in the page (0205)', () => {
     expect(next.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBar: false });
     expect(state.kept!.features).toEqual({ editor: { smartPunctuation: false, formatBar: false } });
     expect(at).toHaveLength(1);
-    expect(at[0]).toBeGreaterThanOrEqual(before);
+    expect(at[0]).toBeGreaterThanOrEqual(0);
     expect(kept.has('kuraa:you-held')).toBe(false);
 
     // And one that did not reach a hub that keeps them.
@@ -387,7 +387,7 @@ describe('your settings in the page (0205)', () => {
     await settle();
     expect(state.kept!.color).toBe('#0090ff');
     expect(at).toHaveLength(2);
-    expect(at[1]).toBeGreaterThanOrEqual(at[0]!);
+    expect(at[1]).toBeGreaterThanOrEqual(0);
     expect(kept.has('kuraa:you-held')).toBe(false);
   });
 

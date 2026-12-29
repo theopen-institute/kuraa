@@ -36,9 +36,9 @@ class KuraaPlugin: Plugin {
   private static let rendersWaitS: TimeInterval = 5
   /** The host's page, as it last said (each start of the host a new address): the one page answered. */
   private var page: URL?
-  /** The page loaded before its host was ready (1091), which has not said yet that it is. */
+  /** The page loaded before its host was ready (1094), which has not said yet that it is. */
   private var opening = false
-  /** The screen as it was left, over the page until its own first screen is there (1091). */
+  /** The screen as it was left, over the page until its own first screen is there (1094). */
   private var lastScreen: LastScreen?
   /** What the app tells the page (the device's facts as they change, a notification clicked, links waiting). */
   private var teller: PlatformTeller?
@@ -150,7 +150,7 @@ class KuraaPlugin: Plugin {
     }
   }
 
-  /** The screen kept as the app goes to the background (1091), but not a picture of the last one, still over it. */
+  /** The screen kept as the app goes to the background (1094), but not a picture of the last one, still over it. */
   @MainActor private func keepScreen() {
     guard let view, page != nil, lastScreen?.over != true else { return }
     LastScreen.keep(view)
@@ -161,7 +161,7 @@ class KuraaPlugin: Plugin {
     guard let view else { return }
     switch said {
     case .opening(let page):
-      // Loaded while its host gets ready (1091), which answers what it asks once it is. A host started again finds the
+      // Loaded while its host gets ready (1094), which answers what it asks once it is. A host started again finds the
       // page there: looked at once that host is ready, as below.
       guard self.page == nil else { return }
       self.page = page

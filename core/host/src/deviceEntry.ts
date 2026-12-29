@@ -52,7 +52,7 @@ const addressIn = (file: string) =>
 
 /**
  * Whether nothing listens on a port at an address: it is taken for a moment, and let go. By `listen(port, host)`, the
- * form Bare's net takes too (an options object it does not). Said in a turn after the one it closed in (1091): Bare's
+ * form Bare's net takes too (an options object it does not). Said in a turn after the one it closed in (1094): Bare's
  * TCP tells that a server has closed before it has let go of it, and one made meanwhile, as a hub listening at once is,
  * may be given its memory and refused ("Teardown callback has already been registered").
  */

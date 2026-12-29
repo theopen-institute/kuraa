@@ -548,7 +548,7 @@ export class Hub implements HubServed, HubParts {
     this.optionsGiven = givenOptions(this.o.componentOptions ?? [], (id) => this.device.optionsSchemaOf(id));
     // Headless (0099): a server serves no app, until people sign in to one somehow.
     if (this.profile.headless && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
-    // Its page served from the first (1091), the rest once it is ready: a page takes a while to load, and asks nothing
+    // Its page served from the first (1094), the rest once it is ready: a page takes a while to load, and asks nothing
     // of the hub until it has.
     const readied = this.o.staticDir ? this.holdRequests() : null;
     if (readied) {
@@ -579,7 +579,7 @@ export class Hub implements HubServed, HubParts {
     return this.address;
   }
 
-  /** Whether it is ready, for what is asked of it while it is not (1091); null once it is. */
+  /** Whether it is ready, for what is asked of it while it is not (1094); null once it is. */
   private readying: Promise<boolean> | null = null;
 
   /** What is asked from now on held, but for the page's own files, until told whether the hub is ready, or could not start. */

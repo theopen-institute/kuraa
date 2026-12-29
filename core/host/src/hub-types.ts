@@ -115,7 +115,7 @@ export interface AppHubOptions extends HubCommonOptions {
   /** The built web client, served at `/`. */
   staticDir?: string;
   /**
-   * Its page served (1091), before the hub is ready: its app may load it now, and what the page asks is answered once
+   * Its page served (1094), before the hub is ready: its app may load it now, and what the page asks is answered once
    * the hub is. Said once, as it starts; a start that fails then is said as any is (startHub throws).
    */
   pageServed?(at: { url: string; token: string }): void;

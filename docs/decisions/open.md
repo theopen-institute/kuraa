@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-364 not decided and 601 left for later, in 439 records.
-363 not decided and 593 left for later, in 438 records.
+364 not decided and 600 left for later, in 439 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -3255,20 +3254,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Tried on the owner's iPhone over days: how often its log still says the host was started again, and why.
 - The error that ended the host three times on 28 December (`Cannot read properties of null (reading 'byteLength')`, from a TCP socket's close while suspended) is another fault, not looked into here.
 
-### [1091](1091-the-last-screen-shown-as-the-app-starts.md) The last screen shown as the iPhone app starts, and its page loaded while the host gets ready
+### [1094](1094-the-last-screen-shown-as-the-app-starts.md) The last screen shown as the iPhone app starts, and its page loaded while the host gets ready
 
-*Later* ([What was tried and is not done](1091-the-last-screen-shown-as-the-app-starts.md#what-was-tried-and-is-not-done)):
+*Later* ([What was tried and is not done](1094-the-last-screen-shown-as-the-app-starts.md#what-was-tried-and-is-not-done)):
 
 - Less of the host's code at the start: The libraries for PDFs and fonts (6.7 MB) kept out of what is read, and the code packed so that Bare does not look through it for imports: 434, 432 and 434 ms to read it on a…
 - The carries' questions asked without git: The wait only moved to the next to ask, as every workspace needs git's thread to open.
 - Your settings opened after the first screen: They cost a healthy start little, and since 1090 the page waits for them.
 
-*Not decided* ([Not decided](1091-the-last-screen-shown-as-the-app-starts.md#not-decided)):
+*Not decided* ([Not decided](1094-the-last-screen-shown-as-the-app-starts.md#not-decided)):
 
 - A picture of what the page does not come back to: an open dialog, Settings, the keyboard's room under the text.
 - Whether the picture should say that it is one, where a start is slow.
 
-*Later* ([Later](1091-the-last-screen-shown-as-the-app-starts.md#later)):
+*Later* ([Later](1094-the-last-screen-shown-as-the-app-starts.md#later)):
 
 - Measured on an iPhone, by the log's lines.
 - The desktop app's page loaded while its hub gets ready, as the hub now allows.

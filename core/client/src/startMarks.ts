@@ -28,7 +28,7 @@ export function startMark(step: string): void {
 }
 
 /**
- * The first screen there (1091), marked `shown` once, two frames on, as it is drawn by then: what an app waits for that
+ * The first screen there (1094), marked `shown` once, two frames on, as it is drawn by then: what an app waits for that
  * shows a picture of the last screen meanwhile. `there`: whether it is, or is as soon as nothing asked for is on its
  * way for a moment (`asking`), where what it shows does not say so itself.
  */

@@ -918,7 +918,7 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
   },
 ];
 
-/** Whether a request is for one of the page's own files (HUB_OPEN's), which a hub answers before it is ready (1091). */
+/** Whether a request is for one of the page's own files (HUB_OPEN's), which a hub answers before it is ready (1094). */
 export function asksPageFile(req: IncomingMessage, staticDir: string | undefined): boolean {
   const url = requestUrl(req);
   return !!url && READS.has(req.method ?? 'GET') && pageFile(staticDir, url.pathname);

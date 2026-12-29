@@ -82,7 +82,7 @@ const { logFile } = begun;
 // How its start went (0981): when the app began, as it says, and how long after the host's code had been read.
 appBegan(env.KURAA_APP_STARTED);
 {
-  // What came before it (1091): the app asking for its host, and the first of its code run.
+  // What came before it (1094): the app asking for its host, and the first of its code run.
   const asked = Number(env.KURAA_HOST_ASKED);
   for (const line of [asked > 0 ? startLine('the host asked for', asked) : null, startLine('the first of its code run', codeBegan), startLine('the host’s code read')]) if (line) console.log(line);
 }
@@ -95,7 +95,7 @@ const early: unknown[] = [];
  * `{ answer }`, its answer to a call; `{ start, at }`, a step of its start, and when it came.
  */
 function heard(o: unknown): void {
-  // A step of the app's own start (1091), as it came: said in the log beside the host's.
+  // A step of the app's own start (1094), as it came: said in the log beside the host's.
   if (o && typeof o === 'object' && 'start' in o) {
     const { start, at } = o as { start: unknown; at?: unknown };
     const line = startLine(String(start), Number(at));
@@ -201,7 +201,7 @@ async function main(): Promise<void> {
         // What a report holds (0936): the log now and the one put aside. No stop reported: iOS ends the app as it pleases.
         ...(logFile ? { logs: [logFile, logFile.replace(/\.log$/, '.old.log')] } : {}),
         staticDir: env.KURAA_WEB_DIR,
-        // The window's page loads while its hub gets ready (1091): told once, as the app starts its host.
+        // The window's page loads while its hub gets ready (1094): told once, as the app starts its host.
         ...(person.alongside || pageTold ? {} : { pageServed: ({ url }) => {
           pageTold = true;
           tell({ page: url, token });

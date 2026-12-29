@@ -6,7 +6,7 @@ changes: [0399, 0911]
 # 0981 · A start timed in the log, and the iPhone's host started as the app begins
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1091](1091-the-last-screen-shown-as-the-app-starts.md).
+> Changed by [1094](1094-the-last-screen-shown-as-the-app-starts.md).
 <!-- /made -->
 
 > Changes [0399](0399-the-ios-app-on-tauri.md), whose plugin started the host once Tauri's web view was there and
@@ -48,7 +48,7 @@ start.
 ## Not decided
 
 - Whether the page keeps its last file list and tabs to draw before the host answers.
-  [0741](0741-the-workspace-shown-opened-first.md) decided against keeping the page's last state. *Settled by [1091](1091-the-last-screen-shown-as-the-app-starts.md)*,
+  [0741](0741-the-workspace-shown-opened-first.md) decided against keeping the page's last state. *Settled by [1094](1094-the-last-screen-shown-as-the-app-starts.md)*,
   for the iPhone: a picture of the last screen.
 
 ## Later

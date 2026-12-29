@@ -1,4 +1,4 @@
-// The screen as the app was left, shown at once as it starts again (1091): a picture of its page, kept as the app goes
+// The screen as the app was left, shown at once as it starts again (1094): a picture of its page, kept as the app goes
 // to the background and shown over the web view until the page's own first screen is there (its `kuraa:start:shown`
 // mark: startMarks.ts), so that the app opens on what its person was reading, not on an empty screen. The picture is
 // in the app's caches (never in a backup), readable only while the phone is unlocked, and deleted once the page is there

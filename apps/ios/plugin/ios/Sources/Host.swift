@@ -29,7 +29,7 @@ final class KuraaHost {
   nonisolated static let longTask = "org.kuraa.ios.sync-long"
 
   /**
-   * What the plugin is told: the page (with its access code) as soon as the host serves it, while it gets ready (1091);
+   * What the plugin is told: the page (with its access code) as soon as the host serves it, while it gets ready (1094);
    * the page and the render page (0300, its code after the #), once it is ready for what they ask; why it could not
    * start; or what it measured, when launched to measure it (KURAA_BENCH, 0327).
    */
@@ -196,7 +196,7 @@ final class KuraaHost {
         "KURAA_APP_VERSION=\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")",
         // When the app began (0981): the host says in its log how long after it each step of its start came.
         "KURAA_APP_STARTED=\(Self.appBegan)",
-        // And when it asked for its host (1091).
+        // And when it asked for its host (1094).
         "KURAA_HOST_ASKED=\(Int64(Date().timeIntervalSince1970 * 1000))",
         // Why it is started again, where it is (1015).
         "KURAA_STARTED_AGAIN=\(startedAgain ?? "")",
@@ -242,7 +242,7 @@ final class KuraaHost {
     Task { try? await ipc.write(line) }
   }
 
-  /** A step of the app's own start (1091), for the host's log, where each start is read from afterwards. */
+  /** A step of the app's own start (1094), for the host's log, where each start is read from afterwards. */
   func tellStart(_ what: String) {
     let at = Int64(Date().timeIntervalSince1970 * 1000)
     guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["start": what, "at": at]) else { return }

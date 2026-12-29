@@ -1389,7 +1389,7 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   pageMountOf,
 });
 
-// The page's first screen there (1091): its documents open, each as its surface says; else Settings, no workspace chosen, or
+// The page's first screen there (1094): its documents open, each as its surface says; else Settings, no workspace chosen, or
 // a workspace's files and what else is shown, once all it asked is answered.
 markShown(() => {
   if (editingSettings.value) return 'once answered';

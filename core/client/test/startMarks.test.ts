@@ -43,7 +43,7 @@ describe('the page tells its host how its start went (0981), once its first scre
   });
 });
 
-describe('the page marks its first screen there (1091), for an app showing the last one meanwhile', () => {
+describe('the page marks its first screen there (1094), for an app showing the last one meanwhile', () => {
   beforeEach(() => vi.stubGlobal('requestAnimationFrame', (fn: () => void) => setTimeout(fn, 1)));
   afterEach(() => {
     performance.clearMarks();

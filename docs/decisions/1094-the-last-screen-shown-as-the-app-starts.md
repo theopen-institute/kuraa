@@ -3,7 +3,7 @@ status: in progress
 area: apps
 changes: [0741, 0981]
 ---
-# 1091 · The last screen shown as the iPhone app starts, and its page loaded while the host gets ready
+# 1094 · The last screen shown as the iPhone app starts, and its page loaded while the host gets ready
 
 > Changes [0741](0741-the-workspace-shown-opened-first.md), which decided against keeping the page's last state, and
 > [0981](0981-a-start-timed-and-the-iphones-host-started-first.md), whose page began to load once the hub was ready.

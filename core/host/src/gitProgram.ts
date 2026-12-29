@@ -182,6 +182,11 @@ export class GitProgram {
     return this.network(['push', '--receive-pack=git-receive-pack', '--porcelain', remote, ...refspecs], o);
   }
 
+  /** Loose objects packed now, however few (1088: housekeeping.ts, looseOutweighs), and their files taken away; the packs left as they are. */
+  async packLoose(): Promise<void> {
+    await this.git.run(['repack', '-d', '-l', '-q'], { allowFail: true });
+  }
+
   async tidy(): Promise<boolean> {
     // As git fetch does when it is done: only where due, and in the background or not as the settings say (a
     // server's, 0099: not). Whether packs went, by those there before (one in the background may take them later).

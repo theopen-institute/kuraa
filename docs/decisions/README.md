@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 208 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 161 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 162 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 215 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 78 records, 4 replaced
@@ -579,7 +579,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0968](0968-the-git-program-runs-nothing-a-repository-names.md) |
 | [0253](0253-libgit2-keeps-the-working-tree.md) | libgit2 keeps the working tree and index | done |
 | [0255](0255-libgit2-keeps-settings-and-remotes.md) | libgit2 keeps settings and remotes, and makes repositories | done |
-| [0256](0256-housekeeping-without-git.md) | Housekeeping without the git program | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md) |
+| [0256](0256-housekeeping-without-git.md) | Housekeeping without the git program | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0956](0956-the-sealed-repository-collected-by-what-is-kept.md), [1088](1088-settings-written-as-something-changes.md) |
 | [0257](0257-libgit2-fetches-and-pushes.md) | libgit2 fetches and pushes where there is no git program | done |
 | [0258](0258-libgit2-answers-history.md) | libgit2 answers history, renames, the zip and the size | done |
 | [0259](0259-packs-sent-as-made.md) | Packs sent as they are made | done |
@@ -600,7 +600,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0340](0340-addresses-read-by-ipaddr.md) | Addresses read by ipaddr.js | done |
 | [0346](0346-libgit2-the-hosts-only-git.md) | libgit2 the host's only git; the program for what it does better | done |
 | [0373](0373-files-changed-outside-committed.md) | Files changed outside the app are committed, and so synced | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0818](0818-files-written-whole-everywhere.md), [0821](0821-deletions-made-outside-asked.md), [0986](0986-the-starts-other-work-after-the-first-screen.md) |
-| [0376](0376-your-workspaces-on-all-your-computers.md) | Your workspaces on all your computers | done; changed by [0387](0387-welcome-offers-your-workspaces.md), [0442](0442-your-servers-take-your-new-workspaces.md), [0454](0454-one-place-holds-your-identity.md), [0464](0464-offered-from-devices-still-about.md), [0496](0496-yours-offered-by-name.md), [0500](0500-people-out-of-the-workspace-picker.md), [0534](0534-adding-a-workspace-says-how-it-goes.md), [0789](0789-one-of-your-workspaces-from-its-server.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [1029](1029-a-workspaces-new-secret-from-your-list.md), [1030](1030-a-claim-of-yours-stays-in-your-list.md) |
+| [0376](0376-your-workspaces-on-all-your-computers.md) | Your workspaces on all your computers | done; changed by [0387](0387-welcome-offers-your-workspaces.md), [0442](0442-your-servers-take-your-new-workspaces.md), [0454](0454-one-place-holds-your-identity.md), [0464](0464-offered-from-devices-still-about.md), [0496](0496-yours-offered-by-name.md), [0500](0500-people-out-of-the-workspace-picker.md), [0534](0534-adding-a-workspace-says-how-it-goes.md), [0789](0789-one-of-your-workspaces-from-its-server.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [1029](1029-a-workspaces-new-secret-from-your-list.md), [1030](1030-a-claim-of-yours-stays-in-your-list.md), [1088](1088-settings-written-as-something-changes.md) |
 | [0377](0377-sync-with-nothing-to-press.md) | Sync with nothing to press, and a warning when it cannot | done; changed by [0666](0666-the-light-says-how-it-syncs.md) |
 | [0383](0383-a-phone-keeps-a-personal-backup.md) | A phone keeps a personal backup | done; changed by [0422](0422-the-personal-backup-a-persons-feature.md), [0861](0861-a-phones-round-syncs-with-its-backup.md) |
 | [0400](0400-waking-a-phone-to-sync.md) | Waking a phone to sync | done; changed by [0969](0969-the-servers-limits-against-strangers.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
@@ -610,7 +610,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0422](0422-the-personal-backup-a-persons-feature.md) | The personal backup, a person's feature on the core's copying | done; changed by [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md), [1077](1077-a-backup-of-its-own-for-each-copy.md), [1086](1086-connections-a-line-each.md) |
 | [0445](0445-a-workspace-copied-from-its-backup.md) | A workspace copied from its backup | done; changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md), [0788](0788-a-workspace-from-a-repository.md), [0789](0789-one-of-your-workspaces-from-its-server.md), [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) |
 | [0461](0461-your-workspaces-say-how-far-heard.md) | Your workspaces offered where one is added, saying how far this device has heard | done; changed by [0480](0480-offline-said-by-an-icon.md), [0763](0763-settings-says-your-other-devices-only-with-one-to-copy.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
-| [0464](0464-offered-from-devices-still-about.md) | Your workspaces offered from the devices still about, said as a copy from them | done; changed by [0496](0496-yours-offered-by-name.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) |
+| [0464](0464-offered-from-devices-still-about.md) | Your workspaces offered from the devices still about, said as a copy from them | done; changed by [0496](0496-yours-offered-by-name.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [1088](1088-settings-written-as-something-changes.md) |
 | [0466](0466-a-backup-made-with-the-workspace.md) | A backup made with the workspace: a repository on GitHub for each new one | done; changed by [0534](0534-adding-a-workspace-says-how-it-goes.md), [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md), [1077](1077-a-backup-of-its-own-for-each-copy.md) |
 | [0480](0480-offline-said-by-an-icon.md) | In the workspaces' menu, offline said by an icon | done; changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
 | [0496](0496-yours-offered-by-name.md) | Your workspaces elsewhere offered by name | done; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
@@ -687,7 +687,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0922](0922-a-named-version-is-always-a-commit.md) | A named version is always a commit | done |
 | [0927](0927-a-first-copy-shows-how-far-it-has-come.md) | A first copy shows how far it has come | done |
 | [0934](0934-device-data-signed-again-after-a-key-change.md) | Device data signed again after a key change; the page's WebSocket closed on the phone | done |
-| [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) | Your settings written less; work held here waits for nothing | done |
+| [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) | Your settings written less; work held here waits for nothing | done; changed by [1088](1088-settings-written-as-something-changes.md) |
 | [0956](0956-the-sealed-repository-collected-by-what-is-kept.md) | The sealed repository collected by what is kept, and copies of the history taken in once | done; changed by [1043](1043-a-sealed-commit-here-without-its-trees.md) |
 | [0961](0961-a-copy-that-cannot-fill-says-why.md) | A copy that cannot fill says why, and sealed refs wait to be let in | done |
 | [0962](0962-health-says-a-device-not-in-step.md) | Health says a device not in step: no history in common | done |
@@ -709,6 +709,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
 | [1081](1081-history-read-through-a-little-at-a-time.md) | A device's history read through a little at a time, and all at once only where its disk is in doubt | done |
 | [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided |
+| [1088](1088-settings-written-as-something-changes.md) | Your settings smaller, and written as something changes, not by the clock | done |
 
 ## Identity, keys and permissions
 

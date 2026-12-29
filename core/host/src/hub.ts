@@ -140,6 +140,8 @@ const NO_PAGE_MS = 1500;
 const BACKUP_SHARE_MS = 8000;
 /** How long a site is waited for to make a repository for a copy's backup (1077), before its person is asked for one. */
 const MAKE_MS = 15_000;
+/** How long what may change your settings' list of workspaces is gathered before it is looked at (1088), once for all of it. */
+const NOTE_TOGETHER_MS = 1000;
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 export async function shared(dir: string): Promise<boolean> {
@@ -192,7 +194,7 @@ export class Hub implements HubServed, HubParts {
   private servers: YourServers | null = null;
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
-  private yoursTimer: ReturnType<typeof setInterval> | undefined;
+  private yoursSoon: { timer: ReturnType<typeof setTimeout>; at: number } | undefined;
   /** The server keeping your identity kept among your servers and handed your workspaces (0697), hourly. */
   private accountTimer: ReturnType<typeof setInterval> | undefined;
   /**
@@ -687,6 +689,7 @@ export class Hub implements HubServed, HubParts {
         heldIds: () => this.yourWorkspaces.heldWorkspaceIds(),
         computers: () => this.person.yourComputers(),
         deleted: (id) => this.deletedElsewhere(id),
+        tryAgain: (ms) => this.noteYoursSoon(ms),
         log: (m) => this.log(m),
       });
       this.servers = new YourServers({
@@ -726,9 +729,6 @@ export class Hub implements HubServed, HubParts {
         ...(this.o.deviceServer ? { deviceServer: async () => (await this.o.deviceServer?.()) ?? null } : {}),
         log: (m) => this.log(m),
       });
-      // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.
-      this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
-      this.yoursTimer.unref?.();
       // The server keeping your identity (0697): a minute after your settings open, its workspaces open by then; hourly after.
       if (this.profile.asksYourServers) {
         this.accountTimer = setInterval(() => {
@@ -942,12 +942,29 @@ export class Hub implements HubServed, HubParts {
       // a workspace here, or your store, says whose the computer that sealed it was, and that may come after the store's
       // last change; waited for a minute then, where it was never asked again (CI of 28 December).
       void this.settingsKeys?.sync();
-    } };
+    }, listedChanged: () => this.noteYoursSoon() };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
     const named = this.o.settings.current.deviceName;
     return { ...this.o.peers, ...(s.bootstrap ? { bootstrap: s.bootstrap } : {}), ...(s.relays ? { relays: s.relays } : {}), ...(named ? { deviceName: named } : {}), ...server, ...fromHub };
+  }
+
+  /**
+   * What your settings' list says of a workspace here may have changed (1088: its secret, its name, its servers, whether you
+   * are in it, this device's name): said again there, where it did. Once for what comes together: a device that connects
+   * says it in every workspace it shares with this one. `ms`: later, where it could not be written.
+   */
+  private noteYoursSoon(ms = NOTE_TOGETHER_MS): void {
+    const at = Date.now() + ms;
+    if (this.closing || !this.yours || (this.yoursSoon && this.yoursSoon.at <= at)) return;
+    clearTimeout(this.yoursSoon?.timer);
+    const timer = setTimeout(() => {
+      this.yoursSoon = undefined;
+      if (!this.closing) void this.yours?.note();
+    }, ms);
+    timer.unref?.();
+    this.yoursSoon = { timer, at };
   }
 
   /** Where the workspaces this device's one key is out of are noted (deviceKeyFrom). */
@@ -1353,6 +1370,7 @@ export class Hub implements HubServed, HubParts {
     if (!this.table.holds(e)) return;
     void this.table.save().catch((err: Error) => this.log(`could not save the list of workspaces: ${err.message}`));
     void this.here.tell({ kind: 'renamed', workspace: e.id, name });
+    this.noteYoursSoon();
     // Its folder called by its new name (0847): closed and opened again for it, where it follows its name.
     if (this.places.folderForName(e, name)) void this.places.reopenForName(e.id).catch((err: Error) => this.log(`[${e.id}] its folder could not follow its name: ${err.message}`));
   }
@@ -1894,7 +1912,7 @@ export class Hub implements HubServed, HubParts {
     this.components.close();
     this.o.server?.stop();
     this.forks.close();
-    clearInterval(this.yoursTimer);
+    clearTimeout(this.yoursSoon?.timer);
     clearInterval(this.accountTimer);
     await this.reports.stop();
     this.giving.accountServer.stop();

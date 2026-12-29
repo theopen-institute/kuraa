@@ -147,8 +147,9 @@ export class HintsStore {
     this.save();
   }
 
-  /** What a member's hello says about reaching it: its servers' TCP addresses, relays named in its settings, its DHT node to start from. */
-  noteHints(key: string, h: Extract<ControlMessage, { type: 'hello' }>): void {
+  /** What a member's hello says about reaching it: its servers' TCP addresses, relays named in its settings, its DHT node to start from. Whether its addresses changed. */
+  noteHints(key: string, h: Extract<ControlMessage, { type: 'hello' }>): boolean {
+    const tcpBefore = JSON.stringify(this.data.tcp[key] ?? []);
     const before = JSON.stringify([this.data.tcp[key] ?? [], this.data.relays]);
     // Said only to devices it is paired with: a hello without it says nothing either way.
     if (Array.isArray(h.tcp)) {
@@ -178,6 +179,7 @@ export class HintsStore {
         (this.ctx.dht() as { addNode?(n: { host: string; port: number }): void } | undefined)?.addNode?.(node);
       }).catch((e: Error) => this.ctx.log(`peers: could not start from the DHT node at ${h.dht}: ${e.message}`));
     }
+    return JSON.stringify(this.data.tcp[key] ?? []) !== tcpBefore;
   }
 }
 

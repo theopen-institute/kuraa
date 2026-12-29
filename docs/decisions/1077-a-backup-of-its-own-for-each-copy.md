@@ -29,7 +29,8 @@ site's page shows one of them, whoever may read the repository reads all, and de
 3. **Where none can be made, you're asked for an address.** The original's address was pasted, or there is no token, or
    the site refuses or doesn't answer within 15 seconds. The copy says it has no backup, and where the original's is, with
    **Add a backup…** and **Dismiss**. It's said until a backup is added, on this or another computer of yours. *Built*
-   (`backupWanted.ts`, `wanted` in `/api/backups`).
+   (`backupWanted.ts`, `wanted` in `/api/backups`). Where the original has several, each that no repository was made for is
+   asked for in turn. Until 0.39.1 one made was enough for the rest to go unsaid (the audit of 28 December).
 4. **The original's backup stays as it is.** It's how that workspace comes back if you want it.
 5. **What is written in a fork never goes to a backup of the workspace left**, from the moment of moving on. Kept from
    1076. *Built* (`Backups.ours`).

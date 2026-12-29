@@ -100,6 +100,8 @@ export interface TransferContext {
   spacesSealedOnly(): boolean;
   /** The workspace's sealed pack logs (0073), where they are open: past versions held in them (0756, step 8). */
   sealed?(): SealedVersions | null;
+  /** A past version let go of, from its sealed copy on a chain here (SealedRefs.versionHere); null where none is. */
+  versionHere?(oid: string): Promise<Buffer | null>;
   /** In a sealed workspace (0868, step 4): the commit of each device's chain of its history held here, by the device's key. */
   heldChains?(): Promise<Record<string, string>>;
   /** Whether this device keeps the full history (0073 step 6, 0756's setting): a whole copy of what it reads. */
@@ -274,6 +276,12 @@ export class GitTransfer {
         const got = new Map<string, Buffer>();
         const plain: typeof wanted = [];
         for (const w of wanted) {
+          // On a chain here (0868, step 7): asked of no one, and had though every log of it is gone.
+          const here = await this.ctx.versionHere?.(w.oid).catch(() => null);
+          if (here) {
+            got.set(w.oid, here);
+            continue;
+          }
           if (!w.item.sealed || !sealed) {
             plain.push(w);
             continue;

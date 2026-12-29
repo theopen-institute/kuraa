@@ -70,6 +70,8 @@ export type PeersInfo =
 
 /** The workspace's people, by its policy (0066). */
 export interface PeopleInfo {
+  /** Whether some files in it may be for others alone: not on your devices to read, so in no copy you make of it (1074). */
+  othersFiles?: true;
   /** Whether the workspace has a policy yet (no: every member has the same say). */
   founded: boolean;
   /** Whether you may invite people, remove devices and change who is in it. */

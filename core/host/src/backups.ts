@@ -109,8 +109,8 @@ export interface BackupsOptions {
    * taken in once fetched (to BACKUP_PACKS here). None is put on a backup any more: its spaces go on it plain.
    */
   packs?(): { take(remote: string): Promise<void> } | null;
-  /** The note of a backup its person is asked to give an address for (1077): read, and let go of once there is one. */
-  wanted?: { read(): Promise<BackupWanted | null>; met(): Promise<void> };
+  /** The note of the backups its person is asked to give an address for (1077): the next, with as many as there are; let go of once each has one. */
+  wanted?: { read(has: number): Promise<BackupWanted | null>; met(): Promise<void> };
 }
 
 /** An address as a remote's name: github.com/ada/notes → online-ada-notes. */
@@ -310,13 +310,14 @@ export class Backups {
     }));
   }
 
-  /** The backup its person is still to give an address for (copyBackups.ts), where this workspace has none; else null. */
+  /** The backup its person is still to give an address for (copyBackups.ts); null where none is. */
   async wanted(): Promise<BackupWanted | null> {
-    const wanted = (await this.o.wanted?.read()) ?? null;
-    if (!wanted || !(await this.current()).size) return wanted;
-    // Added since, here or on another computer of theirs: asked for no more, though it be removed later.
-    await this.o.wanted!.met();
-    return null;
+    if (!this.o.wanted) return null;
+    const has = (await this.current()).size;
+    const wanted = await this.o.wanted.read(has);
+    // Each added since, here or on another computer of theirs: asked for no more, though one be removed later.
+    if (!wanted && has) await this.o.wanted.met();
+    return wanted;
   }
 
   /** The names of this workspace's backups. */

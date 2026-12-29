@@ -3,7 +3,7 @@
 // pack again once they come to as much, the previous whole pack kept on sealed-before.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -65,7 +65,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
   const asked = { count: 0 };
   // What it took in of others' chains, in order: each pack into its own history, as SealedPacks.takeIn takes it.
   const taken: { by: string; space: string; refs: Record<string, string> }[] = [];
-  const refs = new SealedRefs({
+  const made = () => new SealedRefs({
     stateDir: () => state,
     workspace: () => WS,
     git: () => (o.git ? o.git(repositoryAt(dir)) : repositoryAt(dir)),
@@ -98,7 +98,10 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
       if (!how?.objectsOnly) taken.push({ by, space, refs: envelope.refs });
     },
   });
-  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken, again, asked };
+  const refs = made();
+  /** Its sealed refs as Kuraa started again on the folder reads them. */
+  const reopened = made;
+  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken, again, asked, reopened };
 }
 
 /**
@@ -692,6 +695,80 @@ describe('sealed refs, a chain said behind what is held (0868, item 8; the trial
   });
 });
 
+describe('sealed refs of a device brought back from a backup (0868, item 8)', () => {
+  const SERVER = '56'.repeat(32);
+
+  /** The device as it was after its first pack, its later packs on the server alone: its chain and state set back, its history without them. */
+  async function broughtBack(later: string[]) {
+    const a = workspace();
+    const server = workspace(SERVER, { readsNothing: true });
+    const c1 = (await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') }))!;
+    const backup = temp();
+    cpSync(a.dir, backup, { recursive: true });
+    for (const f of later) await a.refs.append(SPACE, { main: a.commit(f, `${f}\n`) });
+    const lost = git(a.dir, 'rev-parse', 'HEAD');
+    expect(await server.refs.fetchFrom(await linkTo(a))).toBe(1);
+    a.refs.close();
+    rmSync(a.dir, { recursive: true, force: true });
+    cpSync(backup, a.dir, { recursive: true });
+    const back = a.reopened();
+    expect(() => git(a.dir, 'cat-file', '-e', lost)).toThrow();
+    return { a, back, server, c1, lost };
+  }
+
+  const refAt = async (w: { refs: SealedRefs }) => (await w.refs.said())[`${SPACE}/${DEVICE}`]!;
+
+  it('read back what it had written since, where only a server has it, before its chain is written again', async () => {
+    const { a, back, server, lost } = await broughtBack(['notes.md', 'more.md']);
+    expect(await back.fetchFrom(await linkTo(server))).toBe(1);
+    // Asked to write at once, before it is read: nothing yet, as a chain begun again would take the place of the server's.
+    await back.read();
+    expect(git(a.dir, 'cat-file', '-t', lost)).toBe('commit');
+    expect(a.taken.at(-1)).toMatchObject({ by: a.signing.publicKey.toString('hex'), refs: { main: lost } });
+    // Then its chain goes on, taken by the server as newer.
+    const next = (await back.append(SPACE, { main: a.commit('after.md', 'a\n') }))!;
+    expect(await server.refs.fetchFrom(await linkTo({ ...a, refs: back }))).toBe(1);
+    expect(await refAt(server)).toBe(next);
+    back.close();
+    server.refs.close();
+  });
+
+  it('write nothing over the chain a server gave it until that is read', async () => {
+    const { a, back, server, lost } = await broughtBack(['notes.md']);
+    const link = await linkTo(server);
+    const fetched = back.fetchFrom(link);
+    const wrote = back.append(SPACE, { main: a.commit('after.md', 'a\n') });
+    await Promise.all([fetched, wrote]);
+    await back.read();
+    expect(git(a.dir, 'cat-file', '-t', lost)).toBe('commit');
+    back.close();
+    server.refs.close();
+  });
+
+  it.each([['fewer', ['x.md']], ['more', ['x.md', 'y.md', 'z.md', 'w.md']]])('having written on beside it already, %s packs than the server has: that read back too, and its chain begun again past both, which the server takes', async (_, since) => {
+    const { a, back, server, c1, lost } = await broughtBack(['notes.md', 'more.md']);
+    for (const f of since) await back.append(SPACE, { main: a.commit(f, `${f}\n`) });
+    const beside = await refAt({ refs: back });
+    expect(await (await back.sealed()).isAncestor(c1, beside)).toBe(true);
+    // The server takes nothing of it: a line beside the one it holds.
+    expect(await server.refs.fetchFrom(await linkTo({ ...a, refs: back }))).toBe(0);
+    // Hearing the server's, it reads what it had written there.
+    expect(await back.fetchFrom(await linkTo(server))).toBe(1);
+    await back.read();
+    expect(git(a.dir, 'cat-file', '-t', lost)).toBe('commit');
+    expect(a.said.some((m) => m.includes('further on another device'))).toBe(true);
+    // Its next, though nothing of its own moved, holds what it wrote since; the server takes it.
+    const next = (await back.append(SPACE, { main: git(a.dir, 'rev-parse', 'HEAD') }))!;
+    expect(next).not.toBe(beside);
+    expect(await server.refs.fetchFrom(await linkTo({ ...a, refs: back }))).toBe(1);
+    expect(await refAt(server)).toBe(next);
+    // And it is quiet after: the server's is its own now.
+    expect(await back.append(SPACE, { main: git(a.dir, 'rev-parse', 'HEAD') })).toBeNull();
+    back.close();
+    server.refs.close();
+  });
+});
+
 describe('sealed refs, read (0868, step 4)', () => {
   const OTHER = '56'.repeat(32);
 
@@ -858,8 +935,34 @@ describe('sealed refs of a device that let past versions go (0868, step 7; 0756)
     expect(b.taken).toHaveLength(2);
     expect(await b.refs.refused()).toEqual([]);
     expect([asked, await has(b.dir, oid)]).toEqual([[], false]);
+    // Had back from there, asked of no one either.
+    expect((await b.refs.versionHere(oid))?.equals(first)).toBe(true);
+    expect(await b.refs.versionHere(tip)).toBeNull();
     a.refs.close();
     b.refs.close();
+  });
+
+  it('find one in the base another’s chain begins on, though nothing in that base was new here', async () => {
+    const CY = '78'.repeat(32);
+    const [a, b, c] = [workspace(), workspace(OTHER), workspace(CY)];
+    const { first, oid, tip } = await takes(a);
+    await a.refs.append(SPACE, { main: tip });
+    expect(await c.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await c.refs.read();
+    git(c.dir, 'checkout', '-q', '-B', 'main', tip);
+    await c.refs.append(SPACE, { main: c.commit('cy.md', 'c\n') });
+    // Bo has the history another way, the first take let go of, and meets Cy's chain alone, begun on Ada's base.
+    git(b.dir, 'fetch', '-q', a.dir, tip);
+    const repo = repositoryAt(b.dir);
+    await letGoListFor(await repo.gitDir()).add(new Map([[oid, { type: 'blob' as const, size: first.length, space: SPACE, commit: tip, path: 'photo.bin' }]]));
+    expect(await repo.dropVersions([oid])).toBe(1);
+    await (await c.refs.sealed()).deleteRef(a.refs.refOf(SPACE));
+    expect(await b.refs.versionHere(oid)).toBeNull();
+    expect(await b.refs.fetchFrom(await linkTo(c))).toBe(1);
+    await b.refs.read();
+    expect(await has(b.dir, oid)).toBe(false);
+    expect((await b.refs.versionHere(oid))?.equals(first)).toBe(true);
+    for (const w of [a, b, c]) w.refs.close();
   });
 
   it('make a base again by the copies already sealed here, asking no one', async () => {
@@ -1427,6 +1530,33 @@ describe('one full copy of a space, shared by its chains (0868)', () => {
     await fetchAll(last, server);
     for (const w of [ada, bo, cy]) expect(git(last.dir, 'fsck', '--full', '--no-dangling', head(w))).toBe('');
     close(ada, bo, cy, server, fresh, last);
+  });
+
+  it('read what comes just as a round of reading ends, asked for then', async () => {
+    const [ada, bo, cy] = [workspace(), workspace(BO), workspace(CY)];
+    ada.commit('plan.md', 'p\n');
+    await append(ada);
+    await fetchAll(bo, ada);
+    takeOver(bo, ada);
+    bo.commit('bo.md', 'b\n');
+    await append(bo);
+    await cy.refs.fetchFrom(await linkTo(ada));
+    // Bo's chain taken as Cy's reading looks, after its last round, whether anything is to be written.
+    const inside = cy.refs as unknown as { basesMoved(): Promise<boolean> };
+    const looks = inside.basesMoved.bind(cy.refs);
+    let during: Promise<void> | null = null;
+    inside.basesMoved = async () => {
+      if (!during) {
+        await cy.refs.fetchFrom(await linkTo(bo));
+        during = cy.refs.read();
+      }
+      return looks();
+    };
+    await cy.refs.read();
+    await during;
+    expect(during).not.toBeNull();
+    expect(git(cy.dir, 'cat-file', '-t', head(bo))).toBe('commit');
+    close(ada, bo, cy);
   });
 
   it('wait a moment before the next is made, writing packs meanwhile, and make none where another came first', async () => {

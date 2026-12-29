@@ -360,7 +360,8 @@ export const shellStrings = {
     renameWorkspaceTitle: 'Renames it for everyone',
     /** Duplicate… (0914): its folder copied beside it, the copy a workspace of your own. */
     duplicateWorkspace: 'Duplicate…',
-    duplicateAsk: (name: string) => `Duplicate ${quote(name)}? The copy is a new workspace of your own, with its files and history. It doesn’t sync with this one.`,
+    /** `others`: some files are for others alone. */
+    duplicateAsk: (name: string, others: boolean) => `Duplicate ${quote(name)}? The copy is a new workspace of your own, with its files and history${others ? ', except the files you can’t read' : ''}. It doesn’t sync with this one.`,
     duplicateButton: 'Duplicate',
     /** The box for a fork made beside (1070, 1074), where the workspace is shared. */
     duplicatePlaces: 'Keep everyone’s place in the copy, for when you invite them to it',

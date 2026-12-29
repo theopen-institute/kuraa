@@ -68,7 +68,7 @@ export class BackupsKept {
         // Said on the change feed (0622), for a page showing them to read them again.
         standing: () => this.host.changes?.told('backups'),
         // Asked for by a copy of a workspace that was backed up (1077).
-        wanted: { read: () => backupWanted(this.host.git), met: () => askForBackup(this.host.git, null) },
+        wanted: { read: (has) => backupWanted(this.host.git, has), met: () => askForBackup(this.host.git, null) },
       });
       this.backups = backups;
       this.host.onRefsChanged(() => backups.changed());

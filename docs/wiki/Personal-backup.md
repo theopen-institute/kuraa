@@ -78,7 +78,8 @@ reach yours, give the workspace a server ([Running a server](Running-a-server.md
 workspace a new, empty repository. An address another workspace of yours is backed up at is refused, as what is there is
 merged in. A copy of a workspace that is backed up (one you duplicate, or a separate copy you move to or join beside
 yours) gets a repository of its own where Kuraa made the original's. Otherwise the copy says it has no backup, with **Add
-a backup…** to give it an address. The original's backup stays as it is.
+a backup…** to give it an address; where the original has several, each one missing is asked for in turn. The original's
+backup stays as it is.
 
 **Keep it private.** A backup is a copy of your computer's, as a backup of a folder on your disk is: everything you
 read in the workspace is kept there as it is, plain, even where the workspace is sealed, files only some people read

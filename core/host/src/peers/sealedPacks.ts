@@ -1233,7 +1233,9 @@ export class SealedPacks {
       const git = this.ctx.git();
       const r = await this.readers();
       const me = this.ctx.carrier() ? undefined : r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
-      const awaited = new Set((await letGoListFor(await git.gitDir()).entries()).flatMap(([, item]) => (item.sealed ? [item.sealed.log] : [])));
+      // The logs past versions let go of here are still to be had back from: none that a chain here holds (versionHere).
+      const awaited = new Set<string>();
+      for (const [oid, item] of await letGoListFor(await git.gitDir()).entries()) if (item.sealed && !awaited.has(item.sealed.log) && !(await chains.holdsVersion(oid))) awaited.add(item.sealed.log);
       const numbers = await chains.numbers();
       const why = new Map<string, string>();
       const gone: { core: string; g: Gone; name?: string }[] = [];

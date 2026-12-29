@@ -282,6 +282,7 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     await until(() => !existsSync(join(dirA, 'chapter.md')) && git(dirA, 'status', '--porcelain') === '', 20_000, 'the chapter gone, committed');
     await until(() => here(dirB, version) && git(dirB, 'rev-parse', 'HEAD') === git(dirA, 'rev-parse', 'HEAD'), 30_000, 'Bo’s computer holding Ada’s history');
 
+    await until(async () => (await b.host.peers!.onlyHere()).length === 0, 20_000, 'Bo’s computer hearing that Ada’s is as far');
     const copies = versionSourceFor(dirA);
     expect(copies).not.toBeNull();
     // Not while a ref here has it still: Bo's branch as Ada's device last heard it, where the chapter may be yet.
@@ -293,6 +294,10 @@ describe('a member’s computer of full history as the whole copy (0756, 0073 st
     // (his Health is the owner's and admins', so asked of his device).
     expect((await whole())?.relying).toBe(1);
     await until(async () => (await b.host.peers!.node.wholeCopies()).relying === 1, 20_000, 'Ada’s device saying it let a version go');
+    // The version is on Bo's computer alone now, so Ada's device, as far as his is, no longer holds all he has (1091): said
+    // before his copy is removed. His holds all of hers.
+    expect(await b.host.peers!.onlyHere()).toEqual(['main']);
+    await until(async () => (await a.host.peers!.onlyHere()).length === 0, 20_000, 'Ada’s device hearing that Bo’s is as far');
     expect((await a.host.git.fileAt(made, 'chapter.md'))?.toString()).toBe(chapter);
     expect(here(dirA, version)).toBe(true);
   }, 120_000);

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-360 not decided and 581 left for later, in 430 records.
+361 not decided and 582 left for later, in 431 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 156
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 138
+- [Sync, history and backups](#sync-history-and-backups): 140
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
@@ -1886,6 +1886,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1066-the-state-folder-sorted.md#later)):
 
 - At 0.41, the carry and the reading of git's config in its place dropped.
+
+### [1079](1079-a-phone-open-for-seconds-still-syncs.md) A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is
+
+*Not decided* ([Not decided](1079-a-phone-open-for-seconds-still-syncs.md#not-decided)):
+
+- Whether the phone's host can listen again at its address, in place of being started again, when iOS has taken its socket while the app was suspended (Apple's TN2277; 0291, 0984).
+
+*Later* ([Later](1079-a-phone-open-for-seconds-still-syncs.md#later)):
+
+- Steps 1–3 tried on the owner's iPhone and server, once both run a build that has them.
 
 ## Identity, keys and permissions
 

@@ -588,6 +588,28 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     a.refs.close();
   });
 
+  it('go on with a large part from where its link went, over links that each pass less than the part', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    const photo = crypto.randomBytes(300_000);
+    await a.refs.append(SPACE, { main: a.commit('photo.bin', photo) });
+    // Each link passes 120 kB and goes (a phone open for seconds): no one of them could bring the file's part whole.
+    let tries = 0;
+    let taken = 0;
+    while (!taken && tries < 8) {
+      tries++;
+      taken = await b.refs.fetchFrom(await linkTo(a, { cutAt: 120_000 }));
+    }
+    expect(taken).toBe(1);
+    expect(tries).toBeLessThanOrEqual(5);
+    // The part is whole as it was sealed: named by what it holds, as every blob taken is.
+    const tip = (await a.refs.said())[`${SPACE}/${DEVICE}`]!;
+    const large = (await (await a.refs.sealed()).list(tip, { recursive: true })).filter((e) => e.path.startsWith('large/'));
+    expect(large.length).toBeGreaterThan(0);
+    expect(await (await b.refs.sealed()).missing(large.map((e) => e.oid))).toEqual([]);
+    for (const w of [a, b]) w.refs.close();
+  });
+
   it('count a first copy as it comes, by the sizes its trees say, large files too; taken up, from what is here already (0927)', async () => {
     const a = workspace();
     const counting = { value: new CopyProgress() as CopyProgress | null };

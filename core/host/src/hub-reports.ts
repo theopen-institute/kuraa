@@ -158,7 +158,19 @@ export class HubReports {
 
   /** A report sent where your settings say (Send a report…): where, and the id it was kept by. */
   async send(asked: ReportAsked): Promise<{ to: string; id: string }> {
-    const { to } = await this.settings();
+    // Your settings not read is not nowhere to send: said as it is, and in the log, where the report sent later is read.
+    let you: YouSettings | null;
+    try {
+      you = await this.p.you();
+    } catch (e) {
+      this.p.log(`reports: not sent, as your settings could not be read: ${(e as Error).message}`);
+      throw new ReportNotSent('Your settings could not be read just now. Try again in a moment.');
+    }
+    if (!you) {
+      this.p.log('reports: not sent, as your settings are not open here yet');
+      throw new ReportNotSent('Your settings are not open yet. Try again in a moment.');
+    }
+    const to = reportsOrigin(you.reportsTo ?? '');
     if (!to) throw new ReportNotSent('Say where reports go first.');
     const { id } = await sendReport(to, await packReport(await this.make('asked', asked)), this.p.fetch);
     this.p.log(`reports: a report sent to ${new URL(to).host} (${id})`);

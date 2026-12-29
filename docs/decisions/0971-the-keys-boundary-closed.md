@@ -5,6 +5,10 @@ changes: [0578, 0743, 0802]
 ---
 # 0971 · The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1079](1079-a-phone-open-for-seconds-still-syncs.md).
+<!-- /made -->
+
 > Changes [0743](0743-the-keys-in-a-signer-of-their-own.md) (step 2: *`get` gives none of them*, now `unlock` and `set`
 > too; step 5: *one of this device's own signing keys*, now told by where it came from),
 > [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) (`unlock`, for the recovery key alone) and

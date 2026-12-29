@@ -1044,7 +1044,7 @@ export class SealedRefs {
       await send(stream, frame({ refs: Object.fromEntries(refs.map((r) => [r.name.slice(SEALED_REFS.length), r.oid])), objects: objects.map((o) => ({ type: o.type, size: o.data.length })), ...(sized ? { sizes } : {}) }));
       for (const o of objects) await send(stream, o.data);
       for (;;) {
-        const more = (await reader.frame().catch(() => null)) as { blobs?: unknown; done?: unknown } | null;
+        const more = (await reader.frame().catch(() => null)) as { blobs?: unknown; from?: unknown; done?: unknown } | null;
         if (!more || more.done || !Array.isArray(more.blobs)) break;
         const ids = more.blobs.filter((b): b is string => typeof b === 'string' && ID.test(b)).slice(0, BLOBS_ASKED);
         // In order, until they come to a part: those after are asked again.
@@ -1058,8 +1058,12 @@ export class SealedRefs {
           bytes += body?.length ?? 0;
           bodies.push(body);
         }
-        await send(stream, frame({ sizes: bodies.map((b) => b?.length ?? null) }));
-        for (const b of bodies) if (b) await send(stream, b);
+        // The first of them from where the asking device has it to (`from`), said back so that it knows: a part broken
+        // off as a link went is gone on with, not sent whole each time (a phone open for seconds never got one across).
+        const first = bodies[0];
+        const from = first && typeof more.from === 'number' && Number.isSafeInteger(more.from) && more.from > 0 && more.from < first.length ? more.from : 0;
+        await send(stream, frame({ sizes: bodies.map((b) => b?.length ?? null), ...(from ? { from } : {}) }));
+        for (const [i, b] of bodies.entries()) if (b) await send(stream, i === 0 && from ? b.subarray(from) : b);
       }
       await new Promise<void>((done) => {
         stream.once('finish', done).once('close', done);
@@ -1178,6 +1182,8 @@ export class SealedRefs {
     quiet();
     const reader = new Reader(stream, quiet);
     const wanted: { space: string; device: string; oid: string }[] = [];
+    /** This fetch, as the one filling a part (partBegun). */
+    const filling = {};
     try {
       const mine = await this.said();
       stream.write(frame({ have: [...new Set(Object.values(mine))].slice(0, MAX_HAVES) }));
@@ -1233,10 +1239,21 @@ export class SealedRefs {
           }
         }
       }
-      for (let ids = [...needed]; ids.length; ) {
+      // What came of a part before its link went (`partBegun`) is asked for first, from where it came to: taken up by
+      // this fetch alone (`by`), where no other is filling it; one nothing here needs any more is let go of.
+      let begun = this.partBegun && !this.partBegun.by ? this.partBegun : null;
+      if (begun && !needed.has(begun.id)) begun = this.partBegun = null;
+      if (begun) begun.by = filling;
+      const first = begun?.id;
+      for (let ids = first ? [first, ...[...needed].filter((id) => id !== first)] : [...needed]; ids.length; ) {
         const asked = ids.slice(0, BLOBS_ASKED);
-        stream.write(frame({ blobs: asked }));
-        const answer = (await reader.frame()) as { sizes?: unknown };
+        const had = begun ? begun.pieces.reduce((n, p) => n + p.length, 0) : 0;
+        stream.write(frame({ blobs: asked, ...(had ? { from: had } : {}) }));
+        const answer = (await reader.frame()) as { sizes?: unknown; from?: unknown };
+        // Gone on with only where the other device says it sends from there (one of before sends the part whole).
+        const goesOn = begun && had > 0 && answer.from === had ? begun.pieces : null;
+        if (begun && this.partBegun === begun) this.partBegun = null;
+        begun = null;
         // The first of those asked, as many as come to a part: the rest asked again.
         const sizes = Array.isArray(answer.sizes) && answer.sizes.length >= 1 && answer.sizes.length <= asked.length ? answer.sizes : null;
         if (!sizes) throw new Error('the other device answered wrongly');
@@ -1245,7 +1262,12 @@ export class SealedRefs {
           if (size === null) continue;
           if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > PART_MOST + HEAD_BYTES) throw new Error('a blob larger than a part');
           if ((room -= size) < 0) throw new Error(NO_ROOM);
-          if ((await sealed.writeObject('blob', await reader.exactly(size))) !== asked[j]) throw new Error('a blob not what it was asked for');
+          // One part's worth is kept as it comes, so that a link that goes before its end loses none of it.
+          const now = { id: asked[j]!, pieces: (j === 0 && goesOn) || [], by: filling as object | null };
+          if (!this.partBegun?.by || this.partBegun.by === filling) this.partBegun = now;
+          const data = await reader.exactly(size, now.pieces);
+          if (this.partBegun === now) this.partBegun = null;
+          if ((await sealed.writeObject('blob', data)) !== asked[j]) throw new Error('a blob not what it was asked for');
           counted?.done(asked[j]!);
         }
       }
@@ -1257,6 +1279,8 @@ export class SealedRefs {
     } finally {
       clearTimeout(timer);
       clearTimeout(idle);
+      // A part this fetch was in the middle of: the next one's to go on with.
+      if (this.partBegun?.by === filling) this.partBegun.by = null;
       if (!stream.destroyed) stream.end();
       // What is here changed: what is kept is worked out again (a commit another names may have come).
       this.keptMemo.clear();
@@ -2069,6 +2093,11 @@ export class SealedRefs {
   private damaged: Damaged = {};
   /** What a device has already given all it has of, for a damaged chain: `<device> <chain> <its tip there>`, not asked again for it. */
   private readonly gaveNone = new Set<string>();
+  /**
+   * The sealed blob a fetch was in the middle of as its link went, and what had come of it: one, of a part's size at
+   * most, in memory. The next fetch from any device goes on from there, and the blob is checked by its name as any is.
+   */
+  private partBegun: { id: string; pieces: Buffer[]; by: object | null } | null = null;
   private mendTimer: ReturnType<typeof setTimeout> | null = null;
   private doubtTimer: ReturnType<typeof setTimeout> | null = null;
   private doubtedAt = -Infinity;
@@ -2299,6 +2328,7 @@ export class SealedRefs {
 
   close(): void {
     this.closed = true;
+    this.partBegun = null;
     if (this.collectTimer) clearTimeout(this.collectTimer);
     this.collectTimer = null;
     if (this.baseTimer) clearTimeout(this.baseTimer);

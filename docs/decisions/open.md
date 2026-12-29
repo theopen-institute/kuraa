@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-361 not decided and 582 left for later, in 431 records.
+362 not decided and 582 left for later, in 432 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 156
+- [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 140
@@ -1286,6 +1286,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A set's documents read again only where they changed: the host reads each of them for every answer, one to two seconds for four hundred on a phone, and up to ten as the app starts.
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
+
+### [1080](1080-the-workspace-list-held-to-its-card.md) The list of your workspaces held to its card
+
+*Not decided* ([Not decided](1080-the-workspace-list-held-to-its-card.md#not-decided)):
+
+- Two devices of one name ("from Laptop or Laptop", in the same report's picture): how the list tells them apart.
 
 ## Rendering, export and publishing
 

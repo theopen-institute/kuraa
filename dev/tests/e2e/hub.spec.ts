@@ -258,6 +258,38 @@ test('Settings › You says where else each workspace is (1025)', async ({ page 
   }
 });
 
+test('on a phone, a long line of where else a workspace is ends in its card, and the page does not slide sideways (1080)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const grant = await hub.hub.create('Grant');
+  const answer = {
+    workspaces: [], arriving: false, computers: [{ name: 'Laptop', online: true, lastSeen: Date.now() }],
+    where: { [grant.id]: ['Laptop', 'consolidated-feb2024', 'kuraa.theopen.institute'] },
+  };
+  await page.route('**/hub/api/yours', (route) => route.fulfill({ json: answer }));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    // Settings opened, then the window made a phone's width: the gear is in the drawer there.
+    await openYourSettings(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const where = page.getByTestId(`workspace-where:${grant.id}`);
+    await expect(where).toHaveText('Also on Laptop, consolidated-feb2024 and kuraa.theopen.institute');
+    await where.scrollIntoViewIfNeeded();
+    // The row is no wider than its card, the line cut short within it, and its arrows are on the screen.
+    const row = page.getByTestId(`workspace-row:${grant.id}`);
+    const card = page.getByTestId('settings-workspace-keys');
+    const edges = async (l: typeof row) => l.evaluate((e) => ({ left: e.getBoundingClientRect().left, right: e.getBoundingClientRect().right }));
+    const [r, c] = [await edges(row), await edges(card)];
+    expect(r.left).toBeGreaterThanOrEqual(c.left);
+    expect(r.right).toBeLessThanOrEqual(c.right);
+    expect((await edges(page.getByTestId(`workspace-up:${grant.id}`))).right).toBeLessThanOrEqual(390);
+    expect(await where.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the page stays as its host starts again at its address with its code, told it is back (1036: an iPhone)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
   const start = (at: { port?: number; token?: string } = {}) => startHub({ root, staticDir: STATIC, ...at, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });

@@ -449,9 +449,9 @@ export class ServerPart implements ServerRole {
 
   /**
    * A second copy of a workspace (0783): one not in it, and not opening, where another copy on the list is in it, let
-   * go of, its folder deleted. The one in it holds all the other could; listed beside it, the two read as one workspace
-   * twice, the one not in it waiting on nothing. Never one that could not open (0832): what it holds was not read, so
-   * not known to be in the other; it stays, said with why, for its owner to let go of.
+   * go of, its folder kept thirty days (1089), as the copy a workspace was joined again for is: that the one in it holds
+   * all of it is not known. Listed beside it, the two read as one workspace twice, the one not in it waiting on nothing.
+   * Never one that could not open (0832): it stays, said with why, for its owner to let go of.
    */
   private async secondCopies(): Promise<void> {
     const listed = await this.listing();
@@ -460,9 +460,8 @@ export class ServerPart implements ServerRole {
     for (const w of listed) {
       const workspace = ids.get(w.id);
       if (w.in || w.out || w.opening || w.error || !workspace || !inIt.has(workspace)) continue;
-      await this.hub.remove(w.id);
-      await rm(w.path, { recursive: true, force: true, maxRetries: 5 }).catch((err: Error) => this.hub.log(`[${w.id}] could not delete its folder: ${err.message}`));
-      this.hub.log(`[${w.id}] a second copy of ${w.name}, not in it, beside the one that is: let go of, its folder deleted`);
+      this.hub.log(`[${w.id}] a second copy of ${w.name}, not in it, beside the one that is: let go of, its folder kept a while`);
+      await this.hub.remove(w.id, { putAway: true }).catch((err: Error) => this.hub.log(`[${w.id}] could not put away its folder: ${err.message}`));
     }
   }
 }

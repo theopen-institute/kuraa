@@ -172,6 +172,8 @@ export async function sealCopy(dir: string, id: string, vault: Buffer): Promise<
     await f.close();
   }
   await rename(writing, to);
+  // Its name on the disk itself before what it was made from goes (1089).
+  await syncTree(dir, { within: false });
   // Sealed: from here, the sealed copy is the newest, and what is left plain only waits to be deleted.
   await rm(join(dir, PLAIN), { force: true });
   for (const n of present) await rm(join(dir, n), { recursive: true, force: true });

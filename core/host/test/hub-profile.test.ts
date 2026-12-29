@@ -5,7 +5,7 @@ import { hubKind, hubProfile } from '../src/hub-profile.js';
 import type { ServerRole } from '../src/hub-types.js';
 
 const part = {} as ServerRole;
-const youOnServerDevice = { dir: '/you', serverDevice: { found: false, source: async () => null } };
+const youOnServerDevice = { dir: '/you', serverDevice: { source: async () => null } };
 
 describe('a hub’s profile', () => {
   it('is said from its kind: a server’s by its part, a server device’s by owner: false, else a computer’s', () => {

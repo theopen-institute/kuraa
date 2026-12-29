@@ -337,8 +337,8 @@ export interface ServerHub {
   error(id: string): string | undefined;
   /** Put on its list, and the list saved (a join cut short, its copy taken up). */
   add(e: Entry): Promise<void>;
-  /** Off the list, its host stopped; its folder left (the server's to take away). */
-  remove(id: string): Promise<void>;
+  /** Off the list, its host stopped; its folder left (the server's to take away), or `putAway`: kept thirty days (putAway.ts). */
+  remove(id: string, o?: { putAway?: boolean }): Promise<void>;
   /** Its device key for a workspace (by the workspace's own id), let go of: that device out of it (0933). */
   forgetDeviceKey(workspace: string): Promise<void>;
   /** The hub closing: nothing more opened. */

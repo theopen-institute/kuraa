@@ -90,13 +90,12 @@ export interface YouKeeperOptions {
   /** Your settings changed: here, or merged from another computer of yours (the hub tells its pages). */
   changed?: () => void;
   /**
-   * Kept by a server device (0384): never founded as the hub starts. Joined from a computer of its person's, where
-   * their approval brought the store (`source`); else, for someone who only uses a browser (`found`), founded when a
-   * page of theirs first asks, by their browser's key once they confirm with their passkey. Never handed on (no source
-   * for another), and never with the key what is shared among your computers is sealed with (0206). A change from a
-   * page here is signed by the server device's own signing key (`signing`), as a device of yours (0702), so your computers take it.
+   * Kept by a server device (0384): never founded there. Joined from a computer of its person's, where their approval
+   * brought the store (`source`). Never handed on (no source for another), and never with the key what is shared among
+   * your computers is sealed with (0206). A change from a page here is signed by the server device's own
+   * signing key (`signing`), as a device of yours (0702), so your computers take it.
    */
-  serverDevice?: { found: boolean; source: () => Promise<YouSource | null>; signing?: () => Promise<KeyPair> };
+  serverDevice?: { source: () => Promise<YouSource | null>; signing?: () => Promise<KeyPair> };
   /**
    * Never kept here, only read as another process on this computer keeps it (0582): `pnpm dev`'s, whose branch's code
    * must change nothing your other computers take, nor hold the lock the desktop app would wait for.
@@ -334,13 +333,7 @@ export class YouKeeper {
     // Kept by another process here: it takes it.
     if (!(await this.lock())) return true;
     if (person.id !== t.person) {
-      if (t.aside && isThereFollowing(t.aside)) {
-        await rm(this.o.dir, { recursive: true, force: true });
-        await rename(t.aside, this.o.dir);
-      } else if (!t.aside || t.copied) {
-        // Nothing was here before it but what was copied of it.
-        await rm(this.o.dir, { recursive: true, force: true });
-      }
+      await this.putBack(t);
       await rm(this.takingFile, { force: true });
       this.awaited = false;
       return false;
@@ -398,39 +391,6 @@ export class YouKeeper {
     return next;
   }
 
-  /**
-   * On a server device of someone who only uses a browser (0384), the store founded, as a page of theirs asks for it: its genesis
-   * signed by their browser's key, once they confirm with their passkey. Not confirmed: nothing kept, and not asked
-   * again while the server device runs (their page keeps their settings, as before). Whether it is open now.
-   */
-  found(): Promise<boolean> {
-    const serverDevice = this.o.serverDevice;
-    if (this.running) return Promise.resolve(true);
-    if (!serverDevice?.found || this.declined || this.closed) return Promise.resolve(false);
-    const next = this.opening.then(async () => {
-      if (this.running) return true;
-      if (this.declined) return false;
-      try {
-        await this.openNow(undefined, true);
-      } catch (e) {
-        this.o.log(`your settings: not kept here: ${(e as Error).message}`);
-      }
-      const opened = this.host;
-      const pinned = !!opened && !!(await opened.host.peers?.node.identity.pin().catch(() => null));
-      if (pinned) return true;
-      // Not confirmed (cancelled, or not in time): no store without its policy left behind, to be founded again.
-      this.declined = true;
-      await this.shut();
-      await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
-      return false;
-    });
-    this.opening = next.then(() => undefined, () => undefined);
-    return next;
-  }
-
-  /** Founding was not confirmed in the browser (0384): not asked again while this keeper runs. */
-  private declined = false;
-
   private async person(): Promise<{ id: string } | null> {
     const peers = this.o.peers();
     // A server device approved from its person's computer, or their browser (0170, 0174): theirs, by their identity's word.
@@ -443,10 +403,10 @@ export class YouKeeper {
     return isThereFollowing(join(this.o.dir, '.git'));
   }
 
-  private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node'], found = false): Promise<void> {
+  private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
     if (this.closed || this.running) return;
-    // A server device founds none but as a page of its person's asks (found), and opens one made or taken from their computer.
-    if (this.o.serverDevice && !joined && !found && !this.made) return;
+    // A server device founds none, and opens one taken from its person's computer.
+    if (this.o.serverDevice && !joined && !this.made) return;
     const person = await this.person();
     if (!person) return;
     // Kept by another process here, or never by this one (pnpm dev): read as that one keeps it (0582).
@@ -534,6 +494,26 @@ export class YouKeeper {
     const aside = `${this.o.dir}.replaced-${Date.now()}`;
     await rename(this.o.dir, aside);
     return aside;
+  }
+
+  /**
+   * The store's place cleared, once one was awaited in it, the one way (1089); where the store that was here before is,
+   * null where there was none. One named to be put aside and not yet moved is moved now. A store opened here since (one a
+   * version of before made) is put aside too, never removed (the review of 1018, 24 December), and so is one whose settings
+   * cannot be read. Only a copy cut short, never opened, is removed: the device it came from has it.
+   */
+  private async clearPlace(t: Taking): Promise<string | null> {
+    if (t.aside && !t.copied && !isThereFollowing(t.aside) && isThereFollowing(this.o.dir)) await rename(this.o.dir, t.aside);
+    const opened = this.made && (await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => 'not read'));
+    const kept = opened ? await this.putAside() : null;
+    if (!opened) await rm(this.o.dir, { recursive: true, force: true });
+    return t.aside && isThereFollowing(t.aside) ? t.aside : kept;
+  }
+
+  /** The store that was here before one was awaited, in its place again. */
+  private async putBack(t: Taking): Promise<void> {
+    const back = await this.clearPlace(t);
+    if (back) await rename(back, this.o.dir);
   }
 
   /**
@@ -883,8 +863,7 @@ export class YouKeeper {
     const t = await this.taking();
     if (!t || this.running || this.closed || this.o.readOnly) return;
     if (!(await this.lock())) throw new HttpError(409, READ_ONLY);
-    await rm(this.o.dir, { recursive: true, force: true });
-    if (t.aside && isThereFollowing(t.aside)) await rename(t.aside, this.o.dir);
+    await this.putBack(t);
     await rm(this.takingFile, { force: true });
     await rm(this.handedFile, { force: true });
     this.awaited = false;
@@ -923,21 +902,8 @@ export class YouKeeper {
       await rm(this.handedFile, { force: true });
       return this.taken(had.aside);
     }
-    let aside = had?.aside ?? null;
-    if (had) {
-      // Tried before: what is here is what was to be put aside, where it was not yet, else a copy cut short. But a
-      // store opened here since (one founded on a server device after a try that failed, 0384; one a version of
-      // before made) is no copy cut short: put aside too, never removed (the review of 1018, 24 December).
-      if (aside && !isThereFollowing(aside) && isThereFollowing(this.o.dir)) await rename(this.o.dir, aside);
-      else if (isThereFollowing(this.o.dir) && (await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => null))) {
-        const kept = `${this.o.dir}.replaced-${Date.now()}`;
-        await rename(this.o.dir, kept);
-        if (!aside || !isThereFollowing(aside)) aside = kept;
-      } else await rm(this.o.dir, { recursive: true, force: true });
-      if (aside && !isThereFollowing(aside)) aside = null;
-    } else if (isThereFollowing(this.o.dir)) {
-      aside = `${this.o.dir}.replaced-${Date.now()}`;
-    }
+    // Tried before: its place cleared of what that left. Else what is here is put aside, once that is noted.
+    const aside = had ? await this.clearPlace(had) : isThereFollowing(this.o.dir) ? `${this.o.dir}.replaced-${Date.now()}` : null;
     const taking: Taking = { person: person.id, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } }, aside };
     await writePrivate(this.takingFile, JSON.stringify(taking));
     await rm(this.handedFile, { force: true });

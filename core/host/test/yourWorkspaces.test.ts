@@ -846,7 +846,18 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const backup = { kind: 'sync-git.git', url: 'https://example.org/ada/grant' };
     await laptop.you()!.changeBackups([{ workspace: id, name: 'online-ada-grant', backup }]);
 
+    // The list looked at while it waits for the others to have heard it leave, as it does a second after (1088): on a slow
+    // network, that is before it has gone on in the fork.
+    const peers = host.peers!;
+    const reached = peers.reachedSince.bind(peers);
+    let looked = 0;
+    peers.reachedSince = async (...a) => {
+      await yours.note();
+      looked++;
+      return reached(...a);
+    };
     await host.fork();
+    expect(looked).toBe(1);
     const now = (await identity().workspace())!;
     expect(now.id).not.toBe(id);
     expect([now.forkedFrom, now.secret === was.secret]).toEqual([id, false]);

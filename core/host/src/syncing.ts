@@ -124,7 +124,10 @@ export class Syncing {
     const { beginForkAside } = await loadGoingOn();
     await beginForkAside(await this.goingOnAt(), f, await peers.forking());
     // From here on the copy goes on in it, whatever cannot be said where it was: that is logged.
-    const said = await this.saysItForks(peers, f, leaves).catch((e: Error) => (this.host.log(`the claim was not said in the workspace before: ${e.message}`), false));
+    this.leavingForFork = true;
+    const said = await this.saysItForks(peers, f, leaves)
+      .catch((e: Error) => (this.host.log(`the claim was not said in the workspace before: ${e.message}`), false))
+      .finally(() => (this.leavingForFork = false));
     await this.closePeers(peers);
     const again = await this.start(this.peerOptions);
     // This person's own places in other groups, and the owner's where reclaimed, theirs at once.
@@ -218,6 +221,13 @@ export class Syncing {
 
   /** Being started to say it leaves for a claim (leaveForClaim): not gone on in it yet. */
   private leavingForClaim = false;
+  /** Saying it leaves for its own fork (fork): begun beside, not gone on in yet. */
+  private leavingForFork = false;
+
+  /** This copy says it leaves the workspace it is in, for a fork it goes on in next: neither one's to be said of it now. */
+  get leaving(): boolean {
+    return this.leavingForClaim || this.leavingForFork;
+  }
 
   private async closePeers(peers: Peers): Promise<void> {
     this.peers = null;

@@ -484,6 +484,10 @@ export class Host implements HostPorts, HostServed {
   get peers(): Peers | null {
     return this.syncing.peers;
   }
+  /** Leaving its workspace for a fork of it, in which it goes on in a moment (syncing.ts). */
+  get leavingForFork(): boolean {
+    return this.syncing.leaving;
+  }
   /** What its carries came to as syncing last started (0754, 1000 R8): each that was needed, carried or not. */
   get carried(): Promise<Carried[]> {
     return this.syncing.carried;

@@ -130,8 +130,12 @@ export class HubYours {
     for (const e of [...this.p.entries()]) {
       try {
         const src = await this.p.sourceOf(e);
-        const node = this.p.hosts.get(e.id)?.host.peers?.node;
+        const host = this.p.hosts.get(e.id)?.host;
+        const node = host?.peers?.node;
         if (!src || !node) continue;
+        // Leaving for a fork of it (1069), as it waits for the others to have heard: not said to be out of the one before,
+        // which would mark that one out, where it stays listed as it was; said of the fork once gone on in (1088).
+        if (host?.leavingForFork) continue;
         const { policy, me } = await node.policy();
         const signer = (await node.signingKeyNow()).publicKey.toString('hex');
         // Its servers, for a copy where none of your computers answers (0789).

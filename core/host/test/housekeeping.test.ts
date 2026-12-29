@@ -47,6 +47,14 @@ function repository(): { dir: string; objects: string; repo: LibgitRepository } 
 /** Every object git can reach or finds there, each with its type: what must be there after housekeeping. */
 const everything = (dir: string) => git(dir, 'cat-file', '--batch-all-objects', '--batch-check').split('\n').sort();
 
+/** Loose objects enough to be packing for a while, in a commit (git packs only what one names); their ids. */
+function heavy(dir: string): string[] {
+  for (let i = 0; i < 60; i++) writeFileSync(join(dir, `heavy-${i}.txt`), randomBytes(400_000).toString('base64'));
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'Heavy');
+  return git(dir, 'ls-files', '-s', 'heavy-*').split('\n').map((l) => l.split(' ')[1]!);
+}
+
 /** Many loose objects: blobs written by libgit2, until git's count of them (folder 17, times 256) is past `n`. */
 async function loose(repo: LibgitRepository, objects: string, n: number): Promise<void> {
   for (let i = 0; !existsSync(join(objects, '17')) || readdirSync(join(objects, '17')).length * 256 <= n; i++) await repo.writeBlob(`blob ${i}\n`);
@@ -78,11 +86,28 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect((await repo.read((await repo.objectAt('HEAD', 'note-1.md'))!)).toString()).toContain('# Note 1');
   });
 
-  it.each(['no git program', 'the git program'])('ends as the repository closes: nothing is written in its folder after, nor begun again (1088), with %s', async (which) => {
-    const { dir, repo } = repository();
+  it('has a version let go of as loose objects are being packed wait for the pack, which would hold it again (1088)', async () => {
+    const { dir, objects } = repository();
     git(dir, 'config', 'gc.auto', '6700');
-    // Enough to be packing for a while.
-    for (let i = 0; i < 60; i++) await repo.writeBlob(randomBytes(400_000).toString('base64'));
+    const one = new LibgitRepository(lg!, dir, {}, GitProgram.at(dir));
+    opened.push(one);
+    const ids = heavy(dir);
+    await one.tidy();
+    // git has begun, and has read which there are.
+    await new Promise((r) => setTimeout(r, 150));
+    expect(await one.dropVersions([ids[7]!])).toBe(1);
+    // The pack git was making, there: were they not to take turns, only now.
+    await vi.waitFor(() => expect(packsIn(objects)).not.toEqual([]), { timeout: 20_000 });
+    await one.stopTidying();
+    const left = everything(dir).map((l) => l.split(' ')[0]);
+    expect(left).not.toContain(ids[7]);
+    expect(ids.filter((id) => !left.includes(id))).toEqual([ids[7]]);
+  });
+
+  it.each(['no git program', 'the git program'])('ends as the repository closes: nothing is written in its folder after, nor begun again (1088), with %s', async (which) => {
+    const { dir } = repository();
+    git(dir, 'config', 'gc.auto', '6700');
+    heavy(dir);
     const before = everything(dir);
     const files = () => readdirSync(join(dir, '.git'), { recursive: true }).map(String).sort();
     // Asked, and closed at once; and closed as the pack is being made.
@@ -96,7 +121,8 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
       expect(left.filter((f) => /tmp_|\.tmp-|\.lock$/.test(f))).toEqual([]);
       await asked;
       expect(await one.tidy()).toBe(false);
-      await new Promise((r) => setTimeout(r, 500));
+      // Longer than the whole pack takes: what went on would be seen.
+      await new Promise((r) => setTimeout(r, 4000 * (Number(process.env.KURAA_TEST_SLOW ?? 1) || 1)));
       expect(files()).toEqual(left);
       expect(everything(dir)).toEqual(before);
     }
@@ -122,7 +148,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(packsIn(objects)).toEqual([]);
     for (let i = 3; i < 8; i++) write(i);
     const before = everything(dir);
-    const heavy = await looseBytes(objects);
+    const weighed = await looseBytes(objects);
     // None where the repository says no housekeeping.
     git(dir, 'config', 'gc.auto', '0');
     await repo.tidy();
@@ -132,7 +158,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     await vi.waitFor(() => expect(looseIds(objects)).toEqual([]), { timeout: 20_000 });
     expect(everything(dir)).toEqual(before);
     // Most of each version was the last one's.
-    expect(packsIn(objects)[0]!.size).toBeLessThan(heavy / 3);
+    expect(packsIn(objects)[0]!.size).toBeLessThan(weighed / 3);
     git(dir, 'fsck', '--full', '--strict', '--no-dangling');
     // Not again until as much has come since.
     write(8);

@@ -53,7 +53,9 @@ day, as that is well within it.
 Every five minutes each computer looked at whether the list still said what it held. Now it looks as what the list says may
 have changed: a workspace's members or secret, a device or server connected (a server says where it takes connections),
 its syncing started, its name, a server connected already saying another address; and as before when a workspace opens and when your settings change. What comes within a
-second is looked at once. A list that could not be written is tried again after a minute, then twice as long each time, an
+second is looked at once. A copy that is leaving its workspace for a fork of it (1069) is passed over until it has gone on in the fork: it says
+it leaves, and waits for the others to have heard, longer than that second on a slow network, and the list would have marked
+out the one before, which stays on it as it was. A list that could not be written is tried again after a minute, then twice as long each time, an
 hour at most, as the five minutes no longer come round to it.
 
 ## Loose objects packed by what they weigh
@@ -68,6 +70,8 @@ and a sealed workspace mostly come: a device that only took such work in never l
 Looked at so soon after a workspace opens, it could still be under way as the workspace closed, and write in a folder that
 was moved or deleted next (26 of the host's test files could not clear theirs away). So a workspace that closes ends its housekeeping
 first: git's pack is stopped, which leaves nothing half made, and Kuraa's own waited for, five seconds at most.
+And packing and letting go of past versions (0756) take turns: a pack being made fails for a version let go of meanwhile, or
+holds it again.
 
 By this rule the owner's settings (69 MB loose, 26 packed) and Aging Project (52 and 32) are due, App Testing (20 and 70) is not.
 

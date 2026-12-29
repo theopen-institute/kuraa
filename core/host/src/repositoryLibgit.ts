@@ -1651,11 +1651,25 @@ export class LibgitRepository implements Repository {
   private leftLoose = 0;
   private packingLoose: Promise<void> | null = null;
   private tidying: Promise<boolean> | null = null;
+  /** The last of what writes the packs again, done one after another (inTurn). */
+  private turn: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Housekeeping, and what takes objects away for good, one after another: a pack being made of loose objects would
+   * bring back a version let go of meanwhile (1088). A pack git makes in the background keeps its turn until it is made.
+   */
+  private inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const mine = this.turn.then(run);
+    this.turn = mine.then(() => this.packingLoose, () => this.packingLoose);
+    return mine;
+  }
 
   /** One at a time: a fetch and a commit may both ask. */
   tidy(): Promise<boolean> {
     if (this.tidiedLast) return Promise.resolve(false);
-    return (this.tidying ??= this.tidyNow().finally(() => {
+    // Being packed already, in the background: nothing more to do, and a fetch does not wait for it.
+    if (this.packingLoose) return Promise.resolve(false);
+    return (this.tidying ??= this.inTurn(() => this.tidyNow()).finally(() => {
       this.tidying = null;
     }));
   }
@@ -1672,6 +1686,7 @@ export class LibgitRepository implements Repository {
   }
 
   private async tidyNow(): Promise<boolean> {
+    if (this.tidiedLast) return false;
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256),
     // nor where this device let go of past versions (0756: git's repack stops at the first it lacks).
     await this.boundPacks();
@@ -1730,7 +1745,11 @@ export class LibgitRepository implements Repository {
     return !!done?.packsRemoved || gathered;
   }
 
-  async keepOnly(keep: string[], o: { graceMs?: number } = {}): Promise<KeptOnly> {
+  keepOnly(keep: string[], o: { graceMs?: number } = {}): Promise<KeptOnly> {
+    return this.inTurn(() => this.keepOnlyNow(keep, o));
+  }
+
+  private async keepOnlyNow(keep: string[], o: { graceMs?: number }): Promise<KeptOnly> {
     await this.boundPacks();
     const done = keepOnly({ objects: join(await this.gitDir(), 'objects'), keep: new Set(keep), graceMs: o.graceMs ?? KEEP_GRACE_MS, index: (await this.packing()).index, write: await this.storedPacking() });
     // Opened again where packs were taken away or written: libgit2 keeps the packs it found open.
@@ -1742,8 +1761,11 @@ export class LibgitRepository implements Repository {
     return allIds(join(await this.gitDir(), 'objects'));
   }
 
-  async dropVersions(ids: string[]): Promise<number> {
-    if (!ids.length) return 0;
+  dropVersions(ids: string[]): Promise<number> {
+    return ids.length ? this.inTurn(() => this.dropVersionsNow(ids)) : Promise.resolve(0);
+  }
+
+  private async dropVersionsNow(ids: string[]): Promise<number> {
     await this.boundPacks();
     const objects = join(await this.gitDir(), 'objects');
     const done = dropObjects({ objects, drop: new Set(ids), ...(await this.packing()) });

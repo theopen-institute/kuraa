@@ -328,15 +328,6 @@ export const shellStrings = {
     retrying: 'Kuraa keeps trying. Your edits are kept in the meantime.',
   }, 'saving'),
 
-  /** Files deleted outside the app, many at once, held until the person says whether they go for everyone (0821). */
-  heldDeletions: messages('core', {
-    title: (n: number) => `${count(n, 'file', 'files')} deleted outside Kuraa.`,
-    body: 'Others still have them, in case it was a mistake.',
-    delete: 'Delete for everyone',
-    restore: 'Put them back',
-    which: (paths: string[]) => (paths.length > 12 ? `${paths.slice(0, 12).join('\n')}\n…and ${paths.length - 12} more` : paths.join('\n')),
-  }, 'heldDeletions'),
-
   /** Changes of yours that were not kept (1084), over the page; and their files, in its dialog. */
   notKept: messages('core', {
     title: (n: number) => `Your changes to ${count(n, 'file', 'files')} were not kept.`,
@@ -344,12 +335,6 @@ export const shellStrings = {
     heading: 'Changes not kept',
     save: 'Save a copy…',
   }, 'notKept'),
-
-  /** This device's copy of the history damaged, and not mended (0826). */
-  historyDamaged: messages('core', {
-    title: 'This device’s copy of the history is damaged.',
-    body: 'Your files are fine, and your other devices have the whole history. Kuraa tries to mend it each day.',
-  }, 'historyDamaged'),
 
   /** Many files deleted on another device, put away on this one (0822). */
   deletedElsewhere: messages('core', {

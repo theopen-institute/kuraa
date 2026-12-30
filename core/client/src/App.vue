@@ -1219,9 +1219,9 @@ const openSyncNow = () => openSync.value;
 /** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
 const saving = computed(() => status.value?.saving ?? null);
 
-// Files deleted many at once, outside the app or on another device: your answers, from the bars over the page (0821,
-// 0822, 0824; heldDeletions.ts).
-const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
+// Files deleted many at once on another device: your answers, from the bar over the page (0822, 0824;
+// heldDeletions.ts). Those deleted outside the app and held are the device's list's (1113 §5), as its host raises them.
+const { putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
 // Your changes that were not kept, in any file (1084; notKept.ts): over the page until seen. Not said of the one open,
 // whose own bar says so.
 const notKeptToSay = computed(() => unseenOf(link.value?.notKept ?? []).filter((f) => f.path !== path.value));
@@ -1707,16 +1707,6 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     <div v-if="saving" class="banner warn" role="status" data-testid="saving-banner">
       <strong>{{ saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ saving.message }}
       <template v-if="saving.state === 'failing'"> {{ S.saving.retrying }}</template>
-    </div>
-    <!-- Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). -->
-    <div v-if="link?.heldDeletions?.length" class="banner warn" role="alert" data-testid="held-deletions-banner">
-      <strong :title="S.heldDeletions.which(link.heldDeletions)">{{ S.heldDeletions.title(link.heldDeletions.length) }}</strong> {{ S.heldDeletions.body }}
-      <button type="button" data-testid="held-deletions-delete" @click="answerHeld('delete')">{{ S.heldDeletions.delete }}</button>
-      <button type="button" data-testid="held-deletions-restore" @click="answerHeld('restore')">{{ S.heldDeletions.restore }}</button>
-    </div>
-    <!-- This device's history damaged, and not mended (0826). -->
-    <div v-if="link?.historyProblem" class="banner warn" role="alert" data-testid="history-damaged-banner">
-      <strong :title="link.historyProblem">{{ S.historyDamaged.title }}</strong> {{ S.historyDamaged.body }}
     </div>
     <!-- What is urgent of the device's notifications (1114 §3): one bar, the first with its own buttons, and how many more. -->
     <div v-if="urgent[0]" class="banner warn" role="alert" data-testid="notification-bar">

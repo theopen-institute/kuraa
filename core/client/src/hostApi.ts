@@ -470,16 +470,13 @@ export class HostApi {
    */
   backups() { return this.call(BACKUPS.list); }
   /** Files deleted outside the app, many at once, held until you say whether they go for everyone (0821). */
-  heldDeletions() { return this.call(WORKSPACE.held); }
   /** Many files deleted on other devices, put away here (0822), not yet seen; and one seen. */
   deletedElsewhere() { return this.call(WORKSPACE.deletedElsewhere); }
   /** This device's history as last checked (0826): what could not be mended, if anything. */
-  historyChecked() { return this.call(WORKSPACE.historyCheck); }
   /** Them put back for everyone: those this person may change (0824). */
   putBackDeletedElsewhere(id: string) { return this.call(WORKSPACE.putBack, { body: { id } }); }
   seenDeletedElsewhere(id: string) { return this.call(WORKSPACE.seen, { body: { id } }); }
   /** Your answer to them: they go for everyone, or are put back as last saved. */
-  answerHeldDeletions(answer: 'delete' | 'restore') { return this.call(WORKSPACE.answerHeld, { body: { answer } }); }
   /** A personal backup added, of a kind: kept in your settings for this workspace, on each of your computers. */
   addBackup(kind: string, target: string) { return this.call(BACKUPS.add, { body: { kind, target } }); }
   /** One removed; with `repository`, the repository Kuraa made for it deleted on its site first (0544). */

@@ -120,7 +120,7 @@ test('at a phone’s width, navigation’s button carries a dot while something 
   await expect(page.getByTestId('show-navigation')).toBeVisible();
   await expect(page.getByTestId('navigation-waiting')).toHaveCount(0);
   // The list, from the bar's "and 1 more": a sheet at the window's foot, closed by its handle.
-  const urgent = (key: string, title: string): Listed => ({ key, source: 'core', kind: 'history', nature: 'condition', importance: 'urgent', title, at: NOW - 1000 });
+  const urgent = (key: string, title: string): Listed => ({ key, source: 'core', kind: 'needs', nature: 'condition', importance: 'urgent', title, at: NOW - 1000 });
   list.now = [urgent('core::a', 'This device’s history is damaged'), urgent('core::b', 'Deletions are held')];
   await page.reload();
   await page.getByTestId('notification-bar-more').click();
@@ -133,7 +133,7 @@ test('at a phone’s width, navigation’s button carries a dot while something 
 
 test('what is urgent takes one bar over the page, with its own buttons, and is not said in the mark too (1114)', async ({ page }) => {
   const held: Listed = { key: 'trash::held', source: 'trash', kind: 'trash', nature: 'condition', importance: 'urgent', title: '40 files deleted on another device', body: 'They are kept here until you say.', actions: [{ id: 'restore', label: 'Restore' }, { id: 'delete', label: 'Delete' }], at: NOW - 3000 };
-  const damaged: Listed = { key: 'core::history', source: 'core', kind: 'history', nature: 'condition', importance: 'urgent', title: 'This device’s history is damaged', at: NOW - 2000 };
+  const damaged: Listed = { key: 'core::history', source: 'core', kind: 'needs', nature: 'condition', importance: 'urgent', title: 'This device’s history is damaged', at: NOW - 2000 };
   const list = { now: [held, damaged, UNPUBLISHED] };
   // The buttons, as the hub answers them: the first refused by who raised it, then done, its fact over.
   const { pressed } = await answer(page, list, { delete: 'They cannot be deleted while offline' });
@@ -159,7 +159,7 @@ test('while you are looking: something new is a note in the corner, with Open; a
   const path = `runs/looking-${Date.now().toString(36)}.md`;
   const made = await fetch(`${E2E.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: NOTES }) });
   expect(made.status).toBe(201);
-  const urgent = (key: string, title: string): Listed => ({ key, source: 'core', kind: 'history', nature: 'condition', importance: 'urgent', title, at: NOW - 1000 });
+  const urgent = (key: string, title: string): Listed => ({ key, source: 'core', kind: 'needs', nature: 'condition', importance: 'urgent', title, at: NOW - 1000 });
   const comment = (key: string, title: string): Listed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title, about: { path }, at: Date.now(), unseen: true });
   const list = { now: [urgent('core::a', 'First held'), urgent('core::b', 'Second held')] };
   const { seen } = await answer(page, list);

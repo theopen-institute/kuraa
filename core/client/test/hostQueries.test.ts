@@ -51,16 +51,14 @@ function mountBare(setup: () => void) {
   return app;
 }
 
-/** A host answering its six questions; `peers` as given. */
+/** A host answering its four questions; `peers` as given. */
 function host(baseUrl: string, peers: () => Promise<PeersInfo>) {
   return {
     baseUrl,
     peers: vi.fn(peers),
     backups: vi.fn(async () => ({ backups: [] })),
-    heldDeletions: vi.fn(async () => ({ held: [] })),
     deletedElsewhere: vi.fn(async () => ({ notices: [] })),
     notKept: vi.fn(async () => ({ files: [] })),
-    historyChecked: vi.fn(async () => ({ checked: null })),
   };
 }
 const alone = { enabled: false, devices: [] } as unknown as PeersInfo;
@@ -75,11 +73,11 @@ describe('the open workspace’s link', () => {
     });
     expect(link.value).toBeNull();
     await vi.advanceTimersByTimeAsync(0);
-    expect(link.value).toMatchObject({ reachable: true, devices: null, online: null, heldDeletions: [] });
+    expect(link.value).toMatchObject({ reachable: true, devices: null, online: null, notKept: [] });
     expect(a.peers).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(5000);
     expect(a.peers).toHaveBeenCalledTimes(2);
-    expect(a.historyChecked).toHaveBeenCalledTimes(2);
+    expect(a.notKept).toHaveBeenCalledTimes(2);
     // Hidden: nothing asked.
     focusManager.setFocused(false);
     await vi.advanceTimersByTimeAsync(60_000);

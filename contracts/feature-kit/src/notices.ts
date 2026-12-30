@@ -26,6 +26,8 @@ export const CORE_NOTICE_KINDS: readonly NoticeKindDeclared[] = Object.freeze([
   Object.freeze({ id: 'done', label: 'Long renders and runs done' }),
   Object.freeze({ id: 'sync', label: 'Sync trouble that lasts' }),
   Object.freeze({ id: 'update', label: 'An update ready' }),
+  // What asks you something only you can answer, or says work of yours is at risk (1114 §3): the bar's.
+  Object.freeze({ id: 'needs', label: 'What needs you' }),
 ]);
 
 /** Whether a kind is one of the core's own. */

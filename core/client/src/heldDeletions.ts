@@ -1,6 +1,7 @@
-// Files deleted many at once, as the bars over the page ask and say (1000 S4, out of App.vue): those deleted outside the
-// app held until you answer (0821), and those deleted on another device told once (0822), put back if you say so (0824).
-// Which there are comes with how the workspace syncs (its link: workspaceSync.ts), asked again after each answer.
+// Files deleted many at once on another device, as the bar over the page says (1000 S4, out of App.vue): told once
+// (0822), put back if you say so (0824). Which there are comes with how the workspace syncs (its link:
+// workspaceSync.ts), asked again after each answer. Those deleted outside the app, held until you answer (0821), are
+// a notification its host raises (1113 §5), with its own buttons.
 import { useShellState } from './shellState.js';
 
 export interface HeldDeletionsContext {
@@ -11,16 +12,6 @@ export interface HeldDeletionsContext {
 export function useHeldDeletions({ loadLink }: HeldDeletionsContext) {
   const { api, fail, refreshTree } = useShellState();
 
-  /** Your answer to files deleted outside the app, many at once, held (0821): they go for everyone, or are put back. */
-  async function answerHeld(answer: 'delete' | 'restore') {
-    try {
-      await api.value.answerHeldDeletions(answer);
-      await loadLink();
-      await refreshTree();
-    } catch (e) {
-      fail(e);
-    }
-  }
   /** Files deleted on another device put back for everyone (0824): those you may change. */
   async function putBackDeletedElsewhere(id: string) {
     try {
@@ -41,5 +32,5 @@ export function useHeldDeletions({ loadLink }: HeldDeletionsContext) {
     }
   }
 
-  return { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere };
+  return { putBackDeletedElsewhere, seenDeletedElsewhere };
 }

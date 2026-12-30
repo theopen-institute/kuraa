@@ -91,6 +91,7 @@ import { thisDevice, type Device } from './device.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostNotifications, HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
+import { HostConditions } from './host-conditions.js';
 import type { Backups, BackupStore } from './backups.js';
 import { BackupsKept } from './backups-kept.js';
 import { inState, makeStateFolders, stateDirIn } from './base/stateFolder.js';
@@ -452,8 +453,9 @@ export class Host implements HostPorts, HostServed {
     },
     // A move made in the file browser, done as the app does one (0800).
     moves: new OutsideMoves(this),
-    // Many deleted at once asked of the person first (0821).
+    // Many deleted at once asked of the person first (0821), in the device's list (1113 §5).
     asks: true,
+    heldNow: (paths) => this.conditions.heldNow(paths),
   });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
@@ -973,6 +975,11 @@ export class Host implements HostPorts, HostServed {
       this.historyCheckSoon(HISTORY_FIRST_MS);
       this.historyStepSoon(STEP_FIRST_MS);
     }
+    // What it raises itself (1113 §5): its buttons answered from now, and what the last check of its history left.
+    this.stopConditions = this.conditions.listen();
+    void lastChecked(this.git)
+      .then((checked) => this.closed || this.conditions.historyNow(checked?.problem ?? null))
+      .catch(() => undefined);
   }
 
   /** A request to it, handed to it by its hub (0497), at its own path (the hub's `/w/<id>` taken off): as if it had come to its port. */
@@ -1000,6 +1007,7 @@ export class Host implements HostPorts, HostServed {
   async close(o: CloseOptions = {}): Promise<void> {
     if (this.closed) return void o.saved?.();
     this.closed = true;
+    this.stopConditions();
     if (this.historyTimer) clearTimeout(this.historyTimer);
     if (this.stepTimer) clearTimeout(this.stepTimer);
     const began = Date.now();
@@ -1759,6 +1767,7 @@ export class Host implements HostPorts, HostServed {
     await this.peers?.node.checkSealed({ full: full || then }).catch((e: Error) => this.log(`could not check this device's sealed copies: ${e.message}`));
     // How long reading everything takes on this device, a phone above all (0868), sleep counted in.
     if (full || then) this.log(`history checked in full: its own took ${read - began} ms, its sealed copies ${Date.now() - read} ms`);
+    if (!this.closed) this.conditions.historyNow(checked.problem);
     return checked;
   }
 
@@ -2184,6 +2193,10 @@ export class Host implements HostPorts, HostServed {
     over: (source, o) => this.notifying(() => this.options.notifications?.over(source, o)),
     onAction: (source, fn, o) => this.options.notifications?.onAction(source, fn, o) ?? (() => undefined),
   };
+
+  /** What the host raises itself, as the core (host-conditions.ts). */
+  private readonly conditions = new HostConditions({ notifications: this.notifications, answerHeld: (answer) => this.answerHeldDeletions(answer) });
+  private stopConditions: () => void = () => undefined;
 
   private notifying(run: () => void): void {
     try {

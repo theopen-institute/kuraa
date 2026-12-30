@@ -286,6 +286,15 @@ read state checked in the extension, and other providers than Apple's until ther
    (1114's step 3), the component's through `shell.notifications` and `kuraa.page.notifications`. Left: the switches
    (1114's step 6) and `kuraa.notices` 2.0.*
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.
+   *Built, of 1114's table: deletions made outside the app held for an answer (0821) and this device's history
+   damaged (0826), raised by the workspace's host itself as the core's (`host-conditions.ts`), of a kind of the
+   core's for what needs you (`needs`): urgent conditions, in the one bar wherever the person is on the device,
+   naming the workspace where it is another; the held ones with Delete for everyone and Put them back, answered by
+   the host; more files gone since is a later fact, so that one dismissed asks again. Their two bars, and the page's
+   asking for them every few seconds, are gone. The words are the host's, in English (the page's were the language
+   pack's): as for every notification, under Later. Which files are held is said by the first three names and how
+   many more, not all of them. Left: changes not kept, files deleted on another device, separate copies, a backup
+   wanted, an update, the recovery key, a newer server, sync trouble.*
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
    someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge
    brings (as the notice of 0391 was worked out), each an event of its own: its key the comment's id, its time the

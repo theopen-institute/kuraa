@@ -100,7 +100,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { notKeptEntry, recoveryEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
+import { backupEntry, copiesEntry, notKeptEntry, recoveryEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -1251,9 +1251,9 @@ function closeNotKept(open?: string) {
 // by the workspace it is said of; a claim by its own ID, the same wherever it is said.
 const { isDismissed: isCopiesDismissed, dismiss: dismissCopies } = useDismissed();
 const copiesKey = (n: CopiesNews) => (n.key.startsWith('two:') ? `${chosen.value ?? ''}|${n.key}` : n.key);
-const copiesToSay = computed(() => (link.value?.copies ?? []).filter((n) => !isCopiesDismissed(copiesKey(n))));
+const copiesNow = computed(() => link.value?.copies ?? []);
 // A copy of a workspace that is backed up, itself with no backup yet (1077; backupWanted.ts).
-const { backupWanted, addWantedBackup, dismissWantedBackup } = useBackupWanted({ link, loadLink });
+const { backupWanted, backupDismissed, addWantedBackup, dismissWantedBackup } = useBackupWanted({ link, loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost });
@@ -1451,10 +1451,14 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
 const ownNotifications = useOwnNotifications(() => {
   const update = updateWaiting.value;
   const notKept = notKeptToSay.value;
+  const backup = backupWanted.value;
   return [
     ...(update ? [updateEntry(update, () => (notice.value = update.notice))] : []),
     ...(recoveryHere.value ? [recoveryEntry(() => openSettingsAt({ section: 'you', open: 'save-recovery' }))] : []),
     ...(notKept.length ? [notKeptEntry(notKept.length, () => (notKeptShown.value = notKept), () => seeNotKept(notKept))] : []),
+    // Of the open workspace's copies (1074), and its backup where it is a copy with none (1077): in the mark.
+    ...copiesNow.value.map((n) => copiesEntry(n, { dismissed: isCopiesDismissed(copiesKey(n)), see: () => openSettings('workspace'), dismiss: () => dismissCopies(copiesKey(n)) })),
+    ...(backup ? [backupEntry(backup.another ? S.copies.lacksBackup(backup.url) : S.copies.noBackup(backup.url), { dismissed: backupDismissed.value, add: () => void addWantedBackup(), dismiss: dismissWantedBackup })] : []),
   ];
 });
 const allNotifications = computed(() => [...ownNotifications.listed.value, ...notifications.listed.value]);
@@ -1746,18 +1750,6 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <button type="button" data-testid="notification-bar-dismiss" @click="notificationsService.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>
       <button v-if="urgent.length > 1 && notificationLists.length" type="button" data-testid="notification-bar-more" @click="openNotificationList">{{ S.app.andMore(urgent.length - 1) }}</button>
       <span v-else-if="urgent.length > 1" class="muted" data-testid="notification-bar-more">{{ S.app.andMore(urgent.length - 1) }}</span>
-    </div>
-    <!-- Someone claimed ownership of it, or it goes on as two copies (1074): said once, wherever you are in it. -->
-    <div v-for="n in copiesToSay" :key="n.key" class="banner warn" role="status" data-testid="copies-banner">
-      {{ n.text }}
-      <button type="button" data-testid="copies-see" @click="openSettings('workspace')">{{ S.copies.see }}</button>
-      <button type="button" data-testid="copies-dismiss" @click="dismissCopies(copiesKey(n))">{{ S.common.dismiss }}</button>
-    </div>
-    <!-- A copy whose original is backed up, and it is not (1077): asked for an address. -->
-    <div v-if="backupWanted" class="banner warn" role="status" data-testid="backup-wanted-banner">
-      {{ backupWanted.another ? S.copies.lacksBackup(backupWanted.url) : S.copies.noBackup(backupWanted.url) }}
-      <button type="button" data-testid="backup-wanted-add" @click="addWantedBackup">{{ S.copies.addBackup }}</button>
-      <button type="button" data-testid="backup-wanted-dismiss" @click="dismissWantedBackup">{{ S.common.dismiss }}</button>
     </div>
     <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 

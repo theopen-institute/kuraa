@@ -84,7 +84,7 @@ test('a shared workspace duplicated with everyone’s place kept, listed at both
     await bo.getByTestId('copies').locator('summary').click({ timeout: 20_000 });
     await expect(bo.getByTestId('copy')).toContainText('Started by Ada');
     await expect(bo.getByTestId('copy-open')).toHaveCount(0);
-    await expect(bo.getByTestId('copies-banner')).toHaveCount(0);
+    await expect(bo.getByTestId('window-waiting').filter({ hasText: /Separate copies|Ownership claimed/ })).toHaveCount(0);
   } finally {
     await a.close().catch(() => undefined);
     await b.close().catch(() => undefined);

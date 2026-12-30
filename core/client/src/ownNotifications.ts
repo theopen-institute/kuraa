@@ -1,7 +1,8 @@
 // What the window itself knows waits for you, as entries of the device's list (1114 §1, §2, §3): so the mark counts
 // one list, the one bar takes what is urgent of it, and the list shows all that waits. Each is a key, its words and
 // its buttons, done by the window: an update (0514), your recovery key not saved elsewhere (0949), changes of yours
-// that were not kept (1084). The window's where the window alone knows the fact or answers it (what was seen of your
+// that were not kept (1084), a claim of ownership or the workspace gone on as two copies (1074), a copy with no
+// backup (1077). The window's where the window alone knows the fact or answers it (what was seen of your
 // changes not kept is this browser's, one answer with the document's own bar; a hub's own are raised by its hosts,
 // 1113 §5): of this window alone, never carried. Dismissed, one is out of the mark and the bar: for good where the
 // window remembers that itself (`dismiss`), else for as long as the window is open, in the list while true.
@@ -15,6 +16,9 @@ const OWN = 'page::';
 export const OWN_UPDATE = `${OWN}update`;
 export const OWN_RECOVERY = `${OWN}recovery`;
 export const OWN_NOT_KEPT = `${OWN}notkept`;
+export const OWN_BACKUP = `${OWN}backup`;
+/** One for each thing said of the workspace's copies, by what it is dismissed by. */
+export const ownCopies = (key: string): string => `${OWN}copies/${key}`;
 
 /** One of the window's own that waits. */
 export interface OwnEntry {
@@ -31,6 +35,8 @@ export interface OwnEntry {
   open?: () => void;
   /** Dismissed for good, as the window remembers it itself; none: for as long as the window is open. */
   dismiss?: () => void;
+  /** Dismissed already, as the window remembers: out of the mark, in the list while true. */
+  dismissed?: boolean;
 }
 
 /** An update waiting (0514): its notice's own buttons (Restart now, Update anyway, its release notes), by their place; opened, its notice said again. */
@@ -55,6 +61,19 @@ export function notKeptEntry(files: number, see: () => void, seen: () => void): 
   return { key: OWN_NOT_KEPT, kind: 'needs', urgent: true, title: S.notKept.title(files), actions: [{ id: 'see', label: S.notKept.see, run: see }], dismiss: seen };
 }
 
+/**
+ * Something said of the open workspace's copies (1074): a claim of ownership made in it, or that it goes on as two.
+ * `text`, the sentence; See People; dismissed in this browser, as People has it too.
+ */
+export function copiesEntry(n: { key: string; text: string }, o: { dismissed: boolean; see: () => void; dismiss: () => void }): OwnEntry {
+  return { key: ownCopies(n.key), kind: 'copies', title: n.key.startsWith('two:') ? S.copies.signTwo : S.copies.signClaim, body: n.text, actions: [{ id: 'see', label: S.copies.see, run: o.see }], dismiss: o.dismiss, dismissed: o.dismissed };
+}
+
+/** A copy of a workspace that is backed up, itself with no backup (1077): Add a backup…; dismissed in this browser. */
+export function backupEntry(text: string, o: { dismissed: boolean; add: () => void; dismiss: () => void }): OwnEntry {
+  return { key: OWN_BACKUP, kind: 'backup', title: S.copies.signBackup, body: text, actions: [{ id: 'add', label: S.copies.addBackup, run: o.add }], dismiss: o.dismiss, dismissed: o.dismissed };
+}
+
 /** The window's own that wait: as listed, opened, dismissed. */
 export function useOwnNotifications(entries: () => readonly OwnEntry[]) {
   /** Since when each is true, as this window saw it. */
@@ -75,7 +94,7 @@ export function useOwnNotifications(entries: () => readonly OwnEntry[]) {
         ...(e.body ? { body: e.body } : {}),
         ...(actions.length ? { actions } : {}),
         at: since.get(e.key)!,
-        ...(dismissed.value.has(e.key) ? { dismissed: true as const } : {}),
+        ...(dismissed.value.has(e.key) || e.dismissed ? { dismissed: true as const } : {}),
       };
     }),
   );

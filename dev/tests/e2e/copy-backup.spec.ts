@@ -42,15 +42,19 @@ test('a duplicate of a workspace that is backed up asks for an address of its ow
     // Not in the original; in the copy, wherever you are in it.
     await page.goto(`${h.url}/?token=${h.token}&name=Ada&workspace=${workspace.id}`);
     await expect(page.getByTestId('workspace-switcher')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('backup-wanted-banner')).toHaveCount(0);
+    // Among what waits in the window's mark (1114), after your recovery key: one more in the copy.
+    const mark = page.getByTestId('window-waiting');
+    const row = page.getByTestId('notification-row').filter({ hasText: 'No backup' });
+    await expect(mark).toHaveText('Save recovery key');
     await page.getByTestId('workspace-switcher').click();
     await page.getByTestId(`workspace:${copy.id}`).click();
-    const banner = page.getByTestId('backup-wanted-banner');
-    await expect(banner).toContainText('This copy has no backup', { timeout: 20_000 });
-    await page.screenshot({ path: test.info().outputPath('banner.png') });
+    await expect(mark).toHaveText('Save recovery key +1', { timeout: 20_000 });
+    await mark.click();
+    await expect(row).toContainText('This copy has no backup');
+    await page.screenshot({ path: test.info().outputPath('mark.png') });
 
     // The original's refused, saying why in the box, which asks again.
-    await page.getByTestId('backup-wanted-add').click();
+    await row.getByTestId('notification-act-add').click();
     const box = page.getByTestId('ask');
     const give = async (address: string) => {
       await box.getByRole('textbox').fill(address);
@@ -61,7 +65,7 @@ test('a duplicate of a workspace that is backed up asks for an address of its ow
     await expect(box.getByRole('textbox')).toHaveValue(first);
     await page.screenshot({ path: test.info().outputPath('refused.png') });
     await give(second);
-    await expect(banner).toHaveCount(0, { timeout: 20_000 });
+    await expect(mark).toHaveText('Save recovery key', { timeout: 20_000 });
     await expect.poll(() => execFileSync('git', ['for-each-ref', 'refs/heads/'], { cwd: second, encoding: 'utf8' }).trim(), { timeout: 20_000 }).not.toBe('');
   } finally {
     await h.close().catch(() => undefined);

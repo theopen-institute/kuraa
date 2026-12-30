@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar, and today's bars moved but for separate copies and a backup wanted; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; step 6 but for the switches on each component's own page.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; step 2; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; step 6 but for the switches on each component's own page.**
 
 ## What there is
 
@@ -107,8 +107,10 @@ this device* is on.
    first, with its own buttons, answered by the component that raised it, and Dismiss; "and 1 more" in words, until
    there is a list for it to open (step 3); what is in the bar is not said in the mark too; one of another workspace
    says its name. Deletions held, the history damaged and changes of yours not kept are in it, and files deleted on
-   another device are an event in the list (1113's step 4). Left: separate copies and a backup wanted, to the
-   mark.*
+   another device are an event in the list (1113's step 4). Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own that wait
+   (*Separate copies*, *Ownership claimed*, *No backup*: my words, the sentence each bar said beneath in the
+   list, with See People or Add a backup…); dismissed in this browser as before, out of the mark, in the list
+   while true. Their bars are gone.*
 3. The list: popover and sheet, seen on opening, dismissing, grouping. *Built: the list is the Notifications
    component's (still named System notifications until step 6), drawn in a frame the shell opens (`shell.notifications`
    1.0: a popover from the mark, a sheet at a phone's width, closed by Escape, a press elsewhere or the mark again)

@@ -303,8 +303,8 @@ read state checked in the extension, and other providers than Apple's until ther
    one answer with the document's own bar, and See them… is a dialog of the window's; urgent, so in the bar, with
    See them… and Dismiss as before, and not said of the document open. The rule that comes of it: who knows the
    fact and answers its buttons raises it, a workspace's host or the window, and the person sees one list either
-   way. Left: separate copies and a backup wanted (to the mark, as the window's own: their words there, and a claim
-   of ownership said only by a mark, want a look in a browser first); an update and the recovery key from the hub,
+   way. Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own
+   (1114's step 2). Left: an update and the recovery key from the hub,
    a newer server, sync trouble (with 1114's step 6, as the hour's rule is the component's today); and the host's
    routes the moved bars asked, which no page asks now.*
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:

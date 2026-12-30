@@ -72,7 +72,7 @@ seem online for many minutes after the other end had gone.
 
 ## Not done
 
-- **Telling a relayed connection from a direct one** in **Devices**: HyperDHT does not say.
+- **Telling a relayed connection from a direct one** in **Devices**: HyperDHT does not say. *Known limit.*
 - **Choosing a relay or a device to go through by how fast it is.**
 - **Joining through a tunnel**: a device joining reaches a member directly, by a relay, or over
   TCP; not yet through another device.

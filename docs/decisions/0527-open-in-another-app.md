@@ -5,7 +5,7 @@ area: interface
 # 0527 · Open in another app
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md).
+> Changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) and [1105](1105-small-open-items-the-page.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-08): *"can we create "open in" dialogs for documents being viewed (on both desktop and
@@ -74,7 +74,7 @@ as any outside change (0373). On a phone, the other app has a copy.
 - **The desktop app at a server's workspace**: the file is not on this computer. The desktop app could take its bytes
   into a folder of its own and offer them to this computer's apps (an `open.file` of its own). Until then the item is
   not offered there.
-- **The file list's menu** (0301's *Open in its app*): the same dialog for a file not open.
+- **The file list's menu** (0301's *Open in its app*): the same dialog for a file not open. *Done in [1105](1105-small-open-items-the-page.md).*
 - **Office documents** (0219: a Word file, a spreadsheet, edited by LibreOffice in the host): no button yet. The host's
   LibreOffice may be editing the file while another app has it, and the two would save over each other. That needs the
   office session closed and saved first.

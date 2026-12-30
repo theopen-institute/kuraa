@@ -385,11 +385,12 @@ between, is not found whole by the glyphs drawn next to each other.
 - **Text typed on a page** on the tablet: whether it can be read on a PDF, and whether Zotero takes a text
   annotation from its API.
 - **Exact to Zotero's own drawing on every PDF** (*Step 5*): its fork's reading of some fonts' ascents, a line's end
-  in two PDFs, and the order it gives a page's characters.
+  in two PDFs, and the order it gives a page's characters. *Known limit.*
 - **Writing to the owner's library from their tablet**, on real papers: theirs to try (step 5).
-- **Pages with no text** (scans): the tablet's boxes, as they are; whether to say more.
+- **Pages with no text** (scans): the tablet's boxes, as they are; whether to say more. *Known limit.*
 - **EPUBs**: the tablet lays them out in pages of its own, so a place on one is not a place in Zotero's.
+  *Known limit.*
 - **Linked files** (an attachment Zotero keeps only on the person's computer): its web API cannot reach them; the
-  desktop app's local API could (0177).
+  desktop app's local API could (0177). *Known limit.*
 - **Group libraries**: only where the key may write.
   *Done here: written only where the key may write, and refused with the reason elsewhere.*

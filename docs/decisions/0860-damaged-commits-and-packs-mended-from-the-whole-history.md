@@ -57,4 +57,4 @@ that keeps a whole copy, asking for it by its id and where it was. Two kinds of 
 
 - Whether a device should say "I have these" for the commits whose whole reach it has just read whole, so that the
   pack is smaller than the whole history. Mending is rare, and saying nothing is what makes the pack sure to hold
-  every damaged object; measured once a large workspace needs it.
+  every damaged object; measured once a large workspace needs it. *Known limit.*

@@ -62,3 +62,4 @@ the later, as before. For every feature, not only the tree: Words' target too.
 
 - **Seats**: a browser on a server has no settings store until 0205's part 3; its folds stay in that browser. *Done in [0384](0384-a-seat-keeps-your-settings.md).*
 - **Workspaces left**: a workspace you leave keeps its folds in your settings until the 64 KB makes room.
+  *Known limit.*

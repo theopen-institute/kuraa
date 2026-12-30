@@ -35,7 +35,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
   as each is done, not followed by a section for each batch.
 - **What it leaves open** goes under `## Not decided` (questions) and `## Later` (work put off), one list item each,
   and is gathered into [open.md](open.md). When a later record settles or builds one, mark the item in the record that
-  left it open, at its end: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*.
+  left it open, at its end: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or
+  *Known limit* (how it is, asking for no work unless someone comes to need it).
 - **After changing a header or an open item**, `node dev/scripts/decisions.mjs --write` makes this index, open.md and the
   records' lines again. `pnpm lint` says when they are not as made.
 
@@ -44,7 +45,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 69 records
-- [The window](#the-window): 211 records, 4 replaced
+- [The window](#the-window): 212 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 164 records, 3 replaced
@@ -134,7 +135,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: five fixes | done |
 | [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done |
 | [1016](1016-the-ways-of-opening-one-list.md) | The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed | done; changed by [1026](1026-the-reports-of-25-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) |
-| [1019](1019-documents-open-as-formatted-text-or-source.md) | Documents open as formatted text, or as source | done |
+| [1019](1019-documents-open-as-formatted-text-or-source.md) | Documents open as formatted text, or as source | done; changed by [1105](1105-small-open-items-the-page.md) |
 
 ## Formats and files
 
@@ -174,7 +175,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0447](0447-images-dropped-beside-the-text.md) | Images dropped beside the text | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0448](0448-images-cropped-the-picture-kept-whole.md) | Images cropped, the picture kept whole | done |
 | [0449](0449-images-turned-a-quarter-at-a-time.md) | Images turned a quarter at a time | done |
-| [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress |
+| [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress; changed by [1105](1105-small-open-items-the-page.md) |
 | [0513](0513-the-header-merged-by-its-fields.md) | The header merged by its fields | done |
 | [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md) | A linked notebook's document read by a Markdown reader | done |
 | [0543](0543-an-image-copied.md) | An image copied | done |
@@ -339,7 +340,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done; changed by [0780](0780-a-testers-third-round-small-faults.md) |
 | [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done; changed by [1017](1017-the-iphones-own-menus.md), [1023](1023-a-testers-reports-of-24-december.md) |
 | [0310](0310-a-file-named-in-its-row.md) | A file named in its row | done |
-| [0312](0312-move-to.md) | Move to… | done |
+| [0312](0312-move-to.md) | Move to… | done; changed by [1105](1105-small-open-items-the-page.md) |
 | [0314](0314-the-keyboard-and-the-notch.md) | The keyboard and the notch | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md) |
 | [0315](0315-a-formatting-bar-on-touch-screens.md) | A formatting bar on touch screens | done; changed by [0396](0396-a-formatting-bar-over-the-text.md), [0549](0549-no-indent-buttons.md), [0994](0994-the-drawers-button-at-the-pages-top.md) |
 | [0318](0318-a-fingers-targets.md) | A finger's targets | done; changed by [1006](1006-the-iphones-reports-of-21-december.md), [1023](1023-a-testers-reports-of-24-december.md) |
@@ -368,7 +369,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0407](0407-fonts-added-as-they-say.md) | Fonts added several at once, from folders, as they say they are | done; changed by [0556](0556-a-font-chosen-for-nothing-kept.md) |
 | [0409](0409-a-theme-made-and-reverted-forgotten.md) | A theme made and reverted, forgotten | done |
 | [0411](0411-linked-documents-from-a-list-kept.md) | Linked documents found from a file list kept until files change | done |
-| [0413](0413-a-documents-icon.md) | A document's icon | done |
+| [0413](0413-a-documents-icon.md) | A document's icon | done; changed by [1105](1105-small-open-items-the-page.md) |
 | [0414](0414-header-art.md) | Header art | done |
 | [0419](0419-an-icon-and-a-cover-by-chance.md) | An icon and a cover by chance | done; changed by [0671](0671-no-cover-by-chance-from-the-workspace.md) |
 | [0437](0437-a-sets-columns-as-a-short-list.md) | A set's columns as a short list: a grip to drag, a column's settings behind it | done; changed by [0535](0535-a-sets-toolbar-drops-down.md) |
@@ -393,7 +394,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0521](0521-where-a-drop-lands.md) | Where a drop lands, marked | done |
 | [0525](0525-a-quiet-formatting-bar.md) | A quiet formatting bar | done |
 | [0526](0526-your-shortcuts.md) | Your shortcuts | done |
-| [0527](0527-open-in-another-app.md) | Open in another app | done; changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md) |
+| [0527](0527-open-in-another-app.md) | Open in another app | done; changed by [0764](0764-a-shown-files-bar-where-the-formatting-bar-is.md), [1105](1105-small-open-items-the-page.md) |
 | [0531](0531-a-tab-asks-while-a-workspace-opens.md) | A tab asks before it closes while a workspace is opening | done |
 | [0532](0532-workspace-keys-by-their-place.md) | Workspace keys by their place: the first ⌘1, the second ⌘2 | done; changed by [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
 | [0535](0535-a-sets-toolbar-drops-down.md) | A set's toolbar drops down | done; changed by [1028](1028-a-choice-looks-like-a-choice.md) |
@@ -483,6 +484,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1090](1090-settings-asked-for-as-they-open.md) | Your settings asked for while they are opening | done; changed by [1092](1092-a-change-the-host-has-not-taken-is-kept.md), [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1092](1092-a-change-the-host-has-not-taken-is-kept.md) | A change to your settings the host has not taken yet is kept | done; changed by [1093](1093-a-change-to-your-settings-as-its-steps.md) |
 | [1093](1093-a-change-to-your-settings-as-its-steps.md) | A change to your settings is what was changed, not the list it is in | done |
+| [1105](1105-small-open-items-the-page.md) | Small open items of the page | done |
 
 ## Rendering, export and publishing
 
@@ -776,7 +778,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0500](0500-people-out-of-the-workspace-picker.md) | The people signed in: not in the workspace picker, in Settings › You | done; changed by [0690](0690-people-on-a-device-not-in-settings.md) |
 | [0503](0503-people-said-by-their-dots.md) | People said by their dots; each removal its own view; This device | done |
 | [0504](0504-the-policy-settled.md) | The policy settled, on Autobase | done; changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md), [0708](0708-four-holes-in-the-identity-closed.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0749](0749-a-base-begun-again-chosen-by-its-key.md), [0751](0751-a-device-that-settles-writes-once.md), [0903](0903-the-policy-settled-by-checkpoints.md), [0918](0918-an-operation-names-its-person.md), [0923](0923-health-said-plainly.md) |
-| [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done; changed by [0729](0729-a-change-link-keeps-its-word.md), [0776](0776-only-you-to-read-and-no-default-row.md), [0895](0895-a-testers-fifth-round-later-reports.md), [1022](1022-a-testers-reports-of-23-december.md) |
+| [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done; changed by [0729](0729-a-change-link-keeps-its-word.md), [0776](0776-only-you-to-read-and-no-default-row.md), [0895](0895-a-testers-fifth-round-later-reports.md), [1022](1022-a-testers-reports-of-23-december.md), [1105](1105-small-open-items-the-page.md) |
 | [0515](0515-invite-words-at-once.md) | An invite's words at once, each way said | done; changed by [0518](0518-a-join-copied-from-another.md), [0837](0837-pairing-words-sooner-and-seen-coming.md), [0850](0850-joining-through-the-workspaces-server.md), [0876](0876-the-invite-and-move-pages-say-less.md) |
 | [0517](0517-the-secret-by-the-order.md) | The workspace's secret chosen by the base's order | replaced by [0916](0916-the-removal-carries-the-secret.md) |
 | [0550](0550-a-browser-named-in-its-vouch.md) | A browser named in its vouch, for every device of yours | done; changed by [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
@@ -1210,7 +1212,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [1094](1094-the-last-screen-shown-as-the-app-starts.md) | The last screen shown as the iPhone app starts, and its page loaded while the host gets ready | in progress; changed by [1096](1096-no-picture-of-the-last-screen.md) |
 | [1096](1096-no-picture-of-the-last-screen.md) | No picture of the last screen as the iPhone app starts | done; changed by [1099](1099-a-start-held-up-by-its-own-queues.md), [1100](1100-the-page-starts-as-it-was-left.md) |
 | [1099](1099-a-start-held-up-by-its-own-queues.md) | What a start waits for behind something else: git's threads, and the page's six connections | done |
-| [1100](1100-the-page-starts-as-it-was-left.md) | The page starts as it was left, and is typed in before its host answers | done; changed by [1103](1103-the-page-kept-before-it-is-left.md) |
+| [1100](1100-the-page-starts-as-it-was-left.md) | The page starts as it was left, and is typed in before its host answers | done; changed by [1103](1103-the-page-kept-before-it-is-left.md), [1105](1105-small-open-items-the-page.md) |
 | [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) | A connection that dies without a word, on the phone's host | done |
 | [1103](1103-the-page-kept-before-it-is-left.md) | The page kept as it changes, not only as it is left | done |
 
@@ -1311,7 +1313,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |
 | [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md), [0770](0770-no-settings-in-the-workspace-menu.md) |
 | [0432](0432-published-pages-passwords-by-opaque-weighed.md) | Published pages' passwords by OPAQUE, weighed | proposed |
-| [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress |
+| [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress; changed by [1105](1105-small-open-items-the-page.md) |
 | [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) |
 | [0497](0497-libraries-review-2026-12-08.md) | A library review of the core, 8 December 2026 | in progress; changed by [0512](0512-the-file-tree-on-reka-ui.md) |
 | [0511](0511-coding-pdfs.md) | Coding PDFs | in progress; changed by [0794](0794-a-shown-files-right-click-menu.md) |

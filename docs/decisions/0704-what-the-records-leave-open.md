@@ -28,7 +28,8 @@ the day it was written).
    *considered* or *cannot do* is not. Each list item is an item; a section without a list, each paragraph.
 3. **An item leaves the list when its record marks it**, at its end, in italics: *Settled by [NNNN](…)* (a later
    record decided it), *Done in [NNNN](…)* or *Done: where* (built), *Decided against: why*, *Dropped: why* (moot); or
-   struck through. A replaced record's items are not listed, the record that replaced it saying what still matters.
+   struck through. Or *Known limit* (the owner, 2026-12-29): the item says how something is, and asks for no work
+   unless someone comes to need it. What is put off, or waits on something else, is no limit, and stays. A replaced record's items are not listed, the record that replaced it saying what still matters.
 4. **New records** use `## Not decided` and `## Later` (areas.md's *Writing a record*), and a record that settles or
    builds what an earlier one left open marks the item there, as it says *changes* in its header.
 
@@ -46,6 +47,6 @@ reason), and a dozen dropped. 582 are open: 238 not decided, 344 for later, in 2
 
 - Items that are known differences or limits, kept in *Not done* sections (0227's and 0253's libgit2 differences, some
   of 0701), are listed as *later* where they gave no reason; whether such a section should be called something else, so
-  they leave the list, is for when someone reads them.
+  they leave the list, is for when someone reads them. *Settled: a mark of its own (3 above).*
 - Compound items partly done (0051, 0140, 0194, 0287, 0460, 0686, 0697 and others) stay open whole: splitting them is
   for whoever takes them up. *Answered in the item itself.*

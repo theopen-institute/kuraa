@@ -62,3 +62,4 @@ device whose signer is apart from it (the desktop app's, the iPhone's, a server'
   alone. Not now: people who only use a browser could then not run a workspace, and it changes what counts.
 - **Keys kept in the browser**, the passkey's secret never sent: the server could no longer work for you while you are
   away (0710), and the page it serves could still misuse them unless something it does not control checks that page.
+  *Known limit.*

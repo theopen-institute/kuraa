@@ -623,4 +623,4 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   next break.
 - run-kit as the shape of what exists: outputs are knitr's (a closed union), an environment a container runner, the
   engine handed the environment and the operator's options untyped. With a second engine or environment from
-  elsewhere.
+  elsewhere. *Known limit.*

@@ -23,6 +23,7 @@ import { S } from './strings.js';
 import type { ShownTab } from './TabStrip.vue';
 import type { WrittenAhead } from './writingAhead.js';
 import ErrorBanner from './ErrorBanner.vue';
+import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import AccessBar from './AccessBar.vue';
@@ -354,7 +355,7 @@ onBeforeUnmount(() => gripDown?.());
         <nav v-if="!v.pane.viewing && v.crumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" :data-tauri-drag-region="windowTop ? 'deep' : undefined" data-testid="document-crumbs">
           <template v-for="(c, i) in v.crumbs" :key="c.path">
             <span v-if="i" class="document-crumb-sep" aria-hidden="true">›</span>
-            <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" :title="c.name" @click="app.followCrumb(c)">{{ c.name }}</button>
+            <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" :title="c.name" @click="app.followCrumb(c)"><DocIcon v-if="c.icon" :icon="c.icon" />{{ c.name }}</button>
           </template>
         </nav>
         <!-- Who else has it open, before its ⋯, at a phone's width (1000 C2). -->

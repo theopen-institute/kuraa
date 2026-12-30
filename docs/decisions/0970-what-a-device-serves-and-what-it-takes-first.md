@@ -106,9 +106,9 @@ person's; and no one gains more than that person may do. *Built* (`Bringing.firs
   another device's word, with a way for those, is left open. *Settled by
   [0977](0977-this-computer-not-dialled-at-another-devices-word.md)*
 - Which first history a device prefers where two members offer different ones that both pass: the first that passes,
-  as a join's sources have always been taken in turn.
+  as a join's sources have always been taken in turn. *Known limit.*
 
 ## Later
 
 - A whole first history judged where there is no tip to judge from (a member's, by a link that says none) costs a walk
-  of every commit; measured nowhere yet. Such links are from before tips were said, and few.
+  of every commit; measured nowhere yet. Such links are from before tips were said, and few. *Known limit.*

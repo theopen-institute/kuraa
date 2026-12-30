@@ -53,8 +53,9 @@ text moved down under it.
   new connection's round trips (two or three over TLS). Not done here: a room closed by the host (a reseed, a file gone)
   would no longer close the connection, which the page's way back to a room (unauthorized → asked again) leans on, and a
   document open in two panes is in its room twice, which one connection refuses. With 1–4 the wait no longer keeps you
-  from typing; worth weighing again if opening still feels slow.
+  from typing; worth weighing again if opening still feels slow. *Known limit.*
 - **A document opened again under the person** (its room replaced, 0307) has no preview: the keys typed meanwhile are
-  still held and typed in as it opens.
+  still held and typed in as it opens. *Known limit.*
 - The test host lets go of a room one second after it is asked for if no one has joined (`dropMs` 1000, for the tests'
   speed): through a delay of 300 ms each way it never opens, asked again forever. Real hosts keep it fifteen minutes.
+  *Known limit.*

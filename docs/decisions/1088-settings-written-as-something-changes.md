@@ -99,4 +99,4 @@ By this rule the owner's settings (69 MB loose, 26 packed) and Aging Project (52
 - **Loose objects beside large packs** stay until they weigh as much: 20 MB beside App Testing's 70. A ceiling (32 MiB, say)
   would pack them sooner, as only what is loose is written again, whatever the packs weigh.
 - **The old entries in the history** stay in it, as every past version does. Beginning your settings' history again would
-  drop them.
+  drop them. *Known limit.*

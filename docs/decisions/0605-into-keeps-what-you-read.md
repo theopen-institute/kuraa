@@ -44,3 +44,4 @@ No component's contract changes: the core reads the views' `scope` it already ha
 ## Not decided
 
 - Carrying every tab of yours that is open, not only the one in front of you. Wait until someone misses one.
+  *Known limit.*

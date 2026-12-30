@@ -47,4 +47,4 @@ with other words.
 ## Not decided
 
 - A header whose text is not YAML: the form's *Edit as YAML*, and a structured value, are YAML's. No format here has
-  another.
+  another. *Known limit.*

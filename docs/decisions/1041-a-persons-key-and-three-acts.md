@@ -352,4 +352,4 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
   only if waiting for the holder proves a nuisance in use. Not built now (the owner, 2026-12-26): the one keeping
   your identity stays the only signer of your devices, and the recovery key covers its loss. A second signer would
   bring back, for each person, the question of which of two changes made apart goes first, which the primary device
-  ([1021](1021-the-writer-is-the-device-its-owner-says.md)) was audited nine times over.
+  ([1021](1021-the-writer-is-the-device-its-owner-says.md)) was audited nine times over. *Known limit.*

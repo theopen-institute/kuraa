@@ -81,5 +81,5 @@ were read before it. What has been read is found at once, and what has not is sa
   moment. A worker would need the bundled desktop host to carry a second entry.
 - **Scanned PDFs**, whose pages are pictures: no text without recognising it (OCR).
 - **What the client bundle carries.** The web page's build includes the PDF format's reading (pdf.js for Node) as a
-  chunk it never loads.
+  chunk it never loads. *Known limit.*
 - **Other shown types**, and a PDF's text anywhere else (words counted, links to a passage).

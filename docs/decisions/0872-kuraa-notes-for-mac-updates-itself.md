@@ -60,5 +60,6 @@ In the `release` environment, beside 0636's and 0051's, from Sparkle's release
 ## Not decided
 
 - Delta updates (Sparkle's `BinaryDelta`): the whole zip is 26 MB, mostly BareKit and the host, which change seldom.
-  A delta needs the earlier versions kept beside the new one when the appcast is made. Whole, for now.
+  A delta needs the earlier versions kept beside the new one when the appcast is made. Whole, for now. *Known limit.*
 - Sparkle's dialogs in its 38 languages (a few hundred kilobytes) are carried; English alone, if that ever matters.
+  *Known limit.*

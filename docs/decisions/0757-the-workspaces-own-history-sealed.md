@@ -87,9 +87,10 @@ say less (corrected with step 6).
 ## What is left as it was
 
 - **The policy and its records** stay readable by servers (0073, *Decided* 4): who is in the workspace, their names and
-  devices, groups and audiences. Nothing here seals them.
+  devices, groups and audiences. Nothing here seals them. *Known limit.*
 - **Members keep their copies plain** on their own devices, and sync plain among themselves, as readers of any space do.
-- **The link stays X25519** (0755, *What it does not do*).
+  *Known limit.*
+- **The link stays X25519** (0755, *What it does not do*). *Known limit.*
 
 ## Lost
 

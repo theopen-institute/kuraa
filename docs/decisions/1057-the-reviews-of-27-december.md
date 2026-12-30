@@ -94,7 +94,7 @@ Comments that 1054 and 1056 made untrue are made true (`members.ts`, `continuity
 - Other files a sign-out leaves (`move-in.json`, `moves-made.json`, `moved-without.json`, `settings-taken.json`,
   `backup-xwing.json`): read which hold secrets. *Done in [1104](1104-small-open-items-the-host.md): none does; the three still written are deleted too.*
 - An appointment over a signed-out primary device is read by the records a device holds (`checkpoints.ts`): two
-  devices holding different records can read it differently until they meet.
+  devices holding different records can read it differently until they meet. *Known limit.*
 - The architecture the third review asks for: facts the log rests on that only grow; one function for "was this
   ever this identity's key" (`keysEver` is used by the log; `handedBy`, `who.ts` and `workspaceSecret.ts` read
   narrower); one place for "which of my devices are out"; a journal for recovery and removal.

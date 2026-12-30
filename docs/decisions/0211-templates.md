@@ -119,4 +119,4 @@ folder's template for new documents), `POST new`, `POST save`, `POST folder`, `D
 - A folder's template for new documents taken by the folders inside it, or New document making a
   document of the template's kind (an R Markdown template for an R Markdown document).
 - *Template for new documents…* in ＋'s menu, which is for making: the top level's menu and ＋'s are
-  one list for features today.
+  one list for features today. *Known limit.*

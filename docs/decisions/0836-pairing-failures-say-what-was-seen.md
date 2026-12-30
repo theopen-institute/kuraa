@@ -47,3 +47,4 @@ showed that the code had been offered. The firewall was off, no VPN was connecte
 
 - When this computer's public address and the other's are the same (one network), HyperDHT tries their local
   addresses; whether it did, and which, is inside its connect and not said. Said once HyperDHT gives it.
+  *Known limit.*

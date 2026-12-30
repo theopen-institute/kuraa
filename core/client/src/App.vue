@@ -694,6 +694,8 @@ const fileOps = useFileOps({
   orders: () => orders.value,
   ways: () => waysToOpen(room()),
   reveals: () => !!workspace.value?.opensFiles,
+  isWhole: (folder) => fh.fileMarks(`${folder}/`).some((m) => m.whole),
+  openIn: { offers: (p) => !!openInWayOf(p), open: (p) => void openInApp(p) },
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
   waiting: () => historyAwaited.value,
   workspaceName: () => workspace.value?.name ?? S.app.files,
@@ -943,6 +945,7 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
   navEvents,
   files: () => listed.value,
   nameOf: (p) => nameOf(p),
+  fileAt: (p) => shownFileAt(p),
   folderText: (folder, names) => fh.folderText(folder, names),
   openFile: (p) => void openAtText(p),
 });

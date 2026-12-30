@@ -44,4 +44,4 @@ reads that no device carries any more keeps the wait to its limit, ten minutes.
 ## Later
 
 - A space no one holds a history of (made, nothing written in it) is waited for too, to the limit: the policy does not
-  say whether a space has any.
+  say whether a space has any. *Known limit.*

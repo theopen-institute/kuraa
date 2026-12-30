@@ -70,5 +70,6 @@ the app asks whether to copy without those versions. The copy then lists them as
 ## Later
 
 - A copy someone else deleted is still listed for those who had heard of it: only its maker's own settings say it is gone.
+  *Known limit.*
 - Joining a claim beside the copy held here, as a fork made beside is joined, and not only by moving the copy over. *Done in [1075](1075-a-claim-joined-beside-the-copy-here.md).*
 - Who is in each separate copy, where it is on this device. *Done in [1075](1075-a-claim-joined-beside-the-copy-here.md).*

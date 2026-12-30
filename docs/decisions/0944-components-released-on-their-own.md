@@ -350,7 +350,7 @@ open tasks to continue"*):
   *Done on 20 December 2026: the ruleset for `v*` is on GitHub (the wiki's Releasing).*
 - A component replaced inside a running host, without starting it again: the host keeping what each component brought
   (its routes, services, points' providers, rounds, formats), and taking it out. Not worth it while starting the host
-  again takes a second.
+  again takes a second. *Known limit.*
 - A server starting its host again without its members noticing: a new process taking the listening socket from the old
   before it stops.
 - Downloads of a component's changed files only, not its whole archive.

@@ -52,4 +52,4 @@ A server with accounts makes two codes, both eight digits, shown as two groups o
 ## Not decided
 
 - Counting wrong passcodes across addresses (someone trying many), which the server's own limits on requests answer
-  for now.
+  for now. *Known limit.*

@@ -122,6 +122,6 @@ real iPhone's photo was not at hand: files made by the Mac's ImageIO stood for t
   and Windows have no such way for every browser.
 - Bytes in a HEIF's `mdat` that no item names (left over by an editor that rewrote a file) are not looked at: only
   what the file says is a detail, and free space, is blanked. Zeroing what no item or track names would need a sequence's
-  sample tables read too.
+  sample tables read too. *Known limit.*
 - TIFF cleaned (its directories rewritten without EXIF, GPS and XMP), so that a scan or a camera's raw file can be
   added; until then it is left out.

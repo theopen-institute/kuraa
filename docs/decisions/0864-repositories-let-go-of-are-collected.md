@@ -39,4 +39,4 @@ So letting go of memory when it is short gave back nothing until a collection ha
 - Whether es-git should tell V8 what each repository holds (napi's external memory), so V8 collects them by itself,
   or free a walk at once (as 0404 did for status lists): either is a new libgit2 build (0281), and either would make
   this collection unneeded.
-- The same on phones: Bare has no `gc()` to call.
+- The same on phones: Bare has no `gc()` to call. *Known limit.*

@@ -56,7 +56,8 @@ so what was typed since the room last wrote is found too. Nothing is asked while
 
 ## Not decided
 
-- Flags after the closing slash (`/x/s`, so `.` takes a line's end): not asked for.
+- Flags after the closing slash (`/x/s`, so `.` takes a line's end): not asked for. *Known limit.*
 - Replacing across files by a pattern.
 - Telling a page only where what it shows could change (the files it lists, the words it searched for): each page
   searches again now at each change, which costs the host one search per open panel per half second while typing.
+  *Known limit.*

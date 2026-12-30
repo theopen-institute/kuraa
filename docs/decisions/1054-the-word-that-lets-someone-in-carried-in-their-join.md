@@ -79,3 +79,4 @@ the link used for good, which a further rule then let its own holder past.
   *Settled: said in [1064](1064-one-answer-each.md) too, and kept there.*
 - **A live ask to join without an admin's device on**, where there is no server: weighed as (b) in "Authority one
   way" and not taken, as it loosens 0711.
+  *Decided against: it loosens [0711](0711-only-those-who-may-invite-let-people-in.md).*

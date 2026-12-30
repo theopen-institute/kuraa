@@ -98,7 +98,7 @@ it for. A format the engine can't make is still made by the built-in pandoc.
 ### Not yet
 
 - A native pandoc instead of the WebAssembly build, for speed or a version of one's own. It would be
-  another renderer, run with `--sandbox`, the host still copying in what it reads.
+  another renderer, run with `--sandbox`, the host still copying in what it reads. *Known limit.*
 - LaTeX without Podman. It is safe only with its file and shell access shut, which is well known but
   is its own work.
 - Renderers in Settings' **Components**, with a switch of their own.

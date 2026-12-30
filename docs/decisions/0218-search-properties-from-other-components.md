@@ -98,5 +98,5 @@ from before this passes such contributions over, as it would any it cannot use.
   its own component's to add, on this point. *Done in [0990](0990-search-by-links-and-citations.md): links and
   citations (the Library's); a document's own files are in its Later.*
 - **Caching.** Annotations reads its files at each search that asks. A workspace with many annotations may want an
-  index kept as they change, which would be Annotations' to keep.
+  index kept as they change, which would be Annotations' to keep. *Known limit.*
 - **Saved searches**, 0203's step 5. *Done in [0220](0220-saved-searches.md).*

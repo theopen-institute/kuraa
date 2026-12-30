@@ -30,4 +30,4 @@ limit of its own, but the answer had none:
 ## Later
 
 - The Devices view's overview reads the same cloud with no limit on the whole: it is asked for by opening that view,
-  and says it is loading.
+  and says it is loading. *Known limit.*

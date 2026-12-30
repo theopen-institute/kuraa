@@ -18,10 +18,13 @@ changes: [0093, 0106, 0142, 0148, 0150, 0168, 0178, 0199, 0209, 0766, 1115]
    results and on a saved search's list, shows every document found as one text, in the file list's order, as files
    chosen there are. Offered for two documents or more; PDFs and other files found are passed over. *Built.*
 3. **A book's chapters numbered in words, or on a line of their own** ([0106](0106-a-books-own-settings-and-epub.md)):
-   choices in the book's Export, under Numbering.
+   choices in the book's Export where chapters are numbered, *Chapter One: Arrival*, or *Chapter One* above *Arrival*. A
+   contents list keeps the two on one line. The words are English, as *Chapter* is. *Built.*
 4. **A book's top folders as its parts** ([0106](0106-a-books-own-settings-and-epub.md),
    [0093](0093-order-and-compile-over-folders.md)): *Part I* on a page of its own, the chapters numbered on through
-   them. A choice, off at first.
+   them. A choice, **Top folders as parts**, off at first: every top folder with a heading is one, and a folder's own text
+   stands under its part's title. A folder named *Interlude {-}* has its page without a number. In Word, PDF, HTML and
+   EPUB alike. *Built.*
 5. **An SVG file opens as its picture** ([0209](0209-images-a-format-shown-as-they-are.md)), its code one step away: **Source** on its
    menu (⌥⌘S), as a document's. What leads to a line of it (a search's result, a conflict) opens its code there. It
    stays a file of lines: edited together, merged and searched as before. *Built.*
@@ -49,4 +52,12 @@ changes: [0093, 0106, 0142, 0148, 0150, 0168, 0178, 0199, 0209, 0766, 1115]
   once, as an Office file's own properties are read into it now.
 - An SVG's **History** is offered while its code is shown, not its picture.
 - An Office file's title does not take the place of its name in the file list.
+- Word makes a book's contents list from its headings, so a chapter's number on a line of its own is followed there by a
+  space, without a colon. Hidden entries could have one, but would go stale as a chapter is renamed in Word.
 - An OpenDocument comment on words deleted under tracked changes goes with them.
+
+## Not decided
+
+- A reference to a section (`@sec-…`) counts the headings marked as not numbered too, in the document and in what is made
+  from it: after a *Preface {-}*, the first chapter is *Section 2*. Not counting them asks what a reference to one of them
+  then says: its title, perhaps.

@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-228 not decided and 372 left for later, in 322 records.
+229 not decided and 370 left for later, in 322 records.
 
 - [Writing in the editor](#writing-in-the-editor): 24
-- [Formats and files](#formats-and-files): 29
+- [Formats and files](#formats-and-files): 27
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 101
+- [The window](#the-window): 102
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -131,13 +131,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Such windows opened again at the next start.
 
 ## Formats and files
-
-### [0106](0106-a-books-own-settings-and-epub.md) A book's own settings, and EPUB
-
-*Later* ([Not yet](0106-a-books-own-settings-and-epub.md#not-yet)):
-
-- A top level as real parts in a LaTeX PDF (`--top-level-division=part`).
-- Numbers written as words (Chapter One), or a chapter's number and title on separate lines.
 
 ### [0109](0109-a-documents-own-files.md) A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
@@ -946,6 +939,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A component drawing its own row in the list.
 - Something put off until later (Remind me tomorrow).
+
+### [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) Ten more open questions, on finding, pictures, sets and books' chapters
+
+*Not decided* ([Not decided](1116-ten-more-open-questions-pictures-boards-and-chapters.md#not-decided)):
+
+- A reference to a section (`@sec-…`) counts the headings marked as not numbered too, in the document and in what is made from it: after a Preface {-}, the first chapter is Section 2.
 
 ## Rendering, export and publishing
 

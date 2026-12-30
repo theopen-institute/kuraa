@@ -297,8 +297,16 @@ read state checked in the extension, and other providers than Apple's until ther
    `deletions`, saying who deleted them and where they went, with Put them back for everyone (0824), answered by
    the host and then over; said by the system where Kuraa is not in front, as any event; which were told is kept
    beside what is put away, so that the button still works after the host closed and opened again. Its bar, its OK
-   and its question every few seconds are gone. Left: changes not kept, separate copies, a backup wanted, an update,
-   the recovery key, a newer server, sync trouble; and the host's routes these bars asked, which no page asks now.*
+   and its question every few seconds are gone. Changes of yours not kept (1084) are in the one bar as one of the
+   window's own that wait, with the update and the recovery key (`ownNotifications.ts`: each a key, its words and
+   its buttons, done by the window): the window's, not the hub's, because what was seen of them is this browser's,
+   one answer with the document's own bar, and See them… is a dialog of the window's; urgent, so in the bar, with
+   See them… and Dismiss as before, and not said of the document open. The rule that comes of it: who knows the
+   fact and answers its buttons raises it, a workspace's host or the window, and the person sees one list either
+   way. Left: separate copies and a backup wanted (to the mark, as the window's own: their words there, and a claim
+   of ownership said only by a mark, want a look in a browser first); an update and the recovery key from the hub,
+   a newer server, sync trouble (with 1114's step 6, as the hour's rule is the component's today); and the host's
+   routes the moved bars asked, which no page asks now.*
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
    someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge
    brings (as the notice of 0391 was worked out), each an event of its own: its key the comment's id, its time the

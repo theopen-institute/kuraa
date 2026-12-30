@@ -1,67 +1,107 @@
-// What the window itself knows waits for you (0514: an update; 0949: your recovery key not saved elsewhere), as
-// entries of the device's list (1114 §1, §2): so the mark counts one list and the list shows all that waits. The
-// window's until the hub keeps them (1113's step 4): of this window alone, never carried, and dismissed (out of the
-// mark, in the list while true) for as long as the window is open.
-import { computed, ref, watch, type Ref } from 'vue';
-import { NOTIFICATION_ACTIONS_MOST, type NotificationAction, type NotificationListed } from '@kuraa-writer/feature-kit';
+// What the window itself knows waits for you, as entries of the device's list (1114 §1, §2, §3): so the mark counts
+// one list, the one bar takes what is urgent of it, and the list shows all that waits. Each is a key, its words and
+// its buttons, done by the window: an update (0514), your recovery key not saved elsewhere (0949), changes of yours
+// that were not kept (1084). The window's where the window alone knows the fact or answers it (what was seen of your
+// changes not kept is this browser's, one answer with the document's own bar; a hub's own are raised by its hosts,
+// 1113 §5): of this window alone, never carried. Dismissed, one is out of the mark and the bar: for good where the
+// window remembers that itself (`dismiss`), else for as long as the window is open, in the list while true.
+import { computed, ref, watch } from 'vue';
+import { NOTIFICATION_ACTIONS_MOST, type NotificationListed } from '@kuraa-writer/feature-kit';
 import type { UpdateWaiting } from './appKeys.js';
-import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 
-/** Their keys in the list: no hub's (a hub's are `source:workspace:key`). */
-export const OWN_UPDATE = 'page::update';
-export const OWN_RECOVERY = 'page::recovery';
+/** Their keys in the list begin so: no hub's does (a hub's are `source:workspace:key`). */
+const OWN = 'page::';
+export const OWN_UPDATE = `${OWN}update`;
+export const OWN_RECOVERY = `${OWN}recovery`;
+export const OWN_NOT_KEPT = `${OWN}notkept`;
 
-export interface OwnNotificationsOptions {
-  /** An update waiting (0514), its notice said again where it is opened. */
-  updateWaiting: Readonly<Ref<UpdateWaiting | null>>;
-  /** Your recovery key on this device only (0577, 0949), and Save it… in Settings › You, where it is opened. */
-  recoveryHere: Readonly<Ref<boolean>>;
-  openRecovery: () => void;
+/** One of the window's own that waits. */
+export interface OwnEntry {
+  /** Its key in the list (`page::…`). */
+  key: string;
+  kind: string;
+  /** Urgent: in the one bar, not the mark. */
+  urgent?: boolean;
+  title: string;
+  body?: string;
+  /** Its buttons, each done by the window. */
+  actions?: { id: string; label: string; run: () => void }[];
+  /** Opened from the mark or its row; none: its first button. */
+  open?: () => void;
+  /** Dismissed for good, as the window remembers it itself; none: for as long as the window is open. */
+  dismiss?: () => void;
+}
+
+/** An update waiting (0514): its notice's own buttons (Restart now, Update anyway, its release notes), by their place; opened, its notice said again. */
+export function updateEntry(w: UpdateWaiting, say: () => void): OwnEntry {
+  return {
+    key: OWN_UPDATE,
+    kind: 'update',
+    title: w.kind === 'ready' ? S.app.updateReadySign : S.app.updateHeldSign,
+    body: w.kind === 'ready' ? S.app.updateReadySignTip(w.version) : S.app.updateHeldSignTip(w.version),
+    actions: (w.notice.actions ?? []).slice(0, NOTIFICATION_ACTIONS_MOST).map((a, i) => ({ id: String(i), label: a.label, run: () => a.run() })),
+    open: say,
+  };
+}
+
+/** Your recovery key on this device only (0577, 0949): Save it…, in Settings › You. */
+export function recoveryEntry(save: () => void): OwnEntry {
+  return { key: OWN_RECOVERY, kind: 'recovery', title: S.app.recoverySign, body: S.account.recoveryHere, actions: [{ id: 'save', label: S.account.saveRecovery, run: save }] };
+}
+
+/** Changes of yours that were not kept, in `files` files not yet seen here (1084): work of yours at risk, so urgent; See them…; dismissed, they are seen. */
+export function notKeptEntry(files: number, see: () => void, seen: () => void): OwnEntry {
+  return { key: OWN_NOT_KEPT, kind: 'needs', urgent: true, title: S.notKept.title(files), actions: [{ id: 'see', label: S.notKept.see, run: see }], dismiss: seen };
 }
 
 /** The window's own that wait: as listed, opened, dismissed. */
-export function useOwnNotifications(o: OwnNotificationsOptions) {
-  const { notice } = useShellState();
+export function useOwnNotifications(entries: () => readonly OwnEntry[]) {
   /** Since when each is true, as this window saw it. */
   const since = new Map<string, number>();
   const dismissed = ref<ReadonlySet<string>>(new Set());
-  const one = (key: string, kind: string, title: string, body: string, actions: NotificationAction[]): NotificationListed => {
-    if (!since.has(key)) since.set(key, Date.now());
-    return { key, source: 'core', kind, nature: 'condition', importance: 'normal', title, body, actions, at: since.get(key)!, ...(dismissed.value.has(key) ? { dismissed: true as const } : {}) };
-  };
-  /** The update's buttons: its notice's own (Restart now, Update anyway, its release notes), by their place. */
-  const updateActions = (w: UpdateWaiting): NotificationAction[] => (w.notice.actions ?? []).slice(0, NOTIFICATION_ACTIONS_MOST).map((a, i) => ({ id: String(i), label: a.label }));
-  /** An update first; then your recovery key. */
-  const listed = computed((): NotificationListed[] => {
-    const w = o.updateWaiting.value;
-    return [
-      ...(w ? [one(OWN_UPDATE, 'update', w.kind === 'ready' ? S.app.updateReadySign : S.app.updateHeldSign, w.kind === 'ready' ? S.app.updateReadySignTip(w.version) : S.app.updateHeldSignTip(w.version), updateActions(w))] : []),
-      ...(o.recoveryHere.value ? [one(OWN_RECOVERY, 'recovery', S.app.recoverySign, S.account.recoveryHere, [{ id: 'save', label: S.account.saveRecovery }])] : []),
-    ];
-  });
+  const now = computed(() => entries());
+  const listed = computed((): NotificationListed[] =>
+    now.value.map((e) => {
+      if (!since.has(e.key)) since.set(e.key, Date.now());
+      const actions = (e.actions ?? []).map(({ id, label }) => ({ id, label }));
+      return {
+        key: e.key,
+        source: 'core',
+        kind: e.kind,
+        nature: 'condition' as const,
+        importance: e.urgent ? ('urgent' as const) : ('normal' as const),
+        title: e.title,
+        ...(e.body ? { body: e.body } : {}),
+        ...(actions.length ? { actions } : {}),
+        at: since.get(e.key)!,
+        ...(dismissed.value.has(e.key) ? { dismissed: true as const } : {}),
+      };
+    }),
+  );
   // One over is another when true again: not dismissed, and since then.
-  watch(listed, (now) => {
-    const keys = new Set(now.map((n) => n.key));
+  watch(listed, (list) => {
+    const keys = new Set(list.map((n) => n.key));
     for (const key of [...since.keys()]) if (!keys.has(key)) since.delete(key);
     if ([...dismissed.value].some((key) => !keys.has(key))) dismissed.value = new Set([...dismissed.value].filter((key) => keys.has(key)));
   });
-  const own = (key: string) => key === OWN_UPDATE || key === OWN_RECOVERY;
+  const one = (key: string) => now.value.find((e) => e.key === key);
   return {
     listed,
-    own,
-    /** One of them opened: the update's notice said again (Restart now, or Update anyway); your recovery key, Save it…. */
+    own: (key: string) => key.startsWith(OWN),
+    /** One of them opened: what the window shows for it, else its first button's. */
     open(key: string): void {
-      if (key === OWN_UPDATE && o.updateWaiting.value) notice.value = o.updateWaiting.value.notice;
-      else if (key === OWN_RECOVERY && o.recoveryHere.value) o.openRecovery();
+      const e = one(key);
+      (e?.open ?? e?.actions?.[0]?.run)?.();
     },
-    /** A button of one pressed, in the list: the update's own; your recovery key's Save it…. */
+    /** A button of one pressed, in the bar or the list. */
     act(key: string, action: string): void {
-      if (key === OWN_UPDATE) o.updateWaiting.value?.notice.actions?.[Number(action)]?.run();
-      else if (key === OWN_RECOVERY && o.recoveryHere.value) o.openRecovery();
+      one(key)?.actions?.find((a) => a.id === action)?.run();
     },
     dismiss(key: string): void {
-      if (own(key)) dismissed.value = new Set([...dismissed.value, key]);
+      const e = one(key);
+      if (e?.dismiss) e.dismiss();
+      else if (e) dismissed.value = new Set([...dismissed.value, key]);
     },
   };
 }

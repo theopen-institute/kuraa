@@ -100,7 +100,7 @@ import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { contributedTo, providersFor } from './pointsInUse.js';
-import { useOwnNotifications } from './ownNotifications.js';
+import { notKeptEntry, recoveryEntry, updateEntry, useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -1218,8 +1218,8 @@ const openSyncNow = () => openSync.value;
 /** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
 const saving = computed(() => status.value?.saving ?? null);
 
-// Your changes that were not kept, in any file (1084; notKept.ts): over the page until seen. Not said of the one open,
-// whose own bar says so.
+// Your changes that were not kept, in any file (1084; notKept.ts): in the one bar over the page until seen (1114 §3),
+// as one of the window's own that wait (ownNotifications.ts). Not said of the one open, whose own bar says so.
 const notKeptToSay = computed(() => unseenOf(link.value?.notKept ?? []).filter((f) => f.path !== path.value));
 /** Those the dialog lists, while it is open. */
 const notKeptShown = shallowRef<NotKeptFile[] | null>(null);
@@ -1423,8 +1423,17 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   pageMountOf,
 });
 
-// What the window itself knows waits (an update, your recovery key), with the hub's list: one list (1114 §1, §2).
-const ownNotifications = useOwnNotifications({ updateWaiting, recoveryHere, openRecovery: () => openSettingsAt({ section: 'you', open: 'save-recovery' }) });
+// What the window itself knows waits (an update, your recovery key, changes of yours not kept), with the hub's list:
+// one list (1114 §1, §2).
+const ownNotifications = useOwnNotifications(() => {
+  const update = updateWaiting.value;
+  const notKept = notKeptToSay.value;
+  return [
+    ...(update ? [updateEntry(update, () => (notice.value = update.notice))] : []),
+    ...(recoveryHere.value ? [recoveryEntry(() => openSettingsAt({ section: 'you', open: 'save-recovery' }))] : []),
+    ...(notKept.length ? [notKeptEntry(notKept.length, () => (notKeptShown.value = notKept), () => seeNotKept(notKept))] : []),
+  ];
+});
 const allNotifications = computed(() => [...ownNotifications.listed.value, ...notifications.listed.value]);
 /**
  * One of the device's notifications opened (1114 §1, §2): the window's own as the window shows it; another seen, and
@@ -1531,7 +1540,7 @@ function pressMark() {
   if (!openNotificationList()) sayWaiting();
 }
 // The one bar (1114 §3): what is urgent of the device's notifications, the first with its own buttons, and how many more.
-const urgent = computed(() => waitingOf(notifications.listed.value).urgent);
+const urgent = computed(() => waitingOf(allNotifications.value).urgent);
 /** The workspace an urgent one is of, by its name, where that is not the one open. */
 const urgentIn = computed(() => elsewhereName(urgent.value[0]));
 /** A button of a notification's pressed: answered by the component that raised it; why it did nothing said, where it did not. */
@@ -1707,16 +1716,10 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     <!-- What is urgent of the device's notifications (1114 §3): one bar, the first with its own buttons, and how many more. -->
     <div v-if="urgent[0]" class="banner warn" role="alert" data-testid="notification-bar">
       <strong>{{ urgentIn ? S.app.inWorkspace(urgentIn, urgent[0].title) : urgent[0].title }}</strong> {{ urgent[0].body }}
-      <button v-for="a in urgent[0].actions ?? []" :key="a.id" type="button" :disabled="pressing" :data-testid="`notification-bar-${a.id}`" @click="pressNotification(urgent[0], a.id)">{{ a.label }}</button>
-      <button type="button" data-testid="notification-bar-dismiss" @click="notifications.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>
+      <button v-for="a in urgent[0].actions ?? []" :key="a.id" type="button" :disabled="pressing" :data-testid="`notification-bar-${a.id}`" @click="notificationsService.act(urgent[0].key, a.id)">{{ a.label }}</button>
+      <button type="button" data-testid="notification-bar-dismiss" @click="notificationsService.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>
       <button v-if="urgent.length > 1 && notificationLists.length" type="button" data-testid="notification-bar-more" @click="openNotificationList">{{ S.app.andMore(urgent.length - 1) }}</button>
       <span v-else-if="urgent.length > 1" class="muted" data-testid="notification-bar-more">{{ S.app.andMore(urgent.length - 1) }}</span>
-    </div>
-    <!-- Changes of yours that were not kept, in any file (1084): said once, wherever you are in it. -->
-    <div v-if="notKeptToSay.length" class="banner warn" role="status" data-testid="not-kept-banner">
-      {{ S.notKept.title(notKeptToSay.length) }}
-      <button type="button" data-testid="not-kept-see" @click="notKeptShown = notKeptToSay">{{ S.notKept.see }}</button>
-      <button type="button" data-testid="not-kept-dismiss" @click="seeNotKept(notKeptToSay)">{{ S.common.dismiss }}</button>
     </div>
     <!-- Someone claimed ownership of it, or it goes on as two copies (1074): said once, wherever you are in it. -->
     <div v-for="n in copiesToSay" :key="n.key" class="banner warn" role="status" data-testid="copies-banner">

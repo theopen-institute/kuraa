@@ -1,0 +1,53 @@
+// What the window itself knows waits, as entries of the one list (ownNotifications.ts; 1114 §1–§3): each a key, its
+// words and its buttons done by the window; what is urgent of them takes the bar, not the mark; dismissed for good
+// where the window remembers that itself, else while it is open and while it stays true.
+import { describe, expect, it } from 'vitest';
+import { nextTick, ref } from 'vue';
+import type { UpdateWaiting } from '../src/appKeys.js';
+import { waitingOf } from '../src/notificationList.js';
+import { notKeptEntry, OWN_NOT_KEPT, OWN_RECOVERY, OWN_UPDATE, recoveryEntry, updateEntry, useOwnNotifications } from '../src/ownNotifications.js';
+
+describe('the window’s own that wait (1114)', () => {
+  it('are entries of the one list: an update and your recovery key in the mark, changes not kept in the bar; their buttons done by the window', async () => {
+    const did: string[] = [];
+    const update = ref<UpdateWaiting | null>({ kind: 'ready', version: '9.0.0', notice: { kind: 'info', text: 'Kuraa 9 is ready', actions: [{ label: 'Restart now', run: () => void did.push('restart') }] } } as UpdateWaiting);
+    const recovery = ref(true);
+    const notKept = ref(2);
+    const own = useOwnNotifications(() => [
+      ...(update.value ? [updateEntry(update.value, () => void did.push('update said'))] : []),
+      ...(recovery.value ? [recoveryEntry(() => void did.push('save recovery'))] : []),
+      ...(notKept.value ? [notKeptEntry(notKept.value, () => void did.push('see'), () => void (notKept.value = 0))] : []),
+    ]);
+    expect(own.listed.value.map((n) => [n.key, n.importance, n.nature, (n.actions ?? []).map((a) => a.label).join('|')])).toEqual([
+      [OWN_UPDATE, 'normal', 'condition', 'Restart now'],
+      [OWN_RECOVERY, 'normal', 'condition', expect.any(String)],
+      [OWN_NOT_KEPT, 'urgent', 'condition', 'See them…'],
+    ]);
+    expect(own.listed.value[2]!.title).toBe('Your changes to 2 files were not kept.');
+    const keys = () => {
+      const { urgent, waits } = waitingOf(own.listed.value);
+      return [urgent.map((n) => n.key), waits.map((n) => n.key)];
+    };
+    expect(keys()).toEqual([[OWN_NOT_KEPT], [OWN_UPDATE, OWN_RECOVERY]]);
+    expect([own.own(OWN_NOT_KEPT), own.own('core:w1:held')]).toEqual([true, false]);
+    // Opened from the mark: what the window shows for it, else its first button. A button pressed: done by the window.
+    own.open(OWN_UPDATE);
+    own.open(OWN_RECOVERY);
+    own.act(OWN_UPDATE, '0');
+    own.act(OWN_NOT_KEPT, 'see');
+    own.act(OWN_NOT_KEPT, 'other');
+    expect(did).toEqual(['update said', 'save recovery', 'restart', 'see']);
+    // Dismissed: the update for as long as the window is open and it waits (in the list still); changes not kept for
+    // good, as the window remembers them seen, so they are over.
+    own.dismiss(OWN_UPDATE);
+    own.dismiss(OWN_NOT_KEPT);
+    expect(keys()).toEqual([[], [OWN_RECOVERY]]);
+    expect(own.listed.value.map((n) => [n.key, !!n.dismissed])).toEqual([[OWN_UPDATE, true], [OWN_RECOVERY, false]]);
+    // Over, and true again later: another, not dismissed.
+    update.value = null;
+    await nextTick();
+    update.value = { kind: 'held', version: '9.1.0', notice: { kind: 'info', text: 'Held' } } as UpdateWaiting;
+    await nextTick();
+    expect(keys()).toEqual([[], [OWN_UPDATE, OWN_RECOVERY]]);
+  });
+});

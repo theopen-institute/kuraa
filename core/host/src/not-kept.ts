@@ -70,7 +70,8 @@ export const TOLD_MS = 30 * 24 * 60 * 60_000;
  * Every file's changes not kept lately (1084), whoever made them, for the person whose they are to be told of them
  * wherever they are: a file never taken in is not there to be opened, and nothing said so (1005). Each history is read
  * once, then only what came to it since. One whose file has had the same text since, put back by whoever may (1005,
- * 1039) or made again, is told of no more.
+ * 1039) or made again, is told of no more. Nor one that took no words with it (1098): its text is in the workspace, at
+ * any path, or it was a deletion, so a move not kept is not told of.
  */
 export class NotKeptLately {
   /** Of each history (its ref): as far as it was read, and what it kept out that it has not had since. */
@@ -95,6 +96,7 @@ export class NotKeptLately {
     const had = this.read.get(ref);
     if (had?.tip === tip) return had.found;
     const found = new Map<string, NotKeptLate>();
+    const texts = this.texts();
     for (const { oid: merge, message, committer } of await git.log({ from: [tip], ...(had ? { not: [had.tip] } : {}), since: new Date(since), ...REFUSING })) {
       for (const r of refusalsIn(message)) {
         // The app's own files (a folder's order, its settings) are no one's to be told of.
@@ -103,7 +105,7 @@ export class NotKeptLately {
       }
     }
     for (const c of had?.found ?? []) if (c.outAt >= since && !found.has(`${c.commit} ${c.path}`)) found.set(`${c.commit} ${c.path}`, c);
-    for (const [key, c] of found) if (await this.hadSince(tip, c)) found.delete(key);
+    for (const [key, c] of found) if (await this.hadSince(tip, c, texts)) found.delete(key);
     const kept = [...found.values()];
     this.read.set(ref, { tip, found: kept });
     return kept;
@@ -115,10 +117,23 @@ export class NotKeptLately {
     return c && { commit, path, merge, at: c.author.time * 1000, outAt: (out ?? c.author.time) * 1000, signer: await commitSigner(this.git, commit) };
   }
 
-  /** Whether a history has had the file as the change left it (a deletion: without it) since the merge that kept it out. */
-  private async hadSince(tip: string, c: NotKeptLate): Promise<boolean> {
+  /** What every file is at a commit, whatever its path: each commit read once. */
+  private texts(): (commit: string) => Promise<ReadonlySet<string>> {
+    const read = new Map<string, Promise<ReadonlySet<string>>>();
+    return (commit) => {
+      const had = read.get(commit) ?? this.git.list(commit, { recursive: true }).then((files) => new Set(files.map((f) => f.oid)));
+      read.set(commit, had);
+      return had;
+    };
+  }
+
+  /**
+   * Whether nothing written went with a change (1098): it left no text (a deletion), or a history has had its text since
+   * the merge that kept it out: in any file at that merge (a move) or now, or in its own file between the two.
+   */
+  private async hadSince(tip: string, c: NotKeptLate, texts: (commit: string) => Promise<ReadonlySet<string>>): Promise<boolean> {
     const text = await this.git.objectAt(c.commit, c.path);
-    if ((await this.git.objectAt(tip, c.path)) === text) return true;
+    if (!text || (await texts(tip)).has(text) || (await texts(c.merge!)).has(text)) return true;
     for (const x of await this.git.log({ from: [tip], not: [c.merge!], paths: [c.path] })) {
       if ((await this.git.objectAt(x.oid, c.path)) === text) return true;
     }

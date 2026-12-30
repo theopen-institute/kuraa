@@ -3,12 +3,14 @@
 // here its answer is given.
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startHost } from '../../../core/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
+
+const LONG = 'Old Files/6-respecting-network-and-battery.md';
 
 test('changes of yours not kept are said over the page: the file here opened, the other saved as a copy (1084)', async ({ page }) => {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-not-kept-'));
@@ -16,7 +18,8 @@ test('changes of yours not kept are said over the page: the file here opened, th
   git('init', '-q', '-b', 'main');
   git('config', 'user.name', 'Test Host');
   git('config', 'user.email', 'host@example.org');
-  writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+  mkdirSync(join(dir, 'Old Files'));
+  writeFileSync(join(dir, LONG), '# Notes\n');
   writeFileSync(join(dir, 'gone.md'), '# Gone\n\nWritten away.\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
@@ -28,13 +31,22 @@ test('changes of yours not kept are said over the page: the file here opened, th
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const file = (path: string, here: boolean, commits: string[]) => ({ path, file: path, commits, date: '2026-12-21T09:00:00Z', here });
-    await page.route('**/api/not-kept', (r) => r.fulfill({ json: { files: [file('gone.md', false, [commit]), file('notes.md', true, ['b'.repeat(40)])] } }));
+    await page.route('**/api/not-kept', (r) => r.fulfill({ json: { files: [file('gone.md', false, [commit]), file(LONG, true, ['b'.repeat(40)])] } }));
     await page.goto(`${h.url}/?token=${h.token}&name=Viewer&email=viewer%40example.org`);
     const bar = page.getByTestId('not-kept-banner');
     await expect(bar).toContainText('Your changes to 2 files were not kept.', { timeout: 15_000 });
     await page.getByTestId('not-kept-see').click();
     await expect(page.getByTestId('not-kept-file')).toHaveCount(2);
+    // At a phone's width, each name whole and its date under it, the button beside them (1098).
+    const wide = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 800 });
+    for (const row of await page.getByTestId('not-kept-file').all()) {
+      const [name, date, button] = await Promise.all([row.locator('.not-kept-name'), row.locator('.not-kept-date'), row.getByRole('button')].map(async (l) => (await l.boundingBox())!));
+      expect(date!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);
+      expect(button!.x).toBeGreaterThanOrEqual(name!.x + name!.width);
+    }
     if (process.env.KURAA_SHOT) await page.screenshot({ path: process.env.KURAA_SHOT });
+    await page.setViewportSize(wide);
     // Closed with nothing done, they are said still.
     await page.getByTestId('not-kept-close').click();
     await expect(bar).toContainText('2 files');

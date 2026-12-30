@@ -38,8 +38,10 @@ async function save(f: NotKeptFile) {
       <h2 id="not-kept-title">{{ S.notKept.heading }}</h2>
       <ul class="not-kept-list">
         <li v-for="f in files" :key="f.path" class="not-kept-file" data-testid="not-kept-file">
-          <span class="not-kept-name" :title="f.path">{{ f.path }}</span>
-          <span class="not-kept-date">{{ S.versions.date(f.date) }}</span>
+          <span class="not-kept-what">
+            <span class="not-kept-name">{{ f.path }}</span>
+            <span class="not-kept-date">{{ S.versions.date(f.date) }}</span>
+          </span>
           <button v-if="f.here" type="button" data-testid="not-kept-open" @click="emit('open', f.path)">{{ S.common.open }}</button>
           <button v-else type="button" :disabled="busy" data-testid="not-kept-save" @click="save(f)">{{ S.notKept.save }}</button>
         </li>
@@ -54,7 +56,10 @@ async function save(f: NotKeptFile) {
 
 <style scoped>
 .not-kept-list { list-style: none; margin: 0 0 var(--sp-12); padding: 0; max-height: 40vh; overflow: auto; }
-.not-kept-file { display: flex; gap: var(--sp-12); align-items: baseline; padding: var(--sp-4) 0; border-bottom: 1px solid var(--border); }
-.not-kept-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.not-kept-date { flex: none; color: var(--muted); }
+.not-kept-file { display: flex; gap: var(--sp-12); align-items: center; padding: var(--sp-4) 0; border-bottom: 1px solid var(--border); }
+/* The name whole, on as many lines as it needs, and its date under it. */
+.not-kept-what { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.not-kept-name { overflow-wrap: anywhere; }
+.not-kept-date { color: var(--muted); font-size: var(--fs-12); }
+.not-kept-file button { flex: none; }
 </style>

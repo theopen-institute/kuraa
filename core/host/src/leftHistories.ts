@@ -126,10 +126,13 @@ export class LeftHistories {
 
   /** `act` on one of them, by the folder it was of, looked at again first: refused where its folder is back, or something has it. */
   private async withLeft<T>(id: string, act: (folder: string) => Promise<T>): Promise<T> {
-    const folder = this.busy.has(id) ? null : await this.goneFrom(id);
-    if (!folder || this.busy.has(id)) throw new HttpError(409, 'That history is in use, or no longer here');
+    const refused = () => new HttpError(409, 'That history is in use, or no longer here');
+    if (this.busy.has(id)) throw refused();
+    // Taken before it is looked at: what is seen still holds as it is acted on.
     this.busy.add(id);
     try {
+      const folder = await this.goneFrom(id);
+      if (!folder) throw refused();
       return await act(folder);
     } finally {
       this.busy.delete(id);

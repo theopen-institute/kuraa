@@ -78,7 +78,7 @@ unlocked, and deleted once the page is there in front.
 
 ## Later
 
-- Measured on an iPhone, by the log's lines.
+- Measured on an iPhone, by the log's lines. *Done in [1096](1096-no-picture-of-the-last-screen.md)*.
 - The desktop app's page loaded while its hub gets ready, as the hub now allows.
 - The page's files served by the app itself, before the host's code is read: a second or more on the iPhone.
 - Bare's TCP tells that a server has closed before it has let go of it, and refuses a new one made at the same place in

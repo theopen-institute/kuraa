@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-362 not decided and 600 left for later, in 439 records.
+362 not decided and 601 left for later, in 440 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 71
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 72
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -3264,10 +3264,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1094-the-last-screen-shown-as-the-app-starts.md#later)):
 
-- Measured on an iPhone, by the log's lines.
 - The desktop app's page loaded while its hub gets ready, as the hub now allows.
 - The page's files served by the app itself, before the host's code is read: a second or more on the iPhone.
 - Bare's TCP tells that a server has closed before it has let go of it, and refuses a new one made at the same place in memory meanwhile: its authors to be told.
+
+### [1096](1096-no-picture-of-the-last-screen.md) No picture of the last screen as the iPhone app starts
+
+*Later* ([Later](1096-no-picture-of-the-last-screen.md#later)):
+
+- The half second from the page served to the hub serving, and the one after it until the workspace shown is open: the page is drawn by then, and waits for its files.
+- The second or more from the files shown to the editor ready: what the components ask meanwhile (`details/documents`, `shapes/shapes`) takes the host over a second.
 
 ## How Kuraa is made
 

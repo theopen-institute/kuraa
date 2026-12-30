@@ -583,6 +583,14 @@ export class Identity {
 
   // Signed records (records.ts) --------------------------------------------
 
+  /**
+   * Once the records that had come are taken and written: the node closing waits for it, so that nothing is written to
+   * its folder once it is closed (over what is there by then).
+   */
+  async written(): Promise<void> {
+    await this.serial(async () => undefined);
+  }
+
   /** The records this device has made or accepted (recordStore.ts). */
   records(): Promise<MemberRecord[]> {
     return this.store.records();

@@ -1427,6 +1427,8 @@ export class PeerNode {
     // Fetches under way end with their links: waited for, so none goes on writing (a pack taken in, its quarantine
     // taken away) once this device is closed.
     await timed('transfers ending', this.history.transfer.settled());
+    // And records that had come: written, not after.
+    await timed('records being kept', this.identity.written());
     await timed('the relay', this.transport.net.release());
     await timed(this.quitting ? 'the DHT' : 'the DHT, its notices taken back', this.transport.closeSwarm());
   }

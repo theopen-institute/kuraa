@@ -16,6 +16,8 @@ export const S = {
     problem: 'Not syncing:',
   },
   at: (when: string) => `Last checked ${when}.`,
+  /** Whether the site's drafts come here too (1108). */
+  drafts: 'Drafts too',
   keep: 'Sync now',
   keeping: 'Syncing…',
   unlink: 'Unlink',

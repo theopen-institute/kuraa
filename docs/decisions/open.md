@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-254 not decided and 391 left for later, in 335 records.
+246 not decided and 389 left for later, in 330 records.
 
 - [Writing in the editor](#writing-in-the-editor): 29
 - [Formats and files](#formats-and-files): 44
-- [Reading and research](#reading-and-research): 95
-- [The window](#the-window): 112
+- [Reading and research](#reading-and-research): 92
+- [The window](#the-window): 107
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 52
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 46
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
 ## Writing in the editor
@@ -476,14 +476,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0604-observations-by-day-and-a-field-memo-copied.md#not-decided)):
 
-- Whether ＋ on a day of the calendar makes an observation dated that day.
 - Whether the calendar shows field memos too, on the day of the observation they were written from.
 
 ### [0606](0606-khaani-dashboard-pared-back.md) Khaani's dashboard pared back, a page of its own for each line
 
 *Not decided* ([Not decided](0606-khaani-dashboard-pared-back.md#not-decided)):
 
-- Whether the calendar's List view, now beside the Field page's By day, is still wanted.
 - Whether Words over time comes back somewhere (a figure that opens it, say).
 - How many of each line the dashboard shows (eight, five, five) and whether a person sets it.
 
@@ -561,7 +559,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0873-a-site-linked-whole.md#not-decided)):
 
 - Whether a document of a linked place should be read only in the editor, as its banner says, rather than written over at the next change there.
-- Whether drafts belong in a backup by default, or only on the person's word.
 - Members: whether at all, and where (step 3).
 - Images a writer embedded from any other site: whether a feature may fetch an image (and only an image) from any host, without the page's word, for a backup to be whole.
 - Several sites of one kind for one person: the credential is one per kind now.
@@ -743,12 +740,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - iOS's own menus (UIMenu) and selection bar for Kuraa's actions: for an iOS component, later.
 
-### [0372](0372-in-and-out-of-a-set-by-dragging.md) In and out of a document set by dragging
-
-*Later* ([Not yet](0372-in-and-out-of-a-set-by-dragging.md#not-yet)):
-
-- Files that are not documents (an image, a PDF) dropped onto a set: taken into its folder and shown nowhere, as before.
-
 ### [0375](0375-a-sets-fields-under-the-title.md) A set's fields under each document's title
 
 *Later* ([Not done](0375-a-sets-fields-under-the-title.md#not-done)):
@@ -812,12 +803,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0489-panes-of-any-shape.md#not-yet)):
 
 - Keys to move between panes (to the one left, right, above, below), and to move a pane by the keyboard alone, other than its menu's edges.
-
-### [0493](0493-a-sets-title-opens-its-document.md) A set's title opens its document
-
-*Later* ([Not yet](0493-a-sets-title-opens-its-document.md#not-yet)):
-
-- ↗ is now a second way to do what the title does; it is kept for now, as the one mark on the row saying it opens.
 
 ### [0502](0502-links-to-settings-and-documents-by-id.md) Links to Settings, and to documents by their id
 
@@ -928,13 +913,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
 
-### [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) A notes workspace shown as the notes app shows it
-
-*Not decided* ([Not decided](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md#not-decided)):
-
-- Whether a notes workspace's files should be listed newest first, as the notes app lists them, in place of the order by title (0270).
-- Whether Return in the built-in field, with no note found, should make a note of that title, as the notes app's box does.
-
 ### [0878](0878-workspace-parameters.md) Workspace parameters
 
 *Not decided* ([Not decided](0878-workspace-parameters.md#not-decided)):
@@ -968,10 +946,6 @@ not listed. See the [index](README.md) for the records themselves.
 - The components' `styles`, 0.37 MB of the first script, are all put on the page as it starts, a component's with it whether its views are shown or not.
 
 ### [0930](0930-fewer-words-everywhere.md) Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error
-
-*Not decided* ([Not decided](0930-fewer-words-everywhere.md#not-decided)):
-
-- Whether a (?) on a phone, where nothing is pointed at, should open as a sheet.
 
 *Later* ([Later](0930-fewer-words-everywhere.md#later)):
 
@@ -2246,18 +2220,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#not-decided)):
 
 - The same for a person's window beside the first (0479): their hub's address and code would be opened instead.
-
-### [0852](0852-a-releases-files-named-one-way.md) A release's files named one way, and only those something reads
-
-*Not decided* ([Not decided](0852-a-releases-files-named-one-way.md#not-decided)):
-
-- Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the release itself.
-
-### [0936](0936-reports-of-what-went-wrong.md) Reports of what went wrong: a device's logs sent, sealed, to a server that takes them
-
-*Not decided* ([Not decided](0936-reports-of-what-went-wrong.md#not-decided)):
-
-- Whether the key should be kept off the server, so that only the developer's computer opens reports (the server keeping sealed copies it cannot read).
 
 ### [0943](0943-the-page-reconnects-as-it-comes-back.md) The page reconnects as it comes back to the front
 

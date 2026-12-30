@@ -464,9 +464,9 @@ describe('a released server', () => {
     try {
       answer([every, `${every}.sig`, mine, `${mine}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
       expect(await latestRelease('o/r')).toMatchObject({ version: '0.2.0', archive: asset(mine).browser_download_url, signature: asset(`${mine}.sig`).browser_download_url });
-      // Only one with every platform's (as releases before 0.31 carried too), or another platform's: nothing to take.
+      // Only one with every platform's (as releases before 0.31 carried too), or another platform's: said, not taken for there being nothing newer (1108).
       answer([every, `${every}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
-      expect(await latestRelease('o/r')).toBeNull();
+      await expect(latestRelease('o/r')).rejects.toThrow('no server for this computer');
     } finally {
       vi.restoreAllMocks();
     }

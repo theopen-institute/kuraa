@@ -4,6 +4,10 @@ area: research
 ---
 # 0604 · Observations by day, and a field memo begun as a copy
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1108](1108-ten-open-questions-answered.md).
+<!-- /made -->
+
 Extends [0570](0570-kuraa-khaani.md)'s dashboard and its *Field* line, on [0598](0598-an-observations-date-and-location.md)'s
 `khaani-date:` and [0602](0602-an-observations-date-from-another-field.md)'s observations dated from another field.
 
@@ -95,4 +99,5 @@ duplicated outside Kuraa, a whole text pasted) carries none and counts as writte
 ## Not decided
 
 - Whether ＋ on a day of the calendar makes an observation dated that day.
+  *Done in [1108](1108-ten-open-questions-answered.md).*
 - Whether the calendar shows field memos too, on the day of the observation they were written from.

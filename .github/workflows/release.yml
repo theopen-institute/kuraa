@@ -176,7 +176,7 @@ jobs:
           | Debian, Ubuntu, Mint and the like | \`Kuraa-linux-x64.deb\` |
           | Fedora, openSUSE and the like | \`Kuraa-linux-x64.rpm\` |
           | any other Linux | \`Kuraa-linux-x64.AppImage\` |
-          | a server | \`kuraa-server-$v-linux-x64.tar.gz\`, or another system's: see [Servers]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/wiki/Servers) |
+          | a server (Linux) | \`kuraa-server-$v-linux-x64.tar.gz\`: see [Servers]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/wiki/Servers) |
 
           On Linux, \`arm64\` in place of \`x64\` is for Arm processors. Kuraa updates itself once installed: \`latest.json\`, the \`update-…\` files and each server's \`.sig\` are what installed copies and servers update from, not to open.
           EOF
@@ -371,17 +371,13 @@ jobs:
           '
 
   # The signer (0743, step 3), each platform's program for the server's archives: pure Rust, built for each platform a
-  # server runs on (Linux's static, on musl, for any distribution), carried beside its native parts (build-server.mjs).
+  # server is released for (Linux alone since 1108: static, on musl, for any distribution), carried beside its native parts (build-server.mjs).
   signer:
     needs: [tag]
     strategy:
       fail-fast: true
       matrix:
         include:
-          - { os: macos-latest, target: aarch64-apple-darwin, platform: darwin-arm64 }
-          - { os: macos-latest, target: x86_64-apple-darwin, platform: darwin-x64 }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc, platform: win32-x64 }
-          - { os: windows-latest, target: aarch64-pc-windows-msvc, platform: win32-arm64 }
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-musl, platform: linux-x64 }
           - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-musl, platform: linux-arm64 }
     runs-on: ${{ matrix.os }}
@@ -392,13 +388,11 @@ jobs:
         with:
           ref: ${{ needs.tag.outputs.tag }}
       - run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add ${{ matrix.target }}
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: sudo apt-get update && sudo apt-get install -y musl-tools
       - run: cargo build --release --locked --manifest-path core/signer/Cargo.toml --target ${{ matrix.target }} --bin kuraa-signer
-      - shell: bash
-        run: |
+      - run: |
           mkdir -p "signer/${{ matrix.platform }}"
-          cp core/signer/target/${{ matrix.target }}/release/kuraa-signer${{ runner.os == 'Windows' && '.exe' || '' }} "signer/${{ matrix.platform }}/"
+          cp core/signer/target/${{ matrix.target }}/release/kuraa-signer "signer/${{ matrix.platform }}/"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: signer-${{ matrix.platform }}
@@ -492,12 +486,10 @@ jobs:
         run: |
           set -eu
           v="${TAG#v}"
-          platforms="darwin-arm64 darwin-x64 win32-x64 win32-arm64 linux-x64 linux-arm64"
-          test "$(ls server/*.tar.gz | wc -l)" -eq 6
+          platforms="linux-x64 linux-arm64"
+          test "$(ls server/*.tar.gz | wc -l)" -eq 2
           for p in $platforms; do
-            # Named mac-… and windows-… (0852); its native parts inside under Node's name.
-            named=$(sed -e 's/^darwin-/mac-/' -e 's/^win32-/windows-/' <<<"$p")
-            a="server/kuraa-server-$v-$named.tar.gz"
+            a="server/kuraa-server-$v-$p.tar.gz"
             test -f "$a" || { echo "no $a"; exit 1; }
             if tar -tzf "$a" | grep -v -E "^kuraa-server-$v/" | grep -q .; then echo "$a: entries outside kuraa-server-$v/"; exit 1; fi
             if tar -tzf "$a" | grep -q -E '(^|/)\.\.(/|$)'; then echo "$a: entries naming .."; exit 1; fi
@@ -523,7 +515,7 @@ jobs:
             const fs = require("node:fs");
             const key = createPrivateKey(process.env.SERVER_SIGNING_KEY);
             const files = fs.readdirSync("server").filter((f) => f.endsWith(".tar.gz"));
-            if (files.length !== 6) throw new Error("expected six archives, one for each platform (0492), found " + files.length);
+            if (files.length !== 2) throw new Error("expected two archives, one for each processor (1108), found " + files.length);
             for (const f of files) fs.writeFileSync("server/" + f + ".sig", sign(null, fs.readFileSync("server/" + f), key).toString("base64") + "\n");
           '
       - name: Add it to the draft

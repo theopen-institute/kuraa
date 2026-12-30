@@ -6,7 +6,7 @@ changes: [0601]
 # 0877 · A notes workspace shown as the notes app shows it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0878](0878-workspace-parameters.md).
+> Changed by [0878](0878-workspace-parameters.md) and [1108](1108-ten-open-questions-answered.md).
 <!-- /made -->
 
 **Status: built; its branches on "notes" made parameters of the workspace's by
@@ -67,8 +67,8 @@ no component's host half (0601 §2, step 2), and Search's is one.
 ## Not decided
 
 - Whether a notes workspace's files should be listed newest first, as the notes app lists them, in place of the order
-  by title (0270).
+  by title (0270). *Done in [1108](1108-ten-open-questions-answered.md).*
 - Whether Return in the built-in field, with no note found, should make a note of that title, as the notes app's box
-  does.
+  does. *Done in [1108](1108-ten-open-questions-answered.md).*
 - A note named `untitled-…` by an older Kuraa, or made by hand: it is shown by that name, where the notes app shows the
   same; nothing is renamed. *Answered in the item itself.*

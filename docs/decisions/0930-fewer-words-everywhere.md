@@ -6,7 +6,7 @@ changes: [0044, 0152, 0457, 0854, 0876]
 # 0930 · Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1014](1014-a-line-earns-its-place.md).
+> Changed by [1014](1014-a-line-earns-its-place.md) and [1108](1108-ten-open-questions-answered.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-19): *"Kuraa's user-facing text is confusing and too verbose. Where possible, people
@@ -81,6 +81,7 @@ log lines and what a component's author reads when a manifest is refused.
 ## Not decided
 
 - Whether a (?) on a phone, where nothing is pointed at, should open as a sheet.
+  *Done in [1108](1108-ten-open-questions-answered.md).*
 
 ## Later
 

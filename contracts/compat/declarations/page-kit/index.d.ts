@@ -1279,10 +1279,10 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.2";
-    readonly 'kuraa.page.files': "1.7";
+    readonly 'kuraa.page.files': "1.8";
     readonly 'kuraa.page.window': "1.4";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.8";
+    readonly 'shell.surfaces': "2.9";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.3";
@@ -1294,7 +1294,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.views': "1.3";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
-    readonly 'shell.search': "1.0";
+    readonly 'shell.search': "1.1";
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
@@ -1483,6 +1483,12 @@ interface NavigationFile {
      * @since kuraa.page.files 1.3
      */
     besideGone?: string;
+    /**
+     * When it last changed on the host's disk, in ms, where the workspace lists its newest first (1108: a notes
+     * workspace), as the order reads it (feature-kit's `byShownName`). Absent elsewhere.
+     * @since kuraa.page.files 1.8
+     */
+    modified?: number;
 }
 /**
  * The kinds of component Settings › Components has a part for (0183): `blocks`, block renderers (0196, step 12). What
@@ -1627,6 +1633,13 @@ interface SearchField {
     set?(query: string, caret?: number): void;
     /** Where the cursor is in what is typed (its end, where the field has no cursor). As `set`. */
     caret?(): number;
+    /**
+     * Told by the search as it answers: whether anything was found for this query, typed as it is. Where nothing is, Return
+     * in a field built in above the files makes a document called that (1108); a query that is not a title (a condition,
+     * a pattern that could not be read) is said found. The field is navigation's: one may not give it.
+     * @since shell.search 1.1
+     */
+    found?(query: string, any: boolean): void;
 }
 
 /**
@@ -4093,6 +4106,12 @@ interface NavigationRegion {
      * offered. @since shell.surfaces 2.1
      */
     mayMakeHere?(): boolean;
+    /**
+     * A new document by its title, where `newDocument` makes it, made and opened, the cursor in its text (1108: Return in
+     * the search built in, with nothing found); one there already by that name opened instead. Whether it was: false where
+     * it could not be made, once that is said. Absent from a core before it. @since shell.surfaces 2.9
+     */
+    newNamed?(title: string): Promise<boolean>;
     /** The workspace's surfaces beside the document with an icon (`Surface.icon`), to offer as buttons. */
     panelButtons(): {
         feature: string;

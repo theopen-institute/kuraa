@@ -80,12 +80,14 @@ declare const inAppFolder: (path: string) => boolean;
 declare const isAppPath: (path: string) => boolean;
 
 /**
- * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files).
- * @since feature-kit 5.0
+ * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files); and
+ * when it last changed, where the workspace lists its newest first (1108), else absent.
+ * @since feature-kit 5.0 (`modified`: 7.1)
  */
 interface OrderedFile {
     path: string;
     title?: string | null;
+    modified?: number;
 }
 /**
  * What the sidebar shows for a file: a document's title; for one without a title yet, when it was made, where its
@@ -94,8 +96,9 @@ interface OrderedFile {
  */
 declare const shownName: (f: OrderedFile) => string;
 /**
- * Files in the order people read them: documents without a title first (0270), the newest made first; then by title
- * (or filename), numbers in order, ignoring case; then by path.
+ * Files in the order people read them: documents without a title first (0270), the newest made first; then, where the
+ * workspace lists its newest first (1108: each file says when it changed), the last changed; then by title (or
+ * filename), numbers in order, ignoring case; then by path.
  * @since feature-kit 5.0
  */
 declare const byShownName: (a: OrderedFile, b: OrderedFile) => number;

@@ -27,6 +27,8 @@ interface SiteListed {
     place: string[];
     /** Its file's name there, without `.md` (its slug): unique in its collection. */
     name: string;
+    /** It is a draft there, seen by no reader: left out of a place linked to the site unless asked for (1.1, 1108). */
+    draft?: boolean;
 }
 /** A document of a site, read whole. */
 interface SiteDocument extends SiteListed {
@@ -139,6 +141,8 @@ interface SiteLinkView {
     at: string | null;
     documents: number;
     waiting: number;
+    /** The site's drafts come here too (1108). */
+    drafts: boolean;
 }
 
 export { SITE_CONNECTIONS, SITE_KINDS };

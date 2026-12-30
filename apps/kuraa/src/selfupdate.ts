@@ -60,7 +60,10 @@ export const releasePlatform = (platform: string) => platform.replace(/^darwin-/
 /** The archive's name in a release: this platform's (0492, 0852). */
 export const archiveName = (version: string, platform = `${process.platform}-${process.arch}`) => `kuraa-server-${version}-${releasePlatform(platform)}.tar.gz`;
 
-/** The latest published release on GitHub (pre-releases are never latest), or null if there is none. */
+/**
+ * The latest published release on GitHub (pre-releases are never latest), or null if there is none. One with no archive for
+ * this platform (a Mac or Windows, since 1108) said so, never taken for there being nothing newer.
+ */
 export async function latestRelease(repo: string): Promise<Release | null> {
   const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'kuraa-server' } });
   if (r.status === 404) return null;
@@ -71,7 +74,7 @@ export async function latestRelease(repo: string): Promise<Release | null> {
   const asset = (name: string) => body.assets?.find((a) => a.name === name);
   const name = archiveName(version);
   const archive = asset(name);
-  if (!archive) return null;
+  if (!archive) throw new Error(`kuraa ${version} has no server for this computer (${releasePlatform(`${process.platform}-${process.arch}`)}): releases carry Linux’s alone`);
   const digest = /^sha256:([0-9a-f]{64})$/i.exec(archive.digest ?? '');
   return { version, archive: archive.browser_download_url, signature: asset(`${name}.sig`)?.browser_download_url ?? null, checksum: digest ? digest[1]! : null };
 }

@@ -42,6 +42,8 @@ export interface SiteLink {
   by: Linker | null;
   /** The site's documents unlinked here: not brought in again. */
   left: string[];
+  /** The site's drafts come here too (1108): only when asked for. A link made before says nothing, and has them as it did. */
+  drafts: boolean;
 }
 
 /** The place a link file declares a link for: its folder, `''` for the top; null where the file is not a link file. */
@@ -59,12 +61,12 @@ export function readDeclared(file: string, text: string | null): SiteLink | null
   }
   if (!d || typeof d !== 'object' || typeof d.kind !== 'string' || typeof d.site !== 'string') return null;
   const left = Array.isArray(d.left) ? d.left.filter((x): x is string => typeof x === 'string') : [];
-  return { path, kind: d.kind, site: d.site, name: typeof d.name === 'string' ? d.name : '', by: linkerOf(d), left };
+  return { path, kind: d.kind, site: d.site, name: typeof d.name === 'string' ? d.name : '', by: linkerOf(d), left, drafts: d.drafts !== false };
 }
 
 /** A link file's text: its declaration, as JSON people can read. */
-export const declared = (l: { kind: string; site: string; name: string; left: string[] }, linker: Record<string, string>) =>
-  `${JSON.stringify({ kind: l.kind, site: l.site, name: l.name, ...linker, left: l.left }, null, 2)}\n`;
+export const declared = (l: { kind: string; site: string; name: string; left: string[]; drafts: boolean }, linker: Record<string, string>) =>
+  `${JSON.stringify({ kind: l.kind, site: l.site, name: l.name, ...linker, drafts: l.drafts, left: l.left }, null, 2)}\n`;
 
 /** A place as people read it: its folder, or the whole workspace. */
 export const shownPlace = (path: string) => (path ? `${path}/` : 'the whole workspace');
@@ -337,6 +339,8 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
       if (left.has(x.id)) continue;
       const want = wantAt(x);
       let at = docs.get(x.id);
+      // A draft not asked for (1108): not brought in; one here already (published once, or asked for then) is followed as ever.
+      if (x.draft && !l.drafts && !at) continue;
       if (at && at !== want) {
         // Moved here, or there (a draft published, its year): moved where the site's kind lays it out, if that is free.
         if (listing.has(want)) why.push(`${at} is not moved to ${want}, where something else is.`);
@@ -506,7 +510,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const file = at ? `${at}/${LINK_FILE}` : LINK_FILE;
     const kept = await readKept();
     const here = kept.here;
-    await ctx.create([{ path: file, text: declared({ kind: kindId, site: account.address, name: account.name, left: [] }, linkerFields(ctx.me(), by)) }], { message: `Link ${account.name} (${kind.label}) to ${shownPlace(at)}`, by });
+    await ctx.create([{ path: file, text: declared({ kind: kindId, site: account.address, name: account.name, left: [], drafts: false }, linkerFields(ctx.me(), by)) }], { message: `Link ${account.name} (${kind.label}) to ${shownPlace(at)}`, by });
     // Made here: kept in step here from the next round (0967).
     here[keyOf({ kind: kindId, site: account.address })] = at;
     await writeKept({ ...kept, here });
@@ -558,6 +562,16 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     await read();
   });
 
+  /** Whether a link's site brings its drafts here too (1108), said in its file: from the next round. Those here stay either way. */
+  const drafts = (path: string, on: boolean, by: Person | null) => queue(async () => {
+    const l = (await read()).get(path);
+    if (!l) throw new Error(`${shownPlace(path)} is not linked to a site.`);
+    if (l.drafts === on) return;
+    const file = path ? `${path}/${LINK_FILE}` : LINK_FILE;
+    await ctx.edit(file, (t) => (readDeclared(file, t) ? `${JSON.stringify({ ...(JSON.parse(t!) as object), drafts: on }, null, 2)}\n` : t), { message: `${on ? 'Bring' : 'Leave out'} the drafts of ${l.name || l.site}`, by });
+    await read();
+  });
+
   /** The links, as the page shows them. */
   const views = async (): Promise<SiteLinkView[]> => {
     const me = ctx.me();
@@ -571,7 +585,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
       return {
         path: l.path, kind: { id: l.kind, label: labelOf(l.kind) }, site: l.site, name: l.name,
         by: byView(me, l.by, mine), state: mine ? s?.state ?? 'waiting' : 'elsewhere', why: !mine && !other && s?.state !== 'elsewhere' ? elsewhereWhy(l.by) : s?.why ?? [], at: s?.at ?? null,
-        documents: s?.documents ?? 0, waiting: s?.waiting ?? 0,
+        documents: s?.documents ?? 0, waiting: s?.waiting ?? 0, drafts: l.drafts,
       };
     });
   };
@@ -635,5 +649,5 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
   /** Whether the whole workspace may be linked (isEmpty). */
   const empty = async () => isEmpty(await ctx.list());
 
-  return { round, link, unlink, views, empty, outside };
+  return { round, link, unlink, drafts, views, empty, outside };
 }

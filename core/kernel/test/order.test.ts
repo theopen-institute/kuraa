@@ -31,6 +31,18 @@ describe('documents without a title (0270)', () => {
   });
 });
 
+describe('a workspace that lists its newest first (1108)', () => {
+  it('has the last changed first in each folder, documents without a title still before them; folders by name', () => {
+    const files: OrderedFile[] = [
+      { path: 'b.md', title: 'B', modified: 3 }, { path: 'a.md', title: 'A', modified: 1 }, { path: 'c.md', title: 'C', modified: 2 },
+      { path: 'zoo/x.md', title: 'X', modified: 9 }, { path: 'art/y.md', title: 'Y', modified: 1 }, { path: 'art/z.md', title: 'Z', modified: 2 }, { path: 'untitled-20261203t0900z-aaaaa.md', title: null, modified: 0 },
+    ];
+    const tree = buildTree(files);
+    expect(tree.children.map((c) => c.name)).toEqual(['untitled-20261203t0900z-aaaaa.md', 'art', 'zoo', 'b.md', 'c.md', 'a.md']);
+    expect(tree.folders.get('art')!.children.map((c) => c.name)).toEqual(['z.md', 'y.md']);
+  });
+});
+
 describe('when a new document was made, in its name (0270)', () => {
   it('is stamped in UTC to the minute and read back', () => {
     const at = new Date(Date.UTC(2026, 5, 23, 16, 23, 45));

@@ -3,15 +3,17 @@
 // one file, with the web client beside it, pandoc.wasm and Typst's (0107, 0113), and
 // Hyperswarm's native parts (and libgit2's, where its release is pinned:
 // core/git-native/build/carry.mjs), in one folder that needs only Node 24
-// and git; then that folder as an archive for each platform it ships on, with
+// and git; then that folder as an archive for each platform it is released for (Linux alone since 1108), with
 // only that platform's native parts (0492) and, in web/, LICENSES.txt: Kuraa's
 // licence and those of everything that archive is built with (0965:
 // third-party-licences.mjs); and, with the release key, their
 // signatures. (Their checksums are the ones GitHub lists for them.)
 //
 //   node dev/scripts/build-server.mjs       → dist/server/kuraa-server-<version>-<platform>-<arch>.tar.gz
-//                                         for each platform (mac, windows or linux, then arm64 or x64:
-//                                         0852; inside, its native parts under Node's name, native/darwin-arm64/)
+//                                         for each platform it is released for: linux, x64 and arm64
+//   node dev/scripts/build-server.mjs darwin-arm64 …
+//                                         for those named, as Node names them, for a computer of your own (the
+//                                         archive says mac or windows: 0852; inside, its native parts under Node's name)
 //                                         (and .sig for each, with SERVER_SIGNING_KEY)
 //
 // The version is the app's (apps/tauri/package.json). KURAA_UPDATES
@@ -33,9 +35,12 @@ import { BINDING, NATIVE, nativePackageDir } from './native-addons.mjs';
 import { LICENCES_FILE, writeLicences } from './third-party-licences.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
 /** The Rust target the signer is built for on each (release.yml's signer job: Linux's static, on musl), to list its crates' licences by. */
 const SIGNER_TARGETS = { 'darwin-arm64': 'aarch64-apple-darwin', 'darwin-x64': 'x86_64-apple-darwin', 'win32-x64': 'x86_64-pc-windows-msvc', 'win32-arm64': 'aarch64-pc-windows-msvc', 'linux-x64': 'x86_64-unknown-linux-musl', 'linux-arm64': 'aarch64-unknown-linux-musl' };
+
+/** The platforms built for: Linux's, a release's (1108: no server for a Mac or Windows was ever downloaded), or those named. */
+const PLATFORMS = process.argv.length > 2 ? process.argv.slice(2) : ['linux-x64', 'linux-arm64'];
+for (const p of PLATFORMS) if (!Object.hasOwn(SIGNER_TARGETS, p)) throw new Error(`No server is built for ${p}: one of ${Object.keys(SIGNER_TARGETS).join(', ')}`);
 
 const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const where = (process.env.KURAA_UPDATES || '').trim();

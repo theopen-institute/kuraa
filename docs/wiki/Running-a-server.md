@@ -100,7 +100,7 @@ but a copy of the folder elsewhere would not know.
 - **Reports** ([0936](../decisions/0936-reports-of-what-went-wrong.md)): `kuraa server reports on` makes it take
   reports of what went wrong from people's devices (a server with a web side only): they send them encrypted to a key
   kept in its data folder (`components/server-reports/`, with the reports: whether it takes them is the reports
-  inbox's option `takes`), when they choose *Send a report…* or each day where they turned that on (Settings › You ›
+  inbox's option `takes`), or to one of your own that the server cannot open them with (below), when they choose *Send a report…* or each day where they turned that on (Settings › You ›
   Error logging, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server
   reports <id>` writes one out (what its person said, the app's errors, the device's logs; any character that would
   drive the terminal written as its code), `off` takes no more. It keeps at most 2,000 reports and 1 GiB, the oldest let
@@ -122,6 +122,19 @@ ssh <you>@<server> '~/.kuraa/server/kuraa server reports <code>'     # one, writ
 
 The code is the one its person was shown (*Its code is …*) and names in an issue. Add `--data <folder>` where the
 server keeps its data elsewhere. A report saved as a file by its person is the same JSON, read as it is.
+
+Whoever can read the server's data folder can read its reports so. To have them open on your own computer alone, make a
+key there and give the server its public half
+([1108](../decisions/1108-ten-open-questions-answered.md)). Your computer's own `kuraa` is
+meant here; in this repository, `pnpm -s server` in place of `kuraa server`.
+
+```sh
+kuraa server reports new-key ~/.kuraa/reports.key | ssh <you>@<server> '~/.kuraa/server/kuraa server reports key -'   # once; keep a copy of the file
+ssh <you>@<server> '~/.kuraa/server/kuraa server reports sealed' | kuraa server reports open ~/.kuraa/reports.key                      # the list
+ssh <you>@<server> '~/.kuraa/server/kuraa server reports sealed <code>' | kuraa server reports open ~/.kuraa/reports.key <code>        # one
+```
+
+Those sent before the key was given still open on the server, for the 30 days they are kept.
 - **Help:** `kuraa help` lists every command; `kuraa help server`, `kuraa server help join` or
   `kuraa server join --help` explains one, with its options and examples.
 - **Its git:** 2.38 or later, on the PATH its service has. An older one fails each merge of changes

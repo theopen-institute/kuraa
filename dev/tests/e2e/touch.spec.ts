@@ -804,6 +804,29 @@ test('how the workspace is kept, in Settings (1026): its lists within the part\'
   await kept.getByTestId('kept-files').scrollIntoViewIfNeeded();
 });
 
+test('a (?) on a phone (1108): a sheet at the window\'s foot, closed by its handle or beside it, Settings still open behind', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId('sidebar-settings').tap();
+  await page.getByTestId('settings-tab-workspace').tap();
+  const tip = page.getByTestId('settings-window').getByTestId('help-tip').first();
+  await tip.scrollIntoViewIfNeeded();
+  await tip.tap();
+  const sheet = page.getByTestId('help-tip-sheet');
+  await expect(sheet).toContainText(/\w+/);
+  const [box, size] = [(await sheet.boundingBox())!, page.viewportSize()!];
+  expect(Math.round(box.width)).toBe(size.width);
+  expect(Math.round(box.y + box.height)).toBe(size.height);
+  await expect(page.getByTestId('help-tip-text')).toHaveCount(0);
+  await sheet.locator('.window-sheet-grab').tap();
+  await expect(sheet).toHaveCount(0);
+  await tip.tap();
+  await expect(sheet).toBeVisible();
+  await page.touchscreen.tap(size.width / 2, 20);
+  await expect(sheet).toHaveCount(0);
+  await expect(tip).toBeVisible();
+});
+
 test('back in Settings by a swipe (0992): drawn in from the left edge, a section back to the list and a component\'s page back to its section; a short draw or a scroll does nothing, and the drawer behind is left as it was', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
   const drawerOpen = page.locator('.panes.nav-drawer:not(.nav-hidden)');

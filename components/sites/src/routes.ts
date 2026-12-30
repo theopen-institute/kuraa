@@ -29,6 +29,8 @@ const SiteLink = z.object({
   at: z.string().nullable(),
   documents: z.number(),
   waiting: z.number(),
+  /** The site's drafts come here too (1108). */
+  drafts: z.boolean(),
 });
 
 /** The places of this workspace linked to a site, as they stand; and whether it is empty, so that all of it may be linked (1085). */
@@ -45,6 +47,9 @@ export const LINK = defineRoute({
 
 /** A place's link undone: its documents the workspace's own from then; or, asked to (`documents: 'delete'`, 1086), deleted with it. */
 export const UNLINK = defineRoute({ method: 'POST', path: 'unlink', body: z.object({ path: z.string(NOT_A_PLACE).max(1000, NOT_A_PLACE), documents: z.enum(['keep', 'delete']).optional() }), reply: z.object({ ok: z.literal(true) }) });
+
+/** Whether the site's drafts come to a place linked here too (1108): those there already stay either way. */
+export const DRAFTS = defineRoute({ method: 'POST', path: 'drafts', body: z.object({ path: z.string(NOT_A_PLACE).max(1000, NOT_A_PLACE), drafts: z.boolean() }), reply: z.object({ ok: z.literal(true) }) });
 
 /** Every place linked here kept in step now, by this Kuraa where it is the linker's: how they stand after. */
 export const KEEP = defineRoute({ method: 'POST', path: 'keep', reply: z.object({ links: z.array(SiteLink) }) });

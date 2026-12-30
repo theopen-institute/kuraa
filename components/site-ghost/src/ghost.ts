@@ -136,6 +136,7 @@ export function placeOf(collection: string, status: string, publishedAt: unknown
 
 const listedOf = (collection: string, x: Record<string, unknown>): SiteListed => ({
   id: text(x.id), collection, version: text(x.updated_at), place: placeOf(collection, text(x.status), x.published_at), name: text(x.slug) || text(x.id),
+  ...(text(x.status) === 'draft' ? { draft: true } : {}),
 });
 
 /** A post or page read whole, as a site's document. */

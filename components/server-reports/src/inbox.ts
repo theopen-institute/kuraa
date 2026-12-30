@@ -3,8 +3,10 @@
 // and read by whoever runs the server (`kuraa server reports`, the core's command over this store: it opens them with the
 // key's seed, `seed()`).
 //
-// The key is kept in the same folder, so whoever can read the server's folder can read its reports: the sealing keeps
-// them from anyone who reaches the copies alone (a backup, a disk), not from the server's own account.
+// Its key is one of two (1108). A reader's own, made on their computer (`newReaderKey`), its public half alone given to the
+// server (`useReader`): the server then keeps what it cannot read, and the reports are opened on that computer. Or, none
+// given, one made here and kept in the same folder: whoever can read the server's folder can then read its reports, the
+// sealing keeping them only from who reaches the copies alone (a backup, a disk).
 import { randomBytes } from 'node:crypto';
 import { mkdir, open as openFile, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -39,9 +41,14 @@ export interface ReportKept {
 }
 
 interface KeyFile {
-  /** The key's seed, hex: what opens the reports. (Before 1001, a `takes` beside it: the component's option now.) */
-  secretKey: string;
+  /** The seed, hex, of a key made here: what opens the reports sealed to it. (Before 1001, a `takes` beside it: the component's option now.) */
+  secretKey?: string;
+  /** A reader's own key (1108), its public half, hex: what reports are sealed to from when it was given. A seed beside it opens those from before. */
+  readerKey?: string;
 }
+
+/** An X-Wing key's public half, hex, as a reader gives theirs. */
+const PUBLIC = /^[0-9a-f]{2432}$/;
 
 /** Why a report was not taken as it came (0969, S-2): what to answer, and to say. */
 export class ReportRefused extends Error {
@@ -78,6 +85,36 @@ async function writeWhole(file: string, text: string): Promise<void> {
 /** An X-Wing key's public half, from its seed. */
 const publicOf = (seed: Buffer): Buffer => Buffer.from(xwing.keygen(seed).publicKey);
 
+/** A reader's own key (1108) made on their computer: its seed in `file`, never written over; its public half, hex, to give the server. */
+export async function newReaderKey(file: string): Promise<string> {
+  const seed = randomBytes(32);
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  const h = await openFile(file, 'wx', 0o600).catch((e: NodeJS.ErrnoException) => {
+    throw e.code === 'EEXIST' ? new Error(`${file} is there already: it is not written over`) : e;
+  });
+  try {
+    await h.writeFile(`${seed.toString('hex')}\n`);
+    await h.sync();
+  } finally {
+    await h.close();
+  }
+  return publicOf(seed).toString('hex');
+}
+
+/** A reader's own key's seed, from its file. */
+export async function readerSeed(file: string): Promise<Buffer> {
+  const text = (await readFile(file, 'utf8')).trim();
+  if (!/^[0-9a-f]{64}$/.test(text)) throw new Error(`${file} is not a key for reports`);
+  return Buffer.from(text, 'hex');
+}
+
+/** A sealed report as a line, to go from the server to its reader's computer; and one read back, null for any other line. */
+export const reportLine = (id: string, sealed: Buffer) => `${id} ${sealed.toString('base64')}\n`;
+export function lineReport(line: string): { id: string; sealed: Buffer } | null {
+  const [id, sealed, more] = line.trim().split(' ');
+  return id && sealed && !more && ID.test(id) && /^[A-Za-z0-9+/]+=*$/.test(sealed) ? { id, sealed: Buffer.from(sealed, 'base64') } : null;
+}
+
 export class ReportInbox {
   constructor(readonly dir: string, private readonly log?: (m: string) => void, private readonly o: { bytesMost?: number } = {}) {}
 
@@ -85,16 +122,34 @@ export class ReportInbox {
     return join(this.dir, 'key.json');
   }
 
-  /** The key's seed, as kept; null where there is none. What opens a report (the core's `kuraa server reports`). */
-  async seed(): Promise<Buffer | null> {
+  private async kept(): Promise<KeyFile> {
     const text = await readIfThere(this.keyFile);
-    if (!text) return null;
-    const v = JSON.parse(text) as Partial<KeyFile>;
-    return typeof v.secretKey === 'string' && /^[0-9a-f]{64}$/.test(v.secretKey) ? Buffer.from(v.secretKey, 'hex') : null;
+    return text ? (JSON.parse(text) as KeyFile) : {};
   }
 
-  /** The key reports are sealed to, hex: made where there is none yet. */
+  /** The seed of the key made here, as kept; null where there is none. What opens a report here (the core's `kuraa server reports`). */
+  async seed(): Promise<Buffer | null> {
+    const { secretKey } = await this.kept();
+    return typeof secretKey === 'string' && /^[0-9a-f]{64}$/.test(secretKey) ? Buffer.from(secretKey, 'hex') : null;
+  }
+
+  /** The reader's own key, its public half, where they gave one (1108); null where reports open here. */
+  async reader(): Promise<string | null> {
+    const { readerKey } = await this.kept();
+    return typeof readerKey === 'string' && PUBLIC.test(readerKey) ? readerKey : null;
+  }
+
+  /** Reports sealed from now on to a reader's own key (1108), its public half: those before still open here. */
+  async useReader(readerKey: string): Promise<void> {
+    if (!PUBLIC.test(readerKey)) throw new Error('Not a key for reports');
+    await mkdir(this.dir, { recursive: true, mode: 0o700 });
+    await writeWhole(this.keyFile, `${JSON.stringify({ ...(await this.kept()), readerKey } satisfies KeyFile)}\n`);
+  }
+
+  /** The key reports are sealed to, hex: the reader's own, or one made here where there is none yet. */
   async key(): Promise<string> {
+    const reader = await this.reader();
+    if (reader) return reader;
     const had = await this.seed();
     if (had) return publicOf(had).toString('hex');
     await mkdir(this.dir, { recursive: true, mode: 0o700 });

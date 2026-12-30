@@ -385,6 +385,14 @@ test('a set’s columns arranged by their headings (0144); a file shown as it is
   await page.getByTestId(`folder:${folder}`).click();
   const heads = page.getByTestId('set-head').locator('button');
   await expect(heads).toHaveText(['Title', 'Done', 'Due']);
+  // A picture in the folder is in its list too, by its name, after its documents: no values, and pressed, it opens (1108).
+  const map = page.getByTestId(`set-file:${folder}/map.png`);
+  await expect(map).toHaveText('map.png');
+  await expect(page.locator('.sets-file')).toHaveCount(1);
+  await map.click();
+  await expect(page.getByTestId('image-file')).toBeVisible();
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(map).toBeVisible();
   await page.getByTestId('set-head:due').dragTo(page.getByTestId('set-head:title'), { targetPosition: { x: 3, y: 8 } });
   await expect(heads).toHaveText(['Due', 'Title', 'Done']);
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toMatch(/key: due[\s\S]*key: done[\s\S]*titleAt: 1/);

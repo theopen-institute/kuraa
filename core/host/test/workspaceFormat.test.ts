@@ -170,7 +170,7 @@ describe('a notes workspace (0601 §2)', () => {
     writeFileSync(join(dir, 'Kelp survey.md'), 'The kelp forest was dense.\n');
     running = await startHost({ dir, timings: FAST, features: standardFeatures, manifests: standardManifests });
     // The workspace says it is one, and the list names each note by its file, not its header.
-    expect(((await (await api('/api/workspace')).json()) as { parameters: unknown }).parameters).toEqual({ naming: 'file', search: 'built-in', reads: { '.txt': 'pandoc-markdown' } });
+    expect(((await (await api('/api/workspace')).json()) as { parameters: unknown }).parameters).toEqual({ naming: 'file', search: 'built-in', order: 'newest', reads: { '.txt': 'pandoc-markdown' } });
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; title?: string | null }[] };
     expect(tree.files.filter((f) => f.path.endsWith('.md')).map((f) => [f.path, f.title])).toEqual([['Harbour plan.md', 'Harbour plan'], ['Kelp survey.md', 'Kelp survey']]);
     // Of the features' host halves, Search's alone; features with a page half alone (the file tree) as before.

@@ -102,11 +102,13 @@ interface SetItem {
     images?: number;
     /** Its history (0166), where the set shows a column from it. */
     history?: FileHistory;
+    /** Not a document but a file shown as it is (1108: a picture, a PDF): its name for its title, and no fields, nor the set's defaults. */
+    file?: true;
 }
 /** A field's value (as YAML has it) as a property of this type takes it; null where it is not one. */
 declare function coerce(raw: unknown, type: PropertyType): Value;
 /** A property's value for a document: its field's, else the property's default (`imputed`: taken, not written). */
-declare function valueOf(item: Pick<SetItem, 'fields' | 'history'>, p: Property): {
+declare function valueOf(item: Pick<SetItem, 'fields' | 'history' | 'file'>, p: Property): {
     value: Value;
     imputed: boolean;
 };

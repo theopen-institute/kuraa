@@ -190,13 +190,15 @@ behaves, the same on every device ([0878](../decisions/0878-workspace-parameters
   document is known by its file's name, which is its title as typed: no title line in it, ＋ asks the title first,
   Rename… renames the file).
 - `search`: `view` (the usual: Search opens over the files from the magnifier) or `built-in` (its field is above the
-  files always).
+  files always; Return there, with nothing found, makes a document of what you typed and opens it).
+- `order`: `title` (the usual: files by their titles) or `newest` (the last changed first in each folder, folders by
+  name before them; [1108](../decisions/1108-ten-open-questions-answered.md)).
 - `reads`: files read by a type of your choosing, whatever would read them otherwise, by extension: `{".txt":
   "pandoc-markdown"}` opens `.txt` files as Markdown, in the editor, titled, searched and merged as Markdown
   ([0888](../decisions/0888-a-notes-workspaces-txt-notes-read-as-markdown.md)). As it changes how files are merged, a
   change to it applies as the workspace is next opened; a type this device does not have is passed over.
 
-A workspace of a kind presets them: Kuraa Notes' workspaces have `naming` and `search` set as above, and `.txt` read as
+A workspace of a kind presets them: Kuraa Notes' workspaces are named by `file`, with search `built-in` and the `newest` first, and `.txt` read as
 Markdown, as the notes app reads them, so that notes kept as plain text by other apps open in the editor. A parameter
 the file leaves out keeps its usual value (or its kind's); a Kuraa from before 0878 passes them over. For now they are
 set in the file by hand, or by a kind; Settings › Workspace does not show them yet.

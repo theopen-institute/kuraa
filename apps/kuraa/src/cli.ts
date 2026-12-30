@@ -71,12 +71,13 @@
 import '@kuraa-writer/host/early';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { carryServer, openReport, unpackReport, EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, serviceStopsShort, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
 import { codeComponentsOf, componentsKept, keepComponent, optionTyped, serverComponentsOf, serverPartFolder, type ComponentsKept, type ServerFeature } from '@kuraa-writer/server';
-import { ReportInbox, REPORTS_KEPT_DAYS } from '@kuraa-writer/server-reports/inbox';
+import { lineReport, newReaderKey, readerSeed, ReportInbox, reportLine, REPORTS_KEPT_DAYS } from '@kuraa-writer/server-reports/inbox';
 import { ACCOUNT_KEYS, Accounts, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, SERVER_STOP_MS, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
 export interface ServerCliOptions {
@@ -107,6 +108,19 @@ export function reportText(r: Report): string {
   for (const l of r.logs) lines.push('', `==== ${l.name} ====`, l.text);
   return `${lines.join('\n')}\n`;
 }
+
+/** A sealed report opened with a key's seed; null where it is not that key's, or no report. */
+async function opened(seed: Buffer | null, sealed: Buffer | null): Promise<Report | null> {
+  const packed = seed && sealed ? openReport(seed, sealed) : null;
+  return packed ? unpackReport(packed) : null;
+}
+
+/** A report in the list of those kept. */
+const reportLineOf = (id: string, r: Report | null, unopened: string) =>
+  `${id}  ${r ? `${r.device.name}, ${r.device.release ?? 'from the repository'}, ${r.why}${r.what ? `: ${r.what.split('\n')[0]!.slice(0, 60)}` : ''}` : unopened}`;
+
+/** Written whole to standard output, into a pipe too, before the command ends. */
+const written = (text: string) => new Promise<void>((done, failed) => process.stdout.write(text, (e) => (e ? failed(e) : done())));
 
 /** A component `components` lists: one of the server's own, or (`code`) one that runs code where the server is started to. */
 interface Listed {
@@ -229,17 +243,36 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       process.exit(0);
     }
     // Reports of what went wrong (0936): taken while on, kept 30 days, read here.
+    // A reader's own key (1108): made on their computer, where what the server hands out sealed is opened.
+    if (command === 'reports' && (rest[0] === 'new-key' || rest[0] === 'open')) {
+      const [what, file, id] = rest;
+      if (!file) usage(`${name} reports ${what} <file>: where your key ${what === 'open' ? 'is' : 'goes'}, on your own computer`);
+      if (what === 'new-key') {
+        await written(`${await newReaderKey(resolve(file!))}\n`);
+        console.error(`[kuraa-server] your key is in ${resolve(file!)}: keep a copy, as nothing else opens reports sealed to it. Above is its public half, for the server: ${name} reports key -`);
+        process.exit(0);
+      }
+      const seed = await readerSeed(resolve(file!));
+      let found = false;
+      for await (const line of createInterface({ input: process.stdin })) {
+        const sealed = lineReport(line);
+        if (!sealed || (id && sealed.id !== id)) continue;
+        const r = await opened(seed, sealed.sealed);
+        found = true;
+        if (!id) await written(`${reportLineOf(sealed.id, r, '(does not open with this key)')}\n`);
+        else if (!r) fail(`report ${id} does not open with this key`);
+        else await written(reportText(r));
+      }
+      if (id && !found) fail(`no report ${id} came: ${name} reports sealed ${id}, on the server, gives it`);
+      process.exit(0);
+    }
     if (command === 'reports') {
       // The inbox is a component of the server's (1001 §5): its store in its folder, whether it takes them its option. Its
       // folder carried there first, where this server has not started since (0754).
       const folder = resolve(data);
       await carryServer({ data: folder, server: true, log: say });
       const inbox = new ReportInbox(serverPartFolder(folder, REPORTS));
-      const open = async (id: string) => {
-        const [seed, sealed] = await Promise.all([inbox.seed(), inbox.sealed(id)]);
-        const packed = seed && sealed ? openReport(seed, sealed) : null;
-        return packed ? unpackReport(packed) : null;
-      };
+      const open = async (id: string) => opened(...(await Promise.all([inbox.seed(), inbox.sealed(id)])));
       const [what, id] = rest;
       if (what === 'on') {
         await keepComponent(folder, REPORTS, { options: { takes: true } });
@@ -248,21 +281,30 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       } else if (what === 'off') {
         await keepComponent(folder, REPORTS, { options: { takes: false } });
         say('no reports are taken from now on; those kept are still read here');
+      } else if (what === 'key') {
+        const key = id === '-' ? (await readStdin()).trim() : id;
+        if (!key) usage(`${name} reports key <key> (or -, the key on standard input): made on your own computer by ${name} reports new-key <file>`);
+        await inbox.useReader(key!);
+        say(`reports are sealed to that key from now on, and open only with it: ${name} reports sealed, given to ${name} reports open <file> on your computer; those from before still open here`);
+      } else if (what === 'sealed') {
+        const ids = id ? [id] : (await inbox.list()).map((k) => k.id);
+        for (const one of ids) {
+          const sealed = await inbox.sealed(one);
+          if (sealed) await written(reportLine(one, sealed));
+          else if (id) fail(`no report ${id}`);
+        }
       } else if (what === 'remove') {
         if (!id) usage(`${name} reports remove <id>`);
         if (!(await inbox.remove(id!))) fail(`no report ${id}`);
       } else if (what) {
         const r = await open(what);
         if (!r) fail(`no report ${what} that opens here (${name} reports lists them)`);
-        process.stdout.write(reportText(r!));
+        await written(reportText(r!));
       } else {
         await inbox.sweep();
-        const all = await inbox.list();
+        const [all, reader] = await Promise.all([inbox.list(), inbox.reader()]);
         say(`${componentsKept(folder).options[REPORTS]?.takes === true ? 'reports are taken' : `reports are not taken (${name} reports on)`}; ${all.length} kept (each for ${REPORTS_KEPT_DAYS} days)`);
-        for (const k of all) {
-          const r = await open(k.id);
-          console.log(`${k.id}  ${r ? `${r.device.name}, ${r.device.release ?? 'from the repository'}, ${r.why}${r.what ? `: ${r.what.split('\n')[0]!.slice(0, 60)}` : ''}` : '(does not open)'}`);
-        }
+        for (const k of all) console.log(reportLineOf(k.id, await open(k.id), reader ? '(opens with its reader’s own key)' : '(does not open)'));
       }
       process.exit(0);
     }

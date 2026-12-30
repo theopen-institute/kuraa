@@ -1,10 +1,10 @@
 // A server's reports inbox as kept (0936, a component since 1001 §5): its key made once, reports kept as they come, each
 // for 30 days, no part of one past its most, the oldest let go of past the most all may take.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, readdirSync, rmSync, utimesSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ReportInbox, ReportRefused } from '../src/inbox.js';
+import { lineReport, newReaderKey, readerSeed, ReportInbox, reportLine, ReportRefused } from '../src/inbox.js';
 
 const dirs: string[] = [];
 const temp = () => {
@@ -25,6 +25,32 @@ describe('a server’s reports inbox, as kept', () => {
     expect(await inbox.key()).toBe(key);
     expect(await new ReportInbox(inbox.dir).key()).toBe(key);
     expect((await inbox.seed())?.length).toBe(32);
+  });
+
+  it('seals to a reader’s own key once given it, its seed never here; the key made before kept, for the reports from then (1108)', async () => {
+    const file = join(temp(), 'mine', 'reports.key');
+    const mine = await newReaderKey(file);
+    expect(statSync(file).mode & 0o077).toBe(0);
+    await expect(newReaderKey(file)).rejects.toThrow('is there already');
+    const inbox = new ReportInbox(join(temp(), 'reports'));
+    await expect(inbox.useReader('nonsense')).rejects.toThrow('Not a key');
+    const before = await inbox.key();
+    const seed = await inbox.seed();
+    await inbox.useReader(mine);
+    expect(before).not.toBe(mine);
+    expect([await inbox.key(), await inbox.reader(), await inbox.seed()]).toEqual([mine, mine, seed]);
+    expect(readFileSync(join(inbox.dir, 'key.json'), 'utf8')).not.toContain((await readerSeed(file)).toString('hex'));
+    // Given one from the start, none is made here.
+    const fresh = new ReportInbox(join(temp(), 'reports'));
+    await fresh.useReader(mine);
+    expect([await fresh.key(), await fresh.seed()]).toEqual([mine, null]);
+  });
+
+  it('hands a report over sealed as a line, any other line passed over (1108)', () => {
+    const sealed = Buffer.from([0, 255, 10, 32, 7]);
+    const id = '2026-12-19T15-41-44-k2f9a';
+    expect(lineReport(reportLine(id, sealed))).toEqual({ id, sealed });
+    for (const other of ['', '[kuraa-server] carried', `${id}`, `${id} two words`]) expect(lineReport(other)).toBeNull();
   });
 
   it('lets go of those kept past 30 days', async () => {

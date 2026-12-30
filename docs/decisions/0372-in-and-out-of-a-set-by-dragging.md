@@ -5,7 +5,7 @@ area: interface
 # 0372 · In and out of a document set by dragging
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0493](0493-a-sets-title-opens-its-document.md).
+> Changed by [0493](0493-a-sets-title-opens-its-document.md) and [1108](1108-ten-open-questions-answered.md).
 <!-- /made -->
 
 > Adds to [0149](0149-a-set-is-one-row.md) (a set is one row in the file tree) and
@@ -40,4 +40,4 @@ The row's other fields are as before: a drag from one selects its text.
 ## Not yet
 
 - Files that are not documents (an image, a PDF) dropped onto a set: taken into its folder and
-  shown nowhere, as before.
+  shown nowhere, as before. *Done in [1108](1108-ten-open-questions-answered.md): listed.*

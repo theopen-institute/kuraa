@@ -5,6 +5,10 @@ changes: [0142, 0372]
 ---
 # 0493 · A set's title opens its document
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1108](1108-ten-open-questions-answered.md).
+<!-- /made -->
+
 > Revises [0372](0372-in-and-out-of-a-set-by-dragging.md) (a click on a set's title typed in it) and
 > [0142](0142-document-sets.md) (↗ the way to open a row). Uses [0490](0490-peeks-over-the-page.md)'s *Open in*.
 
@@ -38,3 +42,4 @@ peek, etc.)"*
 ## Not yet
 
 - ↗ is now a second way to do what the title does; it is kept for now, as the one mark on the row saying it opens.
+  *Settled by the owner (2026-12-30): removed, in [1108](1108-ten-open-questions-answered.md).*

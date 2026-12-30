@@ -1,5 +1,6 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
+import { inLane } from './openingLane.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, ROUTE_ERRORS, RouteError, codeOfStatus, failureOf, isBytes, isStream, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode, type StreamLine } from '@kuraa-writer/feature-kit';
 import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
@@ -142,11 +143,10 @@ export class HostApi {
   protected async req(path: string, init: RequestInit = {}): Promise<Response> {
     let res: Response;
     try {
-      const asked = fetch(this.baseUrl.replace(/\/$/, '') + path, {
+      res = await inLane(this.baseUrl, init.method ?? 'GET', path, () => fetch(this.baseUrl.replace(/\/$/, '') + path, {
         ...init,
         headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...(init.headers ?? {}) },
-      });
-      res = await asked;
+      }));
     } catch (err) {
       throw unreached(this.baseUrl, err);
     }
@@ -632,7 +632,7 @@ export class HostApi {
     const ask = async (h: Record<string, string>): Promise<Response> => {
       let res: Response;
       try {
-        res = await fetch(url, { method: def.method, headers: h, ...(body !== undefined ? { body } : {}), ...(input.signal ? { signal: input.signal } : {}) });
+        res = await inLane(this.baseUrl, def.method, `/api/features/${id}/`, () => fetch(url, { method: def.method, headers: h, ...(body !== undefined ? { body } : {}), ...(input.signal ? { signal: input.signal } : {}) }));
       } catch (e) {
         if ((e as Error).name === 'AbortError') throw e;
         throw unreached(this.baseUrl, e);

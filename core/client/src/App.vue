@@ -87,7 +87,7 @@ import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import type SettingsWindowView from './SettingsWindow.vue';
 import { later } from './later.js';
-import { keepLast } from './lastAnswers.js';
+import { useKeptPage } from './keptPage.js';
 import { tellStart } from './startMarks.js';
 // Settings on their own, the first time the welcome: with the page, the first thing it may show.
 import SettingsDialog from './SettingsDialog.vue';
@@ -257,25 +257,6 @@ const docs = useDocumentTabs({
   setLiveConflicts: (p, n) => setLiveConflicts(p, n),
   surfaces: () => fh.documentTabs.value,
   scope: () => scope.value,
-});
-// The page kept as it is left (1100), for the next one to start from: what its first screen asked, and the documents shown.
-function keepAsLeft() {
-  if (!ready.value || editingSettings.value) return;
-  const left = Object.keys(layout.value.groups).flatMap((group) => {
-    const doc = docs.of(group);
-    const text = doc && !drafts.value.has(doc.path) ? doc.text() : null;
-    return doc && text !== null ? [{ path: doc.path, text, may: !readOnlyIn(group) }] : [];
-  });
-  keepLast(api.value.baseUrl, left);
-}
-const keepAsHidden = () => {
-  if (document.visibilityState === 'hidden') keepAsLeft();
-};
-document.addEventListener('visibilitychange', keepAsHidden);
-window.addEventListener('pagehide', keepAsLeft);
-onBeforeUnmount(() => {
-  document.removeEventListener('visibilitychange', keepAsHidden);
-  window.removeEventListener('pagehide', keepAsLeft);
 });
 /** The open document (the active pane's), as its surface gave it, once it is open. */
 const activeDoc = computed(() => docs.of(layout.value.active));
@@ -694,6 +675,19 @@ const { sharedWithDevices, sharedKnown, youOwn, sealed, privateSealed, checkShar
   madeHere: (p) => madeHere.value.has(p),
   // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
   imports: importsElsewhere,
+});
+
+// The page kept for the next one to start from (1100, 1103): what its first screen asked, and the documents shown.
+useKeptPage({
+  baseUrl: () => (ready.value && !editingSettings.value ? api.value.baseUrl : null),
+  shown: () => Object.keys(layout.value.groups).flatMap((group) => {
+    const p = pathOf(group);
+    const t = typeAt(p);
+    // Not a draft, which has no file yet (0097), nor a file no surface opens as a document (a PDF).
+    if (!p || !t || drafts.value.has(p) || !docs.surfaceFor(t)) return [];
+    const doc = docs.of(group);
+    return [{ path: p, open: doc?.path === p, text: () => doc?.text() ?? null, may: !readOnlyIn(group), written: roomsGiven.value?.standing(group)?.lastFlushAt ?? null }];
+  }),
 });
 
 // What can be done to files (0087): the core's, whatever shows them; their dialogs drawn by FileActions.vue (fileOps.ts).

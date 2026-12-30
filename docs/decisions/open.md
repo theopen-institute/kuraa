@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 598 left for later, in 441 records.
+363 not decided and 599 left for later, in 442 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 194
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 73
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 74
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -3277,6 +3277,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1100-the-page-starts-as-it-was-left.md#later)):
 
 - The page itself sooner: its files served by the app, before the host's code is read (0.65 s on the owner's iPhone).
+
+### [1103](1103-the-page-kept-before-it-is-left.md) The page kept as it changes, not only as it is left
+
+*Later* ([Later](1103-the-page-kept-before-it-is-left.md#later)):
+
+- Tried on an iPhone, by the log's line.
 
 ## How Kuraa is made
 

@@ -323,7 +323,7 @@ test('the page stays as its host starts again at its address with its code, told
 
 // An app begun again (1100): its page loaded with a document open as it was left, its host answering nothing yet, not
 // even started; typed in meanwhile, and the file changed where it is since the host last ran.
-for (const { what, file, typedIn, early, elsewhere, both } of [
+for (const { what, file, typedIn, early, elsewhere, both, unheard } of [
   {
     what: 'what is typed and what changed elsewhere are both there',
     file: '# Plan\n\nWalk the transect.\n\nThen rest.\n',
@@ -340,6 +340,16 @@ for (const { what, file, typedIn, early, elsewhere, both } of [
     elsewhere: '# Plan\n\nWalk the transect. Slowly.\n',
     both: ['Twice.', 'Slowly.'],
   },
+  {
+    // A phone's app swiped away (1103): stopped with its page never told, which has kept what it would by then.
+    what: 'the page before was stopped without a word',
+    file: '# Plan\n\nWalk the transect.\n\nThen rest.\n',
+    typedIn: 'Walk the transect.',
+    early: ' Twice.',
+    elsewhere: '# Plan\n\nWalk the transect.\n\nThen rest. An hour.\n',
+    both: ['Walk the transect. Twice.', 'Then rest. An hour.'],
+    unheard: true,
+  },
 ]) {
   test(`the page starts as it was left and is typed in before its host answers; ${what} (1100)`, async ({ page }) => {
     const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
@@ -350,11 +360,15 @@ for (const { what, file, typedIn, early, elsewhere, both } of [
     const { port } = new URL(hub.url);
     const { token } = hub;
     try {
+      if (unheard) await page.addInitScript(() => {
+        for (const leaving of ['pagehide', 'visibilitychange']) window.addEventListener(leaving, (e) => e.stopImmediatePropagation(), { capture: true });
+      });
       writeFileSync(path, file);
       await page.goto(`${hub.url}/?token=${token}&name=Ada`);
       await page.getByTestId('file:plan.md').click();
       const editor = page.getByTestId('editor');
       await expect(editor).toContainText(typedIn);
+      if (unheard) await expect.poll(() => page.evaluate(() => localStorage.getItem('kuraa:last-answers') ?? '')).toContain(typedIn);
       let release = () => {};
       const held = new Promise<void>((r) => (release = r));
       await page.route(/\/api\//, async (route) => {

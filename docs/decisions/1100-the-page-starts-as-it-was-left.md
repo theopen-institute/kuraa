@@ -5,6 +5,10 @@ changes: [0653, 0741, 1096]
 ---
 # 1100 · The page starts as it was left, and is typed in before its host answers
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1103](1103-the-page-kept-before-it-is-left.md).
+<!-- /made -->
+
 > Changes [0741](0741-the-workspace-shown-opened-first.md), which decided against keeping the page's last state, and what
 > [0653](0653-typed-in-as-it-opens.md)'s early text is read from.
 

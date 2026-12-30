@@ -1,8 +1,9 @@
 // The page as it was left, there as it starts (1100). What a page asks before it can show anything (which workspaces
 // there are, the one open's name and files, its components, the text of the documents shown) takes the host of this
 // device a second or more to answer as it starts, and it is what it was as the page was last left, nearly always: the
-// files change where the host is, and it was not running. So the page keeps those answers as it is left, starts from
-// them, and asks all the same: an answer that differs, or none, has what asked it ask again, and be answered as ever.
+// files change where the host is, and it was not running. So the page keeps those answers (as they change, and as it is
+// left: keptPage.ts), the next one starts from them, and asks all the same: an answer that differs, or none, has what
+// asked it ask again, and be answered as ever.
 //
 // Of a document its text is kept, as it was in its editor: shown as the file is while its room opens (0136), and
 // typed in (0653), with what is typed there merged into the room, whatever the room holds by then.
@@ -11,6 +12,7 @@
 // forgotten as they sign out, and nothing on a shared computer.
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { hostOnThisDevice } from '@kuraa-writer/session/client';
+import { startMark } from './startMarks.js';
 
 const KEY = 'kuraa:last-answers';
 /** Where who may change a file is asked. */
@@ -27,11 +29,12 @@ interface Kept {
 
 /** What an earlier page kept, each answer given once: null until read. */
 let from: Kept | null = null;
-/** The answers of this page, the latest of each, to be kept as it is left. */
+/** The answers of this page, the latest of each, to be kept: one given from what was kept stands until the host's own. */
 const now = new Map<string, unknown>();
 /** The answers given from what was kept, told apart from the host's own: each with whether the host then said the same. */
 const given = new WeakMap<object, Promise<boolean>>();
 const told = new Set<(address: string) => void>();
+const toldAnswered = new Set<() => void>();
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -56,11 +59,19 @@ export function lastOr<T>(address: string, ask: () => Promise<T>): Promise<T> {
   const { answers } = kept();
   const last = answers[address];
   delete answers[address];
+  if (last !== undefined) now.set(address, last);
   const asked = ask().then((answer) => {
+    const before = now.get(address);
     now.set(address, answer);
+    if (before === undefined || JSON.stringify(before) !== JSON.stringify(answer)) for (const fn of [...toldAnswered]) fn();
     return answer;
+  }, (e: unknown) => {
+    // Not answered: what was kept is not kept again for it.
+    if (last !== undefined && now.get(address) === last) now.delete(address);
+    throw e;
   });
   if (last === undefined) return asked;
+  startMark('kept');
   const was = JSON.stringify(last);
   const same = asked.then((answer) => JSON.stringify(answer) === was, () => false);
   void same.then((so) => {
@@ -80,6 +91,12 @@ export const saidSame = (answer: object): Promise<boolean> => given.get(answer) 
 export function onOtherwise(fn: (address: string) => void): () => void {
   told.add(fn);
   return () => void told.delete(fn);
+}
+
+/** Told as the host answers something it had not in this page, nor as was kept: there is something to keep. Returns how to stop. */
+export function onAnswered(fn: () => void): () => void {
+  toldAnswered.add(fn);
+  return () => void toldAnswered.delete(fn);
 }
 
 /** A document's text as it was left, the first time it is asked for in this page; null where none was kept. */
@@ -113,8 +130,10 @@ export function keepLast(baseUrl: string, docs: readonly LeftDocument[]): void {
   for (const at of Object.keys(answers)) if (at.startsWith(baseUrl + ACCESS_OF) && !may.has(new URL(at).searchParams.get('path') ?? '')) delete answers[at];
   const texts = Object.fromEntries(docs.map((d) => [d.path, d.text]));
   const all = JSON.stringify({ answers, texts: { [baseUrl]: texts } } satisfies Kept);
-  if (all.length <= MOST) browserStorage().local.set(KEY, all);
-  else browserStorage().local.remove(KEY);
+  const { local } = browserStorage();
+  if (all.length > MOST) local.remove(KEY);
+  // Asked at each change: written only where it is one.
+  else if (local.get(KEY) !== all) local.set(KEY, all);
 }
 
 /** As a page newly loaded has it (tests). */
@@ -122,4 +141,5 @@ export function forgetLast(): void {
   from = null;
   now.clear();
   told.clear();
+  toldAnswered.clear();
 }

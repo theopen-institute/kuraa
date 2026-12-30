@@ -3,15 +3,18 @@
 // turned off are off on every device of yours that has it on), and asking you once,
 // while Kuraa is in front, whether the system may show them (a phone asks only then; a browser only from a click, so
 // its panel has a button for it). Where the host has no app of its own (a server, a browser's), it tells the pages of
-// the workspace, and this shows it through the page's own notifications, only while the page is not in front.
+// the workspace, and this shows it through the page's own notifications, only while the page is not in front. And the
+// list of the device's notifications (1114 §2; list.ts), drawn in the frame the shell opens from its mark.
 //
-// Sealed (0426): it imports only the page's kit and its own files; what it draws is its own (`notifications-…`) or
-// feature-ui's common classes (`pref-check`, `pref-hint`), so it brings no styles. dev/tools/component-test/test/sealed.test.ts
-// checks it as a component from elsewhere.
+// Sealed (0426): it imports only the page's kit and its own files; what it draws is its own (`notifications-…`,
+// styles.css) or feature-ui's common classes (`pref-check`, `pref-hint`, `muted`, `empty`).
+// dev/tools/component-test/test/sealed.test.ts checks it as a component from elsewhere.
 import { NOTICE_KINDS, noticeKindOn, type FeatureSettings } from '@kuraa-writer/feature-kit';
-import { contribute, definePage, SHELL_SETTINGS, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, KURAA_PAGE_NOTIFICATIONS, SHELL_NOTIFICATIONS, SHELL_SETTINGS, type PageContext } from '@kuraa-writer/page-kit';
 import type { SystemNotification } from '@kuraa-writer/platform-kit';
+import { mountList } from './list.js';
 import { S } from './strings.js';
+import STYLES from './styles.css?inline';
 
 /** A notification the host told the pages to show: `{ notification }`, or null. */
 export function toldOf(message: unknown): SystemNotification | null {
@@ -82,7 +85,12 @@ export const notificationsClient = definePage('notifications', (ctx) => {
     if (tag) void ctx.platform('notify')?.withdraw?.(tag);
   });
   return {
-    contributes: [contribute(SHELL_SETTINGS, { place: 'device', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx) })],
+    contributes: [
+      contribute(SHELL_SETTINGS, { place: 'device', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx) }),
+      // The list (1114 §2): the device's notifications, asked for as it is opened.
+      contribute(SHELL_NOTIFICATIONS, { mount: (el, frame) => mountList(el, frame, ctx.service(KURAA_PAGE_NOTIFICATIONS)) }),
+    ],
+    styles: STYLES,
   };
 });
 

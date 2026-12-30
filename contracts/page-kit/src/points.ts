@@ -114,6 +114,8 @@ export const POINTS = Object.freeze({
   'shell.open-link': '1.0', // contribution point, passed on by kuraa.page.window (openLink()) and kuraa.page (provider('openLink'))
   'shell.folder-text': '1.0', // contribution point, passed on by kuraa.page.files (folderText())
   'shell.theme-editor': '1.3', // contribution point
+  // The list of the device's notifications (1114 §2), drawn by one part in the frame the shell opens from its mark.
+  'shell.notifications': '1.0', // contribution point
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2). kuraa.renders 1.1: your name in the files
   // you export, shown and changed where you export (`nameInFiles`, 0484). kuraa.documents 1.1: the parts a save
@@ -154,6 +156,9 @@ export const POINTS = Object.freeze({
   // are host-kit's `kuraa.git-sites` (0434 §5). 1.1 (0544): a repository Kuraa made said (`BackupView.made`), and
   // deleted with its backup where asked (`remove(name, { repository: true })`).
   'kuraa.backups': '1.1', // service point
+  // The device's notifications to a page part (1113, 1114 §2: `PageNotificationsService`): the list, what its person
+  // makes of each, one opened; for a part that may `notifications.read`.
+  'kuraa.page.notifications': '1.0', // service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

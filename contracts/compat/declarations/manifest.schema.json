@@ -272,6 +272,7 @@
           "workspaces.edit",
           "you.styles",
           "notify",
+          "notifications.read",
           "network",
           "server.web",
           "server.requests"

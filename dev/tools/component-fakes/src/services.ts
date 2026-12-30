@@ -2,10 +2,11 @@
 // the blocks drawn in it (`kuraa.blocks`), the open document's code session (`kuraa.code` 2) with
 // 1's runners of code chunks, and what the host runs and its run
 // routes (`kuraa.running`, 1000 M2), each in memory, what the part
-// asks of them recorded, changes told when the test says. Given to `fakePageContext` by name (`services`).
+// asks of them recorded, changes told when the test says. And the device's notifications (`kuraa.page.notifications`,
+// 1114 §2). Given to `fakePageContext` by name (`services`).
 import type { BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkRef, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, DocumentRuns, FormatsService, PackageInfo, Room, RunInfo, RunningService, RunRequest } from '@kuraa-writer/page-kit';
 import { listeners } from './base.js';
-import { serviceName, servicesByName } from '@kuraa-writer/page-kit';
+import { serviceName, servicesByName, type NotificationListed, type PageNotificationsService } from '@kuraa-writer/page-kit';
 
 type FormatEditor = NonNullable<ReturnType<FormatsService['editor']>>;
 type FormatPage = NonNullable<ReturnType<FormatsService['format']>>;
@@ -320,5 +321,46 @@ export function fakeRunning(o: FakeRunningOptions = {}): FakeRunning {
       asked.push({ call: 'remove', engine, names });
       return { ok: true, message: '', log: '', restart: false };
     },
+  };
+}
+
+/** Fake notifications of the device's, and what the test reads of them and does to them. */
+export interface FakePageNotifications extends PageNotificationsService {
+  /** What the part made of them, in order: seen, dismissed, a button pressed, one opened. */
+  readonly done: { call: 'seen' | 'dismiss' | 'act' | 'open'; key: string; action?: string }[];
+  /** The list as it is now: those listening told. */
+  set(list: readonly NotificationListed[]): void;
+}
+
+/**
+ * The device's notifications (`kuraa.page.notifications`), in memory: seen and dismissed as the hub does it (what was
+ * new no longer new; an event dismissed gone, a condition dismissed staying, marked), a button pressed and one opened
+ * recorded; one about a document opens. `workspaces`: the names of other workspaces than the one open, by a
+ * notification's key.
+ */
+export function fakePageNotifications(list: readonly NotificationListed[] = [], workspaces: { [key: string]: string } = {}): FakePageNotifications {
+  let now = [...list];
+  const told = listeners<[readonly NotificationListed[]]>();
+  const done: FakePageNotifications['done'] = [];
+  const set = (to: readonly NotificationListed[]) => told.tell((now = [...to]));
+  return {
+    done,
+    set,
+    now: () => now,
+    onChange: (fn) => told.add(fn),
+    seen: async (keys) => {
+      for (const key of keys) done.push({ call: 'seen', key });
+      set(now.map((n) => (keys.includes(n.key) && n.unseen ? (({ unseen: _, ...rest }) => rest)(n) : n)));
+    },
+    dismiss: async (key) => {
+      done.push({ call: 'dismiss', key });
+      set(now.flatMap((n) => (n.key !== key ? [n] : n.nature === 'event' ? [] : [{ ...n, dismissed: true as const }])));
+    },
+    act: async (key, action) => void done.push({ call: 'act', key, action }),
+    open: (key) => {
+      done.push({ call: 'open', key });
+      return !!now.find((n) => n.key === key)?.about?.path;
+    },
+    workspaceOf: (key) => workspaces[key] ?? null,
   };
 }

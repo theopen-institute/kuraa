@@ -81,6 +81,7 @@ export const shellStrings = {
     settings: 'Settings',
     /** The shortcuts sheet, opened to change them (0526). */
     changeShortcuts: 'Change shortcuts…',
+    notifications: 'Notifications',
   }, 'commands'),
 
   /** The main area's panes and their tabs (0178). */

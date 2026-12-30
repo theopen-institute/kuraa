@@ -56,11 +56,11 @@ export type Runtime = (typeof RUNTIMES)[number];
  * change a file's text, its header, add files, move them, delete them, open documents live (0423 §4: `kuraa.rooms`, a
  * document seen and changed with every component's state in it), read the export styles of the person's other workspaces
  * on this computer (0471, step 4: `otherWorkspaces`), read and change the person's workspaces on this device (0629:
- * `kuraa.workspaces`), tell the person something, and reach the network (a feature's
+ * `kuraa.workspaces`), tell the person something, read their notifications (1114: `kuraa.page.notifications`), and reach the network (a feature's
  * parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials'); a server's part, answer
  * its web side with no one signed in, and its people's computers (1001: `server.web`, `server.requests`).
  */
-export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network', 'server.web', 'server.requests'] as const;
+export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'notifications.read', 'network', 'server.web', 'server.requests'] as const;
 
 const VERSION = /^(\d+)\.(\d+)$/;
 

@@ -92,6 +92,7 @@ export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: s
       appLine('menu', h.menu),
       appLine('preferences', h.preferences),
       appLine('help', h.help),
+      keylessLine('core:notifications', c.notifications, coreKeys),
     ]),
     // The file list's keys are the files view's (0087): its lines come with it, in this group, the client's column.
     group(h.tree, []),

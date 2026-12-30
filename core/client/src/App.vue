@@ -5,7 +5,7 @@
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
-import { droppedTree, type ConnectionInfo, type DocumentVersion, type Json, type NotificationListed, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, SHELL_NOTIFICATIONS, type ConnectionInfo, type DocumentVersion, type Json, type NotificationListed, type OpenIn, type PageNotificationsService, type RoomsService, type WindowTransient } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
@@ -100,7 +100,8 @@ import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
 import { exceptionKey, withException, withoutExceptions } from './features.js';
-import { providersFor } from './pointsInUse.js';
+import { contributedTo, providersFor } from './pointsInUse.js';
+import { useOwnNotifications } from './ownNotifications.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
@@ -465,6 +466,8 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   platform: () => props.shell.platform ?? NO_PLATFORM,
   // How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`).
   syncState: () => syncState,
+  // The device's notifications (1114 §2: `kuraa.page.notifications`).
+  notifications: () => notificationsService,
   // Documents' rooms (0423 §4: `kuraa.rooms`): held by the pane whose document tab one is opened for (0423 step 4:
   // `tab`), else by no pane.
   rooms: () => roomsService,
@@ -508,6 +511,9 @@ watch(() => (path.value && type.value && !viewing.value ? path.value : null), ()
 // Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
 const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));
+// The parts in use that draw the list of the device's notifications (1114 §2: `shell.notifications`); the first does.
+// Here, before the commands, which say whether there is a list to open.
+const notificationLists = computed(() => contributedTo(fh.features.value, SHELL_NOTIFICATIONS));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
@@ -1383,6 +1389,8 @@ const { core, commandList } = useAppCommands({
   changeShortcuts,
   // Send a report… (0936): where this page runs its device's hub, whose logs a report holds.
   ...(props.shell.managesHost && !props.shell.signedIn ? { sendReport: () => void (reporting.value = true) } : {}),
+  // The list of the device's notifications (1114 §2), where a part in use draws one.
+  notifications: () => (notificationLists.value.length ? () => void openNotificationList() : null),
   coreKeys,
   editorKeys: (keys) => shortcuts.editorKeys(keys),
   undo: (redo) => undoWhereFocused(redo, (r) => fileOps.undo(r)),
@@ -1419,25 +1427,96 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   pageMountOf,
 });
 
+// What the window itself knows waits (an update, your recovery key), with the hub's list: one list (1114 §1, §2).
+const ownNotifications = useOwnNotifications({ updateWaiting, recoveryHere, openRecovery: () => openSettingsAt({ section: 'you', open: 'save-recovery' }) });
+const allNotifications = computed(() => [...ownNotifications.listed.value, ...notifications.listed.value]);
 /**
- * One of the device's notifications opened from the mark (1114 §1), where no list shows them: seen; its document
- * opened, in its workspace, where it is about one, else what it says said again.
+ * One of the device's notifications opened (1114 §1, §2): the window's own as the window shows it; another seen, and
+ * its document opened, in its workspace, where it is about one. About nothing that opens: false, and from the mark
+ * where no list shows them, what it says said again.
  */
-function openNotification(n: NotificationListed) {
+function openNotification(n: NotificationListed, from: 'mark' | 'list' = 'mark'): boolean {
+  if (ownNotifications.own(n.key)) {
+    ownNotifications.open(n.key);
+    return true;
+  }
   void notifications.seen([n.key]);
   const ws = n.about?.workspace;
   const p = n.about?.path;
   if (ws && ws !== chosen.value) void openInWorkspace(ws, p);
   else if (p) void openAtText(p);
-  else notify(n.body ? `${n.title}. ${n.body}` : n.title);
+  else {
+    if (from === 'mark') notify(n.body ? `${n.title}. ${n.body}` : n.title);
+    return false;
+  }
+  return true;
+}
+/** The workspace one is of, by its name, where that is not the one open. */
+const elsewhereName = (n: NotificationListed | undefined) => {
+  const ws = n?.about?.workspace;
+  return ws && ws !== chosen.value ? (hub.value?.find((w) => w.id === ws)?.name ?? null) : null;
+};
+/** The list given to the part that draws it (`kuraa.page.notifications`). */
+const notificationsService: PageNotificationsService = {
+  now: () => allNotifications.value,
+  onChange: (fn) => watch(allNotifications, (list) => fn(list)),
+  seen: (keys) => notifications.seen(keys.filter((key) => !ownNotifications.own(key))),
+  dismiss: async (key) => (ownNotifications.own(key) ? ownNotifications.dismiss(key) : notifications.dismiss(key)),
+  act: async (key, action) => {
+    // The window's own: done by the window, the list out of its way.
+    if (ownNotifications.own(key)) {
+      listOpen?.close('done');
+      return ownNotifications.act(key, action);
+    }
+    const n = notifications.listed.value.find((l) => l.key === key);
+    if (n) await pressNotification(n, action);
+  },
+  open: (key) => {
+    const n = allNotifications.value.find((l) => l.key === key);
+    return !!n && openNotification(n, 'list');
+  },
+  workspaceOf: (key) => elsewhereName(allNotifications.value.find((l) => l.key === key)),
+};
+// The list (1114 §2), drawn by the first part in use that contributes one (`notificationLists`), in a popover from
+// the mark; a sheet at a phone's width. Opened again while open, it closes.
+let listOpen: WindowTransient | null = null;
+/** What the list is opened by: the mark; where there is none, navigation's button while it is seen (it carries the dot). */
+const markEl = () => {
+  const mark = document.querySelector<HTMLElement>('[data-testid="window-waiting"]');
+  if (mark) return mark;
+  const nav = document.querySelector<HTMLElement>('[data-testid="show-navigation"]');
+  return nav?.getClientRects().length ? nav : null;
+};
+/** The list opened (or, open, closed); false where no part draws one. */
+function openNotificationList(): boolean {
+  const part = notificationLists.value[0];
+  if (!part) return false;
+  if (listOpen?.open()) {
+    listOpen.close('done');
+    return true;
+  }
+  const by = markEl();
+  try {
+    listOpen = windowPrimitives.popover(
+      () => markEl() ?? { x: window.innerWidth - 24, y: window.innerHeight - 24 },
+      (el, transient) => part.value.mount(el, { close: () => transient.close('done') }),
+      { label: S.commands.notifications, testid: 'notification-list', owner: () => markEl() ?? by },
+    );
+  } catch (e) {
+    // A part that cannot draw it: as with none, the mark opens what it names.
+    console.error(`[kuraa] the feature ${part.active.feature.id} could not draw the list of notifications`, e);
+    return false;
+  }
+  return true;
+}
+/** The mark pressed: the list; with no part to draw one, the first that waits opened. */
+function pressMark() {
+  if (!openNotificationList()) sayWaiting();
 }
 // The one bar (1114 §3): what is urgent of the device's notifications, the first with its own buttons, and how many more.
 const urgent = computed(() => waitingOf(notifications.listed.value).urgent);
 /** The workspace an urgent one is of, by its name, where that is not the one open. */
-const urgentIn = computed(() => {
-  const ws = urgent.value[0]?.about?.workspace;
-  return ws && ws !== chosen.value ? (hub.value?.find((w) => w.id === ws)?.name ?? null) : null;
-});
+const urgentIn = computed(() => elsewhereName(urgent.value[0]));
 /** A button of a notification's pressed: answered by the component that raised it; why it did nothing said, where it did not. */
 async function pressNotification(n: NotificationListed, action: string) {
   // One at a time: a second press while the first is answered does nothing.
@@ -1466,10 +1545,7 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
   panesArea,
   status,
   docMenu,
-  updateWaiting,
-  recoveryHere,
-  openRecovery: () => openSettingsAt({ section: 'you', open: 'save-recovery' }),
-  notifications: notifications.listed,
+  notifications: allNotifications,
   openNotification,
   severalSignedIn,
   paneApp: () => paneApp,
@@ -1591,7 +1667,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     <WindowRow
       v-if="rowTop"
       v-bind="rowProps"
-      @waiting="sayWaiting"
+      @waiting="pressMark"
       @menu="openDocMenu"
       @person="openSettings('you')"
     />
@@ -1626,7 +1702,8 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <strong>{{ urgentIn ? S.app.inWorkspace(urgentIn, urgent[0].title) : urgent[0].title }}</strong> {{ urgent[0].body }}
       <button v-for="a in urgent[0].actions ?? []" :key="a.id" type="button" :disabled="pressing" :data-testid="`notification-bar-${a.id}`" @click="pressNotification(urgent[0], a.id)">{{ a.label }}</button>
       <button type="button" data-testid="notification-bar-dismiss" @click="notifications.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>
-      <span v-if="urgent.length > 1" class="muted" data-testid="notification-bar-more">{{ S.app.andMore(urgent.length - 1) }}</span>
+      <button v-if="urgent.length > 1 && notificationLists.length" type="button" data-testid="notification-bar-more" @click="openNotificationList">{{ S.app.andMore(urgent.length - 1) }}</button>
+      <span v-else-if="urgent.length > 1" class="muted" data-testid="notification-bar-more">{{ S.app.andMore(urgent.length - 1) }}</span>
     </div>
     <!-- Many files deleted on another device, put away on this one (0822): told once. -->
     <div v-for="d in link?.deletedElsewhere ?? []" :key="d.id" class="banner info" role="status" data-testid="deleted-elsewhere-banner">
@@ -1719,7 +1796,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
           v-if="rowBeside"
           v-bind="rowProps"
           beside
-          @waiting="sayWaiting"
+          @waiting="pressMark"
           @menu="openDocMenu"
           @person="openSettings('you')"
         />
@@ -1832,7 +1909,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
             class="window-row-sign"
             :title="cornerWaiting.title"
             data-testid="window-waiting"
-            @click="sayWaiting"
+            @click="pressMark"
           >
             <WaitingMark :kind="cornerWaiting.kind" />
             {{ cornerWaiting.label }}

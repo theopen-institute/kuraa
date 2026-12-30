@@ -76,6 +76,7 @@ The core's contribution points:
 | `shell.folder-text` | page-kit | Which file in a folder is its text, a slot (one choice with the host's `kuraa.folder-text`) |
 | `shell.popup-menus` | page-kit | The page's menus drawn another way (the system's), a slot of the device's |
 | `shell.theme-editor` | page-kit | A theme editor, offered in Settings › You › Theme and opened in a window of its own (each in use, not a slot) |
+| `shell.notifications` | page-kit | The list of the device's notifications, drawn in the frame the shell opens from its mark: a popover, a sheet at a phone's width (the first in use) |
 | `kuraa.file-marks` | page-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
 | `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
@@ -88,6 +89,7 @@ The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
 | `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks` | page-kit | A document's live state; what a document's format does in an editor; the blocks drawn in it |
 | `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, the open document's code session, publications, your backups, how the workspace syncs |
 | `kuraa.running` | page-kit | What the host runs and where (`info()`, `onInfo`), and its run routes: a document's runs, running chunks, a session interrupted or restarted, outputs cleared, packages (each run said to the room as the word `kuraa.runs`) |
+| `kuraa.page.notifications` | page-kit | The device's notifications, of every workspace and component (`now()`, `onChange`), and what is made of each: `seen`, `dismiss`, `act` (a button of its own), `open`; for a part that may `notifications.read` |
 | `shown.view` | page-kit | A file shown by its format's view |
 | `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` | host-kit | A person part, its credentials, what it fetches when first needed |
 | `kuraa.workspaces` | host-kit | The person's workspaces on this device, to a person part: the list, told as one opens, closes, is renamed or taken off it, or the person leaves; read and changed through each one's own host, as `may` says |
@@ -692,6 +694,7 @@ a component never imports it.
 | `workspaces.edit` | host: `kuraa.workspaces`' `edit` |
 | `you.styles` | host: `otherWorkspaces.keepYours`, `removeYours` (an export style kept as the person's own, or taken away) |
 | `notify` | host: `notice`, and listening to the hub's notices (`kuraa.notices`, with the platform's `notify`); page: `notify`, and the platform's `notify` |
+| `notifications.read` | page: `kuraa.page.notifications` (the person's notifications, of every workspace on the device and every component) |
 | `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials'); a format's service: its downloads, listed only then |
 
 `npx kuraa-component check` works out from the code which points (at which version) and which `may` entries a
@@ -748,6 +751,8 @@ ctx.notifications.withdraw('full');
   `ctx.notifications.onAction((key, action) => …)` is told the key it raised and the button's id. Pressing a button
   takes nothing away: the part withdraws the notification as its fact ends. What the listener throws is said to the
   person, in its words.
+- **No component draws its own row.** The list (the Notifications component's, through `shell.notifications` and
+  `kuraa.page.notifications`) draws each one's words and buttons, under the document it is about.
 - In a test, the fake's `raised` holds what the part has raised and not withdrawn, and `pressAction(key, action)`
   presses a button; given the kinds the manifest declares (`noticeKinds`), the fake refuses another kind as the host
   does.
@@ -920,7 +925,7 @@ shared, its class names, the versions its sources use), starts a real host with 
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
 `settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`, `rooms` for `kuraa.rooms`, made
 with `fakeRooms` (its `say` says a word to a room), `services` for `kuraa.formats`, `kuraa.blocks`, `kuraa.code` and `kuraa.running`, made with `fakeFormats`,
-`fakeBlocks`, `fakeCode` and `fakeRunning` (what was `asked`), and its part's own services as its part offers them once started, read as the page reads them (one not under its id, or of another major than its manifest provides, refused); `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
+`fakeBlocks`, `fakeCode` and `fakeRunning` (what was `asked`), for `kuraa.page.notifications`, made with `fakePageNotifications` (what was `done`), and its part's own services as its part offers them once started, read as the page reads them (one not under its id, or of another major than its manifest provides, refused); `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
 followed and layers over an editor recorded), `fakeHostContext` (its settings
 as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
 (`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in

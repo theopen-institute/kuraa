@@ -1,0 +1,50 @@
+// The list of the device's notifications (1114 §2), in its parts: what needs you, what is new, what was seen, and
+// the older ones. Drawn, it is the browser spec's (notifications.spec.ts).
+import { describe, expect, it } from 'vitest';
+import type { NotificationListed } from '@kuraa-writer/page-kit';
+import { grouped, nameOf, partsOf, RECENT_MS, whenOf } from '../src/list.js';
+
+const NOW = Date.UTC(2026, 11, 30, 12);
+const DAY = 24 * 60 * 60 * 1000;
+const event = (key: string, at: number, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: key, at, ...more });
+const condition = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: key, at: NOW - DAY, ...more });
+const keys = (gs: { path: string | null; entries: NotificationListed[] }[]) => gs.map((g) => [g.path, ...g.entries.map((n) => n.key)]);
+
+describe('the list of notifications, in its parts (1114 §2)', () => {
+  it('puts what needs you first, those dismissed after; what is new; what was seen; the older ones apart', () => {
+    const list = [
+      condition('held', { importance: 'urgent' }),
+      condition('quiet', { dismissed: true }),
+      condition('unpublished'),
+      event('new', NOW - 1000, { unseen: true }),
+      event('opened', NOW - 2000),
+      event('seen', NOW - DAY),
+      event('old', NOW - RECENT_MS - 1),
+    ];
+    const p = partsOf(list, new Set(['opened']), NOW);
+    expect(p.needs.map((n) => n.key)).toEqual(['held', 'unpublished', 'quiet']);
+    // What was new as the list opened stays under New while it is open, though seen by then.
+    expect(keys(p.fresh)).toEqual([[null, 'new'], [null, 'opened']]);
+    expect(keys(p.seen)).toEqual([[null, 'seen']]);
+    expect(keys(p.earlier)).toEqual([[null, 'old']]);
+  });
+
+  it('groups events under the document each is about, a group where its newest is; the same path in two workspaces is two', () => {
+    const a = { path: 'notes/a.md', workspace: 'w1' };
+    const gs = grouped([
+      event('a1', 100, { about: a }),
+      event('b1', 300, { about: { path: 'b.md', workspace: 'w1' } }),
+      event('alone', 250),
+      event('a2', 400, { about: a }),
+      event('other', 50, { about: { path: 'notes/a.md', workspace: 'w2' } }),
+    ]);
+    expect(keys(gs)).toEqual([['notes/a.md', 'a2', 'a1'], ['b.md', 'b1'], [null, 'alone'], ['notes/a.md', 'other']]);
+  });
+
+  it('names a document by its file, and says a time today and a day before', () => {
+    expect(nameOf('notes/Field notes.md')).toBe('Field notes');
+    expect(nameOf('.hidden')).toBe('.hidden');
+    expect(whenOf(NOW - 60_000, NOW)).toMatch(/\d/);
+    expect(whenOf(NOW - 3 * DAY, NOW)).not.toBe(whenOf(NOW - 60_000, NOW));
+  });
+});

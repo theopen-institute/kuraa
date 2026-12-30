@@ -282,7 +282,9 @@ read state checked in the extension, and other providers than Apple's until ther
    Left to the steps they belong with: today's bars moved into it (step 4); the note in the corner for what is new or
    passing, with the other ways to tell (step 3).*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
-   the Notifications topic and on each component's page. Its list waits for the UI record.
+   the Notifications topic and on each component's page. Its list waits for the UI record. *Of this, built: the list
+   (1114's step 3), the component's through `shell.notifications` and `kuraa.page.notifications`. Left: the switches
+   (1114's step 6) and `kuraa.notices` 2.0.*
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts.
 6. §7: R2's remainder; the host in two stages; background parts, the comments' first; a round's start and memory on

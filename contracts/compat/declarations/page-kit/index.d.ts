@@ -1,6 +1,6 @@
 import { Node, Mark, Schema } from 'prosemirror-model';
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { Json, ServicePoint, AnyTranslation, Anchor, ContributionPoint, Contributed, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, Contribution, Offer } from '../feature-kit/index.js';
+import { Json, ServicePoint, AnyTranslation, Anchor, ContributionPoint, Contributed, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, Contribution, Offer, NotificationListed } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { OpenDocumentHeader, ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles } from '../format-kit/index.js';
@@ -1310,6 +1310,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
+    readonly 'shell.notifications': "1.0";
     readonly 'kuraa.documents': "1.1";
     readonly 'kuraa.renders': "1.1";
     readonly 'kuraa.tools': "1.0";
@@ -1321,6 +1322,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";
     readonly 'kuraa.backups': "1.1";
+    readonly 'kuraa.page.notifications': "1.0";
 }>;
 /**
  * The older majors of page-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -3934,6 +3936,63 @@ interface ThemeEditorContext {
 }
 
 /**
+ * The service (`kuraa.page.notifications` 1.0): the device's list, and what is made of it. Every workspace's and every
+ * component's, so only for a part whose manifest says it may (`"may": ["notifications.read"]`).
+ * @since kuraa.page.notifications 1.0
+ */
+interface PageNotificationsService {
+    /**
+     * The list as last read: what waits first (conditions, the most pressing first), then what happened (events, the
+     * newest first). Empty before it is read.
+     * @may notifications.read
+     */
+    now(): readonly NotificationListed[];
+    /**
+     * Told each time the list changes. Returns how to stop.
+     * @may notifications.read
+     */
+    onChange(fn: (list: readonly NotificationListed[]) => void): () => void;
+    /** These seen (by their keys in the list): no longer new, here and on the person's other devices. */
+    seen(keys: readonly string[]): Promise<void>;
+    /** One dismissed: an event gone, a condition out of the mark and the bar while it stays in the list. */
+    dismiss(key: string): Promise<void>;
+    /** A button of one pressed, answered by who raised it; what it refuses the page says, in its words. */
+    act(key: string, action: string): Promise<void>;
+    /**
+     * One opened: seen, and what it is about shown (its document, in its workspace; what the window knows of, as the
+     * window shows it). False where it is about nothing that opens.
+     */
+    open(key: string): boolean;
+    /** The name of the workspace one is of, where that is not the one open in this window; null otherwise. */
+    workspaceOf(key: string): string | null;
+}
+/** `kuraa.page.notifications` 1.x, a service point of the core's, always given: the device's notifications. @since kuraa.page.notifications 1.0 */
+declare const KURAA_PAGE_NOTIFICATIONS: CoreServicePoint<PageNotificationsService>;
+/** The frame the list is drawn in (a popover from the mark; a sheet at a phone's width). @since shell.notifications 1.0 */
+interface NotificationsFrame {
+    /** Close it (something in it was opened). */
+    close(): void;
+}
+/**
+ * The list of the device's notifications, drawn by one part (1114 §2).
+ * @since shell.notifications 1.0
+ */
+interface NotificationsList {
+    /**
+     * Draw the list in the element, which the shell places and takes away (Escape, a press elsewhere, its mark pressed
+     * again). Returns how to stop.
+     */
+    mount(element: HTMLElement, frame: NotificationsFrame): () => void;
+}
+/**
+ * `shell.notifications` 1.x, a contribution point: the list of the device's notifications, opened from the mark, from
+ * the menu and from the bar's "and more": `contribute(SHELL_NOTIFICATIONS, { mount })`. The first in use draws it;
+ * with none, the mark opens what it names.
+ * @since shell.notifications 1.0
+ */
+declare const SHELL_NOTIFICATIONS: _kuraa_writer_feature_kit.ContributionPoint<NotificationsList>;
+
+/**
  * A region of the window (0417 §2): `navigation`, the column at the left (the sidebar), one surface at a time;
  * `side`, the right-hand column (the inspector's); `beside`, next to the open document (today's side panels); `foot`,
  * a low strip at the page's foot, for a count or a status (0120), each beside the others, shown while the page is alone
@@ -4305,5 +4364,5 @@ declare function matchInText(text: string, target: MatchTarget): {
     offset: number;
 } | null;
 
-export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_CODE_2, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_RUNNING, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, RUNS_WORD, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, checkedPagePart, definePage, droppedFiles, droppedItems, droppedTree, foldCase, hashText, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkOutput, ChunkRef, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeService2, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentRuns, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MadeFrom, MadeWorkspace, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep, RunningService, RunsWord, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WayToOpen, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_CODE_2, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PAGE_NOTIFICATIONS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_RUNNING, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, RUNS_WORD, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_NOTIFICATIONS, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, checkedPagePart, definePage, droppedFiles, droppedItems, droppedTree, foldCase, hashText, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkOutput, ChunkRef, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeService2, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentRuns, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MadeFrom, MadeWorkspace, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, NotificationsFrame, NotificationsList, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageNotificationsService, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep, RunningService, RunsWord, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WayToOpen, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

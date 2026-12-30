@@ -11,7 +11,7 @@ import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
 import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, servedHere, serves, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
-import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
+import { KURAA_PAGE_NOTIFICATIONS, KURAA_SYNC_STATE, type PageNotificationsService, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa-writer/feature-kit';
@@ -153,6 +153,8 @@ export interface FeatureApp {
   shownView?(): ShownView | null;
   /** How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`); none where not given. */
   syncState?(): SyncStateService | null;
+  /** The device's notifications (1114 §2: `kuraa.page.notifications`); none where not given. */
+  notifications?(): PageNotificationsService | null;
   /** Documents' rooms (0423 §4: `kuraa.rooms`), the core's; none where not given. */
   rooms?(): RoomsService | null;
   /** What a document's format does in an editor, and block renderers (0423 §4: `kuraa.formats`, `kuraa.blocks`); none where not given. */
@@ -664,6 +666,13 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
         return app.syncState?.() ?? NO_SYNC_STATE;
       }
+      // The device's notifications (1114 §2), every workspace's and every component's: only where its manifest names
+      // the service and says it may read them; an empty list where the app gives none.
+      if (name === KURAA_PAGE_NOTIFICATIONS.id) {
+        if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
+        may('notifications.read', 'reads your notifications');
+        return app.notifications?.() ?? NO_NOTIFICATIONS;
+      }
       // What a document's format does in an editor, and the blocks drawn in it (0423 §4), only where its manifest names
       // them; ones that say nothing where the app gives none.
       if (name === KURAA_FORMATS.id || name === KURAA_BLOCKS.id) {
@@ -860,6 +869,9 @@ export async function forThisWorkspace<A, T>(current: () => A, ask: (api: A) => 
 
 /** How the workspace syncs where the app does not say (a test's page): never read, never changing. */
 const NO_SYNC_STATE: SyncStateService = Object.freeze({ now: () => null, onChange: () => () => undefined });
+
+/** The device's notifications where the app gives none (a test's page): none, and nothing made of them. */
+const NO_NOTIFICATIONS: PageNotificationsService = Object.freeze({ now: () => [], onChange: () => () => undefined, seen: async () => undefined, dismiss: async () => undefined, act: async () => undefined, open: () => false, workspaceOf: () => null });
 
 /** Formats and block renderers where the app gives none (a test's page): no editor module, no language, nothing drawn. */
 const NO_FORMATS: FormatsService = Object.freeze({ editor: () => null, format: () => null, source: () => null, type: () => null, languages: () => ({}), onChange: () => () => undefined });

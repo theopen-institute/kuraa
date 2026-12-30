@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar; step 3, the list, but for its grouped words and a row swiped away.**
 
 ## What there is
 
@@ -107,7 +107,21 @@ this device* is on.
    first, with its own buttons, answered by the component that raised it, and Dismiss; "and 1 more" in words, until
    there is a list for it to open (step 3); what is in the bar is not said in the mark too; one of another workspace
    says its name. Left: today's bars moved (1113's step 4).*
-3. The list: popover and sheet, seen on opening, dismissing, grouping.
+3. The list: popover and sheet, seen on opening, dismissing, grouping. *Built: the list is the Notifications
+   component's (still named System notifications until step 6), drawn in a frame the shell opens (`shell.notifications`
+   1.0: a popover from the mark, a sheet at a phone's width, closed by Escape, a press elsewhere or the mark again)
+   from the device's list as the page gives it to a part that may read it (`kuraa.page.notifications` 1.0, behind a
+   new `may`, `notifications.read`: the list is every workspace's and every component's). Needs you, with each one's
+   own buttons and Dismiss; New, under the name of the document each is about, a row opening it and closing the list;
+   then those seen before, and under Earlier those more than a week old. Opening is seeing; what was new stays under
+   New while the list is open. What the window itself knows waits (an update, your recovery key) is in the same list
+   (ownNotifications.ts), with its notice's own buttons, dismissed for the window's time, until the hub keeps them
+   (1113's step 4). The bar's "and 1 more" opens the list; so does Notifications among the commands, by a shortcut
+   where one is given (none at first). With the component off the mark opens the first that waits, as before.
+   Left: events of one document said in one line ("Mateo and Ana commented · 3"), which needs words from the
+   component that raised them; a row swiped away on a touch screen; a row opening its place in the document
+   (`about.anchor`), with the comments' (1113's step 5); the mark in navigation's own row at a phone's width, where
+   the list opens from the commands and the bar.*
 4. In front, not in front, looking at it.
 5. The dot in the file list.
 6. Settings › Notifications.

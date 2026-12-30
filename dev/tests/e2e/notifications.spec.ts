@@ -1,7 +1,8 @@
 // The mark (1114 §1): what of the device's notifications waits for you, or is new, said in the window in a word, and
-// how many more; pressed, the first is opened, and seen. At a phone's width, a dot on navigation's button. The hub's
-// list is answered here, as nothing in the tests' workspace raises one. And the one bar (1114 §3): what is urgent,
-// with its own buttons, answered by who raised it.
+// how many more; pressed, it opens the list (1114 §2), the Notifications component's: what needs you with its own
+// buttons, what is new under its document, seen as the list opens; a row pressed opens its document. At a phone's
+// width, a dot on navigation's button, and the list a sheet. And the one bar (1114 §3): what is urgent, with its own
+// buttons, answered by who raised it. The hub's list is answered here, as nothing in the tests' workspace raises one.
 import { expect, test, type Page } from '@playwright/test';
 import { E2E, NOTES } from './env.js';
 
@@ -20,54 +21,92 @@ interface Listed {
   dismissed?: true;
 }
 
-/** The hub's list answered with `listed()`, and what the page says it has seen kept and taken off what is new. */
-async function answer(page: Page, list: { now: Listed[] }): Promise<string[][]> {
-  const seen: string[][] = [];
-  await page.route(/\/hub\/api\/notifications(\/seen)?$/, async (route) => {
+/**
+ * The hub's list answered with `list.now`, and what the page makes of it done as the hub does: what it says it has
+ * seen no longer new, one dismissed gone (an event) or marked (a condition), a button pressed taking what it was
+ * about away, unless `refuse` says why not for that button.
+ */
+async function answer(page: Page, list: { now: Listed[] }, refuse: { [action: string]: string } = {}): Promise<{ seen: string[][]; pressed: { key: string; action: string }[] }> {
+  const made = { seen: [] as string[][], pressed: [] as { key: string; action: string }[] };
+  await page.route(/\/hub\/api\/notifications(\/(seen|dismiss|act))?$/, async (route) => {
     if (route.request().method() === 'POST') {
-      const { keys } = route.request().postDataJSON() as { keys: string[] };
-      seen.push(keys);
-      list.now = list.now.map(({ unseen, ...n }) => (keys.includes(n.key) || !unseen ? n : { ...n, unseen }));
+      const body = route.request().postDataJSON() as { keys?: string[]; key?: string; action?: string };
+      if (body.keys) {
+        made.seen.push(body.keys);
+        list.now = list.now.map(({ unseen, ...n }) => (body.keys!.includes(n.key) || !unseen ? n : { ...n, unseen }));
+      } else if (body.action) {
+        made.pressed.push({ key: body.key!, action: body.action });
+        if (refuse[body.action]) return route.fulfill({ status: 422, json: { error: refuse[body.action] } });
+        list.now = list.now.filter((n) => n.key !== body.key);
+      } else list.now = list.now.flatMap((n) => (n.key !== body.key ? [n] : n.nature === 'event' ? [] : [{ ...n, dismissed: true as const }]));
     }
     return route.fulfill({ json: { notifications: list.now } });
   });
-  return seen;
+  return made;
 }
 
-const UNPUBLISHED: Listed = { key: 'sites::unpublished', source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: '2 pages not published', body: 'Publish them from Sites', at: 1 };
+const NOW = Date.now();
+const UNPUBLISHED: Listed = { key: 'sites::unpublished', source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: '2 pages not published', body: 'Publish them from Sites', actions: [{ id: 'publish', label: 'Publish…' }], at: NOW - 60_000 };
+const row = (page: Page, key: string) => page.locator(`[data-testid="notification-row"][data-key="${key}"]`);
 
-test('something new is in the window’s mark; pressed, it is opened and seen, and the mark goes (1114)', async ({ page }) => {
+test('something new is in the window’s mark; pressed, the list opens and it is seen; its row opens its document (1114)', async ({ page }) => {
   const path = `runs/notified-${Date.now().toString(36)}.md`;
   const made = await fetch(`${E2E.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: NOTES }) });
   expect(made.status).toBe(201);
-  const list = { now: [{ key: 'comments::c1', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: 'Ana replied to your comment', about: { path }, at: 2, unseen: true }] as Listed[] };
-  const seen = await answer(page, list);
+  const list = { now: [{ key: 'comments::c1', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: 'Ana replied to your comment', about: { path }, at: NOW - 1000, unseen: true }] as Listed[] };
+  const { seen } = await answer(page, list);
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   const mark = page.getByTestId('window-waiting');
   await expect(mark).toHaveText('1 new');
   await expect(mark).toHaveAttribute('title', 'Ana replied to your comment');
   await mark.click();
-  await expect(page.getByTestId('editor')).toBeVisible();
-  await expect(page.getByTestId('editor')).toContainText('The tide was already on the turn');
-  expect(seen).toEqual([['comments::c1']]);
+  // Opening the list is seeing it: no longer counted in the mark, and under New while the list is open.
+  const shown = page.getByTestId('notification-list');
+  await expect(shown).toContainText('New');
+  await expect(row(page, 'comments::c1')).toContainText('Ana replied to your comment');
+  await expect.poll(() => seen).toEqual([['comments::c1']]);
   await expect(mark).toHaveCount(0);
+  await expect(row(page, 'comments::c1')).toBeVisible();
+  // Its row opens its document, and the list goes.
+  await row(page, 'comments::c1').getByRole('button', { name: /Ana replied/ }).click();
+  await expect(page.getByTestId('editor')).toContainText('The tide was already on the turn');
+  await expect(shown).toHaveCount(0);
 });
 
-test('what waits is said first, and how many more; pressed, with no document of its own, it is said again (1114)', async ({ page }) => {
-  const list = { now: [UNPUBLISHED, { key: 'comments::c2', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: 'Ben commented', at: 3, unseen: true }, { key: 'comments::c3', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: 'Seen before', at: 2 }] as Listed[] };
-  await answer(page, list);
+test('the list: what needs you with its own buttons, what is new, what was seen; dismissed, a condition stays and leaves the mark, an event goes (1114)', async ({ page }) => {
+  const event = (key: string, title: string, more: Partial<Listed> = {}): Listed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title, at: NOW - 5000, ...more });
+  const list = { now: [UNPUBLISHED, event('comments::c2', 'Ben commented', { unseen: true, about: { path: 'notes/Field notes.md' } }), event('comments::c3', 'Seen before'), event('comments::c4', 'Long ago', { at: NOW - 20 * 24 * 60 * 60 * 1000 })] };
+  const { pressed } = await answer(page, list, { publish: 'Nothing to publish while offline' });
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   const mark = page.getByTestId('window-waiting');
   await expect(mark).toHaveText('2 pages not published +1');
   await mark.click();
-  await expect(page.getByTestId('notice')).toContainText('2 pages not published. Publish them from Sites');
-  // Dismissed while it is true (1114 §6), it leaves the mark: what is new is all it says.
-  list.now = [{ ...UNPUBLISHED, dismissed: true }, ...list.now.slice(1)];
-  await page.reload();
-  await expect(mark).toHaveText('1 new');
+  const shown = page.getByTestId('notification-list');
+  await expect(shown.getByRole('heading')).toHaveText(['Needs you', 'New']);
+  // What is new, under the document it is about; what was seen, quiet; the old ones folded away.
+  await expect(shown).toContainText('Field notes');
+  await expect(row(page, 'comments::c3')).toBeVisible();
+  await expect(row(page, 'comments::c4')).toBeHidden();
+  await page.getByTestId('notification-earlier').locator('summary').click();
+  await expect(row(page, 'comments::c4')).toBeVisible();
+  // Seen as the list opened: the mark says what waits alone.
+  await expect(mark).toHaveText('2 pages not published');
+  // Its own button, answered by who raised it; what that refuses is said.
+  await row(page, 'sites::unpublished').getByTestId('notification-act-publish').click();
+  await expect(page.getByTestId('notice')).toContainText('Nothing to publish while offline');
+  expect(pressed).toEqual([{ key: 'sites::unpublished', action: 'publish' }]);
+  // A condition dismissed leaves the mark and stays in the list while it is true (1114 §6); an event dismissed goes.
+  await row(page, 'sites::unpublished').getByTestId('notification-dismiss').click();
+  await expect(mark).toHaveCount(0);
+  await expect(row(page, 'sites::unpublished')).toBeVisible();
+  await expect(row(page, 'sites::unpublished').getByTestId('notification-dismiss')).toHaveCount(0);
+  await row(page, 'comments::c2').getByTestId('notification-dismiss').click();
+  await expect(row(page, 'comments::c2')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(shown).toHaveCount(0);
 });
 
-test('at a phone’s width, navigation’s button carries a dot while something waits (1114)', async ({ page }) => {
+test('at a phone’s width, navigation’s button carries a dot while something waits, and the list is a sheet (1114)', async ({ page }) => {
   const list = { now: [UNPUBLISHED] };
   await answer(page, list);
   await page.setViewportSize({ width: 390, height: 800 });
@@ -80,25 +119,24 @@ test('at a phone’s width, navigation’s button carries a dot while something 
   await page.reload();
   await expect(page.getByTestId('show-navigation')).toBeVisible();
   await expect(page.getByTestId('navigation-waiting')).toHaveCount(0);
+  // The list, from the bar's "and 1 more": a sheet at the window's foot, closed by its handle.
+  const urgent = (key: string, title: string): Listed => ({ key, source: 'core', kind: 'history', nature: 'condition', importance: 'urgent', title, at: NOW - 1000 });
+  list.now = [urgent('core::a', 'This device’s history is damaged'), urgent('core::b', 'Deletions are held')];
+  await page.reload();
+  await page.getByTestId('notification-bar-more').click();
+  const shown = page.getByTestId('notification-list');
+  await expect(shown).toHaveClass(/window-sheet/);
+  await expect(row(page, 'core::b')).toBeVisible();
+  await page.getByTestId('window-sheet-grab').click();
+  await expect(shown).toHaveCount(0);
 });
 
 test('what is urgent takes one bar over the page, with its own buttons, and is not said in the mark too (1114)', async ({ page }) => {
-  const held: Listed = { key: 'trash::held', source: 'trash', kind: 'trash', nature: 'condition', importance: 'urgent', title: '40 files deleted on another device', body: 'They are kept here until you say.', actions: [{ id: 'restore', label: 'Restore' }, { id: 'delete', label: 'Delete' }], at: 4 };
-  const damaged: Listed = { key: 'core::history', source: 'core', kind: 'history', nature: 'condition', importance: 'urgent', title: 'This device’s history is damaged', at: 3 };
+  const held: Listed = { key: 'trash::held', source: 'trash', kind: 'trash', nature: 'condition', importance: 'urgent', title: '40 files deleted on another device', body: 'They are kept here until you say.', actions: [{ id: 'restore', label: 'Restore' }, { id: 'delete', label: 'Delete' }], at: NOW - 3000 };
+  const damaged: Listed = { key: 'core::history', source: 'core', kind: 'history', nature: 'condition', importance: 'urgent', title: 'This device’s history is damaged', at: NOW - 2000 };
   const list = { now: [held, damaged, UNPUBLISHED] };
-  await answer(page, list);
   // The buttons, as the hub answers them: the first refused by who raised it, then done, its fact over.
-  const pressed: { key: string; action: string }[] = [];
-  await page.route(/\/hub\/api\/notifications\/(act|dismiss)$/, async (route) => {
-    const body = route.request().postDataJSON() as { key: string; action?: string };
-    if (!body.action) list.now = list.now.map((n) => (n.key === body.key ? { ...n, dismissed: true as const } : n));
-    else {
-      pressed.push({ key: body.key, action: body.action });
-      if (body.action === 'delete') return route.fulfill({ status: 422, json: { error: 'They cannot be deleted while offline' } });
-      list.now = list.now.filter((n) => n.key !== body.key);
-    }
-    return route.fulfill({ json: { notifications: list.now } });
-  });
+  const { pressed } = await answer(page, list, { delete: 'They cannot be deleted while offline' });
   await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
   const bar = page.getByTestId('notification-bar');
   await expect(bar).toContainText('40 files deleted on another device They are kept here until you say.');

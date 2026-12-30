@@ -35,6 +35,10 @@ people close one. The browser test loads the page again, which always tells it.
 5. **The log says where a page began from what was kept** (*begun as it was left*), among the start's steps, so an
    iPhone's log tells whether it did. *Built.*
 
+6. **Set up after the files are listed**, which it reads at once. Set up before, it stopped the page of `pnpm dev`,
+   left blank, and a built page logged an error at each start. A browser test holds the page to starting with none.
+   *Built.*
+
 ## What it costs
 
 On a Mac, keeping the page takes 0.8 ms with a document of 30 KB shown, and 6 ms with one of 300 KB, at most once each

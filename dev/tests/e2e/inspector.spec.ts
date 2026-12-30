@@ -95,6 +95,19 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await page.getByTestId('inspector-heading-inspector:history').click();
     await expect(page.getByTestId('inspector-made')).toContainText('by');
 
+    // Several chosen, one of them dragged onto the workspace's bookmarks (1118): each of them there.
+    const several = ['Dunes', 'Eddies'].map((t) => `${t} ${folder}`);
+    for (const t of several) expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/${t[0]}.md`, content: `---\ntitle: ${t}\n---\n\nWords.\n` }) })).status).toBe(201);
+    await page.getByTestId('inspector-heading-links:project-bookmarks').click();
+    await expect(page.getByTestId('project-bookmarks-add')).toBeVisible();
+    await page.getByTestId(`file:${folder}/D.md`).click();
+    await page.getByTestId(`file:${folder}/E.md`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+    await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
+    await page.getByTestId(`file:${folder}/E.md`).dragTo(page.getByTestId('project-bookmarks'));
+    await expect(page.getByTestId('project-bookmarks').getByTestId('bookmark').filter({ hasText: folder })).toHaveText(several.map((t) => `${t}×`));
+    await page.getByTestId(`file:${a}`).click();
+    await expect(page.getByTestId('bookmarks')).toBeVisible();
+
     // The workspace's notes, at its top.
     await page.getByTestId('inspector-heading-inspector:project-notes').click();
     // Made at a click where there are none yet (another spec may have written some): once the section has asked.

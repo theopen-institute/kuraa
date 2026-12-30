@@ -15,10 +15,10 @@
       "formats": ["pdf"]
     },
     "requires": {
-      "kuraa.format": "4.17"
+      "kuraa.format": "4.11"
     },
     "uses": {
-      "shown.view": "1.3"
+      "shown.view": "1.5"
     },
     "acknowledges": [
       {

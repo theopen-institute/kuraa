@@ -211,6 +211,8 @@ export interface DocumentFiles extends WorkspaceFiles {
 export interface FileDrag {
   /** Its path; a folder's ends in `/`. */
   readonly path: string;
+  /** Those going with it, where several are dragged at once (`Dragged.together`). @since kuraa.page.files 1.12 */
+  readonly together?: readonly string[];
   /** Whether ⌥ (Alt) is held now (0182: a link made where it is dropped). */
   readonly altKey: boolean;
   /** Where the pointer is now, in the window (as an event's `clientX` and `clientY`). */
@@ -295,6 +297,13 @@ export interface Dragged {
   readonly data?: unknown;
   /** The workspace file or folder (a folder's ending in `/`) it carries too, as the file tree's rows do (`item`'s `file`); else null. */
   readonly file: string | null;
+  /**
+   * All the files and folders it carries, where several chosen together are dragged by one of them (1118): in the file
+   * tree's order, a folder's ending in `/`, none that is in a folder among them (so `file` itself may be there only as
+   * the folder it is in). Absent where `file` goes alone.
+   * @since kuraa.drag 1.1
+   */
+  readonly together?: readonly string[];
   /** Files and folders dragged in from the computer (to a target that takes them: `outside`). */
   readonly outside: boolean;
   /**
@@ -324,6 +333,12 @@ export interface DragItem {
    * the file tree's rows make one, which the main area's panes, the editor (⌥) and every file target take.
    */
   file?: string | (() => string | null);
+  /**
+   * What goes with that file, itself among them, where it is one of several chosen together (asked as the drag starts;
+   * undefined: it goes alone), as `Dragged.together` has them. The drag's image says how many.
+   * @since kuraa.drag 1.1
+   */
+  together?: () => readonly string[] | undefined;
 }
 
 /**

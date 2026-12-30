@@ -256,8 +256,11 @@ export interface NavigationRegion {
    * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
    */
   onViewAsked(fn: (key: string) => void): () => void;
-  /** Move a file or folder into a folder ('' for the top), as a drop on navigation. */
-  move(path: string, folder: string): void;
+  /**
+   * Move a file or folder into a folder ('' for the top), as a drop on navigation; with those dragged `together` with it,
+   * where several are, since shell.surfaces 2.10 (1118).
+   */
+  move(path: string, folder: string, together?: readonly string[]): void;
   /** Hide navigation (0168): put away, until it is shown again by its keys, or by the core's quiet button where it was. */
   hideNavigation(): void;
   /** Show navigation again, put away. */

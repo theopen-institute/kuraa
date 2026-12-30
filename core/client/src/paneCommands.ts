@@ -23,6 +23,8 @@ export interface PaneCommandsContext {
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
+  /** A folder as a tab shows it, in the view it opens in (folderViews.ts); null for a path that is no folder. */
+  folderTarget: (path: string) => L.TabTarget | null;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
@@ -307,19 +309,32 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     if (L.groupOrder(layout.value).length > 1) items.push({ label: S.panes.closePane, run: () => closePane(group), testid: 'pane-menu:close', divided: true });
     coreMenu.value = { x: at.x, y: at.y, items };
   }
+  /**
+   * What a file dropped opens: the file, or the folder in its view; or, one of several chosen together (1118), all of them, as they are shown
+   * already in the active pane while they are chosen (0150).
+   */
+  function targetOf(d: Extract<Dragged, { kind: 'file' }>): L.TabTarget {
+    const t = d.together ? tabOf(layout.value.active) : null;
+    return t?.kind === 'folder' && t.paths ? { kind: 'folder', view: t.view, folder: t.folder, paths: t.paths } : ctx.folderTarget(d.path) ?? { kind: 'file', path: d.path };
+  }
+  /** A file dropped into a pane: in a tab of its own there. */
+  function openDragged(d: Extract<Dragged, { kind: 'file' }>, group: string) {
+    const target = targetOf(d);
+    if (target.kind === 'file') select(target.path, { group, in: 'tab' });
+    else openTarget(target, { group, in: 'tab' });
+  }
   /** The layout a drop would make (0489), where it may land: a new pane, or one moved, with room enough. */
   function landing(d: Dragged, w: Where): L.Layout | null {
     const l = layout.value;
-    const file = (path: string): L.TabTarget => ({ kind: 'file', path });
     if ('edge' in w) {
       // With one pane its sides are the area's edges.
       if (L.groupOrder(l).length < 2) return null;
       if (d.kind === 'pane') return fitting(L.moveGroup(l, d.group, { edge: w.edge }));
-      return fitting(d.kind === 'tab' ? L.moveToEdge(l, d.group, d.tab, w.edge) : L.splitEdge(l, w.edge, file(d.path)));
+      return fitting(d.kind === 'tab' ? L.moveToEdge(l, d.group, d.tab, w.edge) : L.splitEdge(l, w.edge, targetOf(d)));
     }
     if (w.side === 'middle') return null;
     if (d.kind === 'pane') return fitting(L.moveGroup(l, d.group, { group: w.group, side: w.side }));
-    return fitting(d.kind === 'tab' ? L.moveToSide(l, d.group, d.tab, w.group, w.side) : L.split(l, w.group, w.side, file(d.path)));
+    return fitting(d.kind === 'tab' ? L.moveToSide(l, d.group, d.tab, w.group, w.side) : L.split(l, w.group, w.side, targetOf(d)));
   }
   /**
    * Drops on the panes (0178, 0489): a tab or a file from the file tree into a pane, or a new pane at a side of one or
@@ -341,7 +356,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
       if (!('edge' in w) && w.side === 'middle') {
         if (d.kind === 'pane') layout.value = L.swap(layout.value, d.group, w.group);
         else if (d.kind === 'tab') layout.value = L.move(layout.value, d.group, d.tab, w.group);
-        else select(d.path, { group: w.group, in: 'tab' });
+        else openDragged(d, w.group);
         return;
       }
       const next = landing(d, w);
@@ -354,7 +369,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
         const from = layout.value.groups[d.group]?.tabs.findIndex((t) => t.id === d.tab) ?? -1;
         layout.value = L.move(layout.value, d.group, d.tab, group, d.group === group && from >= 0 && from < index ? index - 1 : index);
       } else {
-        select(d.path, { group, in: 'tab' });
+        openDragged(d, group);
         // Where it was dropped among the tabs.
         const g = layout.value.groups[group]!;
         layout.value = L.move(layout.value, group, g.shown!, group, index);

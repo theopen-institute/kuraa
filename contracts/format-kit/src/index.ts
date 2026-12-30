@@ -332,7 +332,7 @@ export interface PageLayer {
   selection(): { text: string; rects: { x: number; y: number; w: number; h: number }[] } | null;
   /**
    * A point of the page's own space (a PDF's: points, y upwards from wherever its box begins, before the page is turned),
-   * as an annotation made elsewhere names its place, in `size`'s units from the page's top left. @since kuraa.format 4.17
+   * as an annotation made elsewhere names its place, in `size`'s units from the page's top left. @since shown.view 1.5
    */
   place?(x: number, y: number): [number, number];
 }

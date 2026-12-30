@@ -5,7 +5,7 @@
 import type { Dragged, FileDrag, FileDropTarget, PageDrag } from '@kuraa-writer/page-kit';
 
 /** The file a drag carries, as a file target is told of it; else null. */
-const fileDragOf = (d: Dragged): FileDrag | null => (d.file === null ? null : { path: d.file, altKey: d.altKey, x: d.x, y: d.y });
+const fileDragOf = (d: Dragged): FileDrag | null => (d.file === null ? null : { path: d.file, ...(d.together ? { together: d.together } : {}), altKey: d.altKey, x: d.x, y: d.y });
 
 /** An element made a handle for dragging a workspace file or folder (a function's path asked as the drag starts). */
 export function dragFile(drag: PageDrag, element: HTMLElement, path: string | (() => string | null)): () => void {

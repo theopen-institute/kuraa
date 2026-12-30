@@ -24,6 +24,18 @@ async function openFile(page: Page, path: string): Promise<void> {
   await expect(page.getByTestId('status')).toContainText('Connected');
 }
 
+// An error as the page is set up is only logged by a built page, which goes on without what failed; in `pnpm dev` it
+// leaves the page blank (1103's, read before what it needed was there).
+test('the page starts with no error of its own', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // Not the browser's word for an answer that is not a 200, which the page takes as it comes.
+  page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('workspace-name')).toHaveText('kuraa-e2e-workspace');
+  expect(errors).toEqual([]);
+});
+
 test('the first run welcomes you and asks your name; the menu changes it', async ({ page }) => {
   const path = await createNotes();
   await page.goto('/');

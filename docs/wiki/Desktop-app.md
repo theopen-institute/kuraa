@@ -37,7 +37,7 @@ builds it only.
 lines beginning `start:` say how long after the app began the host's code had been read, its hub was serving and its
 first workspace had opened, and one line says the page's own steps (its code run, drawn, the files shown, the
 document's text shown, the editor ready), each from the page beginning to load. On the iPhone they are in the host's
-log too (`host.log`, in a report), with when the picture of the last screen was shown and the page took its place
+log too (`host.log`, in a report), with when the app asked for its host and when its page was served
 ([1094](../decisions/1094-the-last-screen-shown-as-the-app-starts.md)), and the app's own log (`log stream --predicate 'subsystem == "org.kuraa.ios"'`) says
 when its web view was made and its host started and served.
 

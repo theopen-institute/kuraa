@@ -5,6 +5,10 @@ changes: [0741, 0981]
 ---
 # 1094 · The last screen shown as the iPhone app starts, and its page loaded while the host gets ready
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1096](1096-no-picture-of-the-last-screen.md).
+<!-- /made -->
+
 > Changes [0741](0741-the-workspace-shown-opened-first.md), which decided against keeping the page's last state, and
 > [0981](0981-a-start-timed-and-the-iphones-host-started-first.md), whose page began to load once the hub was ready.
 
@@ -68,12 +72,13 @@ unlocked, and deleted once the page is there in front.
 ## Not decided
 
 - A picture of what the page does not come back to: an open dialog, Settings, the keyboard's room under the text. It
-  fades into the page as it is.
-- Whether the picture should say that it is one, where a start is slow.
+  fades into the page as it is. *Settled by [1096](1096-no-picture-of-the-last-screen.md)*: no picture.
+- Whether the picture should say that it is one, where a start is slow. *Settled by [1096](1096-no-picture-of-the-last-screen.md)*:
+  no picture.
 
 ## Later
 
-- Measured on an iPhone, by the log's lines.
+- Measured on an iPhone, by the log's lines. *Done in [1096](1096-no-picture-of-the-last-screen.md)*.
 - The desktop app's page loaded while its hub gets ready, as the hub now allows.
 - The page's files served by the app itself, before the host's code is read: a second or more on the iPhone.
 - Bare's TCP tells that a server has closed before it has let go of it, and refuses a new one made at the same place in

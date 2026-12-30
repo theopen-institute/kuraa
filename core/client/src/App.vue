@@ -87,7 +87,7 @@ import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import type SettingsWindowView from './SettingsWindow.vue';
 import { later } from './later.js';
-import { markShown, tellStart } from './startMarks.js';
+import { tellStart } from './startMarks.js';
 // Settings on their own, the first time the welcome: with the page, the first thing it may show.
 import SettingsDialog from './SettingsDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, waitingWords } from './navigation.js';
@@ -1388,16 +1388,6 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   folderMountOf,
   pageMountOf,
 });
-
-// The page's first screen there (1094): its documents open, each as its surface says; else Settings, no workspace chosen, or
-// a workspace's files and what else is shown, once all it asked is answered.
-markShown(() => {
-  if (editingSettings.value) return 'once answered';
-  if (!hubKnown.value || (chosen.value !== null && !workspace.value)) return 'no';
-  const documents = chosen.value === null ? [] : treeViews.value.filter((v) => v.documentMount);
-  if (!documents.length) return 'once answered';
-  return documents.every((v) => docs.of(v.id)) ? 'yes' : 'no';
-}, startAsking);
 
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
 const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({

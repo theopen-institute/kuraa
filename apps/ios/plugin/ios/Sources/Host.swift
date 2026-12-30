@@ -242,14 +242,6 @@ final class KuraaHost {
     Task { try? await ipc.write(line) }
   }
 
-  /** A step of the app's own start (1094), for the host's log, where each start is read from afterwards. */
-  func tellStart(_ what: String) {
-    let at = Int64(Date().timeIntervalSince1970 * 1000)
-    guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["start": what, "at": at]) else { return }
-    line.append(10)
-    Task { try? await ipc.write(line) }
-  }
-
   func memoryShort() {
     guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["memory": "critical"]) else { return }
     line.append(10)

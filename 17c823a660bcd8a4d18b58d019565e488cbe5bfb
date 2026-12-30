@@ -1,0 +1,73 @@
+Kuraa-Release: v0.39.6
+
+Kuraa 0.39.6
+
+Document sets as boards and calendars, books with parts, search inside EPUBs and Office files, and fixes to settings that could be lost between your devices.
+
+This version syncs with 0.39.0 to 0.39.5.
+
+## New
+
+### Sets, cards and the outline
+
+- **A document set can be shown as a board or a calendar** (1116, 1117). Choose it under **View**. On a board, drag a document to another column to change its value; on a calendar, drag it to another day.
+- **The outline's columns are yours to choose, and to sort by** (1118).
+- **Several cards or rows can be chosen and moved at once** (1117), and several files dragged together in the file list (1118).
+- **Keywords show in their colours** on the corkboard and in the outline (1118). **Label and Status can have names of your own**, and labels colours you choose, in Settings › Components › Document details.
+- **PDFs and pictures take part in sets, the corkboard, the outline and Search** by their fields (1115), and are listed by the title you give them (1112).
+
+### Writing
+
+- **Find and replace across all the documents of a folder's Text view** (1115), with ⌘F.
+- **Change a formula where it stands in its line** (1117), with the result drawn as you type.
+- **Several documents can be merged into the first** (1112), and joining two can be undone in one step (1109).
+- **Templates fill in the date, your name and the folder** (1109), and a folder's template serves the folders inside it (1111).
+- **Drag the edge of a table's column** to change its width (1115).
+- **Paste any file into a document** to keep it there and link to it (1111). **Files…** in the ⋯ menu lists what a document keeps (1109).
+
+### Comments
+
+- **Comments can be resolved** (1109), and reopened from the Comments panel.
+- **Replies and resolved comments are kept to and from Word** (1112), and an OpenDocument text's comments come with it (1116).
+- **Choose whose comments go into a Word file** (1118): none, everyone's or only yours.
+
+### Books
+
+- **Top folders can be a book's parts**, and chapters numbered in words or on a line of their own (1116).
+- **Figures can be numbered by chapter**, and a dedication or epigraph goes before the contents (1115).
+
+### Finding and reading
+
+- **Search finds words in EPUBs** (1112) **and in Word, Excel, PowerPoint and OpenDocument files** (1115).
+- **Open everything a search finds as one text** (1116), and **save searches only for yourself** (1117).
+- **Go to a heading** with ⌘P and then `#` (1112), or **bookmark one** in the Inspector (1118).
+- **A PDF's own contents are listed in its bar** (1112).
+- **What you marked in Zotero shows on a library's PDF** (1118), and you can quote from one (1117).
+
+### Files and the window
+
+- **New private folder** (1111), for a workspace's owner and admins.
+- **Copy and paste files in the file list** with ⌘C and ⌘V (1111). Dropping a folder where one of that name exists offers to merge them.
+- **Move between panes and tabs from the keyboard** (1117), and put the sidebar away by dragging its edge (1116).
+- **Google Fonts can be switched off for Office documents** (1109).
+
+## Changed
+
+- **A template chosen for a folder now applies to the folders inside it too** (1111), unless they choose another.
+- **Templates are no longer counted in your words, or put in a book** (1109).
+- **A heading marked as not numbered is no longer counted in references** (1117), so the first chapter after a preface is *Section 1*.
+- **An SVG file opens as its picture** (1116). **Source** in its menu shows its code.
+- **Devices you haven't used for three months are folded away** in Settings (1109). None is removed.
+- **Search reads your files again once** after this update.
+
+## Fixed
+
+- **Settings that could be lost, or differ between your devices** (1110): two devices could go on showing different settings, a change made while offline could be dropped, and themes and backups you had on a device could be left behind when it joined your others. One case is left: if two devices are apart and both change a list, such as your shortcuts, only one device's changes are kept.
+- **Splitting a private document made one that everyone could read** (1112). The new document is now read by the same people as the first.
+- **Merging documents lost the pictures of those merged in** (1112).
+- **A date with a time lost its time** when its day was changed in a set (1117).
+- **Undo pressed straight after moving a file** undoes that move, not what you did before it (1118).
+- **A file you can't move somewhere** goes back with the reason shown, and a folder dropped on a document set stays where it is (1118).
+- **An open right-click menu no longer closes by itself** as files arrive (1116).
+- **Centred and right-aligned paragraphs are aligned in PDFs** (1115), and a Word book no longer has an empty second list of figures.
+- **Long EPUBs open much faster** (1112).

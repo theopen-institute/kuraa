@@ -130,9 +130,16 @@ workspace is made of.
 ## Later
 
 - Health and *How it is kept* for everyone in the workspace, not its owner and admins alone.
+  *Partly built in [1084](1084-changes-not-kept-said-wherever-you-are.md); left: the rest of Health, and Statistics,
+  for everyone.*
 - Removals waiting on someone's confirmation, said in Health, once the page knows who must still confirm.
+  *Settled by [1013](1013-one-log-read-from-the-top.md): a removal waits for the primary device alone, and Health
+  says so.*
 - How much each device has sent and taken while syncing: nothing counts it now.
 - The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - Which files make a large history large, and a way to make it smaller (0742's *Later*).
+  *Partly built in [0756](0756-past-versions-of-large-files-fetched-when-opened.md); left: which files make it
+  large.*
 - The same for each workspace a server holds, in the server's settings, for its owner
   ([0638](0638-a-servers-settings-from-the-app.md)).
+  *Partly built in [0638](0638-a-servers-settings-from-the-app.md); left: its records, history and Health's lines.*

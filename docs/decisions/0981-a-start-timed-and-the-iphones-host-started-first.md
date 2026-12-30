@@ -54,6 +54,8 @@ start.
 ## Later
 
 - Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
+  *Done in [1094](1094-the-last-screen-shown-as-the-app-starts.md) and [1096](1096-no-picture-of-the-last-screen.md),
+  whose tables are the owner's iPhone's.*
 - The document's text asked for at once: it waits for the file list (its type) and for the host to say which features
   are on, or 3 s, before it is asked for at all. *Done in [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md)*, but for the wait for the file list.
 - The work that starts beside the first screen held back until it is answered: your settings' workspace, the other

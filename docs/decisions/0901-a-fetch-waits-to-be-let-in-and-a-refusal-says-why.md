@@ -48,3 +48,4 @@ The asking device could not tell which, and asked again only when something else
 ## Later
 
 - Whether links are replaced often (a phone waking, a device reached by two routes): the log now says.
+  *Answered (29 December 2026): seldom. The owner's Mac's log has six in ten days, three of them an iPhone's.*

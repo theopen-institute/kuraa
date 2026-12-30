@@ -91,3 +91,5 @@ The corkboard and the outliner (folders' documents as cards or rows, with their 
 words, reordered as the tree is); collections and saved searches by status or keyword; Compile choosing
 by status ("only Final draft"); details set for several documents at once, or for a document not open;
 labels' colours chosen by hand; a deadline for a book (words a day to reach its target by a date).
+*Partly built in [0096](0096-corkboard-and-outline.md); left: Compile choosing by status, details set for several
+documents at once, labels' colours chosen by hand.*

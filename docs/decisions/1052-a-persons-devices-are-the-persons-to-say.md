@@ -162,7 +162,7 @@ primary device had not confirmed counted, which took away what was made without 
   note.*
 - **Whether a person's identity events need any order against the log at all.** 3 and 6 say not. A recovery that
   leaves the owner's primary device behind is the case to try. *Tried: none needed; the keys it leaves behind are
-  noted as any signed out.*
+  noted as any signed out.* *Settled here: they need none.*
 - **Logs that hold device entries today**: read as they are until the primary device has tidied once, the reading
   dropped two versions later ([0754](0754-transitions-marked-to-go.md)), with 1051's. *Done in step 2.*
 

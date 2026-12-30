@@ -141,3 +141,4 @@ built; what is built keeps the way open:
 - **HEIC and AVIF** cannot be added (not every browser shows them), as before. *Settled by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md): added as files of their own, cleaned; still not into a document*
 - **Adding an image checks no permission** of the folder it goes to, as before this: the write gate on
   the other devices keeps a change by someone who may not make it out.
+  *Done in [0109](0109-a-documents-own-files.md): refused where the document may not be changed.*

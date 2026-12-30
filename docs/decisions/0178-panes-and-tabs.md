@@ -108,6 +108,9 @@ shown, all of the main area, its tabs still there. The page alone (0120) is the 
 - Keys to close a tab and to move between panes and tabs: a browser keeps ⌘W, ⌘1… and ⌃Tab for its own tabs. The
   desktop app could take them. *Done in [0444](0444-cmd-w-closes-the-tab.md) (⌘W) and [0993](0993-keys-for-the-tabs-and-the-panes.md).*
 - A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
+  *Partly built in [0192](0192-one-page-tabs-and-beside.md); left: tabs moved by the keyboard.*
 - Floating windows; a pane locked so the file tree's clicks never go to it.
+  *Partly built in [1016](1016-the-ways-of-opening-one-list.md); left: a pane locked.*
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
+  *Partly built in [0198](0198-pdfs-a-format-shown-as-it-is.md); left: a saved web page drawn as a page.*
 - The Source view's place, and where a document was in a past version shown in its tab.

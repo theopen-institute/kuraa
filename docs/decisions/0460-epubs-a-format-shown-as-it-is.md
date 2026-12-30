@@ -93,6 +93,7 @@ asking, yet.)
 - **Highlights and comments** on a book's passages, as on a PDF's (0202): foliate-js has an overlay for them, and
   places as EPUB CFIs, which `FilePlaces` would name. *Done in [0693](0693-books-and-office-documents-read-aloud.md).*
 - **Search within the open book** (foliate-js has one) and **reading aloud** a book (0254, foliate-js's TTS).
+  *Partly built in [0693](0693-books-and-office-documents-read-aloud.md); left: search within the open book.*
 - **The devices' and library's EPUBs** (0181, 0233), which Kuraa does not show but saves: this view could show them.
 - **Themes for the book itself** (sepia, a font of its own, line width) beyond the app's colour and a size.
 - **The app's colour followed as the theme changes** while a book is open: it is taken as the book opens.

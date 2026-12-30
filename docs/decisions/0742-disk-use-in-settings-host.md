@@ -43,7 +43,10 @@ anyone would look.
 
 - What else Kuraa keeps on the computer besides its workspaces (the packages and tools folder, a person's folder in
   `~/.kuraa`, caches) is not counted here.
+  *Partly built in [0900](0900-a-testers-fifth-round-second-quick-batch.md) and
+  [1066](1066-the-state-folder-sorted.md); left: packages and tools, and caches.*
 
 ## Later
 
 - A way to make a large history smaller from here (git's own tidying), or to say which files make it large. *Smaller: settled by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) (past versions of large files let go of, the setting beside Disk use); which files make it large still open.*
+  *Settled: said in [0744](0744-a-workspaces-health-in-settings-workspace.md) too, and kept there.*

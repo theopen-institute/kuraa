@@ -70,3 +70,4 @@ arrive, and they ask again.
 Several cards chosen and moved at once; cards in a freeform arrangement; the outline's columns
 chosen, sorted, or widened; a document's own target and words beside its sections (an outline of its
 headings); the view following its folder when the folder is renamed.
+*Partly built in [0178](0178-panes-and-tabs.md); left: all but the view following its folder.*

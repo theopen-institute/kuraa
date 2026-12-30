@@ -272,18 +272,25 @@ was decided so too, on a part since found wrong, and is open again below):
 
   Both reviews: (c), as it reverses nothing the owner decided in 0711 and is one rule for both kinds; (b) only if
   joining with no admin's device on, without a server, is worth more than 0711's reason.
+  *Settled by [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md).*
 - Whether a device counts as behind by the chain's last checkpoint and what it places, not by two devices holding
   the same records. Not traced: no fault is claimed yet.
+  *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md): by the last checkpoint.*
 - Whether a key's revocations are counted against their maker's share. Not traced.
+  *Settled by [1020](1020-the-log-begun-again-in-place.md): no shares of the log are counted.*
 
 ## Later, then
 
 - What the workspace's secret does on the local network and for a tunnel asked on another workspace's link, and
   that operations of before that carry a secret stay read: to be traced before part 6 is built.
+  *Done in [1056](1056-a-workspaces-secret-that-stays.md).*
 - What a claim of ownership makes today (`founded`, `joined`) folded into part 2's one beginning: not read.
+  *Settled by [1051](1051-one-kind-of-beginning.md): a claim is one of the three kinds of beginning.*
 - A server as the writer: possible under part 1 as the owner's own choice, as a writer can no longer begin the log
   again on its own word. Not proposed.
+  *Settled: said in [1021](1021-the-writer-is-the-device-its-owner-says.md) too, and kept there.*
 - What a lost device signs beside its signing out (1039, finding 2's second case): not closed here.
+  *Settled by [1052](1052-a-persons-devices-are-the-persons-to-say.md).*
 
 ## Weighed and not taken
 

@@ -74,7 +74,9 @@ No change of protocol: the records are as they were, and every device judges the
   ends it, as the device knew no reader of it.
 - A workspace that is not sealed is as it was: its owner reads everything, so whoever a beginning makes its owner
   does. With the audit of forking (1039, finding 1).
+  *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md): only its owner begins it.*
 - With *Owner can read everything* on, a space made after a beginning names whoever the beginning made owner.
+  *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md): only its owner begins it.*
 - Run on a real host too (`peers-sealed-readers.test.ts`: a sealed workspace, the beginning made by hand on its
   owner's device and handed to a reader's device that was away; no key sealed, no access, no ref shown, no tip said,
   until its person's **Yes**), and with the two devices connected under the beginning: the owner's is sent no ref,
@@ -83,3 +85,4 @@ No change of protocol: the records are as they were, and every device judges the
   between three hosts: the owner added and agreed to by one reader, whose device sealed the key for them, while the
   other reader's device was away; the log then truly begun again; that device, back, held back from the owner under
   the beginning until the first reader's device opened and it took the lockbox, with no **Yes** said on it.
+  *Done here.*

@@ -72,3 +72,4 @@ the local network too.*
   keeping the desktop app's log in a file.
 - **Fewer connections than every device to every other,** for workspaces of many devices: git and
   rooms already pass work on through devices in between.
+  *Settled: said in [0050](0050-networking-review.md) too, and kept there.*

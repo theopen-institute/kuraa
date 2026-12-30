@@ -81,3 +81,4 @@ F8 is what code editors use for the next problem.
 
 Where the sidebar's other views (the row of their names under the header) go while searching: they
 are hidden with the file tree. Whether the open result is marked among the results.
+*Settled by [0276](0276-the-sidebars-views-as-peers.md): Search opens over a view, and there is no row of names.*

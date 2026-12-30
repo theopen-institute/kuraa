@@ -67,3 +67,4 @@ not mended here, as its mend is a change of form; one could not be shown, and is
 - The fault shown and not mended (6): with whatever is decided of how a restriction says its line. *Done in
   [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md).*
 - The ten-minute list (7) taken away, once a join carries its own letting-in.
+  *Settled: said in [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) too, and kept there.*

@@ -388,7 +388,7 @@ this proposal adds it.
 
 Resolving comments, mentioning people, and suggested changes; codes on code chunks' outputs;
 annotations in rendered documents (a coded report; comments in Word: *since [0216](0216-comments-exported-to-word.md)*); a codebook per folder rather
-than per workspace.
+than per workspace. *Partly built in [0216](0216-comments-exported-to-word.md); left: all but comments in Word.*
 
 ## Built: step 1
 

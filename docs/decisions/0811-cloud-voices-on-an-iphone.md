@@ -59,6 +59,7 @@ voice there would have stopped three passages after the screen locked.
   have taken the host's listening socket (TN2277). The player then asks the page, which answers once it is seen; the
   host is started again as the app comes back. Whether that is seen in use, and needs the host restarted as the
   reading goes on, is for trying on the phone.
+  *Partly built in [1015](1015-the-iphones-reports-of-23-december.md); left: trying it on a phone.*
 
 ## As built
 

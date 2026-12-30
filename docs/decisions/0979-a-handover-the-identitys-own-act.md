@@ -76,3 +76,4 @@ made their handover, and forks from before it, were the same, and the giver's wa
   so, or the current owner's device asks the giver to give their word for it before then, is for the owner. Of this
   Mac's workspaces, the two holding one are copies with no checkpoint at all. A giver who hands the workspace over on
   two branches (0974) is as it was: both handovers may now be their identity's word.
+  *Settled by [1013](1013-one-log-read-from-the-top.md).*

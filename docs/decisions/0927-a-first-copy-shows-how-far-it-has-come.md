@@ -49,3 +49,4 @@ and on the workspace's row in the menu of workspaces (0846's *Later*), on the iP
 
 - **The sealed pack logs.** A workspace sealed before sealed refs (0073) has its history replicated as pack logs,
   whose blocks are not counted: its copy shows the band as before, without a bar.
+  *Settled by [0868](0868-sealed-packs-on-refs-of-their-own.md): history no longer travels by pack logs.*

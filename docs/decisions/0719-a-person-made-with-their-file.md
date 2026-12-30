@@ -82,6 +82,7 @@ not the box key of the tests' shared `KURAA_PERSON` folder.
   (`signing`, `vouched`, `revokedFile`), and its `personFile` falls back on the server process's, so its keys, its
   repositories (`defaultRepositories`) and its box key are read from the server's own folder. A `PersonKeys` at the
   server device's folder (its `vouch.json` named apart from a computer's `vouched.json`) would carry them.
+  *Done in [0781](0781-a-server-devices-own-keys.md).*
 - **What tests give in memory** (`person`, `signing`): `Self` and `Members` still branch on a person given
   (`followLog`, `ownVouchFound`, adopting a log, `revokeOwn`); tests could give a `PersonKeys` whose file holds them.
 - **The person as a device reads it**: `personOf` for the hub and your settings; `Self.person()` (cached by the file's

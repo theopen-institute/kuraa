@@ -780,6 +780,7 @@ What it cannot mend: work whose only copy anywhere was the damaged one, never re
   *Settled by its step 3: a service of its own, kuraa-sealed-pack.*
 - What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a
   computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
+  *Settled: the owner agreed step 7 on 28 December 2026.*
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole
   workspace, unable to check signatures, readers judging all as they take it in.
 - Whether damage to a device's sealed repository is looked for, and how it is mended. *Settled below: Damage looked for, and mended.*

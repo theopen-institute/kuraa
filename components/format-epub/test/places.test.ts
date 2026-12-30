@@ -2,7 +2,7 @@
 // in the text to a point of a chapter and back, whatever white space the chapter's markup has.
 import { describe, expect, it } from 'vitest';
 import { DOMParser } from 'linkedom';
-import { bookText, chapterAt, chapterText, offsetAt, pointAt, speechOf } from '../src/view/places.js';
+import { bookText, chapterAt, chapterText, offsetAt, pointAt, speechOf } from '../src/places.js';
 
 const XHTML = (body: string) =>
   `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>T</title><style>p { color: red }</style></head><body>${body}</body></html>`;

@@ -68,7 +68,7 @@ export interface FileOpsOptions {
   /** Open in… (0527): whether this device hands the file to another app, and doing it. */
   openIn?: { offers: (path: string) => boolean; open: (path: string) => void };
   /** What features add to a file's menu (0082), after its own items. */
-  featureItems?: (path: string) => ContextItem[];
+  featureItems?: (path: string, together?: readonly string[]) => ContextItem[];
   /** What the navigation views add to ＋ (0087), after New file and New folder. */
   newItems?: () => FeatureMenuItem[];
   /** Folders' orders, as people arranged them (0093), by folder ('' the top). */
@@ -288,7 +288,10 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   };
 
   /** A file or folder as people know it: a document's title, else its name. */
-  const labelOf = (p: string) => o.files().find((f) => f.path === p)?.title || nameOf(p);
+  const labelOf = (p: string) => {
+    const f = o.files().find((x) => x.path === p);
+    return f?.title || f?.called || nameOf(p);
+  };
 
   // Undo and redo of what is done here (0397): each action, once done, a step whose undoing does its opposite. ⌘Z where
   // no text is typed (App.vue's keys), and a delete's note, undo the last.
@@ -942,8 +945,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
 
   /** Move to… (0312): its dialog asked for, for one file or folder. */
   function moveTo(from: string) {
-    const file = o.files().find((f) => f.path === from);
-    moving.value = { from: [from], name: file?.title || nameOf(from) };
+    moving.value = { from: [from], name: labelOf(from) };
   }
   /** Move to… for several chosen together (0150): those inside a folder chosen go with it, not on their own. */
   function moveAllTo(from: string[]) {
@@ -1128,7 +1130,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         // Where it is on this computer (0768): a file there already, not a new document with nothing in it yet (0097).
         o.reveals() && file ? [{ label: showInLabel(), run: () => reveal(path), testid: 'context:reveal' }] : [],
         file && o.openIn?.offers(path) ? [{ label: S.openIn.menu, run: () => o.openIn!.open(path), testid: 'context:open-in' }] : [],
-        (o.featureItems?.(path) ?? []).map((item) => ({ ...item })),
+        (o.featureItems?.(path, together ?? undefined) ?? []).map((item) => ({ ...item })),
         [
           { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },
           // On a row chosen with others (0150): all of them.

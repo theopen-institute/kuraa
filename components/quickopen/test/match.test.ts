@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHELL_MENUS_2, SHELL_SURFACES_2, type NavigationFile } from '@kuraa-writer/page-kit';
 import { contributionsOf, fakePageContext } from '@kuraa-writer/component-fakes';
-import { find, findCommands, MAX_LISTED, parts } from '../src/match.js';
+import { find, findCommands, findHeadings, MAX_LISTED, parts } from '../src/match.js';
 import manifest from '../package.json' with { type: 'json' };
 import { quickOpenClient } from '../src/client.js';
 
@@ -33,6 +33,19 @@ describe('quick open (0157)', () => {
     expect(paths('comes tide')).toEqual(['chapters/one/index.md']);
     expect(paths('cafe')).toEqual(['notes/café-notes.md']);
     expect(paths('zzz')).toEqual([]);
+  });
+
+  it('finds a PDF by the title given it, and shows it by that (1112)', () => {
+    const pdf: NavigationFile = { path: 'sources/smith2019.pdf', type: 'pdf', called: 'Tides and their keepers' };
+    expect(find([...files, pdf], 'keepers')).toMatchObject([{ path: pdf.path, shown: 'Tides and their keepers' }]);
+    expect(find([...files, pdf], 'smith')).toMatchObject([{ path: pdf.path }]);
+  });
+
+  it('finds the open document’s headings: all in order, or the best first (1112)', () => {
+    const headings = [{ level: 1, text: 'Methods', pos: 0 }, { level: 2, text: 'Site and season', pos: 9 }, { level: 1, text: 'Results', pos: 30 }];
+    expect(findHeadings(headings, ' ').map((h) => h.heading.text)).toEqual(['Methods', 'Site and season', 'Results']);
+    expect(findHeadings(headings, 'season').map((h) => h.heading)).toEqual([headings[1]]);
+    expect(findHeadings(headings, 'zzz')).toEqual([]);
   });
 
   it('finds a file by its name or its folders, and shows a document by its title and other files by name', () => {

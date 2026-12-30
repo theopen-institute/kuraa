@@ -25,7 +25,7 @@ import { useHeldDeletions } from './heldDeletions.js';
 import { seen, unseenOf } from './notKept.js';
 import { useDismissed, type CopiesNews } from './claims.js';
 import { useBackupWanted } from './backupWanted.js';
-import { NAV_MIN, useNavColumn } from './navColumn.js';
+import { useNavColumn } from './navColumn.js';
 import { ONE_PANE_QUERY, useNarrow } from './widths.js';
 import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
@@ -109,10 +109,10 @@ import { usePageKeys } from './pageKeys.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
-import NavDivider from './NavDivider.vue';
 import PaneGroup from './PaneGroup.vue';
 import { makePaneApp } from './paneApp.js';
 import { usePaneViews } from './paneViews.js';
+import WidthDivider from './WidthDivider.vue';
 import WaitingMark from './WaitingMark.vue';
 import WindowRow from './WindowRow.vue';
 import { useWindowRow } from './windowRow.js';
@@ -518,8 +518,8 @@ const { pageAlone } = usePageAlone({
   shown: () => !!path.value && !!type.value,
 });
 
-// Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
-const { navHidden, setNavHidden, compact, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
+// Navigation's column, put away (0168), and it, the inspector's and a side peek as wide as dragged (0186) (navColumn.ts).
+const { navHidden, setNavHidden, compact, navWidth, inspectorWidth, peekWidth, widthStyle } = useNavColumn({
   own: !!ownWindow,
   drawn: () => !!layoutMount.value,
   focusPage: () => activeDoc.value?.focus(),
@@ -691,7 +691,7 @@ const fileOps = useFileOps({
   youAdmin: () => youAdmin.value,
   sealed: () => sealed.value,
   privateSealed: () => privateSealed.value,
-  featureItems: (p) => fh.fileMenu(p),
+  featureItems: (p, together) => fh.fileMenu(p, together),
   newItems: () => viewItems(),
   orders: () => orders.value,
   ways: () => waysToOpen(room()),
@@ -1423,7 +1423,7 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
   layoutMount,
   navAway,
   navHidden,
-  navDrawn,
+  navDrawn: navWidth.drawn,
   treeViews,
   placed,
   panesArea,
@@ -1610,7 +1610,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
 
     <div
       :class="['panes', { 'side-open': !!sidePanel, 'edge-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
-      :style="[navStyle, { '--row-over': `${rowOver}px` }]"
+      :style="[widthStyle, { '--row-over': `${rowOver}px` }]"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <!-- A click in it closes a peek over the page first (0490), so that what it opens is the page's; a drag from it does not. -->
@@ -1620,15 +1620,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
            closed too, unseen, to come and go with the page (1037). -->
       <div v-if="navDrawer" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
       <!-- Its edge (0186): dragged, or moved by the arrow keys, to make it wider or narrower; not while it is put away (nor a drawer, 0294). -->
-      <NavDivider
-        v-if="layoutMount && !navHidden && !navDrawer && !navAway"
-        :width="navDrawn"
-        :min="NAV_MIN"
-        :max="navMax"
-        @width="(w) => (navWidth = w)"
-        @reset="navWidthReset"
-        @done="navWidthDone"
-      />
+      <WidthDivider v-if="layoutMount && !navHidden && !navDrawer && !navAway" class="nav-divider" :column="navWidth" side="left" :label="S.app.navigationWidth" data-testid="nav-divider" />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
       <!-- The window's row, short (0565): on a Mac's window, navigation put away, the room for the window's buttons alone,
            over the panes' top left; the page beside it running to the window's top. -->
@@ -1754,6 +1746,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
             data-testid="peek"
             :data-how="layout.peek?.how"
           >
+            <WidthDivider v-if="!compact && layout.peek?.how === 'side'" class="peek-divider" :column="peekWidth" side="right" :label="S.peek.width" data-testid="peek-divider" />
             <!-- On a phone (1016), one sheet however it was asked for, drawn down by its head to close it. -->
             <div ref="peekHead" class="peek-bar">
               <span v-if="compact" class="peek-grab" aria-hidden="true" />
@@ -1842,6 +1835,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         :narrow="fh.panelNarrow(inspectorPanel.panel)"
         @close="(how) => fh.closePanel(inspectorPanel!.active.feature.id, inspectorPanel!.panel.id, how)"
       />
+      <WidthDivider v-if="inspectorPanel && !oneAtATime" class="panel-divider" :column="inspectorWidth" side="right" :label="S.app.inspectorWidth" data-testid="inspector-divider" />
     </div>
 
     <NoticeToast :notice="shownNotice" @dismiss="dismissNotice" />

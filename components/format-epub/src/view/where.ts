@@ -1,5 +1,5 @@
 // What the EPUB view says and keeps (0460), apart from the DOM: its contents as a list, where the reader is, the size
-// of its type, whether a book is locked, the place kept with its tab. Tested on their own (test/epub.test.ts).
+// of its type, the place kept with its tab. Tested on their own (test/epub.test.ts).
 
 /** A heading of a book's contents, as its navigation document names it (foliate-js's `book.toc`). */
 export interface ContentsItem {
@@ -65,19 +65,6 @@ export function placeOf(given: unknown): EpubPlace {
     flow: p.flow === 'scrolled' ? 'scrolled' : 'paginated',
     size: typeof p.size === 'number' && (SIZES as readonly number[]).includes(p.size) ? p.size : DEFAULT_SIZE,
   };
-}
-
-/**
- * The obfuscations of a book's fonts (IDPF's and Adobe's), which every reader undoes and which lock nothing. A book
- * whose `META-INF/encryption.xml` names any other algorithm is locked (DRM): its chapters cannot be read here.
- */
-const FONT_OBFUSCATIONS = new Set(['http://www.idpf.org/2008/embedding', 'http://ns.adobe.com/pdf/enc#RC']);
-
-/** Whether a book is locked, by its `META-INF/encryption.xml` (null: it has none). */
-export function isLocked(encryptionXml: string | null | undefined): boolean {
-  if (!encryptionXml) return false;
-  const algorithms = [...encryptionXml.matchAll(/<(?:\w+:)?EncryptionMethod\b[^>]*\bAlgorithm\s*=\s*["']([^"']*)["']/g)].map((m) => m[1]!.trim());
-  return algorithms.some((a) => !FONT_OBFUSCATIONS.has(a));
 }
 
 /**

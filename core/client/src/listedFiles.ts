@@ -222,8 +222,8 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const unlisted = fileByPath.value.get(p);
     return unlisted?.unlisted ? unlisted : null;
   };
-  /** What a file is called: its title; else when it was made, where its name says so (0270); else its filename. */
-  const nameOf = (p: string) => fileAt(p)?.title || untitledName(p) || p.slice(p.lastIndexOf('/') + 1);
+  /** What a file is called: its title, or the one given it (1112); else when it was made, where its name says so (0270); else its filename. */
+  const nameOf = (p: string) => fileAt(p)?.title || fileAt(p)?.called || untitledName(p) || p.slice(p.lastIndexOf('/') + 1);
   /** What the open file is called: its title, or its filename. */
   const fileName = computed(() => (path.value ? nameOf(path.value) : null));
 

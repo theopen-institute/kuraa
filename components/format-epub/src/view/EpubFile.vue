@@ -7,15 +7,19 @@
 // failure said, with Try again; a book that is locked (DRM) or cannot be read said so. Nothing in it runs
 // (./book.ts); a link to the web opens in the browser.
 //
+// Find: ⌘F with the focus in it, or its bar's Find, as in a PDF (0359): each match highlighted, the next and previous
+// gone to (↩, ⇧↩, ⌘G), Esc to close it.
+//
 // Once its chapters are read (0693), the places in it are offered (FilePlaces, 0202: ./bookPlaces.ts): the passage
 // selected, marks over it (highlights, comments, codes, the words read aloud), a click on its text, a place gone to.
-import { computed, h as make, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, type FunctionalComponent } from 'vue';
-import { AArrowDown, AArrowUp, ChevronDown, ChevronLeft, ChevronRight, type IconNode } from 'lucide';
+import { computed, h as make, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
+import { AArrowDown, AArrowUp, ChevronDown, ChevronLeft, ChevronRight, Search, type IconNode } from 'lucide';
 import type { FormatViewContext } from '@kuraa-writer/format-kit';
 import type { View } from 'foliate-js/view.js';
 import { type Book, openBook, titleOf, Unreadable } from './book.js';
 import { BookPlaces } from './bookPlaces.js';
-import { bookText } from './places.js';
+import { folded, foundIn } from './find.js';
+import { type BookText, bookText } from '../places.js';
 import { bookStyles, type ContentsLine, contentsLines, type Flow, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize } from './where.js';
 
 /** What it says. */
@@ -35,7 +39,18 @@ const S = {
   pagesTitle: 'Paged. Click to scroll instead',
   scroll: 'Scroll',
   scrollTitle: 'Scrolled. Click to turn pages instead',
+  find: 'Find',
+  findIn: 'Find in this book',
+  of: (current: number, total: number) => `${current} of ${total.toLocaleString()}`,
+  none: 'None',
+  matchCase: 'Match case',
+  previousMatch: 'Previous match',
+  nextMatch: 'Next match',
+  close: 'Close',
 };
+const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+/** The keys its find buttons' titles name, as people read them here. */
+const SAID = { find: mac ? '⌘F' : 'Ctrl+F', enter: mac ? '↩' : 'Enter', shiftEnter: mac ? '⇧↩' : 'Shift+Enter', escape: 'Esc' };
 
 /** A heading's indent in the contents, a level at a time (spaces a list keeps). */
 const INDENT = '   ';
@@ -79,6 +94,9 @@ const where = computed(() => percentText(fraction.value));
 
 function close() {
   moving = Promise.resolve();
+  finding.value = false;
+  text.value = null;
+  reading = null;
   places?.close();
   places = null;
   view?.close();
@@ -140,28 +158,28 @@ async function load() {
 
 /**
  * The places in the book offered (0693), once all its chapters are read: its text is theirs, one after another. A book
- * laid out page by page by its maker (fixed layout) offers none: its pages are pictures as often as text.
+ * laid out page by page by its maker (fixed layout) offers none, and has no Find: its pages are pictures as often as text.
  */
 async function offer(v: View, opened: Book, signal: AbortSignal) {
-  if (!props.ctx.offer) return;
   const chapters = opened.sections.map((s) => ({
     load: () => s.createDocument?.() ?? Promise.reject(new Error('no document')),
     linear: s.linear !== 'no',
   }));
-  let text;
+  let read: BookText;
   try {
-    text = await bookText(chapters, signal);
+    read = await bookText(chapters, signal);
   } catch {
     return;
   }
   if (signal.aborted || view !== v) return;
-  const p = (places = new BookPlaces(v, text, opened.sections.map((s) => s.cfi), (keys) => (marked.value = keys.join(' '))));
+  const p = (places = new BookPlaces(v, read, opened.sections.map((s) => s.cfi), (keys) => (marked.value = keys.join(' '))));
   // The chapter drawn already.
   for (const c of (v.renderer as unknown as { getContents?(): { index: number; doc: Document }[] }).getContents?.() ?? []) {
     p.loaded(c.doc, c.index);
     p.overlay(c.index);
   }
-  props.ctx.offer(p.places());
+  props.ctx.offer?.(p.places());
+  text.value = read.text;
 }
 
 function overlaid(e: Event) {
@@ -192,10 +210,11 @@ function keep() {
 }
 
 function relocated(e: Event) {
-  const d = (e as CustomEvent<{ fraction?: number; cfi?: string; tocItem?: { href?: string } | null }>).detail;
+  const d = (e as CustomEvent<{ fraction?: number; cfi?: string; range?: Range; tocItem?: { href?: string } | null }>).detail;
   fraction.value = d.fraction;
   here.value = d.tocItem?.href && lines.value.some((l) => l.href === d.tocItem!.href) ? d.tocItem.href : '';
   if (d.cfi) cfi = d.cfi;
+  reading = d.range ?? null;
   keep();
 }
 
@@ -259,8 +278,93 @@ function resize(by: 1 | -1) {
   toBook();
 }
 
+// ── Find, as in a PDF (0359): in the book's text (find.ts), each match marked over the chapter it is in as that is drawn. ──
+
+/** The book's text, once read: what is looked in. */
+const text = shallowRef<string | null>(null);
+/** What is shown of the book now, as foliate-js says it. */
+let reading: Range | null = null;
+const finding = ref(false);
+const query = ref('');
+const caseSensitive = ref(false);
+const foldedText = computed(() => (finding.value && text.value !== null ? folded(text.value, caseSensitive.value) : null));
+const matches = computed(() => (foldedText.value ? foundIn(foldedText.value, query.value, caseSensitive.value) : []));
+/** The match gone to; -1 for none. */
+const current = ref(-1);
+/** Where it is looked from as what is typed changes: what is being read as Find is opened, then the match gone to. */
+let lookedFrom = 0;
+const findInput = useTemplateRef<HTMLInputElement>('findInput');
+/** Which match and of how many, as its bar says it. */
+const count = computed(() => {
+  if (!query.value.trim()) return '';
+  if (matches.value.length) return S.of(current.value + 1, matches.value.length);
+  return text.value === null ? '…' : S.none;
+});
+
+// What is found changed: the first from where the reader is (else the book's first) gone to.
+watch(matches, (found) => {
+  const next = found.findIndex((m) => m.to > lookedFrom);
+  goToMatch(next < 0 && found.length ? 0 : next);
+});
+function goToMatch(i: number) {
+  current.value = i;
+  places?.found(matches.value, i);
+  const m = matches.value[i];
+  if (!m) return;
+  // Only the last asked for, once the book has moved to those before it.
+  move(async () => {
+    if (matches.value[current.value] === m) await places?.reveal(m.from);
+  });
+}
+/** The next match (1) or the one before (-1), round from the book's end to its start. */
+function step(by: 1 | -1) {
+  const n = matches.value.length;
+  if (!n) return;
+  goToMatch((current.value + by + n) % n);
+  lookedFrom = matches.value[current.value]!.from;
+}
+
+/** The bar opened, or its field selected again: what is selected in the book looked for, if anything is (as in a document). */
+function openFind() {
+  const selected = places?.selection;
+  const words = selected ? (text.value ?? '').slice(selected.from, selected.to).trim() : '';
+  lookedFrom = selected?.from ?? (reading && places?.offsetOf(reading)) ?? 0;
+  if (words && !words.includes('\n')) query.value = words;
+  finding.value = true;
+  void nextTick(() => {
+    findInput.value?.focus();
+    findInput.value?.select();
+  });
+}
+function closeFind() {
+  finding.value = false;
+  toBook();
+}
+
+/** A key of Find's, with the focus anywhere in the reader: ⌘F finds in this book (not in a document beside it, nor the browser's own find). True where it was one. */
+function findKey(e: KeyboardEvent): boolean {
+  if (!ready.value || fixed.value) return false;
+  const mod = e.metaKey || e.ctrlKey;
+  const k = e.key.toLowerCase();
+  if (mod && !e.shiftKey && !e.altKey && k === 'f') openFind();
+  else if (mod && !e.altKey && k === 'g' && finding.value) step(e.shiftKey ? -1 : 1);
+  else if (finding.value && e.key === 'Escape') closeFind();
+  else if (e.key === 'Enter' && e.target === findInput.value) step(e.shiftKey ? -1 : 1);
+  else return false;
+  return true;
+}
+/** The bar's buttons leave the focus in its field, so Enter goes on finding. */
+function keepFocus(e: MouseEvent) {
+  if ((e.target as HTMLElement).closest('button')) e.preventDefault();
+}
+
 /** A key pressed anywhere in the reader, its bar too (a button does nothing with an arrow), or in the book's pages. */
 function key(e: KeyboardEvent) {
+  if (findKey(e)) {
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
   if (!view || e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target as HTMLElement | null;
   // The contents choose a heading with the arrows; a field moves its caret.
@@ -320,11 +424,21 @@ onBeforeUnmount(() => {
           <button type="button" class="format-epub-bar-button format-epub-bar-text" :title="flow === 'paginated' ? S.pagesTitle : S.scrollTitle" :data-flow="flow" data-testid="epub-file-flow" @click="toggleFlow">
             {{ flow === 'paginated' ? S.pages : S.scroll }}
           </button>
+          <span class="format-epub-bar-divider" aria-hidden="true" />
+          <button type="button" :class="['format-epub-bar-button', { 'format-epub-bar-on': finding }]" :aria-label="S.find" :aria-expanded="finding" :title="`${S.findIn} (${SAID.find})`" data-testid="epub-find" @click="openFind"><Icon :node="Search" /></button>
         </template>
       </template>
       <span v-else-if="!failed && !unreadable" class="format-epub-bar-note">{{ S.loading }}</span>
     </div>
     </Teleport>
+    <div v-if="finding" class="format-epub-find" role="search" :aria-label="S.findIn" data-testid="epub-find-bar" @mousedown="keepFocus">
+      <input ref="findInput" v-model="query" data-testid="epub-find-input" :placeholder="S.findIn" :aria-label="S.findIn" spellcheck="false">
+      <span class="format-epub-find-count" data-testid="epub-find-count" aria-live="polite">{{ count }}</span>
+      <button type="button" :class="{ 'format-epub-active': caseSensitive }" :aria-pressed="caseSensitive" :title="S.matchCase" data-testid="epub-find-case" @click="caseSensitive = !caseSensitive">Aa</button>
+      <button type="button" :title="`${S.previousMatch} (${SAID.shiftEnter})`" :aria-label="S.previousMatch" data-testid="epub-find-previous" :disabled="!matches.length" @click="step(-1)">↑</button>
+      <button type="button" :title="`${S.nextMatch} (${SAID.enter})`" :aria-label="S.nextMatch" data-testid="epub-find-next" :disabled="!matches.length" @click="step(1)">↓</button>
+      <button type="button" :title="`${S.close} (${SAID.escape})`" :aria-label="S.close" data-testid="epub-find-close" @click="closeFind">✕</button>
+    </div>
     <div v-if="failed" class="format-epub-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="epub-file-again" @click="load">{{ S.again }}</button>

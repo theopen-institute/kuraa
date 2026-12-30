@@ -10,7 +10,9 @@
 // the text as a reader sees it, each character where it is in the source):
 // exactly, the occurrence its prefix and suffix agree with best, else
 // approximately. Its replies are comments of their own on the same words, by
-// whoever wrote them, after it. A comment on the whole document, or one whose
+// whoever wrote them, after it, as pandoc writes no threads: which are one, and
+// which resolved, is given back (`threads`), to put into the file R made
+// (author.ts, run-kit's writeWordThreads). A comment on the whole document, or one whose
 // passage is not in this version, is on the start of the text, saying so. A
 // highlight with nothing written is left out: a Word comment has words.
 //
@@ -18,7 +20,7 @@
 // document begins (`within`) is found only in that document's part, from the line
 // with that identifier to the line with the next of `parts`: at the part's start
 // where it is on the whole document, and left out where its words are not there.
-import type { SentComment } from '@kuraa-writer/run-kit';
+import { wordDate, type SentComment, type WordThread } from '@kuraa-writer/run-kit';
 import { findQuote, readable } from '@kuraa-writer/feature-kit/workspace';
 import { pandocIdentifier } from '@kuraa-writer/links/contract';
 
@@ -31,6 +33,8 @@ export interface Commented {
   atStart: number;
   /** In a book: comments left out, their words not in their document's part. */
   leftOut?: number;
+  /** Which of the comments put in are one thread, by the ids they were given, and which are resolved. */
+  threads: WordThread[];
 }
 
 /** Where each of a book's documents is in the source, by its identifier: from its line to the next one's (0999). */
@@ -103,6 +107,7 @@ export function withWordComments(source: string, comments: readonly SentComment[
   let placed = 0;
   let atStart = 0;
   let leftOut = 0;
+  const threads: WordThread[] = [];
   // A book's documents' parts (0999), where its comments name them: each to where the next document begins.
   const book = comments.some((c) => c.within !== undefined);
   const parts = book ? partsOf(source, new Set([...bookParts, ...comments.flatMap((c) => (c.within !== undefined ? [c.within] : []))])) : new Map<string, [number, number]>();
@@ -152,9 +157,13 @@ export function withWordComments(source: string, comments: readonly SentComment[
       at(lineEnd).after.push(` {#${pandocIdentifier(readable(line).text.replace(/[ \t]#+[ \t]*$/, '').trim())}}`);
     }
     // The comment, then each reply as a comment of its own on the same words.
-    for (const [n, w] of [{ by: c.by, text: `${said}${c.text}` }, ...c.replies].entries()) {
+    const thread: WordThread = { ids: [], resolved: c.resolved === true };
+    threads.push(thread);
+    for (const [n, w] of [{ by: c.by, text: `${said}${c.text}`, date: c.date }, ...c.replies].entries()) {
       const one = String(id++);
-      const start = `[${words(w.text) || (n ? '' : 'Highlighted')}]{.comment-start id="${one}" author="${attr(w.by || 'Someone')}"}`;
+      thread.ids.push(one);
+      const date = wordDate(w.date);
+      const start = `[${words(w.text) || (n ? '' : 'Highlighted')}]{.comment-start id="${one}" author="${attr(w.by || 'Someone')}"${date ? ` date="${date}"` : ''}}`;
       const end = `[]{.comment-end id="${one}"}`;
       // On no words: its start and end together, in that order.
       if (from === to) at(from).starts.push(start + end);
@@ -170,5 +179,5 @@ export function withWordComments(source: string, comments: readonly SentComment[
     const m = marks.get(pos)!;
     text = `${text.slice(0, pos)}${m.ends.join('')}${m.starts.join('')}${m.after.join('')}${text.slice(pos)}`;
   }
-  return { text, placed, atStart, ...(book ? { leftOut } : {}) };
+  return { text, placed, atStart, ...(book ? { leftOut } : {}), threads };
 }

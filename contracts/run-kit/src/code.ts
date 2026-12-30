@@ -469,8 +469,8 @@ export interface RenderRequest {
   bibliography?: string[];
   /**
    * A document's comments (0216, 0242), described apart from any format, to put into what it makes as that format's
-   * own (Word's comments): each on the words it quotes, found as a reader sees the text, its replies after it as
-   * comments of their own on the same words; one on the whole document, or whose words are not found, at the start of
+   * own (Word's comments): each on the words it quotes, found as a reader sees the text, its replies after it, in
+   * its thread, and the thread marked resolved where it is, as the format can say so; one on the whole document, or whose words are not found, at the start of
    * the text, saying so; a highlight with nothing written left out. What a comment says is text: nothing in it is
    * markup of the document's format. Given only for a format the renderer names in `takesComments`. In a book joined
    * from several documents (0999), each names where its document begins (`within`): found only in that document's part
@@ -612,6 +612,16 @@ export interface ConvertedComment {
   author: string | null;
   /** ISO 8601, where the file says. */
   date: string | null;
+  /**
+   * The comment it answers, by its id: the one its thread begins with. None: it begins one.
+   * @since kuraa.run.renderers 1.4
+   */
+  replyTo?: string;
+  /**
+   * Its thread is resolved, said of the comment that begins it.
+   * @since kuraa.run.renderers 1.4
+   */
+  resolved?: boolean;
 }
 
 /**

@@ -264,7 +264,8 @@ as it is ([decision 0449](../decisions/0449-images-turned-a-quarter-at-a-time.md
 Copy a selected image (⌘C, or ⌘X to cut it) to paste it elsewhere: another app gets its picture as you see it, cropped
 and turned; another document of the same workspace gets the same file again, sized, cropped and described as it was;
 a document of another workspace gets a copy of its picture, through the images dialog
-([decision 0543](../decisions/0543-an-image-copied.md)). The formatting bar's
+([decision 0543](../decisions/0543-an-image-copied.md)). **Copy image** in its right-click menu does the same, and text copied with
+images in it takes them along ([1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md)). The formatting bar's
 **Colour** gives selected text one of nine colours, or a background in one, and **Alignment** sets the selected
 paragraphs left, centred, right or justified. The file keeps them as named classes on Pandoc's spans and divs
 (`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
@@ -463,11 +464,11 @@ computer, chosen or dropped on it: a Word document (or OpenDocument, RTF, EPUB, 
 project (2 or 3, its folder or a .zip of it) is made a folder of documents, converted by the built-in
 pandoc, unless you choose **Add it as it is**; any other file (a PDF, a picture, a recording), or several
 files at once, is added to the folder as it is, as a drop on the file list adds it ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). A Word document gets a document for each chapter (or
-section), its comments as comments on the words they were on, its tracked changes accepted
+section), its comments as comments on the words they were on, with their replies and those resolved, its tracked changes accepted
 ([0199](../decisions/0199-word-comments-imported.md)), its tables as tables where a document can hold them, and a table
 that lays out a page (a CV's, a form's: cells joined, lists in cells) as the paragraphs and lists in it
 ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and back out: the Comments panel's **Export to Word with
-comments** saves a document as Word with its comments (but those resolved) as Word's own, each on its words
+comments** saves a document as Word with its comments and their replies as Word's own threads, those resolved marked so, each on its words
 ([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export **With comments** its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
@@ -565,9 +566,10 @@ A document can have **documents in it**, and a folder a text of its own: both ar
 heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
 dropping a document onto another's row put documents in it; **Add text to this folder** gives a folder its text. **Split
 at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
-it begins with, its footnotes, label, status and keywords with it; **Merge with next document** (a document's menu in the
+it begins with, its footnotes, label, status and keywords with it, and copies of the pictures it uses; **Merge with next document** (a document's menu in the
 file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
-deletes it, and one Undo there gives both back ([1109](../decisions/1109-ten-more-open-questions-answered.md)) ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).
+deletes it, and one Undo there gives both back ([1109](../decisions/1109-ten-more-open-questions-answered.md)); several documents chosen in the file
+tree are merged into the first of them by **Merge 3 documents** on their menu ([1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md)) ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).
 A document in another document shows, at its top left, the way back: the folders above it by name and the documents
 it is in by title, `Drafts › The Book › Part One`; clicking a document opens it, clicking a folder shows it, as a
 document in a set does ([0574](../decisions/0574-the-way-back-from-a-document-in-a-document.md)). A picture, a PDF or a book kept there has it too ([1106](../decisions/1106-small-open-items-the-easy-ones.md)). In a peek it is not
@@ -639,7 +641,10 @@ panels under Show, what to do with it), the panels, the word count and compositi
 where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),
 [0192](../decisions/0192-one-page-tabs-and-beside.md)). Where the window is too narrow for two, the panes' tabs are in
 one; widened again, the panes come back as they were. In **Go to file** (⌘P), `>` (or ⇧⌘P) lists every command by
-name, with its keys.
+name, with its keys, and `#` the headings of the open document, to go to one ([1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md)).
+
+Drag the edge of the sidebar, of the inspector or of a side peek to make it wider or narrower; a double click gives it its
+first width again. Each is kept on this device.
 
 A **peek** opens a document over the page without leaving it: **Open in a side peek** (a sheet at the page's right) or
 **Open in a centre peek** (a card in its middle, the page dimmed), on a document's menu in the file tree; or **Peek** on
@@ -994,7 +999,7 @@ Below it, the workspace folder; right-click the space below the files for a new 
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](../decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
 drawn by pdf.js, its text there to select and copy; it is shown, never changed
-([decision 0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)). Its controls (its pages, zoom out and in, fit to the
+([decision 0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)). Its controls (its pages, its **Contents** where it has bookmarks, zoom out and in, fit to the
 width, Find) are in a bar at the top of its pane, where a document's formatting bar is, between Back and Forward and its
 ⋯ menu, drawn as that bar is; an image's, a book's and an office document's are there too, the same way, and each has the
 ⋯ menu a document has, with what applies to a file: **Open in…**, the shortcuts, Delete
@@ -1013,7 +1018,7 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)); the fetching is turned off on the page of **Office documents** in Settings › Components, those fetched before still used ([1109](../decisions/1109-ten-more-open-questions-answered.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)); the fetching is turned off on the page of **Office documents** in Settings › Components, those fetched before still used ([1109](../decisions/1109-ten-more-open-questions-answered.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, find words in it (⌘F), and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
 highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the right-click menu of a passage you select, each kept
 by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)); an Office document's right-click menu has Cut, Copy and Paste,
 then Read Aloud ([decision 0794](../decisions/0794-a-shown-files-right-click-menu.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
@@ -1071,7 +1076,8 @@ form as a header's (fields to fill in, or YAML), and its permissions as a docume
 ([decision 0766](../decisions/0766-fields-and-settings-for-every-file.md)). A Word, Excel, PowerPoint or OpenDocument
 file keeps them in itself, as its custom properties, where Word and LibreOffice show them (File › Properties): one
 value each, text, a number, or yes or no. Any other file (a PDF, an image, a text file) keeps them beside it, in its own
-files' folder, `report.pdf.files/fields.yml`, which moves, is copied and is deleted with it. They are saved as Settings
+files' folder, `report.pdf.files/fields.yml`, which moves, is copied and is deleted with it, and with a **title** there it
+is shown by that in the file list, its tab and Go to file ([1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md)). They are saved as Settings
 closes.
 
 ## The document menu and Search
@@ -1084,8 +1090,8 @@ and **History**, ticked when shown; **Export…** (below); **Find and replace…
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
-typed, and the text of PDFs, read in the background and kept on this device, a result opening the PDF at the match:
-[0213](../decisions/0213-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+typed, and the text of PDFs and books, read in the background and kept on this device, a result opening the PDF or the book at the match:
+[0213](../decisions/0213-search-finds-text-in-pdfs.md), [1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
 properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
 [0203](../decisions/0203-search-by-properties.md), suggested as they are typed, and listed while nothing is
 ([0217](../decisions/0217-search-suggests-properties.md)), a set's property shown by its name and found by any of its

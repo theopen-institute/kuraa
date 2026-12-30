@@ -5,6 +5,10 @@ changes: [0082, 0109, 0111, 0133, 0211, 0464, 0632, 0765, 0960, 0968, 1087]
 ---
 # 1109 · Ten more open questions answered
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+<!-- /made -->
+
 > Ten more of the questions the records had left to the owner, each answered as it was recommended.
 
 **Status: decided by the owner (2026-12-30): *"Do all ten as you recommend"*. Built, but for a set's file merged by its
@@ -16,7 +20,8 @@ settings (6), which goes with the next merge version.**
    may comment: gone from the text and the margin for everyone, and kept in the Comments panel, folded under *Resolved*,
    with **Reopen**. A reply made since opens it again. It is an annotation on the comment, in the file of the person who
    resolved it (`moderating`, the W3C model's word), as a reply is, so nobody writes in another's file; the last word
-   said, on whichever device, is what holds. A Word export leaves resolved threads out. *Built.*
+   said, on whichever device, is what holds. A Word export leaves resolved threads out (since
+   [1112](1112-ten-more-open-questions-headings-books-and-merging.md), it has them, marked resolved). *Built.*
 2. **One Undo gives back a document joined to another** ([0632](0632-the-workspaces-files-a-port-of-their-own.md),
    [0192](0192-one-page-tabs-and-beside.md)). The text goes from the one it was added to and the document is back in its
    place, whether they were joined at a seam or from the file list; Redo joins them again. An edit may say what is undone

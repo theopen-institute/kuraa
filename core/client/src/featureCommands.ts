@@ -203,10 +203,10 @@ export function useFeatureCommands(o: CommandsShell, from: CommandsFrom) {
     return { panels, groups: [...groups.values()] };
   }
   /** Items features add to a file's right-click menu (0417 §1: `shell.menus`). */
-  function fileMenu(path: string): ContextItem[] {
+  function fileMenu(path: string, together?: readonly string[]): ContextItem[] {
     return features.value.flatMap((f) => {
       try {
-        return menuItems(f.feature.id, ownTo(f, SHELL_MENUS_2).flatMap((m) => m.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid, ...(i.makes ? { makes: true } : {}), ...(i.addsFiles ? { addsFiles: true } : {}), ...(i.folderKind ? { folderKind: i.folderKind } : {}) }));
+        return menuItems(f.feature.id, ownTo(f, SHELL_MENUS_2).flatMap((m) => m.fileMenu?.(path, together) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid, ...(i.makes ? { makes: true } : {}), ...(i.addsFiles ? { addsFiles: true } : {}), ...(i.folderKind ? { folderKind: i.folderKind } : {}) }));
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to a file's menu`, e);
         return [];

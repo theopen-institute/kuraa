@@ -5,7 +5,7 @@ area: research
 # 0216 · Comments exported to Word
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0999](0999-a-books-comments-in-word.md).
+> Changed by [0999](0999-a-books-comments-in-word.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
 <!-- /made -->
 
 **Status: built.** The Comments panel has **Export to Word with comments**. It renders the document
@@ -81,6 +81,7 @@ nowhere. It is read now.
 
 - A compiled book's documents' comments, each on its document's words. *Done in [0999](0999-a-books-comments-in-word.md).*
 - Word's own threads (replies under the comment they answer), which pandoc does not write.
-- Resolved comments marked resolved; comments' dates.
+  *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
+- Resolved comments marked resolved; comments' dates. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
 - An option in Export for it, beside the panel's button.
   *Partly built in [0999](0999-a-books-comments-in-word.md); left: the same where one document is exported.*

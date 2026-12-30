@@ -5,6 +5,10 @@ changes: [0198, 0330, 0334]
 ---
 # 0357 · PDFs shown by pdf.js's own viewer
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+<!-- /made -->
+
 > Follows the second review of the core (3 December 2026, kept outside the repository): its row on the PDF viewer,
 > which asked whether Kuraa's own page layout over pdf.js should give way to pdf.js's viewer (`pdfjs-dist/web`).
 > Changes how [0198](0198-pdfs-a-format-shown-as-it-is.md)'s viewer, moved into format-pdf by
@@ -58,3 +62,4 @@ ours was a few hundred lines of the same thing, less well.
 
 - **Find in a PDF** (pdf.js's `PDFFindController`, with a bar of the view's): built next, [0359](0359-found-in-a-pdf.md). *Done in [0359](0359-found-in-a-pdf.md).*
 - **The outline** (a PDF's bookmarks) and **thumbnails**: pdf.js has both; not asked for.
+  *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md): the outline, as its contents. Decided against: thumbnails.*

@@ -1,7 +1,8 @@
 // Documents in documents' page part (0147): a folder's own text for every view
 // (the core asks `folderText`); New document inside a document, and a document
 // dropped onto another (the tree's `files.rows`, 0146), putting documents in it;
-// Add text to a folder; Split at cursor (its keys), and Merge with next document.
+// Add text to a folder; Split at cursor (its keys), Merge with next document, and
+// several chosen together merged (1112).
 // Where they are offered (0192): what changes documents as things in the tree, on
 // a document's or folder's menu in the tree; a split, at the cursor, by its keys;
 // none of them in the document's ⋯ menu, which is about the document as a whole.
@@ -19,12 +20,13 @@ import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { contribute, definePage, SHELL_FOLDER_TEXT, SHELL_MENUS_2, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { UNDO_WITH, type UndoneWith } from '@kuraa-writer/prosemirror-kit';
+import type { Node } from 'prosemirror-model';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { ROWS } from '@kuraa-writer/files/contract';
 import { SEAMS } from '@kuraa-writer/onetext/contract';
 import { folderTextName, isFolderText, nestedPlace, orderAfterNesting } from './contract.js';
-import { GIVE_TEXT, NEIGHBOURS, SPLIT, TEXT, TEXTS } from './routes.js';
+import { BRING, GIVE_TEXT, NEIGHBOURS, SPLIT, TEXTS } from './routes.js';
 import { bodyBlocks, cutNow, footnoteLabels, planSplit, relabelled } from './split.js';
 import { S } from './strings.js';
 
@@ -144,31 +146,67 @@ async function split(ctx: PageContext, path: string, type: DocumentType, view: E
   ctx.notify(cut ? S.splitDone(title) : S.splitChanged(title), cut ? 'info' : 'warn');
 }
 
-/** A file deleted with an edit: put back as the edit is undone, deleted again as it is done again, each after the last. */
-async function deletedWith(ctx: PageContext, path: string): Promise<UndoneWith> {
-  let back = await ctx.files.delete(path);
+/**
+ * Files deleted with an edit: put back as the edit is undone, deleted again as it is done again, each after the last.
+ * All of them, or none: where one cannot be, those before it are put back.
+ */
+async function deletedWith(ctx: PageContext, paths: readonly string[]): Promise<UndoneWith> {
+  const back: (() => Promise<void>)[] = [];
+  const putBack = async () => {
+    // The last first, as each went from its folder's order after those before it.
+    for (let b = back.pop(); b; b = back.pop()) await b();
+  };
+  const away = async () => {
+    try {
+      for (const path of paths) {
+        const b = await ctx.files.delete(path);
+        if (b) back.push(b);
+      }
+    } catch (e) {
+      await putBack();
+      throw e;
+    }
+  };
+  await away();
   let last = Promise.resolve();
   const then = (what: () => Promise<void>) => {
     last = last.then(what).catch((e: unknown) => warn(ctx, e));
   };
-  return {
-    undo: () => then(async () => {
-      await back?.();
-      back = null;
-    }),
-    redo: () => then(async () => {
-      back = await ctx.files.delete(path);
-    }),
-  };
+  return { undo: () => then(putBack), redo: () => then(away) };
+}
+
+interface Titled {
+  path: string;
+  title: string;
 }
 
 /**
- * Merge with next document: the document after this one in its folder added at
- * its end, under its title as a heading (unless it begins with it), its
- * footnotes relabelled where this one has the same; then it is deleted (its
- * history stays). Asked first. One Undo there takes the text out and puts the
- * document back (1109).
+ * Documents added at the end of this one, in their order: each under its title as a heading (unless it begins with it),
+ * its footnotes relabelled where this one, or one before it, has the same, copies of its pictures beside this one
+ * (1112); then deleted (their history stays). One Undo there takes the text out and puts them back (1109).
  */
+async function mergeInto(ctx: PageContext, path: string, type: DocumentType, view: EditorView, nexts: readonly Titled[]): Promise<void> {
+  const parsed: { title: string; blocks: Node[] }[] = [];
+  for (const next of nexts) {
+    const { text } = await ctx.route(BRING, { body: { path: next.path, into: path } });
+    parsed.push({ title: next.title, blocks: bodyBlocks(type.parse(text).doc, type) });
+  }
+  // Deleted first: if they cannot be, nothing is added here.
+  const deleted = await deletedWith(ctx, nexts.map((n) => n.path));
+  const tr = view.state.tr.setMeta(UNDO_WITH, deleted);
+  for (const { title, blocks } of parsed) {
+    const first = blocks[0];
+    // Under its title as a heading, as its type makes one (0428 §3); none where it has none, or begins with it.
+    const begins = !!first && (type.semantics?.heading?.(first) ?? null) !== null && first.textContent.trim() === title;
+    const heading = begins ? null : type.semantics?.make?.heading?.(1, title);
+    tr.insert(tr.doc.content.size, [...(heading ? [heading] : []), ...relabelled(blocks, footnoteLabels(tr.doc, type), type)]);
+  }
+  view.dispatch(tr.scrollIntoView());
+  // Undo is the text's: the cursor there, not where the menu or the seam was.
+  view.focus();
+}
+
+/** Merge with next document: the document after this one in its folder added at its end (`mergeInto`). Asked first. */
 async function mergeNext(ctx: PageContext, path: string, type: DocumentType, view: EditorView, expected?: string): Promise<void> {
   try {
     const { next } = await ctx.route(NEIGHBOURS, { query: { path } });
@@ -182,20 +220,34 @@ async function mergeNext(ctx: PageContext, path: string, type: DocumentType, vie
       return;
     }
     if (!(await ctx.window.confirm(S.mergeAsk(next.title), S.mergeOk))) return;
-    const { text } = await ctx.route(TEXT, { query: { path: next.path } });
-    const blocks = relabelled(bodyBlocks(type.parse(text).doc, type), footnoteLabels(view.state.doc, type), type);
-    const first = blocks[0];
-    // Under its title as a heading, as its type makes one (0428 §3); none where it has none, or begins with it.
-    const begins = !!first && (type.semantics?.heading?.(first) ?? null) !== null && first.textContent.trim() === next.title;
-    const made = begins ? null : type.semantics?.make?.heading?.(1, next.title);
-    const heading = made ? [made] : [];
-    // Deleted first: if it cannot be, nothing is added here.
-    const deleted = await deletedWith(ctx, next.path);
-    const tr = view.state.tr.insert(view.state.doc.content.size, [...heading, ...blocks]).setMeta(UNDO_WITH, deleted);
-    view.dispatch(tr.scrollIntoView());
-    // Undo is the text's: the cursor there, not where the menu or the seam was.
-    view.focus();
+    await mergeInto(ctx, path, type, view, [next]);
     ctx.notify(S.mergeDone(next.title));
+  } catch (e) {
+    warn(ctx, e);
+  }
+}
+
+/** The documents chosen together in the tree (1112), where all are, and of one type: they can be merged into the first. */
+function mergeable(ctx: PageContext, together: readonly string[]): boolean {
+  const type = ctx.files.typeOf(together[0]!)?.id;
+  return together.every((p) => isDocument(ctx, p) && ctx.files.typeOf(p)?.id === type);
+}
+
+/** Those chosen merged into the first of them, in the tree's order, in its live editor, opened if it is not. Asked first. */
+async function mergeChosen(ctx: PageContext, [path, ...rest]: readonly string[]): Promise<void> {
+  const type = ctx.files.typeOf(path!);
+  if (!type) return;
+  const titled = new Map(ctx.files.list().map((f) => [f.path, f.title || nameOf(f.path)]));
+  const titleOf = (p: string) => titled.get(p) ?? nameOf(p);
+  try {
+    if (!(await ctx.window.confirm(S.mergeChosenAsk(rest.length, titleOf(path!)), S.mergeOk))) return;
+    const view = await viewOf(ctx, path!);
+    if (!view) {
+      ctx.notify(S.mergeNotOpen, 'warn');
+      return;
+    }
+    await mergeInto(ctx, path!, type, view, rest.map((p) => ({ path: p, title: titleOf(p) })));
+    ctx.notify(S.mergeChosenDone(rest.length, titleOf(path!)));
   } catch (e) {
     warn(ctx, e);
   }
@@ -235,7 +287,9 @@ export const subdocumentsClient = definePage('subdocuments', (ctx) => {
       contribute(SHELL_MENUS_2, {
         group: S.helpGroup,
         commands: [{ id: 'split', label: S.split, keys: SPLIT_KEYS, about: 'editor', help: S.splitHelp }],
-        fileMenu(path): FeatureMenuEntry[] {
+        fileMenu(path, together): FeatureMenuEntry[] {
+          // Chosen with others (1112): what is done with them all.
+          if (together) return mergeable(ctx, together) ? [{ label: S.mergeChosen(together.length), testid: 'context:merge', run: () => void mergeChosen(ctx, together) }] : [];
           if (path.endsWith('/')) {
             const folder = path.replace(/\/+$/, '');
             if (!folder) return [];

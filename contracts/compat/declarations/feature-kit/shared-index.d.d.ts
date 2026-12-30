@@ -123,6 +123,14 @@ declare function isFormerLibraryChoice(text: string | null): boolean;
 declare function workspacePath(docPath: string, written: string): string | null;
 /** How the document at `docPath` writes the workspace path `path`: relative to the document's folder, with `/`. @since feature-kit 5.0 */
 declare function relativeTarget(docPath: string, path: string): string;
+/**
+ * The text of a document with its references written for files that moved:
+ * the document itself (from `oldDoc` to `newDoc`: its relative references are
+ * written from its new place), and any file or folder it names (`moved` gives
+ * a workspace path's new path, or null if it stayed). Null if nothing changes.
+ * @since feature-kit 7.2
+ */
+declare function rewriteReferences(text: string, refs: Reference[], oldDoc: string, newDoc: string, moved: (path: string) => string | null): string | null;
 
 interface ParsedDocument {
     text: string;
@@ -560,5 +568,5 @@ interface HeaderField {
     initial?: unknown;
 }
 
-export { OWN_NAME as O, countMarkers as m, diff3 as n, ownerOf as o, filesFolderOf as p, hunksBy as q, isFormerLibraryChoice as r, isOwnFileName as s, mergeLines as t, relativeTarget as u, workspacePath as w };
+export { OWN_NAME as O, countMarkers as m, diff3 as n, ownerOf as o, filesFolderOf as p, hunksBy as q, isFormerLibraryChoice as r, isOwnFileName as s, mergeLines as t, relativeTarget as u, rewriteReferences as v, workspacePath as w };
 export type { DocumentHeaderFields as D, FileIcon as F, MergeResult as M, ParsedDocument as P, Reference as R, ShownGlyph as S, DocumentTitle as a, DocumentType as b, MergeSide as c, ShownGlyphPage as d, ShownText as e, SourceMap as f, DocumentSemantics as g, DocumentHeaderBlock as h, DocumentLines as i, MergeChunk as j, MergeHunk as k, MergeKey as l };

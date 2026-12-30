@@ -6,7 +6,7 @@
 import { readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { extname, join, posix, relative, sep } from 'node:path';
 import type { ConvertedComment, ConvertRequest, ConvertResult, RendererContext } from '@kuraa-writer/run-kit';
-import { docxHasComments, keepComments, takeComments } from './comments.js';
+import { docxHasComments, keepComments, takeComments, threadsIn } from './comments.js';
 import { editorTables } from './import-tables.js';
 import type { Programs } from './programs.js';
 
@@ -67,7 +67,7 @@ export async function convertToMarkdown(ctx: RendererContext, req: ConvertReques
   const no = await failed(await run(reading));
   if (no) return no;
   const doc = JSON.parse(await readFile(join(work, 'doc.json'), 'utf8')) as { blocks: { t: string; c?: unknown }[] };
-  const found = withComments ? keepComments(doc) : null;
+  const found = withComments ? keepComments(doc, threadsIn(bytes)) : null;
   doc.blocks = editorTables(doc.blocks);
   await writeFile(join(work, 'doc.json'), JSON.stringify(doc));
   const not = await failed(await run(['/work/doc.json', '-f', 'json', '-t', 'markdown', '--standalone', '--wrap=none', '-o', '/out/out.md']));

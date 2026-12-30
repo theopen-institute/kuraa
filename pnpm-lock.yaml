@@ -844,9 +844,15 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../../contracts/format-kit
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       foliate-js:
         specifier: github:johnfactotum/foliate-js#78914aef4466eb960965702401634c2cb348e9b1
         version: https://codeload.github.com/johnfactotum/foliate-js/tar.gz/78914aef4466eb960965702401634c2cb348e9b1(patch_hash=25b240ce0cb57d19e825865ba4b1b183e5b035dfef245559ccb4bc6f4ee33f7c)
+      htmlparser2:
+        specifier: ^10.1.0
+        version: 10.1.0
       lucide:
         specifier: ^1.87.0
         version: 1.87.0
@@ -1548,6 +1554,9 @@ importers:
 
   components/quickopen:
     dependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../../contracts/feature-kit
       '@kuraa-writer/feature-ui':
         specifier: workspace:*
         version: link:../../contracts/feature-ui
@@ -1557,9 +1566,18 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../../contracts/prosemirror-kit
       fuzzysort:
         specifier: ^4.0.2
         version: 4.0.2
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

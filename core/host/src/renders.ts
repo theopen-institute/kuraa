@@ -151,7 +151,9 @@ export const Comments = z.array(z.object({
   by: z.string().max(200),
   text: z.string().max(20_000),
   highlightOnly: z.boolean().optional(),
-  replies: z.array(z.object({ by: z.string().max(200), text: z.string().max(20_000) })).max(500),
+  replies: z.array(z.object({ by: z.string().max(200), text: z.string().max(20_000), date: z.string().max(40).optional().catch(undefined) })).max(500),
+  date: z.string().max(40).optional().catch(undefined),
+  resolved: z.boolean().optional(),
 })).max(2_000).optional();
 
 /** A name as it is given for a file's author (0458): on one line, trimmed, not too long; empty where there is none. */

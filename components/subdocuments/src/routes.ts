@@ -21,11 +21,11 @@ export const NEIGHBOURS = defineRoute({
   reply: z.object({ next: z.object({ path: z.string(), title: z.string() }).nullable(), names: z.array(z.string()) }),
 });
 
-/** A document as it is now (its room's, else its file's). */
-export const TEXT = defineRoute({
-  method: 'GET',
-  path: 'text',
-  query: z.object({ path: z.string(DOCUMENT_SAID) }),
+/** A document's text as it is now (its room's, else its file's), to be put in another (`into`): as it reads there, its own pictures and files copied beside that one. */
+export const BRING = defineRoute({
+  method: 'POST',
+  path: 'bring',
+  body: z.object({ path: z.string(DOCUMENT_SAID), into: z.string('into: the document it is merged into') }),
   reply: z.object({ text: z.string() }),
 });
 

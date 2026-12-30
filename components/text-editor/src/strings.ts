@@ -56,6 +56,7 @@ export const S = messages('editor', {
   menu: {
     cut: 'Cut',
     copy: 'Copy',
+    copyImage: 'Copy image',
     paste: 'Paste',
     noSuggestions: 'No suggestions',
     learn: 'Add to Dictionary',

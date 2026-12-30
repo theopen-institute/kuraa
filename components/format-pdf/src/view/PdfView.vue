@@ -7,7 +7,7 @@
 // those in view and near it, lets the others' pictures and text go (a long PDF's canvases would grow without bound:
 // 0330), puts its text over each page to select and copy, its links to follow (within it, or out, as every outside
 // link opens), and its structure for a screen reader. Find (0359): ⌘F with the focus in it, or its bar's Find, each
-// match highlighted, the next and previous gone to (↩, ⇧↩, ⌘G). Zoom: out, in, and to the width; or two fingers on a touch
+// match highlighted, the next and previous gone to (↩, ⇧↩, ⌘G). Its contents, where it has bookmarks, a list to go by. Zoom: out, in, and to the width; or two fingers on a touch
 // screen (0345: the pages scaled as they move, drawn again at that zoom once they are lifted).
 //
 // With `places` (0202), places in it are named as offsets in its text (pdfText.ts): the passage selected is said
@@ -21,7 +21,7 @@
 // closed.
 import { h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
 import { PinchGesture } from '@use-gesture/vanilla';
-import { MoveHorizontal, Search, ZoomIn, ZoomOut, type IconNode } from 'lucide';
+import { ChevronDown, MoveHorizontal, Search, ZoomIn, ZoomOut, type IconNode } from 'lucide';
 import { pdfjsLib } from './pdfjs.js';
 // The viewer's module touches the page as it loads: loaded as a PDF is shown, so a module importing this one loads
 // without a page (a test under Node), and the viewer comes in its own chunk.
@@ -29,6 +29,7 @@ import type { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/legacy/web/
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import type { PageLayer } from '@kuraa-writer/format-kit';
 import { pageAt, pdfPlaceOf, pdfTextOf, type PdfMark, type PdfPlace, type PdfSelection, type PdfText } from '../pdfText.js';
+import { contentsLines, type ContentsLine } from './contents.js';
 import { pdfSpeechOf, type PdfSpeech, type SpeechPage } from './pdfSpeech.js';
 
 const { AnnotationMode, getDocument, normalizeUnicode } = pdfjsLib;
@@ -37,6 +38,7 @@ const { AnnotationMode, getDocument, normalizeUnicode } = pdfjsLib;
 const S = {
   pdfPages: (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`,
   loading: 'Loading…',
+  contents: 'Contents',
   zoomOut: 'Smaller',
   zoomIn: 'Larger',
   fitWidth: 'Fit width',
@@ -51,6 +53,8 @@ const S = {
   next: 'Next match',
   close: 'Close',
 };
+/** A heading's indent in the contents, a level at a time (spaces a list keeps). */
+const INDENT = '\u2003';
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 /** The keys its buttons' titles name, as people read them here. */
 const SAID = { find: mac ? '⌘F' : 'Ctrl+F', enter: mac ? '↩' : 'Enter', shiftEnter: mac ? '⇧↩' : 'Shift+Enter', escape: 'Esc' };
@@ -101,6 +105,8 @@ interface PageView {
 
 const box = useTemplateRef<HTMLDivElement>('box');
 const inner = useTemplateRef<HTMLDivElement>('inner');
+/** Its contents, where it has them. */
+const lines = shallowRef<ContentsLine[]>([]);
 const pages = ref(0);
 /** Where it was left (0214), to open there: its zoom from the start, its page once laid out. */
 const start = pdfPlaceOf(props.place);
@@ -498,6 +504,15 @@ function clicked(e: MouseEvent) {
   if (e.button === 0) window.open(a.href, '_blank', 'noopener');
 }
 
+/** A heading of its contents chosen: gone to, the keys left with the pages. The list says Contents again. */
+function toHeading(e: Event) {
+  const list = e.target as HTMLSelectElement;
+  const line = lines.value[Number(list.value)];
+  list.value = '';
+  if (line) void links?.goToDestination(line.dest);
+  box.value?.focus({ preventScroll: true });
+}
+
 // ── Find (0359): pdf.js's find controller, asked through the viewer's events; its matches highlighted in the text. ──
 
 const finding = ref(false);
@@ -683,6 +698,7 @@ onMounted(async () => {
     eventBus.on('updateviewarea', unlayGone);
     viewer.setDocument(pdf);
     links.setDocument(pdf);
+    lines.value = contentsLines(await pdf.getOutline().catch(() => null));
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }
@@ -751,6 +767,10 @@ const step = (by: number) => {
       <div :class="['format-pdf-bar', { 'format-pdf-bar-top': band }]" role="toolbar" :aria-label="S.bar" data-testid="pdf-bar">
         <span v-if="!band" class="format-pdf-title" :title="title">{{ title }}</span>
         <span class="format-pdf-bar-note" data-testid="pdf-pages">{{ pages ? S.pdfPages(pages) : S.loading }}</span>
+        <span v-if="lines.length" class="format-pdf-choice"><select class="format-pdf-contents" :aria-label="S.contents" :title="S.contents" data-testid="pdf-contents" @change="toHeading">
+          <option value="" disabled selected>{{ S.contents }}</option>
+          <option v-for="(l, i) in lines" :key="i" :value="i">{{ INDENT.repeat(l.depth) + l.label }}</option>
+        </select><Icon :node="ChevronDown" /></span>
         <span class="format-pdf-bar-divider" aria-hidden="true" />
         <button type="button" class="format-pdf-bar-button" :aria-label="S.zoomOut" :title="S.zoomOut" @click="step(-0.25)"><Icon :node="ZoomOut" /></button>
         <button type="button" class="format-pdf-bar-button" :aria-label="S.zoomIn" :title="S.zoomIn" @click="step(0.25)"><Icon :node="ZoomIn" /></button>

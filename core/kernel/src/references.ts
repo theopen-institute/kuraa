@@ -160,6 +160,7 @@ function writeTarget(old: Reference, text: string, path: string): string {
  * the document itself (from `oldDoc` to `newDoc`: its relative references are
  * written from its new place), and any file or folder it names (`moved` gives
  * a workspace path's new path, or null if it stayed). Null if nothing changes.
+ * @since feature-kit 7.2
  */
 export function rewriteReferences(text: string, refs: Reference[], oldDoc: string, newDoc: string, moved: (path: string) => string | null): string | null {
   const edits: { from: number; to: number; text: string }[] = [];

@@ -214,7 +214,7 @@ export interface LinkEditor {
 }
 
 /** What a document is shown as in a list: its title, else its filename. */
-export const titleOf = (file: NavigationFile): string => file.title || file.path.slice(file.path.lastIndexOf('/') + 1);
+export const titleOf = (file: NavigationFile): string => file.title || file.called || file.path.slice(file.path.lastIndexOf('/') + 1);
 
 /**
  * The id to link to a document by: the one it carries, else one given it now (in its header, by the core, a change of
@@ -255,7 +255,7 @@ function openAt(state: EditorState, dismissed: number | null): Open | null {
 export function matching(files: readonly NavigationFile[], query: string, here: string): NavigationFile[] {
   const q = query.trim().toLocaleLowerCase();
   const docs = files.filter((f) => f.title !== undefined && f.path !== here && !f.cannotOpen);
-  const shown = (f: NavigationFile) => (f.title || f.path.slice(f.path.lastIndexOf('/') + 1)).toLocaleLowerCase();
+  const shown = (f: NavigationFile) => titleOf(f).toLocaleLowerCase();
   const rank = (f: NavigationFile): number => {
     if (!q) return 0;
     const t = shown(f);

@@ -3,26 +3,34 @@
 // Only where the file names none already (the document's header gave one: `author:`), and a file that cannot be read as
 // its format says is left as it is, never failing the render. Put in after the render's process has ended, as rmarkdown's
 // output formats differ in what pandoc arguments they take and pandoc leaves Word's empty and an EPUB's out;
-// render-pandoc does its own in its tree.
+// render-pandoc does its own in its tree. A Word file's comments' threads are put in here too, as pandoc writes none
+// (run-kit's writeWordThreads).
 //
 // The render ran the document's code, which may have left anything at the output's path: only a plain file is read,
-// through no link, and what is named is written beside it in scratch as a new file, never over it.
+// through no link, and what is made of it is written beside it in scratch as a new file, never over it.
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
-import type { RenderFormat } from '@kuraa-writer/run-kit';
+import { writeWordThreads, type RenderFormat, type WordThread } from '@kuraa-writer/run-kit';
 
-/** The largest file named: as large as a render the host keeps. */
+/** The largest file read, and the most a Word file's parts may unpack to: as large as a render the host keeps. */
 const MOST = 256 * 1024 * 1024;
 
+/** What is put into a file R made: the name it gives as its author, where it names none; its comments' threads, in Word. */
+export interface Finish {
+  author?: string;
+  threads?: readonly WordThread[];
+}
+
 /**
- * The output (relative to `scratch`) with `name` as its author: the new file's path, relative to scratch; or the
- * output's own, where it names one already or is not to be read.
+ * The output (relative to `scratch`) with what is put into it: the new file's path, relative to scratch; or the
+ * output's own, where there is nothing to put in or it is not to be read.
  */
-export async function namedOutput(scratch: string, output: string, format: RenderFormat, name: string): Promise<string> {
+export async function finishedOutput(scratch: string, output: string, format: RenderFormat, o: Finish): Promise<string> {
+  if (!o.author && !o.threads?.length) return output;
   try {
     const file = join(scratch, output);
     if (!(await lstat(dirname(file))).isDirectory() || !(await lstat(file)).isFile()) return output;
@@ -35,10 +43,10 @@ export async function namedOutput(scratch: string, output: string, format: Rende
     } finally {
       await handle.close();
     }
-    const named = await withAuthor(bytes, format, name);
-    if (!named) return output;
-    const to = `named-${randomUUID()}.${format}`;
-    await writeFile(join(scratch, to), named, { flag: 'wx' });
+    const finished = format === 'docx' ? docx(bytes, o) : o.author ? await withAuthor(bytes, format, o.author) : null;
+    if (!finished) return output;
+    const to = `finished-${randomUUID()}.${format}`;
+    await writeFile(join(scratch, to), finished, { flag: 'wx' });
     return to;
   } catch {
     return output;
@@ -48,10 +56,9 @@ export async function namedOutput(scratch: string, output: string, format: Rende
 /** The file with `name` as its author; null where it names one already, or has no place for one. */
 async function withAuthor(bytes: Uint8Array, format: RenderFormat, name: string): Promise<Uint8Array | null> {
   return format === 'html' ? html(bytes, name)
-    : format === 'docx' ? docx(bytes, name)
-      : format === 'epub' ? epub(bytes, name)
-        : format === 'pdf' ? pdf(bytes, name)
-          : null;
+    : format === 'epub' ? epub(bytes, name)
+      : format === 'pdf' ? pdf(bytes, name)
+        : null;
 }
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -66,10 +73,22 @@ function html(bytes: Uint8Array, name: string): Uint8Array | null {
   return strToU8(`${text.slice(0, at)}\n<meta name="author" content="${xml(name)}" />${text.slice(at)}`);
 }
 
-/** Word: the package's core properties' dc:creator (pandoc writes it empty). */
-function docx(bytes: Uint8Array, name: string): Uint8Array | null {
-  const files = unzipSync(bytes);
-  const core = files['docProps/core.xml'];
+/** Word: its author named, and its comments' threads; null where neither is to be put in. */
+function docx(bytes: Uint8Array, o: Finish): Uint8Array | null {
+  let unpacked = 0;
+  const files = unzipSync(bytes, { filter: (f) => {
+    unpacked += f.originalSize;
+    if (unpacked > MOST) throw new Error('Its parts unpack to too much.');
+    return true;
+  } });
+  const core = o.author ? withCreator(files['docProps/core.xml'], o.author) : null;
+  if (core) files['docProps/core.xml'] = core;
+  const threaded = writeWordThreads(files, o.threads ?? []);
+  return core || threaded ? zipSync(files, { level: 6 }) : null;
+}
+
+/** A Word package's core properties with `name` as their dc:creator (pandoc writes it empty); null where they name one. */
+function withCreator(core: Uint8Array | undefined, name: string): Uint8Array<ArrayBuffer> | null {
   if (!core) return null;
   const text = strFromU8(core);
   if (!/xmlns:dc\s*=/.test(text)) return null;
@@ -78,9 +97,7 @@ function docx(bytes: Uint8Array, name: string): Uint8Array | null {
   const next = /<dc:creator\s*\/>|<dc:creator\s*>\s*<\/dc:creator>/.test(text)
     ? text.replace(/<dc:creator\s*\/>|<dc:creator\s*>\s*<\/dc:creator>/, () => creator)
     : text.includes('</cp:coreProperties>') ? text.replace('</cp:coreProperties>', () => `${creator}</cp:coreProperties>`) : null;
-  if (!next) return null;
-  files['docProps/core.xml'] = strToU8(next);
-  return zipSync(files, { level: 6 });
+  return next ? strToU8(next) : null;
 }
 
 /** EPUB: a dc:creator in its package document's metadata, the `mimetype` kept first and not compressed. */

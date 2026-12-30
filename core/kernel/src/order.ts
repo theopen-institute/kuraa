@@ -11,11 +11,13 @@ import { inAppFolder, KEEP_FILE } from './app-files.js';
 /**
  * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files); and
  * when it last changed, where the workspace lists its newest first (1108), else absent.
- * @since feature-kit 5.0 (`modified`: 7.1)
+ * @since feature-kit 5.0 (`modified`: 7.1, `called`: 7.2)
  */
 export interface OrderedFile {
   path: string;
   title?: string | null;
+  /** A file that is no document: the title given it in its fields (0766), where one was. */
+  called?: string;
   modified?: number;
 }
 
@@ -26,10 +28,11 @@ const untitled = (f: { title?: string | null }) => f.title === null || f.title =
 
 /**
  * What the sidebar shows for a file: a document's title; for one without a title yet, when it was made, where its
- * name says so (0270: one New file made), else its filename; and a file that is not a document, its filename.
+ * name says so (0270: one New file made), else its filename; and a file that is not a document, the title given it
+ * (1112), else its filename.
  * @since feature-kit 5.0
  */
-export const shownName = (f: OrderedFile): string => f.title || (untitled(f) && untitledName(f.path)) || nameOf(f.path);
+export const shownName = (f: OrderedFile): string => f.title || f.called || (untitled(f) && untitledName(f.path)) || nameOf(f.path);
 
 /** Names compared as people read them, numbers in order, ignoring case: one made for all (`localeCompare` with options makes one at each comparison, ten times as slow). */
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });

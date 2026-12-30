@@ -31,7 +31,7 @@
     },
     "provides": {
       "import.sources": "1.0",
-      "import.plans": "1.0"
+      "import.plans": "1.1"
     },
     "may": ["workspace.create", "notify"]
   },

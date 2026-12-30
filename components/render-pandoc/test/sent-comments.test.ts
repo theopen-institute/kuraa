@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type { SentComment } from '@kuraa-writer/run-kit';
 import { putComments } from '../src/sent-comments.js';
 import { pandocRenderer } from '../src/index.js';
@@ -37,7 +37,7 @@ const COMMENTS: SentComment[] = [
 describe('a book’s comments put into pandoc’s tree', () => {
   it('each on its words in its own document’s part; on the whole document at its part’s start; the rest left out', () => {
     const tree = { blocks: [header('kuraa-document-1', 'Arrival'), para('The sea came in at dawn.'), header('kuraa-document-2', 'Departure'), para('The sea went out at dawn.')] };
-    expect(putComments(tree as never, COMMENTS, PARTS)).toEqual({ placed: 2, atStart: 1, leftOut: 2 });
+    expect(putComments(tree as never, COMMENTS, PARTS)).toEqual({ placed: 2, atStart: 1, leftOut: 2, threads: [{ ids: ['0'], resolved: false }, { ids: ['1'], resolved: false }, { ids: ['2', '3'], resolved: false }] });
     expect(tree.blocks[1]).toEqual({ t: 'Para', c: [...words('The sea came in'), sp, start('0', 'Ada', 'Which dawn?'), str('at'), sp, str('dawn'), end('0'), str('.')] });
     expect(tree.blocks[3]).toEqual({ t: 'Para', c: [
       start('1', 'Ben', 'On the document: Too short.'), end('1'),
@@ -47,7 +47,7 @@ describe('a book’s comments put into pandoc’s tree', () => {
 
   it('a part runs to where the next document begins, though nothing is said of that one', () => {
     const tree = { blocks: [header('kuraa-document-1', 'Arrival'), para('Calm.'), header('kuraa-document-2', 'Departure'), para('The sea went out.')] };
-    expect(putComments(tree as never, [{ quote: { exact: 'went out' }, by: 'Ada', text: 'Hm.', replies: [], within: 'kuraa-document-1' }], PARTS)).toEqual({ placed: 0, atStart: 0, leftOut: 1 });
+    expect(putComments(tree as never, [{ quote: { exact: 'went out' }, by: 'Ada', text: 'Hm.', replies: [], within: 'kuraa-document-1' }], PARTS)).toEqual({ placed: 0, atStart: 0, leftOut: 1, threads: [] });
   });
 });
 
@@ -74,5 +74,46 @@ describe.skipIf(!pandocWasm())('a book’s comments in the Word file pandoc make
     expect(text(document)).toContain('Arrival');
     expect(text(document)).toContain('The sea came in [0]at dawn[/0].');
     expect(text(document)).toMatch(/\[1\]\[\/1\]The sea went out \[2\]\[3\]at dawn(\[\/3\]\[\/2\]|\[\/2\]\[\/3\])\./);
+  });
+});
+
+describe.skipIf(!pandocWasm())('a document’s comments’ threads in the Word file, read back as it is imported', () => {
+  const ctx = (scratch: string) => ({ scratch, workspace: scratch, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} });
+  const wordOf = async (comments: SentComment[]) => {
+    const s = mkdtempSync(join(tmpdir(), 'kuraa-threads-'));
+    writeFileSync(join(s, 'in.md'), 'The sea came in at dawn.\n\nNobody watched.\n');
+    const made = await pandocRenderer.render({ ...ctx(join(s, 'r')), workspace: s } as never, { input: join(s, 'in.md'), format: 'docx', comments });
+    expect(made.ok).toBe(true);
+    return new Uint8Array(readFileSync(join(s, 'r', made.output!)));
+  };
+  const readBack = async (docx: Uint8Array) => {
+    const s = mkdtempSync(join(tmpdir(), 'kuraa-threads-'));
+    writeFileSync(join(s, 'in.docx'), docx);
+    return pandocRenderer.convert!(ctx(s) as never, { input: join(s, 'in.docx'), comments: true });
+  };
+
+  it('replies under what they answer, by whom and when, and those resolved marked so', async () => {
+    const back = await readBack(await wordOf([
+      { quote: { exact: 'at dawn' }, by: 'Ada', text: 'Which dawn?', date: '2026-01-02T03:04:05.678Z', resolved: true, replies: [{ by: 'Ben', text: 'The first.', date: '2026-01-03T00:00:00.000Z' }, { by: 'Ada', text: 'Thanks.' }] },
+      { quote: { exact: 'at dawn' }, by: 'Ben', text: 'Too early?', replies: [] },
+      { quote: { exact: 'Nobody' }, by: 'Ben', text: 'Nobody?', replies: [{ by: 'Ada', text: 'No one.' }] },
+    ]));
+    expect(back.markdown).toMatch(/The sea came in (⟦c:\d⟧){4}at dawn(⟦\/c:\d⟧){4}\./);
+    expect(back.comments).toEqual([
+      { id: '0', author: 'Ada', date: '2026-01-02T03:04:05Z', body: 'Which dawn?', resolved: true },
+      { id: '1', author: 'Ben', date: '2026-01-03T00:00:00Z', body: 'The first.', replyTo: '0' },
+      { id: '2', author: 'Ada', date: null, body: 'Thanks.', replyTo: '0' },
+      { id: '3', author: 'Ben', date: null, body: 'Too early?' },
+      { id: '4', author: 'Ben', date: null, body: 'Nobody?' },
+      { id: '5', author: 'Ada', date: null, body: 'No one.', replyTo: '4' },
+    ]);
+  });
+
+  it('a file without them, or that says them oddly, gives each comment on its own', async () => {
+    const docx = await wordOf([{ quote: { exact: 'at dawn' }, by: 'Ada', text: 'Which dawn?', resolved: true, replies: [{ by: 'Ben', text: 'The first.' }] }]);
+    const own = [{ id: '0', author: 'Ada', date: null, body: 'Which dawn?' }, { id: '1', author: 'Ben', date: null, body: 'The first.' }];
+    const { 'word/commentsExtended.xml': _, ...without } = unzipSync(docx);
+    expect((await readBack(zipSync(without))).comments).toEqual(own);
+    expect((await readBack(zipSync({ ...without, 'word/commentsExtended.xml': strToU8('<w15:commentsEx><w15:commentEx w15:paraId="4B550001" w15:paraIdParent=') }))).comments).toEqual(own);
   });
 });

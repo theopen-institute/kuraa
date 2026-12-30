@@ -66,6 +66,21 @@ describe('a file’s fields (0766)', () => {
     expect((await read('sources/smith.pdf')).body.fields).toEqual({});
   });
 
+  it('lists a PDF by the title its fields give it, as they are now (1112)', async () => {
+    const listed = async () => ((await (await api('/api/tree')).json()) as { files: { path: string; title?: string; called?: string }[] }).files.find((f) => f.path === 'smith.pdf')!;
+    expect(await listed()).not.toHaveProperty('called');
+    expect((await write('smith.pdf', 'title: " Tides and their keepers "\n')).status).toBe(200);
+    // Not its `title`, which is a document's own, written in it.
+    expect(await listed()).toMatchObject({ called: 'Tides and their keepers' });
+    expect(await listed()).not.toHaveProperty('title');
+    expect((await write('smith.pdf', 'title: Smith, on tides\n')).status).toBe(200);
+    expect(await listed()).toMatchObject({ called: 'Smith, on tides' });
+    expect((await write('smith.pdf', 'title:\n  - a list\n')).status).toBe(200);
+    expect(await listed()).not.toHaveProperty('called');
+    expect((await write('smith.pdf', '')).status).toBe(200);
+    expect(await listed()).not.toHaveProperty('called');
+  });
+
   it('refuses what is not fields, a document’s header, and a file not there', async () => {
     expect((await write('smith.pdf', '- a\n- b\n')).status).toBe(400);
     expect((await write('smith.pdf', 'a: [\n')).status).toBe(400);

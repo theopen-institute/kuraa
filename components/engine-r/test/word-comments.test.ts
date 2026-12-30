@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pandocRenderer } from '@kuraa-writer/render-pandoc';
 import { pandocWasm } from '../../render-pandoc/src/where.js';
+import { finishedOutput } from '../src/author.js';
 import { withWordComments } from '../src/word-comments.js';
 
 const c = (exact: string | null, text: string, by = 'Ed', more: { prefix?: string; suffix?: string } = {}, replies: { by: string; text: string }[] = []) =>
@@ -19,6 +20,16 @@ describe('comments put into the Markdown, as Word’s', () => {
     const r = withWordComments('We came to the **old harbour** at dawn.\n', [c('old harbour', 'Which one?')]);
     expect(r.text).toBe('We came to the **[Which one\\?]{.comment-start id="0" author="Ed"}old harbour[]{.comment-end id="0"}** at dawn.\n');
     expect(r).toMatchObject({ placed: 1, atStart: 0 });
+  });
+
+  it('dated as it was made, its thread said with the ids its comments were given', () => {
+    const r = withWordComments('The quay.\n', [
+      { ...c('quay', 'Which?', 'Ed', {}, [{ by: 'Ana', text: 'This.' }]), date: '2026-01-02T03:04:05.678Z', resolved: true },
+      { ...c('The', 'Hm.'), date: 'no date' },
+    ]);
+    expect(r.text).toContain('[Which\\?]{.comment-start id="0" author="Ed" date="2026-01-02T03:04:05Z"}[This.]{.comment-start id="1" author="Ana"}quay');
+    expect(r.text).toContain('[Hm.]{.comment-start id="2" author="Ed"}The');
+    expect(r.threads).toEqual([{ ids: ['0', '1'], resolved: true }, { ids: ['2'], resolved: false }]);
   });
 
   it('where the words are twice, at the one its prefix and suffix say', () => {
@@ -105,17 +116,19 @@ describe.skipIf(!pandocWasm())('a Word file made with them', () => {
     const ctx = (scratch: string, workspace: string) => ({ scratch, workspace, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} });
     const wordOf = async (md: string, comments: Parameters<typeof withWordComments>[1], by: 'host' | 'renderer') => {
       const s = mkdtempSync(join(tmpdir(), 'kuraa-wc-'));
-      writeFileSync(join(s, 'in.md'), by === 'host' ? withWordComments(md, comments).text : md);
+      const put = withWordComments(md, comments);
+      writeFileSync(join(s, 'in.md'), by === 'host' ? put.text : md);
       const made = await pandocRenderer.render(ctx(join(s, 'r'), s) as never, { input: join(s, 'in.md'), format: 'docx', ...(by === 'renderer' ? { comments: [...comments] } : {}) });
       expect(made.ok).toBe(true);
+      const file = join(s, 'r', by === 'host' ? await finishedOutput(join(s, 'r'), made.output!, 'docx', { threads: put.threads }) : made.output!);
       const c2 = mkdtempSync(join(tmpdir(), 'kuraa-wc-'));
-      writeFileSync(join(c2, 'in.docx'), readFileSync(join(s, 'r', made.output!)));
+      writeFileSync(join(c2, 'in.docx'), readFileSync(file));
       const back = await pandocRenderer.convert!(ctx(c2, c2) as never, { input: join(c2, 'in.docx'), comments: true });
-      const xml = execFileSync('unzip', ['-p', join(s, 'r', made.output!), 'word/comments.xml'], { encoding: 'utf8' });
-      return { markdown: back.markdown, comments: back.comments?.map((x) => [x.author, x.body]), xml: xml.replace(/ w:date="[^"]*"/g, ''), put: made.comments };
+      const xml = execFileSync('unzip', ['-p', file, 'word/comments.xml'], { encoding: 'utf8' });
+      return { markdown: back.markdown, comments: back.comments, xml, put: made.comments };
     };
     const cases: [string, Parameters<typeof withWordComments>[1]][] = [
-      ['# Arrival\n\nWe came to the **old harbour** at dawn, and waited.\n', [c('old harbour', 'Which one?', 'Ed', {}, [{ by: 'Ana', text: 'The north one.' }]), c(null, 'Overall, good.', 'Ana')]],
+      ['# Arrival\n\nWe came to the **old harbour** at dawn, and waited.\n', [{ ...c('old harbour', 'Which one?', 'Ed', {}, [{ by: 'Ana', text: 'The north one.' }]), date: '2026-01-02T03:04:05.678Z', resolved: true }, c(null, 'Overall, good.', 'Ana')]],
       ['The sea. Then the sea again.\n', [c('the sea', 'This one.', 'Ed', { prefix: 'Then ', suffix: ' again' })]],
       ['| a | the quay |\n|---|---|\n', [c('the quay', 'See [this] | that', 'Ed', {}, [{ by: 'Ana "A"', text: 'Agreed.\n\nYes.' }])]],
       ['---\ntitle: T\n---\n\nRun `make all` now.\n\n```\nin code\n```\n', [

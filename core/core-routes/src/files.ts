@@ -14,6 +14,8 @@ export interface TreeFile {
   path: string;
   type: string | null;
   title?: string | null;
+  /** A file that is no document (a PDF, a picture): the title given it in its fields beside it (0766), where one was (1112). */
+  called?: string;
   /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name), where it has one. */
   icon?: string;
   /** Conflicts a merge kept in it, to choose between: absent if none. */

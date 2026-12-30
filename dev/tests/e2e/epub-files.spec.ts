@@ -1,11 +1,14 @@
 // EPUBs as files of their own (0460): one in the workspace opens from the file list and is read, a page at a time or
 // scrolled, by its contents, its type smaller or larger, never edited; nothing in it runs and nothing it names on the
-// web is fetched; a locked book and a damaged one are said to be so.
+// web is fetched; a locked book and a damaged one are said to be so. Its words are found by the workspace's Search, which
+// opens it where they are (0213), and by ⌘F in the open book, as in a PDF (0359).
 import { expect, test } from '@playwright/test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { epubFile } from '../../../components/format-epub/src/index.js';
 import { E2E } from './env.js';
-import { chapterWith, zip } from './epubs.js';
+import { chapterWith, foundBook, selectIn, simpleBook, zip } from './epubs.js';
+import { rightClickSelection } from './shownMenu.js';
 
 const XHTML = (title: string, body: string) => `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en"><head><title>${title}</title>
@@ -156,4 +159,123 @@ test('a locked EPUB, and one that is no book, are said to be so', async ({ page 
   await expect(page.getByTestId('epub-file-unreadable')).toContainText('locked (DRM)', { timeout: 15_000 });
   await page.getByTestId(`file:${damaged}`).click();
   await expect(page.getByTestId('epub-file-unreadable')).toContainText('could not be read', { timeout: 15_000 });
+});
+
+const api = (path: string, init: RequestInit = {}) =>
+  fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
+
+test('search finds words in a book and opens it where they are, counted as the book’s view counts them', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const word = `eelgrass${id}`;
+  const path = `books-${id}/found.epub`;
+  const bytes = foundBook(word);
+  write(path, bytes);
+  const annotations = (on: boolean) => api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on, by: { name: 'Ada', email: 'ada@example.org' } }) });
+  expect((await annotations(true)).status).toBe(200);
+  try {
+    // Read by the host in the background: found once it has been.
+    await expect.poll(async () => {
+      const r = (await (await api(`/api/features/search/search?q=${word}`)).json()) as { files: { path: string }[] };
+      return r.files.map((f) => f.path);
+    }, { timeout: 30_000 }).toEqual([path]);
+
+    await page.goto(`/?token=${E2E.token}&name=Ada&email=ada%40example.org`);
+    await expect(page.getByTestId(`file:${path}`)).toBeAttached({ timeout: 15_000 });
+    await page.keyboard.press('ControlOrMeta+Shift+F');
+    await expect(page.getByTestId('search-input')).toBeFocused();
+    await page.keyboard.type(word);
+    const file = page.getByTestId('search-panel').getByTestId(`search-file:${path}`);
+    await expect(file.locator('mark')).toHaveText(word);
+    await file.getByTestId('search-match').click();
+
+    // Its chapter drawn, the word marked in it a moment.
+    const view = page.getByTestId('shown-file').getByTestId('epub-file');
+    await expect(view).toHaveAttribute('data-marked', /search:match/, { timeout: 15_000 });
+    const chapter = (await chapterWith(page, word))!;
+    await expect(view).not.toHaveAttribute('data-marked', /search:match/);
+
+    // A passage highlighted there is kept by its place in the book's text: the host's text has it at the same place.
+    await selectIn(chapter, 'came back');
+    await rightClickSelection(page, chapter);
+    await page.getByTestId('pdf-highlight').click();
+    const starts = () => {
+      const folder = join(E2E.dir, `${path}.annotations`);
+      return readdirSync(folder).filter((n) => /^@[0-9a-f]{64}\.jsonld$/.test(n)).flatMap((n) =>
+        (JSON.parse(readFileSync(join(folder, n), 'utf8')).items as { target: { selector: { type: string; start?: number }[] } }[])
+          .map((a) => a.target.selector.find((s) => s.type === 'TextPositionSelector')?.start));
+    };
+    // (An annotation counts its place in code points: format.ts.)
+    const { text } = await epubFile.text!(new Uint8Array(bytes));
+    const at = [...text.slice(0, text.indexOf('came back'))].length;
+    await expect.poll(() => {
+      try {
+        return starts();
+      } catch {
+        return [];
+      }
+    }).toEqual([at]);
+  } finally {
+    await annotations(false);
+  }
+});
+
+test('⌘F in a book finds in all of it, each match marked, the next and previous gone to', async ({ page }) => {
+  const path = `books-${Date.now().toString(36)}/tides.epub`;
+  write(path, simpleBook('Tides', [
+    ['One', `<h1>One</h1><p>The tide came in over the flats.</p>${PROSE}`],
+    ['Two', `<h1>Two</h1>${PROSE}<p>The caf\u00e9 at the\n turn of the TIDE.</p>`],
+  ]));
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=reader%40example.org`);
+  await page.getByTestId(`file:${path}`).click({ timeout: 15_000 });
+  const view = page.getByTestId('shown-file').getByTestId('epub-file');
+  await expect.poll(() => chapterWith(page, 'The tide came in').then(Boolean), { timeout: 15_000 }).toBe(true);
+  await expect(page.getByTestId('epub-find')).toBeVisible();
+
+  // ⌘F with the focus in its pages: its own bar, not a document's find nor the browser's.
+  await (await chapterWith(page, 'The tide came in'))!.getByText('The tide came in').click();
+  await page.keyboard.press('ControlOrMeta+f');
+  const bar = view.getByTestId('epub-find-bar');
+  const input = bar.getByTestId('epub-find-input');
+  await expect(input).toBeFocused();
+  await expect(page.getByTestId('find-bar')).toHaveCount(0);
+  await page.keyboard.type('tide');
+  const count = bar.getByTestId('epub-find-count');
+  await expect(count).toHaveText('1 of 2');
+  await expect(view).toHaveAttribute('data-marked', 'find:current');
+
+  // ↩ the next, at the end of the second chapter: gone to, the focus left in the field; ⇧↩ back.
+  const second = async () => Boolean(await chapterWith(page, 'turn of the TIDE'));
+  expect(await second()).toBe(false);
+  await page.keyboard.press('Enter');
+  await expect(count).toHaveText('2 of 2');
+  await expect.poll(second).toBe(true);
+  await expect(view).toHaveAttribute('data-marked', 'find:current');
+  await expect(page.getByTestId('epub-file-where')).toHaveText('100%');
+  await expect(input).toBeFocused();
+  await page.keyboard.press('Shift+Enter');
+  await expect(count).toHaveText('1 of 2');
+  await expect.poll(second).toBe(false);
+  // Matching case: the one written so.
+  await bar.getByTestId('epub-find-case').click();
+  await expect(count).toHaveText('1 of 1');
+  await bar.getByTestId('epub-find-case').click();
+  // Accents aside, and across a line's end.
+  await input.fill('cafe at the turn');
+  await expect(count).toHaveText('1 of 1');
+  await expect.poll(second).toBe(true);
+  await input.fill('nowhere in it');
+  await expect(count).toHaveText('None');
+  await expect(view).toHaveAttribute('data-marked', '');
+
+  // Esc: the bar closed, nothing left marked, the keys the book's again.
+  await input.fill('waves');
+  await expect(count).toHaveText(/^\d+ of 120$/);
+  await expect(view).toHaveAttribute('data-marked', /find:current/);
+  await input.press('Escape');
+  await expect(bar).toHaveCount(0);
+  await expect(view).toHaveAttribute('data-marked', '');
+  await expect(view.getByTestId('epub-file-book')).toBeFocused();
+  expect(errors).toEqual([]);
 });

@@ -5,7 +5,7 @@ area: editor
 # 0147 · Documents in documents
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md) and [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md), [1106](1106-small-open-items-the-easy-ones.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
 <!-- /made -->
 
 **Status: built** (where they are offered revised by [0192](0192-one-page-tabs-and-beside.md): none in the ⋯ menu; New document inside and Merge with next on a document's menu in the tree, Split at cursor at its keys, Join at the Text view's seams; a folder's own text, everywhere through the core; New document inside, a document
@@ -113,12 +113,13 @@ after one, and its folder's names in the tree's order), `GET text?path=` (a docu
   them across, decided apart. Until then, comments on the text taken stay with the document split,
   their passage no longer found there.
 - A document's images in its own folder (`report.md.files/`) copied to the new document's when split:
-  its text still points to the old document's.
+  its text still points to the old document's. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
 - Renaming a folder's text's title renaming the folder too (Rename… on its row renames the folder
   alone; the title is typed in the page); Delete on its row; Enter on its row opening its text.
-  Partly built in [1106](1106-small-open-items-the-easy-ones.md): Enter and Delete on the row; left: a changed title
-  renaming the folder.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md): Enter and Delete on the row. Decided against in
+  [1112](1112-ten-more-open-questions-headings-books-and-merging.md): a changed title renaming the folder.*
 - Merging several chosen documents at once (the tree chooses one at a time), or with a folder after.
+  *Partly built in [1112](1112-ten-more-open-questions-headings-books-and-merging.md); left: merging with a folder after.*
 - A Scrivener project's documents with documents in them imported as folders with text (0116 makes
   their text the folder's first, untitled document).
 - The top level's own text; a document set's (0142) folder text left out of its list.

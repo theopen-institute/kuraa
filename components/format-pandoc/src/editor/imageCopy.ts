@@ -1,28 +1,15 @@
 // An image selected and copied (or cut), for other apps and for Kuraa again (0543). Other apps are given its picture as
 // it shows (cropped and turned as it is), as a PNG, the one kind of picture every engine's clipboard takes, and as HTML
 // that holds it, for those that take HTML first. Kuraa is told, in the HTML, which file of the workspace it is and how
-// it was placed, so pasted into a document of the same workspace it is that file again, not a copy of its picture.
+// it was placed, so pasted into a document of the same workspace it is that file again, not a copy of its picture. Images
+// copied along with the text around them go the same way, in the passage's own HTML.
 import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { NodeSelection, Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { imageCrop, imageRotation, withImageCrop, withImageRotation } from '../attributes.js';
+import { COPIED_ATTR, saidOf, type CopiedImage } from '../copiedImage.js';
 import { imageSource } from './images.js';
-
-/** What Kuraa reads back of an image it copied: on the HTML's `<img>`, as `data-kuraa-image`. */
-export interface CopiedImage {
-  /** Its file in the workspace, where it is one. */
-  file: string | null;
-  /** The file's bytes, by `fingerprint`: the same file, in the workspace it is pasted in. */
-  print: string | null;
-  src: string;
-  alt: string;
-  title: string | null;
-  attrs: string;
-  altSource: string;
-}
-
-export const COPIED_ATTR = 'data-kuraa-image';
 
 /** A fingerprint of a file's bytes (cyrb53, twice over, and its length): alike for alike bytes, anywhere. */
 export function fingerprint(bytes: Uint8Array): string {
@@ -38,29 +25,40 @@ export function fingerprint(bytes: Uint8Array): string {
   return `${bytes.length}:${(h2 >>> 0).toString(16)}${(h1 >>> 0).toString(16)}`;
 }
 
-/** The image Kuraa copied, read from a clipboard's HTML; null where it holds none. */
+/** The image Kuraa copied on its own, read from a clipboard's HTML; null where it holds none. */
 export function copiedImage(html: string): { image: CopiedImage; picture: string | null } | null {
   if (!html.includes(COPIED_ATTR)) return null;
-  const img = new DOMParser().parseFromString(html, 'text/html').querySelector(`img[${COPIED_ATTR}]`);
-  if (!img) return null;
-  try {
-    const v = JSON.parse(img.getAttribute(COPIED_ATTR)!) as Partial<CopiedImage>;
-    if (typeof v.src !== 'string') return null;
-    const s = (x: unknown) => (typeof x === 'string' ? x : '');
-    const image: CopiedImage = {
-      file: typeof v.file === 'string' ? v.file : null,
-      print: typeof v.print === 'string' ? v.print : null,
-      src: v.src,
-      alt: s(v.alt),
-      title: typeof v.title === 'string' ? v.title : null,
-      attrs: s(v.attrs),
-      altSource: s(v.altSource),
-    };
-    const src = img.getAttribute('src') ?? '';
-    return { image, picture: /^data:image\//i.test(src) ? src : null };
-  } catch {
-    return null;
-  }
+  const body = new DOMParser().parseFromString(html, 'text/html').body;
+  const img = body.querySelector(`img[${COPIED_ATTR}]`);
+  const image = img && !body.querySelector(ALONG) ? saidOf(img.getAttribute(COPIED_ATTR)) : null;
+  return image ? { image, picture: pictureIn(img!) } : null;
+}
+
+/** What ProseMirror marks the HTML it copies a passage as: with it, images copied along with text. */
+const ALONG = '[data-pm-slice]';
+
+/** The picture an image's HTML holds, where it holds one. */
+const pictureIn = (img: Element) => {
+  const src = img.getAttribute('src') ?? '';
+  return /^data:image\//i.test(src) ? src : null;
+};
+
+/** A passage Kuraa copied with images in it: its HTML, and each image's element with what is said of it; null for anything else. */
+export function copiedAlong(html: string): { body: HTMLElement; images: { img: Element; image: CopiedImage; picture: string | null }[] } | null {
+  if (!html.includes(COPIED_ATTR)) return null;
+  const body = new DOMParser().parseFromString(html, 'text/html').body;
+  if (!body.querySelector(ALONG)) return null;
+  const images = [...body.querySelectorAll(`img[${COPIED_ATTR}]`)].flatMap((img) => {
+    const image = saidOf(img.getAttribute(COPIED_ATTR));
+    return image ? [{ img, image, picture: pictureIn(img) }] : [];
+  });
+  return images.length ? { body, images } : null;
+}
+
+/** An image's element made to say what it is where it is pasted: read back by the schema with the text around it. */
+export function sayImage(img: Element, image: CopiedImage): void {
+  img.setAttribute('src', image.src);
+  img.setAttribute(COPIED_ATTR, JSON.stringify(image));
 }
 
 /** A data: address's picture, as a file to add. */
@@ -200,13 +198,62 @@ function copy(view: EditorView, ctx: EditorContext, event: ClipboardEvent, cut: 
   return true;
 }
 
-/** Copy and cut of an image selected (0543): the editor's own for everything else. */
+/** The most the pictures copied along with text come to, in bytes: those past it stay as their addresses. */
+const MOST_ALONG = 40 * 1024 * 1024;
+
+/**
+ * A passage with images of the workspace in it, put on the clipboard: at once as the editor copies it, each image
+ * saying what it is; then, once they are made, with the pictures in it, so that other apps, and another workspace, have
+ * them. As for an image on its own, what was put there at once stays where the rest cannot be written.
+ */
+function copyAlong(view: EditorView, ctx: EditorContext, event: ClipboardEvent, cut: boolean): boolean {
+  const sel = view.state.selection;
+  const data = event.clipboardData;
+  if (sel.empty || !data || (cut && !view.editable)) return false;
+  const slice = sel.content();
+  const nodes: PMNode[] = [];
+  slice.content.descendants((n) => {
+    if (n.type.name === 'image') nodes.push(n);
+  });
+  if (!nodes.some((n) => imageSource(ctx.path, String(n.attrs.src)).kind === 'workspace')) return false;
+  const { dom, text } = view.serializeForClipboard(slice);
+  const imgs = [...dom.querySelectorAll('img')];
+  if (imgs.length !== nodes.length) return false;
+  const said = nodes.map((n) => described(ctx, n, null));
+  imgs.forEach((img, i) => img.setAttribute(COPIED_ATTR, JSON.stringify(said[i])));
+  event.preventDefault();
+  data.clearData();
+  data.setData('text/html', dom.innerHTML);
+  data.setData('text/plain', text);
+  if (cut) view.dispatch(view.state.tr.deleteSelection().scrollIntoView().setMeta('uiEvent', 'cut'));
+
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return true;
+  const page = (async () => {
+    let room = MOST_ALONG;
+    for (const [i, image] of said.entries()) {
+      if (!image.file) continue;
+      const file = await fileOf(ctx, image.src).catch(() => null);
+      const picture = file && await pictureOf(file, image.attrs).catch(() => null);
+      if (!picture || picture.size > room) continue;
+      room -= picture.size;
+      imgs[i]!.setAttribute(COPIED_ATTR, JSON.stringify({ ...image, print: fingerprint(new Uint8Array(await file!.arrayBuffer())) }));
+      imgs[i]!.setAttribute('src', await dataUrl(picture));
+    }
+    return new Blob([dom.innerHTML], { type: 'text/html' });
+  })();
+  try {
+    void navigator.clipboard.write([new ClipboardItem({ 'text/html': page, 'text/plain': new Blob([text], { type: 'text/plain' }) })]).catch(() => undefined);
+  } catch { /* what the copy's own event holds stays */ }
+  return true;
+}
+
+/** Copy and cut of an image selected, and of text with images in it (0543): the editor's own for everything else. */
 export function imageCopy(ctx: EditorContext): Plugin {
   return new Plugin({
     props: {
       handleDOMEvents: {
-        copy: (view, e) => copy(view, ctx, e, false),
-        cut: (view, e) => copy(view, ctx, e, true),
+        copy: (view, e) => copy(view, ctx, e, false) || copyAlong(view, ctx, e, false),
+        cut: (view, e) => copy(view, ctx, e, true) || copyAlong(view, ctx, e, true),
       },
     },
   });

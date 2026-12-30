@@ -32,8 +32,9 @@ export const POINTS = Object.freeze({
   // edited alone told with it (`onChange`'s `file`, 0835). 1.5: the files opened lately here (`recent`, 0955).
   // 1.6: a file a link names not yours to read (`notYours`, 0960). 1.7: a document opened while it is made
   // (`openWhenMade`, 1016). 1.8: when a file last changed, where the newest are listed first (`NavigationFile.modified`, 1108).
-  // 1.9: a delete answers what puts it back (`delete`, 1109).
-  'kuraa.page.files': '1.9', // service point
+  // 1.9: a delete answers what puts it back (`delete`, 1109). 1.10: the title given a file that is no document
+  // (`NavigationFile.called`, 1112).
+  'kuraa.page.files': '1.10', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but
@@ -82,7 +83,8 @@ export const POINTS = Object.freeze({
   // one that adds files (`addsFiles`), in place of the core's Add files….
   // shell.menus 2.2 (0608): an item that makes a folder one of a kind or an ordinary one again (`folderKind`), its own
   // group in a folder's menu, a folder of a kind offered only its way back.
-  'shell.menus': '2.2', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
+  // shell.menus 2.3 (1112): a file's menu told what its row is chosen with (`fileMenu`'s `together`).
+  'shell.menus': '2.3', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
   // shell.settings 1.1 (0669): a `you` panel's settings set otherwise in a workspace or on this device (`varies`), drawn
   // for the place chosen (`SettingsPanelFrame.you`). 1.2 (1009): whether another feature's key is in the panel's card
   // (`SettingsPanelFrame.keyHere`). 1.3 (1086): a panel for the open workspace, a card in Settings › Workspace

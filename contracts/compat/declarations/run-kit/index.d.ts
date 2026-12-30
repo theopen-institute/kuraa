@@ -40,7 +40,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.run.engines': "1.2";
     readonly 'kuraa.run.environments': "1.0";
     readonly 'kuraa.run.tools': "1.0";
-    readonly 'kuraa.run.renderers': "1.3";
+    readonly 'kuraa.run.renderers': "1.4";
 }>;
 /**
  * The older majors of run-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -82,5 +82,36 @@ declare function parseSize(size: string): number | null;
 /** Every step of run-kit's translations. */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
-export { CODE_POINTS, ENGINES, ENVIRONMENTS, Engine, Environment, POINTS, RENDERERS, RUN_ID, Renderer, SERVED, TOOLS, TRANSLATIONS, Tool, parseSize, versionParts };
-export type { Acknowledgment, AcknowledgmentGroup, PointVersion };
+/** The parts of a Word document its comments' threads are in. */
+declare const WORD_THREAD_PARTS: {
+    readonly comments: "word/comments.xml";
+    readonly extended: "word/commentsExtended.xml";
+};
+/**
+ * A thread of a Word document: the ids Word knows its comments by (`w:id`), the comment first, then its replies; and
+ * whether it is resolved.
+ */
+interface WordThread {
+    ids: string[];
+    resolved: boolean;
+}
+/**
+ * The threads of the comments a Word document's parts hold, in the order Word keeps them. None where it says nothing of
+ * them, or not as Word does: its comments are each on their own then. A reply to a reply is the thread's.
+ */
+declare function readWordThreads(parts: {
+    readonly [name: string]: Uint8Array;
+}): WordThread[];
+/**
+ * The threads of the comments pandoc wrote put into the document's parts, as Word keeps them; whether they were. Not,
+ * and the parts as they were, where there is nothing to say (no reply, none resolved), or where they are not as pandoc
+ * writes them (a comment not there, or there twice; threads already said).
+ */
+declare function writeWordThreads(parts: {
+    [name: string]: Uint8Array;
+}, threads: readonly WordThread[]): boolean;
+/** When a comment was made (ISO 8601) as Word says it (`w:date`), to the second; null where it is no such time. */
+declare function wordDate(date: string | undefined): string | null;
+
+export { CODE_POINTS, ENGINES, ENVIRONMENTS, Engine, Environment, POINTS, RENDERERS, RUN_ID, Renderer, SERVED, TOOLS, TRANSLATIONS, Tool, WORD_THREAD_PARTS, parseSize, readWordThreads, versionParts, wordDate, writeWordThreads };
+export type { Acknowledgment, AcknowledgmentGroup, PointVersion, WordThread };

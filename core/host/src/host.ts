@@ -2229,7 +2229,8 @@ export class Host implements HostPorts, HostServed {
         return folder === null ? null : keptAs(keptFile(folder, join('features', feature), 'what a feature keeps', name, this.dir));
       },
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
-      create: (files, o) => this.createFiles(files, o),
+      // A copy goes to whoever reads what it is copied from, where its folder has no readers of its own (0687).
+      create: (files, o) => this.createFiles(files.map((f) => (f.copiedFrom === undefined ? f : { ...f, space: this.spaceOf(this.relPath(f.copiedFrom)) })), o),
       replaceFolder: (folder, files, o) => this.replaceFolder(folder, files, o),
       setHeader: (turn, path, fields) => this.setHeader(turn, path, fields),
       renameFile: async (from, to, o) => (await renameFile(this, from, to, { ...(o.title !== undefined ? { title: o.title } : {}), ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,

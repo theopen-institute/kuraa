@@ -6,7 +6,7 @@ changes: [0156, 0176]
 # 0186 · Settings in the strip, and the sidebar's width
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0190](0190-the-sidebar-without-its-strip.md), [0304](0304-the-sidebars-settings-open-at-you.md) and [0429](0429-yours-beside-the-workspaces.md).
+> Changed by [0190](0190-the-sidebar-without-its-strip.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
 <!-- /made -->
 
 *Since [0429](0429-yours-beside-the-workspaces.md):* Settings is the last item of the sidebar's header menu, no longer at its foot.
@@ -49,5 +49,7 @@ sidebar is put away, and with the page alone (0120), there is no edge to drag.
 ## What is not decided here
 
 Whether the width should be kept per workspace, or with your settings so it follows you to other
-devices. Whether the strip should take other things that are the window's rather than a view's
+devices. *Settled by [1112](1112-ten-more-open-questions-headings-books-and-merging.md): on each device, for every workspace.*
+
+Whether the strip should take other things that are the window's rather than a view's
 (the panels' buttons in the header, say).

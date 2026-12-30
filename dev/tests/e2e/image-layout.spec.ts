@@ -382,3 +382,49 @@ test('an image copied gives other apps its picture as shown; pasted into this wo
   await expect(dialog).toHaveCount(0);
   await expect.poll(saved(otherFile)).toMatch(/!\[The coast\]\(other\.md\.files\/blue\.png\)\{width=50%\}/);
 });
+
+test('an image is copied from its menu; copied with text around it, it is kept where it is pasted (1112)', async ({ page }) => {
+  const { dir } = await open(page, '# Report\n\nAbove.\n\n![The coast](report.md.files/blue.png){width=50%}\n\nBelow.\n');
+  const other = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path: `${dir}/later/other.md`, content: '# Other\n\nHere:\n' }),
+  });
+  expect(other.status).toBe(201);
+  const editor = page.getByTestId('editor');
+  const image = editor.getByTestId('image');
+  await expect(image.locator('img')).toHaveAttribute('src', /^blob:/);
+  await image.locator('img').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Copy image' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // The clipboard stood in for, alike in every engine: what is written to it kept, to read back.
+  await page.evaluate(() => {
+    const w = window as unknown as { written: Promise<string> | null };
+    w.written = null;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { write: (items: ClipboardItem[]) => (w.written = items[0]!.getType('text/html').then((b) => b.text())).then(() => undefined) },
+    });
+  });
+  // (Not the paragraph above it, which the image's bar is over.)
+  await editor.locator('p', { hasText: 'Below.' }).click({ timeout: 10_000 });
+  await page.keyboard.press('ControlOrMeta+a');
+  await editor.evaluate((el) => {
+    el.dispatchEvent(Object.defineProperty(new ClipboardEvent('copy', { bubbles: true, cancelable: true }), 'clipboardData', { value: new DataTransfer() }));
+  });
+  await expect.poll(() => page.evaluate(async () => (window as unknown as { written: Promise<string> | null }).written)).toContain('data:image/png;base64,');
+  const html = (await page.evaluate(async () => (window as unknown as { written: Promise<string> }).written))!;
+  expect(html).toContain('Below.');
+
+  await page.getByTestId(`file:${dir}/later/other.md`).click();
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toContainText('Here:');
+  await editor.locator('p', { hasText: 'Here:' }).click();
+  await editor.evaluate((el, html) => {
+    const data = new DataTransfer();
+    data.setData('text/html', html);
+    el.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, html);
+  // In this workspace: the same file, named from here, as wide as it was; the text around it with it.
+  await expect.poll(saved(join(E2E.dir, dir, 'later', 'other.md'))).toMatch(/Above\.[\s\S]*!\[The coast\]\(\.\.\/report\.md\.files\/blue\.png\)\{width=50%\}[\s\S]*Below\./);
+});

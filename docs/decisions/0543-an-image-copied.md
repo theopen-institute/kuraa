@@ -4,6 +4,10 @@ area: formats
 ---
 # 0543 · An image copied
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+<!-- /made -->
+
 **Status: built.** Asked for by the owner (2026-12-08): *"When an image in a page is selected, it should be possible to
 copy it and paste it elsewhere."* Follows [0108](0108-images-in-git.md) (images pasted, through the images dialog),
 [0109](0109-a-documents-own-files.md) (a document's own files), [0448](0448-images-cropped-the-picture-kept-whole.md)
@@ -60,8 +64,9 @@ workspace's file, so a file changed since the copy is taken as another's.
 ## Not decided
 
 - **Text and images copied together**: a selection of text holding images still gives the editor's HTML, the
-  images by the document's addresses, pasted into another folder pointing at nothing.
+  images by the document's addresses, pasted into another folder pointing at nothing. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
 - **Copy image** on the image's bar or a right-click menu. ⌘C and Edit › Copy only, for now.
+  *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md), in the right-click menu.*
 - **Dragging an image out** of the text to another app (0469 drags workspace files from the file list).
 - **Tried in a browser's tests only** (Chromium, WebKit, Firefox, the clipboard stood in for), not yet in the desktop
   app against other apps. Should WebKit's clipboard drop the `data-kuraa-image` attribute from the HTML it was given,

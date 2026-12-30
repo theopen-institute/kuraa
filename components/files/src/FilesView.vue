@@ -582,7 +582,8 @@ function copying(e: ClipboardEvent) {
   const paths = chosen.value.has(key) ? [...chosen.value] : [key];
   e.clipboardData.setData(COPIED, JSON.stringify({ workspace: nav.workspaceId(), paths }));
   // In text, their names.
-  e.clipboardData.setData('text/plain', paths.map((p) => files.value.find((f) => f.path === p)?.title || p.replace(/\/$/, '').split('/').pop()!).join('\n'));
+  const called = (f: NavigationFile | undefined, p: string) => f?.title || f?.called || p.replace(/\/$/, '').split('/').pop()!;
+  e.clipboardData.setData('text/plain', paths.map((p) => called(files.value.find((f) => f.path === p), p)).join('\n'));
 }
 onMounted(() => {
   for (const type of ['beforecopy', 'copy']) document.addEventListener(type, copying as EventListener);

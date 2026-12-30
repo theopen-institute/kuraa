@@ -2,9 +2,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DOMParser as LinkedomParser } from 'linkedom';
 import { isShownType, shownTypeFor } from '@kuraa-writer/kernel';
+import { isLocked } from '../src/file.js';
 import { epubFile, epubIcon } from '../src/index.js';
 import { AS_TEXT, CHAPTER_CSP, guarded, handedOn, scrubbed, scrubbedCss } from '../src/view/book.js';
-import { bookStyles, contentsLines, isLocked, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize } from '../src/view/where.js';
+import { bookStyles, contentsLines, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize } from '../src/view/where.js';
 
 describe('the EPUB format', () => {
   it('claims EPUBs by name, in any case, and nothing else', () => {
@@ -12,10 +13,9 @@ describe('the EPUB format', () => {
     for (const p of ['.epub', 'a/.epub', 'book.epub.md', 'epub', 'book.mobi', 'book.azw3', 'paper.pdf', 'book.epub3']) expect(epubFile.match(p)).toBe(false);
   });
 
-  it('is a shown type: no schema, nothing parsed, nothing read on the host', () => {
+  it('is a shown type: no schema, nothing parsed', () => {
     expect(isShownType(epubFile)).toBe(true);
     expect('parse' in epubFile).toBe(false);
-    expect(epubFile.text).toBeUndefined();
     expect(epubFile.mediaType).toBe('application/epub+zip');
   });
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineHost, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, NOTICES, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
 
@@ -32,8 +32,11 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     let part: WorkspaceContext | null = null;
     // Raises as it opens: what is true (a condition), and what happened (an event) once.
     let published = false;
+    /** What the hub told the notices' listeners was said: its tag and its words. */
+    const heard: string[] = [];
     const sites = defineHost({
       id: 'sites',
+      contributes: [contribute(NOTICES, { heard: (e) => void (e.kind === 'said' && heard.push(`${e.notice.tag}|${e.notice.title}`)) })],
       workspace: (ctx) => {
         part = ctx;
         ctx.notifications.raise({ key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published', about: { path: 'index.md' } });
@@ -47,7 +50,7 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
         return {};
       },
     });
-    const manifest = { ...manifestOf('sites', { scope: 'person', onByDefault: true, may: ['notify'] }), notices: { kinds: [{ id: 'sites', label: 'Pages not published' }, { id: 'sites.published', label: 'Pages published' }] } };
+    const manifest = { ...manifestOf('sites', { scope: 'person', onByDefault: true, may: ['notify'], uses: { 'kuraa.notices': '1.1' } }), notices: { kinds: [{ id: 'sites', label: 'Pages not published' }, { id: 'sites.published', label: 'Pages published' }] } };
     const start = async (): Promise<RunningHub> => {
       const h = await startHub({
         defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
@@ -120,6 +123,15 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     expect(await act(`sites:${ws}:held`, 'no')).toEqual([422, 'Not while offline']);
     expect((await act(`sites:${ws}:held`, 'other'))[0]).toBe(404);
     expect((await act(`sites:${ws}:gone`, 'publish'))[0]).toBe(404);
+    // What is new is told to the notices' listeners (0391), which say it by the system: once for each thing it is
+    // about. Three events about one document raised together are one telling, the newest's words; a condition, none.
+    await expect.poll(() => heard.length).toBeGreaterThan(0);
+    heard.length = 0;
+    const t = Date.now() - 1000;
+    for (const [i, n] of [3, 1, 2].entries()) part!.notifications.raise({ key: `said/${i}`, kind: 'sites.published', title: `Published ${n}`, at: t + n, about: { path: 'index.md' } });
+    part!.notifications.raise({ key: 'said/alone', kind: 'sites.published', title: 'Alone', at: t });
+    await expect.poll(() => heard).toEqual([`sites:${ws}:index.md|Published 3`, `sites:${ws}:said/alone|Alone`]);
+    for (const key of ['said/0', 'said/1', 'said/2', 'said/alone']) part!.notifications.withdraw(key);
     // The core's own (§5), of no workspace: raised as `core`, of a kind the core has; its button answered once
     // something of the core's listens, and by nobody before.
     const core = h.hub.coreNotifications(null);

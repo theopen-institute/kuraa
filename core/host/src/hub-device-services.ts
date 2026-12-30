@@ -2,7 +2,7 @@
 // Kuraa is not in front (the notices, and the sync trouble looked for on the hub's own clock), the system's search as a
 // feature's person part is given it, and being woken by push. Each its person's alone (0479), and never a server's.
 import { dirname, join } from 'node:path';
-import { coreNoticeKind, notificationKey, type Notice } from '@kuraa-writer/feature-kit';
+import { coreNoticeKind, notificationKey, type Notice, type NotificationKept } from '@kuraa-writer/feature-kit';
 import type { OnnxService, Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import type { FeatureNotifications } from '@kuraa-writer/host-kit';
 import { paced, type DeviceBudget, type Paced } from './budget.js';
@@ -132,11 +132,7 @@ export class DeviceServices {
       // News (an event not said before, or a later fact under its key; a passing one, said once): told to the
       // notices' listeners as a notice is (0391), which say it by the system where Kuraa is not in front. So what a
       // part raises it does not also say with `notice`. A condition is not news each time its part says it again.
-      const n = change.kind === 'raised' && change.fresh && (change.notification.nature === 'event' || change.notification.importance === 'passing') ? change.notification : null;
-      if (n) {
-        const notice: Notice = { kind: n.kind, title: n.title, ...(n.body ? { body: n.body } : {}), ...(n.about?.path ? { path: n.about.path } : {}), tag: n.key };
-        void this.notices.tell({ kind: 'said', workspace: n.about?.workspace ?? null, notice }).catch((e: Error) => this.p.log(`a notification could not be said: ${e.message}`));
-      }
+      if (change.kind === 'raised' && change.fresh && (change.notification.nature === 'event' || change.notification.importance === 'passing')) this.news(change.notification);
     });
     // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
     // while saving battery, not while offline. Not a server's (its notices are its people's).
@@ -309,6 +305,31 @@ export class DeviceServices {
         };
       },
     };
+  }
+
+  /** What is new and not yet told, by what it is about: the newest of each. */
+  private newsWaiting = new Map<string, NotificationKept>();
+
+  /**
+   * Something new, to tell the notices' listeners: one telling for each thing it is about (a source's news about one
+   * document, raised together: a merge that brings five comments on it), the newest's words, under one tag so that
+   * the system shows one for the document, the newer in the older's place. Told once the part that raises has said
+   * all it has to say now (the end of its turn), not after a time.
+   */
+  private news(n: NotificationKept): void {
+    const tag = n.about?.path ? `${n.source}:${n.about.workspace ?? ''}:${n.about.path}` : n.key;
+    if (!this.newsWaiting.size) {
+      queueMicrotask(() => {
+        const all = [...this.newsWaiting];
+        this.newsWaiting.clear();
+        for (const [of, one] of all) {
+          const notice: Notice = { kind: one.kind, title: one.title, ...(one.body ? { body: one.body } : {}), ...(one.about?.path ? { path: one.about.path } : {}), tag: of };
+          void this.notices.tell({ kind: 'said', workspace: one.about?.workspace ?? null, notice }).catch((e: Error) => this.p.log(`a notification could not be said: ${e.message}`));
+        }
+      });
+    }
+    const was = this.newsWaiting.get(tag);
+    if (!was || n.at >= was.at) this.newsWaiting.set(tag, n);
   }
 
   /**

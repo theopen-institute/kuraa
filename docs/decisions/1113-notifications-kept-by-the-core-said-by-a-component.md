@@ -286,7 +286,15 @@ read state checked in the extension, and other providers than Apple's until ther
    (1114's step 3), the component's through `shell.notifications` and `kuraa.page.notifications`. Left: the switches
    (1114's step 6) and `kuraa.notices` 2.0.*
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.
-5. The comments' notifications worked out from changes, in the host half until §7 gives background parts.
+5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
+   someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge
+   brings (as the notice of 0391 was worked out), each an event of its own: its key the comment's id, its time the
+   comment's, about its document, by the person whose file it is in; one taken back there withdrawn here. Not one
+   for each document with a count, which two devices that sync at different moments would work out differently. The
+   list shows them under their document; the hub tells what is new to the notices' listeners once for each thing
+   it is about, of what a part raises together (the newest's words, under one tag), so a merge that brings five
+   comments on a document is one line from the system as before, without its count. Comments needs `kuraa.host`
+   6.11. Known limit: a comment made more than thirty days before it reaches this device is not kept (§3).*
 6. §7: R2's remainder; the host in two stages; background parts, the comments' first; a round's start and memory on
    the iPhone said beside the whole host's.
 7. §8's step A: the relay's visible push and the sender's part.

@@ -19,7 +19,7 @@
       "features": ["comments"]
     },
     "requires": {
-      "kuraa.host": "6.0",
+      "kuraa.host": "6.11",
       "annotations.kinds": "1.2",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
@@ -63,6 +63,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*",
     "linkedom": "^0.18.15"
   }
 }

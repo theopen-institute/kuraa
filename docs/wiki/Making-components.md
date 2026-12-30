@@ -744,7 +744,9 @@ ctx.notifications.withdraw('full');
 - **`importance`**: `passing` is told once and not kept; `urgent`, for what only the person can answer or their work
   at risk, makes a condition take the bar over the page; unsaid, it is kept in the list and no more.
 - **What is new is said by the system too**, where Kuraa is not in front, as a notice is: a part raises a
-  notification or says a notice (`ctx.notice`, for what is said once and not kept), not both.
+  notification or says a notice (`ctx.notice`, for what is said once and not kept), not both. What a part raises
+  together about one document is said once, the newest's words (five comments a merge brings are five entries in
+  the list and one line from the system): so raise what you have worked out in one go, the oldest first.
 - **What it is about**: `about.path`, a document of the workspace, and `about.anchor`, a place in it as the
   document's type anchors one (JSON, as the kit's `Anchor`).
 - **Its buttons** (`actions: [{ id, label }]`, four at most) are drawn by the page and answered by the part:

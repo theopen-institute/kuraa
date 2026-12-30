@@ -393,8 +393,8 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
 
 /**
  * The file with the steps of a change made at `at` (1093), each over what it holds now. `late`, made before now: not one
- * whose setting was set since then, but where that setting holds more than it (your shortcuts, a workspace's exceptions)
- * and its own place is still as it was: another was changed since, and both stand.
+ * whose setting was set since then, unless its own place is still as it was: another of its list was changed since, and
+ * both stand; or it is dated later by a device whose clock is ahead, and nobody changed it (1110).
  */
 export function stepYou(textOf: string, steps: readonly YouStep[], at: number, late = false): string {
   const e = entries(textOf);
@@ -402,32 +402,37 @@ export function stepYou(textOf: string, steps: readonly YouStep[], at: number, l
   const features = featureKeys(e);
   const setAt = ([k, a, b]: string[]): number =>
     (k === 'features' ? features.get(a!)?.get(b!)?.at : e[k === 'featuresIn' ? featureInKey(b!, a!) : k!]?.at) ?? 0;
-  const some = steps.filter((s) => !late || setAt(s.path) < at || (s.path.length > 1 && s.path[0] !== 'features' && asItWas(now, s)));
+  const some = steps.filter((s) => !late || setAt(s.path) < at || asItWas(now, s));
   const change = changeOf(now, some);
   const large = [...Object.entries(change.features ?? {}), ...Object.values(change.featuresIn ?? {}).flatMap((m) => Object.entries(m))].find(([, v]) => v && !featureSettings(v));
   if (large) throw new HttpError(413, `The settings of “${large[0]}” are too large to keep`);
   return changeYou(textOf, change, at);
 }
 
+/**
+ * The later of two entries of one setting: dated alike, by the value and then by who said it (0673). The one rule, for the
+ * merge and for what a computer takes of the store (settingsTaken.ts), so that every device comes to the same (1110).
+ */
+export function laterOf(p: Kept, q: Kept): Kept {
+  if (p.at !== q.at) return p.at > q.at ? p : q;
+  const [pv, qv] = [stable(p.value), stable(q.value)];
+  if (pv !== qv) return pv > qv ? p : q;
+  return stable(p) >= stable(q) ? p : q;
+}
+
 /** When the last of the file's settings was set; 0 with none. */
 export const lastSet = (textOf: string): number => Object.values(entries(textOf)).reduce((n, e) => Math.max(n, e.at), 0);
 
 /**
- * Two versions of the file merged by setting: each the later one (by when it was set, then by its value, so every
- * device takes the same), whichever side it is on. Settings of other kinds are merged the same way. Never a conflict.
+ * Two versions of the file merged by setting: each the later one (`laterOf`), whichever side it is on. Settings of other
+ * kinds are merged the same way. Never a conflict.
  */
 export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
   const [x, y] = [entries(a), entries(b)];
   const out: Record<string, Kept> = {};
   for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
     const [p, q] = [x[k], y[k]];
-    if (!p || !q) {
-      out[k] = (p ?? q)!;
-      continue;
-    }
-    // The later; dated alike, by the value and then who said it (0673), so that every device takes the same.
-    const [pv, qv] = [stable(p.value), stable(q.value)];
-    out[k] = p.at !== q.at ? (p.at > q.at ? p : q) : pv !== qv ? (pv > qv ? p : q) : stable(p) >= stable(q) ? p : q;
+    out[k] = p && q ? laterOf(p, q) : (p ?? q)!;
   }
   return { text: stable(out), conflicts: 0 };
 }
@@ -1035,6 +1040,20 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   }
   return stable(e);
+}
+
+/**
+ * The file with what another store of yours had (`had`: one put aside, or a lost identity's, 0752) where this one has
+ * nothing of it yet: your settings, and with `backups` those too, as set when the last of them was (1093). What is sealed
+ * there, and its workspaces, are not brought: each is said again by the device that has it.
+ */
+export function fillYou(textOf: string, had: string, o: { backups?: boolean } = {}): string {
+  const at = lastSet(had);
+  const filled = changeYou(textOf, readYou(had), at, { fill: true });
+  if (!o.backups) return filled;
+  const there = entries(filled);
+  const lacking = readBackups(had).filter((b) => !there[`${BACKUP_PREFIX}${b.workspace}/${b.name}`]);
+  return changeBackups(filled, lacking.map(({ workspace, name, kind, url, made }) => ({ workspace, name, backup: { kind, url, ...(made ? { made } : {}) } })), at);
 }
 
 // ---------------------------------------------------------------------------

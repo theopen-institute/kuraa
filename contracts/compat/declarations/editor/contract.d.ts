@@ -462,10 +462,10 @@ interface HeaderField {
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 declare const POINTS: Readonly<{
-    readonly 'editor.plugins': "1.3";
+    readonly 'editor.plugins': "1.4";
     readonly 'editor.overTitle': "1.1";
     readonly 'editor.underTitle': "1.0";
-    readonly 'editor.embed': "1.0";
+    readonly 'editor.embed': "1.1";
 }>;
 /** What a feature shows beside the cursor (`EditorParts.atCursor`): a few words, then what can be done. @since editor.plugins 1.0 */
 interface FeatureAtCursor {
@@ -558,6 +558,31 @@ interface EditorDocument {
      * for a past version, where nothing is edited. @since editor.plugins 1.1
      */
     isRemote?(tr: Transaction): boolean;
+    /**
+     * The documents shown as one text with this one, itself among them (0148: the Text view's), the same object for each
+     * of them: what a component does over them all (find's bar, 1113). Absent for a document shown on its own.
+     * @since editor.plugins 1.4
+     */
+    together?: DocumentsTogether;
+}
+/**
+ * Documents shown one after another as one text by a component's view (0148), each in an editor of its own, made as it
+ * is read: given with each editor (`EmbedOptions.together`), and by it to what works in it (`EditorDocument.together`).
+ * Since editor.embed 1.1 and editor.plugins 1.4.
+ */
+interface DocumentsTogether {
+    /** Their paths, in the order shown, those with no editor yet among them. */
+    paths(): string[];
+    /**
+     * A document's editor made, where it has none yet: whether it is open (`EmbeddedEditor.opened`). False where it is
+     * not among them, or could not be opened.
+     */
+    open(path: string): Promise<boolean>;
+    /**
+     * The view's element for what goes over an editor's top right, in place of each editor's own: at the top of what the
+     * view shows, however far it is scrolled, so that what is over one document stays as another is gone to.
+     */
+    over(): HTMLElement | null;
 }
 /**
  * The room beside the text, as the margin is drawn (`EditorParts.margin`).
@@ -775,6 +800,8 @@ interface EmbedOptions {
     onGone?(to: string | null): void;
     /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). */
     compact?: boolean;
+    /** The documents the view shows as one text, this one among them (1113): one object for them all. @since editor.embed 1.1 */
+    together?: DocumentsTogether;
 }
 /** What an editor of text that is not a file is given (`editor.embed`'s `text`, 0177). @since editor.embed 1.0 */
 interface TextEditorOptions {
@@ -806,6 +833,12 @@ interface EmbeddedEditor {
     view(): EditorView | null;
     /** The cursor put in it: at its start (its title, where it shows one) or its end. Once it is open, if it is not yet. */
     focus(at?: 'start' | 'end'): void;
+    /**
+     * Resolves once it is open and who may change it is known (its view's `editable`): true; false where it could not be
+     * opened, or was taken down before (1113).
+     * @since editor.embed 1.1
+     */
+    readonly opened: Promise<boolean>;
     /** Taken down: its room left, its element emptied. */
     destroy(): void;
 }
@@ -857,4 +890,4 @@ type ShownPageLayer = PageLayer;
 declare const SHOWN_VIEW: _kuraa_writer_feature_kit.ServicePoint<ShownView>;
 
 export { EDITOR_EMBED, EDITOR_FOOTER, EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, POINTS, SHOWN_PLACES, SHOWN_VIEW };
-export type { EditorDocument, EditorEmbed, EditorFooter, EditorParts, EditorPlugins, EmbedOptions, EmbeddedEditor, FeatureAtCursor, FooterDocument, FooterLine, MarginItem, MarginRoom, OverTitleDocument, OverTitleOffer, OverTitlePart, ShownFile, ShownPageLayer, ShownParts, ShownPlaces, ShownSource, ShownView, ShownViewOptions, TextEditorHandle, TextEditorOptions, TitleDocument, UnderTitlePart };
+export type { DocumentsTogether, EditorDocument, EditorEmbed, EditorFooter, EditorParts, EditorPlugins, EmbedOptions, EmbeddedEditor, FeatureAtCursor, FooterDocument, FooterLine, MarginItem, MarginRoom, OverTitleDocument, OverTitleOffer, OverTitlePart, ShownFile, ShownPageLayer, ShownParts, ShownPlaces, ShownSource, ShownView, ShownViewOptions, TextEditorHandle, TextEditorOptions, TitleDocument, UnderTitlePart };

@@ -606,6 +606,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit
+      '@kuraa-writer/sets':
+        specifier: workspace:*
+        version: link:../sets
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -654,6 +657,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit
+      '@kuraa-writer/search':
+        specifier: workspace:*
+        version: link:../search
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets
@@ -1819,6 +1825,9 @@ importers:
 
   components/sets:
     dependencies:
+      '@kuraa-writer/details':
+        specifier: workspace:*
+        version: link:../details
       '@kuraa-writer/editor':
         specifier: workspace:*
         version: link:../../core/editor

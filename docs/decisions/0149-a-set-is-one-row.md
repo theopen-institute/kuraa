@@ -5,6 +5,10 @@ changes: [0142]
 ---
 # 0149 · A document set is one row in the file tree
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
+<!-- /made -->
+
 > Revises [0142](0142-document-sets.md) (document sets): a set's folder was a folder in the tree,
 > opening to list its documents, with a list's icon after its name.
 
@@ -35,4 +39,4 @@ before.
 
 - A set's documents reached in the tree some other way (searching finds them; the list opens them).
 - Folders inside a set (not in its list, 0142) are now out of sight in the tree too: reached by
-  moving them out, or Stop being a document set….
+  moving them out, or Stop being a document set…. *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md): shown above its documents.*

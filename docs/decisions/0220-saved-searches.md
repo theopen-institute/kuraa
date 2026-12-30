@@ -5,7 +5,7 @@ area: interface
 # 0220 · Saved searches
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
+> Changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
 <!-- /made -->
 
 **Status: built.** Step 5 of [0203](0203-search-by-properties.md), the last of its steps. A search can be saved
@@ -76,4 +76,5 @@ It is a list to read, not to edit. Editing values in its cells, as a set's list 
 - **Your own saved searches**, kept in your settings ([0205](0205-your-settings-kept-in-step.md)) rather than the
   workspace's. *Done in [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).*
 - **Editing in the list**, as a set's list does, through `documents.setHeader`. *Done in [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).*
-- **Saved searches in the file list**, beside the folders, as a set's folder is.
+- **Saved searches in the file list**, beside the folders, as a set's folder is. *Decided against: they have a place of
+  their own, under Search, and the file list shows files.*

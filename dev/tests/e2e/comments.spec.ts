@@ -451,6 +451,17 @@ test('comments exported to Word (0216): the document as Word, each comment Word�
   const back = await pandocRenderer.convert!({ scratch: dir, workspace: dir, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} } as never, { input: join(dir, 'in.docx'), comments: true });
   expect(back.markdown).toContain('⟦c:0⟧The sea came in at dawn.⟦/c:0⟧');
   expect(back.comments).toEqual([expect.objectContaining({ author: 'Ada', body: 'Which dawn?', resolved: true })]);
+  // The same from Export (1118), whose chosen there: yours are Ada's own; none, as before.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-export').click();
+  const dialog = page.getByTestId('preview-panel');
+  await expect(dialog.getByTestId('export-comments')).toHaveValue('none');
+  await dialog.getByTestId('export-comments').selectOption('mine');
+  const again = page.waitForEvent('download', { timeout: 60_000 });
+  await dialog.getByTestId('save-docx').click();
+  await again;
+  await expect(dialog.getByTestId('render-status')).toContainText('With 1 comment.');
+  await dialog.getByTestId('preview-close').click();
   // The document itself as it was.
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe('# Tides\n\nThe sea came in at dawn.\n\nNobody watched.\n');
 

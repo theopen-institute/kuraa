@@ -23,9 +23,11 @@
       "kuraa.drag": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.1",
+      "kuraa.page.window": "1.0",
       "shell.tabs": "2.5"
     },
     "uses": {
+      "details.fields": "1.0",
       "kuraa.documents": "1.0"
     },
     "may": ["notify"]
@@ -41,6 +43,7 @@
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/sets": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"
   }

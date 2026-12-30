@@ -21,8 +21,10 @@ export const S = {
   templateTitle: 'A Word document whose styles the book takes',
   cover: 'Cover image',
   /** A Word book with its documents' comments (0999). */
-  comments: 'With comments',
-  commentsTitle: 'Everyone’s comments on its documents, as Word’s own, each on its words',
+  comments: 'Comments',
+  commentsTitle: 'Its documents’ comments, as Word’s own',
+  /** Whose (1118), as the Comments panel says it. */
+  whoseComments: { none: 'None', everyone: 'Everyone’s', mine: 'Only yours' },
   style: 'Style',
   styleTitle: 'How the book looks. Styles are made in a document’s Export.',
   styleDefault: 'The workspace’s default',

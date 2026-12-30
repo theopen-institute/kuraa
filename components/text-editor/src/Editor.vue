@@ -984,7 +984,8 @@ onMounted(() => scroller.value?.addEventListener('scroll', onScrolled, { passive
 
 // A file dragged from the file list and dropped on the text with ⌥ held: put in the document as its format says (0209:
 // an image shown there). Taken around the text, not on it: a document dropped so is the links component's, on the text
-// itself (0182), and only the innermost place that takes a drop acts. Without ⌥ the pane opens it (0178).
+// itself (0182), and only the innermost place that takes a drop acts. Without ⌥ the pane opens it (0178). Of several
+// dragged at once (1118), each that goes in so, in their order.
 /** The command putting in the file dragged, at `at`; null where none would (a folder, itself, or nothing here for it). */
 function fileInsert(path: string, at?: number) {
   if (path.endsWith('/') || path === frame.path) return null;
@@ -997,14 +998,14 @@ onMounted(() => {
   if (!mount.value) return;
   // The page's file drags (`ctx.files.dropTarget`, 0424), made with its one copy of what drags.
   stopFileDrops = props.ctx.files.dropTarget(mount.value, {
-    accepts: (drag) => drag.altKey && fileInsert(drag.path) !== null,
+    accepts: (drag) => drag.altKey && (drag.together ?? [drag.path]).some((path) => fileInsert(path) !== null),
     effect: 'link',
     drop: (drag) => {
       const v = view.value;
       if (!v) return;
       const at = v.posAtCoords({ left: drag.x, top: drag.y });
-      const insert = fileInsert(drag.path, at?.pos);
-      if (insert?.(v.state, v.dispatch, v)) v.focus();
+      // The last first, each put in at that place, before the one after it.
+      for (const path of [...(drag.together ?? [drag.path])].reverse()) if (fileInsert(path, at?.pos)?.(v.state, v.dispatch, v)) v.focus();
     },
   });
 });

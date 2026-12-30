@@ -61,9 +61,9 @@ export interface NavigationApp {
   rename(path: string): void;
   renameInPlace(path: string, name: string): Promise<string | null>;
   remove(path: string): void;
-  move(path: string, folder: string): void;
+  move(path: string, folder: string, together?: readonly string[]): void;
   order(folder: string): string[] | null;
-  place(path: string, folder: string, names: string[]): Promise<boolean>;
+  place(path: string, folder: string, names: string[], together?: readonly string[]): Promise<boolean>;
   sortByName(folder: string): void;
   marks(path: string): FileMark[];
   showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
@@ -129,7 +129,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     panelButtons: () => app.panelButtons(),
     askPanel: (feature, id) => app.askPanel(feature, id),
     views: () => app.views(),
-    move: (path, folder) => app.move(path, folder),
+    move: (path, folder, together) => app.move(path, folder, together),
     hideNavigation: () => app.hideNavigation(),
     showNavigation: () => app.showNavigation(),
     navigationHidden: () => app.navigationHidden(),
@@ -164,9 +164,9 @@ export function tabNavigation(app: NavigationApp, events: NavigationEvents): Tab
     rename: (path) => app.rename(path),
     renameInPlace: (path, name) => app.renameInPlace(path, name),
     remove: (path) => app.remove(path),
-    move: (path, folder) => app.move(path, folder),
+    move: (path, folder, together) => app.move(path, folder, together),
     order: (folder) => app.order(folder),
-    place: (path, folder, names) => app.place(path, folder, names),
+    place: (path, folder, names, together) => app.place(path, folder, names, together),
     sortByName: (folder) => app.sortByName(folder),
     marks: (path) => app.marks(path),
     showFolder: (folder, view, o) => app.showFolder(folder, view, o),

@@ -1059,10 +1059,11 @@ interface RenderService {
      * is joined into one document by the feature that compiles folders (0093,
      * 0126: its COMPILE_FOLDER), as `compile` asks: what that holds
      * is that feature's to say. A document's Word render may put in comments, as
-     * Word's own, each on the words it quotes (0216: `o.comments`).
+     * Word's own, each on the words it quotes (0216: `o.comments`): those given, or those the workspace holds on it,
+     * everyone's or only yours (1118; from `kuraa.renders` 1.2).
      */
     render(path: string, format: RenderFormat, compile?: Json, o?: {
-        comments?: SentComment[];
+        comments?: SentComment[] | 'everyone' | 'mine';
     }): Promise<RenderState>;
     /** A document's latest output in a format. */
     output(path: string, format: RenderFormat): Promise<Blob>;
@@ -1291,19 +1292,19 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.2";
-    readonly 'kuraa.page.files': "1.11";
+    readonly 'kuraa.page.files': "1.12";
     readonly 'kuraa.page.window': "1.5";
-    readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.9";
+    readonly 'kuraa.drag': "1.1";
+    readonly 'shell.surfaces': "2.10";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.4";
+    readonly 'shown.view': "1.5";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
-    readonly 'shell.tabs': "2.5";
+    readonly 'shell.tabs': "2.6";
     readonly 'shell.document-surface': "1.1";
-    readonly 'shell.views': "1.5";
+    readonly 'shell.views': "1.6";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
     readonly 'shell.search': "1.2";
@@ -1311,7 +1312,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
     readonly 'kuraa.documents': "1.1";
-    readonly 'kuraa.renders': "1.1";
+    readonly 'kuraa.renders': "1.2";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "2.0";
     readonly 'kuraa.running': "1.0";
@@ -2283,6 +2284,8 @@ interface DocumentFiles extends WorkspaceFiles {
 interface FileDrag {
     /** Its path; a folder's ends in `/`. */
     readonly path: string;
+    /** Those going with it, where several are dragged at once (`Dragged.together`). @since kuraa.page.files 1.12 */
+    readonly together?: readonly string[];
     /** Whether ⌥ (Alt) is held now (0182: a link made where it is dropped). */
     readonly altKey: boolean;
     /** Where the pointer is now, in the window (as an event's `clientX` and `clientY`). */
@@ -2375,6 +2378,13 @@ interface Dragged {
     readonly data?: unknown;
     /** The workspace file or folder (a folder's ending in `/`) it carries too, as the file tree's rows do (`item`'s `file`); else null. */
     readonly file: string | null;
+    /**
+     * All the files and folders it carries, where several chosen together are dragged by one of them (1118): in the file
+     * tree's order, a folder's ending in `/`, none that is in a folder among them (so `file` itself may be there only as
+     * the folder it is in). Absent where `file` goes alone.
+     * @since kuraa.drag 1.1
+     */
+    readonly together?: readonly string[];
     /** Files and folders dragged in from the computer (to a target that takes them: `outside`). */
     readonly outside: boolean;
     /**
@@ -2403,6 +2413,12 @@ interface DragItem {
      * the file tree's rows make one, which the main area's panes, the editor (⌥) and every file target take.
      */
     file?: string | (() => string | null);
+    /**
+     * What goes with that file, itself among them, where it is one of several chosen together (asked as the drag starts;
+     * undefined: it goes alone), as `Dragged.together` has them. The drag's image says how many.
+     * @since kuraa.drag 1.1
+     */
+    together?: () => readonly string[] | undefined;
 }
 /**
  * What an element that takes drags does with them (`PageDrag.target`).
@@ -3025,8 +3041,11 @@ interface TabNavigation {
     renameInPlace(path: string, name: string): Promise<string | null>;
     /** Delete a file, once the person says so. */
     remove(path: string): void;
-    /** Move a file or folder into a folder ('' for the top). */
-    move(path: string, folder: string): void;
+    /**
+     * Move a file or folder into a folder ('' for the top). `together`: several at once, `path` one of them, as one change
+     * to undo; those there already stay. Since shell.views 1.6 and shell.tabs 2.6 (1118): a core before them moves `path` alone.
+     */
+    move(path: string, folder: string, together?: readonly string[]): void;
     /**
      * A folder's order (0093), as people arranged it: the names of its files and
      * folders ('' for the top level); null where it has none (shown by name).
@@ -3037,9 +3056,9 @@ interface TabNavigation {
      * Put a file or folder in a folder ('' for the top) at a place: moved there
      * if it is elsewhere, and the folder's order made `names` (the names of all
      * in it, as they are to be shown, its own among them). Whether it was done
-     * (what went wrong is said).
+     * (what went wrong is said). `together`: several at once, as `move`'s, all their names in `names`.
      */
-    place(path: string, folder: string, names: string[]): Promise<boolean>;
+    place(path: string, folder: string, names: string[], together?: readonly string[]): Promise<boolean>;
     /** A folder's order forgotten: shown by name again. */
     sortByName(folder: string): void;
     /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */
@@ -4225,8 +4244,11 @@ interface NavigationRegion {
      * focus in it. The core shows navigation first, if it was put away. Returns how to stop.
      */
     onViewAsked(fn: (key: string) => void): () => void;
-    /** Move a file or folder into a folder ('' for the top), as a drop on navigation. */
-    move(path: string, folder: string): void;
+    /**
+     * Move a file or folder into a folder ('' for the top), as a drop on navigation; with those dragged `together` with it,
+     * where several are, since shell.surfaces 2.10 (1118).
+     */
+    move(path: string, folder: string, together?: readonly string[]): void;
     /** Hide navigation (0168): put away, until it is shown again by its keys, or by the core's quiet button where it was. */
     hideNavigation(): void;
     /** Show navigation again, put away. */

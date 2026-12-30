@@ -3,14 +3,14 @@
 // the workspace's (`.kuraa-bookmarks.yml`), each a document (its title as it is
 // now, looked up by its id, 0182) or a web page, opened by a click (⌘: in a tab
 // of its own; ⌥: beside); × takes one away. A bookmark is added by a document's
-// title (the list as `[[` shows it) or a web address, typed in the field; or by a
-// document dragged onto them, from the file tree or a set's rows.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
-import { openIn, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+// title (the list as `[[` shows it, a heading in it after a `#`: 1118) or a web address, typed in the field; or by a
+// document dragged onto them (or several at once, 1118), from the file tree or a set's rows.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { openIn, type Dragged, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import { documentHref } from '@kuraa-writer/feature-kit/workspace';
 import { BOOKMARKS_FIELD, bookmarkKind, readBookmarks, typedBookmark } from './bookmarks.js';
-import { matching, titleOf } from './picker.js';
+import { optionsFor, titleOf, type Option } from './picker.js';
 import { S } from './strings.js';
 import { BOOKMARKS, SET_BOOKMARKS } from './routes.js';
 
@@ -20,6 +20,8 @@ export interface ShownBookmark {
   path: string | null;
   href: string | null;
   missing: boolean;
+  /** The heading it goes to in the document (1118), where it goes to one and it is found. */
+  heading?: { text: string; line: number };
 }
 
 const props = defineProps<{
@@ -27,6 +29,8 @@ const props = defineProps<{
   /** Where it is, for a document's bookmarks; null for the workspace's. */
   here: InspectorHere | null;
   resolve: (b: string) => ShownBookmark;
+  /** A document's headings as it is now, to bookmark one. */
+  headings: (path: string) => Promise<{ anchor: string; text: string; level: number }[]>;
   onRedraw: (fn: () => void) => () => void;
   /** The id to bookmark a document by (given it now, where it has none); null: by its path. */
   idOf: (file: NavigationFile) => Promise<string | null>;
@@ -84,7 +88,10 @@ async function save(next: string[]) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }
 }
-const add = (b: string) => (list.value.includes(b) ? undefined : void save([...list.value, b]));
+function add(...found: string[]) {
+  const more = found.filter((b) => !list.value.includes(b));
+  if (more.length) void save([...list.value, ...more]);
+}
 const remove = (b: string) => void save(list.value.filter((x) => x !== b));
 
 const shown = computed(() => {
@@ -93,7 +100,12 @@ const shown = computed(() => {
 });
 function open(s: ShownBookmark, e: MouseEvent) {
   if (s.href) window.open(s.href, '_blank', 'noopener');
-  else if (s.path) ctx.files.open(s.path, undefined, { in: openIn(e) });
+  else if (s.path) {
+    const where = openIn(e);
+    if (!s.heading || where !== 'here') ctx.files.open(s.path, undefined, { in: where });
+    // To the heading, as a link to one goes (followed in client.ts).
+    if (s.heading) ctx.files.openMatch(s.path, { line: s.heading.line, at: 0, query: s.heading.text, caseSensitive: true });
+  }
   else ctx.notify(S.bookmarkMissing, 'warn');
 }
 
@@ -101,35 +113,49 @@ function open(s: ShownBookmark, e: MouseEvent) {
 const typed = ref('');
 const files = shallowRef<NavigationFile[]>([]);
 const choice = ref(0);
-const options = computed(() => (typed.value.trim() && !typedBookmark(typed.value) ? matching(files.value, typed.value, path ?? '').slice(0, 8) : []));
+const options = shallowRef<Option[]>([]);
+watch([typed, files], () => {
+  const text = typed.value;
+  const found = text.trim() && !typedBookmark(text) ? optionsFor(files.value, text, path ?? '', props) : [];
+  if (Array.isArray(found)) options.value = found;
+  // A document's headings, a moment later: shown unless more has been typed since.
+  else void found.then((o) => text === typed.value && (options.value = o));
+});
 function focusField() {
   files.value = ctx.files.list();
   choice.value = 0;
 }
-async function choose(f: NavigationFile) {
+async function choose(f: NavigationFile, anchor = '') {
   typed.value = '';
-  const id = await props.idOf(f);
-  add(id ? documentHref(id) : f.path);
+  await chooseAll([f], anchor);
 }
-// A document dragged onto them: bookmarked as one chosen is.
+async function chooseAll(chosen: readonly NavigationFile[], anchor = '') {
+  const found: string[] = [];
+  for (const f of chosen) {
+    const id = await props.idOf(f);
+    found.push(id ? documentHref(id) + (anchor && `#${anchor}`) : f.path);
+  }
+  add(...found);
+}
+// A document dragged onto them, or several (1118: folders among them passed over): bookmarked as one chosen is.
 const root = useTemplateRef<HTMLElement>('root');
 const over = ref(false);
-const dragged = (file: string | null) => (file && file !== path ? ctx.files.list().find((f) => f.path === file && !!f.type) : undefined);
+const dragged = (d: Dragged) => (d.together ?? [d.file]).flatMap((file) => (file && file !== path ? ctx.files.list().find((f) => f.path === file && !!f.type) ?? [] : []));
 onMounted(() => stops.push(ctx.drag.target(root.value!, {
-  accepts: (d) => !!dragged(d.file),
+  accepts: (d) => dragged(d).length > 0,
   over: (where) => (over.value = !!where),
   drop: (d) => {
     over.value = false;
-    const f = dragged(d.file);
-    if (f) void choose(f);
+    void chooseAll(dragged(d));
   },
 })));
+const chooseOption = (o: Option) => void choose(o.file, o.heading?.anchor);
 function enter() {
   const web = typedBookmark(typed.value);
   if (web) {
     typed.value = '';
     add(web);
-  } else if (options.value[choice.value]) void choose(options.value[choice.value]!);
+  } else if (options.value[choice.value]) chooseOption(options.value[choice.value]!);
 }
 function key(e: KeyboardEvent) {
   if (e.key === 'ArrowDown') {
@@ -166,8 +192,8 @@ const kindOf = (b: string) => bookmarkKind(b);
         @keydown="key"
       />
       <ul v-if="options.length" class="links-bookmarks-options" role="listbox">
-        <li v-for="(f, i) in options" :key="f.path" role="option" :aria-selected="i === choice" :class="{ 'links-bookmarks-option-active': i === choice }" :data-testid="`bookmarks-option:${f.path}`" @mousedown.prevent="choose(f)">
-          <span>{{ titleOf(f) }}</span><span class="links-bookmarks-option-path">{{ f.path }}</span>
+        <li v-for="(o, i) in options" :key="o.file.path + (o.heading?.anchor ?? '')" role="option" :aria-selected="i === choice" :class="{ 'links-bookmarks-option-active': i === choice }" :data-testid="`bookmarks-option:${o.file.path}${o.heading ? `#${o.heading.anchor}` : ''}`" @mousedown.prevent="chooseOption(o)">
+          <span>{{ o.heading ? o.heading.text : titleOf(o.file) }}</span><span class="links-bookmarks-option-path">{{ o.heading ? titleOf(o.file) : o.file.path }}</span>
         </li>
       </ul>
     </div>

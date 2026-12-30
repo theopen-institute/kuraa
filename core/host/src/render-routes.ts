@@ -34,10 +34,10 @@ const CompileIn = z.record(z.string(), z.unknown()).catch({});
 
 /**
  * A render asked for: what of, as what, by whom, how a folder is compiled (0093, 0106; an object, else as Compile does
- * by default), the comments a document's Word render puts in (0216), as a device is sent them (0181), and the name its
+ * by default), the comments a document's Word render puts in (0216), as a device is sent them (0181), or whose of those the workspace holds on it (1118), and the name its
  * file gives as its author where it names none (0458: the person's own, if they chose to; else none, as before).
  */
-const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.unknown().optional().transform((v) => CompileIn.parse(v)), comments: Comments, author: z.string().max(400).optional().catch(undefined) });
+const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.unknown().optional().transform((v) => CompileIn.parse(v)), comments: z.union([z.enum(['everyone', 'mine']), Comments]), author: z.string().max(400).optional().catch(undefined) });
 
 /** How a folder is compiled, as asked: the body's `compile`, passed as it is to the feature that compiles folders (0126). */
 const compileOf = (path: string, compile: Record<string, unknown>): Json | undefined => (path.endsWith('/') ? (compile as Json) : undefined);
@@ -68,7 +68,8 @@ export const renderRoutes: Route[] = [
   served(RENDERS.render, { body: { max: RENDER_BODY } }, async (c) => {
     const b = await c.body(RenderIn);
     const path = await pathOf(c, b.path);
-    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments, undefined, b.author);
+    const comments = typeof b.comments === 'string' ? await c.host.commentsOf(path, b.comments) : b.comments;
+    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), comments, undefined, b.author);
     return withStatus(state.state === 'failed' ? 422 : 202, state);
   }),
 

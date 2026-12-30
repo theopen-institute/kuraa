@@ -84,11 +84,12 @@ describe('a folder compiled through the contract (0126)', () => {
 
   it('asks for its documents’ comments for a Word book where asked, and for no other (0999)', async () => {
     const ctx = fakeContext(files);
-    const word = await compileFolder(ctx, 'novel', { comments: true }, 'docx');
-    const html = await compileFolder(ctx, 'novel', { comments: true }, 'html');
+    const word = await compileFolder(ctx, 'novel', { comments: 'everyone' }, 'docx');
+    const html = await compileFolder(ctx, 'novel', { comments: 'mine' }, 'html');
     const plain = await compileFolder(ctx, 'novel', {}, 'docx');
     if (typeof word === 'string' || typeof html === 'string' || typeof plain === 'string') throw new Error('not compiled');
     expect(word.comments).toBe(true);
+    expect(((await compileFolder(ctx, 'novel', { comments: 'mine' }, 'docx')) as typeof word).comments).toBe('mine');
     expect(html.comments).toBeUndefined();
     expect(plain.comments).toBeUndefined();
   });

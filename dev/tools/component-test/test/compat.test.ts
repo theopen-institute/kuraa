@@ -296,7 +296,7 @@ describe('the committed declarations', () => {
     expect(kits['page-kit']!.points['kuraa.page']).toMatch(/^6\.\d+$/);
     // kuraa.page 5, before `ctx.drag` left it for kuraa.drag (0434 §5), served still.
     expect(kits['page-kit']!.served['kuraa.page']).toEqual(['5.0']);
-    expect(kits['page-kit']!.points['kuraa.drag']).toBe('1.0');
+    expect(kits['page-kit']!.points['kuraa.drag']).toMatch(/^1\.\d+$/);
     expect(kits['feature-kit']!.points).toEqual({});
   });
 

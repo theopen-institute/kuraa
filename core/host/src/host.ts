@@ -2113,6 +2113,21 @@ export class Host implements HostPorts, HostServed {
     return commit && (await this.git.objectAt(commit, path)) ? commit : null;
   }
 
+  /** Documents' comments as the features in use give them (0999), by the names people go by here: everyone's, or this device's person's (1118). */
+  private async heldComments(paths: string[], whose: 'everyone' | 'mine'): Promise<Map<string, SentComment[]>> {
+    const me = whose === 'mine' ? this.features.person() : null;
+    // Nobody here to have written any.
+    if (whose === 'mine' && !me) return new Map();
+    const people = (await this.peers?.node.identity.people().catch(() => null)) ?? [];
+    return this.features.documentComments(paths, Object.fromEntries(people.map((p) => [p.key, p.name])), me ?? undefined);
+  }
+
+  /** A document's comments, to put into its Word render (1118): those just written too. */
+  async commentsOf(path: string, whose: 'everyone' | 'mine'): Promise<SentComment[]> {
+    await this.writeForRender(path);
+    return (await this.heldComments([path], whose)).get(path) ?? [];
+  }
+
   /**
    * A folder compiled (0093: '' the top level), to render: joined by the
    * feature on that compiles folders (0126: @kuraa-writer/compile), its folders and
@@ -2147,8 +2162,7 @@ export class Host implements HostPorts, HostServed {
     let comments: { comments: SentComment[]; parts: string[] } | null = null;
     if (book.comments && book.anchors) {
       const anchors = Object.entries(book.anchors);
-      const people = (await this.peers?.node.identity.people().catch(() => null)) ?? [];
-      const got = await this.features.documentComments(anchors.map(([p]) => p), Object.fromEntries(people.map((p) => [p.key, p.name])));
+      const got = await this.heldComments(anchors.map(([p]) => p), book.comments === 'mine' ? 'mine' : 'everyone');
       comments = { comments: anchors.flatMap(([p, within]) => (got.get(p) ?? []).map((c) => ({ ...c, within }))), parts: anchors.map(([, a]) => a) };
     }
     return { text: book.text, resources: [...new Set(resources)], files, ...(book.anchors ? { anchors: book.anchors } : {}), ...(comments ?? {}) };

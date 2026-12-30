@@ -49,6 +49,8 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   await page.keyboard.type(` [[Storm ${stamp}`);
   const picker = page.getByTestId('link-picker');
   await expect(picker.getByTestId(`link-option:${folder}/storm.md`)).toBeVisible();
+  // Its icon beside it, its type's as it has none of its own (1118).
+  await expect(picker.getByTestId(`link-option:${folder}/storm.md`).locator('.links-option-icon svg')).toBeVisible();
   await page.keyboard.press('Enter');
   const links = page.getByTestId('editor').getByTestId('doc-link');
   await expect(links.first()).toHaveText(`Storm ${stamp}`);
@@ -118,6 +120,24 @@ test('a document dragged from the sidebar onto the text with ⌥ held is linked 
   await expect.poll(() => text(`${folder}/shore.md`), { timeout: 10_000 }).toContain(`On the rocks we saw[doc:${gulls}](doc:${gulls})`);
   await expect(page.getByTestId('editor').getByTestId('doc-link')).toHaveText(`Gulls ${stamp}`);
   await expect(page.getByTestId('editor')).toContainText('On the rocks');
+
+  // Several chosen, dragged so (1118), beside the document in a pane of its own: a link to each, in their order.
+  await make(`${folder}/terns.md`, `---\ntitle: Terns ${stamp}\n---\n\nWhite.\n`);
+  const terns = (await idOf(`${folder}/terns.md`))!;
+  await page.getByTestId(`file:${folder}/gulls.md`).click({ modifiers: ['Alt'] });
+  await page.getByTestId(`file:${folder}/terns.md`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
+  const shore = page.getByTestId('pane').first().getByTestId('editor').locator('p', { hasText: 'On the rocks' });
+  const from = (await page.getByTestId(`file:${folder}/terns.md`).boundingBox())!;
+  const into = (await shore.boundingBox())!;
+  await page.keyboard.down('Alt');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 4 });
+  await page.mouse.move(into.x + into.width - 4, into.y + into.height - 6, { steps: 12 });
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await expect.poll(() => text(`${folder}/shore.md`), { timeout: 10_000 }).toContain(`[doc:${gulls}](doc:${gulls}) [doc:${terns}](doc:${terns})`);
 });
 
 test('Link to document… makes the selected words a link to a document', async ({ page }) => {

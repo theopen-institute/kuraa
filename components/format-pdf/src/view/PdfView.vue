@@ -251,6 +251,7 @@ async function overlayOn(n: number) {
     size,
     scale: () => (slotOf(n)?.getBoundingClientRect().width ?? size.width) / size.width,
     selection: () => selectionOn(n, size),
+    place: (x, y) => vp.convertToViewportPoint(x, y) as [number, number],
   });
   if (undo) overlaid.set(n, { el, undo });
 }

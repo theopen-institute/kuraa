@@ -9,10 +9,11 @@
 // a set left without columns opened again, its columns not opened then (0437: only a set just made);
 // a set's columns under its documents' titles, Done checked there (0375); a set whose columns do not fit drawn as a
 // list, its values pressed for a sheet of its fields (0546); a set as a board, its cards moved between the values of a
-// choice (1116); a set as a calendar, its documents moved between days (1117).
+// choice (1116); a set as a calendar, its documents moved between days (1117); the folders in a set's own, gone to
+// from its list and back (1118).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
@@ -817,12 +818,15 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await page.getByTestId(`folder:${folder}`).click();
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');
 
-  // A folder dropped onto the set's row: not taken (a set's list shows its documents alone, so it would be out of sight).
+  // A folder dropped onto the set's row: not taken (a set's list shows its documents alone, so it would be out of sight),
+  // and it stays where it is: the list below does not take it to the top level's end (1118).
+  const order = readIn('.kuraa-order');
   await page.getByTestId(`folder:${home}`).dragTo(page.getByTestId(`folder:${folder}`));
   await page.waitForTimeout(300);
   await expect(page.getByTestId(`folder:${home}`)).toBeVisible();
   expect(readIn(`${home}/note.md`)).toContain('title: A note');
   expect(readIn(`${folder}/${home}/note.md`)).toBe('');
+  expect(readIn('.kuraa-order')).toBe(order);
 
   // A row's ✎ (shown as the pointer is over its title): typed in, its text selected to type over; Esc puts it back.
   const titleCell = (p: string) => page.getByTestId(`set-item-title:${p}`).locator('..');
@@ -861,6 +865,67 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await titleCell(`${folder}/report.md`).click();
   await expect(page.getByTestId('set-view')).toHaveCount(0);
   await expect(page.locator('h1.editor-title')).toHaveText('Write the report now');
+});
+
+test('the folders in a set’s own are above its documents, each to go to, with the way back; hidden ones and a document’s own files not among them (1118)', async ({ page }) => {
+  const folder = `within-${Date.now().toString(36)}`;
+  for (const [path, title] of [['milk.md', 'Buy milk'], ['report.md', 'Write the report'], ['Old ones/2025/roof.md', 'The roof'], ['Old ones/gate.md', 'The gate'], ['Kept/shed.md', 'The shed']] as const) {
+    expect((await doc(`${folder}/${path}`, `---\ntitle: ${title}\ndue: 2026-12-30\n---\n\nText of it.\n`)).status).toBe(201);
+  }
+  for (const path of ['.hidden', 'milk.md.files']) {
+    mkdirSync(join(E2E.dir, folder, path));
+    writeFileSync(join(E2E.dir, folder, path, 'notes.md'), 'Notes.\n');
+  }
+  const properties = [{ key: 'due', name: 'Due', type: 'date' }, { key: 'state', name: 'State', type: 'select', options: ['Doing', 'Done'] }];
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties, list: { sort: { key: 'title', descending: false }, filters: [{ key: 'title', op: 'contains', value: 'milk' }] } }) })).status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+  await page.getByTestId(`folder:${folder}`).click();
+  // Whatever the filter and the sort: they are of its documents, and the count too.
+  await expect.poll(rowsIn(page)).toBe('milk.md');
+  await expect(page.getByTestId('set-summary')).toHaveText('1 of 2 documents');
+  const folders = page.getByTestId('set-folders').getByRole('button');
+  await expect(folders).toHaveText(['Kept', 'Old ones']);
+  // The tree lists nothing in the set.
+  await expect(page.getByTestId(`folder:${folder}/Kept`)).toHaveCount(0);
+
+  // On the board and the calendar too.
+  for (const as of ['board:state', 'calendar:due', 'list']) {
+    await page.getByTestId('set-view-as').click();
+    await page.getByTestId(`set-view-as:${as}`).click();
+    await expect(page.getByTestId('set-view-as')).toHaveText(as === 'list' ? /List/ : as.startsWith('board') ? /Board/ : /Calendar/);
+    await expect(folders).toHaveText(['Kept', 'Old ones']);
+  }
+
+  // Opened, from the keyboard, in its own view, its set still marked in the tree; the folder in it the same way.
+  await folders.filter({ hasText: 'Old ones' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('cork-title')).toHaveText('Old ones');
+  await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveClass(/files-shown/);
+  await page.getByTestId(`card-open:${folder}/Old ones/2025`).click();
+  await expect(page.getByTestId('cork-title')).toHaveText('2025');
+  // A document there says where it is, and leads back up, to the set's list.
+  await page.getByTestId(`card-open:${folder}/Old ones/2025/roof.md`).click();
+  await expect(page.locator('h1.editor-title')).toHaveText('The roof');
+  await page.getByTestId(`document-crumb:${folder}/Old ones`).click();
+  await expect(page.getByTestId('cork-title')).toHaveText('Old ones');
+  await page.getByTestId(`cork-crumb:${folder}`).click();
+  await expect(page.getByTestId('set-title')).toHaveText(folder);
+
+  // Its menu is a folder's: renamed there, it has its new name.
+  await folders.filter({ hasText: 'Kept' }).click({ button: 'right' });
+  await page.getByTestId('context:rename-folder').click();
+  await page.getByTestId('ask').getByRole('textbox').fill(`${folder}/Put by`);
+  await page.getByTestId('ask').getByRole('button', { name: 'Rename' }).click();
+  await expect(folders).toHaveText(['Old ones', 'Put by']);
+  expect(readIn(`${folder}/Put by/shed.md`)).toContain('The shed');
+  // At a phone's width too, the page no wider than it.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(folders).toHaveText(['Old ones', 'Put by']);
+  expect(await page.getByTestId('set-view').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  // ⌘-click: in a tab of its own.
+  await folders.filter({ hasText: 'Put by' }).click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.getByTestId('cork-title')).toHaveText('Put by');
 });
 
 test('a set’s columns under its documents’ titles, changed there: Done checked from the document (0375)', async ({ page }) => {
@@ -1075,7 +1140,7 @@ test('a set as a board: a column for each value of a choice, a card moved to ano
   const board = () => page.locator('[data-testid^="set-board-column:"]').evaluateAll((els) => els.map((el) =>
     `${(el as HTMLElement).dataset.testid!.slice('set-board-column:'.length)}: ${[...el.querySelectorAll<HTMLElement>('[data-path]')].map((c) => c.dataset.path!.replace(/^.*\//, '')).join(' ')}`.trim()));
   await expect.poll(board).toEqual(['To do:', 'Doing: report.md', 'Done:', 'Waiting: roof.md', ': milk.md map.png']);
-  await expect(column('').getByRole('heading')).toHaveText('No Status');
+  await expect(column('').getByRole('heading')).toHaveText('No Status'); // stale-specs: No Status is the board's column of those without one, by its choice's name
   // A card's other values, its column's left out; nothing written by looking.
   await expect(card('report.md')).toContainText('high');
   await expect(card('report.md')).not.toContainText('Doing');

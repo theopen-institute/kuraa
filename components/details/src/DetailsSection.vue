@@ -9,8 +9,8 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { KURAA_DOCUMENTS, type PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
-import { COLOURS, detailsOf, keywordColourOf, type Details } from './details.js';
-import { keywordColours, remember, statusesOf, used } from './store.js';
+import { COLOURS, colourOf, detailsOf, type Details } from './details.js';
+import { keywordColours, namesOf, remember, statusesOf, used } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; here: InspectorHere; part: 'synopsis' | 'details' }>();
@@ -104,7 +104,9 @@ const statuses = computed(() => {
 });
 const labels = computed(() => used((d) => [d.label]));
 const knownKeywords = computed(() => used((d) => d.keywords));
-const colourOf = (k: string) => keywordColourOf(k, keywordColours(ctx));
+const keywordColour = (k: string) => colourOf(k, keywordColours(ctx));
+/** What the label and the status are called here (1118). */
+const names = computed(() => namesOf(ctx));
 
 // A keyword's colour, chosen from a few beside its dot: the workspace's, for everyone (Settings, where this person may not).
 const choosing = ref<{ keyword: string; top: number; left: number } | null>(null);
@@ -134,12 +136,12 @@ async function colour(c: string | null) {
   </label>
   <template v-else>
     <label class="details-section-field">
-      <span>{{ S.label }}</span>
-      <input v-model="label" type="text" :list="`details-labels-${path}`" :placeholder="S.labelPlaceholder" data-testid="details-label" @change="save('label')" @keydown.enter="save('label')" />
+      <span>{{ names.label }}</span>
+      <input v-model="label" type="text" :list="`details-labels-${path}`" :placeholder="names.label === S.label ? S.labelPlaceholder : ''" data-testid="details-label" @change="save('label')" @keydown.enter="save('label')" />
       <datalist :id="`details-labels-${path}`"><option v-for="l in labels" :key="l" :value="l" /></datalist>
     </label>
     <label class="details-section-field">
-      <span>{{ S.status }}</span>
+      <span>{{ names.status }}</span>
       <select v-model="status" data-testid="details-status" @change="save('status')">
         <option value="">{{ S.noStatus }}</option>
         <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
@@ -154,7 +156,7 @@ async function colour(c: string | null) {
         :input-id="keywordsId"
         :placeholder="S.keywordsPlaceholder"
         :suggestions="knownKeywords"
-        :colour-of="colourOf"
+        :colour-of="keywordColour"
         testid="details-keywords"
         @set="setKeywords"
         @colour="chooseColour"

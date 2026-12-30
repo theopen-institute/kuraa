@@ -2,24 +2,25 @@
 // its header, `kuraa-bookmarks`, Kuraa's own field, 0207: only its own header changes) and the workspace's (one
 // file at its top, `.kuraa-bookmarks.yml`, hidden as every `.kuraa-` file is). A
 // document is bookmarked by its id (`doc:k7f3q2`, 0182), so a bookmark never
-// breaks as it is moved or renamed and never needs writing again; one that may
+// breaks as it is moved or renamed and never needs writing again, or a heading in it by both (`doc:k7f3q2#the-harbour`,
+// 1118), as a link to one is; one that may
 // not be given an id, by its path. Pure: read on the host and in the page.
 import { parse, stringify } from 'yaml';
-import { DOC_SCHEME, DOCUMENT_ID } from '@kuraa-writer/feature-kit/workspace';
+import { DOC_SCHEME, documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
 
 /** The header field a document's bookmarks are kept in: Kuraa's own (0207), so a writer's own `bookmarks` is never taken for it. */
 export const BOOKMARKS_FIELD = 'kuraa-bookmarks';
 /** The workspace's bookmarks. */
 export const PROJECT_BOOKMARKS = '.kuraa-bookmarks.yml';
 
-/** What a bookmark is: a document by its id, a web address (or mail), or a document by its path (in the workspace). */
+/** What a bookmark is: a document (or a heading in it) by its id, a web address (or mail), or a document by its path (in the workspace). */
 export type BookmarkKind = 'doc' | 'web' | 'path';
 
 const WEB = /^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i;
 
 /** What kind of bookmark a string is; null where it cannot be one. */
 export function bookmarkKind(b: string): BookmarkKind | null {
-  if (b.startsWith(DOC_SCHEME)) return DOCUMENT_ID.test(b.slice(DOC_SCHEME.length)) ? 'doc' : null;
+  if (b.startsWith(DOC_SCHEME)) return documentLinkOf(b) ? 'doc' : null;
   if (WEB.test(b)) return 'web';
   if (/^[a-z][a-z0-9+.-]*:/i.test(b) || b.startsWith('/') || b.split('/').some((s) => s === '..' || s === '.' || s === '')) return null;
   return 'path';

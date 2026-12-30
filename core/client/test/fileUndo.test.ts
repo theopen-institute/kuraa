@@ -45,6 +45,38 @@ describe('the file actions’ undo', () => {
     expect(undo.can()).toBe(false);
   });
 
+  it('asked to undo while something is being done, undoes that once it is, and nothing where nothing came of it (1118)', async () => {
+    const files = new Set<string>();
+    const undo = new FileUndo();
+    undo.push(toggle(files, 'a'));
+    let finish!: () => void;
+    /** Something done that takes until `finish`: its step pushed then, or none. */
+    const doing = (step?: FileStep) => void undo.during(new Promise<void>((r) => (finish = r)).then(() => step && undo.push(step)));
+    doing(toggle(files, 'b', 'move b'));
+    const undone = undo.step();
+    // One at a time, as ever.
+    expect(undo.can()).toBe(false);
+    finish();
+    expect(await undone).toEqual({ said: 'move b', undone: true });
+    expect([...files]).toEqual(['b']);
+
+    // Refused: the one before it stays done.
+    doing();
+    const none = undo.step();
+    finish();
+    expect(await none).toBeNull();
+    expect(await undo.step()).toEqual({ said: 'delete a', undone: true });
+
+    // Another workspace opened meanwhile: nothing of either.
+    doing();
+    const left = undo.step();
+    undo.clear();
+    undo.push(toggle(files, 'c'));
+    finish();
+    expect(await left).toBeNull();
+    expect(undo.can()).toBe(true);
+  });
+
   it('takes one step at a time, and says which was last', async () => {
     const undo = new FileUndo();
     let finish!: () => void;

@@ -51,8 +51,8 @@ export interface RenderRequest {
   by: Asker;
   /** How a folder is compiled (0106). */
   compile?: Json;
-  /** The comments a document's Word render puts in (0216). */
-  comments?: SentComment[];
+  /** The comments a document's Word render puts in (0216): these, or those the workspace holds on it, everyone's or yours (1118). */
+  comments?: SentComment[] | 'everyone' | 'mine';
   /** The name its file gives as its author where the document names none (0458). */
   author?: string;
 }

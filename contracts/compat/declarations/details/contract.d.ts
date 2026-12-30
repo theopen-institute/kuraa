@@ -1,4 +1,6 @@
+import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
 import { DocumentType } from '../feature-kit/index.js';
+import { Property } from '../sets/contract.js';
 
 interface Details {
     synopsis: string | null;
@@ -14,5 +16,29 @@ declare function detailsOf(fields: (key: string) => unknown): Details;
 declare function detailsOfText(type: DocumentType | undefined, source: string): Details;
 declare function labelColour(label: string): string;
 
-export { DEFAULT_STATUSES, detailsOf, detailsOfText, labelColour };
-export type { Details };
+/**
+ * What the workspace says of its documents' details (1118): what its fields are called, its statuses, its colours. Each
+ * asked as it is drawn: a Vue `computed` of it follows the workspace's settings. @since details.fields 1.0
+ */
+interface DetailsFields {
+    /**
+     * What header fields are called here, by their keys: the workspace's own (0210), and `label` and `status` where it
+     * calls them something else. A key left out goes by its usual name. @since details.fields 1.0
+     */
+    names(): {
+        [key: string]: string;
+    };
+    /** The statuses offered. @since details.fields 1.0 */
+    statuses(): string[];
+    /** A label's colour (CSS): the one chosen for it here, else always the same one for its name. @since details.fields 1.0 */
+    labelColour(label: string): string;
+    /** A keyword's colour (CSS), likewise. @since details.fields 1.0 */
+    keywordColour(keyword: string): string;
+    /** The workspace's own fields, every document's (0210), of a set's properties' shape. @since details.fields 1.0 */
+    own(): Property[];
+}
+/** `details.fields` 1.x, a service point on the page: `ctx.service(DETAILS_FIELDS)`, null while Document details is not in use. */
+declare const DETAILS_FIELDS: _kuraa_writer_feature_kit.ServicePoint<DetailsFields>;
+
+export { DEFAULT_STATUSES, DETAILS_FIELDS, detailsOf, detailsOfText, labelColour };
+export type { Details, DetailsFields };

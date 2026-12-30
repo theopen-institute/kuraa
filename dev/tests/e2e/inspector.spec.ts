@@ -27,7 +27,7 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
   const a = `${folder}/a.md`;
   const b = `${folder}/b.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: a, content: '---\ntitle: Arrival\n---\n\nThey come by sea.\n' }) })).status).toBe(201);
-  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: b, content: '---\ntitle: Boats\n---\n\nSmall ones.\n' }) })).status).toBe(201);
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: b, content: '---\ntitle: Boats\nicon: anchor\n---\n\nSmall ones.\n\n## The old quay\n\nStone.\n' }) })).status).toBe(201);
   // The workspace's own fields (Settings › Components › Document details): a choice, and a checkbox unchecked by default.
   expect((await detailsSettings({
     fields: [
@@ -63,8 +63,8 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await expect.poll(() => readIn(`${a}.files/notes.md`), { timeout: 15_000 }).toContain('Check the tide tables.');
     expect(readIn(a)).not.toContain('tide');
 
-    // A bookmark to another document, by its title: kept in the header by the document's id (given it now), opened from there.
-    await page.getByTestId('bookmarks-add').fill('Boats');
+    // A bookmark to another document, found by its path (other specs have a Boats too): kept in the header by the document's id (given it now), opened from there.
+    await page.getByTestId('bookmarks-add').fill(b);
     await page.getByTestId(`bookmarks-option:${b}`).click();
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
     await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/kuraa-bookmarks:\n {2}- doc:[a-z0-9]{8}\n/);
@@ -74,7 +74,13 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveCount(0);
     await page.getByTestId(`file:${b}`).dragTo(page.getByTestId('bookmarks'));
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
-    await page.getByTestId('bookmarks').getByTestId('bookmark').locator('.links-bookmarks-open').click();
+    // A heading in it, after a # (1118): kept by its id and the heading's, and opened there.
+    // Named by its path, as other specs' documents may have its title.
+    await page.getByTestId('bookmarks-add').fill(`${b}#quay`);
+    await page.getByTestId(`bookmarks-option:${b}#the-old-quay`).click();
+    await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×', 'Boats › The old quay×']);
+    await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/kuraa-bookmarks:\n {2}- doc:[a-z0-9]{8}\n {2}- doc:[a-z0-9]{8}#the-old-quay\n/);
+    await page.getByTestId('bookmarks').getByTestId('bookmark').nth(1).locator('.links-bookmarks-open').click();
     await expect(page.getByTestId('editor').first()).toContainText('Small ones.');
     // Open as another document is: its own details now.
     await expect(inspector).toBeVisible();
@@ -88,6 +94,19 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await expect(page.getByTestId('inspector-notes')).toContainText('Check the tide tables.');
     await page.getByTestId('inspector-heading-inspector:history').click();
     await expect(page.getByTestId('inspector-made')).toContainText('by');
+
+    // Several chosen, one of them dragged onto the workspace's bookmarks (1118): each of them there.
+    const several = ['Dunes', 'Eddies'].map((t) => `${t} ${folder}`);
+    for (const t of several) expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/${t[0]}.md`, content: `---\ntitle: ${t}\n---\n\nWords.\n` }) })).status).toBe(201);
+    await page.getByTestId('inspector-heading-links:project-bookmarks').click();
+    await expect(page.getByTestId('project-bookmarks-add')).toBeVisible();
+    await page.getByTestId(`file:${folder}/D.md`).click();
+    await page.getByTestId(`file:${folder}/E.md`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+    await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
+    await page.getByTestId(`file:${folder}/E.md`).dragTo(page.getByTestId('project-bookmarks'));
+    await expect(page.getByTestId('project-bookmarks').getByTestId('bookmark').filter({ hasText: folder })).toHaveText(several.map((t) => `${t}×`));
+    await page.getByTestId(`file:${a}`).click();
+    await expect(page.getByTestId('bookmarks')).toBeVisible();
 
     // The workspace's notes, at its top.
     await page.getByTestId('inspector-heading-inspector:project-notes').click();
@@ -107,6 +126,46 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await page.getByTestId(`file:${a}`).click();
     await expect(page.getByTestId('editor').first()).toContainText('They come by sea.');
     await expect(inspector).toHaveCount(0);
+  } finally {
+    await detailsSettings({});
+  }
+});
+
+test('the label called POV and coloured in Settings: said so in the inspector, the file tree and Search, the header’s key as it is', async ({ page }) => {
+  const folder = `names-${Date.now().toString(36)}`;
+  const a = `${folder}/a.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: a, content: '---\ntitle: Arrival\nlabel: Mara\n---\n\nThey come by sea.\n' }) })).status).toBe(201);
+  try {
+    await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+    await page.getByTestId(`file:${a}`).click();
+    await expect(page.getByTestId('status')).toContainText('Connected');
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('menu-inspector').click();
+    const field = page.locator('.details-section-field', { has: page.getByTestId('details-label') });
+    await expect(field).toContainText('Label');
+
+    // Its settings, by the Fields section's way there.
+    await page.getByTestId('details-fields-settings').click();
+    await page.getByTestId('details-name-label').fill('POV');
+    await page.getByTestId('details-name-label').press('Enter');
+    await expect(page.getByTestId('details-labels-setting')).toContainText('POV colours');
+    await page.getByTestId('details-labels-setting').getByLabel('Colour of Mara').selectOption('#8e44ad');
+    await page.keyboard.press('Escape');
+    await expect(field).toContainText('POV');
+    const mark = page.getByTestId(`mark:label:${a}`);
+    await expect(mark.locator('.files-tree-mark-dot')).toHaveCSS('background-color', 'rgb(142, 68, 173)');
+    await expect(page.getByTestId(`file:${a}`)).toHaveAttribute('title', /POV: Mara/);
+    const named = async () => ((await (await api('/api/features/search/properties')).json()) as { fields: { key: string; name?: string }[] }).fields.find((f) => f.key === 'label')?.name;
+    await expect.poll(named).toBe('POV');
+    expect(readIn(a)).toContain('label: Mara\n');
+
+    // An empty name is its own again.
+    await page.getByTestId('details-fields-settings').click();
+    await page.getByTestId('details-name-label').fill('');
+    await page.getByTestId('details-name-label').press('Enter');
+    await expect(page.getByTestId('details-labels-setting')).toContainText('Label colours');
+    await page.keyboard.press('Escape');
+    await expect(field).toContainText('Label');
   } finally {
     await detailsSettings({});
   }

@@ -327,7 +327,7 @@ function down(e: KeyboardEvent) {
   e.preventDefault();
   tell(downListeners);
 }
-// A file or folder dragged onto the header (the file tree's, or any other workspace file's drag in this page): to the
+// A file or folder (or several chosen together, 1118) dragged onto the header (the file tree's, or any other workspace file's drag in this page): to the
 // top level. Taken through the context's file drags (0424), which are the page's: a drag from another window of the app,
 // whose path would name a file of the workspace it came from (0136), is not one, and is not taken.
 const header = useTemplateRef<HTMLElement>('header');
@@ -336,7 +336,7 @@ let stopDrop = () => {};
 onMounted(() => {
   stopDrop = ctx.files.dropTarget(header.value!, {
     over: (on) => (over.value = on),
-    drop: ({ path }) => nav.move(path, ''),
+    drop: ({ path, together }) => nav.move(path, '', together),
   });
 });
 onBeforeUnmount(() => stopDrop());

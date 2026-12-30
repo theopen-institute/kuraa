@@ -441,9 +441,27 @@ test('a move is shown at once, before the host has made it; one the host refuses
   await expect.poll(() => readIn(`${folder}/tide.md`), { timeout: 10_000 }).toContain('Tide');
   await expect.poll(orderOf(folder), { timeout: 10_000 }).toBe('a.md tide.md b.md');
 
-  // Onto a name the folder has already: shown there at once, then back where it was, saying why.
+  // Onto a name the folder has already, which the host refuses: never shown there, where two rows would have one path
+  // (1118), and said why. (The bar that says so pushes the rows down: closed before the next drag.)
+  const said = page.getByTestId('error');
   await row(`${folder}-from/a.md`).dragTo(row(`${folder}/b.md`), { targetPosition: { x: 20, y: Math.round(box.height * 0.85) } });
-  await expect(row(`${folder}-from/a.md`)).toHaveCount(0, { timeout: 1000 });
-  await expect(row(`${folder}-from/a.md`)).toBeVisible({ timeout: 10_000 });
+  expect(await rowsIn(page, folder)()).toBe('a.md tide.md b.md');
+  await expect(said).toContainText('exists', { timeout: 10_000 });
+  await expect(row(`${folder}-from/a.md`)).toHaveCount(1);
+  await expect.poll(rowsIn(page, folder)).toBe('a.md tide.md b.md');
+  await said.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(said).toHaveCount(0);
+
+  // Refused for another reason: shown there at once, then back where it was, saying why.
+  await page.unroute('**/api/files');
+  await page.route('**/api/files', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    await new Promise((r) => setTimeout(r, 2000));
+    await route.fulfill({ status: 403, json: { error: 'Not in this folder' } });
+  });
+  await row(`${folder}/b.md`).dragTo(page.getByTestId(`folder:${folder}-from`));
+  await expect(row(`${folder}/b.md`)).toHaveCount(0, { timeout: 1000 });
+  await expect(row(`${folder}/b.md`)).toBeVisible({ timeout: 10_000 });
+  await expect(said).toContainText('Not in this folder');
   await expect.poll(rowsIn(page, folder)).toBe('a.md tide.md b.md');
 });

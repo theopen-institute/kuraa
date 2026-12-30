@@ -41,4 +41,4 @@ nothing to the document. Safari does not focus a button it clicks, so there the 
 ## Not done
 
 - The editor for text that is no document (`textEditor.ts`, ProseMirror's own history) takes no notice of
-  `UNDO_STEP`. Nothing there waits on a server.
+  `UNDO_STEP`. Nothing there waits on a server. *Known limit.*

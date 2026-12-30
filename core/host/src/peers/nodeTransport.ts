@@ -27,9 +27,6 @@ import type { ControlMessage, PeerLink } from './link.js';
 import { hereLines, triesLines, watchTry, type Try } from './pair-diagnosis.js';
 import type { NodeOptions } from './nodeTypes.js';
 
-/** A DHT let go of this slowly, as the app goes away, is said in the log (Hub.suspend waits LET_GO_MS for it). */
-const LEAVING_SLOW_MS = 4000;
-
 /** What the transport reaches of the node it is part of (node.ts builds it): each read when asked. */
 export interface TransportContext {
   readonly identity: Identity;
@@ -106,21 +103,10 @@ export class NodeTransport {
   private readonly swarmTransport: Transport = {
     name: 'the DHT',
     suspend: async () => {
-      // One that took long said, with the stage it waited longest for (read on an iPhone: telling the DHT it is leaving).
-      const started = Date.now();
-      let last = started;
-      let longest = { ms: 0, before: '' };
-      await this.swarm?.suspend({ log: (m: string) => {
-        const ms = Date.now() - last;
-        if (ms > longest.ms) longest = { ms, before: m };
-        last = Date.now();
-      } });
-      const took = Date.now() - started;
-      if (took >= LEAVING_SLOW_MS) this.ctx.log(`peers: going away: letting go of the DHT took ${took} ms, ${longest.ms} ms of it before "${longest.before}"`);
+      await this.swarm?.suspend((m) => this.ctx.log(m));
     },
     resume: async () => {
-      const started = Date.now();
-      await this.swarm?.resume({ log: (m) => this.ctx.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
+      await this.swarm?.resume((m) => this.ctx.log(m));
       // A week begun while away (0677): under its key from now.
       void this.announcing.retopic();
     },

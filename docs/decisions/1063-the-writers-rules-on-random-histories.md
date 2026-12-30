@@ -165,16 +165,24 @@ new owner's device has written no checkpoint yet.
 - **Whether the writer begins again by itself** where it holds a beginning it does not follow: both reviews propose
   it, at once where nothing was settled under the other beginning, by asking the owner otherwise, never where the
   workspace was handed over there. Not built.
+  *Settled by [1048](1048-a-beginning-beside-by-a-writer-put-out.md): by itself where nothing is settled, else the
+  owner is asked.*
 - **Whether a device offering a beginning also offers the chain up to where it goes on from** (1039's first finding),
   which would mend the fourth split. Reasoned only. *Decided against: tried, and it healed none ([1102](1102-the-beginning-the-owner-stands-by.md)).*
 - **Parts 1 and 2 as a protocol**: shelved in both reviews' view, twice: for their cost, and as the handover can be
   undone through the giver's log.
+  *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md) and [1051](1051-one-kind-of-beginning.md), in
+  another form.*
 - **The identity's signature on today's appointing checkpoint**, inside the chain: one review's way to keep "the
   identity says who the writer is" with operations rooted as they are and no state on trust. Reasoned only.
+  *Settled by [1053](1053-the-primary-device-passed-on-by-itself.md): the primary device names the next in its own
+  checkpoint.*
 
 ## Later, then
 
 - The random histories weighted to begin, sign out and end more often, counting what is lost across beginnings and
   anyone removed who is in at the end; the four splits as set tests.
 - The model with a handover and a claim (a beginning by another owner), and two copies of one identity.
+  *Dropped: what was built is another form, and is played on random histories.*
 - Part 3 (devices in the identity's own log), a record of its own, as its review asked.
+  *Done in [1052](1052-a-persons-devices-are-the-persons-to-say.md).*

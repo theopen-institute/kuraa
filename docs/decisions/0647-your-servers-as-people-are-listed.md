@@ -56,4 +56,4 @@ at the foot where a click is less easily made by mistake.
 
 ## Not decided
 
-- Opening a server's view by a link (0502), as You's other subpanels are not either.
+- Opening a server's view by a link (0502), as You's other subpanels are not either. *Known limit.*

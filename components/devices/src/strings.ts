@@ -68,6 +68,7 @@ export const S = {
   changesOff: (label: string) => `To change things here, turn on Change it from Kuraa for your ${label}.`,
   // Files of the computer dropped on a folder (0720).
   dropTitle: (where: string) => `Drop PDFs or EPUBs here to add them to ${where}`,
+  addFilesTo: (where: string) => `Add PDFs or EPUBs to ${where}…`,
   addsNot: (label: string) => `Files can’t be added to your ${label} from Kuraa.`,
   notTaken: (names: string[], label: string) => `Not added: ${names.join(', ')}. Your ${label} takes only PDFs and EPUBs.`,
   tooLarge: (names: string[], most: string) => `Not added, larger than ${most}: ${names.join(', ')}.`,
@@ -149,6 +150,17 @@ export const S = {
   },
   // Your devices, in Settings (0298: the Devices' settings, below each device's pairing, and as its own panel).
   settingsYou: 'Tablets',
+  // The folders of a tablet linked in the open workspace (0465), a card in Settings › Workspace.
+  settingsHere: 'Linked tablet folders',
+  linkedFrom: (name: string | null, label: string) => (name ? `${name} on your ${label}` : `All of your ${label}`),
+  linkStates: {
+    waiting: 'Not synced yet.',
+    filling: (documents: number, waiting: number) => `${documents} documents here, ${waiting} to come.`,
+    'in-step': (documents: number) => `Synced: ${documents} documents.`,
+    elsewhere: (who: string | null) => (who ? `Synced by ${who}.` : 'Synced by whoever linked it.'),
+    gone: 'The tablet’s folder is no longer there.',
+    problem: 'Not syncing.',
+  },
   writes: 'Change it from Kuraa',
   writesAbout: (label: string) => `Kuraa can then draw, add files and move things to the trash on your ${label}.`,
   pairFirst: 'Not paired yet.',

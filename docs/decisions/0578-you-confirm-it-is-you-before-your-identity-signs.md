@@ -144,7 +144,7 @@ Windows' TPM (the Platform Crypto Provider with Windows Hello) on its own. Not c
 
 - Trying the dialogs by hand, on a Mac, an iPhone and Windows (below).
 - The vouch said with the identity in an act, rather than this device's own, is not needed for anything shown; the
-  cutoff of keys a recovery dropped, in workspaces not reached in it (item 4).
+  cutoff of keys a recovery dropped, in workspaces not reached in it (item 4). *Known limit.*
 
 ### To try by hand
 

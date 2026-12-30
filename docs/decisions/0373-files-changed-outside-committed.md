@@ -75,7 +75,7 @@ leaves alone lists them in `.gitignore`.
 ## Not done
 
 - **An empty folder made in the file browser** is not synced: git keeps files, not folders. A folder
-  made in the app is given a `.gitkeep`; one made elsewhere is synced once something is in it.
+  made in the app is given a `.gitkeep`; one made elsewhere is synced once something is in it. *Known limit.*
 - **The file list does not hide the system's files** it does not commit (`.DS_Store`): it lists
   what git leaves, as before.
   *Done in [0895](0895-a-testers-fifth-round-later-reports.md): the system's files are not listed.*

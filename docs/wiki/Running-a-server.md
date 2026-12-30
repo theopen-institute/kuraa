@@ -131,7 +131,7 @@ server keeps its data elsewhere. A report saved as a file by its person is the s
   `systemctl --user restart kuraa`.
 - **How it stands:** `kuraa server status` says the release it runs, since when, how it updates,
   the git it runs, and for each workspace whether it is in, how many members' devices are online, when work last came
-  in, and how much room it takes.
+  in, and how much room it takes; and the folders it set aside, for as long as they are there.
 - **Metrics:** `GET /hub/api/server/metrics` on its API, with its access code as a bearer token (in
   `server.json`), answers the same in Prometheus's text format: when it started, the room left on its
   disk, and for each workspace, by its ID (never its name), whether it is in, its members' devices

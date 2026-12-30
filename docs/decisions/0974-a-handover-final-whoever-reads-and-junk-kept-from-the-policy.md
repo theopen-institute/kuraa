@@ -153,6 +153,7 @@ else's it waits. *Built.*
   device holds two such branches, read neither past the fork, and have Health say that the workspace was handed over
   twice, by whom and to whom, with the way out (joining again by a link of the owner the person trusts). That is a new
   word in the app, for the owner to decide.
+  *Settled by [1057](1057-the-reviews-of-27-december.md): the two are said to the people in it.*
 
 ## Later
 
@@ -160,13 +161,15 @@ else's it waits. *Built.*
   (judging.ts) as the code it is compared with, so `policy-plain.test.ts` compares only who is who, never the rules
   themselves: a rule wrong in judging.ts is wrong in both. It proves something about the rules only once the plain
   reference judges each operation by itself (the audit's note).
+  *Settled by [1013](1013-one-log-read-from-the-top.md): the reader it was compared with is gone.*
 - **A member can still make a junk secret by removing a device of their own** with a secret of noise: the revocation
   counts, the key was theirs, and only they hold the device. It costs them the device. The audit's way to close it: a
   device joining also takes a secret matching the last counted removal operation's where the latest carrier is a key's
-  revocation.
+  revocation. *Settled by [1056](1056-a-workspaces-secret-that-stays.md): no removal makes a secret.*
 - **Someone who could own the workspace** (a former owner, an admin still) can still write checkpoints of their own:
   each placing another set of records held is judged once, up to 100,000 a key. And comparing branches costs the
   square of those that each make a handover final: many forks, each handing the workspace to someone, are theirs to
-  make.
+  make. *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md): one owner to a log.*
 - **Which checkpoints a device keeps past a key's share** depends on the chain it reads, so on the handover it follows:
   two devices following different ones may keep different checkpoints of a key that wrote too many.
+  *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md): one owner to a log.*

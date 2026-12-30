@@ -2,12 +2,12 @@
 // One of an item's files, in a tab of its own (decision 0185): opened from the
 // item's page, never before. Fetched as it is shown (from this computer where
 // kept, else from the library), how far it has come shown as it comes; then a
-// PDF drawn by pdf.js, an image as it is. Its tab closed while it comes, the
+// PDF or an EPUB (0460) drawn by its format's view, an image as it is. Its tab closed while it comes, the
 // fetch is stopped.
 import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
 import { SHOWN_VIEW } from '@kuraa-writer/editor/contract';
-import { isPdf, sizeOf } from './files.js';
+import { EPUB, isEpub, isImage, sizeOf } from './files.js';
 import { S } from './strings.js';
 import type { ReferenceService } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
@@ -51,23 +51,23 @@ async function fetchIt() {
 }
 onMounted(fetchIt);
 
-// A PDF drawn by the page's view of PDFs (`shown.view`, 0417 §3), once its bytes have come.
+// A PDF or an EPUB drawn by the page's view of its kind (`shown.view`, 0417 §3), once its bytes have come.
 const viewer = props.ctx.service(SHOWN_VIEW);
-const pdfBox = useTemplateRef<HTMLElement>('pdfBox');
-let unmountPdf: (() => void) | null = null;
-watch([shown, pdfBox], ([s, box]) => {
-  unmountPdf?.();
-  unmountPdf = null;
+const viewBox = useTemplateRef<HTMLElement>('viewBox');
+let unmountView: (() => void) | null = null;
+watch([shown, viewBox], ([s, box]) => {
+  unmountView?.();
+  unmountView = null;
   if (!s || !box || !viewer) return;
   try {
-    unmountPdf = viewer.mount(box, { bytes: s.blob, name: file.title, mediaType: 'application/pdf' });
+    unmountView = viewer.mount(box, { bytes: s.blob, name: file.title, mediaType: isEpub(file) ? EPUB : 'application/pdf' });
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }
 });
 onBeforeUnmount(() => {
   stop?.abort();
-  unmountPdf?.();
+  unmountView?.();
   if (shown.value) URL.revokeObjectURL(shown.value.url);
 });
 
@@ -77,7 +77,7 @@ const percent = () => (total.value ? Math.min(100, Math.floor((got.value / total
 <template>
   <div class="library-file-page" data-testid="file-page">
     <template v-if="shown">
-      <div v-if="isPdf(file)" ref="pdfBox" class="library-file-shown" />
+      <div v-if="!isImage(file)" ref="viewBox" class="library-file-shown" />
       <div v-else class="library-item-image"><img :src="shown.url" :alt="file.title" data-testid="item-image"></div>
     </template>
     <div v-else class="library-file-coming">

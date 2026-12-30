@@ -416,6 +416,7 @@ describe('a server, run from its folder (0099)', () => {
     expect(existsSync(join(root, 'stray'))).toBe(false);
     const aside = readdirSync(join(root, '.set-aside'));
     expect(aside).toEqual([expect.stringMatching(/^stray-/)]);
+    expect((await statusServer(data))!.setAside).toEqual([join(root, '.set-aside', aside[0]!)]);
     expect(readFileSync(join(root, '.set-aside', aside[0]!, 'notes', 'kept.md'), 'utf8')).toBe('Not to be lost\n');
     expect(existsSync(join(w.path, '.git', 'index.lock'))).toBe(false);
   });

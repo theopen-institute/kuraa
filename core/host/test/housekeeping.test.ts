@@ -4,11 +4,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { dropObjects, gather, indexIds, LOOSE_LEAST, looseBatches, looseBytes, looseIds, outweighsPacks, packedAgain, packsIn, prunePacked } from '../src/housekeeping.js';
+import { dropObjects, gather, indexIds, LOOSE_LEAST, LOOSE_MOST, looseBatches, looseBytes, looseIds, outweighsPacks, packedAgain, packsIn, prunePacked } from '../src/housekeeping.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
@@ -328,6 +328,13 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(await looseBatches(objects, 100 * 1024)).toEqual([[a, b], [c, d]]);
     expect(outweighsPacks(objects, LOOSE_LEAST)).toBe(false);
     expect(outweighsPacks(objects, LOOSE_LEAST + 1)).toBe(true);
+    // Beside packs however large, LOOSE_MOST is enough: a pack of twice that, by its size alone.
+    const pack = join(objects, 'pack', `pack-${'a'.repeat(40)}`);
+    mkdirSync(join(objects, 'pack'), { recursive: true });
+    for (const ext of ['pack', 'idx']) writeFileSync(`${pack}.${ext}`, '');
+    truncateSync(`${pack}.pack`, 2 * LOOSE_MOST);
+    expect(outweighsPacks(objects, LOOSE_MOST)).toBe(false);
+    expect(outweighsPacks(objects, LOOSE_MOST + 1)).toBe(true);
   });
 
   it('takes away a pack git left half written a day ago, never one being written', async () => {

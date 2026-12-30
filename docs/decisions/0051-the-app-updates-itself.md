@@ -83,3 +83,4 @@ syncing makes that worse: devices running different versions may not understand 
   the computer's address). *Done in [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md).*
 - **Devices of different protocols working together** where they can, instead of not syncing at all. *Done in [0121](0121-server-review.md).*
 - Updating only the app's code, and updates passed between devices (above).
+  *Partly built in [0145](0145-code-only-updates.md); left: updates passed between devices.*

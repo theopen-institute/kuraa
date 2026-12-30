@@ -731,7 +731,9 @@ function onRowKey(e: KeyboardEvent) {
     void focusRow(to.path);
     return;
   }
-  const action = treeKey(items.value, path, key, e.shiftKey, e.altKey);
+  // A section's heading (0685) folds, as a click on it does, whatever text it has.
+  const shown = isSection(path) ? items.value.map(({ text: _, ...x }) => x) : items.value;
+  const action = treeKey(shown, path, key, e.shiftKey, e.altKey);
   if (!action) return;
   e.preventDefault();
   e.stopPropagation();
@@ -747,7 +749,7 @@ function onRowKey(e: KeyboardEvent) {
       break;
     }
     case 'rename': nav.rename(folder ? `${action.path}/` : action.path); break;
-    case 'delete': if (!folder) nav.remove(action.path); break;
+    case 'delete': nav.remove(folder ? `${action.path}/` : action.path); break;
     case 'menu': menuFor(el, action.path, folder ? 'folder' : 'file'); break;
     case 'up': nudge(action.path, -1); break;
     case 'down': nudge(action.path, 1); break;

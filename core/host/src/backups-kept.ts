@@ -67,10 +67,13 @@ export class BackupsKept {
         ...(this.host.options.managePerson ? { siteToken: (site: string) => siteSignIn(this.host, `https://${site.replace(/_(\d+)$/, ':$1')}/`) } : {}),
         // Said on the change feed (0622), for a page showing them to read them again.
         standing: () => this.host.changes?.told('backups'),
+        savingData: () => this.host.budget.budget().data === 'save',
         // Asked for by a copy of a workspace that was backed up (1077).
         wanted: { read: (has) => backupWanted(this.host.git, has), met: () => askForBackup(this.host.git, null) },
       });
       this.backups = backups;
+      // Opened while the app is away (0984): nothing begun until it is back.
+      if (this.host.options.away?.()) backups.away();
       this.host.onRefsChanged(() => backups.changed());
       // A site's token given here, or taken from your other computers (0440): each backup there that it may let in
       // tried again at once, not at the next round.

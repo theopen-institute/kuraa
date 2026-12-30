@@ -273,8 +273,18 @@ function key(e: KeyboardEvent) {
   e.preventDefault();
 }
 
-onMounted(() => void load());
+// The app's colours changed while the book is open (its theme on the page's root or body, or the system's light and
+// dark): the book in them too.
+const themed = new MutationObserver(look);
+const dark = matchMedia('(prefers-color-scheme: dark)');
+onMounted(() => {
+  void load();
+  for (const el of [document.documentElement, document.body]) themed.observe(el, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] });
+  dark.addEventListener('change', look);
+});
 onBeforeUnmount(() => {
+  themed.disconnect();
+  dark.removeEventListener('change', look);
   stop?.abort();
   close();
 });

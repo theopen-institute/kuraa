@@ -192,6 +192,7 @@ says a tenth of its runs twice and fails on a few: see *Not decided*.
   and half the download (123 MB, not 200). On four threads, two on a retry; the fp16 folder a computer fetched removed
   once q8f16's is there.
 - **The same renderer on a Mac**: Kokoro read in the background with no page, which the Mac does not need today.
+  *Known limit.*
 
 ## Later
 

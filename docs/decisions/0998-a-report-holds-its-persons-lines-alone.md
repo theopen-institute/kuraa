@@ -43,3 +43,4 @@ no one's work.
 
 - A workspace another person has let go of (or failed to join) is on no one's list, so its lines, still in the log, are
   not told apart. Its id would need to be kept somewhere; not done while a device's people are its owner's colleagues.
+  *Known limit.*

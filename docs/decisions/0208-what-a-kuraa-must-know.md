@@ -112,7 +112,7 @@ another result than before).
   them, rewriting what is still written in a form from before (0207's old field names), offered once the file
   shows every device can read the result. Built when a second use for it comes.
 - **Saying which version to update to.** The file names what is needed, not which release brought it. The
-  message says *a newer Kuraa*.
+  message says *a newer Kuraa*. *Known limit.*
 - **A page-wide notice** where no document is open: the pause is said in each open document's saving status, and
   in the refusal of anything that would write.
   *Done: the pause is said in the page-wide saving banner ([0044](0044-polish.md)).*

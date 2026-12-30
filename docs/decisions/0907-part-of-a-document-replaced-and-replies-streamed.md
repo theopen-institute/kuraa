@@ -60,9 +60,9 @@ done. Both are minor additions: nothing a component does now changes.
 ## Not decided
 
 - Whether a body may stream too (a recording sent as it is made). Nothing has asked for it, so `defineRoute` refuses a
-  stream as a body for now.
+  stream as a body for now. *Known limit.*
 
 ## Later
 
 - An outside surface (not Kuraa's editor) that gives `replaceRange` of its own: none exists yet; `replaceInDocument`
-  covers those that don't.
+  covers those that don't. *Known limit.*

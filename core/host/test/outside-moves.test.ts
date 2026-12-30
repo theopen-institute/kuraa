@@ -116,6 +116,19 @@ describe('what a move made in the file browser takes with it (0800)', () => {
     expect(read(dir, 'ch/chapter-1.md')).toContain('![The bay](chapter-1.md.files/bay.png)');
   });
 
+  it('takes a document renamed and rewritten at once for the one with its id', async () => {
+    const { dir, said } = await workspace();
+    const header = '---\nkuraa-document-id: 0b5f7c1e-3c55-4d43-9b0e-2f6d8c1a7e90\n---\n\n';
+    writeFileSync(join(dir, 'report.md'), header + REPORT);
+    await until(() => git(dir, 'show', 'HEAD:report.md').startsWith('---') && git(dir, 'status', '--porcelain') === '', 'its id committed', said);
+    const from = git(dir, 'rev-parse', 'HEAD');
+    unlinkSync(join(dir, 'report.md'));
+    writeFileSync(join(dir, 'ch', 'paper.md'), `${header}# Paper\n\nAll of it written anew.\n`);
+    await until(() => committed(dir).includes(`ch/paper.md.annotations/${MINE}`), 'the move committed', said);
+    expect(since(dir, from)).toEqual(['Rename report.md to ch/paper.md']);
+    expect(read(dir, 'index.md')).toContain('[the report](ch/paper.md)');
+  });
+
   it('commits a document dragged with its folders as one move, references following', async () => {
     const { dir, h, said, start } = await workspace();
     for (const p of ['report.md', 'report.md.files', 'report.md.annotations']) renameSync(join(dir, p), join(dir, 'ch', p));

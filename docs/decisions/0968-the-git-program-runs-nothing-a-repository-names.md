@@ -6,7 +6,7 @@ changes: [0136, 0248, 0285, 0321, 0804]
 # 0968 · The git program runs nothing a repository names, and a site's token goes to that site alone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md) and [1104](1104-small-open-items-the-host.md).
 <!-- /made -->
 
 > Changes what the git program beside libgit2 takes from a repository's settings ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md),
@@ -100,10 +100,10 @@ start with a planted program on a PATH holding `.`, on a Mac; Git for Windows's 
   `http.<url>.curloptResolve` are still read from a repository's settings when it fetches or pushes: they run nothing,
   but a folder someone made could send a backup's traffic, token and all, through a proxy whose certificate it lets
   pass. Settings for one address beat a general one whatever their scope, so each would be overridden by its own name,
-  read from the repository's settings first.
+  read from the repository's settings first. *Done in [1104](1104-small-open-items-the-host.md).*
 - A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place
   (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
 - A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a
   program now, and the token goes only to its site, but the backup may go elsewhere than the address shown.
 - `git commit-tree` has not signed by `commit.gpgSign` since git 2.9 (2016), so a host with the git program has never
-  signed its commits by the person's git settings, though 0248 and the wiki say it does.
+  signed its commits by the person's git settings, though 0248 and the wiki say it does. *Settled by [1104](1104-small-open-items-the-host.md): the wiki says so no longer; whether it should sign is above.*

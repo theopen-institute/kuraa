@@ -412,6 +412,6 @@ check fails (§5, §7).
   findings shown, for now; whether one may say it excludes others is left until a second component ships shapes.
   *Answered in the item itself, until a second component has shapes.*
 - **Fields in a table's cells** (a grid of questions, a rating scale): a table is a part (§3), its cells not yet;
-  left until a shape needs them.
+  left until a shape needs them. *Known limit.*
 - **Formats other than Pandoc's.** Text, PDFs and images have no semantics to check; a shape applying to one is
   said not to fit it. *Decided against: text, PDFs and images have no semantics to check.*

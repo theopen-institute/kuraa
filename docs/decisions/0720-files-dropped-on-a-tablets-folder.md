@@ -5,6 +5,10 @@ changes: [0390]
 ---
 # 0720 · PDFs and EPUBs dropped on a tablet's folder in the Devices view
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+<!-- /made -->
+
 > Widens [0390](0390-folders-and-trash-on-a-tablet.md)'s changes to a device's library (folders made, things moved to the
 > trash) with a third: a file of the computer added in any folder. Uses [0233](0233-the-devices-view-is-for-browsing.md)'s
 > view of the library as the place to do it. `devices.kinds` and `devices.devices` go to 1.2.
@@ -51,6 +55,7 @@ folder or a ＋ menu item: *"yes, add drop onto a tablet folder"*.
 - **Kuraa's own folder without the switch.** Kuraa adds to its own folder with the switch off when it sends (0181); a
   drop there could too, through the device's `send`, but a drop anywhere is one rule for now.
 - **A ＋ menu item to pick files**, for a touch screen with no drag from a file manager (a phone): not asked for yet.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 
 ## Later
 

@@ -168,6 +168,19 @@ describe('the edit that makes a notebook’s text say what its document says (02
     expect(roundTrip(want).now).toEqual(want);
   });
 
+  it('changes the words after an emoji where they are, and takes a whole emoji away: an id for each of its two units', () => {
+    const chars = 'A 🙂 day\n';
+    const base: Base = { chars, ids: chars.split('').map((_, i) => `1:${i + 1}`), styles: ['plain'] };
+    const kept = (text: string) => {
+      const e = textEdit(base, [{ style: 'plain', text }])!;
+      return { left: chars.split('').filter((_, i) => !e.deletes.includes(base.ids[i]!)).join(''), inserts: e.inserts };
+    };
+    // After the space that follows the emoji's two units.
+    expect(kept('A 🙂 good day')).toEqual({ left: chars, inserts: [{ after: '1:5', text: 'good ' }] });
+    expect(kept('A 🙂 ay')).toEqual({ left: 'A 🙂 ay\n', inserts: [] });
+    expect(kept('A  day')).toEqual({ left: 'A  day\n', inserts: [] });
+  });
+
   it('leaves the empty paragraphs the document does not show where they are', () => {
     const chars = 'Top\n\n\n\nBottom\n';
     const base: Base = { chars, ids: [...chars].map((_, i) => `1:${i + 1}`), styles: ['plain', 'plain', 'plain', 'plain', 'plain'] };

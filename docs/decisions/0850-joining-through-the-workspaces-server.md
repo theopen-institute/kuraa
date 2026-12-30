@@ -82,7 +82,7 @@ computers can connect directly.
 
 - A relay known to the app (the owner's servers, named by default), for workspaces with no server and for the words of
   a workspace with none. Its cost was weighed: little CPU, and the bandwidth of the first copies where they go through
-  it.
+  it. *Settled: said in [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) too, and kept there.*
 - A waiting room: a joining device leaves its request at the workspace's server, and an admin's device lets it in the
   next time it is online, so that the two need not be online at once.
 

@@ -395,6 +395,8 @@ export const peopleStrings = {
     removeFromWorkspace: 'Remove from workspace…',
     memberTitle: 'Members read and change what permissions allow.',
     role: 'Role',
+    /** Beside a member's role, where only the people chosen change the workspace and they are not one (0508). */
+    onlyReads: 'Only reads',
     server: 'server',
     computersOf: 'Computers',
     serverDevices: 'Its device here',

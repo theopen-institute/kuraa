@@ -260,6 +260,7 @@ Steps 2, 3 and 4 built; 1 and 5 not.
   Held by the owner (2026-12-26) for an audit of forking: a workspace taken so is left by forking it, each device
   holding all of it, so the lesser mend may be enough, a device not following in silence a beginning that changes the
   owner or that it cannot check. Not tried: whether the stolen device removed first stops it already.
+  *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md): only its owner begins it.*
 - Whether whoever is removed, and a key cut, lose what they made beside it (finding 2): it narrows the owner's rule
   of 23 December for those two alone. *Settled here, step 3, merged at the owner's word (26 December 2026): for a
   person removed and a dropped key, not for a revocation.*
@@ -274,3 +275,4 @@ Steps 2, 3 and 4 built; 1 and 5 not.
 - A drop of a key no one has claimed refused.
 - The taken-out mark and `effect`'s second checks removed.
 - The wiki saying that work is judged by the policy as it stands when it comes.
+  *Done in [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md).*

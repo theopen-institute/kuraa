@@ -85,4 +85,5 @@ number it*.
 
 - Numbers per chapter in a book (*Figure 2.3*): a book is numbered through, as one document.
 - R Markdown rendered by R (`engine-r`) numbers as rmarkdown does (bookdown's `\@ref(fig:x)`), not by this.
+  *Known limit.*
 - Quarto's prefixes for other kinds (`lst-` listings, `sol-`, `rem-`), and its options (`crossref:` titles, `fig-prefix`).

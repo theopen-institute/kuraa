@@ -5,6 +5,10 @@ changes: [0858, 0666]
 ---
 # 0995 · Warnings: the colour says what it does, the words what to do
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+<!-- /made -->
+
 > Changes [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) §1, which made another device on an
 > older Kuraa yellow here and this one on the older red, and how [0666](0666-the-light-says-how-it-syncs.md)'s light
 > says Kuraas apart. Keeps 0666's colours and
@@ -79,6 +83,7 @@ the colour stays the consequence, and the owner's rule goes into the words and i
 ## Later
 
 - A button on the light's lines where the warning has one (Update Kuraa, Your servers), as Health has.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 
 ## Tested
 

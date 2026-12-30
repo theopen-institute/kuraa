@@ -70,3 +70,5 @@ databases have, and the menus; ⌘ and ⌥ keep their meaning.
 
 - A peek's width dragged, as Notion's side peek can be.
 - Peeks offered from other views (the corkboard, the outline, search) and by keys.
+  *Partly built in [0572](0572-the-graph.md) and [1016](1016-the-ways-of-opening-one-list.md); left: the corkboard,
+  the outline and search, and keys.*

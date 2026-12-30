@@ -45,7 +45,7 @@ window, whichever section is shown, as the bar is.
 
 - **A chooser in the window's heading**, beside its title: the list's foot keeps it out of each section's own heading,
   which is the workspace's name (renamed there, 0061) only in Workspace. *Decided against: the list's foot keeps it out of each section's own heading.*
-- **Changing several workspaces at once** (one setting set in all of them): each is changed in turn.
+- **Changing several workspaces at once** (one setting set in all of them): each is changed in turn. *Known limit.*
 
 ## Where it is
 

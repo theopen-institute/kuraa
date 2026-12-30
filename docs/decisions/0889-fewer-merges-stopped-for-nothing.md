@@ -47,4 +47,4 @@ browser specs' setup was in `tests/e2e/`, since 0886 `dev/tests/e2e/`: mended.
 ## Not decided
 
 - Whether conflicts in code that are as plain (both sides adding at one place in `hub.ts`, the strings) want a driver
-  of their own, or only the files split further, as is going on.
+  of their own, or only the files split further, as is going on. *Known limit.*

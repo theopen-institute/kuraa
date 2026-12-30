@@ -419,6 +419,20 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
   let given: GivenWorkspaces | null = null;
   let forPeople: ForPeople | null = null;
+  /** The workspaces it holds, with whose each is where one of its accounts' people handed it over (0697). */
+  const withWhose = async (held: HeldWorkspaceStatus[]) => {
+    const kept = (await forPeople?.keptBy()) ?? {};
+    const names = new Map((await accounts?.list())?.map((a) => [a.person, a.name || a.email]));
+    return held.map((w) => {
+      const whose = w.workspace ? names.get(kept[w.workspace] ?? '') : undefined;
+      return whose ? { ...w, whose } : w;
+    });
+  };
+  /** A release newer than the one it runs, and where its notes are (0951). */
+  const newerRelease = () => {
+    const newer = o.releases?.newer() ?? null;
+    return { newer, notes: (newer && o.releases?.notes?.(newer)) || null };
+  };
   // Its own components (1001): their parts made below, once its people's requests are listened for.
   const parts = new ServerParts({ data, address: webAt ?? null, on: componentsKept(data).on, kept: () => componentsKept(data).options, ...(o.componentOptions ? { given: o.componentOptions } : {}), ...(o.log ? { log: o.log } : {}) });
   const paired = new Paired({
@@ -441,13 +455,14 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       const held = (await part.status()).filter((w) => here.has(w.id) && w.in);
       return { count: held.length, bytes: held.reduce((n, w) => n + (w.bytes ?? 0), 0) };
     },
+    // With whose each is, of its accounts' people, where one handed it over (0697).
     about: async () => ({
       release: o.version ?? null,
       started: part.started,
       service: !!o.settings?.restart,
       disk: await statfs(data).then((f) => ({ free: f.bavail * f.bsize, total: f.blocks * f.bsize }), () => null),
-      workspaces: await part.status(),
-      newer: o.releases?.newer() ?? null,
+      workspaces: await withWhose(await part.status()),
+      ...newerRelease(),
       placed: o.releases?.placed() ?? null,
       canUpdate: !!o.releases && !o.releases.cannot(),
     }),
@@ -801,12 +816,14 @@ export interface ServerStatus {
   /** The git it runs, as `git --version` says it (0151); null from a server that does not say. */
   git: string | null;
   workspaces: HeldWorkspaceStatus[];
+  /** The folders a start of it set aside, as it could not tell them for workspaces (0832). */
+  setAside: string[];
 }
 
 export async function statusServer(data = defaultServerData()): Promise<ServerStatus> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
   const s = await call(a, SERVER_OWN.status);
-  return { key: a.key, pid: a.pid, version: a.version ?? null, updates: !a.updates || a.updates === 'off' ? 'off' : 'on', started: s.started, git: s.git ?? null, workspaces: s.workspaces };
+  return { key: a.key, pid: a.pid, version: a.version ?? null, updates: !a.updates || a.updates === 'off' ? 'off' : 'on', started: s.started, git: s.git ?? null, workspaces: s.workspaces, setAside: s.setAside ?? [] };
 }
 
 /**

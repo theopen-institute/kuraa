@@ -305,8 +305,9 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
 
 - What a reader who was removed and holds a person's key of before can still open in a workspace that nobody has
   opened since: as today, until someone in it is online; whether that needs saying in the app.
+  *Settled by [1058](1058-what-only-fraud-asked-for-taken-out.md): no removal makes the key anew.*
 - Where the person's key is kept on a device: with the device's own keys (the key store), unless the audit says
-  otherwise.
+  otherwise. *Settled: with the device's own keys.*
 - **Whether the app asks once, after the update, on the device that holds your identity.** *Decided by the owner
   (2026-12-26): yes, and built.* Where the key store keeps the identity and your own key is still to be named (none
   named that counts, or one owed after a removal), Settings › You says "Confirm it is you to finish updating your
@@ -335,8 +336,10 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
   of its own for it, and nothing built.
 - A removal signed by a server whose answer is lost: the server has forgotten the device and named the new key, and
   the device asking holds neither. It still lists the device, and removing it again does both again. Not mended.
+  *Settled by [1058](1058-what-only-fraud-asked-for-taken-out.md): a removal names no new key.*
 - A recovery names the key more than once (at once, then as the keys it dropped are revoked): each naming begins a
   new epoch in every sealed space. It settles; it is churn. Not mended.
+  *Settled by [1058](1058-what-only-fraud-asked-for-taken-out.md): a recovery names the same key again.*
 ## Later
 
 - **A policy that needs no single confirming device** ([1021](1021-the-writer-is-the-device-its-owner-says.md): the
@@ -349,4 +352,4 @@ Each marked as it is built. The trials (`dev/tests/trials/`) are its tests from 
   only if waiting for the holder proves a nuisance in use. Not built now (the owner, 2026-12-26): the one keeping
   your identity stays the only signer of your devices, and the recovery key covers its loss. A second signer would
   bring back, for each person, the question of which of two changes made apart goes first, which the primary device
-  ([1021](1021-the-writer-is-the-device-its-owner-says.md)) was audited nine times over.
+  ([1021](1021-the-writer-is-the-device-its-owner-says.md)) was audited nine times over. *Known limit.*

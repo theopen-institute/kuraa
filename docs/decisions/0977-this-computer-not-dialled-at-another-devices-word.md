@@ -44,9 +44,9 @@ device is not on, with the option or without.
 
 - A server and a desktop on one computer, the server with `--public-address localhost` (or this computer's own
   address): the desktop no longer dials the server at that address, and finds it by the local network or the DHT, as
-  any device does. A command-line flag for `dialThisComputer` can come if someone needs it.
+  any device does. A command-line flag for `dialThisComputer` can come if someone needs it. *Known limit.*
 - A server device, after its copy, keeps the server's own `127.0.0.1` address only while its node runs; once the
   server's hello names its public address (where the server has one), and after a restart, it holds that one, which on
   a computer whose interface has the public address itself is this computer's own and so no longer dialled: the server
   device then reaches its server by the DHT, as before where the address was not dialled. Kept in its hints as this
-  computer's own word, it could be dialled there; not done, as nothing has shown it needed.
+  computer's own word, it could be dialled there; not done, as nothing has shown it needed. *Known limit.*

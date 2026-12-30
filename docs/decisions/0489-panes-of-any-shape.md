@@ -5,6 +5,10 @@ changes: [0192]
 ---
 # 0489 · Panes of any shape, with little to see
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+<!-- /made -->
+
 **Status: built.** Revises [0192](0192-one-page-tabs-and-beside.md)'s *two side by side*, and with it its ⌘' that opened
 or closed the pane beside; does its *not yet*, "more than two panes, or one over another, in the UI". Keeps
 [0443](0443-one-pane-where-one-is-seen.md)'s one pane where one is seen, putting back the whole shape when there is
@@ -82,4 +86,6 @@ shape needs.
 
 - Keys to move between panes (to the one left, right, above, below), and to move a pane by the keyboard alone, other
   than its menu's edges.
+  *Partly built in [0993](0993-keys-for-the-tabs-and-the-panes.md); left: keys by direction, and moving a pane.*
 - A pane dragged onto a pane's tab strip (its tabs into that pane).
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*

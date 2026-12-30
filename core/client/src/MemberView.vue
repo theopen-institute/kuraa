@@ -42,6 +42,8 @@ const i = computed<Info | null>(() => (info.value?.enabled ? info.value : null))
 const m = computed<Member | null>(() => (i.value ? members(i.value).find((x) => x.kind === props.who.kind && x.id === props.who.id) ?? null : null));
 const devices = computed<Device[]>(() => (i.value && m.value ? memberDevices(i.value, m.value) : []));
 const you = computed(() => !!m.value && (m.value.kind === 'person' ? m.value.p.you : m.value.s.you));
+/** Where those who change it are chosen (0508), and this person is not one: they only read. */
+const onlyReads = computed(() => m.value?.kind === 'person' && m.value.p.role === 'member' && i.value?.people?.changers === 'chosen' && !m.value.p.changes);
 /** A server's: whether it holds this device's latest work (0112). */
 const holding = computed(() => (m.value?.kind === 'server' && !you.value ? serverHolds(devices.value) : null));
 /** Whether this person runs the server (owner or admin in Your servers, 0995): its trouble said with what to do there. */
@@ -212,6 +214,7 @@ async function rename(current: string) {
           <option v-for="r in rolesFor(i, m.p)" :key="r" :value="r">{{ S.people.roleChoice[r] }}</option>
         </select>
         <span v-else class="device-tag" :title="roleAbout(m)" data-testid="member-role">{{ kindWord(m) }}</span>
+        <span v-if="onlyReads" class="device-tag" data-testid="member-only-reads">{{ S.people.onlyReads }}</span>
         <span :class="['device-dot', 'member-dot', memberState(i, m).dot]" aria-hidden="true" />
         <span class="member-state" data-testid="member-state">{{ memberState(i, m).text }}</span>
       </div>

@@ -58,3 +58,4 @@ internet alone, nothing on the server's own network, tokens in the person's own 
 ## Not decided
 
 - **A flag for who can use it** (`--devices-for`), as its other settings have: for later, if an operator asks.
+  *Known limit.*

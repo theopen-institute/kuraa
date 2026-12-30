@@ -63,6 +63,8 @@ new secret: nothing here lets it in by what it knew.
 ## Later
 
 - To be tried on devices: a phone removed and signed in again, with a workspace whose secret changed meanwhile.
+  *Settled by [1056](1056-a-workspaces-secret-that-stays.md): a removal changes no secret.*
 - Beside a device on 0.37.0, not tried: it reads a removal the old way. Where another device had been removed before, it
   goes back to that removal's secret, may write it over the one listed, and may refuse a link made by a device with this,
   until it is updated. By the code the two still meet, each keeping the secret before the one it has.
+  *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md): 0.37 no longer syncs with it.*

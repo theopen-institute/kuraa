@@ -97,4 +97,4 @@ hub): an older page listens to its room alone, and a newer page meeting an older
 - **A host that does not watch its folder** (a server's, 0099, which serves no pages) hears of edits on its disk
   only when they are committed. *Answered: by design, as [0099](0099-servers.md) has it.*
 - **Changes on a branch not checked out**, or another person's work still in their room, are not files here yet,
-  and are not told.
+  and are not told. *Known limit.*

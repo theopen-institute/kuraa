@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson, type Person } from '../src/peers/person.js';
+import type { ServerDeviceHubOptions } from '../src/hub-types.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
@@ -33,8 +34,8 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function hub(person: Person): Promise<RunningHub> {
-  const h = await startHub({ root: temp('kuraa-rejoin-'), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing: crypto.keyPair() } });
+async function hub(person: Person, keys: Pick<ServerDeviceHubOptions, 'deviceKeyFor' | 'forgetDeviceKey'> = {}): Promise<RunningHub> {
+  const h = await startHub({ ...keys, root: temp('kuraa-rejoin-'), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false, person, signing: crypto.keyPair() } } as Parameters<typeof startHub>[0]);
   running.push(h);
   return h;
 }
@@ -124,5 +125,31 @@ describe('joining a workspace again from its People (0730)', () => {
     expect((await listed(c)).map((w) => w.id)).toEqual([second.id]);
     expect(existsSync(first.path)).toBe(true);
     await until(async () => (await c.hub.hostOf(second.id)!.host.peers?.status())?.removed === false, 20_000, 'Cy’s new copy in');
+  }, 180_000);
+
+  it('given its key for each workspace, as a server device is: taken out, it lets go of that key and joins as a new device', async () => {
+    const people = temp('kuraa-rejoin-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const kept = new Map<string, ReturnType<typeof crypto.keyPair>>();
+    const keys = {
+      deviceKeyFor: async (w: string) => kept.get(w) ?? kept.set(w, crypto.keyPair()).get(w)!,
+      forgetDeviceKey: async (w: string) => void kept.delete(w),
+    };
+    const a = await hub(ada);
+    const b = await hub(bo, keys);
+    expect((await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field' }) })).status).toBe(201);
+    const joined = await join_(b, await link(a, 'field'));
+    expect(joined.status, await joined.clone().text()).toBe(201);
+    const first = ((await joined.json()) as { workspace: Listed }).workspace;
+    const before = [...kept.values()][0]!.publicKey;
+    await a.hub.hostOf('field')!.host.peers!.removePerson(bo.id);
+    await until(async () => !!(await b.hub.hostOf(first.id)!.host.peers?.status())?.removed, 20_000, 'Bo’s copy removed');
+
+    const again = await join_(b, await link(a, 'field'), first.id);
+    expect(again.status, await again.clone().text()).toBe(201);
+    const second = ((await again.json()) as { workspace: Listed }).workspace;
+    expect([...kept.values()][0]!.publicKey.equals(before)).toBe(false);
+    await until(async () => (await b.hub.hostOf(second.id)!.host.peers?.status())?.removed === false, 20_000, 'Bo’s new copy in');
   }, 180_000);
 });

@@ -55,5 +55,5 @@ again while it was away, and the log begun again since. Rare, and true as said.
 ## Later
 
 - Someone let in under the beginning left, who is out under the new one: their device says it cannot follow
-  (`missed`); the others say nothing of them.
-- A role changed, or a device signed out, under the beginning left.
+  (`missed`); the others say nothing of them. *Known limit.*
+- A role changed, or a device signed out, under the beginning left. *Known limit.*

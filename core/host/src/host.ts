@@ -823,6 +823,8 @@ export class Host implements HostPorts, HostServed {
     // A link that comes in a commit (from a push, a device or the online copy) is
     // checked out as a plain file holding where it points: never followed (0037).
     await settle('core.symlinks', 'false');
+    // `git status` in a terminal shows a name in its own script (0946), not as octal escapes.
+    await settle('core.quotepath', 'false');
   }
 
   /** Its requests, rooms and change feed served (by its port, or by its hub), the folder watched and git looked at. */

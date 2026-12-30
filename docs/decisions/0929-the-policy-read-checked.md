@@ -6,7 +6,7 @@ changes: [0744, 0801, 0903, 0918]
 # 0929 · The policy's reading checked
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0931](0931-three-holes-in-the-policys-reading-mended.md) and [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md).
+> Changed by [0931](0931-three-holes-in-the-policys-reading-mended.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 > Changes [0744](0744-a-workspaces-health-in-settings-workspace.md), whose Health says a reading changed by an update;
@@ -97,10 +97,12 @@ gate.ts, kel.ts, the carries) found, besides:
   [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md).*
 - The genesis-from-start carry (0915) follows the start a device held when it ran; a start of a lower ID arriving
   later is never followed. Until 0.36, follow again while the pin is a start from an old-form genesis.
+  *Settled by [1020](1020-the-log-begun-again-in-place.md): logs are begun again.*
 - statementFor (policyMaking.ts) takes the highest number of any vouch naming the person, where judging reads only
   those by a key ever their identity's. *Done in [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md).*
 - An admit whose statement has not come yet is judged as the bare key and refused (a clash), where it could wait. *Settled by [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md): no admit is made.*
 - passedOver in Health beside the clashes, and in policy-replay's comparison.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 
 ## Not decided
 

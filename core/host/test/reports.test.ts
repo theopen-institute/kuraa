@@ -157,7 +157,7 @@ describe('the hub’s reports', () => {
     const you = { reportsTo: o.to ?? 'kuraa.example.org', reportsDaily: o.daily };
     const reports = new HubReports({
       logs: [log], stops: o.stops ?? true, personFile: join(d, 'person.json'), you: o.you ?? (async () => you), places: async () => [{ name: 'Field server', to: 'https://kuraa.example.org', reached: true }, { name: 'Library', to: null, reached: true }, { name: 'Attic', to: null, reached: false }],
-      deviceName: async () => 'Laptop', list: () => [], version: () => '0.34.1', log: (m) => said.push(m), fetch: box.f, ...(o.now ? { now: o.now } : {}),
+      health: async () => ['notes: 2 clashes'], deviceName: async () => 'Laptop', list: () => [], version: () => '0.34.1', log: (m) => said.push(m), fetch: box.f, ...(o.now ? { now: o.now } : {}),
     });
     return { d, reports, box, said };
   }
@@ -171,6 +171,8 @@ describe('the hub’s reports', () => {
     await Promise.all([h.reports.sendDue(), h.reports.sendDue()]);
     expect(h.box.got.map((r) => r.why)).toEqual(['stopped']);
     expect(h.box.got[0]!.logs[0]!.text).toBe('a line\n');
+    // How its workspaces stand goes only in one its person asks for (0936).
+    expect(h.box.got[0]!.health).toBeUndefined();
     // Not again within the day; then the day's.
     now += 10 * 60 * 60_000;
     await h.reports.sendDue();
@@ -190,7 +192,7 @@ describe('the hub’s reports', () => {
     await h.reports.sendDue();
     expect(h.box.got).toHaveLength(0);
     expect(await h.reports.send({ what: 'It froze.', console: ['[warn] slow'] })).toEqual({ to: 'kuraa.example.org', id: 'r1' });
-    expect(h.box.got[0]).toMatchObject({ why: 'asked', what: 'It froze.', console: ['[warn] slow'], device: { name: 'Laptop', release: '0.34.1' } });
+    expect(h.box.got[0]).toMatchObject({ why: 'asked', what: 'It froze.', console: ['[warn] slow'], device: { name: 'Laptop', release: '0.34.1' }, health: ['notes: 2 clashes'] });
     const file = JSON.parse((await h.reports.asFile({})).toString('utf8')) as Report;
     expect(file.logs[0]!.text).toBe('a line\n');
     await h.reports.stop();

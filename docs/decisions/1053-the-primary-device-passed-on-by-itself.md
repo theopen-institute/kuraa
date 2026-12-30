@@ -81,4 +81,4 @@ The rule, on the policy's simulator (`policySim.ts`).
   need not go to the primary device. The owner allowed for a live exchange (2026-12-27); naming the next device on the
   primary one needs none, and came first.
 - **The term ended with no one named** (5, with several devices) made to name one too, once removing a workspace can
-  ask which.
+  ask which. *Settled: said in [1058](1058-what-only-fraud-asked-for-taken-out.md) too, and kept there.*

@@ -948,7 +948,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           {{ T.placed(about.placed) }}<template v-if="owner && !about.service"> {{ T.restartByHand }}</template>
         </p>
         <p v-else-if="about.newer" class="menu-facts" data-testid="your-server-newer">
-          {{ T.newer(about.newer) }}<template v-if="owner && !about.canUpdate"> {{ T.updateByHand }}</template>
+          {{ T.newer(about.newer) }}<template v-if="about.notes && /^https:\/\//.test(about.notes)">{{ ' ' }}<a :href="about.notes" target="_blank" rel="noopener noreferrer" data-testid="your-server-notes">{{ T.notes }}</a></template><template v-if="owner && !about.canUpdate"> {{ T.updateByHand }}</template>
         </p>
         <div v-if="owner && ((about.newer && about.canUpdate && !about.placed) || (about.service && !settings?.pending.length))" class="menu-actions">
           <button v-if="about.newer && about.canUpdate && !about.placed" type="button" class="primary" :disabled="busy" data-testid="your-server-update" @click="update">{{ T.update }}</button>
@@ -965,7 +965,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
                 <span v-if="w.in && w.bytes !== null" class="muted" :title="T.sizeAbout">{{ S.images.bytes(w.bytes) }}</span>
                 <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
               </div>
-              <span class="muted">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null) : T.notIn(w) }}</span>
+              <span class="muted"><template v-if="w.whose">{{ w.whose }} · </template>{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null) : T.notIn(w) }}</span>
             </li>
           </ul>
         </template>

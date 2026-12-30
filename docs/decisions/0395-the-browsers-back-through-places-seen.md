@@ -51,4 +51,6 @@ In every client, as the page is the same; only a browser gives a way to it. The 
 ## Not done
 
 - An address for each document, to bookmark or send: links to Kuraa are their own decision, held by the owner.
+  *Done in [0502](0502-links-to-settings-and-documents-by-id.md), where the app has links (the desktop, a phone).*
 - A list of recent files of its own: a browser's long press on Back lists the steps, by the window's title as it was.
+  *Done in [0955](0955-recent-files-first-in-go-to-file.md).*

@@ -253,8 +253,14 @@ export async function addOwnThemeFile(file: Blob & { name?: string }): Promise<N
   }
   let entries: Record<string, Uint8Array>;
   try {
-    // Only what a theme may hold is unpacked, each no larger than it may be.
-    entries = unzipSync(bytes, { filter: (f) => (/(^|\/)theme\.json$/.test(f.name) ? f.originalSize <= 200_000 : /\.(?:woff2|ttf|otf)$/i.test(f.name) && f.originalSize <= FONT_FILE_LIMITS.bytes) });
+    // Only what a theme may hold is unpacked, each no larger than it may be, nor all of them together.
+    let room = MOST_FILE;
+    entries = unzipSync(bytes, { filter: (f) => {
+      const most = /(^|\/)theme\.json$/.test(f.name) ? 200_000 : /\.(?:woff2|ttf|otf)$/i.test(f.name) ? FONT_FILE_LIMITS.bytes : 0;
+      if (f.originalSize > Math.min(most, room)) return false;
+      room -= f.originalSize;
+      return true;
+    } });
   } catch (e) {
     return { problem: `it could not be read as a .zip: ${(e as Error).message}` };
   }

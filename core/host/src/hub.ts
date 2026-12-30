@@ -61,6 +61,7 @@ import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubReports } from './hub-reports.js';
+import { healthLine, healthOf } from './health.js';
 import { DiskUseReader } from './diskUse.js';
 import { LeftHistories } from './leftHistories.js';
 import { Listening } from './listening.js';
@@ -91,7 +92,8 @@ import { RenderPage, renderPagePrograms } from './render-page.js';
 import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import { fromSettings } from './settings.js';
 import { givenOptions, runOptionsOf } from './component-options.js';
-import type { RunOptions } from './run-environment.js';
+import { toolFolders, type RunOptions } from './run-environment.js';
+import { computerCacheDir } from './computer-cache.js';
 import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { thisDevice, type Device } from './device.js';
@@ -343,6 +345,7 @@ export class Hub implements HubServed, HubParts {
         return Promise.all(servers.map((s) => this.servers!.status(s.key).then((st) => ({ name: st.name, to: st.reports ?? null, reached: st.reached }), () => ({ name: s.name, to: null, reached: false }))));
       },
       deviceName: async () => (await this.device.deviceName()).name, list: () => this.list(), version: kuraaVersion, log: (m) => this.log(m),
+      health: () => Promise.all([...this.hosts].map(([id, h]) => healthOf(h.host).then((x) => `${id}: ${healthLine(x)}`, (e: Error) => `${id}: not read (${e.message})`))),
       // On a device others use too (0998): their lines kept out of this person's reports, told apart by whose tags they carry.
       apart: async () => {
         const theirs = o.people?.othersWorkspaces?.();
@@ -1058,13 +1061,13 @@ export class Hub implements HubServed, HubParts {
     open: (dir) => this.places.openPutBack(dir),
     log: (m) => this.log(m),
   });
-  readonly diskReader = new DiskUseReader({ left: () => (this.profile.keepsHistoryApart ? this.leftHistories.list() : Promise.resolve([])), root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry) });
+  readonly diskReader = new DiskUseReader({ left: () => (this.profile.keepsHistoryApart ? this.leftHistories.list() : Promise.resolve([])), root: () => this.root, entries: () => this.table.entries(), removed: (id) => this.removed(id), kept: () => keptFolderOf(this.registry), tools: () => [...toolFolders(this.o.settings?.current.dataDir ?? this.o.settings?.defaultDataDir), computerCacheDir()] });
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
-    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, pastVersions: this.device.pastVersionsSetting, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, away: () => this.away, device: this.deviceState, pastVersions: this.device.pastVersionsSetting, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? this.withOptions({ engines: [], ...base.run }) : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: this.withOptions(s.run), timings: s.timings };

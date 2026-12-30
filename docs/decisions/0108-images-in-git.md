@@ -137,7 +137,8 @@ built; what is built keeps the way open:
 
 - **Data files** (CSV, `.rds`, Parquet, PDFs) arrive through the file system, not this dialog, and are
   kept as they are. They are committed as any file, with no size limit but the peers' fetch's (2 GiB). *Done in [0297](0297-any-file-dropped-on-the-file-list.md).*
-- **Images already in a workspace** are not cleaned: only those added from now on.
+- **Images already in a workspace** are not cleaned: only those added from now on. *Known limit.*
 - **HEIC and AVIF** cannot be added (not every browser shows them), as before. *Settled by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md): added as files of their own, cleaned; still not into a document*
 - **Adding an image checks no permission** of the folder it goes to, as before this: the write gate on
   the other devices keeps a change by someone who may not make it out.
+  *Done in [0109](0109-a-documents-own-files.md): refused where the document may not be changed.*

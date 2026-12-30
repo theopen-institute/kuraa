@@ -6,7 +6,7 @@ changes: [0022, 0158, 0910]
 # 0946 · File names in the title's own script
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1072](1072-one-place-for-each-answer.md).
+> Changed by [1072](1072-one-place-for-each-answer.md) and [1104](1104-small-open-items-the-host.md).
 <!-- /made -->
 
 > Changes [0022](0022-titles-and-filenames.md) (file names in ASCII) and the file names half of
@@ -83,4 +83,4 @@ Two devices on different versions name a new file differently; each keeps the na
 ## Later
 
 - `core.quotepath=false` in the repositories Kuraa makes, so that `git status` in a terminal shows such names as they
-  are, not as octal escapes.
+  are, not as octal escapes. *Done in [1104](1104-small-open-items-the-host.md).*

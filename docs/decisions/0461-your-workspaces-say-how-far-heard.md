@@ -70,4 +70,4 @@ and a request to the hub on this computer is cheap. The menu asks as it opens, a
   kept, as `Hub.create` does for a new one, would end that case. *Settled by [0588](0588-workspaces-made-before-0376-sync-too.md).*
 - **Noting sooner.** The computer holding a workspace notes it as it opens, as your settings change and
   every five minutes. A note on your settings syncing with another of your computers would shorten the
-  wait.
+  wait. *Done in [1088](1088-settings-written-as-something-changes.md): a second after a change.*

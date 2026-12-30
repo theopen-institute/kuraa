@@ -66,7 +66,7 @@ Kuraa                                   # your workspaces (new ones in ~/Kuraa W
 Kuraa --workspaces ~/research           # new workspaces in another folder
 Kuraa --open ~/research/notes
 Kuraa --open ~/research/notes --engine none            # nothing runs code
-Kuraa --join http://192.168.1.20:4321 --token <token>
+Kuraa --join http://192.168.1.20:4321 --token <token>   # or --token-file <file>, which no other user can read
 ```
 
 The app runs a hub inside it, on the loopback address, with a port and token kept from one start to
@@ -171,7 +171,7 @@ file to download.
 Its git is libgit2, built into it ([0281](../decisions/0281-libgit2-carried-by-the-app-and-the-server.md)):
 the app brings no git program ([0288](../decisions/0288-the-desktop-app-brings-no-git-program.md)), and
 is not built without libgit2. Where the computer has git installed, the app also uses it for what it does
-better (serving a workspace to `git clone`, git's own housekeeping, your git sign-in, GPG signing), unless
+better (serving a workspace to `git clone`, git's own housekeeping, your git sign-in), unless
 Settings › Host turns that off. Its Node is nodejs.org's
 ([0280](../decisions/0280-a-smaller-code-update-and-a-steadier-shell.md)); pandoc and Typst are downloaded the first
 time a document is rendered. Kuraa's licence and those of everything the app is built with are in it, in

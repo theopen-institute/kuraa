@@ -42,6 +42,8 @@ export interface DiskUse {
   kept?: DiskTaken | null;
   /** Histories whose folder is gone (1066). */
   left?: LeftHistory[];
+  /** The packages and tools Kuraa fetched, with its caches. */
+  tools?: DiskTaken | null;
   disk: { free: number; size: number } | null;
 }
 

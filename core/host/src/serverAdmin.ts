@@ -106,6 +106,8 @@ export interface ServerWorkspaceShown {
   devices: number;
   lastBrought: number | null;
   bytes: number | null;
+  /** Whose it is, of the server's accounts' people, where one of them handed it over (0697): their name. */
+  whose?: string;
 }
 
 /** A component as a server sets it for the people whose identities it keeps (0699): on or off, at first or always. */
@@ -139,6 +141,8 @@ export interface ServerAbout {
   workspaces: ServerWorkspaceShown[];
   /** The latest release, where it is newer than the one it runs and could be taken (0951); none from a server before. */
   newer?: string | null;
+  /** That release's notes, on the web; none from a server before. */
+  notes?: string | null;
   /** A release put in place and not yet run (0951): it runs once the server restarts. */
   placed?: string | null;
   /** Its owner may update it from the app (0951): installed as a release, with the release key to check one by. */

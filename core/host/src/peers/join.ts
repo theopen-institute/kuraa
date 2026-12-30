@@ -133,6 +133,8 @@ function stopIf(signal: AbortSignal | undefined): void {
 export interface JoinProgress {
   step: 'looking' | 'letting-in' | 'copying';
   slowNetwork: boolean;
+  /** Looking by a link that names no server, which direct connections alone can reach (0876). */
+  noServer?: true;
   /** The device copied from, once there is one. */
   from?: string;
   /** Looked for among its servers (0789), not your computers: their names, until one is copied from. */
@@ -344,10 +346,11 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Stopped while the node starts: said when it is waited for.
   welcomed.catch(() => undefined);
   // While looking: whether a device has connected yet, and what is known of the network.
-  const watch = setInterval(() => tell({ step: node.links.size ? 'letting-in' : 'looking', slowNetwork: node.slowNetwork }), 500);
+  const directAlone = l.hints?.tcp.length ? {} : { noServer: true as const };
+  const watch = setInterval(() => tell({ step: node.links.size ? 'letting-in' : 'looking', slowNetwork: node.slowNetwork, ...directAlone }), 500);
   let kept = false;
   try {
-    tell({ step: 'looking', slowNetwork: false });
+    tell({ step: 'looking', slowNetwork: false, ...directAlone });
     await node.start(false);
     log('looking for a device of the workspace…');
     await welcomed;

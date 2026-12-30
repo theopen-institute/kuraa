@@ -84,6 +84,7 @@ the name and refuse it: the floor is 31 already.
 
 - Whether an operation by a key stated with no number should refuse to be made until the statement is numbered (every
   device since 0713 numbers its statement as it syncs its person; none unnumbered is known).
+  *Settled by [1067](1067-a-change-names-its-person-alone.md).*
 
 ## Later
 

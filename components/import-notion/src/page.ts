@@ -31,6 +31,8 @@ export interface Property {
 
 export interface PageInfo {
   title: string;
+  /** Its icon, where it is an emoji; an image's is not brought. */
+  icon: string | null;
   description: string;
   properties: Property[];
   /** Where its links go, in the order they come (its subpages are among them). */
@@ -126,6 +128,7 @@ export function readPage(html: string, at: string): PageInfo {
   const { document } = parseHTML(html);
   const title = text(document.querySelector('title')) || text(document.querySelector('.page-title')) || stripId(at);
   const description = text(document.querySelector('.page-description'));
+  const icon = text(document.querySelector('.page-header-icon')) || null;
   const properties: Property[] = [];
   for (const row of document.querySelectorAll('table.properties tr')) {
     const kind = [...row.classList].find((c) => c.startsWith('property-row-'));
@@ -145,7 +148,7 @@ export function readPage(html: string, at: string): PageInfo {
       if (a) rows.push(target(a.getAttribute('href')!, at));
     }
   }
-  return { title, description, properties, links, rows };
+  return { title, icon, description, properties, links, rows };
 }
 
 /** What the body's links and files become, as the import has decided for every page. */

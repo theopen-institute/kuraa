@@ -4,6 +4,10 @@ area: interface
 ---
 # 0166 · A set's columns from each document's history
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+<!-- /made -->
+
 *Since [0203](0203-search-by-properties.md):* `historiesFrom` and `withEdited` are in `@kuraa/sets/contract`, for Search's `created:`, `modified:` and `by:`; `historiesFrom` also lists everyone credited with any change (`people`) where asked, which a set's list does not ask.
 
 > Adds to [0142](0142-document-sets.md) (document sets) and [0144](0144-a-sets-title-among-its-columns.md)
@@ -67,4 +71,4 @@ Nothing new: the history and `edited` were every component's already (0125).
 - A file's own times (on disk) for a document never committed.
 - A move not counted as a change (git says how alike the two are; the history's `changes` does not
   pass it on yet).
-- Renaming an innate column.
+- Renaming an innate column. *Done in [1106](1106-small-open-items-the-easy-ones.md).*

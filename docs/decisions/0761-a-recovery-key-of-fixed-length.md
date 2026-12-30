@@ -86,7 +86,7 @@ half is the grant's), and a list of the devices its maker came in through that n
 - **Devices keeping the log only from the last rotation on.** What came before a rotation is settled; a device that
   has followed it could keep the identity's state there and the events after. It would save little (an identity's log
   grows by an event a move), but would also stop an old, used recovery key putting the identity in dispute by a second
-  rotation at an old place.
+  rotation at an old place. *Known limit.*
 - **The backup key's X-Wing half** ([0755](0755-sealed-to-devices-against-a-quantum-computer.md), *Later*): where the
   log names it, a hash of its 1,216-byte public key, not the key, so that each rotation stays short. *Settled by
   [0806](0806-the-recovery-key-opens-and-finds.md): not in the log at all; the backup key names it in a statement of its

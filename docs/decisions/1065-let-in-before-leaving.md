@@ -65,8 +65,9 @@ let go of only where it can never be made: the link damaged or without its key, 
 ## Later
 
 - A beginning not heard of here is still asked about in a claim's words before the copy is let in, though nothing is
-  left if it proves the same workspace.
+  left if it proves the same workspace. *Known limit.*
 - What a server's join, a link, a page published, or a reader's yes lost at a beginning is still only said.
+  *Known limit.*
 - A server that holds the workspace as it was cannot hold its claim, and answers the claim's link as if it had joined.
   *Done in [1069](1069-a-fork-is-a-workspace-of-its-own.md).*
 - A fork's own identity (the workspace's ID and its first beginning, the same across tidyings and handovers), where it

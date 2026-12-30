@@ -122,6 +122,7 @@ const FOLD_PAST = 8;
     <template v-else-if="use">
       <span class="pref-hint" data-testid="disk-use-total">{{ summary }}</span>
       <span v-if="use.kept" class="pref-hint" data-testid="disk-use-kept">{{ S.diskUse.kept(S.images.bytes(use.kept.bytes)) }}</span>
+      <span v-if="use.tools" class="pref-hint" data-testid="disk-use-tools">{{ S.diskUse.tools(S.images.bytes(use.tools.bytes)) }}</span>
       <component :is="use.workspaces.length > FOLD_PAST ? 'details' : 'div'" v-if="use.workspaces.length">
         <summary v-if="use.workspaces.length > FOLD_PAST">{{ S.diskUse.each(use.workspaces.length) }}</summary>
         <table class="disk-use-table">

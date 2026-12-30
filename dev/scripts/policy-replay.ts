@@ -142,8 +142,9 @@ try {
     const roleChanged = [...now.members].filter(([w, role]) => was.members.has(w) && was.members.get(w) !== role);
     const counts = [...now.counted].filter((id) => !was.counted.has(id));
     const countsNoMore = [...was.counted].filter((id) => !now.counted.has(id));
+    const passedOver = [...new Set([...now.passedOver.keys(), ...was.passedOver.keys()])].filter((why) => now.passedOver.get(why) !== was.passedOver.get(why));
     const cutsDiffer = [...new Set([...now.cuts.keys(), ...was.cuts.keys()])].filter((k) => now.cuts.get(k) !== was.cuts.get(k));
-    if (!joined.length && !left.length && !roleChanged.length && !counts.length && !countsNoMore.length && now.owner === was.owner && now.chain === was.chain && now.tail === was.tail && !cutsDiffer.length) {
+    if (!joined.length && !left.length && !roleChanged.length && !counts.length && !countsNoMore.length && now.owner === was.owner && now.chain === was.chain && now.tail === was.tail && !cutsDiffer.length && !passedOver.length) {
       console.log(`  as ${against} reads it`);
       continue;
     }
@@ -156,6 +157,7 @@ try {
     for (const [w, role] of roleChanged) console.log(`    ${name(w)}: ${was.members.get(w)} → ${role}`);
     if (counts.length) console.log(`    operations counting now: ${counts.map((id) => id.slice(0, 8)).join(' ')}`);
     if (countsNoMore.length) console.log(`    operations no longer counting: ${countsNoMore.map((id) => id.slice(0, 8)).join(' ')}`);
+    if (passedOver.length) console.log(`    passed over: ${passedOver.map((why) => `${why} ${was.passedOver.get(why) ?? 0} → ${now.passedOver.get(why) ?? 0}`).join(', ')}`);
     if (cutsDiffer.length) console.log(`    what still counts of someone or a key out: ${cutsDiffer.map((k) => `${k.slice(0, 8)}${now.cuts.has(k) ? '' : ' (not out now)'}${was.cuts.has(k) ? '' : ' (not out before)'}`).join(', ')}`);
   }
 } finally {

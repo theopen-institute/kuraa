@@ -53,4 +53,4 @@ window's own.
 ## Later
 
 - Browsers drop old systems too (Chromium plans to drop macOS 12): where none here runs, this way out goes with it, and
-  only updating is left.
+  only updating is left. *Known limit.*

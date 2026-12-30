@@ -51,4 +51,4 @@ meet, the other leaves its work alone for the wait, then makes the one merge its
 - **A merger that merges differently** (another version of kuraa, [0071](0071-network-review.md)) is passed over
   too, after the same wait. Before, its work waited until it had merged this device's. The two then each make a merge
   of the same work, merged once more by the lower key. If that turns out to be too many merges between versions, an
-  older device could be given a longer wait.
+  older device could be given a longer wait. *Known limit.*

@@ -467,6 +467,21 @@ export function moveGroup(l: Layout, group: string, to: PaneTo): Layout {
   return { ...l, root, active: group };
 }
 
+/**
+ * A pane joined to another (0489: dropped on its tabs): its tabs among the other's from `index`, in their order, each
+ * with its history, one showing what a tab there shows left out; the pane gone, what it showed shown there.
+ */
+export function joinGroup(l: Layout, from: string, to: string, index: number): Layout {
+  const g = l.groups[from];
+  const into = l.groups[to];
+  if (from === to || !g || !into || from === l.peek?.group || to === l.peek?.group) return l;
+  const fresh = g.tabs.filter((t) => !into.tabs.some((x) => sameTarget(x, t)));
+  const was = shownTab(g);
+  const shown = was ? (fresh.find((t) => t === was) ?? into.tabs.find((t) => sameTarget(t, was)))!.id : into.shown;
+  const next = withGroup(l, { ...into, tabs: [...into.tabs.slice(0, index), ...fresh, ...into.tabs.slice(index)], shown });
+  return { ...removeGroup(next, from), active: to };
+}
+
 /** Two groups' places swapped (0489: a pane dropped on another's middle), each as it was; the first made active. */
 export function swap(l: Layout, a: string, b: string): Layout {
   if (a === b || !l.groups[a] || !l.groups[b] || a === l.peek?.group || b === l.peek?.group) return l;

@@ -51,7 +51,7 @@ const props = defineProps<{
   cardAt?: { id: string } | null;
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
-const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: []; switch: [id: string]; component: [id: string] }>();
+const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: []; switch: [id: string]; component: [id: string]; yourServer: [key: string] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 /** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
@@ -129,7 +129,7 @@ async function claimed() {
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" :workspace-name="workspace.name" @back="member = null" />
       <RemovalView v-else-if="removal" :key="removal" :api="api" :op="removal" @back="removal = null" @invite="emit('invite')" />
       <div v-show="!member && !removal" class="workspace-main">
-      <WorkspaceHealth v-if="peers" :api="api" :facts="facts" :yours="!health" @changed="loadHealth" />
+      <WorkspaceHealth v-if="peers" :api="api" :facts="facts" :yours="!health" @changed="loadHealth" @your-server="(key) => emit('yourServer', key)" />
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" :workspace-name="workspace.name" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" @switch="(id) => emit('switch', id)" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->

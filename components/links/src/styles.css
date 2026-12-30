@@ -29,6 +29,8 @@
 .links-quiet { margin: 0; color: var(--muted); font-size: var(--fs-12); }
 /* Bookmarks (0405): a document's, and the workspace's. */
 .links-bookmarks { display: grid; gap: var(--sp-6); }
+/* A document dragged over them, to be bookmarked. */
+.links-bookmarks-over { background: var(--accent-soft); outline: 1px solid var(--accent); outline-offset: 2px; border-radius: var(--r-5); }
 .links-bookmarks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
 .links-bookmarks-list li { display: flex; align-items: center; gap: var(--sp-6); border-radius: var(--r-5); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); }
 .links-bookmarks-list li:hover { background: var(--selected); }

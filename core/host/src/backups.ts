@@ -104,6 +104,8 @@ export interface BackupsOptions {
    * yet in them. The host says so on its change feed, for a page showing them to read them again.
    */
   standing?(): void;
+  /** Whether data is being saved (0389): what was put off while the app was away is then only pushed, as after a save. */
+  savingData?(): boolean;
   /**
    * The sealed pack logs a backup holds from before 0757 (0073, step 4c), where this workspace syncs with its devices:
    * taken in once fetched (to BACKUP_PACKS here). None is put on a backup any more: its spaces go on it plain.
@@ -185,7 +187,7 @@ export class Backups {
       .then(([was, now]) => {
         // The first read (as the host starts): what was committed while it was away pushed, a while after, as after a save.
         if (!was) return now.size ? this.changed() : undefined;
-        for (const name of now.keys()) if (!was.has(name)) void this.sync(name).catch(() => undefined);
+        for (const name of now.keys()) if (!was.has(name) && !this.putOff()) void this.sync(name).catch(() => undefined);
       })
       .catch((e: Error) => this.o.log(`backups: ${e.message}`));
   }
@@ -450,16 +452,18 @@ export class Backups {
     this.held = false;
     const owed = this.owed;
     this.owed = null;
-    if (owed && !this.closed) this.soon(owed === 'sync');
+    if (owed && !this.closed) this.soon(owed === 'sync' && !this.o.savingData?.());
+  }
+
+  /** Whether a sync is put off now, the app being away: done as it comes back. */
+  private putOff(): boolean {
+    if (this.held) this.owed = 'sync';
+    return this.held;
   }
 
   /** The clock's sync with every backup; put off while the app is away. */
   async syncDue(): Promise<void> {
-    if (this.held) {
-      this.owed = 'sync';
-      return;
-    }
-    await this.syncAll();
+    if (!this.putOff()) await this.syncAll();
   }
 
   /** Push to every backup that lacks commits made here, waiting at most `ms`: what is left over is pushed at the next start. */
@@ -523,6 +527,7 @@ export class Backups {
 
   /** Sync again with each backup whose last sync did not go through (a token for its site given or taken here, 0440). */
   async retryFailed(): Promise<void> {
+    if (this.putOff()) return;
     const names = (await this.names()).filter((n) => this.status.get(n)?.error);
     await Promise.all(names.map((n) => this.sync(n)));
   }

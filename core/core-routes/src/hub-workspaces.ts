@@ -16,6 +16,8 @@ import type { Named } from './peers.js';
 export interface JoinStatus {
   step: 'pairing' | 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening' | 'making' | 'syncing' | 'server' | 'backup';
   slowNetwork: boolean;
+  /** Joining by a link that names no server (0876). */
+  noServer?: true;
   from?: string;
   /** Looked for among its servers (0789): their names. */
   servers?: string;

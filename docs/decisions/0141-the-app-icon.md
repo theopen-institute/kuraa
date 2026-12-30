@@ -35,8 +35,8 @@ rounds. A server gives both to anyone, before signing in, as it gives the sign-i
 ## Not done
 
 - Windows and Linux show the tile as macOS does, its margin included, rather than an icon drawn to
-  their own grids.
-- No dark or tinted variant (macOS 26) is given; the system makes its own.
+  their own grids. *Known limit.*
+- No dark or tinted variant (macOS 26) is given; the system makes its own. *Known limit.*
 
 ## Considered
 

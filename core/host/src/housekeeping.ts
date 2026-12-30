@@ -22,6 +22,8 @@ export const LOOSE_LIMIT = 6700;
 export const PACK_LIMIT = 50;
 /** The least loose objects take up before they are packed for outweighing the packs (1088), as a chain's whole pack (0868). */
 export const LOOSE_LEAST = 4 * 1024 * 1024;
+/** What loose objects take up that is packed however large the packs beside them are: 70 MB of packs left tens of MB loose. */
+export const LOOSE_MOST = 32 * 1024 * 1024;
 /** How much is packed at a time where Kuraa does it (looseBatches, 1088): about a second, of what no compression makes smaller. */
 export const BATCH = 16 * 1024 * 1024;
 
@@ -67,10 +69,11 @@ function looseEstimate(objects: string): number {
 /**
  * Whether loose objects that take up `loose` on disk outweigh the packs (1088), and are LOOSE_LEAST at least. Loose, each
  * version of a file is whole; packed, most are what differs from another. git counts them alone, so a few hundred
- * versions of a large file took more than twice what the whole history does packed, and were not due.
+ * versions of a large file took more than twice what the whole history does packed, and were not due. Beside large
+ * packs, LOOSE_MOST is enough.
  */
 export function outweighsPacks(objects: string, loose: number): boolean {
-  return loose > Math.max(LOOSE_LEAST, packsIn(objects).reduce((n, p) => n + p.size, 0));
+  return loose > Math.max(LOOSE_LEAST, Math.min(LOOSE_MOST, packsIn(objects).reduce((n, p) => n + p.size, 0)));
 }
 
 /** The loose objects, each with what it takes up and when it was written. */

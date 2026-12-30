@@ -275,7 +275,7 @@ snapshot, nothing served whole).
 - **Marking the repository as git's own partial clone**, so the git program's housekeeping and serving work on a
   device that let go. Needs es-git to tell libgit2 of the extension, and new builds. Recommended: only if such a device
   must run the git program's housekeeping or serve `/git` ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md));
-  whole copies, which keep everything, are where `/git` is served.
+  whole copies, which keep everything, are where `/git` is served. *Known limit.*
 - **A fetch from a carrier in a sealed workspace.** A carrier cannot read, so it cannot find a version by id.
   *Settled by step 8*: each pack's envelope says where its large files are whole, and a device fetches those blocks.
 - **Current files fetched when opened too.** Not now (*What is decided*). To look at again if devices run short with

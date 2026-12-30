@@ -5,6 +5,10 @@ changes: [0099, 0783, 0809]
 ---
 # 0832 · No step taken on a guess
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-15), after an audit of the code itself for data integrity (not of the
 records). Built: all six steps.**
 The audit found Kuraa careful where it was looked at before: files written whole, every branch moved only from where it
@@ -146,6 +150,7 @@ pointed at, then the old let go of**. Steps, the most harmful first, each merged
 ## Not decided
 
 - Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 
 ## Later
 

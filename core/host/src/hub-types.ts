@@ -240,6 +240,8 @@ export interface ServerDeviceHubOptions extends HubCommonOptions {
    * tried again (or the workspace joined again) is the same device, not one more the others look for.
    */
   deviceKeyFor?: (workspace: string) => Promise<SecretPair>;
+  /** That key let go of once the device is out of the workspace, so invited back it joins as a new one (1104), as a server does (0933). */
+  forgetDeviceKey?: (workspace: string) => Promise<void>;
   /**
    * Its person keeps personal backups from it (0382), as from a computer of theirs, with tokens they give it, kept in
    * `credentials` (HostOptions.deviceBackups).
@@ -413,6 +415,8 @@ export interface JoinStatus {
    */
   step: 'pairing' | 'waiting' | JoinProgress['step'] | 'opening' | 'making' | 'syncing' | 'server' | 'backup';
   slowNetwork: boolean;
+  /** Joining by a link that names no server (0876). */
+  noServer?: true;
   from?: string;
   /** Looked for among its servers (0789): their names. */
   servers?: string;

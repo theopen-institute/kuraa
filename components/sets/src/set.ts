@@ -173,7 +173,8 @@ export function readProperty(v: unknown): Property | null {
   const o = obj(v);
   const key = typeof o.key === 'string' ? o.key.trim() : '';
   const hidden = o.hidden === true ? { hidden: true } : {};
-  if (isInnate(key)) return { ...innateProperty(key), ...hidden };
+  // An innate column: Kuraa's but for its name, which is the set's to say.
+  if (isInnate(key)) return { ...innateProperty(key), ...(words(o.name) ? { name: words(o.name)! } : {}), ...hidden };
   if (!KEY.test(key) || (OWN_KEYS as readonly string[]).includes(key)) return null;
   const type = PROPERTY_TYPES.includes(o.type as PropertyType) ? (o.type as PropertyType) : 'text';
   const options = Array.isArray(o.options) ? [...new Set(o.options.map(words).filter((x): x is string => !!x))] : [];
@@ -242,8 +243,8 @@ export function readSet(folder: string, text: string): DocumentSet {
 
 /** A property as the file has it: only what is not as it would be taken to be. */
 function propertyBody(p: Property): Record<string, unknown> {
-  // An innate column: its key alone (and whether it is hidden), the rest Kuraa's.
-  if (isInnate(p.key)) return p.hidden ? { key: p.key, hidden: true } : { key: p.key };
+  // An innate column: its key (its name where the set calls it otherwise, and whether it is hidden), the rest Kuraa's.
+  if (isInnate(p.key)) return { key: p.key, ...(p.name !== innateProperty(p.key).name ? { name: p.name } : {}), ...(p.hidden ? { hidden: true } : {}) };
   const body: Record<string, unknown> = { key: p.key };
   if (p.name !== p.key) body.name = p.name;
   body.type = p.type;

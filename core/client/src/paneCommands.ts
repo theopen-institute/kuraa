@@ -331,8 +331,8 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
       if (next) layout.value = next;
     },
     onStrip: (d, group, index) => {
-      if (d.kind === 'pane') return;
-      if (d.kind === 'tab') {
+      if (d.kind === 'pane') layout.value = L.joinGroup(layout.value, d.group, group, index);
+      else if (d.kind === 'tab') {
         // Within its own strip, an index past itself counts without it.
         const from = layout.value.groups[d.group]?.tabs.findIndex((t) => t.id === d.tab) ?? -1;
         layout.value = L.move(layout.value, d.group, d.tab, group, d.group === group && from >= 0 && from < index ? index - 1 : index);

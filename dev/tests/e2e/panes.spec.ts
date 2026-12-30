@@ -366,6 +366,16 @@ test('panes of any shape (0489): split down and along an edge by dragging; a pan
   await page.reload();
   await expect(page.locator('h1.editor-title')).toHaveCount(3);
   await expect.poll(() => shape(page)).toEqual(swapped);
+
+  // Boats given a second tab, and Cliffs dropped on its tabs by its grip: its tab among them, shown, its pane gone.
+  await pane(1).getByText('Little ones.').click();
+  await page.getByTestId(`file:${folder}/a.md`).click({ modifiers: [MAC ? 'Meta' : 'Control'] });
+  await expect(pane(1).getByTestId('tab-strip')).toBeVisible();
+  await pane(2).hover();
+  // On the left of the last tab: before it.
+  await pane(2).getByTestId('pane-grip').dragTo(pane(1).getByTestId('tab-strip').locator('.tab').last(), { targetPosition: { x: 6, y: 8 } });
+  await expect(page.getByTestId('pane')).toHaveCount(2);
+  await expect.poll(async () => (await panesNow(page))[1]!.tabs).toEqual(['Boats', 'Cliffs*', 'Arrival']);
 });
 
 test('Back and Forward by their keys from the text, the cursor just after a horizontal rule', async ({ page }) => {

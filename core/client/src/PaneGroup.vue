@@ -23,7 +23,7 @@ import { S } from './strings.js';
 import type { ShownTab } from './TabStrip.vue';
 import type { WrittenAhead } from './writingAhead.js';
 import ErrorBanner from './ErrorBanner.vue';
-import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
+import DocumentCrumbs from './DocumentCrumbs.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import AccessBar from './AccessBar.vue';
@@ -305,6 +305,8 @@ onBeforeUnmount(() => gripDown?.());
       <div v-else-if="!v.tab && app.ready && count > 1" class="empty pane-empty">{{ S.panes.empty }}</div>
       <!-- A file shown as it is (0198: a PDF), by its format's view. -->
       <div v-if="v.path && v.shownMount && !app.editingSettings" class="shown-file-pane">
+        <!-- The way back to the set it is in, as a document's (0167). -->
+        <DocumentCrumbs :crumbs="v.crumbs" :window-top="windowTop" @follow="app.followCrumb" />
         <!-- Its ⋯ menu, as a document's (0764): what to do with the file (Open in…, Delete…); its view's bar in the band
              under it, as a document's formatting bar is (the view puts it there: FormatViewContext.top). -->
         <button
@@ -348,16 +350,8 @@ onBeforeUnmount(() => gripDown?.());
         </details>
       </template>
       <div v-if="v.path && v.type && !v.mismatch && !app.editingSettings" :class="['centre-stack', { 'top-scrolled': topScrolledAt === v.path }]" @scroll.capture="topScrolled">
-        <!-- Along the window's top, the band its crumbs are drawn over drags the window, as the formatting bar's place
-             under it does (what in them is not a control). -->
-        <div v-if="windowTop && !v.pane.viewing && v.crumbs.length" class="crumbs-band" data-tauri-drag-region="deep" />
-        <!-- The way back to the set (0167) or the documents (0574) it is in, at its top left. -->
-        <nav v-if="!v.pane.viewing && v.crumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" :data-tauri-drag-region="windowTop ? 'deep' : undefined" data-testid="document-crumbs">
-          <template v-for="(c, i) in v.crumbs" :key="c.path">
-            <span v-if="i" class="document-crumb-sep" aria-hidden="true">›</span>
-            <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" :title="c.name" @click="app.followCrumb(c)"><DocIcon v-if="c.icon" :icon="c.icon" />{{ c.name }}</button>
-          </template>
-        </nav>
+        <!-- The way back to the set or the documents it is in, at its top left. -->
+        <DocumentCrumbs v-if="!v.pane.viewing" :crumbs="v.crumbs" :window-top="windowTop" @follow="app.followCrumb" />
         <!-- Who else has it open, before its ⋯, at a phone's width (1000 C2). -->
         <OthersHere v-if="v.active && docMenuHere && app.othersHere.length" :others="app.othersHere" />
         <!-- The document's ⋯ menu: what to do with it (DocumentMenu); in the window's row while that has the tabs (0564);

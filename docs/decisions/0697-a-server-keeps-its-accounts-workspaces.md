@@ -6,7 +6,7 @@ changes: [0451, 0456, 0611]
 # 0697 · A server keeps the workspaces of the people whose identities it keeps
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0920](0920-a-testers-sixth-round.md) and [0952](0952-accounts-by-who-and-new-accounts.md).
+> Changed by [0920](0920-a-testers-sixth-round.md), [0952](0952-accounts-by-who-and-new-accounts.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 > Builds on [0611](0611-server-held-identities.md)'s accounts (server control), [0642](0642-people-added-by-a-servers-owner.md)'s
@@ -90,6 +90,8 @@ gave behind.
 
 - **A limit for each account** on what the server keeps, and a way for its owner to see which workspaces came from
   accounts (its workspaces are listed under its Settings…, not by whose they are).
+  Partly built in [1106](1106-small-open-items-the-easy-ones.md): its owner sees whose each workspace is; left: a
+  limit for each account.
   *Partly built in [0699](0699-what-a-server-sets-for-its-people.md); left: whose each kept workspace is, shown to
   the server's owner.*
 - **Workspaces that do not sync** (one made with your settings not kept here) are not handed: handing one would start

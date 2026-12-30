@@ -18,6 +18,7 @@ import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
 import { openChoiceOf, openChoices } from './opens.js';
+import { arranged, columnsOf, moved, useColumnDrag } from './arrange.js';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { fieldsFor, filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
@@ -248,10 +249,8 @@ const rows = computed(() => {
   return [...added, ...shown.filter((i) => !at.has(i.path))];
 });
 const properties = computed(() => set.value?.properties ?? []);
-/** How many columns come before the title (more than there are: it comes last). */
-const titleAt = computed(() => Math.min(set.value?.list.titleAt ?? 0, properties.value.length));
 /** The columns in the list's order: each property not hidden (0437), and the title (null) where the set puts it. */
-const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0, titleAt.value), null, ...properties.value.slice(titleAt.value)].filter((p) => !p?.hidden));
+const columns = computed(() => (set.value ? columnsOf(set.value) : [null]).filter((p) => !p?.hidden));
 /**
  * One grid for the whole list, its rows sharing its columns (subgrid), so each column lines up from the heading down:
  * each property's as wide as its heading or its widest value (0278; a long text's no wider than 20em), the title
@@ -260,7 +259,7 @@ const columns = computed<(Property | null)[]>(() => [...properties.value.slice(0
 const width = (p: Property | null) => (!p ? 'minmax(12em, 1fr)' : p.type === 'checkbox' || isInnate(p.key) ? 'max-content' : 'fit-content(20em)');
 const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width), '26px'].join(' ') }));
 /** The title's column, as the grid counts (from 1): where a document's text starts below it, and a new one's title is typed. */
-const titleColumn = computed(() => titleAt.value + 1);
+const titleColumn = computed(() => columns.value.indexOf(null) + 1);
 
 // The list's two forms (0546): a table where its columns fit, else a list of documents. Whether they fit is worked out
 // from the values (./fit), against the width the view has, whatever its window or pane; the same in either form, so
@@ -833,6 +832,14 @@ async function makeAgain() {
   }
 }
 
+// The headings dragged one before or after another (0144), as the box of columns' rows are: the hidden ones keep their
+// places among the rest.
+const { vArrange: vHeading, vColumns: vHeadings, dragging: headingDragged, dropClass: headingDrop } = useColumnDrag(ctx.drag, 'horizontal', (key, by, side) => {
+  const next = set.value && moved(columnsOf(set.value), key, by, side);
+  if (next) updateColumns(arranged(next));
+});
+const headingClass = (key: string) => [headingDrop(key), { 'sets-dragging': headingDragged.value === key }];
+
 // Arranging, while no sort is chosen: a row dragged above or below another, or moved by Alt+↑/↓ past the row shown
 // above or below it (rows filtered out keep their places among the rest).
 const arrangeable = computed(() => !set.value?.list.sort);
@@ -1010,12 +1017,12 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         @pointermove="pointerAt($event, true)"
         @pointerleave="pointerAt($event, false)"
         @focusout="focusLeft" :role="narrow ? 'list' : 'table'" :style="narrow ? undefined : grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
-        <div v-if="!narrow" class="sets-row sets-rows-head" role="row" data-testid="set-head">
+        <div v-if="!narrow" v-headings class="sets-row sets-rows-head" role="row" data-testid="set-head">
           <template v-for="p in columns" :key="p?.key ?? ' title'">
-            <span v-if="!p" role="columnheader" :aria-sort="ariaSort('title')">
+            <span v-if="!p" v-heading="'title'" role="columnheader" :class="headingClass('title')" :aria-sort="ariaSort('title')">
               <button type="button" :title="S.sortHeader(S.title)" data-testid="set-head:title" @click="sortBy('title')">{{ S.title }}{{ sortMark('title') }}</button>
             </span>
-            <span v-else role="columnheader" :class="{ 'sets-num': p.type === 'number', 'sets-check': p.type === 'checkbox' }" :aria-sort="ariaSort(p.key)">
+            <span v-else v-heading="p.key" role="columnheader" :class="[headingClass(p.key), { 'sets-num': p.type === 'number', 'sets-check': p.type === 'checkbox' }]" :aria-sort="ariaSort(p.key)">
               <button type="button" :title="S.sortHeader(p.name)" :data-testid="`set-head:${p.key}`" @click="sortBy(p.key)">{{ p.name }}{{ sortMark(p.key) }}</button>
             </span>
           </template>

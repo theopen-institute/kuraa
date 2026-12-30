@@ -1,6 +1,7 @@
 // What a search can be narrowed by of a document's citations (Search's point, 0218; 0990): `cites`, the citation keys
 // it cites (`[see @hall2017, p. 3]`, `@hall2017`), as its type parses them. Read from the documents this device holds,
-// when asked; nothing indexed or kept.
+// when asked; what each cites is kept in memory, and read again only once its text has changed.
+import { createHash } from 'node:crypto';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import type { PropertySource, PropertyValues } from '@kuraa-writer/search/contract';
@@ -33,6 +34,8 @@ export function citedKeys(doc: Doc): string[] {
 
 /** The Library's property for a search: what each asked document cites, read as it is now (open, its room's text). */
 export function citeProperties(ctx: WorkspaceContext): PropertySource {
+  /** What each document cited as last read, by its path, with its text's hash. */
+  const read = new Map<string, { of: string; keys: string[] }>();
   return {
     properties: [{ key: 'cites', kind: 'tags', about: 'a reference it cites, by its key' }],
     async values(paths) {
@@ -42,9 +45,14 @@ export function citeProperties(ctx: WorkspaceContext): PropertySource {
         if (!type || ctx.belongsTo(path) !== null) continue;
         const text = (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES }));
         // No @, no citation: not parsed.
-        if (text === null || !text.includes('@')) continue;
-        const keys = citedKeys(type.parse(text).doc);
-        if (keys.length) out[path] = { cites: keys };
+        if (text === null || !text.includes('@')) {
+          read.delete(path);
+          continue;
+        }
+        const of = createHash('sha256').update(text).digest('base64');
+        let r = read.get(path);
+        if (r?.of !== of) read.set(path, (r = { of, keys: citedKeys(type.parse(text).doc) }));
+        if (r.keys.length) out[path] = { cites: r.keys };
       }
       return out;
     },

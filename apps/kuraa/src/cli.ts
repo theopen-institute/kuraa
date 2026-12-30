@@ -99,6 +99,7 @@ export function reportText(r: Report): string {
     `Made ${r.made} (${r.why === 'asked' ? 'sent by its person' : r.why === 'daily' ? 'the day’s' : 'after Kuraa stopped unexpectedly'})`,
     `Device: ${r.device.name}, Kuraa ${r.device.release ?? 'from the repository'}, ${r.device.platform}, ${r.device.system}`,
     `Workspaces: ${r.workspaces.map((w) => `${w.name} (${w.id})`).join(', ') || 'none'}`,
+    ...(r.health ?? []),
     ...(r.what ? ['', 'What happened:', r.what] : []),
     '', `The page's console (${r.console.length} lines):`, ...r.console,
     ...(r.joins?.length ? ['', `Joins that failed (${r.joins.length}):`, ...r.joins] : []),
@@ -358,6 +359,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       console.log(`updates: ${st.updates === 'off' ? 'not updating itself (kuraa update)' : 'updating itself to each release'}`);
       console.log(`key: ${st.key}`);
       if (st.git) console.log(`git: ${st.git}`);
+      for (const f of st.setAside) console.log(`set aside, as it could not be told for a workspace: ${f}`);
       if (!st.workspaces.length) console.log(`no workspaces yet: ${name} join <invite link>`);
       for (const w of st.workspaces) {
         const state = w.out === 'blocked' ? 'blocked by its owner: deleting its copy' : w.out === 'removed' ? 'taken out by its owner: its copy kept a while, then deleted' : w.out === 'retired' ? 'its key given up (new-key): kept until new-key finishes' : w.in ? 'in' : w.opening ? 'opening' : w.error ? `could not open: ${w.error}` : 'waiting to be let in, by a member’s device';

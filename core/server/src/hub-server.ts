@@ -192,6 +192,13 @@ export class ServerPart implements ServerRole {
     }
   }
 
+  /** The folders set aside (0832), said in `server status` for as long as they are there. */
+  private async setAsides(): Promise<string[]> {
+    const into = join(this.hub.root(), SET_ASIDE);
+    // eslint-disable-next-line kuraa/read-not-absent -- only shown
+    return (await readdir(into).catch(() => [] as string[])).filter((f) => !f.startsWith('.')).sort().map((f) => join(into, f));
+  }
+
   /** Where the copies it joined again for are kept a while (1065; putAway.ts): beside its list. */
   private kept(): string {
     return keptFolderOf(join(this.hub.root(), '.kuraa-workspaces.json'));
@@ -222,7 +229,7 @@ export class ServerPart implements ServerRole {
   private readonly routes: RouteIn<Asked>[] = [
     serve(SERVER_OWN.held, {}, async () => ({ workspaces: await this.listing() })),
     serve(SERVER_OWN.retireKey, {}, async () => ({ workspaces: await this.retireKey() })),
-    serve(SERVER_OWN.status, {}, async () => ({ started: this.started, git: gitInUse(), workspaces: await this.status() })),
+    serve(SERVER_OWN.status, {}, async () => ({ started: this.started, git: gitInUse(), workspaces: await this.status(), setAside: await this.setAsides() })),
     serve(SERVER_OWN.metrics, {}, async ({ res }) => {
       // Made before anything is sent: one that fails is answered as a failure (dispatch's 500), not an empty 200.
       const text = await this.metrics();

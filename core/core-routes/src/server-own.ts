@@ -61,7 +61,7 @@ export const SERVER_OWN = {
   /** Its key given up (kuraa server new-key, 0112): blocked by itself in every workspace it is in, so no owner need. */
   retireKey: coreRoute({ method: 'POST', path: '/hub/api/server/retire-key', body: wire<Record<string, never>>(), reply: wire<{ workspaces: KeyRetired[] }>() }),
   /** How it stands (kuraa server status, 0112): since when it runs, the git it runs (0151), and each workspace. */
-  status: coreRoute({ method: 'GET', path: '/hub/api/server/status', reply: wire<{ started: number; git: string | null; workspaces: HeldWorkspaceStatus[] }>() }),
+  status: coreRoute({ method: 'GET', path: '/hub/api/server/status', reply: wire<{ started: number; git: string | null; workspaces: HeldWorkspaceStatus[]; setAside?: string[] }>() }),
   /** The same, as metrics a monitor reads (0121: Prometheus's text format), with the access code as a bearer token. */
   metrics: coreRoute({ method: 'GET', path: '/hub/api/server/metrics', reply: BYTES }),
   /** Words making whoever takes them the owner where there is none, else an admin (0456); with role owner, the owner (201). */

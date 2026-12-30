@@ -161,6 +161,23 @@ function previewDrawn(v: EditorView, pctx: EditorContext) {
     console.error(`[kuraa] the format ${frame.type.id} could not say its formatting bar's buttons`, e);
   }
   previewBar.value = markRaw({ view: v, items });
+  if (firstPlace && !previewScrolled) previewTop = firstPlace.scroll;
+  if (previewScroller.value) {
+    previewScroller.value.scrollTop = previewTop;
+    previewTop = previewScroller.value.scrollTop; // No further than what is drawn yet.
+  }
+}
+/**
+ * How far down the preview is (0981): where the person was in the document, as it is drawn (again), then as far as they
+ * scroll it, where the live editor is shown in its place.
+ */
+let previewTop = 0;
+let previewScrolled = false;
+function previewScroll() {
+  const top = previewScroller.value?.scrollTop ?? previewTop;
+  if (Math.abs(top - previewTop) < 1) return;
+  previewTop = top;
+  previewScrolled = true;
 }
 /** How what was typed as it opened and what the room held are named, where the two are merged with a conflict. */
 const typedSides = (): [{ by: string }, { by: string }] => [{ by: S.editor.typedAsItOpened }, { by: S.editor.inTheDocument }];
@@ -595,6 +612,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   preview.value = null;
   previewBar.value = null;
   previewView.value = null;
+  previewTop = 0;
+  previewScrolled = false;
   barView.value = null;
   slow.value = false;
   const slowTimer = setTimeout(() => (slow.value = true), SLOW_MS);
@@ -846,10 +865,12 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // A language the header declared while the document loaded, before the view was shown: in its attributes now.
     if (shownLanguage) pmView.setProps({});
     // Opened again under the person, else where they were when it was last shown (a tab: 0178), once.
-    const back = typingAt ? null : (place ?? firstPlace);
+    const was = typingAt ? null : (place ?? firstPlace);
+    const back = was && previewScrolled ? { ...was, scroll: previewTop } : was;
     firstPlace = null;
     if (sourceOpening) sourceOpening.place = back;
     if (back) restorePlace(pmView, back);
+    else if (previewScrolled && !typingAt && scroller.value) scroller.value.scrollTop = previewTop;
     // Typing in the preview: on in the live editor, where the person was, the page as they had it scrolled.
     if (typingAt) {
       if (scroller.value) scroller.value.scrollTop = typedScroll;
@@ -865,7 +886,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     revealAsked = false;
     frame.opened(openDocument);
     // First opened with nothing of the kind, and no place to go back to: the cursor at the end of its text, the page
-    // shown from its top all the same (0641, 0905), the engine's own scroll to the caret undone, then and a frame on.
+    // shown from its top (or as the preview was scrolled) all the same (0641, 0905), the engine's own scroll to the caret undone, then and a frame on.
     if (first && !back && !typingAt && !revealAsked && !showSource.value && mayTakeFocus(focusAsOpening)) {
       const v = pmView;
       void nextTick(() => {
@@ -873,7 +894,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
         cursorOnOpening(v, type);
         openedHere(v);
         const top = () => {
-          if (scroller.value && view.value === v && !revealAsked) scroller.value.scrollTop = 0;
+          if (scroller.value && view.value === v && !revealAsked) scroller.value.scrollTop = previewTop;
         };
         top();
         requestAnimationFrame(top);
@@ -1609,7 +1630,7 @@ watch([() => showSource.value, view], ([showSource, v], [, had], onCleanup) => {
   <div :class="['editor-pane', { 'editor-embedded': embedded }]">
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && !previewShown && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
-    <div v-if="previewShown" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
+    <div v-if="previewShown" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @scroll.passive="previewScroll" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
       <div ref="previewBand" class="editor-over-title-at" />
       <ReadOnlyDoc ref="previewDoc" :text="preview!" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :contributions="formatContributions" :questions="questions" :editable="previewEditable" :typing="previewTyping" :rows="titleRows()" @drawn="previewDrawn" @changed="previewTick++" />
     </div>

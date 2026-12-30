@@ -22,7 +22,8 @@ import { TestCloud } from '../../../components/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../../components/format-pdf/src/text.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { KEYS } from './env.js';
-import { openComponents, openTopic } from './settings.js';
+import { chapterWith, simpleBook } from './epubs.js';
+import { openComponents, openSettings, openTopic } from './settings.js';
 import { showView } from './sidebar.js';
 
 const CODE = 'abcdefgh';
@@ -124,6 +125,7 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
             { id: 'books', name: 'Books', parent: '', folder: true, modified: null },
             { id: 'lib-pdf', name: 'A book of my own', parent: 'books', folder: false, modified: null },
             { id: 'lib-nb', name: 'Thursday', parent: 'books', folder: false, modified: THURSDAY.modified },
+            { id: 'lib-epub', name: 'Tidal Flats', parent: 'books', folder: false, modified: null },
             { id: 'drawn-nb', name: 'Notebook 3', parent: 'books', folder: false, modified: null },
             { id: 'drawn-pdf', name: 'A field note, marked', parent: 'books', folder: false, modified: null },
             ...MADE.map((f) => ({ ...f, folder: true, modified: null })),
@@ -152,6 +154,7 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
         async open(id: string) {
           if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
           if (id === 'drawn-pdf') return { name: 'A field note, marked', format: 'pdf' as const, bytes: new Uint8Array(NOTE_PDF) };
+          if (id === 'lib-epub') return { name: 'Tidal Flats', format: 'epub' as const, bytes: new Uint8Array(simpleBook('Tidal Flats', [['Winter', '<h1>Winter</h1><p>Grey and wide.</p>']])) };
           if (id === 'lib-nb') THURSDAY.opened++;
           if (id === 'lib-nb') return { name: 'Thursday', format: 'notebook' as const, pages: [[
             { kind: 'text' as const, style: 'heading' as const, text: THURSDAY.heading },
@@ -495,6 +498,18 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   await library.getByTestId('devices-entry:A book of my own').locator('.devices-tree-row').click();
   await expect(page.getByTestId('device-document').getByTestId('pdf-pages')).toHaveText('1 page');
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(broughtIn);
+});
+
+test('an EPUB of the library read from its page (0460), a copy still to be saved', async ({ page }) => {
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await showView(page, 'devices:devices');
+  const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
+  await tablet.getByTestId('devices-filter').fill('tidal');
+  await tablet.getByTestId('devices-entry:Tidal Flats').locator('.devices-tree-row').click();
+  await expect(page.getByTestId('device-epub-shown').getByTestId('epub-file')).toBeVisible();
+  await expect.poll(() => chapterWith(page, 'Grey and wide').then(Boolean), { timeout: 15_000 }).toBe(true);
+  await expect(page.getByTestId('device-save-copy')).toBeVisible();
 });
 
 test('a notebook linked from its page in the library (0191, 0233): read only, said above it, the workspace’s own once unlinked', async ({ page }) => {
@@ -856,7 +871,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     // Books moved to the trash: asked first, saying what is in it and that nothing is deleted for good. Cancelled: still there.
     await books.hover();
     await books.getByTestId('devices-trash').click();
-    await expect(ask).toContainText('Move the folder “Books” and the 4 documents and 1 folder in it to your Tablet’s trash?');
+    await expect(ask).toContainText('Move the folder “Books” and the 5 documents and 1 folder in it to your Tablet’s trash?');
     await expect(ask).toContainText('You can take it out again there.');
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
@@ -923,6 +938,12 @@ test('PDFs dropped on a tablet’s folder in the Devices view added there (0720)
     // On the device's name: at its top.
     await dropFiles(tablet.getByTestId('devices-head'), [{ name: 'Top.PDF', text: pdf.text }]);
     await expect.poll(() => ADDED.at(-1)).toMatchObject({ name: 'Top', parent: '' });
+
+    // Chosen in place of dragged, by the button on Books' row.
+    await books.hover();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), books.getByTestId('devices-add-files-in').click()]);
+    await chooser.setFiles({ name: 'Chosen.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf.text) });
+    await expect.poll(() => ADDED.at(-1)).toMatchObject({ name: 'Chosen', parent: 'books' });
   } finally {
     await writes(false);
     ADDED.splice(0);
@@ -1021,6 +1042,13 @@ test('a folder of the tablet linked whole from the Devices view (0465): its docu
   await expect.poll(() => existsSync(join(dir, 'From my tablet/thursday.md')), { timeout: 30_000 }).toBe(true);
   await expect.poll(() => existsSync(join(dir, 'From my tablet/a-book-of-my-own.md')), { timeout: 30_000 }).toBe(true);
   expect(readFileSync(join(dir, 'From my tablet/thursday.md'), 'utf8')).toContain('kuraa-tablet-folder: "books"');
+
+  // Said in Settings › Workspace too, beside its linked sites, how it stands with it.
+  await openSettings(page);
+  const card = page.getByTestId('devices-folder-link:From my tablet');
+  await expect(card).toContainText('From my tablet/ · Books on your Tablet');
+  await expect(card.getByTestId('devices-folder-unlink')).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // Unlinked from its row, asked first: its documents stay, as copies.
   await books.hover();

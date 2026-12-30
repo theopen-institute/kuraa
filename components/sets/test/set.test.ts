@@ -209,7 +209,7 @@ describe('a set’s file', () => {
     expect(odd.properties[0]!.hidden).toBeUndefined();
   });
 
-  it('keeps innate columns by key alone, among the properties, sorted and filtered on as they are (0166)', () => {
+  it('keeps innate columns by key, and by name where the set calls one otherwise, sorted and filtered on as they are (0166)', () => {
     const s = readSet('x', [
       'properties:',
       '  - key: done',
@@ -224,12 +224,12 @@ describe('a set’s file', () => {
       '    filter: [{ key: file.modified, op: ge, value: 2026-11-01 }]',
       '    sort: { key: file.modified, order: descending }',
     ].join('\n'));
-    // What it is called and its kind are Kuraa's; a key with a `.` Kuraa does not know is passed over.
-    expect(s.properties.map((p) => [p.key, p.name, p.type])).toEqual([['done', 'done', 'checkbox'], ['file.modified', 'Modified', 'date'], ['file.created-by', 'Created by', 'text']]);
+    // Its name is the set's to say, its kind Kuraa's; a key with a `.` Kuraa does not know is passed over.
+    expect(s.properties.map((p) => [p.key, p.name, p.type])).toEqual([['done', 'done', 'checkbox'], ['file.modified', 'Changed', 'date'], ['file.created-by', 'Created by', 'text']]);
     expect(s.list.filters).toEqual([{ key: 'file.modified', op: 'ge', value: '2026-11-01' }]);
     expect(s.list.sort).toEqual({ key: 'file.modified', descending: true });
     const text = writeSet(s);
-    expect(text).toContain('  - key: file.modified\n  - key: file.created-by\n');
+    expect(text).toContain('  - key: file.modified\n    name: Changed\n  - key: file.created-by\n');
     expect(readSet('x', text)).toEqual(s);
   });
 

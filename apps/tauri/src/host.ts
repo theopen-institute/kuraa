@@ -58,7 +58,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { appBegan, startLine, deviceEntry, deviceStart, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, onNewerRelease, optionFlags, onNewerVersion, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { appBegan, startLine, deviceEntry, deviceStart, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, onNewerRelease, optionFlags, onNewerVersion, readSecretFile, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
@@ -68,7 +68,7 @@ import { updateHold } from './update-hold.js';
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
   options: {
-    open: { type: 'string' }, join: { type: 'string' }, token: { type: 'string' },
+    open: { type: 'string' }, join: { type: 'string' }, token: { type: 'string' }, 'token-file': { type: 'string' },
     engine: { type: 'string', multiple: true }, env: { type: 'string' }, format: { type: 'string', multiple: true }, feature: { type: 'string', multiple: true },
     component: { type: 'string', multiple: true }, 'without-components': { type: 'boolean' }, 'allow-unsandboxed': { type: 'boolean' },
     workspaces: { type: 'string' },
@@ -343,11 +343,20 @@ function quit(within?: number): Promise<never> {
 
 type Request = { id?: number; op?: string; [k: string]: unknown };
 
+/** The access code in the file named (0973), out of the list of processes; one that can't be read is said in the log, and the host joined asks for its code. */
+const tokenFromFile = async (): Promise<string> => {
+  const file = text(flags['token-file']);
+  return file ? readSecretFile(file, '--token-file').catch((e: Error) => {
+    console.error(`[desktop] ${e.message}`);
+    return '';
+  }) : '';
+};
+
 const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   hello: async () => ({
     open: text(flags.open) ? resolve(text(flags.open)!) : null,
     join: text(flags.join) ?? null,
-    token: text(flags.token) ?? '',
+    token: text(flags.token) ?? (await tokenFromFile()),
     log: logFile,
     home: homedir(),
   }),

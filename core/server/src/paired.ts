@@ -107,6 +107,8 @@ export interface PairedOptions {
 export interface ServerReleases {
   /** The latest release, where newer than the one it runs and one it would take; null: none, or not looked yet. */
   newer(): string | null;
+  /** Where a release's notes are, to read; null: nowhere. */
+  notes?(version: string): string | null;
   /** A release put in place and not yet run: it runs once the server restarts. */
   placed(): string | null;
   /** Why it cannot be updated from the app (built without the release key); null: it can. */

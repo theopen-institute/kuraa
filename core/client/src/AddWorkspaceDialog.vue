@@ -134,7 +134,7 @@ const slowText = computed(() => {
   const step = status.value?.step ?? 'looking';
   if (step !== 'looking' && step !== 'letting-in') return '';
   if (status.value?.slowNetwork) return S.addWorkspace.slowNetwork;
-  return step === 'looking' && seconds.value >= 20 ? S.addWorkspace.stillLooking : '';
+  return step === 'looking' && seconds.value >= 20 ? [S.addWorkspace.stillLooking, ...(status.value?.noServer ? [S.addWorkspace.noServer] : [])].join(' ') : '';
 });
 
 function onEscape() {

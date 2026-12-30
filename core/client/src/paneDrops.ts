@@ -1,6 +1,6 @@
 // What is dropped on the main area's panes (0178, 0489), by Pragmatic drag and drop (0161): a tab, dragged from a
 // pane's strip; a file, dragged from the file tree (FILE_DRAG); or a whole pane, dragged by its grip (0489). On a pane's
-// middle a tab or file goes into that pane, and a pane swaps places with it; near one of its sides, into a new pane
+// middle a tab or file goes into that pane, and a pane swaps places with it; on its tabs, its own join them; near one of its sides, into a new pane
 // there, or the pane moved there; near an edge of the whole area, along all of that edge. Where it would land is shown
 // as the pointer moves (`zone`, with the room it would take), and only where the app says it may land (`land`).
 import { shallowRef, type ShallowRef } from 'vue';
@@ -68,7 +68,7 @@ export interface PaneDrops {
   zone: ShallowRef<DropZone | null>;
   /** A pane's body made a place to drop; its cleanup. */
   body(el: HTMLElement, group: () => string): () => void;
-  /** A tab made draggable (and a place to drop a tab or file before or after it); its cleanup. */
+  /** A tab made draggable (and a place to drop a tab, a file or a pane before or after it); its cleanup. */
   tab(el: HTMLElement, group: () => string, tab: () => string, index: () => number): () => void;
   /** A pane's strip of tabs made a place to drop (at its end); its cleanup. */
   strip(el: HTMLElement, group: () => string, count: () => number): () => void;
@@ -90,9 +90,10 @@ export function usePaneDrops(o: {
     const key = (x: DropZone | null) => (x ? ('edge' in x ? `edge:${x.edge}` : `${x.group}:${x.side}`) : '');
     if (key(z) !== key(zone.value)) zone.value = z;
   };
-  const tabOrFile = (data: Record<string | symbol, unknown>) => {
+  /** What may go among a pane's tabs: a tab, a file, or another pane, whole, its tabs joining these. */
+  const amongTabs = (data: Record<string | symbol, unknown>, group: string) => {
     const d = draggedOf(data);
-    return !!d && d.kind !== 'pane';
+    return !!d && !(d.kind === 'pane' && d.group === group);
   };
   return {
     zone,
@@ -135,7 +136,7 @@ export function usePaneDrops(o: {
         draggable({ element: el, getInitialData: () => ({ kind: TAB_DRAG, group: group(), tab: tab() }) }),
         dropTargetForElements({
           element: el,
-          canDrop: ({ source }) => tabOrFile(source.data),
+          canDrop: ({ source }) => amongTabs(source.data, group()),
           onDrop: ({ source, location, self }) => {
             const d = draggedOf(source.data);
             // The innermost target takes it: a tab's, not the strip's under it.
@@ -150,7 +151,7 @@ export function usePaneDrops(o: {
     strip(el, group, count) {
       return dropTargetForElements({
         element: el,
-        canDrop: ({ source }) => tabOrFile(source.data),
+        canDrop: ({ source }) => amongTabs(source.data, group()),
         onDrop: ({ source, location, self }) => {
           const d = draggedOf(source.data);
           if (!d || location.current.dropTargets[0]?.element !== self.element) return;

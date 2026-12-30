@@ -165,6 +165,14 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   // Each taken away from its settings, which a row of the list opens; the box back at the list after.
   await page.getByTestId('set-columns-back').click();
   await page.getByTestId('set-column-open:file.modified').click();
+  // Called otherwise first: its heading, and its name in the set's file, until it is Kuraa's own again.
+  await page.getByTestId('set-column-name:file.modified').fill('Changed');
+  await page.getByTestId('set-column-name:file.modified').press('Enter');
+  await expect(page.getByTestId('set-head:file.modified')).toHaveText('Changed');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - key: file.modified\n    name: Changed\n');
+  await page.getByTestId('set-column-name:file.modified').fill('');
+  await page.getByTestId('set-column-name:file.modified').press('Enter');
+  await expect(page.getByTestId('set-column-name:file.modified')).toHaveValue('Modified');
   await page.getByTestId('set-column-remove:file.modified').click();
   await page.getByTestId('set-column-open:file.modified-by').click();
   await page.getByTestId('set-column-remove:file.modified-by').click();
@@ -365,6 +373,37 @@ test('a box checked while a list asked for before it is on its way: the list, an
   await letGo();
   await expect.poll(() => readIn(`${folder}/milk.md`)).toContain('\ndone: true\n');
   await expect(box).toBeChecked();
+});
+
+test('a set’s columns arranged by their headings (0144); a file shown as it is in one, the way back over it (0764)', async ({ page }) => {
+  const folder = `headings-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
+  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  writeFileSync(join(E2E.dir, folder, 'map.png'), Buffer.from(pixel, 'base64'));
+  writeFileSync(join(E2E.dir, folder, '.kuraa-set.yml'), 'properties:\n  - key: done\n    name: Done\n    type: checkbox\n  - key: due\n    name: Due\n    type: date\nviews:\n  - type: list\n');
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=writer%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  const heads = page.getByTestId('set-head').locator('button');
+  await expect(heads).toHaveText(['Title', 'Done', 'Due']);
+  await page.getByTestId('set-head:due').dragTo(page.getByTestId('set-head:title'), { targetPosition: { x: 3, y: 8 } });
+  await expect(heads).toHaveText(['Due', 'Title', 'Done']);
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toMatch(/key: due[\s\S]*key: done[\s\S]*titleAt: 1/);
+  // Pressed, a heading still sorts.
+  await page.getByTestId('set-head:due').click();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('key: due\n      order: ascending');
+
+  // The picture, found by its name: its set over it, clear of its bar; clicked, the set's list.
+  await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+KeyP`);
+  await page.keyboard.type(`${folder}/map`);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('image-file')).toBeVisible();
+  const crumb = page.getByTestId(`document-crumb:${folder}`);
+  await expect(crumb).toHaveText(folder);
+  const bar = (await page.getByTestId('shown-file-band').locator('> *').first().boundingBox())!;
+  const over = (await page.getByTestId('document-crumbs').boundingBox())!;
+  expect(over.y + over.height).toBeLessThanOrEqual(bar.y + 1);
+  await crumb.click();
+  await expect(page.getByTestId('set-view')).toBeVisible();
 });
 
 test('a set left without columns opens again as its list, its columns not opened each time', async ({ page }) => {

@@ -75,6 +75,12 @@ describe('the file tree for the keyboard', () => {
     expect(treeKey(all, 'a.md', 'x')).toBeNull();
   });
 
+  it('opens a folder’s own text with Enter (0147), its folding left to → and ←', () => {
+    const rows = visibleItems(buildTree([...files, file('notes/index.md', 'Notes')], undefined, (folder) => (folder === 'notes' ? 'index.md' : null)), new Set());
+    expect(treeKey(rows, 'notes', 'Enter')).toEqual({ kind: 'open', path: 'notes/index.md' });
+    expect(treeKey(rows, 'notes', 'Delete')).toEqual({ kind: 'delete', path: 'notes' });
+  });
+
   it('never opens a folder that is one thing (0149: a document set): shown with Enter or Space', () => {
     const whole = visibleItems(buildTree(files), new Set(), (f) => f === 'notes');
     expect(whole.map((x) => x.path)).toEqual(['notes', 'a.md', 'b.md', 'data.bin']);

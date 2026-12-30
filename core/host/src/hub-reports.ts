@@ -30,6 +30,8 @@ export interface HubReportsPort {
   places(): Promise<{ name: string; to: string | null; reached: boolean }[]>;
   deviceName(): Promise<string>;
   list(): HubWorkspace[];
+  /** How each workspace open here stands, in a line each (0744); one that cannot be read says so. */
+  health(): Promise<string[]>;
   /**
    * On a device others use too (0402, 0479): what tells their lines in the device's one log apart from this person's,
    * for a report to hold none of theirs (0998); null, or none, where the device keeps this person alone.
@@ -153,6 +155,8 @@ export class HubReports {
       // The joins that failed here lately, each with what it tried (0996): the process's, so none where others use the
       // device too (0998), whose they were not known.
       ...(apart ? {} : { joins: failedJoins() }),
+      // Read whole, so only where a person asked: not each day, nor as it starts after a stop.
+      ...(why === 'asked' ? { health: await this.p.health() } : {}),
     }, undefined, apart);
   }
 

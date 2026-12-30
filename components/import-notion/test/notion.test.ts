@@ -21,8 +21,8 @@ const enc = (s: string) => encodeURIComponent(s).replace(/%2F/g, '/');
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** A page as Notion's HTML export writes one. */
-const page = (title: string, body: string, props = '') =>
-  `<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><title>${title}</title><style>body{color:red}</style></head><body><article id="x" class="page sans"><header><h1 class="page-title">${title}</h1><p class="page-description"></p>${props ? `<table class="properties"><tbody>${props}</tbody></table>` : ''}</header><div class="page-body">${body}</div></article></body></html>`;
+const page = (title: string, body: string, props = '', icon = '') =>
+  `<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"/><title>${title}</title><style>body{color:red}</style></head><body><article id="x" class="page sans"><header>${icon ? `<div class="page-header-icon undefined">${icon}</div>` : ''}<h1 class="page-title">${title}</h1><p class="page-description"></p>${props ? `<table class="properties"><tbody>${props}</tbody></table>` : ''}</header><div class="page-body">${body}</div></article></body></html>`;
 const prop = (type: string, name: string, cell: string) => `<tr class="property-row property-row-${type}"><th><span class="icon property-icon"></span>${name}</th><td>${cell}</td></tr>`;
 const row = (status: string, tags: string[], due: string, done: boolean, estimate: number) => [
   prop('status', 'Status', `<span class="status-value select-value-color-green"><div class="status-dot"></div>${status}</span>`.replace('status-value', 'selected-value status-value')),
@@ -46,11 +46,11 @@ function exportFiles(): Map<string, Uint8Array> {
       `<figure class="link-to-page"><a href="${enc(`${w}/Tasks ${DB}.html`)}">Tasks</a></figure>`,
       `<p>Elsewhere: <a href="https://example.org/">a site</a>, and <a href="https://www.notion.so/Chapter-One-${CH}?pvs=21">a link copied in Notion</a>.</p>`,
     ].join('')),
-    [`${w}/Chapter One ${CH}.html`]: page('Chapter One', `<h2 id="h" class="">The quay</h2><p>Boats, back to <a href="../${enc(`${w}.html`)}">the start</a>, or <a href="#h">up</a>.</p>`),
+    [`${w}/Chapter One ${CH}.html`]: page('Chapter One', `<h2 id="h" class="">The quay</h2><p>Boats, back to <a href="../${enc(`${w}.html`)}">the start</a>, or <a href="#h">up</a>.</p>`, '', '<span class="icon">🌊</span>'),
     [`${w}/map.png`]: PNG,
     [`${w}/stray.pdf`]: PNG,
     [`${w}/Tasks ${DB}.html`]: page('Tasks', `<table class="collection-content"><thead><tr><th>Name</th></tr></thead><tbody><tr id="r2"><td class="cell-title"><a href="${enc(`Tasks ${DB}/Second ${SECOND}.html`)}">Second</a></td></tr><tr id="r1"><td class="cell-title"><a href="${enc(`Tasks ${DB}/First ${FIRST}.html`)}">First</a></td></tr></tbody></table>`),
-    [`${w}/Tasks ${DB}/First ${FIRST}.html`]: page('First', '<p>The first task.</p>', row('Done', ['a', 'b'], 'January 5, 2024', true, 3)),
+    [`${w}/Tasks ${DB}/First ${FIRST}.html`]: page('First', '<p>The first task.</p>', row('Done', ['a', 'b'], 'January 5, 2024', true, 3), '<img class="icon" src="picture.png"/>'),
     [`${w}/Tasks ${DB}/Second ${SECOND}.html`]: page('Second', '', row('Not started', ['b'], 'January 8, 2024', false, 5)),
   };
   return new Map(Object.entries(files).map(([p, v]) => [`${ROOT}/${p}`, typeof v === 'string' ? t.encode(v) : v]));
@@ -174,6 +174,11 @@ describe('planning an export', async () => {
     expect(header('imports/Writing/index.md')).toMatchObject({ title: 'Writing', 'kuraa-document-id': 'id00001' });
     expect(text('imports/Writing/.kuraa-order')).toMatch(/chapter-one\.md\nTasks\n$/);
     expect(header('imports/Writing/chapter-one.md')).toMatchObject({ title: 'Chapter One', 'kuraa-document-id': 'id00002' });
+  });
+
+  it('keeps a page’s icon where it is an emoji, not a picture', () => {
+    expect(header('imports/Writing/chapter-one.md').icon).toBe('🌊');
+    expect('icon' in header('imports/Writing/Tasks/first.md')).toBe(false);
   });
 
   it('makes links between pages Kuraa’s, a link to a database its words, and keeps others', () => {

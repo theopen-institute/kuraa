@@ -59,7 +59,7 @@ import { ORDER_FILE, followOrders, ordersAfterRestore, writeOrders } from './ord
 import { HELD_ID } from './deleted-files.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { shownBackup } from './sites.js';
-import { rereadNamed, workspaceHealth } from './health.js';
+import { healthOf } from './health.js';
 
 /** What the host's own routes reach of it beyond its ports (0792 R4): its access, and the workspace's name, runs, syncing and devices as the page asks for them. Host implements it. */
 export interface HostServed {
@@ -855,17 +855,7 @@ const peerRoutes: Route[] = [
   }),
   // What the workspace is made of, counted (0744): its owner's and admins', who can do something about what it shows;
   // anyone's where it has no policy yet (everyone has the same say) or does not sync.
-  served(ACCESS.health, { gate: 'admin' }, async ({ host }) => {
-    const peers = host.peers;
-    const id = peers?.node.identity;
-    return workspaceHealth({
-      dir: host.dir,
-      repo: host.git,
-      peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused(), sealedDamaged: () => peers.node.sealedDamaged(), logsKept: () => peers.node.logsKept(), reread: () => rereadNamed(id), apart: () => peers.apart() } : null,
-      facts: host.device.pastVersions,
-      fetched: host.pastVersions.fetched,
-    });
-  }),
+  served(ACCESS.health, { gate: 'admin' }, async ({ host }) => healthOf(host)),
   served(ACCESS.rules, async ({ host }) => (host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] })),
   // A clash's losing change made again, on purpose, after both (0078): an admin's (as the change needs).
   served(ACCESS.redo, { gate: 'invites' }, async ({ host, params }) => {

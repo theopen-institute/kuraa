@@ -7,7 +7,8 @@
 //
 //   Kuraa                               your workspaces
 //   Kuraa --open <folder>               your workspaces, with <folder> added and open
-//   Kuraa --join <url> --token <t>      join a shared host or hub; none of its own
+//   Kuraa --join <url> --token-file <f>  join a shared host or hub, its access code in a file; none of its own
+//                                       (--token <t> too, seen by the computer's other users)
 //   and the Electron app's other flags (--workspaces, --engine, --format, …: src/host.ts)
 //
 // The window shows only the app's own pages, its hub's, and a joined host's:

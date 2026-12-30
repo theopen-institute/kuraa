@@ -77,6 +77,8 @@ export type { RoomView };
 export interface PortOptions {
   /** Told when a page says its start went (WORKSPACE.started, 0981): its first screen answered (0986). */
   pageStarted?: () => void;
+  /** Whether the app is away (a phone's, in the background: 0984), its hub's to say. Absent: never. */
+  away?: () => boolean;
   /**
    * Where renders run their WebAssembly, for a host that runs none (0300: the app's render page, RenderPage); absent,
    * renderers run it themselves.

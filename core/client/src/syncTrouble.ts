@@ -81,6 +81,8 @@ export type SyncHealth = 'good' | 'delayed' | 'failing' | 'offline';
 export interface TroubleLine {
   level: 'delayed' | 'failing';
   text: string;
+  /** A server this person runs that it is about, by its key: seen to in its own view, in Your servers. */
+  yourServer?: string;
 }
 
 /**
@@ -106,8 +108,8 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now(), yours:
   }
   const devices = state.standings.filter((s) => s.kind === 'device');
   const said = new Set<string>();
-  const once = (level: TroubleLine['level'], text: string) => {
-    if (!said.has(text)) out.push({ level, text });
+  const once = (level: TroubleLine['level'], text: string, server?: string) => {
+    if (!said.has(text)) out.push({ level, text, ...(server && yours.has(server) ? { yourServer: server } : {}) });
     said.add(text);
   };
   // Kuraas apart (0995): the colour says what it does to this device's work, the words what to do or who does it. Cut
@@ -122,15 +124,15 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now(), yours:
   for (const d of devices) {
     const who = label({ name: d.name, person: d.person ?? null });
     if (d.why?.reason === 'newer-kuraa') once(cutOff ? 'failing' : 'delayed', S.syncTrouble.newer(who));
-    else if (d.why?.reason === 'older-kuraa' && d.server && cutOff) once('failing', yours.has(d.id) ? S.syncTrouble.yourServerOlder(d.name) : S.syncTrouble.serverOlder(d.name));
+    else if (d.why?.reason === 'older-kuraa' && d.server && cutOff) once('failing', yours.has(d.id) ? S.syncTrouble.yourServerOlder(d.name) : S.syncTrouble.serverOlder(d.name), d.id);
     if (!d.server || !d.connected) continue;
     // A server's trouble (0995 steps 2, 3): to whoever runs it, what to do there; to others, whose it is to mend.
     const runs = yours.has(d.id);
     if (d.why?.reason === 'lacks-yours' && d.since && now - d.since >= LONG_BEHIND_MS) {
       const since = time(new Date(d.since).toISOString());
-      once('delayed', runs ? S.syncTrouble.yourServerBehind(d.name, since) : S.syncTrouble.serverBehind(d.name, since));
+      once('delayed', runs ? S.syncTrouble.yourServerBehind(d.name, since) : S.syncTrouble.serverBehind(d.name, since), d.id);
     }
-    if (d.why?.reason === 'full') once('failing', runs ? S.syncTrouble.yourServerFull(d.name) : S.syncTrouble.serverFull(d.name));
+    if (d.why?.reason === 'full') once('failing', runs ? S.syncTrouble.yourServerFull(d.name) : S.syncTrouble.serverFull(d.name), d.id);
   }
   // A server is always on: none connected for long, while online, is something wrong (this device removed while it was away, say).
   if (!state.offline && devices.some((d) => d.server) && !devices.some((d) => d.connected) && state.noContactSince && now - state.noContactSince >= NO_CONTACT_MS)

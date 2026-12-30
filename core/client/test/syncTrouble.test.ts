@@ -65,7 +65,7 @@ describe('what keeps a workspace from syncing', () => {
     // One server still on this Kuraa: work still goes through it.
     expect(lines([one, device({ name: 'three.example.org', server: true })], [one.key])).toEqual([]);
     expect(lines([one, two], [one.key])).toEqual([
-      { level: 'failing', text: 'Your server one.example.org runs an older Kuraa, so this device can’t sync with it. Update it in Settings › You › Your servers.' },
+      { level: 'failing', text: 'Your server one.example.org runs an older Kuraa, so this device can’t sync with it. Update it in Settings › You › Your servers.', yourServer: one.key },
       { level: 'failing', text: 'The server two.example.org runs an older Kuraa. This device can’t sync with it until whoever runs it updates it.' },
     ]);
     // One older, one newer: none syncs with this one; the newer says to update here, red.
@@ -77,10 +77,10 @@ describe('what keeps a workspace from syncing', () => {
     const behind = (since: number) => device({ name: 'srv', server: true, holdsMine: false, behindSince: since });
     expect(lines([behind(NOW - 2 * MIN)])).toEqual([]);
     expect(lines([behind(NOW - 20 * MIN)])).toEqual([{ level: 'delayed', text: expect.stringMatching(/^The server srv has been missing some of your work since .*\. Kuraa keeps sending it\. If this lasts, tell whoever runs it\.$/) }]);
-    expect(lines([behind(NOW - 20 * MIN)], ['srv'])).toEqual([{ level: 'delayed', text: expect.stringMatching(/^Your server srv has been missing some of your work since .*\. Check that it is running and up to date in Settings › You › Your servers\.$/) }]);
+    expect(lines([behind(NOW - 20 * MIN)], ['srv'])).toEqual([{ level: 'delayed', text: expect.stringMatching(/^Your server srv has been missing some of your work since .*\. Check that it is running and up to date in Settings › You › Your servers\.$/), yourServer: 'srv' }]);
     const full = device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } });
     expect(lines([full])).toEqual([{ level: 'failing', text: 'The server srv has stopped taking in work: its disk is nearly full. Whoever runs it has to free space on it.' }]);
-    expect(lines([full], ['srv'])).toEqual([{ level: 'failing', text: 'Your server srv has stopped taking in work: its disk is nearly full. Free space on the computer it runs on. Settings › You › Your servers shows what it keeps.' }]);
+    expect(lines([full], ['srv'])).toEqual([{ level: 'failing', text: 'Your server srv has stopped taking in work: its disk is nearly full. Free space on the computer it runs on. Settings › You › Your servers shows what it keeps.', yourServer: 'srv' }]);
   });
 
   it('says nothing of devices that are all off, unless a server is among them, or this computer is offline', () => {

@@ -6,7 +6,7 @@ changes: []
 # 0742 · Disk use in Settings › Host
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md) and [1066](1066-the-state-folder-sorted.md).
+> Changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md), [1066](1066-the-state-folder-sorted.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 **Status: built.** Asked by the owner (2026-12-14): *"a panel in the host settings for local disk storage. It should show
@@ -42,7 +42,7 @@ anyone would look.
 ## Not decided
 
 - What else Kuraa keeps on the computer besides its workspaces (the packages and tools folder, a person's folder in
-  `~/.kuraa`, caches) is not counted here.
+  `~/.kuraa`, caches) is not counted here. *Done in [1106](1106-small-open-items-the-easy-ones.md).*
   *Partly built in [0900](0900-a-testers-fifth-round-second-quick-batch.md) and
   [1066](1066-the-state-folder-sorted.md); left: packages and tools, and caches.*
 

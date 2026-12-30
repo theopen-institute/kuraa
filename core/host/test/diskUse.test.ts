@@ -111,4 +111,18 @@ describe('disk use', () => {
     expect(u.kept!.files).toBe(1);
     expect(u.kept!.bytes).toBeGreaterThanOrEqual(5000);
   });
+
+  it('counts the packages, tools and caches beside the workspaces together, none where no folder of theirs is there', async () => {
+    const a = workspace();
+    const top = temp();
+    const reader = new DiskUseReader({ root: () => a.dir, entries: () => [], tools: () => [join(top, 'engines'), join(top, 'cache')] });
+    expect((await reader.read()).tools).toBeNull();
+    for (const f of ['engines', 'cache']) {
+      mkdirSync(join(top, f));
+      writeFileSync(join(top, f, 'x'), 'x'.repeat(5000));
+    }
+    const { tools } = await reader.read();
+    expect(tools!.files).toBe(2);
+    expect(tools!.bytes).toBeGreaterThanOrEqual(10_000);
+  });
 });

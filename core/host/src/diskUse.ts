@@ -3,8 +3,9 @@
 // Kuraa's own folder in it, but with the sealed copy of the history kept there, 0895) and Kuraa's records (the rest of
 // that folder, `kuraa/`: the records of who is in it, the base putting them in order, and what this device keeps for
 // it), each in bytes on the disk and a count (files, versions, records);
-// what is kept of workspaces deleted or taken off where there is no Trash (0900); and what is free on the disk new
-// workspaces go to. Read from the disk as asked, never kept: the owner's alone (0047).
+// what is kept of workspaces deleted or taken off where there is no Trash (0900); the packages, tools and caches Kuraa
+// keeps beside them; and what is free on the disk new workspaces go to. Read from the disk as asked, never kept: the
+// owner's alone (0047).
 import { lstat, opendir, readFile, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { inState, stateDirIn, type StateFolder } from './base/stateFolder.js';
@@ -42,6 +43,8 @@ export interface DiskUse {
   kept: Taken | null;
   /** Histories whose folder is gone, kept for no workspace listed (1066: leftHistories.ts). */
   left: LeftHistory[];
+  /** The packages and tools Kuraa fetched, and what it can make or fetch again (this computer's cache); null where there are none. */
+  tools: Taken | null;
   /** The disk new workspaces go to: bytes free on it and its size (null where the system does not say). */
   disk: { free: number; size: number } | null;
 }
@@ -155,7 +158,7 @@ async function diskOf(dir: string): Promise<DiskUse['disk']> {
 export class DiskUseReader {
   private running: Promise<DiskUse> | null = null;
 
-  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean; left?: () => Promise<LeftHistory[]>; kept?: () => string }) {}
+  constructor(private readonly o: { root: () => string; entries: () => readonly { id: string; name: string; dir: string; repository?: string }[]; removed?: (id: string) => boolean; left?: () => Promise<LeftHistory[]>; kept?: () => string; tools?: () => string[] }) {}
 
   read(): Promise<DiskUse> {
     this.running ??= this.work().finally(() => (this.running = null));
@@ -166,6 +169,12 @@ export class DiskUseReader {
     const workspaces: WorkspaceDiskUse[] = [];
     for (const e of this.o.entries().filter((e) => !this.o.removed?.(e.id))) workspaces.push(await workspaceDiskUse(e));
     const kept = this.o.kept ? await taken(this.o.kept()) : null;
-    return { workspaces, left: (await this.o.left?.()) ?? [], kept: kept?.files ? kept : null, disk: await diskOf(this.o.root()) };
+    const tools: Taken = { bytes: 0, files: 0 };
+    for (const dir of this.o.tools?.() ?? []) {
+      const t = await taken(dir);
+      tools.bytes += t?.bytes ?? 0;
+      tools.files += t?.files ?? 0;
+    }
+    return { workspaces, tools: tools.files ? tools : null, left: (await this.o.left?.()) ?? [], kept: kept?.files ? kept : null, disk: await diskOf(this.o.root()) };
   }
 }

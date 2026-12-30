@@ -9,6 +9,7 @@ import { lstat, opendir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
 import type { Repository } from './repository.js';
 import { carriedIn, type Carried } from './carries/index.js';
+import type { HostPorts } from './host-ports.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -285,4 +286,34 @@ export async function workspaceHealth(o: {
     p?.apart ? p.apart().catch(() => []) : [],
   ]);
   return { records, history, files, carries: carriedIn(o.dir), pastVersions, wholeCopies, fromServers, sealedRefused, sealedDamaged, logsKept, reread, apart };
+}
+
+/** The health of the workspace a host serves, as asked now. */
+export function healthOf(host: Pick<HostPorts, 'dir' | 'git' | 'peers' | 'device' | 'pastVersions'>): Promise<WorkspaceHealth> {
+  const peers = host.peers;
+  const id = peers?.node.identity;
+  return workspaceHealth({
+    dir: host.dir,
+    repo: host.git,
+    peers: peers && id ? { workspace: peers.node.ws.id, records: () => id.records(), settled: () => id.settled(), wholeCopies: () => peers.node.wholeCopies(), fromServers: (since) => id.changesFromServers(since), sealedRefused: () => peers.node.sealedRefused(), sealedDamaged: () => peers.node.sealedDamaged(), logsKept: () => peers.node.logsKept(), reread: () => rereadNamed(id), apart: () => peers.apart() } : null,
+    facts: host.device.pastVersions,
+    fetched: host.pastVersions.fetched,
+  });
+}
+
+/** A workspace's health in a line, for a report of what went wrong (0936): counts alone, no person nor file named. */
+export function healthLine(h: WorkspaceHealth): string {
+  const files = h.files ? `${Object.values(h.files.counts).reduce((n, c) => n + c, 0)} files, ${Math.round(h.files.bytes / 1e6)} MB` : 'files not read';
+  const versions = h.history ? `${h.history.versions} versions, ${h.history.lastWeek} in the last week` : 'history not read';
+  const r = h.records;
+  const records = r ? `${r.held} records, ${r.lastDay} in the last day, ${r.order ? `${r.order.settled} of ${r.order.records} settled` : 'none settled'}, ${r.checkpoints.count} checkpoints` : 'not syncing';
+  const notCarried = h.carries.filter((c) => !c.carried);
+  return [
+    files, versions, records,
+    ...(notCarried.length ? [`not carried to this version: ${notCarried.map((c) => c.id).join(', ')}`] : []),
+    ...(h.pastVersions?.lacking ? [`${h.pastVersions.lacking.versions} past versions lacking`] : []),
+    ...(h.sealedRefused?.length ? [`${h.sealedRefused.length} sealed copies refused`] : []),
+    ...(h.sealedDamaged?.length ? [`${h.sealedDamaged.length} sealed copies damaged`] : []),
+    ...(h.apart?.length ? [`${h.apart.length} devices with a history of their own`] : []),
+  ].join('; ');
 }

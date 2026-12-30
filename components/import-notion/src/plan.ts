@@ -1,6 +1,6 @@
 // A Notion export (HTML) planned as a folder (0194):
 //
-//   a page                  a document: its title, its text, the images and files it shows in its own files folder
+//   a page                  a document: its title, its icon (an emoji's), its text, the images and files it shows in its own files folder
 //   a page with pages in it a folder, its own text its index.md (0147), its pages in it in the order it shows them
 //   a database              a document set (0142): a folder of its rows, each a document whose header holds its
 //                           properties, the set's columns their kinds (checkbox, number, date, select, tags, text)
@@ -29,7 +29,7 @@ export type ColumnType = 'checkbox' | 'number' | 'date' | 'select' | 'tags' | 't
  * Header fields a property may not be written as: the document's own, and fields other parts of Kuraa read (its own,
  * 0207, by their names before too; and any beginning `kuraa-`).
  */
-const RESERVED = new Set(['title', 'body', 'bibliography', 'references', 'lang', 'synopsis', 'label', 'keywords', ...['document-id', 'zotero-note', 'linked-by', 'linked-by-id'].flatMap((f) => fieldNames(kuraaField(f)))]);
+const RESERVED = new Set(['title', 'icon', 'body', 'bibliography', 'references', 'lang', 'synopsis', 'label', 'keywords', ...['document-id', 'zotero-note', 'linked-by', 'linked-by-id'].flatMap((f) => fieldNames(kuraaField(f)))]);
 
 /** A header field for a property's name (`Due date` → `due-date`), unique among `used`. */
 export function keyFor(name: string, used: Set<string>): string {
@@ -269,10 +269,11 @@ export async function planNotion(input: PlanInput, newId: () => string = newDocu
   // ── The folder: each page, folder and database in its place.
   const documentOf = (page: string, header: Record<string, unknown> = {}): PlannedDocument => {
     const mine = media.get(page);
+    const { title, icon } = info.get(page)!;
     return {
       kind: 'document',
-      title: info.get(page)!.title,
-      header: { [DOCUMENT_ID_FIELD]: docIds.get(page), ...header },
+      title,
+      header: { [DOCUMENT_ID_FIELD]: docIds.get(page), ...(icon ? { icon } : {}), ...header },
       body: texts.get(page) ?? '',
       media: mine ? [...mine].map(([path, name]) => ({ name, bytes: files.get(path)! })) : [],
     };

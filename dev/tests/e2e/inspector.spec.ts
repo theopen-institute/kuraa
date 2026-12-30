@@ -68,6 +68,12 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await page.getByTestId(`bookmarks-option:${b}`).click();
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
     await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/kuraa-bookmarks:\n {2}- doc:[a-z0-9]{8}\n/);
+    // Taken away, and made again by dragging the document onto the bookmarks from the file tree.
+    await page.getByTestId('bookmarks').getByTestId('bookmark').hover();
+    await page.getByTestId('bookmarks').getByTestId('bookmark').locator('.links-bookmarks-remove').click();
+    await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveCount(0);
+    await page.getByTestId(`file:${b}`).dragTo(page.getByTestId('bookmarks'));
+    await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
     await page.getByTestId('bookmarks').getByTestId('bookmark').locator('.links-bookmarks-open').click();
     await expect(page.getByTestId('editor').first()).toContainText('Small ones.');
     // Open as another document is: its own details now.

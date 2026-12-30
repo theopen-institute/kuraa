@@ -15,6 +15,7 @@ import STYLES from './styles.css?inline';
 // Loaded when first shown, not as the app starts (0910).
 const DevicesView = defineAsyncComponent(() => import('./DevicesView.vue'));
 const DocumentPage = defineAsyncComponent(() => import('./DocumentPage.vue'));
+const FolderLinksHere = defineAsyncComponent(() => import('./FolderLinksHere.vue'));
 const DevicesSettings = defineAsyncComponent(() => import('./DevicesSettings.vue'));
 
 /** A tablet with lines written on it, drawn as files' icons are (thin strokes on a 16 by 16 grid). */
@@ -32,6 +33,18 @@ export const devicesClient = definePage('devices', (ctx) => ({
       label: S.settingsYou,
       mount(element, frame) {
         const app = createApp(DevicesSettings, { ctx, keyHere: frame.keyHere });
+        app.mount(element);
+        return () => app.unmount();
+      },
+    }),
+    // The open workspace's folders linked to a tablet's (0465), beside its linked sites (1086).
+    contribute(SHELL_SETTINGS, {
+      place: 'open-workspace',
+      label: S.settingsHere,
+      mount(element, frame) {
+        // Left out until its part is loaded and says there is something.
+        frame.show?.(false);
+        const app = createApp(FolderLinksHere, { ctx, show: frame.show });
         app.mount(element);
         return () => app.unmount();
       },

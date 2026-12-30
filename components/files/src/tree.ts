@@ -47,6 +47,8 @@ export interface TreeItem {
   level: number;
   /** A folder showing what is in it. */
   expanded: boolean;
+  /** A folder's own text (0147), which Enter opens as a click on its row does. */
+  text?: string;
   /** A folder that is one thing, never opened (0149: a document set): shown, not opened. */
   whole?: boolean;
 }
@@ -121,7 +123,7 @@ export function visibleItems(root: Folder, collapsed: ReadonlySet<string>, whole
       continue;
     }
     const expanded = !collapsed.has(c.folder.path);
-    out.push({ path: c.folder.path, folder: true, level, expanded });
+    out.push({ path: c.folder.path, folder: true, level, expanded, ...(c.folder.text?.type ? { text: c.folder.text.path } : {}) });
     if (expanded) out.push(...visibleItems(c.folder, collapsed, whole, level + 1));
   }
   return out;
@@ -181,7 +183,7 @@ export type TreeAction = { kind: 'expand' | 'collapse' | 'open' | 'show' | 'rena
 /**
  * The tree's own keys, those reka-ui's tree has not (it moves with ↑ ↓ Home End, goes into and out of folders with →
  * and ←, which open and close them, and goes to a row by its name's first letters, 0512): Enter (or Space) opens a
- * file, or opens and closes a folder (shows a whole one, 0149); F2 renames; Delete deletes; Shift+F10 (or the menu
+ * file or a folder's own text (0147), or opens and closes a folder without (shows a whole one, 0149); F2 renames; Delete deletes; Shift+F10 (or the menu
  * key) shows its menu; Alt+↑ and Alt+↓ move it up and down its folder (0093). Null if the key does nothing here.
  */
 export function treeKey(items: readonly TreeItem[], current: string, key: string, shift = false, alt = false): TreeAction | null {
@@ -192,6 +194,7 @@ export function treeKey(items: readonly TreeItem[], current: string, key: string
     case 'Enter':
     case ' ':
       if (item.whole) return { kind: 'show', path: item.path };
+      if (item.text) return { kind: 'open', path: item.text };
       return item.folder ? { kind: item.expanded ? 'collapse' : 'expand', path: item.path } : { kind: 'open', path: item.path };
     case 'F2': return { kind: 'rename', path: item.path };
     case 'Delete': return { kind: 'delete', path: item.path };

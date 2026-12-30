@@ -547,6 +547,7 @@ export const identityStrings = {
     restartByHand: 'Restart it where it runs.',
     /** A newer release (0951), under How it stands: for its owner, Update… beside it. */
     newer: (version: string) => `Kuraa ${version} is available.`,
+    notes: 'Release notes',
     update: 'Update…',
     updateAsk: (name: string, version: string, restarts: boolean) => restarts
       ? `Update ${name} to Kuraa ${version}? It restarts, and people using it are cut off for a moment.`

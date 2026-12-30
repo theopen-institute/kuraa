@@ -5,6 +5,10 @@ changes: [0218]
 ---
 # 0990 · Search by links and citations
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+<!-- /made -->
+
 **Status: built.** Settles 0218's *Other contributors*, for links and citations: `links-to:` and `linked-from:` from
 Links, `cites:` from the Library, on Search's point (`search.properties`). A document's own files are left for later.
 
@@ -42,4 +46,4 @@ contract, and the Library depending on it in turn would make the two depend on e
   small as links.
 - **Citations in the index.** `cites:` parses each document with an `@` at each search that asks. Where that is slow,
   the workspace's index could keep each document's keys, as it keeps its links (a reader of citations in a type's
-  semantics, 0428).
+  semantics, 0428). *Done in [1106](1106-small-open-items-the-easy-ones.md).*

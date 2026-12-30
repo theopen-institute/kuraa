@@ -1959,6 +1959,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       @invite="invite"
       @rejoin="chosen && (addingWorkspace = { id: chosen, name: workspace?.name ?? S.app.thisWorkspace })"
       @open-yours="(w) => void openYours(w)"
+      @your-server="openYourServer"
       @permissions="openPermissions"
       @open-document="(p: string) => select(p)"
       @open-file="(p: string) => (fileByPath.has(p) ? select(p) : void refreshTree().then(() => select(p)))"

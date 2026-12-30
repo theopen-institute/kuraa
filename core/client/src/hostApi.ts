@@ -1,6 +1,7 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef } from '@kuraa-writer/run-kit';
 import { inLane } from './openingLane.js';
+import { lastOr } from './lastAnswers.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, ROUTE_ERRORS, RouteError, codeOfStatus, failureOf, isBytes, isStream, pathWith, queryString, type FeatureSettings, type Json, type RouteDef, type RouteErrorCode, type StreamLine } from '@kuraa-writer/feature-kit';
 import { ACCESS, ACCOUNT, addressOf, BACKUPS, CREDENTIALS, DRAWINGS, FEATURES, FILES, HISTORY, LANGUAGES, OPENING, OUTSIDE_LINKS, PAIRING, PEERS, PERSON, RENDERS, RUNS, STYLES, THEMES, TOOLS, WORKSPACE, WRITING, type AccountAskFor, type AccountGrant, type Asker, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type KeptDrawing, type OutsideLinkView, type RenderFormat, type RenderState, type RunRequest } from '@kuraa-writer/core-routes';
@@ -231,7 +232,16 @@ export class HostApi {
     return (await res.json()) as CoreReply<D>;
   }
 
-  workspace() { return this.call(WORKSPACE.info); }
+  /**
+   * A question of the page's first screen (1100): answered from what the page last had of it, the first time it asks, and
+   * asked all the same (lastAnswers.ts).
+   */
+  protected first<D extends CoreRoute>(def: D, ...[input]: CallInput<D>): Promise<CoreReply<D>> {
+    const at = this.baseUrl.replace(/\/$/, '') + addressOf(def, (input ?? {}) as { params?: Record<string, string>; query?: unknown });
+    return lastOr(at, () => this.call(def, ...([input] as CallInput<D>)));
+  }
+
+  workspace() { return this.first(WORKSPACE.info); }
   /** How the page's start went, for the host's log (0981): its steps in milliseconds from `origin`, when it began to load. */
   async started(origin: number, marks: Record<string, number>) { await this.call(WORKSPACE.started, { body: { origin, marks } }); }
   /** Rename the workspace for everyone (0061): committed, and synced to every device. */
@@ -239,7 +249,7 @@ export class HostApi {
     return (await this.call(WORKSPACE.rename, { body: { name, by } })).name;
   }
   /** `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
-  tree(shown = false) { return this.call(FILES.tree, { query: shown ? { shown: '1' } : {} }); }
+  tree(shown = false) { return shown ? this.first(FILES.tree, { query: { shown: '1' } }) : this.call(FILES.tree, { query: {} }); }
   /** A folder's order (0093): its files' and folders' names as arranged ('' the top level; none: by name). */
   /** A document's header fields set, open or not (0096). */
   setHeader(path: string, fields: Record<string, unknown>, by: Asker) { return this.call(FILES.header, { body: { path, fields, by } }); }
@@ -365,7 +375,7 @@ export class HostApi {
   peerLinks() { return this.call(PEERS.links).then((r) => r.links); }
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
   /** Who may change a file (0066). */
-  access(path: string) { return this.call(ACCESS.file, { query: { path } }); }
+  access(path: string) { return this.first(ACCESS.file, { query: { path } }); }
   /** Whether you may make a file in a folder ('' the top), by the rules there (0508); a host from before says nothing: you may. */
   async mayMake(folder: string) { return (await this.call(ACCESS.mayMake, { query: { folder } })).may !== false; }
   /** Your changes that were not kept lately (1084), in every file. */
@@ -580,15 +590,15 @@ export class HostApi {
   /** A font file one of them brings (0212, step 3), by its place in its `fontFiles`: its bytes, checked by the host. */
   async themeFont(id: string, n: number): Promise<ArrayBuffer> { return (await this.call(THEMES.font, { params: { id, n: String(n) } })).arrayBuffer(); }
   /** Components' client halves the host serves (0196, step 6): each component's id, and where its module is. */
-  componentClients() { return this.call(FEATURES.clients).then((r) => r.clients); }
+  componentClients() { return this.first(FEATURES.clients).then((r) => r.clients); }
   /** A block's drawing for renders (0196, step 12), drawn here and kept by the host, which checks it again. */
   keepDrawing(d: KeptDrawing) { return this.call(DRAWINGS.keep, { body: d }); }
   /** Features (0082): how each the host has stands for this workspace. */
-  features() { return this.call(FEATURES.list).then((r) => r.features); }
+  features() { return this.first(FEATURES.list).then((r) => r.features); }
   /** Features the workspace has on that this host lacks, by id (0201). */
   missingFeatures() { return this.call(FEATURES.list).then((r) => r.missing ?? []); }
   /** What the workspace chose for its slots (0417 §7), by slot: a feature's id; one not named is Kuraa's own. */
-  slots() { return this.call(FEATURES.slots).then((r) => r.slots); }
+  slots() { return this.first(FEATURES.slots).then((r) => r.slots); }
   /** Choose the feature a slot of the workspace's takes, or (null) Kuraa's own, for everyone in it: the choices as they are then. */
   setSlot(slot: string, feature: string | null, by: { name: string; email: string; color: string }) {
     return this.call(FEATURES.setSlot, { body: { slot, feature, by } }).then((r) => r.slots);

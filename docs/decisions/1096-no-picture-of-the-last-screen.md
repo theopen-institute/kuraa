@@ -5,6 +5,10 @@ changes: [1094]
 ---
 # 1096 · No picture of the last screen as the iPhone app starts
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1099](1099-a-start-held-up-by-its-own-queues.md) and [1100](1100-the-page-starts-as-it-was-left.md).
+<!-- /made -->
+
 > Changes [1094](1094-the-last-screen-shown-as-the-app-starts.md), whose first step showed one.
 
 **Status: asked for by the owner (2026-12-29), 0.39.2 on their iPhone: *"The image loads. But it's unresponsive for
@@ -46,6 +50,7 @@ A start is made to feel short by being shorter.
 ## Later
 
 - The half second from the page served to the hub serving, and the one after it until the workspace shown is open: the
-  page is drawn by then, and waits for its files.
+  page is drawn by then, and waits for its files. *Done in [1099](1099-a-start-held-up-by-its-own-queues.md) and
+  [1100](1100-the-page-starts-as-it-was-left.md).*
 - The second or more from the files shown to the editor ready: what the components ask meanwhile (`details/documents`,
   `shapes/shapes`) takes the host over a second.

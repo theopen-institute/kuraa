@@ -1,6 +1,6 @@
 // libgit2's threads (0266, 0739) started before the host's code is evaluated (0358): a build's entry imports this first
 // (`@kuraa-writer/host/early`), so that each worker's engine and its bundle load while the host's code does, not after, when
-// its first call would wait for them (on an iPhone some 190 ms each, one after the other: 1097). repositoryThreaded.ts
+// its first call would wait for them (on an iPhone some 190 ms each, one after the other: 1099). repositoryThreaded.ts
 // takes one as each of its threads is first asked.
 // Only where a build names the worker (KURAA_GIT_WORKER); this module imports nothing of the host's, so that it runs
 // at once.
@@ -48,7 +48,7 @@ const where = process.env.KURAA_GIT_WORKER;
 // Not where libgit2 is in place (0), nor where its long calls alone are on a thread, started for them (long).
 if (where && process.env.KURAA_GIT_THREAD !== '0' && process.env.KURAA_GIT_THREAD !== 'long') {
   try {
-    // All of them (1097): a person's settings are a folder too, so with two workspaces each has one.
+    // All of them (1099): a person's settings are a folder too, so with two workspaces each has one.
     for (let n = libgitPoolSize(); n > 0; n--) {
       const worker = new Worker(where, { workerData: libgitWorkerData() });
       const e = { where, worker, failed: false };

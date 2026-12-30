@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-362 not decided and 601 left for later, in 440 records.
+364 not decided and 601 left for later, in 441 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 72
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 74
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -3272,8 +3272,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1096-no-picture-of-the-last-screen.md#later)):
 
-- The half second from the page served to the hub serving, and the one after it until the workspace shown is open: the page is drawn by then, and waits for its files.
 - The second or more from the files shown to the editor ready: what the components ask meanwhile (`details/documents`, `shapes/shapes`) takes the host over a second.
+
+### [1100](1100-the-page-starts-as-it-was-left.md) The page starts as it was left, and is typed in before its host answers
+
+*Not decided* ([Not decided](1100-the-page-starts-as-it-was-left.md#not-decided)):
+
+- What is typed before the host answers is only in the page until the room is there.
+- A document that someone else has made read-only for this person since the page was left: what is typed before the host says so is let go of, and nothing says it was.
+
+*Later* ([Later](1100-the-page-starts-as-it-was-left.md#later)):
+
+- The page itself sooner: its files served by the app, before the host's code is read (0.65 s on the owner's iPhone).
 
 ## How Kuraa is made
 

@@ -16,7 +16,7 @@ function host() {
 }
 const turn = () => new Promise((r) => setTimeout(r, 0));
 
-describe('what a page asks of a workspace still opening (1097)', () => {
+describe('what a page asks of a workspace still opening (1099)', () => {
   beforeEach(forgetLanes);
 
   it('leaves room for what is answered already: two of the rest at a time, the file list at once', async () => {

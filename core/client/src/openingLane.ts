@@ -1,4 +1,4 @@
-// What a page asks of a workspace still opening, sent so that what can be answered already is (1097). While a workspace on
+// What a page asks of a workspace still opening, sent so that what can be answered already is (1099). While a workspace on
 // this device opens, its hub answers its name, its file list and a file's text from disk (0741: EARLY, hub-pass.ts) and
 // holds everything else until it has opened. A browser has six connections to one address and no more: a page asking for
 // some twenty things at once had them all taken by what was held, and its file list waited behind them for the very

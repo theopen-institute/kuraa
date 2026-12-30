@@ -151,7 +151,7 @@ describe('a file action answered after another workspace was chosen', () => {
   });
 });
 
-describe('New document after… (1113)', () => {
+describe('New document after… (1115)', () => {
   const after = async (w: ReturnType<typeof twoWorkspaces>, path: string) => {
     await w.ops.fileMenu(path, { x: 0, y: 0 });
     w.ops.menuList.value.find((i) => i.testid === 'context:new-after')!.run?.();
@@ -187,7 +187,7 @@ describe('New document after… (1113)', () => {
   });
 });
 
-it('a drag takes the rows chosen with the one dragged, and none in a folder chosen twice (1113)', () => {
+it('a drag takes the rows chosen with the one dragged, and none in a folder chosen twice (1115)', () => {
   const w = twoWorkspaces();
   expect(w.ops.draggedWith('x.md')).toEqual(['x.md']);
   w.chosenRows.value = ['f/', 'f/z.md', 'x.md'];
@@ -197,7 +197,7 @@ it('a drag takes the rows chosen with the one dragged, and none in a folder chos
   w.stop();
 });
 
-it('a file’s fields changed are undone, and done again (1113)', async () => {
+it('a file’s fields changed are undone, and done again (1115)', async () => {
   const w = twoWorkspaces();
   w.ops.fieldsSet('x.pdf', null);
   expect(w.ops.undo()).toBe(true);

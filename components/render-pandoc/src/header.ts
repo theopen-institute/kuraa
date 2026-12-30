@@ -26,7 +26,7 @@ export interface HeaderOptions {
   /** Lists of figures and of tables at its start (0501: `lof`, `lot`, as Pandoc's LaTeX and Quarto name them). */
   lof: boolean;
   lot: boolean;
-  /** What it numbers counted within each chapter, *Figure 2.3* (1113: Quarto's `crossref: { chapters: true }`). */
+  /** What it numbers counted within each chapter, *Figure 2.3* (1115: Quarto's `crossref: { chapters: true }`). */
   byChapter: boolean;
 }
 

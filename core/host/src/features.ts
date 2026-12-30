@@ -109,7 +109,7 @@ export interface FeaturePort {
   isShown(path: string): boolean;
   /** A file shown as it is as text, where its format reads one (0213), read on this device and kept. */
   shownText(path: string): Promise<ShownText | null>;
-  /** The fields of a file that is not a document, wherever it keeps them (0766, 1113). */
+  /** The fields of a file that is not a document, wherever it keeps them (0766, 1115). */
   fileFields(path: string): Promise<{ [field: string]: Json } | null>;
   /** The workspace's history, read only (0125). */
   history: FeatureHistory;

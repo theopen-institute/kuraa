@@ -1,4 +1,4 @@
-// A book's front matter (1113): the documents its folder's Export marks so (a dedication, an epigraph), each of which
+// A book's front matter (1115): the documents its folder's Export marks so (a dedication, an epigraph), each of which
 // Compile joins as a div of its own, `::: {.kuraa-front-matter}`, at the book's start. Each goes after the title and
 // before the contents, on a page of its own; its headings are not numbered, nor in the contents. pandoc has no place
 // there for a document's text (its `include-before` comes before an HTML page's title, is in every chapter of an EPUB,

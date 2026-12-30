@@ -210,7 +210,7 @@ const canSave = computed(() => !!query.value.trim() && !caseSensitive.value && w
 const more = () => found.more();
 const matchCount = computed(() => result.value?.files.reduce((n, f) => n + f.lines.reduce((m, l) => m + l.marks.length, 0), 0) ?? 0);
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-/** A document's title, or the one given a file that is none (1113). */
+/** A document's title, or the one given a file that is none (1115). */
 const titled = (f: { title?: string | null; called?: string }) => f.title ?? f.called ?? null;
 /**
  * The files' titles as the page lists them, by path, for a file whose title the search's own index lacks (0877: a note's
@@ -244,7 +244,7 @@ function parts(l: SearchLine): { text: string; found: boolean }[] {
 }
 const openLine = (path: string, l: SearchLine) => props.ctx.files.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
 const openFile = (path: string, e?: MouseEvent) => props.ctx.files.open(path, undefined, { in: e ? openIn(e) : 'here' });
-/** A result's menu (1113): the ways of opening it that fit the window now (1016: a tab, beside, a peek over the page). */
+/** A result's menu (1115): the ways of opening it that fit the window now (1016: a tab, beside, a peek over the page). */
 function menuOf(path: string, e: MouseEvent) {
   e.preventDefault();
   const { window: win, files } = props.ctx;

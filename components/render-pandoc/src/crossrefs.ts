@@ -16,7 +16,7 @@
 //   a glossary's term    `@gls-entropy` (0499): the term's words, a link to it.
 //
 // Each kind is counted through the document, or, where the header asks (Quarto's `crossref: chapters`, a book's Export:
-// 1113), within each chapter, as "Figure 2.3": a chapter is a heading of the first level that is numbered. As LaTeX has
+// 1115), within each chapter, as "Figure 2.3": a chapter is a heading of the first level that is numbered. As LaTeX has
 // it, one that is not (`{-}`) goes on from the chapter before it, and before the first there is no chapter to name.
 
 /** A glossary term's label (0499), as format-pandoc's crossrefs.ts makes it (a test keeps them the same). */
@@ -67,7 +67,7 @@ export interface CrossrefOptions {
   /** Lists of figures and of tables at the start (the header's `lof`, `lot`). */
   lof?: boolean;
   lot?: boolean;
-  /** Counted within each chapter (the header's `crossref: chapters`: 1113). */
+  /** Counted within each chapter (the header's `crossref: chapters`: 1115). */
   byChapter?: boolean;
 }
 

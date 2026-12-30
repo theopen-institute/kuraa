@@ -91,7 +91,7 @@ describe('Compile', () => {
     expect((await post('heading', { folder: 'novel/research', heading: true })).status).toBe(200);
     expect(existsSync(join(dir, 'novel/research/.kuraa-compile.yml'))).toBe(false);
 
-    // A document front matter, and no longer (1113).
+    // A document front matter, and no longer (1115).
     expect((await post('front-matter', { path: 'novel/arrival.md', front: true })).status).toBe(200);
     expect(read('novel/.kuraa-compile.yml')).toMatch(/\nfront-matter:\n {2}- arrival.md\n$/);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Make arrival.md in novel/ front matter in Export');

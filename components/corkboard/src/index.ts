@@ -51,7 +51,7 @@ export async function cards(ctx: WorkspaceContext, folder: string): Promise<{ do
     const rest = p.slice(prefix.length);
     const slash = rest.indexOf('/');
     if (!type?.prose) {
-      // Any other file (a PDF, a picture): the details it was given (0766, 1113), where it was.
+      // Any other file (a PDF, a picture): the details it was given (0766, 1115), where it was.
       const fields = slash < 0 ? await ctx.fields(p) : null;
       const { synopsis, label, status } = detailsOf((k) => fields?.[k]);
       if (synopsis || label || status) documents[p] = { synopsis, label, status, words: 0, target: null };

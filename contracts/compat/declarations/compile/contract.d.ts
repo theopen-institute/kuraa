@@ -13,7 +13,7 @@ interface FolderCompile {
     format: CompileFormat | null;
     /** Names in the folder left out of any compile. */
     exclude: string[];
-    /** Names of the documents in the folder that are front matter: between a book's title page and its contents (1113). */
+    /** Names of the documents in the folder that are front matter: between a book's title page and its contents (1115). */
     frontMatter: string[];
     /** Whether its documents' titles are headings (false: they run on, a separator between: 0106). */
     titles: boolean;
@@ -25,7 +25,7 @@ interface FolderCompile {
     lof: boolean;
     lot: boolean;
     numbering: Numbering | null;
-    /** Its figures, tables and equations numbered within each chapter (Figure 2.3), where its chapters are numbered (1113). */
+    /** Its figures, tables and equations numbered within each chapter (Figure 2.3), where its chapters are numbered (1115). */
     figuresByChapter: boolean;
     separator: string | null;
     /** Its export style's id (0471), in place of the workspace's default. */

@@ -45,11 +45,11 @@ import type { EditorView } from 'prosemirror-view';
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 export const POINTS = Object.freeze({
-  // editor.plugins 1.4 (1113): the documents shown as one text with it (`EditorDocument.together`).
+  // editor.plugins 1.4 (1115): the documents shown as one text with it (`EditorDocument.together`).
   'editor.plugins': '1.4', // contribution point
   'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
-  // editor.embed 1.1 (1113): the documents a view shows as one text (`EmbedOptions.together`), and when an editor is open
+  // editor.embed 1.1 (1115): the documents a view shows as one text (`EmbedOptions.together`), and when an editor is open
   // (`EmbeddedEditor.opened`).
   'editor.embed': '1.1', // service point
 } as const);
@@ -149,7 +149,7 @@ export interface EditorDocument {
   isRemote?(tr: Transaction): boolean;
   /**
    * The documents shown as one text with this one, itself among them (0148: the Text view's), the same object for each
-   * of them: what a component does over them all (find's bar, 1113). Absent for a document shown on its own.
+   * of them: what a component does over them all (find's bar, 1115). Absent for a document shown on its own.
    * @since editor.plugins 1.4
    */
   together?: DocumentsTogether;
@@ -418,7 +418,7 @@ export interface EmbedOptions {
   onGone?(to: string | null): void;
   /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). */
   compact?: boolean;
-  /** The documents the view shows as one text, this one among them (1113): one object for them all. @since editor.embed 1.1 */
+  /** The documents the view shows as one text, this one among them (1115): one object for them all. @since editor.embed 1.1 */
   together?: DocumentsTogether;
 }
 
@@ -456,7 +456,7 @@ export interface EmbeddedEditor {
   focus(at?: 'start' | 'end'): void;
   /**
    * Resolves once it is open and who may change it is known (its view's `editable`): true; false where it could not be
-   * opened, or was taken down before (1113).
+   * opened, or was taken down before (1115).
    * @since editor.embed 1.1
    */
   readonly opened: Promise<boolean>;

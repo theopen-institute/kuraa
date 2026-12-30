@@ -213,12 +213,12 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // Files the header names are given as flags, pointing at the copies: pandoc is not to look for them itself. Its
   // style is Kuraa's to read (0471), not a variable of pandoc's.
   const meta = ((tree as { meta?: Record<string, unknown> }).meta ??= {});
-  // Its lists of figures and tables are Kuraa's too (0501): pandoc gave Word a second of each, empty (1113).
+  // Its lists of figures and tables are Kuraa's too (0501): pandoc gave Word a second of each, empty (1115).
   for (const k of ['bibliography', 'csl', 'css', 'reference-doc', 'cover-image', 'style', 'lof', 'lot']) delete meta[k];
   // The style it takes (0471): its header's, else the workspace's default; its settings where the header has none.
   const style = await styleOf(ctx, header.style, fromWorkspace ? posix.dirname(toPosix(relative(workspace, input))).replace(/^\.$/, '') : '', ext, notes);
   const styled = style ? await styleInto(style, ext, { work, meta, read: ctx.read, copy: (p) => provideOwn(join(workspace, p)), notes }) : null;
-  // A book's front matter (1113) is not among its chapters: no heading in it is numbered.
+  // A book's front matter (1115) is not among its chapters: no heading in it is numbered.
   unlistFrontMatter(tree as { blocks?: [] });
   // Figures, tables, equations, sections and theorems numbered, and references to them made words (0501), before
   // citeproc, which would take `@fig-harbour` for a key, and before the layout, which lays an equation's number beside it.
@@ -241,7 +241,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   });
   if (uncropped) notes.push(`${uncropped === 1 ? 'An image' : `${uncropped} images`} could not be cropped or turned.`);
   if (missing.size) notes.push(`${missing.size === 1 ? 'An image' : `${missing.size} images`} ${missing.size === 1 ? 'was' : 'were'} not found: ${[...missing].slice(0, 5).join(', ')}${missing.size > 5 ? ', …' : ''}.`);
-  // A book's front matter (1113) between its title and its contents: put first here, the contents moved after it below.
+  // A book's front matter (1115) between its title and its contents: put first here, the contents moved after it below.
   const front = placeFrontMatter(tree as { blocks?: [] }, ext);
   await writeFile(join(out, 'tree.json'), JSON.stringify(tree));
 

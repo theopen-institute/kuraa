@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0106, 0148, 0192, 0219, 0439, 0469, 0490, 0501, 0766, 0858]
 ---
-# 1113 · Ten more open questions, on books, files' fields, and things done by hand
+# 1115 · Ten more open questions, on books, files' fields, and things done by hand
 
 > Ten more of the questions the records had left to the owner, each answered as it was recommended.
 

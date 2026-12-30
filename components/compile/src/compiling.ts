@@ -18,7 +18,7 @@ export interface CompileRequest {
   noHeading?: string[];
   /** Folders (paths; '' the top level) whose documents' titles are no headings: what is in them runs on, a separator between (0106). */
   noTitles?: string[];
-  /** Documents (paths) of the book's front matter: after its title page, before its contents, without their titles (1113). */
+  /** Documents (paths) of the book's front matter: after its title page, before its contents, without their titles (1115). */
   frontMatter?: string[];
   title?: string;
   subtitle?: string;
@@ -30,7 +30,7 @@ export interface CompileRequest {
   lot?: boolean;
   /** Its top-level headings as chapters (Chapter 1: …), or every heading numbered (1, 1.1, …). */
   numbering?: 'chapters' | 'sections';
-  /** Its figures, tables and equations numbered within each chapter, where its chapters are numbered (1113: Figure 2.3). */
+  /** Its figures, tables and equations numbered within each chapter, where its chapters are numbered (1115: Figure 2.3). */
   figuresByChapter?: boolean;
   /** Between two documents with no heading between them: a rule (`* * *`, `---`), or this text, centred. */
   separator?: string;
@@ -170,14 +170,14 @@ export async function bookContents(ctx: WorkspaceContext, folder: string): Promi
 /**
  * A folder compiled ('' the top level), to render in a format: its documents
  * in the file tree's order, but those left out, each as it is now, joined into
- * one Markdown document, its front matter first (1113); with the folders they are in, where what they refer
+ * one Markdown document, its front matter first (1115); with the folders they are in, where what they refer
  * to is found, and its Word template or cover beside it. A string says why
  * there is nothing.
  */
 export async function compileFolder(ctx: WorkspaceContext, folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
   const o = optionsOf(folder, request);
   const { paths, entries, orders, texts } = await workspace(ctx, folder);
-  // Its front matter first, in that order too, and not among the rest (1113): a folder with nothing else in it adds no heading.
+  // Its front matter first, in that order too, and not among the rest (1115): a folder with nothing else in it adds no heading.
   const frontMatter = new Set(o.frontMatter);
   const isFront = (i: BookItem) => i.kind === 'document' && frontMatter.has(i.path);
   const items = [

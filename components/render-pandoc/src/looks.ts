@@ -51,7 +51,7 @@ const withKv = (a: Attr, key: string, value: string): Attr => [a[0], a[1], [...a
 const rawInline = (text: string): Node => ({ t: 'RawInline', c: ['typst', text] });
 const rawBlock = (text: string): Node => ({ t: 'RawBlock', c: ['typst', text] });
 const typstColour = (hex: string) => `rgb("${hex}")`;
-/** Blocks aligned in Typst, across the line: pandoc's block for a div is as wide as its words, which leaves nothing to align them in (1113). */
+/** Blocks aligned in Typst, across the line: pandoc's block for a div is as wide as its words, which leaves nothing to align them in (1115). */
 const typstAligned = (align: Align, list: Node[]): Node[] => [rawBlock(`#block(width: 100%)[#align(${align})[`), ...list, rawBlock(']]')];
 
 /** The CSS for a look. */

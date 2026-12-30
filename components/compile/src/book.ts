@@ -9,7 +9,7 @@
 // title page, a table of contents, numbering, a Word template, a cover). What
 // is asked to be left out (a document, or a folder with all in it) is. A
 // folder may give its documents no titles: they run on, a separator between.
-// A document of the book's front matter (1113) goes before all of it.
+// A document of the book's front matter (1115) goes before all of it.
 // A folder with text of its own (0147) is headed by its text's title, its text
 // first under it, its own headings one level down.
 import { arranged, byShownName, draftNames, inAppFolder, isAppPath, KEEP_FILE, type FolderTexts } from '@kuraa-writer/feature-kit/workspace';
@@ -151,7 +151,7 @@ export type BookPart = {
   kind: 'document'; title: string | null; text: string; level: number;
   /** Its heading's identifier (0182: links to the document go there); none without a heading of its own. */
   anchor?: string;
-  /** Front matter (1113): between the title page and the contents, on a page of its own, its title not printed. */
+  /** Front matter (1115): between the title page and the contents, on a page of its own, its title not printed. */
   front?: boolean;
 };
 
@@ -167,7 +167,7 @@ export interface BookMeta {
   lot?: boolean;
   /** Its top-level headings as chapters (Chapter 1: …), or every heading numbered (pandoc's `number-sections`). */
   numbering?: 'chapters' | 'sections' | null;
-  /** Its figures, tables and equations numbered within each chapter, where its chapters are numbered (1113: Figure 2.3). */
+  /** Its figures, tables and equations numbered within each chapter, where its chapters are numbered (1115: Figure 2.3). */
   figuresByChapter?: boolean;
   /** Between two documents with no heading between them: a rule (`* * *`, `---`, `___`), or this text, centred. */
   separator?: string | null;
@@ -218,7 +218,7 @@ function untitled(text: string, title: string | null): string {
 /**
  * The book: its header (title, subtitle, author; a table of contents, numbered
  * sections, a Word template and a cover where asked), its front matter, each
- * document of it without its title (1113), then each folder's
+ * document of it without its title (1115), then each folder's
  * heading and each document at its level: its title as its heading (unless it
  * begins with that heading already) and its own headings below it; a document
  * without a title, its own headings below its folder's, and the separator

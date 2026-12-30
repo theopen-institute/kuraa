@@ -22,7 +22,7 @@ export const POINTS = Object.freeze({
   // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978). 6.7: the history's log bounded, the
   // newest at most (`FeatureHistory.log`'s `max`, 1000 K10). 6.8: the workspace's name (`workspaceName`).
   // 6.9: a converted file's comments' replies, and whether a thread is resolved (`ConvertedFile`). 6.10: a file's fields
-  // wherever it keeps them (`fields`, 1113).
+  // wherever it keeps them (`fields`, 1115).
   'kuraa.host': '6.10', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only

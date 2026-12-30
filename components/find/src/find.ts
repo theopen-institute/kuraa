@@ -135,7 +135,7 @@ export function reveal(view: EditorView): void {
 
 /**
  * The selected match kept in sight as the page is laid out anew around it (the editors of the documents before it, made
- * as they come near: 1113), until the person scrolls or presses somewhere, or it is stopped.
+ * as they come near: 1115), until the person scrolls or presses somewhere, or it is stopped.
  */
 export function keepInSight(view: EditorView): () => void {
   const box = typeof ResizeObserver === 'function' ? scroller(view.dom) : null;

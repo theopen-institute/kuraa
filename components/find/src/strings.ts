@@ -18,7 +18,7 @@ export const S = {
   replace: 'Replace',
   replaceWith: 'Replace with',
   replaceAll: 'Replace all',
-  /** Asked before all are replaced in documents shown as one text (1113). */
+  /** Asked before all are replaced in documents shown as one text (1115). */
   replaceAllAsk: (matches: number, documents: number) =>
     `Replace ${matches.toLocaleString()} ${matches === 1 ? 'match' : 'matches'} in ${documents.toLocaleString()} ${documents === 1 ? 'document' : 'documents'}?`,
   /** Those left as they were: theirs only to read, or not opened. */

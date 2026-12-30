@@ -9,7 +9,7 @@
 // heading, as Compile keeps them (each folder's .kuraa-compile.yml). The
 // book's own settings (0106: subtitle, author, a table of contents, numbering,
 // a separator, a Word template, a cover; whether a folder's documents' titles
-// are headings; 1113: figures numbered by chapter, a document as front matter)
+// are headings; 1115: figures numbered by chapter, a document as front matter)
 // are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa-writer/feature-kit';
@@ -53,7 +53,7 @@ const outline = computed(() => {
     // Each folder above it with no heading takes a level away.
     const above = [...noHeading].filter((f) => c.path.startsWith(`${f}/`)).length;
     const front = frontMatter.has(c.path);
-    // A document whose folder gives its documents no titles has no heading of its own (0106), nor has front matter (1113).
+    // A document whose folder gives its documents no titles has no heading of its own (0106), nor has front matter (1115).
     const headed = c.kind === 'document' ? !front && !noTitles.has(c.path.includes('/') ? c.path.slice(0, c.path.lastIndexOf('/')) : '') : !noHeading.has(c.path);
     return { ...c, included: !by, byParent: !!by && by !== c.path, headed, front, titles: c.kind === 'folder' && !noTitles.has(c.path), level: c.depth - above };
   });
@@ -89,7 +89,7 @@ async function setTitles(path: string, titles: boolean) {
   await load(ctx);
 }
 
-/** A document front matter, or not (1113). */
+/** A document front matter, or not (1115). */
 async function setFront(path: string, front: boolean) {
   try {
     await ctx.route(FRONT, { body: { path, front } });

@@ -686,7 +686,7 @@ test('a new document still shown beside the one worked in is not left: named aft
   expect(existsSync(join(E2E.dir, untitled))).toBe(false);
 });
 
-test('New document after… makes one right below in the folder’s order (1113)', async ({ page }) => {
+test('New document after… makes one right below in the folder’s order (1115)', async ({ page }) => {
   const folder = `after-${Date.now().toString(36)}`;
   for (const name of ['a', 'b']) {
     expect((await fetch(`${E2E.url}/api/files`, {

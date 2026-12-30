@@ -104,7 +104,7 @@ describe('a file’s fields (0766)', () => {
     expect(JSON.stringify(await r.json())).toContain('“authors” has more than one value');
   });
 
-  it('has them in a set and Search, as they are now (1113)', async () => {
+  it('has them in a set and Search, as they are now (1115)', async () => {
     await running.close();
     writeFileSync(join(dir, '.kuraa-set.yml'), 'properties:\n  - key: status\n    type: select\n    default: New\n');
     running = await startHost({ dir, manifests: standardManifests, features: [searchFeature, setsFeature] });

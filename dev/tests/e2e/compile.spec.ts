@@ -6,7 +6,7 @@
 // folder compiled to HTML, its chapters in order, without what is left out;
 // and to EPUB with a book's own settings (0106): its author, a cover, a table
 // of contents, chapters numbered, scenes without titles and a separator. A
-// dedication as its front matter, and its figures numbered by chapter (1113).
+// dedication as its front matter, and its figures numbered by chapter (1115).
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -266,7 +266,7 @@ test('a folder compiled to Word with a template from the workspace, and to PDF w
   expect(await renderLog('pdf')).toMatch(/--toc --number-sections/);
 });
 
-test('a dedication as front matter, before the contents and without its title, and figures numbered by chapter (1113)', async ({ page }) => {
+test('a dedication as front matter, before the contents and without its title, and figures numbered by chapter (1115)', async ({ page }) => {
   test.skip(!pandocWasm(), 'pandoc has not been fetched');
   test.setTimeout(600_000);
   const folder = `front-${Date.now().toString(36)}`;

@@ -172,7 +172,7 @@
 .format-pandoc-conflict-original { background: none; border-style: dashed; }
 .format-pandoc-conflict-original .format-pandoc-conflict-version-body { color: var(--muted); }
 
-/* A column's edge, dragged to change its width (1113: editor/tableWidths.ts), over the page: a line where it is, or will be. */
+/* A column's edge, dragged to change its width (1115: editor/tableWidths.ts), over the page: a line where it is, or will be. */
 .format-pandoc-table-edge { position: fixed; width: 9px; margin-left: -5px; cursor: col-resize; touch-action: none; z-index: 50; }
 .format-pandoc-table-edge::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: var(--r-1); background: var(--accent); }
 

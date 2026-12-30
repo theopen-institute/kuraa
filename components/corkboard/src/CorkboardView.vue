@@ -128,7 +128,7 @@ function openItem(i: Item, e?: MouseEvent) {
   else if (i.type) nav.open(i.path, { in: how });
 }
 
-/** A card's or a row's menu (1113), as the file list's is: a peek over the page among it. Where text is typed, the text's own. */
+/** A card's or a row's menu (1115), as the file list's is: a peek over the page among it. Where text is typed, the text's own. */
 function fileMenu(i: Item, e: MouseEvent) {
   if ((e.target as Element).closest('textarea, input, select')) return;
   e.preventDefault();
@@ -462,7 +462,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
           <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ loaded ? S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) : '' }}</span>
         </template>
         <template v-else>
-          <!-- What it was given (0766, 1113), changed in its settings. -->
+          <!-- What it was given (0766, 1115), changed in its settings. -->
           <span role="cell">{{ docCard(i)?.label }}</span>
           <span role="cell" :data-testid="`row-status:${i.path}`">{{ docCard(i)?.status }}</span>
           <span role="cell" />

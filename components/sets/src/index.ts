@@ -105,7 +105,7 @@ export async function itemsOf(ctx: WorkspaceContext, folder: string, readings: R
   return items;
 }
 
-/** The fields of the files in a set's folder that are not documents (a PDF, a picture: 0766, 1113), by path: those that have any. */
+/** The fields of the files in a set's folder that are not documents (a PDF, a picture: 0766, 1115), by path: those that have any. */
 export async function fileFieldsOf(ctx: WorkspaceContext, folder: string): Promise<Record<string, SetItem['fields']>> {
   const direct = inFolder(folder);
   const paths = (await ctx.list()).filter((p) => direct(p) && ctx.belongsTo(p) === null && !ctx.typeOf(p));

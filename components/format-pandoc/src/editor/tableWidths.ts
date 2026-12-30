@@ -1,4 +1,4 @@
-// A table's columns made wider or narrower by dragging an edge between them (1113), as the table's menu does (0858): the
+// A table's columns made wider or narrower by dragging an edge between them (1115), as the table's menu does (0858): the
 // same dashes, which Pandoc makes the columns' relative widths, so the table is written a grid table. With the mouse
 // near a column's right edge, a handle is there to drag; a line shows where the edge will be, and the widths are
 // written as it is let go of, so one ⌘Z undoes it. An edge between two columns moves between them: what one gains the

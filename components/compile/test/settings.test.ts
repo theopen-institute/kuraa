@@ -63,7 +63,7 @@ describe('a book’s own settings (0106)', () => {
     expect(noTitlesPaths([c, folder('', { titles: false }), folder('other')])).toEqual(['novel', '']);
   });
 
-  it('says whether its figures are numbered by chapter, and which documents are front matter, followed as they are renamed, moved and deleted (1113)', () => {
+  it('says whether its figures are numbered by chapter, and which documents are front matter, followed as they are renamed, moved and deleted (1115)', () => {
     const c = readCompile('novel', 'numbering: chapters\nfigures-by-chapter: true\nfront-matter:\n  - dedication.md\n  - a/b.md\n');
     expect(c).toEqual(folder('novel', { numbering: 'chapters', figuresByChapter: true, frontMatter: ['dedication.md'] }));
     expect(readCompile('novel', writeCompile(c)!)).toEqual(c);

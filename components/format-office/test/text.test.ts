@@ -1,4 +1,4 @@
-// The words of Office documents, as search finds them (1113).
+// The words of Office documents, as search finds them (1115).
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { officeText } from '../src/text.js';

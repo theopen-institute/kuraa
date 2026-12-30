@@ -33,7 +33,7 @@ export interface SetItem {
   images?: number;
   /** Its history (0166), where the set shows a column from it. */
   history?: FileHistory;
-  /** Not a document but a file shown as it is (1108: a picture, a PDF): its title the one it was given, else its name; the fields it was given (0766, 1113), and none of the set's defaults. */
+  /** Not a document but a file shown as it is (1108: a picture, a PDF): its title the one it was given, else its name; the fields it was given (0766, 1115), and none of the set's defaults. */
   file?: true;
 }
 
@@ -85,7 +85,7 @@ export function valueOf(item: Pick<SetItem, 'fields' | 'history' | 'file'>, p: P
   if (Object.prototype.hasOwnProperty.call(item.fields, p.key) && item.fields[p.key] !== null && item.fields[p.key] !== undefined) {
     return { value: coerce(item.fields[p.key], p.type), imputed: false };
   }
-  // A file that is not a document has the fields it was given (1113), and takes none by default.
+  // A file that is not a document has the fields it was given (1115), and takes none by default.
   return item.file ? { value: null, imputed: false } : { value: p.default, imputed: true };
 }
 

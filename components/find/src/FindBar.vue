@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The find bar (⌘F): find in the document, or in all shown as one text with it (1113), the next and previous match, how
+// The find bar (⌘F): find in the document, or in all shown as one text with it (1115), the next and previous match, how
 // many there are, case, and replacing one or all. Replacing is ordinary editing.
 // Drawn over its editor's top right, in the shell's frame there (a surface in the over-editor layer: 0313, 0417 §2,
 // which closes it on Escape and gives focus back to the editor), in the page's colours and sizes (its variables).

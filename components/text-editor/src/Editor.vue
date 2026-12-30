@@ -85,7 +85,7 @@ const props = defineProps<{
   onGone?: (to: string | null) => void;
   /** Told once it is open and who may change it is known (true), or that it could not be opened, inside a component's view (`EmbeddedEditor.opened`). */
   onOpened?: (open: boolean) => void;
-  /** The documents the component's view shows as one text, this one among them (`EmbedOptions.together`, 1113). */
+  /** The documents the component's view shows as one text, this one among them (`EmbedOptions.together`, 1115). */
   together?: DocumentsTogether;
 }>();
 /** The questions its format's editor module asks, as its part's window asks them (0423 step 4: no modal of the client's). */
@@ -1212,7 +1212,7 @@ const overs = useTemplateRef<HTMLDivElement>('overs');
 let overStops: (() => void)[] = [];
 /**
  * The layer for the surfaces that go over an editor (0417 §2: find's bar, opened by its id over this one): over the rich
- * view only; for one of several shown as one text, over them all (1113).
+ * view only; for one of several shown as one text, over them all (1115).
  */
 function drawOvers(v: EditorView) {
   stopOvers();

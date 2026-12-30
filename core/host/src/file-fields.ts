@@ -129,7 +129,7 @@ export type FieldsKept = Map<string, { stamp: string; fields: { [field: string]:
 const KEPT_MOST = 5000;
 
 /**
- * The fields of a file that is not a document, as components read them (1113: a set's columns, a status in the outline,
+ * The fields of a file that is not a document, as components read them (1115: a set's columns, a status in the outline,
  * Search), read again only once what holds them has changed: `{}` for none; null where there is no such file, it keeps
  * them in a header, or they cannot be read.
  */

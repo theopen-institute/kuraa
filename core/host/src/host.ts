@@ -422,7 +422,7 @@ export class Host implements HostPorts, HostServed {
     return went;
   }
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
-  /** Fields read of files that are not documents (1113). */
+  /** Fields read of files that are not documents (1115). */
   private readonly fieldsKept: FieldsKept = new Map();
   readonly shownTexts = new ShownTexts({ dir: async () => inState(stateDirIn(await this.git.gitDir()), 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */

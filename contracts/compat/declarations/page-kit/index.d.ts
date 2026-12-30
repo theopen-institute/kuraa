@@ -3558,7 +3558,7 @@ interface Room {
     onMayChange(fn: (may: boolean) => void): () => void;
     /**
      * Resolves once the host has said whether the person may change it, or could not be asked: `mayChange` is what holds
-     * from then on, no longer what is shown until it is known. For what changes a document just opened (1113).
+     * from then on, no longer what is shown until it is known. For what changes a document just opened (1115).
      * @since kuraa.rooms 2.2
      */
     readonly mayChangeSaid: Promise<void>;

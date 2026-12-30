@@ -17,7 +17,7 @@ export { BUILT_IN, HEADER_PREFIX, HISTORY, type BuiltIn, type Comparison, type C
 export interface Facts {
   /** Its fields (null: a file with none that is not a document), each as YAML has it, made plain data. */
   fields: { [key: string]: Json } | null;
-  /** Not a document (a PDF, a picture): its fields are kept in it or beside it (0766, 1113), and it takes none of a set's defaults. */
+  /** Not a document (a PDF, a picture): its fields are kept in it or beside it (0766, 1115), and it takes none of a set's defaults. */
   file?: true;
   /** Its words, as its type counts them (null: a type without prose). */
   words: number | null;

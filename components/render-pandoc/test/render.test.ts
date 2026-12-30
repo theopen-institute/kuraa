@@ -374,7 +374,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(readFileSync(pdf.file!).subarray(0, 5).toString()).toBe('%PDF-');
   });
 
-  it('numbers within each chapter where the header asks (1113): one not numbered goes on from the chapter before, and before the first none is named', async () => {
+  it('numbers within each chapter where the header asks (1115): one not numbered goes on from the chapter before, and before the first none is named', async () => {
     const page = readFileSync((await render(doc('---\nlof: true\ncrossref:\n  chapters: true\n---\n\n# Preface {-}\n\n![Before](art/pixel.png){#fig-before}\n\n'
       + '# Arrival\n\n![Quay](art/pixel.png){#fig-quay}\n\n## The boat\n\n![Boat](art/pixel.png){#fig-boat}\n\n'
       + '# Departure\n\n::: {#fig-both}\n![One](art/pixel.png){#fig-one}\n\n![Two](art/pixel.png){#fig-two}\n\nBoth\n:::\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n: Counts {#tbl-counts}\n\n$$\nE = mc^2\n$$ {#eq-energy}\n\n'
@@ -387,7 +387,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(page).toContain('(2.1)');
   });
 
-  // 1113: a book's front matter, as Compile joins it.
+  // 1115: a book's front matter, as Compile joins it.
   const FRONT = `---\ntitle: The Coast\ntoc: true\nlof: true\n---\n\n::: {#d1 .${FRONT_MATTER}}\n::: text-center\nFor M.^[Her note.]\n:::\n:::\n\n::: {#d2 .${FRONT_MATTER}}\n## Aside\n\nAll alike.\n:::\n\n`
     + 'It began.\n\n# Arrival\n\n![Quay](art/pixel.png){#fig-quay}\n\nSee [whose](#d1).\n';
   /** Each of these in the text, in this order. */
@@ -396,7 +396,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(at.every((x, i) => x >= 0 && (!i || x > at[i - 1]!)), JSON.stringify(Object.fromEntries(parts.map((p, i) => [p, at[i]])))).toBe(true);
   };
 
-  it('puts a book’s front matter between its title and its contents, none of it in them, in HTML and EPUB (1113)', async () => {
+  it('puts a book’s front matter between its title and its contents, none of it in them, in HTML and EPUB (1115)', async () => {
     const page = readFileSync((await render(doc(FRONT), 'html')).file!, 'utf8');
     inOrder(page, '<h1 class="title">', 'For M.', 'All alike.', '<nav id="TOC"', 'List of Figures', 'It began.');
     expect(/<nav id="TOC"[\s\S]*?<\/nav>/.exec(page)![0]).not.toContain('Aside');
@@ -416,7 +416,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(nav).not.toContain('Aside');
   });
 
-  it('puts a book’s front matter on pages of its own in Word and in a PDF, its notes kept (1113)', async () => {
+  it('puts a book’s front matter on pages of its own in Word and in a PDF, its notes kept (1115)', async () => {
     const word = (await render(doc(FRONT), 'docx')).file!;
     const body = unzip(word, 'word/document.xml');
     inOrder(body, 'The Coast', '<w:br w:type="page" />', 'For M.', 'All alike.', 'w:val="Table of Contents"', 'List of Figures', 'It began.');
@@ -552,7 +552,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
     expect(typ).toContain('#text(fill: rgb("#c0352f"))[red words];');
     expect(typ).toMatch(/#highlight\(fill: rgb\("#faefc2"\)\)\[#strong\[marked\]\];/);
-    // In a block of the line's width: pandoc's for the div is as wide as its words (1113).
+    // In a block of the line's width: pandoc's for the div is as wide as its words (1115).
     expect(typ).toMatch(/#block\(width: 100%\)\[#align\(center\)\[\s*Centred words\.\s*\]\]/);
     expect(typ).toMatch(/#align\(right\)\[\s*= Right/);
   });

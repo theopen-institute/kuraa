@@ -46,7 +46,7 @@ describe('the corkboard', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('gives a file that is no document the details it was given (0766, 1113)', async () => {
+  it('gives a file that is no document the details it was given (0766, 1115)', async () => {
     const card = async () => ((await (await api('/api/features/corkboard/cards?folder=novel')).json()) as { documents: Record<string, unknown> }).documents['novel/map.png'];
     expect(await card()).toBeUndefined();
     expect((await api('/api/fields', { method: 'POST', body: JSON.stringify({ path: 'novel/map.png', text: 'status: Checked\nlabel: Place\n', by: ANA }) })).status).toBe(200);

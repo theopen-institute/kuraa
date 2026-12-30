@@ -212,9 +212,9 @@ export interface FileOperations {
   place(from: string, folder: string, names: string[]): Promise<boolean>;
   sortByName(folder: string): Promise<void>;
   fileMenu(path: string, at: { x: number; y: number }): Promise<void>;
-  /** What a drag of this file or folder takes out of the page (1113): the others chosen with it too, those in a folder chosen with that folder. */
+  /** What a drag of this file or folder takes out of the page (1115): the others chosen with it too, those in a folder chosen with that folder. */
   draggedWith(path: string): string[];
-  /** A file's fields were changed in its settings (0766): what they were, as YAML, kept to undo (1113). */
+  /** A file's fields were changed in its settings (0766): what they were, as YAML, kept to undo (1115). */
   fieldsSet(path: string, was: string | null): void;
   newMenu(at: HTMLElement, first?: WindowMenuItem[]): Promise<void>;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */
@@ -380,7 +380,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     };
   }
 
-  /** A file's fields changed (0766, 1113), undone by writing them as they were (`was`, as YAML; null for none). */
+  /** A file's fields changed (0766, 1115), undone by writing them as they were (`was`, as YAML; null for none). */
   function fieldsStep(path: string, was: string | null): FileStep {
     const api = o.api();
     const said = S.fileUndo.fields(labelOf(path));
@@ -609,7 +609,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (!(await act(() => o.api().renameFile(path, to), selected()))) names.delete(to);
   }
 
-  /** The place New document after… (1113) asked for, while its dialog is open: right after `name` in its folder. */
+  /** The place New document after… (1115) asked for, while its dialog is open: right after `name` in its folder. */
   let placeAfter: { folder: string; name: string } | null = null;
 
   // New file…, from a menu: the kind chosen, and a document's title or a file's name (NewFileDialog).
@@ -626,7 +626,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     return dir?.children.map((c) => c.name) ?? [];
   }
 
-  /** New document after… (1113): one made beside a document, right after it. One with documents in it is its folder (0147), so after that. */
+  /** New document after… (1115): one made beside a document, right after it. One with documents in it is its folder (0147), so after that. */
   function newAfter(path: string) {
     const folder = folderOf(path);
     const own = folder && !namesIn(folder).includes(nameOf(path));
@@ -1187,7 +1187,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         o.reveals() && file ? [{ label: showInLabel(), run: () => reveal(path), testid: 'context:reveal' }] : [],
         file && o.openIn?.offers(path) ? [{ label: S.openIn.menu, run: () => o.openIn!.open(path), testid: 'context:open-in' }] : [],
         [
-          // Right after it in its folder (1113); not where the newest are listed first (1108), which have no order of their own.
+          // Right after it in its folder (1115); not where the newest are listed first (1108), which have no order of their own.
           ...(file?.type && !together && state.workspace.value?.parameters?.order !== 'newest' ? [{ label: S.tree.newAfter, run: () => newAfter(path), testid: 'context:new-after' }] : []),
           ...(o.featureItems?.(path, together ?? undefined) ?? []).map((item) => ({ ...item })),
         ],

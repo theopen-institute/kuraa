@@ -63,7 +63,7 @@ export const SET = defineRoute({
   method: 'GET',
   path: 'set',
   query: z.object({ folder: z.string(FOLDER_SAID), items: z.literal('no').optional() }),
-  // `files`: the fields of the folder's files that are not documents (1113), by path, of those that have any.
+  // `files`: the fields of the folder's files that are not documents (1115), by path, of those that have any.
   reply: z.object({ set: DocumentSet.nullable(), items: z.array(SetItem), files: z.record(z.string(), z.record(z.string(), z.unknown())).optional() }),
 });
 

@@ -125,7 +125,7 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
   const kept = join(E2E.dir, `${path}.files/fields.yml`);
   await expect.poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : null)).toBe('status: Checked\n');
-  // Undone where no text is typed, and done again (1113).
+  // Undone where no text is typed, and done again (1115).
   await row.focus();
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => existsSync(kept)).toBe(false);
@@ -282,7 +282,7 @@ test('an image dragged from the file list onto a document’s text with ⌥ held
   expect(errors).toEqual([]);
 });
 
-test('a picture in a document set shows the fields it was given (1113)', async ({ page }) => {
+test('a picture in a document set shows the fields it was given (1115)', async ({ page }) => {
   const folder = `shelf-${Date.now().toString(36)}`;
   write(`${folder}/.kuraa-set.yml`, 'properties:\n  - key: status\n    name: Status\n    type: select\n    default: New\n');
   write(`${folder}/map.png`, png(30, 20));

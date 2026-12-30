@@ -32,7 +32,7 @@ export interface RoomFeaturesContext {
   format: FormatCommands;
   /** Whether a transaction came from the room or from undo and redo (the room's ProseMirror binding's). */
   isRemote: (tr: Transaction) => boolean;
-  /** The documents shown as one text with it (1113), inside a component's view that shows several so. */
+  /** The documents shown as one text with it (1115), inside a component's view that shows several so. */
   together?: DocumentsTogether;
 }
 

@@ -78,7 +78,7 @@ export const compileFeature = defineHost({
         ctx.tell({ changed: folder });
         return { path };
       })),
-      // A document made front matter, or no longer (1113).
+      // A document made front matter, or no longer (1115).
       route(FRONT, ({ body, person }) => one(async () => {
         const { path } = body;
         if (!(await ctx.list()).includes(path)) throw routeError('not-found', `No ${path}`);

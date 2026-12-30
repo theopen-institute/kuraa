@@ -58,7 +58,7 @@ export const INCLUDE = defineRoute({
 });
 
 const FRONT_SAID = 'path and front: which document, and whether it is front matter';
-/** A document made front matter, between a book's title page and its contents, or no longer (1113). */
+/** A document made front matter, between a book's title page and its contents, or no longer (1115). */
 export const FRONT = defineRoute({
   method: 'POST',
   path: 'front-matter',

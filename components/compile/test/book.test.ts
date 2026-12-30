@@ -88,7 +88,7 @@ describe('a book joined', () => {
     expect(joinBook({ title: 'B', numbering: 'chapters' }, parts)).toContain('# Chapter 1: Arrival {#kuraa-document-1}\n');
   });
 
-  it('keeps a title marked unnumbered so with its anchor, in the same braces, as Pandoc reads the last alone (1113)', () => {
+  it('keeps a title marked unnumbered so with its anchor, in the same braces, as Pandoc reads the last alone (1115)', () => {
     const book = joinBook({ title: 'B', numbering: 'chapters' }, [
       { kind: 'document', level: 1, title: 'Preface {-}', text: 'Before.\n', anchor: 'kuraa-document-1' },
       { kind: 'document', level: 1, title: 'Arrival', text: 'We came.\n', anchor: 'kuraa-document-2' },
@@ -146,7 +146,7 @@ describe('a book’s own settings (0106)', () => {
     expect(separatorBlock('~ * ~')).toContain('\n\\~ \\* \\~\n');
   });
 
-  it('puts its front matter before all else, each without its title, its headings below any chapter’s, and never a chapter (1113)', () => {
+  it('puts its front matter before all else, each without its title, its headings below any chapter’s, and never a chapter (1115)', () => {
     const book = joinBook({ title: 'B', numbering: 'chapters', separator: '#' }, [
       { kind: 'document', level: 1, title: 'Dedication', text: '---\ntitle: Dedication\n---\n\n# Dedication\n\nFor M.\n', anchor: 'kuraa-document-1', front: true },
       { kind: 'document', level: 2, title: null, text: '# Its own\n\nAll alike.\n', front: true },
@@ -156,7 +156,7 @@ describe('a book’s own settings (0106)', () => {
       + `# Chapter 1: Arrival\n\nThe boat.\n\n${separatorBlock('#')}\n\nThe quay.\n\n# Chapter 2: Departure\n\nThe tide.\n`);
   });
 
-  it('asks for its figures by chapter only where its chapters are numbered (1113)', () => {
+  it('asks for its figures by chapter only where its chapters are numbered (1115)', () => {
     expect(joinBook({ title: 'B', numbering: 'chapters', figuresByChapter: true }, scenes)).toContain('\ncrossref:\n  chapters: true\n');
     expect(joinBook({ title: 'B', numbering: 'sections', figuresByChapter: true }, scenes)).toContain('\ncrossref:\n  chapters: true\n');
     expect(joinBook({ title: 'B', figuresByChapter: true }, scenes)).not.toContain('crossref');

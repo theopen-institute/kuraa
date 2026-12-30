@@ -215,7 +215,7 @@ test('a side peek and the inspector are as wide as their edges are dragged, kept
   await expect.poll(() => widthOf('peek')).toBe(peek - 100);
 });
 
-test('a peek from a card, a row of the outline and a search result, by its menu (1113)', async ({ page }) => {
+test('a peek from a card, a row of the outline and a search result, by its menu (1115)', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `peekfrom-${id}`;
   expect((await doc(`${folder}/light.md`, 'Lighthouse', `The keeper climbs${id}.`)).status).toBe(201);

@@ -6,7 +6,7 @@ changes: [0065, 0094, 0147, 0150, 0178, 0184, 0185]
 # 0192 · One page, tabs by ⌘, two side by side, and each command where it belongs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0489](0489-panes-of-any-shape.md), [0955](0955-recent-files-first-in-go-to-file.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).
+> Changed by [0489](0489-panes-of-any-shape.md), [0955](0955-recent-files-first-in-go-to-file.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
 <!-- /made -->
 
 **Status: built** (its two side by side and ⌘' opening or closing the pane beside revised by
@@ -135,7 +135,7 @@ to the two-column view."*
 
 - Merging several documents chosen together at once (Merge N documents), and New document after on a document's menu.
   *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and
-  [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).*
+  [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).*
 - Split at the cursor offered at a place in the Text view (its keys work there), and on a right-click in the text: a
   menu of our own there would hide the system's spelling suggestions (native spell check).
 - Recent files first in Go to file before anything is typed. *Done in [0955](0955-recent-files-first-in-go-to-file.md).*

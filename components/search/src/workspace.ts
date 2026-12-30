@@ -222,7 +222,7 @@ export class WorkspaceIndex {
     this.log = null;
   }
 
-  /** Files committed: those that are not documents, and their fields (1113), which no save or merge tells of. */
+  /** Files committed: those that are not documents, and their fields (1115), which no save or merge tells of. */
   committed(paths: readonly string[]): void {
     const told = paths.filter((p) => isFieldsFile(p) || !this.ctx.typeOf(p));
     if (told.length) this.changed(told);
@@ -645,7 +645,7 @@ export class WorkspaceIndex {
   /** A file indexed with this text (if it is not already): `shown`, the text a shown file's format reads (0213). */
   private async put(path: string, text: string, shown = false): Promise<void> {
     const type = this.ctx.typeOf(path);
-    // Of a file that is not a document, the fields it was given (0766, 1113): in it or beside it.
+    // Of a file that is not a document, the fields it was given (0766, 1115): in it or beside it.
     const given = type?.header ? null : await this.ctx.fields(path);
     const own = given && Object.keys(given).length ? given : null;
     const hash = hashOf(own ? `${text}\0${JSON.stringify(own)}` : text);

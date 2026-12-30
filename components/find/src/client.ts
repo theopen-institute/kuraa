@@ -2,7 +2,7 @@
 // source file), prosemirror-search's plugin, ⌘F (the selected words looked for) and ⌘G (the next match), and its bar,
 // a surface in the shell's over-editor layer (0417 §2): over its editor's top right, each editor its own, so a
 // document beside another finds in itself. Documents shown as one text (0148: a folder's; `EditorDocument.together`) are
-// found in together, by one bar over them all (1113: finder.ts). ⌘F opens it over the editor it was pressed in (the
+// found in together, by one bar over them all (1115: finder.ts). ⌘F opens it over the editor it was pressed in (the
 // shell's frame closes it on Escape and gives focus back to the editor). The Source view finds with its own bar,
 // CodeMirror's.
 //

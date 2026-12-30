@@ -560,7 +560,7 @@ interface EditorDocument {
     isRemote?(tr: Transaction): boolean;
     /**
      * The documents shown as one text with this one, itself among them (0148: the Text view's), the same object for each
-     * of them: what a component does over them all (find's bar, 1113). Absent for a document shown on its own.
+     * of them: what a component does over them all (find's bar, 1115). Absent for a document shown on its own.
      * @since editor.plugins 1.4
      */
     together?: DocumentsTogether;
@@ -800,7 +800,7 @@ interface EmbedOptions {
     onGone?(to: string | null): void;
     /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). */
     compact?: boolean;
-    /** The documents the view shows as one text, this one among them (1113): one object for them all. @since editor.embed 1.1 */
+    /** The documents the view shows as one text, this one among them (1115): one object for them all. @since editor.embed 1.1 */
     together?: DocumentsTogether;
 }
 /** What an editor of text that is not a file is given (`editor.embed`'s `text`, 0177). @since editor.embed 1.0 */
@@ -835,7 +835,7 @@ interface EmbeddedEditor {
     focus(at?: 'start' | 'end'): void;
     /**
      * Resolves once it is open and who may change it is known (its view's `editable`): true; false where it could not be
-     * opened, or was taken down before (1113).
+     * opened, or was taken down before (1115).
      * @since editor.embed 1.1
      */
     readonly opened: Promise<boolean>;

@@ -70,7 +70,7 @@ describe('search in PDFs (0213)', () => {
     expect((await search('shallow kelp')).files[0]!.lines[0]).toMatchObject({ page: 1 });
   });
 
-  it('finds words in a Word document, by its paragraphs (1113)', async () => {
+  it('finds words in a Word document, by its paragraphs (1115)', async () => {
     writeFileSync(join(dir, 'letter.docx'), tinyDocx('Dear Ada,', 'The curlews are back.'));
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'A letter');

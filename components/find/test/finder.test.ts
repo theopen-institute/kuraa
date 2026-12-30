@@ -1,4 +1,4 @@
-// Finding in several documents shown as one text (1113): one count over them, next and previous on from one into the
+// Finding in several documents shown as one text (1115): one count over them, next and previous on from one into the
 // next and round, those with no editor yet found in by their text and given an editor as they are come to, all replaced
 // in each that may be changed; and in one document alone, the same.
 import { describe, expect, it } from 'vitest';

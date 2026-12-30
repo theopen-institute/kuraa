@@ -10,7 +10,7 @@
 //   exclude:                what in this folder is left out of any compile
 //     - notes.md
 //     - research
-//   front-matter:           documents in it between a book's title page and its contents (1113)
+//   front-matter:           documents in it between a book's title page and its contents (1115)
 //     - dedication.md
 //
 // and the book's own (0106), when this folder is compiled:
@@ -20,7 +20,7 @@
 //   toc: true               a table of contents
 //   lof: true               a list of figures (0501), and lot: true a list of tables
 //   numbering: chapters     Chapter 1: …; or sections: 1, 1.1, …
-//   figures-by-chapter: true    Figure 2.3, where its chapters are numbered (1113)
+//   figures-by-chapter: true    Figure 2.3, where its chapters are numbered (1115)
 //   separator: "#"          between documents with no heading between them
 //   style: manuscript       its export style (0471: .kuraa/styles/manuscript/)
 //   reference-doc: templates/manuscript.docx    a Word book's styles (workspace path)
@@ -79,7 +79,7 @@ export interface FolderCompile {
   format: CompileFormat | null;
   /** Names in the folder left out of any compile. */
   exclude: string[];
-  /** Names of the documents in the folder that are front matter: between a book's title page and its contents (1113). */
+  /** Names of the documents in the folder that are front matter: between a book's title page and its contents (1115). */
   frontMatter: string[];
   /** Whether its documents' titles are headings (false: they run on, a separator between: 0106). */
   titles: boolean;
@@ -91,7 +91,7 @@ export interface FolderCompile {
   lof: boolean;
   lot: boolean;
   numbering: Numbering | null;
-  /** Its figures, tables and equations numbered within each chapter (Figure 2.3), where its chapters are numbered (1113). */
+  /** Its figures, tables and equations numbered within each chapter (Figure 2.3), where its chapters are numbered (1115). */
   figuresByChapter: boolean;
   separator: string | null;
   /** Its export style's id (0471), in place of the workspace's default. */
@@ -240,10 +240,10 @@ export function withIncluded(c: FolderCompile, name: string, include: boolean): 
   return { ...c, exclude: include ? c.exclude.filter((n) => n !== name) : [...new Set([...c.exclude, name])] };
 }
 
-/** The documents that are front matter (paths: 1113). */
+/** The documents that are front matter (paths: 1115). */
 export const frontMatterPaths = (all: readonly FolderCompile[]): string[] => all.flatMap((c) => c.frontMatter.map((n) => inFolder(c.folder, n)));
 
-/** The settings with a document made front matter, or no longer (in its folder's: 1113). */
+/** The settings with a document made front matter, or no longer (in its folder's: 1115). */
 export function withFrontMatter(c: FolderCompile, name: string, front: boolean): FolderCompile {
   return { ...c, frontMatter: front ? [...new Set([...c.frontMatter, name])] : c.frontMatter.filter((n) => n !== name) };
 }

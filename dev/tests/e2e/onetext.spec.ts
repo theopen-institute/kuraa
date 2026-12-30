@@ -160,7 +160,7 @@ test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the 
   await expect.poll(shown).toEqual([`${folder}/b.md`, `${folder}/c.md`]);
 });
 
-test('found and replaced in all the documents shown, by one bar, those far down given their editors as they are gone to (1113)', async ({ page }) => {
+test('found and replaced in all the documents shown, by one bar, those far down given their editors as they are gone to (1115)', async ({ page }) => {
   const folder = `found-${Date.now().toString(36)}`;
   const filler = 'Words and more words. '.repeat(900);
   expect((await doc(`${folder}/a.md`, 'Arrival', `A heron here.\n\n${filler}`)).status).toBe(201);

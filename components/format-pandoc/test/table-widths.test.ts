@@ -1,4 +1,4 @@
-// A column's edge dragged (1113): what each column's width is then.
+// A column's edge dragged (1115): what each column's width is then.
 import { describe, expect, it } from 'vitest';
 import { edgeMoved } from '../src/editor/tableWidths.js';
 

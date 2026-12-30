@@ -142,7 +142,7 @@ watch(() => props.path, (path) => {
   fields.value = null;
   if (path) void readFields(path);
 }, { immediate: true });
-// Changed from elsewhere, or undone (1113): read again as the file list says files changed.
+// Changed from elsewhere, or undone (1115): read again as the file list says files changed.
 watch(state.files, () => {
   if (props.path && fields.value && fields.value.place !== 'header') void readFields(props.path);
 });

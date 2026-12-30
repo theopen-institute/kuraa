@@ -8,14 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-230 not decided and 370 left for later, in 322 records.
-230 not decided and 381 left for later, in 324 records.
+231 not decided and 375 left for later, in 324 records.
 
 - [Writing in the editor](#writing-in-the-editor): 24
 - [Formats and files](#formats-and-files): 32
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 102
-- [The window](#the-window): 106
+- [The window](#the-window): 104
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -955,17 +953,18 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Pictures left behind: A split or a merge undone leaves the copies it made, and a split leaves the first document the pictures only the second uses.
 
-### [1113](1113-ten-more-open-questions-books-fields-and-gestures.md) Ten more open questions, on books, files' fields, and things done by hand
-
-*Not decided* ([Not decided](1113-ten-more-open-questions-books-fields-and-gestures.md#not-decided)):
-
-- ⌘F in the Text view before anything in it is clicked: it does nothing yet, as the cursor is in no document.
 ### [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) Notifications shown: a mark, its list, and one bar
 
 *Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
 
 - A component drawing its own row in the list.
 - Something put off until later (Remind me tomorrow).
+
+### [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) Ten more open questions, on books, files' fields, and things done by hand
+
+*Not decided* ([Not decided](1115-ten-more-open-questions-books-fields-and-gestures.md#not-decided)):
+
+- ⌘F in the Text view before anything in it is clicked: it does nothing yet, as the cursor is in no document.
 
 ## Rendering, export and publishing
 

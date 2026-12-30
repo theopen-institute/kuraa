@@ -1,4 +1,4 @@
-// What the bar does (1113): finding in a document, or in all shown as one text with it (0148: the Text view's), as if they
+// What the bar does (1115): finding in a document, or in all shown as one text with it (0148: the Text view's), as if they
 // were one. One count over them all; next and previous go on from one document into the next, in the order shown, and
 // round; each has its matches marked in its own editor (find.ts).
 //

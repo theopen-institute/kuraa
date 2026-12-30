@@ -87,7 +87,7 @@ test('a typed table is edited with Tab and the right-click menu, and written as 
   expect(readFileSync(file, 'utf8')).toContain('| Roof | Bees | Year |\n|---|---|---|\n| North | 12 |  |\n| South roof | 7 |  |\n\nAfter the table.');
 });
 
-test('a column’s edge dragged changes its width, written as a grid table’s, and one ⌘Z undoes it (1113)', async ({ page }) => {
+test('a column’s edge dragged changes its width, written as a grid table’s, and one ⌘Z undoes it (1115)', async ({ page }) => {
   const path = `edges-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',

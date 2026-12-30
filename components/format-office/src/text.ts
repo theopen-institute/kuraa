@@ -1,4 +1,4 @@
-// An Office document's words, for the host to search (0213, 1113): a Word or OpenDocument text's paragraphs and notes, a
+// An Office document's words, for the host to search (0213, 1115): a Word or OpenDocument text's paragraphs and notes, a
 // presentation's slides and what is said with them, a spreadsheet's words, a row a line (its numbers are not searched,
 // as a CSV file's are not). Read from the file's own parts, not by LibreOffice, which takes seconds to open one. A
 // comment, and what a tracked change took away, is not its text. A file is anybody's: what is unpacked is bounded

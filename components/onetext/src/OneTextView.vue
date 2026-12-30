@@ -7,7 +7,7 @@
 // the next one's title, ↑ from a title to the end of the one before. Or the
 // files and folders chosen together in the file tree (0150), in its order. At the
 // seam between one document and the next, what components offer to do there
-// (`onetext.seams`, 0192: Join), shown as it is pointed at. Each editor is given the documents shown (`together`, 1113),
+// (`onetext.seams`, 0192: Join), shown as it is pointed at. Each editor is given the documents shown (`together`, 1115),
 // so that find finds in them all, its bar at the top of the view.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
@@ -73,7 +73,7 @@ const root = ref<HTMLElement | null>(null);
 const editors = new Map<string, EmbeddedEditor>();
 const targets = new Map<string, HTMLElement>();
 const made = ref(new Set<string>());
-/** Those made but not open yet, their places held (1113): empty, they let the documents after them come near, and all were made at once. */
+/** Those made but not open yet, their places held (1115): empty, they let the documents after them come near, and all were made at once. */
 const opening = ref(new Set<string>());
 // The editor inside the view (`editor.embed`, 0417 §3; the text editor's, 0423 step 4): asked for as the components in
 // use change, as this view, yours, may be drawn before the host has said that the workspace's text editor is on (1097).
@@ -81,7 +81,7 @@ const opening = ref(new Set<string>());
 const embed = computed(() => ctx.service(EDITOR_EMBED));
 /** What goes over an editor's top right (find's bar), for all of them: at the top of what the view shows. */
 const over = ref<HTMLElement | null>(null);
-/** The documents shown, as each one's editor is given them (1113). */
+/** The documents shown, as each one's editor is given them (1115). */
 const together: DocumentsTogether = {
   paths: () => list.value.flatMap((s) => (s.kind === 'document' ? [s.path] : [])),
   open: async (path) => (await make(path)?.opened) ?? false,

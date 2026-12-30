@@ -472,6 +472,20 @@ test('several chosen are dragged together: into a folder, between rows and to th
   expect(await said()).toEqual([]);
   await expect.poll(chosen).toBe(`other/in other/${name('b')}`);
 
+  // Dropped where it was picked up, or on another of those chosen: nothing moves.
+  for (const on of [`other/${name('b')}`, `other/in`]) {
+    const from = (await file(`other/${name('b')}`).boundingBox())!;
+    const to = (await page.locator(`[data-testid="file:${base}/${on}"], [data-testid="folder:${base}/${on}"]`).boundingBox())!;
+    await page.mouse.move(from.x + 40, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 50, from.y + from.height / 2 + 14, { steps: 4 });
+    await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 4 });
+    await page.mouse.up();
+  }
+  expect((await said()).length).toBe(2);
+  await expect.poll(orderIn('other')).toBe(`${name('a')} ${name('z')} in ${name('b')}`);
+  expect(inside(`other/${name('b')}`) && inside('other/in')).toBe(true);
+
   // Onto the workspace's name: to the top level, both.
   await file(name('c')).click();
   await file(`other/${name('b')}`).click(more);

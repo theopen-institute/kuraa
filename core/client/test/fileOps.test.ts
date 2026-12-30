@@ -216,7 +216,7 @@ describe('several moved at once, to a place in a folder (1118)', () => {
     w.a.calls.splice(0);
     w.orders.value = { f: ['z.md'] };
     await vi.waitFor(() => expect(w.ops.undo(true)).toBe(true));
-    await vi.waitFor(() => expect(w.a.calls).toEqual(['move x.md f/x.md', 'move g f/g', 'order f: x.md g z.md']));
+    await vi.waitFor(() => expect(w.a.calls).toEqual(['move g f/g', 'move x.md f/x.md', 'order f: x.md g z.md']));
     w.stop();
   });
 

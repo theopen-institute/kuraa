@@ -103,8 +103,8 @@ export function useFolderViews(ctx: FolderViewsContext) {
     keepMount(pageMounts, id, { entry: entry.page, mount });
     return mount;
   }
-  function showFolder(folder: string, key?: string, how?: OpenIn): boolean {
-    folder = folder.replace(/\/+$/, '');
+  /** The view a folder opens in, asked for or not, and whether it is the folder's own choice. */
+  function viewFor(folder: string, key?: string) {
     // Those offered for this folder (0142: a set's list only for a set), the one asked for, else one that is first for
     // it (a set in its list), else the one last shown, else the first.
     const views = offeredViews(folder);
@@ -118,9 +118,19 @@ export function useFolderViews(ctx: FolderViewsContext) {
       }
     });
     const found = asked ?? first ?? views.find((v) => v.key === last) ?? views[0];
+    return found && { key: found.key, own: !!first };
+  }
+  /** A folder as a tab shows it, in the view it opens in: for one dropped on a pane (1118). */
+  function folderTarget(folder: string): L.TabTarget | null {
+    const found = viewFor(folder);
+    return found ? { kind: 'folder', view: found.key, folder } : null;
+  }
+  function showFolder(folder: string, key?: string, how?: OpenIn): boolean {
+    folder = folder.replace(/\/+$/, '');
+    const found = viewFor(folder, key);
     if (!found) return false;
     // What was chosen is remembered, not what the folder chose for itself: a set's list is no folder's view but a set's.
-    if (!first) browserStorage().local.set(LAST_FOLDER_VIEW, found.key);
+    if (!found.own) browserStorage().local.set(LAST_FOLDER_VIEW, found.key);
     openFolderTab({ kind: 'folder', view: found.key, folder }, how);
     return true;
   }
@@ -261,5 +271,5 @@ export function useFolderViews(ctx: FolderViewsContext) {
     return mount;
   }
 
-  return { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor };
+  return { mainView, mainPage, showPage, pageMountOf, showFolder, folderTarget, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor };
 }

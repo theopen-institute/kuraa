@@ -23,6 +23,8 @@ export interface PaneCommandsContext {
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
+  /** A folder as a tab shows it, in the view it opens in (folderViews.ts); null for a path that is no folder. */
+  folderTarget: (path: string) => L.TabTarget | null;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
@@ -308,12 +310,12 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     coreMenu.value = { x: at.x, y: at.y, items };
   }
   /**
-   * What a file dropped opens: the file; or, one of several chosen together (1118), all of them, as they are shown
+   * What a file dropped opens: the file, or the folder in its view; or, one of several chosen together (1118), all of them, as they are shown
    * already in the active pane while they are chosen (0150).
    */
   function targetOf(d: Extract<Dragged, { kind: 'file' }>): L.TabTarget {
     const t = d.together ? tabOf(layout.value.active) : null;
-    return t?.kind === 'folder' && t.paths ? { kind: 'folder', view: t.view, folder: t.folder, paths: t.paths } : { kind: 'file', path: d.path };
+    return t?.kind === 'folder' && t.paths ? { kind: 'folder', view: t.view, folder: t.folder, paths: t.paths } : ctx.folderTarget(d.path) ?? { kind: 'file', path: d.path };
   }
   /** A file dropped into a pane: in a tab of its own there. */
   function openDragged(d: Extract<Dragged, { kind: 'file' }>, group: string) {

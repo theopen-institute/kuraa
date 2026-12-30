@@ -61,6 +61,7 @@ describe('the pane last closed', () => {
     const panes = withShellState(state, () => usePaneCommands({
       pages: () => [],
       folderViews: () => [],
+      folderTarget: () => null,
       coreMenu: shallowRef(null),
       room: () => ({ phone: false, onePane: false, windows: false }),
       openWindow: () => false,

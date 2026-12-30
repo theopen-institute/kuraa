@@ -284,6 +284,11 @@ test('tabs and files dragged into a pane or to a new pane beside; dividers dragg
   await expect(pane(1).getByTestId('one-text')).toContainText('High and white.');
   await expect(pane(1).locator('.tab')).toHaveCount(2);
   await pane(1).locator('.tab').last().locator('.tab-close').click();
+  // A folder: in its view, as it opens elsewhere.
+  await drag(page, page.getByTestId(`folder:${folder}`), pane(1).locator('.pane-body'));
+  await expect(pane(1).getByTestId('cork-title')).toHaveText(folder);
+  await pane(1).locator('.tab').last().locator('.tab-close').click();
+  await pane(0).locator('.tab').first().click();
   await page.getByTestId(`file:${folder}/a.md`).click();
   await pane(0).getByTestId(`tab:${folder}/c.md`).click();
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Arrival', 'Cliffs*'] }, { active: false, tabs: ['Boats*'] }]);

@@ -89,6 +89,22 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await page.getByTestId('inspector-heading-inspector:history').click();
     await expect(page.getByTestId('inspector-made')).toContainText('by');
 
+    // Several chosen, one of them dragged onto the workspace's bookmarks (1118): each of them there.
+    await page.getByTestId('inspector-heading-links:project-bookmarks').click();
+    const kept = page.getByTestId('project-bookmarks').getByTestId('bookmark');
+    await expect(page.getByTestId('project-bookmarks-add')).toBeVisible();
+    const had = await kept.count();
+    await page.getByTestId(`file:${b}`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+    await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
+    await page.getByTestId(`file:${b}`).dragTo(page.getByTestId('project-bookmarks'));
+    await expect(kept).toHaveCount(had + 2);
+    for (const title of ['Boats', 'Arrival']) {
+      await kept.filter({ hasText: title }).hover();
+      await kept.filter({ hasText: title }).locator('.links-bookmarks-remove').click();
+    }
+    await expect(kept).toHaveCount(had);
+    await page.getByTestId(`file:${a}`).click();
+
     // The workspace's notes, at its top.
     await page.getByTestId('inspector-heading-inspector:project-notes').click();
     // Made at a click where there are none yet (another spec may have written some): once the section has asked.

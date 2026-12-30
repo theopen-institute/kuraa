@@ -152,9 +152,9 @@ const inside = computed(() => {
 const names = computed(() => inside.value.map((c) => c.name));
 /** A folder's icon, as the file tree draws it. */
 const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
-/** The folders in it (1118), by name; one with text of its own (0147), by its text's title. */
+/** The folders in it (1118), by name; one with text of its own (0147), by its text's title. Not those hidden, of other programs. */
 const folders = computed(() => inside.value.flatMap((c) => {
-  if (!c.folder) return [];
+  if (!c.folder || c.name.startsWith('.')) return [];
   const { path, files: own, folders: within } = c.folder;
   const text = ctx.files.folderText(path, [...within.keys(), ...own.map((f) => nameOf(f.path))]);
   const file = text === null ? undefined : own.find((f) => nameOf(f.path) === text);

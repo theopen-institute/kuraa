@@ -328,14 +328,15 @@ const lastIn = (path: string) => folderAt(folderOf(path))?.children.at(-1)?.name
 /** Where a drop would land: in a folder, beside a row (or at the folder's end), onto a document for a component to take, or nowhere. */
 type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null; onto?: string };
 /**
- * Where a drop would land on a row, or the space below the rows. A row that would not take it (what is dragged itself,
- * or a row in it) passes it to the folders it is in, the innermost that would take it, at its end: as each open folder's
+ * Where a drop would land on a row, or the space below the rows: on what is dragged itself, or a row in it, nowhere (it
+ * stays where it is). Another row that would not take it passes it to the folders it is in, the innermost that would take it, at its end: as each open folder's
  * rows were drawn inside it, a target of its own, before the rows were one list (0512).
  */
 function landing(from: readonly string[], at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const on = landingOn(from, at, where, pointerY, el);
-  if (on || !at.row) return on;
-  for (let folder = folderOf(at.row.path); ; folder = folderOf(folder)) {
+  const row = at.row;
+  if (on || !row || from.some((f) => row.path === f || row.path.startsWith(`${f}/`))) return on;
+  for (let folder = folderOf(row.path); ; folder = folderOf(folder)) {
     if (canDrop(from, folder)) return { folder, beside: null };
     if (!folder) return null;
   }

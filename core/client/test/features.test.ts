@@ -157,7 +157,7 @@ describe('features in the client', () => {
     const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
     expect(list.map((f) => f.feature.id)).toEqual(['rows', 'old', 'plain', 'unsaid']);
     // Refused, saying so, as each is used: the rest of its context is as it was.
-    expect(() => ctx('plain').drag.onDrag(() => undefined)).toThrow('The feature plain drags without its manifest saying so ("requires": { "kuraa.drag": "1.0" }).');
+    expect(() => ctx('plain').drag.onDrag(() => undefined)).toThrow('The feature plain drags without its manifest saying so ("requires": { "kuraa.drag": "1.1" }).');
     expect(() => ctx('plain').drag.item({} as HTMLElement, { data: 1 })).toThrow(/plain drags without its manifest saying so/);
     // Named, or named by kuraa.page 5's step (its translation's `names`), or a manifest the host has not said yet: given.
     expect(namesPoint(all[0]!.points, 'kuraa.drag')).toBe(true);

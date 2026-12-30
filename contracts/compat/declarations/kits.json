@@ -29,7 +29,7 @@
       "kuraa.folder-text": "1.0",
       "kuraa.commit-line": "1.0",
       "kuraa.git-sites": "1.2",
-      "kuraa.notices": "1.1"
+      "kuraa.notices": "1.2"
     },
     "served": {
       "kuraa.host": [
@@ -71,7 +71,7 @@
       "kuraa.formats": "2.1",
       "kuraa.blocks": "1.2",
       "kuraa.backups": "1.1",
-      "kuraa.page.notifications": "1.0"
+      "kuraa.page.notifications": "1.1"
     },
     "served": {
       "kuraa.page": [

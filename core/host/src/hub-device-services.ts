@@ -9,6 +9,7 @@ import { paced, type DeviceBudget, type Paced } from './budget.js';
 import { FIRST } from './devicePeople.js';
 import { Notices } from './notices.js';
 import { NotificationList } from './notificationList.js';
+import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { ReadCarrier, type ReadKeys } from './readCarried.js';
 import { personTag } from './person-word.js';
 import { troubleOf } from './syncNotices.js';
@@ -133,6 +134,12 @@ export class DeviceServices {
       // notices' listeners as a notice is (0391), which say it by the system where Kuraa is not in front. So what a
       // part raises it does not also say with `notice`. A condition is not news each time its part says it again.
       if (change.kind === 'raised' && change.fresh && (change.notification.nature === 'event' || change.notification.importance === 'passing')) this.news(change.notification);
+      // An event of a kind its person turned off (1114 §7) is none at all: not kept, so that none of them is new on
+      // the day the kind is turned on again. (A condition is kept while true, and not given: `listedNotifications`.)
+      if (change.kind === 'raised' && change.notification.nature === 'event' && change.notification.importance !== 'passing') {
+        const { key, kind } = change.notification;
+        void this.notices.wanted([kind]).then((wanted) => void (wanted.has(kind) || list.remove(key)), () => undefined);
+      }
     });
     // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
     // while saving battery, not while offline. Not a server's (its notices are its people's).
@@ -305,6 +312,17 @@ export class DeviceServices {
         };
       },
     };
+  }
+
+  /**
+   * The list as its person's pages are given it (1114): none of a kind they turned off (§7), as the notices'
+   * listeners say which are wanted.
+   */
+  async listedNotifications(): Promise<NotificationListed[]> {
+    const all = this.notifications?.listed() ?? [];
+    if (!all.length) return all;
+    const wanted = await this.notices.wanted(all.map((n) => n.kind));
+    return all.filter((n) => wanted.has(n.kind));
   }
 
   /** What is new and not yet told, by what it is about: the newest of each. */

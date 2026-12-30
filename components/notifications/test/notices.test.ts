@@ -76,6 +76,17 @@ describe('notices (0391)', () => {
   });
 });
 
+describe('the kinds wanted (1114 §7)', () => {
+  it('are those not turned off, and those declared off only once turned on: what the hub asks before it lists or keeps one', async () => {
+    const wanted = noticesListener().wanted!;
+    const { w } = ways({ settings: { comments: false, 'acme.cloud.synced': true } });
+    expect(await wanted({ id: 'comments', label: 'Comments and replies' }, w)).toBe(false);
+    expect(await wanted({ id: 'done', label: 'Long renders and runs done' }, w)).toBe(true);
+    expect(await wanted({ id: 'acme.cloud.synced', label: 'A sync finished', off: true }, w)).toBe(true);
+    expect(await wanted({ id: 'acme.cloud.synced', label: 'A sync finished', off: true }, ways({}).w)).toBe(false);
+  });
+});
+
 describe('renders and runs done (0391: `done`)', () => {
   const done = (o: Partial<Extract<NoticeEvent, { kind: 'done' }>>): Extract<NoticeEvent, { kind: 'done' }> => ({ kind: 'done', workspace: 'w1', what: 'render', path: 'Drafts/Book.md', ok: true, ms: LONG_DONE_MS, ...o });
 

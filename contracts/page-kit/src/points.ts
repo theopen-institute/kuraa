@@ -158,7 +158,7 @@ export const POINTS = Object.freeze({
   'kuraa.backups': '1.1', // service point
   // The device's notifications to a page part (1113, 1114 §2: `PageNotificationsService`): the list, what its person
   // makes of each, one opened; for a part that may `notifications.read`.
-  'kuraa.page.notifications': '1.0', // service point
+  'kuraa.page.notifications': '1.1', // service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

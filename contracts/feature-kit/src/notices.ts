@@ -31,6 +31,18 @@ export const CORE_NOTICE_KINDS: readonly NoticeKindDeclared[] = Object.freeze([
   Object.freeze({ id: 'deletions', label: 'Files deleted on another device' }),
 ]);
 
+/**
+ * Whether a kind is never the person's to turn off (1113 §1: some must be seen whatever is on): what needs you, which
+ * asks something only they can answer or says work of theirs is at risk.
+ */
+export const noticeKindAlways = (kind: string): boolean => kind === 'needs';
+
+/** A component's kinds, as their switches are shown together under its name (1113 §4; 1114 §7): the core's under the app's. */
+export interface NoticeKindGroup {
+  name: string;
+  kinds: NoticeKindDeclared[];
+}
+
 /** Whether a kind is one of the core's own. */
 export const coreNoticeKind = (kind: string): boolean => CORE_NOTICE_KINDS.some((k) => k.id === kind);
 
@@ -44,8 +56,8 @@ export function noticeKindOf(feature: string, kind: string): boolean {
 }
 
 /**
- * The kinds of before 1113, the core's three and the comments': what System notifications lists switches for until
- * they are drawn from the manifests (1113, step 3).
+ * The kinds of before 1113, the core's three and the comments': what a feature whose manifest declares none may say
+ * (`kuraa.host` before 6.11).
  */
 export const NOTICE_KINDS = ['comments', 'done', 'sync', 'update'] as const;
 

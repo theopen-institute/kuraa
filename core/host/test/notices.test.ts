@@ -94,6 +94,36 @@ describe("the hub's notices (0628)", () => {
     ]);
   });
 
+  it('says the kinds a person may turn off, by component, and asks the listeners in use which are wanted (1114 §7)', async () => {
+    // A listener that keeps the person's switches: a kind off where they turned it off, or declared off and not turned on.
+    const picky = defineHost({ id: 'picky', contributes: [contribute(NOTICES, { heard: () => undefined, wanted: async (kind, ways) => ((await ways.settings())[kind.id] as boolean | undefined) ?? !kind.off })] });
+    const throws = defineHost({ id: 'throws', contributes: [contribute(NOTICES, { heard: () => undefined, wanted: () => { throw new Error('no'); } })] });
+    const cloud = { ...manifestOf('acme.cloud', { label: 'Cloud' }), notices: { kinds: [{ id: 'acme.cloud.synced', label: 'A sync finished', off: true }, { id: 'acme.cloud', label: 'Cloud trouble' }] } };
+    const unused = { ...manifestOf('acme.other', { label: 'Other' }), notices: { kinds: [{ id: 'acme.other', label: 'Other things' }] } };
+    let on = true;
+    const logs: string[] = [];
+    const n = new Notices({
+      features: [picky, throws],
+      manifests: [listens('picky', { uses: { 'kuraa.notices': '1.2' } }), listens('throws', { uses: { 'kuraa.notices': '1.2' } }), cloud, unused],
+      on: (id) => id !== 'acme.other' && (id !== 'picky' || on),
+      platform: NO_PLATFORM,
+      you: async () => ({ features: { picky: { done: false, needs: false } } } as YouSettings),
+      tellPages: () => false,
+      log: (m) => logs.push(m),
+    });
+    // The core's first, without what needs the person; then each component's with a feature in use, by its name.
+    expect(n.groups()).toEqual([
+      { name: 'Kuraa', kinds: [{ id: 'done', label: 'Long renders and runs done' }, { id: 'sync', label: 'Sync trouble that lasts' }, { id: 'update', label: 'An update ready' }, { id: 'deletions', label: 'Files deleted on another device' }] },
+      { name: 'Cloud', kinds: [{ id: 'acme.cloud.synced', label: 'A sync finished', off: true }, { id: 'acme.cloud', label: 'Cloud trouble' }] },
+    ]);
+    // Turned off, or off until turned on: not wanted. What needs the person, always; one that throws is not counted.
+    expect([...(await n.wanted(['done', 'update', 'needs', 'acme.cloud.synced', 'acme.cloud', 'unknown.kind']))]).toEqual(['update', 'needs', 'acme.cloud', 'unknown.kind']);
+    expect(logs.some((m) => m.startsWith('throws: asked whether update is wanted: no'))).toBe(true);
+    // The listener not in use on the device: every kind wanted.
+    on = false;
+    expect([...(await n.wanted(['done', 'acme.cloud.synced']))]).toEqual(['done', 'acme.cloud.synced']);
+  });
+
   it('gives null for notify where the device has no app, none of the settings where none are kept, and logs what a listener throws', async () => {
     const throws = defineHost({ id: 'throws', contributes: [contribute(NOTICES, { heard: () => Promise.reject(new Error('no')) })] });
     const after = listening('after');

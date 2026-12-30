@@ -6,7 +6,7 @@
 // 1114 §2). Given to `fakePageContext` by name (`services`).
 import type { BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkRef, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, DocumentRuns, FormatsService, PackageInfo, Room, RunInfo, RunningService, RunRequest } from '@kuraa-writer/page-kit';
 import { listeners } from './base.js';
-import { serviceName, servicesByName, type NotificationListed, type PageNotificationsService } from '@kuraa-writer/page-kit';
+import { serviceName, servicesByName, type NoticeKindGroup, type NotificationListed, type PageNotificationsService } from '@kuraa-writer/page-kit';
 
 type FormatEditor = NonNullable<ReturnType<FormatsService['editor']>>;
 type FormatPage = NonNullable<ReturnType<FormatsService['format']>>;
@@ -336,9 +336,9 @@ export interface FakePageNotifications extends PageNotificationsService {
  * The device's notifications (`kuraa.page.notifications`), in memory: seen and dismissed as the hub does it (what was
  * new no longer new; an event dismissed gone, a condition dismissed staying, marked), a button pressed and one opened
  * recorded; one about a document opens. `workspaces`: the names of other workspaces than the one open, by a
- * notification's key.
+ * notification's key. `kinds`: those a person may turn off, by component.
  */
-export function fakePageNotifications(list: readonly NotificationListed[] = [], workspaces: { [key: string]: string } = {}): FakePageNotifications {
+export function fakePageNotifications(list: readonly NotificationListed[] = [], workspaces: { [key: string]: string } = {}, kinds: readonly NoticeKindGroup[] = []): FakePageNotifications {
   let now = [...list];
   const told = listeners<[readonly NotificationListed[]]>();
   const done: FakePageNotifications['done'] = [];
@@ -357,6 +357,7 @@ export function fakePageNotifications(list: readonly NotificationListed[] = [], 
       set(now.flatMap((n) => (n.key !== key ? [n] : n.nature === 'event' ? [] : [{ ...n, dismissed: true as const }])));
     },
     act: async (key, action) => void done.push({ call: 'act', key, action }),
+    kinds: async () => kinds,
     open: (key) => {
       done.push({ call: 'open', key });
       return !!now.find((n) => n.key === key)?.about?.path;

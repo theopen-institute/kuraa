@@ -1,7 +1,8 @@
 // System notifications' host half (0391; 0628): what becomes of the hub's events (host-kit's `NOTICES`). The hub tells
 // it every notice said (a comment on a document of yours, an update ready), every render and run of this device's that
 // ended, and how the open workspaces' sync stood each time it looked; this decides what the person hears of while Kuraa
-// is not in front: none of a kind they turned off (their settings of this component, kept with yours); a render or run
+// is not in front: none of a kind they turned off (their settings of this component, kept with yours: and none of
+// that kind in the device's list either, as it tells the hub which are wanted, 1114 §7); a render or run
 // only where it took long enough that they may have gone to something else; sync trouble only once it has lasted an
 // hour, and once for each time it starts, and taken away again once it is over (0651: it syncs again, and a warning
 // left in the system's list would say it does not). It shows each through the device's app (`notify`) where there is
@@ -141,6 +142,8 @@ export function noticesListener(now: () => number = Date.now): NoticeListener {
         watch.keepOnly(new Set(event.workspaces.map((w) => w.id)));
       }
     },
+    // A kind the person turned off (or never turned on, where it is off until then) is none at all (1114 §7).
+    wanted: async (kind, ways) => noticeKindOn(await ways.settings(), kind.id, kind),
   };
 }
 

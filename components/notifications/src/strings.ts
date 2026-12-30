@@ -1,17 +1,6 @@
 // System notifications' words (0391).
-import type { NOTICE_KINDS } from '@kuraa-writer/feature-kit';
-
-/** A notice's kind, as the kinds' list says them (`NoticeKind`, feature 4's, is the same). */
-type NoticeKind = (typeof NOTICE_KINDS)[number];
-
 export const S = {
   label: 'System notifications',
-  kinds: {
-    comments: ['Comments and replies', ''],
-    done: ['Renders and runs done', 'Long ones only'],
-    sync: ['Sync trouble that lasts', 'No sync for an hour'],
-    update: ['An update ready', ''],
-  } satisfies Record<NoticeKind, [string, string]>,
   allow: 'Allow notifications…',
   allowed: 'Notifications are allowed.',
   notAllowed: 'Turn notifications on for Kuraa in the system’s settings.',

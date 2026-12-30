@@ -1037,6 +1037,12 @@ interface NoticeWays {
 interface NoticeListener {
     /** Told of one, in the order they happen; a promise is waited on before the next of that hub's sync rounds. Throwing is logged. */
     heard(event: NoticeEvent, ways: NoticeWays): void | Promise<void>;
+    /**
+     * Whether the person wants a kind at all (1114 §7), as declared: one that any listener in use says is not wanted is
+     * none at all on the device, not in its list, not kept (an event) and not told. Not asked of what needs the person
+     * (`noticeKindAlways`). Absent: wanted. @since kuraa.notices 1.2
+     */
+    wanted?(kind: NoticeKindDeclared, ways: NoticeWays): boolean | Promise<boolean>;
 }
 /**
  * `kuraa.notices` 1.x, a contribution point: the hub's events (0628), read from the definitions of the features in use
@@ -2976,7 +2982,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
     readonly 'kuraa.git-sites': "1.2";
-    readonly 'kuraa.notices': "1.1";
+    readonly 'kuraa.notices': "1.2";
 }>;
 /**
  * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each

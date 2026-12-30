@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar, and today's bars moved but for separate copies and a backup wanted; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar, and today's bars moved but for separate copies and a backup wanted; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; of step 6, the kinds' switches.**
 
 ## What there is
 
@@ -135,7 +135,19 @@ this device* is on.
    from the list as the page gives it, so wherever files are shown: beside each document of the open workspace
    that an event not yet seen is about, until it is seen (its document opened in front of you, or the list opened,
    as opening it is seeing) or dismissed. With the component off, no dot.*
-6. Settings › Notifications.
+6. Settings › Notifications. *Built, of this: the kinds by component, a switch each, labels only, drawn by the
+   Notifications component from what the manifests in use declare (the hub's `/hub/api/notifications/kinds`, the
+   page's `kuraa.page.notifications` 1.1 `kinds()`), the core's first under "Kuraa"; and a kind turned off none at
+   all: the hub asks the notices' listeners in use which kinds are wanted (`wanted`, `kuraa.notices` 1.2: the
+   switches stay the component's to keep, in the person's settings, so the core names no component), gives its
+   pages none of a kind not wanted, and keeps no event of one, so that nothing is new on the day it is turned on
+   again; a condition is kept while true and given again then. What needs you (`needs`) has no switch and is never
+   asked about (my reading of 1113 §1's "some notifications must be seen"). With the component off there are no
+   switches and every kind is wanted. Left: **Notifications on this device** (today the component's own switch for
+   the device, which takes the list with it: it wants a setting of the device's that the list does not depend on);
+   the same switches on each component's own page (1027); "not worked out" (a part asking whether its kind is
+   wanted before it works anything out); the window's own (an update, the recovery key), which no switch reaches
+   until the hub raises them.*
 7. The number on the icon.
 
 ## Later

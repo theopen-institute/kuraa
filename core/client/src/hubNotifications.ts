@@ -1,7 +1,7 @@
 // The device's notifications, as its hub's API asks of them (1113, 1114): the list, and what its person makes of each
 // (seen, dismissed). One area of HubApi (hubApi.ts), as `hub.notifications` (0792 R8). Each route asked as its
 // definition says (core-routes' HUB_NOTIFICATIONS: 0831 L8).
-import type { NotificationListed } from '@kuraa-writer/feature-kit';
+import type { NoticeKindGroup, NotificationListed } from '@kuraa-writer/feature-kit';
 import { HUB_NOTIFICATIONS } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
 export type { NotificationsView } from '@kuraa-writer/core-routes';
@@ -19,6 +19,16 @@ export class HubNotifications {
       return (await this.hub.call(HUB_NOTIFICATIONS.list)).notifications;
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** The kinds its person may turn off (1114 §7), by the component that declares them; none where the hub has none to give. */
+  async kinds(): Promise<NoticeKindGroup[]> {
+    try {
+      return (await this.hub.call(HUB_NOTIFICATIONS.kinds)).groups;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return [];
       throw e;
     }
   }

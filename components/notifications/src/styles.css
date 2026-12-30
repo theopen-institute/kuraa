@@ -19,3 +19,5 @@
 /* What was seen before, and the older ones: a line over each, apart from what is above. */
 .notifications-apart { margin-top: var(--sp-4); border-top: 1px solid var(--border); border-top-left-radius: 0; border-top-right-radius: 0; }
 .notifications-earlier > summary { padding: var(--sp-6) var(--sp-8); font-size: var(--fs-12); cursor: pointer; }
+.notifications-group { margin: var(--sp-8) 0 var(--sp-2); font-size: var(--fs-12); color: var(--muted); }
+.notifications-group:first-child { margin-top: 0; }

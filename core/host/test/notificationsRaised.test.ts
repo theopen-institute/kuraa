@@ -160,4 +160,51 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     await h.hub.notifications!.flush();
     expect((JSON.parse(readFileSync(join(app, '.kuraa-notifications.json'), 'utf8')) as { events: unknown[] }).events).toEqual([]);
   });
+
+  it('gives none of a kind its person turned off, and keeps no event of one (1114 §7)', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-raised-'));
+    temps.push(base);
+    const app = join(base, 'app');
+    mkdirSync(app, { recursive: true });
+    /** The kinds turned off, as the listener that keeps the person's switches says. */
+    const off = new Set(['sites.published']);
+    let part: WorkspaceContext | null = null;
+    const sites = defineHost({
+      id: 'sites',
+      contributes: [contribute(NOTICES, { heard: () => undefined, wanted: (kind) => !off.has(kind.id) })],
+      workspace: (ctx) => {
+        part = ctx;
+        ctx.notifications.raise({ key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published' });
+        ctx.notifications.raise({ key: 'published/1', kind: 'sites.published', title: 'Published', at: Date.now() });
+        return {};
+      },
+    });
+    const manifest = { ...manifestOf('sites', { scope: 'person', onByDefault: true, label: 'Sites', may: ['notify'], uses: { 'kuraa.notices': '1.2' } }), notices: { kinds: [{ id: 'sites', label: 'Pages not published' }, { id: 'sites.published', label: 'Pages published' }] } };
+    const h = await startHub({
+      defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+      you: { dir: join(base, 'you') },
+      log: (m) => void logged.push(m),
+      hosts: { timings: FAST, features: [sites], manifests: [manifest] },
+    });
+    closing.push(() => h.close());
+    const ws = (await h.hub.create('Notes')).id;
+    const ask = async (path: string) => (await (await fetch(`${h.url}${path}`, { headers: { authorization: `Bearer ${h.token}` } })).json()) as { notifications?: { key: string }[]; groups?: { name: string; kinds: { id: string }[] }[] };
+    const given = async () => (await ask('/hub/api/notifications')).notifications!.map((n) => n.key);
+    const kept = () => h.hub.notifications!.current().map((n) => n.key);
+    // The event of a kind turned off: not kept. The condition: there.
+    await expect.poll(kept).toEqual([`sites:${ws}:unpublished`]);
+    expect(await given()).toEqual([`sites:${ws}:unpublished`]);
+    // Its switches, for who draws them: the core's, then the component's under its name.
+    expect((await ask('/hub/api/notifications/kinds')).groups!.map((g) => [g.name, ...g.kinds.map((k) => k.id)])).toEqual([['Kuraa', 'done', 'sync', 'update', 'deletions'], ['Sites', 'sites', 'sites.published']]);
+    // The condition's kind turned off: not given while it is, though still true; given again once it is on.
+    off.add('sites');
+    expect(await given()).toEqual([]);
+    expect(kept()).toEqual([`sites:${ws}:unpublished`]);
+    off.clear();
+    expect(await given()).toEqual([`sites:${ws}:unpublished`]);
+    // On again, an event of the kind is kept: what happened while it was off is not there.
+    part!.notifications.raise({ key: 'published/2', kind: 'sites.published', title: 'Published again', at: Date.now() });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await given()).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/2`]);
+  });
 });

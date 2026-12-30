@@ -716,7 +716,11 @@ says it is off until the person turns it on. A notice of a kind the manifest doe
 (sync trouble that lasts) and `update` (an update ready). A component whose manifest declares none may still say the four of before
 (`comments`, `done`, `sync`, `update`) until Kuraa 0.42. A listener to the hub's notices is told each notice said with
 its kind as declared (`declared`, `kuraa.notices` 1.1), and reads whether it is on with `noticeKindOn(settings, kind,
-declared)`.
+declared)`. The person's switches are a listener's to keep: one that has `wanted(kind, ways)` (`kuraa.notices` 1.2)
+is asked which kinds the person wants, and a kind it says is not wanted is none at all on the device (not in its
+list, an event of it not kept). The kinds to draw switches for, by component, are the page's
+`kuraa.page.notifications` service's `kinds()` (1.1). The core's kind `needs` (what needs the person) is never asked
+about and has no switch.
 
 A notice is said once and forgotten. What the person should be able to come back to is a notification, raised into the
 device's list (`ctx.notifications`, `kuraa.host` 6.11, under the same `may` and kinds):

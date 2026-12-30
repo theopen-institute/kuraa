@@ -5,7 +5,7 @@
 // words and buttons (`ctx.notifications.raise`, host-kit), and the list draws them.
 //
 // Plain data: no Node, no DOM but the element a part is mounted in.
-import { contributionPoint, type NotificationListed } from '@kuraa-writer/feature-kit';
+import { contributionPoint, type NoticeKindGroup, type NotificationListed } from '@kuraa-writer/feature-kit';
 import { coreServicePoint } from './services.js';
 
 /**
@@ -38,6 +38,11 @@ export interface PageNotificationsService {
   open(key: string): boolean;
   /** The name of the workspace one is of, where that is not the one open in this window; null otherwise. */
   workspaceOf(key: string): string | null;
+  /**
+   * The kinds a person may turn off (1113 §4; 1114 §7), by the component that declares them, the core's first: for
+   * who draws their switches. Empty where the device keeps no list. @since kuraa.page.notifications 1.1
+   */
+  kinds(): Promise<readonly NoticeKindGroup[]>;
 }
 
 /** `kuraa.page.notifications` 1.x, a service point of the core's, always given: the device's notifications. @since kuraa.page.notifications 1.0 */

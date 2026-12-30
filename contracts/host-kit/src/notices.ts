@@ -95,6 +95,12 @@ export interface NoticeWays {
 export interface NoticeListener {
   /** Told of one, in the order they happen; a promise is waited on before the next of that hub's sync rounds. Throwing is logged. */
   heard(event: NoticeEvent, ways: NoticeWays): void | Promise<void>;
+  /**
+   * Whether the person wants a kind at all (1114 §7), as declared: one that any listener in use says is not wanted is
+   * none at all on the device, not in its list, not kept (an event) and not told. Not asked of what needs the person
+   * (`noticeKindAlways`). Absent: wanted. @since kuraa.notices 1.2
+   */
+  wanted?(kind: NoticeKindDeclared, ways: NoticeWays): boolean | Promise<boolean>;
 }
 
 /**

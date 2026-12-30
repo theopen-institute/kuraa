@@ -1,6 +1,6 @@
 import { Node, Mark, Schema } from 'prosemirror-model';
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { Json, ServicePoint, AnyTranslation, Anchor, ContributionPoint, Contributed, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, Contribution, Offer, NotificationListed } from '../feature-kit/index.js';
+import { Json, ServicePoint, AnyTranslation, Anchor, ContributionPoint, Contributed, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, Contribution, Offer, NotificationListed, NoticeKindGroup } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { OpenDocumentHeader, ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles } from '../format-kit/index.js';
@@ -1322,7 +1322,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";
     readonly 'kuraa.backups': "1.1";
-    readonly 'kuraa.page.notifications': "1.0";
+    readonly 'kuraa.page.notifications': "1.1";
 }>;
 /**
  * The older majors of page-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -3965,6 +3965,11 @@ interface PageNotificationsService {
     open(key: string): boolean;
     /** The name of the workspace one is of, where that is not the one open in this window; null otherwise. */
     workspaceOf(key: string): string | null;
+    /**
+     * The kinds a person may turn off (1113 §4; 1114 §7), by the component that declares them, the core's first: for
+     * who draws their switches. Empty where the device keeps no list. @since kuraa.page.notifications 1.1
+     */
+    kinds(): Promise<readonly NoticeKindGroup[]>;
 }
 /** `kuraa.page.notifications` 1.x, a service point of the core's, always given: the device's notifications. @since kuraa.page.notifications 1.0 */
 declare const KURAA_PAGE_NOTIFICATIONS: CoreServicePoint<PageNotificationsService>;

@@ -59,6 +59,7 @@ import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
 import type { NotificationList } from './notificationList.js';
+import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubReports } from './hub-reports.js';
@@ -441,6 +442,11 @@ export class Hub implements HubServed, HubParts {
   /** The device's list of notifications (1113 §1), raised into by the core and the components; none on a server. */
   get notifications(): NotificationList | null {
     return this.services.notifications;
+  }
+
+  /** The list as its person's pages are given it: none of a kind they turned off (1114 §7). */
+  listedNotifications(): Promise<NotificationListed[]> {
+    return this.services.listedNotifications();
   }
 
   /** The core's own notifications (1113 §5), of a workspace (by its id here) or of none (null). */

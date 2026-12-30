@@ -85,7 +85,7 @@ test('a document in a document shows the documents it is in, each opened when cl
   await page.getByTestId(`document-crumb:${folder}/book/part`).click();
   await expect(title).toHaveText('Part One');
   await expect(page.getByTestId('editor')).toContainText('It began at sea.');
-  await expect(crumbs).toHaveText(`${folder}›The Book`);
+  await expect(crumbs).toHaveText(`${folder}›🌊The Book`);
   await page.getByTestId(`document-crumb:${folder}/book`).click();
   await expect(title).toHaveText('The Book');
   // The outermost document is in no document: the file tree is the way to it.

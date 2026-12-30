@@ -49,7 +49,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 164 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 218 records, 11 replaced
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 62 records, 5 replaced
 - [Components and the core](#components-and-the-core): 79 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 80 records
 - [How Kuraa is made](#how-kuraa-is-made): 62 records
@@ -185,7 +185,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done |
 | [0766](0766-fields-and-settings-for-every-file.md) | Fields and settings for every file | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md) |
 | [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) | A notes workspace's .txt notes read as Markdown | done |
-| [0946](0946-file-names-in-the-titles-own-script.md) | File names in the title's own script | done; changed by [1072](1072-one-place-for-each-answer.md) |
+| [0946](0946-file-names-in-the-titles-own-script.md) | File names in the title's own script | done; changed by [1072](1072-one-place-for-each-answer.md), [1104](1104-small-open-items-the-host.md) |
 | [0957](0957-notion-dates-day-or-month-first.md) | Notion's dates, day or month first | done |
 
 ## Reading and research
@@ -607,7 +607,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0377](0377-sync-with-nothing-to-press.md) | Sync with nothing to press, and a warning when it cannot | done; changed by [0666](0666-the-light-says-how-it-syncs.md) |
 | [0383](0383-a-phone-keeps-a-personal-backup.md) | A phone keeps a personal backup | done; changed by [0422](0422-the-personal-backup-a-persons-feature.md), [0861](0861-a-phones-round-syncs-with-its-backup.md) |
 | [0400](0400-waking-a-phone-to-sync.md) | Waking a phone to sync | done; changed by [0969](0969-the-servers-limits-against-strangers.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
-| [0404](0404-status-lists-freed-at-once.md) | libgit2's status lists freed at once | done |
+| [0404](0404-status-lists-freed-at-once.md) | libgit2's status lists freed at once | done; changed by [1104](1104-small-open-items-the-host.md) |
 | [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |
 | [0421](0421-one-object-database-per-repository.md) | One object database per repository opened | done |
 | [0422](0422-the-personal-backup-a-persons-feature.md) | The personal backup, a person's feature on the core's copying | done; changed by [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md), [1077](1077-a-backup-of-its-own-for-each-copy.md), [1086](1086-connections-a-line-each.md) |
@@ -695,7 +695,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0961](0961-a-copy-that-cannot-fill-says-why.md) | A copy that cannot fill says why, and sealed refs wait to be let in | done |
 | [0962](0962-health-says-a-device-not-in-step.md) | Health says a device not in step: no history in common | done |
 | [0966](0966-names-from-other-devices-taken-one-way.md) | Names from other devices taken one way everywhere | done |
-| [0968](0968-the-git-program-runs-nothing-a-repository-names.md) | The git program runs nothing a repository names, and a site's token goes to that site alone | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
+| [0968](0968-the-git-program-runs-nothing-a-repository-names.md) | The git program runs nothing a repository names, and a site's token goes to that site alone | done; changed by [0973](0973-the-rest-of-the-audit-closed.md), [1104](1104-small-open-items-the-host.md) |
 | [0970](0970-what-a-device-serves-and-what-it-takes-first.md) | What a device serves, and what it takes first | done; changed by [0977](0977-this-computer-not-dialled-at-another-devices-word.md), [1060](1060-a-members-first-copy-behind-the-link-taken.md) |
 | [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) | The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers | done |
 | [0977](0977-this-computer-not-dialled-at-another-devices-word.md) | This computer not dialled at another device's word | done |
@@ -928,7 +928,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) | The word that lets someone in, carried in their join | done; changed by [1057](1057-the-reviews-of-27-december.md) |
 | [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md) | What an admin had taken stands when they restrict | done |
 | [1056](1056-a-workspaces-secret-that-stays.md) | A workspace's secret that stays | done |
-| [1057](1057-the-reviews-of-27-december.md) | The reviews of 27 December | done; changed by [1061](1061-out-without-a-word-said.md), [1064](1064-one-answer-each.md) |
+| [1057](1057-the-reviews-of-27-december.md) | The reviews of 27 December | done; changed by [1061](1061-out-without-a-word-said.md), [1064](1064-one-answer-each.md), [1104](1104-small-open-items-the-host.md) |
 | [1058](1058-what-only-fraud-asked-for-taken-out.md) | What only fraud asked for, taken out | done |
 | [1059](1059-nothing-lost-at-a-beginning.md) | Nothing lost at a beginning | done; changed by [1065](1065-let-in-before-leaving.md) |
 | [1060](1060-a-members-first-copy-behind-the-link-taken.md) | A member's first copy, behind the link, taken | done |
@@ -1028,6 +1028,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0951](0951-a-newer-server-said-and-taken-from-the-app.md) | A newer server said, and taken, from the app | done |
 | [0952](0952-accounts-by-who-and-new-accounts.md) | Accounts said by who can make one, what each starts with apart, and a new computer always by email | done; changed by [1072](1072-one-place-for-each-answer.md) |
 | [0973](0973-the-rest-of-the-audit-closed.md) | The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps | done; changed by [0978](0978-whose-device-on-a-shelf.md) |
+| [1104](1104-small-open-items-the-host.md) | Small open items of the host | done |
 
 ## Components and the core
 

@@ -147,4 +147,12 @@ describe('a person’s devices (the audit of 27 December)', () => {
     expect(await deleteKeys(a)).toContain('vouch-answer.json');
     expect(existsSync(answer)).toBe(false);
   });
+
+  it('F: the settings taken, a move not finished and the word for the backup key go with the keys (1057)', async () => {
+    await createPerson('Ada', a);
+    const left = ['settings-taken.json', 'move-in.json', 'backup-xwing.json'];
+    for (const n of left) writeFileSync(join(dirname(a), n), '{}');
+    expect(await deleteKeys(a)).toEqual(expect.arrayContaining(left));
+    for (const n of left) expect(existsSync(join(dirname(a), n))).toBe(false);
+  });
 });

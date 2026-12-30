@@ -5,7 +5,7 @@
 // are given one, on a workspace's host or on the hub with none open (PersonHere), never a host made up for them.
 import type { PortOptions } from './host-ports.js';
 import type { HostFeatures } from './features.js';
-import type { BoxPair, KeyEvent, KeyNaming, KeysKnown, MemberRecord, PersonKeys, YouSource } from './peers/index.js';
+import type { BackupKeys, BoxPair, KeyEvent, KeyNaming, KeysKnown, MemberRecord, PersonKeys, YouSource } from './peers/index.js';
 import { Pairings } from './pairings.js';
 
 export interface PersonScope {
@@ -36,6 +36,8 @@ export interface PersonScope {
   comeBack(): Promise<void>;
   /** What is sealed for you opened with your backup key after a recovery (0806, 1041: PeerNode.reopenWith): in how many workspaces. */
   spacesReopened(backups: BoxPair[]): Promise<number>;
+  /** Your backup key's halves held after a recovery here (Recovering.backupsHeld). None on a host on its own, which keeps no settings of yours. */
+  backupsHeld?(backups: BackupKeys[]): void;
   /**
    * This copy goes on in the fork `to` of the workspace `from` (1069), both by their own ids, on the device `device`: what your
    * settings keep by the workspace kept for the fork too. None on a host on its own, which keeps no settings.

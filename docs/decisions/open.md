@@ -8,16 +8,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-363 not decided and 599 left for later, in 442 records.
+363 not decided and 593 left for later, in 441 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
-- [Formats and files](#formats-and-files): 63
+- [Formats and files](#formats-and-files): 62
 - [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 158
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 149
-- [Identity, keys and permissions](#identity-keys-and-permissions): 194
+- [Sync, history and backups](#sync-history-and-backups): 146
+- [Identity, keys and permissions](#identity-keys-and-permissions): 192
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 74
@@ -348,10 +348,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0946-file-names-in-the-titles-own-script.md#not-decided)):
 
 - Whether citation keys should keep their script too where Pandoc can read them (`müller2020`, `толстой1869`), any-ascii then only for names with marks, or a key with none (`ref1936`) where it would go.
-
-*Later* ([Later](0946-file-names-in-the-titles-own-script.md#later)):
-
-- `core.quotepath=false` in the repositories Kuraa makes, so that `git status` in a terminal shows such names as they are, not as octal escapes.
 
 ## Reading and research
 
@@ -1497,12 +1493,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A visible push for 0391's notices (a comment on yours) while the phone sleeps, its words sealed for the phone (a notification service extension opens them on the phone; the relay and Apple see only sealed bytes).
 
-### [0404](0404-status-lists-freed-at-once.md) libgit2's status lists freed at once
-
-*Later* ([Left](0404-status-lists-freed-at-once.md#left)):
-
-- Why the host asks for status about every few seconds while nothing is edited: measured, it may be asked less.
-
 ### [0421](0421-one-object-database-per-repository.md) One object database per repository opened
 
 *Later* ([Left](0421-one-object-database-per-repository.md#left)):
@@ -1790,10 +1780,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
 
-- The git program's `http.<url>.sslVerify`, `http.<url>.proxy`, `http.<url>.extraHeader`, `http.<url>.cookieFile` and `http.<url>.curloptResolve` are still read from a repository's settings when it fetches or pushes:…
 - A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
 - A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a program now, and the token goes only to its site, but the backup may go elsewhere than the address…
-- `git commit-tree` has not signed by `commit.gpgSign` since git 2.9 (2016), so a host with the git program has never signed its commits by the person's git settings, though 0248 and the wiki say it does.
 
 ### [0970](0970-what-a-device-serves-and-what-it-takes-first.md) What a device serves, and what it takes first
 
@@ -2499,8 +2487,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1057-the-reviews-of-27-december.md#later)):
 
-- The server sign-in and Kuraa Notes still offer a kept key from a device that knows it was removed; the Settings door and the CLI's recovery hold no backup key before the settings key is made anew.
-- Other files a sign-out leaves (`move-in.json`, `moves-made.json`, `moved-without.json`, `settings-taken.json`, `backup-xwing.json`): read which hold secrets.
 - An appointment over a signed-out primary device is read by the records a device holds (`checkpoints.ts`): two devices holding different records can read it differently until they meet.
 - The architecture the third review asks for: facts the log rests on that only grow; one function for "was this ever this identity's key" (`keysEver` is used by the log; `handedBy`, `who.ts` and `workspaceSecret.ts`…
 

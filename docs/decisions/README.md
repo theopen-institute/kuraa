@@ -50,7 +50,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Sync, history and backups](#sync-history-and-backups): 164 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 216 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
-- [Components and the core](#components-and-the-core): 78 records, 4 replaced
+- [Components and the core](#components-and-the-core): 79 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 76 records
 - [How Kuraa is made](#how-kuraa-is-made): 62 records
 - [Open](#open): 58 records proposed, decided or in progress
@@ -292,7 +292,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0141](0141-the-app-icon.md) | The app icon | done |
 | [0142](0142-document-sets.md) | Document sets | done; changed by [0144](0144-a-sets-title-among-its-columns.md), [0149](0149-a-set-is-one-row.md), [0156](0156-the-sidebars-header.md), [0164](0164-a-set-only-in-its-list.md), [0278](0278-a-sets-new-document-under-its-filters.md), [0388](0388-new-documents-at-a-sets-foot.md), [0437](0437-a-sets-columns-as-a-short-list.md), [0493](0493-a-sets-title-opens-its-document.md), [0535](0535-a-sets-toolbar-drops-down.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md), [0681](0681-a-sets-new-document-box-at-the-top.md), [1087](1087-a-sets-file-merged-by-its-settings.md) |
 | [0144](0144-a-sets-title-among-its-columns.md) | A set's title among its columns, in one grid | done; changed by [0437](0437-a-sets-columns-as-a-short-list.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md) |
-| [0148](0148-a-folder-as-one-text.md) | A folder as one text | done |
+| [0148](0148-a-folder-as-one-text.md) | A folder as one text | done; changed by [1097](1097-a-service-asked-for-as-components-change.md) |
 | [0149](0149-a-set-is-one-row.md) | A document set is one row in the file tree | done |
 | [0150](0150-files-chosen-together.md) | Files chosen together, as one text | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0989](0989-several-deleted-together.md) |
 | [0152](0152-settings-say-less.md) | Settings say less, with more behind a (?) | done; changed by [0160](0160-dialogs-menus-and-find-from-libraries.md), [0169](0169-settings-say-whose-and-where.md), [0772](0772-your-identity-says-where-it-is-kept.md), [0930](0930-fewer-words-everywhere.md), [1014](1014-a-line-earns-its-place.md) |
@@ -1089,7 +1089,7 @@ and [0586](0586-shapes.md).
 | [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md), [1007](1007-a-components-settings-on-its-page.md), [1009](1009-components-settings-by-topic.md) |
 | [0586](0586-shapes.md) | Shapes: what a kind of document must hold, said over what its parts mean | done; changed by [0594](0594-a-documents-kind-under-its-title.md) |
 | [0591](0591-templates-and-shapes-joined.md) | Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside | done |
-| [0592](0592-components-say-where-they-are-relevant.md) | Components say where they are relevant, and to whom | done; changed by [0614](0614-components-in-tabs-by-level.md), [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
+| [0592](0592-components-say-where-they-are-relevant.md) | Components say where they are relevant, and to whom | done; changed by [0614](0614-components-in-tabs-by-level.md), [0657](0657-a-persons-feature-set-otherwise-on-its-page.md), [1097](1097-a-service-asked-for-as-components-change.md) |
 | [0594](0594-a-documents-kind-under-its-title.md) | A document's kind under its title, changed there; no count of what to put right | done |
 | [0610](0610-components-list-in-cards-and-groups.md) | Settings › Components in cards, every part grouped | done; changed by [0614](0614-components-in-tabs-by-level.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0614](0614-components-in-tabs-by-level.md) | Settings › Components in tabs by level, each group a card | done; changed by [1007](1007-a-components-settings-on-its-page.md) |
@@ -1121,6 +1121,7 @@ and [0586](0586-shapes.md).
 | [1001](1001-a-server-takes-components.md) | A server takes components | done |
 | [1033](1033-a-khaanis-favorites.md) | A Khaani's favorites, first in each list | done |
 | [1034](1034-a-components-release-tested-by-its-own.md) | A component's release tested by its own tests, in the apps people have | done |
+| [1097](1097-a-service-asked-for-as-components-change.md) | A service asked for as the components in use change | done |
 
 ## The desktop and phone apps
 

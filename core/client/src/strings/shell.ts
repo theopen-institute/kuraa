@@ -232,6 +232,12 @@ export const shellStrings = {
     updateHeldSignTip: (version: string) => `Kuraa ${version} is waiting for your servers to update`,
     /** In the window's row, while your recovery key is on this device only (0577, 0949): pressed, Save it… in Settings › You. */
     recoverySign: 'Save recovery key',
+    /** What waits, and how many more with it (1114 §1): "Update ready +2". */
+    waitingAndMore: (first: string, more: number) => `${first} +${more}`,
+    /** Nothing waits, and something is new (1114 §1). */
+    notificationsNew: (n: number) => `${n} new`,
+    /** Navigation's button, while something waits or is new and navigation is put away (1114 §1). */
+    showNavigationWaiting: 'Show navigation: something waits for you',
     /** Who else has the open document open, in the window's row (0514). */
     hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,
     /** Over their names, listed at a phone's width (1000 C2). */

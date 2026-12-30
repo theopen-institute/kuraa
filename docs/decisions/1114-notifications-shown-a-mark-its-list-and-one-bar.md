@@ -1,5 +1,5 @@
 ---
-status: decided
+status: in progress
 area: interface
 changes: [0351, 0514, 0949]
 ---
@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Nothing built.**
+**Status: decided by the owner (2026-12-30). Step 1 built in part.**
 
 ## What there is
 
@@ -99,6 +99,10 @@ this device* is on.
 ## Steps
 
 1. The mark from the core's list (1113's step 2): in the row, at the lower right, and the dot on navigation's button.
+   *Built: the mark says the first that waits (an update, your recovery key, then the list's conditions) and how many
+   more, or how many are new; pressed, with no list yet (step 3), it opens the first: its document, in its workspace,
+   or what it says said again, and it is seen. The dot on navigation's button. Left: the mark in navigation's own row
+   once it is open at a phone's width, where nothing but the dot says it now.*
 2. The one bar, and today's bars moved as the table says.
 3. The list: popover and sheet, seen on opening, dismissing, grouping.
 4. In front, not in front, looking at it.

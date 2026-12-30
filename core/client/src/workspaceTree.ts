@@ -38,6 +38,8 @@ export interface WorkspaceTreeContext {
   featureMessage: (feature: string, message: Json) => void;
   /** A download changed (0475), as the feed says (0622): what shows them asks again. */
   toolsChanged: () => void;
+  /** The device's notifications changed (1113), as the feed says: the hub is asked for its list again. */
+  notificationsChanged: () => void;
 }
 
 /** Each shown file's drawing, by path (shownDrawn). */
@@ -187,6 +189,8 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     const told = (what: FeedTopic) => {
       host.changeHeard();
       if (what === 'downloads') ctx.toolsChanged();
+      // The hub's, not this host's: kept under the hub.
+      else if (what === 'notifications') ctx.notificationsChanged();
       else void queries.invalidateQueries({ queryKey: hostQueryKey(host, what) });
     };
     onCleanup(followChanges(() => host.changesSocket(), {

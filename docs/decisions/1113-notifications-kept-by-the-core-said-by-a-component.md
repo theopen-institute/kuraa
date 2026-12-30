@@ -242,7 +242,9 @@ read state checked in the extension, and other providers than Apple's until ther
    `kuraa.host` 6.11), its conditions over as the part closes, a workspace's as it closes, and all of a workspace's
    as it is taken off the device; what the person makes of each kept with the list (seen, dismissed), and taken in
    from another device's; the list given to its person's pages with it (`/hub/api/notifications`, seen, dismiss),
-   which every open workspace's feed tells of its changes. Left: the read state carried in Yours, the page's part.*
+   which every open workspace's feed tells of its changes; the page reading it, and the mark from it (1114's step 1).
+   Left: the read state carried in Yours; the one bar (1114's step 2) with the conditions it is for (step 4); the
+   toast for passing ones with the ways to tell (step 3).*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
    the Notifications topic and on each component's page. Its list waits for the UI record.
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.

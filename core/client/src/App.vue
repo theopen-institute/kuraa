@@ -5,7 +5,7 @@
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
-import { droppedTree, type ConnectionInfo, type DocumentVersion, type Json, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, type ConnectionInfo, type DocumentVersion, type Json, type NotificationListed, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
@@ -39,6 +39,7 @@ import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { fedBy } from './feedSays.js';
+import { useNotificationList } from './notificationList.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
@@ -188,6 +189,8 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   onError: (message) => (error.value = message),
   say: (text) => notify(text),
 });
+// The device's notifications (1113, 1114): the hub's list, asked again as a workspace's feed says it changed.
+const notifications = useNotificationList({ hub: () => hubApi.value, host: () => (ready.value ? api.value : null) });
 // How the page's start went, told to the workspace's host once (0981), once all its first screen asked is answered (0986).
 const startQueries = useQueryClient();
 const startAsking = () => startQueries.isFetching() + startQueries.isMutating();
@@ -762,7 +765,7 @@ const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, w
 
 // A workspace and a document opened from outside the page (0391: a notification clicked, a link from another app), a
 // file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
-const { copyLink } = useExternalOpen({
+const { openIn: openInWorkspace, copyLink } = useExternalOpen({
   platform: () => props.shell.platform,
   switchWorkspace: (id) => switchWorkspace(id),
   openAtText: (p) => openAtText(p),
@@ -1015,6 +1018,7 @@ const { refreshTree } = useWorkspaceTree({
   },
   featureMessage: (feature, message) => fh.messages.emit(feature, message, null),
   toolsChanged: () => void toolsKey.value++,
+  notificationsChanged: () => void notifications.load(),
 });
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
@@ -1415,8 +1419,20 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
   pageMountOf,
 });
 
+/**
+ * One of the device's notifications opened from the mark (1114 §1), where no list shows them: seen; its document
+ * opened, in its workspace, where it is about one, else what it says said again.
+ */
+function openNotification(n: NotificationListed) {
+  void notifications.seen([n.key]);
+  const ws = n.about?.workspace;
+  const p = n.about?.path;
+  if (ws && ws !== chosen.value) void openInWorkspace(ws, p);
+  else if (p) void openAtText(p);
+  else notify(n.body ? `${n.title}. ${n.body}` : n.title);
+}
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
-const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
+const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
   shell: () => props.shell,
   pageAlone,
   compact,
@@ -1433,6 +1449,8 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
   updateWaiting,
   recoveryHere,
   openRecovery: () => openSettingsAt({ section: 'you', open: 'save-recovery' }),
+  notifications: notifications.listed,
+  openNotification,
   severalSignedIn,
   paneApp: () => paneApp,
 });
@@ -1631,6 +1649,8 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         v-bind="rowProps"
         short
       />
+      <!-- While something waits for you or is new (the mark, 1114 §1), it carries a dot: at a phone's width, and
+           wherever navigation is put away, nothing else of the mark is on the page. -->
       <!-- Hidden, not taken out, while navigation is drawn: a swipe begun on it, the drawer opening under the finger, keeps
            its touches coming to the page (0994; a node taken out would take them with it). A drawer's goes aside with the
            page, out of reach under what dims it (1037). -->
@@ -1638,14 +1658,14 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         v-if="layoutMount && !navAway"
         v-show="navHidden || navDrawer"
         type="button"
-        class="nav-show"
+        :class="['nav-show', { 'nav-show-waiting': !!rowWaiting }]"
         :inert="!navHidden"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
-        :aria-label="S.app.showNavigation"
+        :aria-label="rowWaiting ? S.app.showNavigationWaiting : S.app.showNavigation"
         :aria-keyshortcuts="keyLabel(APP_KEYS.navigation)"
         data-testid="show-navigation"
         @click="setNavHidden(false); drawerOpened()"
-      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
+      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg><span v-if="rowWaiting" class="nav-show-dot" aria-hidden="true" data-testid="navigation-waiting" /></button>
       <!-- At a phone's width (0994): a grip at the left edge, where the drawer is swiped out from (0342), saying it is
            there; pressed, it opens it too. The button above is the way to it for a screen reader and the keyboard. -->
       <button

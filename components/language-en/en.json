@@ -241,6 +241,7 @@
       "app.removeGone": "Take it off the list",
       "app.restartToUpdate": "Restart now",
       "app.showNavigation": "Show navigation",
+      "app.showNavigationWaiting": "Show navigation: something waits for you",
       "app.stopUsing": "Remove this device",
       "app.takeBack": "Take it back…",
       "app.takeBackNow": "Take it back",

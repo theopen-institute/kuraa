@@ -75,7 +75,8 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await page.getByTestId(`file:${b}`).dragTo(page.getByTestId('bookmarks'));
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
     // A heading in it, after a # (1118): kept by its id and the heading's, and opened there.
-    await page.getByTestId('bookmarks-add').fill('Boats#quay');
+    // Named by its path, as other specs' documents may have its title.
+    await page.getByTestId('bookmarks-add').fill(`${b}#quay`);
     await page.getByTestId(`bookmarks-option:${b}#the-old-quay`).click();
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×', 'Boats › The old quay×']);
     await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/kuraa-bookmarks:\n {2}- doc:[a-z0-9]{8}\n {2}- doc:[a-z0-9]{8}#the-old-quay\n/);

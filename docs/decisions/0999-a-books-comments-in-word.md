@@ -50,4 +50,4 @@ the book.* Asked for, with none: *No comments to put in.*
 ## Later
 
 - A book's comments by one person only (*Only yours*). Dates and resolved comments are still 0216's to do, for a book
-  as for a document.
+  as for a document. *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md) for yours, and [1112](1112-ten-more-open-questions-headings-books-and-merging.md) for dates and those resolved.*

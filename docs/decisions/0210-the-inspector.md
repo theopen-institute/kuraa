@@ -155,8 +155,7 @@ Additions, so the major stays 2 (2.2 to 2.4 went to other changes merged first):
 - Renaming the Label and Status fields themselves ("POV" for Label), and labels' colours chosen by hand.
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
 - Bookmarks dragged in from the file tree; a bookmark to a heading.
-  Partly built in [1106](1106-small-open-items-the-easy-ones.md): documents dragged in; left: a bookmark to a
-  heading.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).*
 - Settings opened scrolled to Document details from the Fields section's *Add fields…*.
   *Done: Add fields… opens Settings at Document details.*
 - The inspector's width changed by dragging its edge. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*

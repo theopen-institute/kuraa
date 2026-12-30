@@ -1,0 +1,19 @@
+Kuraa-Release: v0.39.3
+
+Kuraa opens with your files and your document as you left them, and you can type straight away, before it has finished starting. The picture that 0.39.2 showed as the iPhone app starts is gone.
+
+This version syncs with 0.39.0, 0.39.1 and 0.39.2.
+
+## New
+
+- **Type before Kuraa has finished starting** (1100). The page starts with your files and the documents you had open, and a Markdown document can be typed in at once. If it was changed on another device meanwhile, what you typed is merged with that; where both changed the same words, both are kept, side by side, for you to choose. This is for the desktop and iPhone apps, and a browser on the computer Kuraa runs on. The first start after updating is as before, as nothing has been kept yet. Until Kuraa has finished starting, usually a second or two, what you type isn't saved: closing the app in that moment loses it.
+
+## Changed
+
+- **The iPhone app no longer shows a picture of your last screen as it starts** (1096). It looked ready and couldn't be used. The picture 0.39.2 kept is deleted.
+- **Your files show sooner as Kuraa starts** (1099), most of all on an iPhone: two things they waited behind no longer hold them up.
+- **Only lost text is said to be not kept** (1098). A file moved, renamed or deleted by someone who may not is no longer listed, as nothing written was lost. File names in the list are shown whole.
+
+## Fixed
+
+- **A folder shown as one text could say it needed a newer Kuraa** (1097), on the newest one, when it was open as Kuraa started. Notes in the inspector and the graphs could come up incomplete in the same way.

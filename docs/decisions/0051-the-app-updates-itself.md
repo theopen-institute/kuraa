@@ -5,7 +5,7 @@ area: apps
 # 0051 · The desktop app updates itself from signed releases; devices say which protocol they speak
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0140](0140-the-tauri-app-is-the-desktop-app.md), [0261](0261-release-notes-written-before-releasing.md), [0296](0296-an-update-catches-up.md), [0893](0893-started-again-in-its-own-dock-tile.md) and [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md).
+> Changed by [0140](0140-the-tauri-app-is-the-desktop-app.md), [0261](0261-release-notes-written-before-releasing.md), [0296](0296-an-update-catches-up.md), [0893](0893-started-again-in-its-own-dock-tile.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) and [1107](1107-the-app-built-while-ci-runs.md).
 <!-- /made -->
 
 Every change to the app meant building it again and getting the new binary to each person. Peer

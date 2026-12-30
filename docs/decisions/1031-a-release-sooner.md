@@ -5,6 +5,10 @@ changes: [0416, 0684]
 ---
 # 1031 · A release sooner: the Intel app on Apple silicon, the host's tests in four, main left to its candidate
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1107](1107-the-app-built-while-ci-runs.md).
+<!-- /made -->
+
 **Status: done (2026-12-25)**, not yet run on GitHub. Asked for by the owner: *"Is there anything else you recommend
 doing to speed up release? Any other CI refactors?"*
 
@@ -49,4 +53,4 @@ tests being right:
 - **The signed builds made while CI runs, and published once it passes.** It would take about 20 minutes off every
   release, the most of anything here: a release would take as long as the longer of its tests and its builds. It means
   signing what has not passed its tests, though nothing would be published until it had, and the version set on the
-  candidate from its start.
+  candidate from its start. *Done in [1107](1107-the-app-built-while-ci-runs.md).*

@@ -67,9 +67,10 @@ hardly applies to Kuraa, whose links reach a document by its id (0502).
    title in another script was named by any-ascii, which only it could say again: such a file keeps its name and no
    longer follows its title until **Match the title** is chosen, as 0158 had it for `untitled`. Marked
    `TRANSITION(0946, until 0.38)`.
-6. **Citation keys stay in ASCII.** The Library's keys (`makeKey`, on the host) go on writing a family name in Latin
-   letters through any-ascii, its own dependency now: Pandoc reads no combining mark as part of a key, so a Hindi name
-   in its own script would not be one.
+6. **Citation keys keep their script too, where Pandoc can read them** (the owner, 2026-12-30; in ASCII until then):
+   `müller2020`, `толстой1869`, `王2021`. Pandoc reads no combining mark as part of a key, so a name written with some,
+   a Hindi one say, is in Latin letters, through any-ascii, the Library's own dependency. A key once written never
+   changes.
 7. **A Notion property's header field keeps its script** too (`Срок сдачи` → `срок-сдачи`), as its name does in the
    set, where it was cut to the ASCII it had (`srok-sdachi` through any-ascii, and `property` without it).
 
@@ -79,6 +80,7 @@ Two devices on different versions name a new file differently; each keeps the na
 
 - Whether citation keys should keep their script too where Pandoc can read them (`müller2020`, `толстой1869`), any-ascii
   then only for names with marks, or a key with none (`ref1936`) where it would go.
+  *Settled by the owner (2026-12-30): yes, where Pandoc can read them; built (§6).*
 
 ## Later
 

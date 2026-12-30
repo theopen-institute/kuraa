@@ -8,15 +8,15 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-256 not decided and 391 left for later, in 336 records.
+254 not decided and 391 left for later, in 335 records.
 
 - [Writing in the editor](#writing-in-the-editor): 29
-- [Formats and files](#formats-and-files): 45
+- [Formats and files](#formats-and-files): 44
 - [Reading and research](#reading-and-research): 95
 - [The window](#the-window): 112
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 92
+- [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 52
@@ -278,12 +278,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0888-a-notes-workspaces-txt-notes-read-as-markdown.md#later)):
 
 - Settings › Workspace to set it, with 0878's others (0878 step 2).
-
-### [0946](0946-file-names-in-the-titles-own-script.md) File names in the title's own script
-
-*Not decided* ([Not decided](0946-file-names-in-the-titles-own-script.md#not-decided)):
-
-- Whether citation keys should keep their script too where Pandoc can read them (`müller2020`, `толстой1869`), any-ascii then only for names with marks, or a key with none (`ref1936`) where it would go.
 
 ## Reading and research
 
@@ -1238,7 +1232,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0744-a-workspaces-health-in-settings-workspace.md#later)):
 
-- Health and How it is kept for everyone in the workspace, not its owner and admins alone.
 - How much each device has sent and taken while syncing: nothing counts it now.
 - The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - Which files make a large history large, and a way to make it smaller (0742's Later).
@@ -2476,8 +2469,8 @@ not listed. See the [index](README.md) for the records themselves.
 - A table of which release speaks which protocol, and whether its floor moved, in a file a person and `serversLeftBehind` both read; the prose of `peers/link.ts:56-153` in the records.
 - `core/editor`'s contract holds points of two owners (the editor component's and the core's): with that contract's next break.
 
-### [1031](1031-a-release-sooner.md) A release sooner: the Intel app on Apple silicon, the host's tests in four, main left to its candidate
+### [1107](1107-the-app-built-while-ci-runs.md) The app built and signed while CI runs, published once it passes
 
-*Not decided* ([Not decided](1031-a-release-sooner.md#not-decided)):
+*Later* ([Later](1107-the-app-built-while-ci-runs.md#later)):
 
-- The signed builds made while CI runs, and published once it passes: It would take about 20 minutes off every release, the most of anything here: a release would take as long as the longer of its tests and its builds.
+- CI's Tauri workflow builds the same five apps unsigned, to rehearse the release.

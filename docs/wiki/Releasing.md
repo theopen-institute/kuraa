@@ -89,15 +89,17 @@ decided*), so a release that raises the protocol cuts off every device not yet u
 into one release.
 `--notes <file>` takes notes written already, with no draft. The push runs the **Check** workflow (lint, typecheck and the unit tests)
 once, on the release commit; once it passes on a commit with a version tag, the **Release** workflow
-(`.github/workflows/release.yml`) builds it. If Check fails (a flaky test, say), re-running it starts
+(`.github/workflows/release.yml`) publishes it. If Check fails (a flaky test, say), re-running it starts
 the release once it passes.
 
 1. **tag**: the commit's version tag, and that it is the app's version.
 2. **draft**: a draft GitHub release, with the notes from the tag's message and, below them, which file
    to download (a pre-release for a tag with a `-`: installed apps never update to one).
-3. **build**: the desktop app for macOS (Apple silicon and Intel, both built on Apple silicon, signed and notarized), Windows and
+3. **ahead** and **build**: the desktop app for macOS (Apple silicon and Intel, both built on Apple silicon, signed and notarized), Windows and
    Linux (x64 and Arm), each started once, then added to the draft, named as
-   [0852](../decisions/0852-a-releases-files-named-one-way.md) says; **manifests**: what the release
+   [0852](../decisions/0852-a-releases-files-named-one-way.md) says. It is taken as the workflow *Release: builds
+   ahead* built it while CI ran on the candidate, from the same files, waited for where it is still being built; what is
+   not there is built then ([1107](../decisions/1107-the-app-built-while-ci-runs.md)). The run's summary says which; **manifests**: what the release
    tells installed copies (`latest.json`, with each update's signature); **server**: the server
    on its own ([above](Servers.md#a-server-that-updates-itself)), signed with the release key.
 4. **publish**: once everything is in it, the release is published, and installed apps and servers

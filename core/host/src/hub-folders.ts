@@ -5,8 +5,8 @@
 // workspace moved out of a folder a cloud storage service keeps (0103); a folder Kuraa named called by its workspace's
 // name, and moved as it is renamed (0847).
 import { existsSync, realpathSync } from 'node:fs';
-import { copyInUse, isThereFollowing, reservedName } from './base/files.js';
-import { cp, lstat, mkdir, readdir, realpath, rename, rm } from 'node:fs/promises';
+import { copyInUse, isThereFollowing, moveFolder, reservedName } from './base/files.js';
+import { lstat, mkdir, readdir, realpath, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type { Platform } from '@kuraa-writer/platform-kit';
@@ -761,25 +761,6 @@ export function freeFolder(parent: string, name: string): string {
   let to = join(parent, name);
   for (let i = 2; isThereFollowing(to); i++) to = join(parent, `${name} ${i}`);
   return to;
-}
-
-/**
- * Move a folder: renamed, if it stays on the same disk; else copied, and the
- * original removed only once the copy is whole (a copy that fails is removed instead).
- */
-async function moveFolder(from: string, to: string): Promise<void> {
-  try {
-    return await rename(from, to);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
-  }
-  try {
-    await cp(from, to, { recursive: true, errorOnExist: true, force: false, preserveTimestamps: true, verbatimSymlinks: true });
-  } catch (e) {
-    await rm(to, { recursive: true, force: true }).catch(() => undefined);
-    throw e;
-  }
-  await rm(from, { recursive: true, force: true, maxRetries: 5 });
 }
 
 /** Whether two paths are the same folder (links followed; on Windows, case aside). */

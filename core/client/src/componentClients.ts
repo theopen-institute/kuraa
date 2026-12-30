@@ -9,7 +9,9 @@ import { isPage, type Page } from '@kuraa-writer/page-kit';
 import { servicesByName } from '@kuraa-writer/feature-kit';
 import { addBlockRenderer } from './blockDrawings.js';
 import { markReplacing } from './formats.js';
+import { FEATURES } from '@kuraa-writer/core-routes';
 import type { HostApi } from './api.js';
+import { onOtherwise } from './lastAnswers.js';
 import { pageFeatures, type RunningFeature } from './features.js';
 import { PAGE_SERVED, pageAsServed, unservedOnPage } from './pointsServed.js';
 
@@ -133,8 +135,13 @@ export function useComponentClients(o: ComponentClientsOptions) {
     clientsRetryMs = 0;
     if (ready.value) void loadClients(api.value);
   }, { immediate: true });
+  // Begun from the list as the page last had it (1100), and the host's is another, or did not come: asked again.
+  const stopOtherwise = onOtherwise((at) => {
+    if (at === `${api.value.baseUrl}${FEATURES.clients.path}` && ready.value) void loadClients(api.value);
+  });
   /** No more asking again (the page closed). */
   function stop() {
+    stopOtherwise();
     clearTimeout(clientsRetry);
   }
   return { clients, stop };

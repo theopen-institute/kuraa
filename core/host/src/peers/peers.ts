@@ -16,7 +16,7 @@ import type { WakeAddress } from './wake.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
 import type { SyncHost } from './sync-host.js';
-import { onlyHere } from './onlyHere.js';
+import { letGoAmong, onlyHere } from './onlyHere.js';
 import type { HistoryWait } from '@kuraa-writer/core-routes';
 import { PROTOCOL, refsSeqNow, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
@@ -81,6 +81,8 @@ export interface PeerOptions {
   personMade?: () => void;
   /** Told as a workspace's word of whose the devices are may have changed (DeviceFor.whoseChanged). */
   whoseChanged?: () => void;
+  /** Told as what your settings' list says of this workspace may have changed (1088): its members, its secret, where its servers are. */
+  listedChanged?: () => void;
   /**
    * A person whose identity is on another computer, which vouched for this
    * computer's signing key (0170: a server device, approved from their own
@@ -392,6 +394,7 @@ export class Peers {
       this.sync.retryNow();
       this.rooms?.rulesMoved?.();
       this.statusChanged();
+      this.opts.listedChanged?.();
       // What the change brings about here (0919, reacting.ts): places given back or by links, a lost key's links closed,
       // stale links unlinked; each once per change.
       void this.members.reacting.changed().catch((e: Error) => this.host.log(`reacting to the policy: ${e.message}`));
@@ -411,6 +414,8 @@ export class Peers {
       this.elsewhere.devices();
       this.statusChanged();
     },
+    // Where it takes connections, another than before, said as it connected or since: your list names a server's (0789).
+    reached: () => this.opts.listedChanged?.(),
     shown: (link) => {
       this.statusChanged();
       // A server of a sealed workspace saying what it holds (its health): told at once which of its plain heads this
@@ -577,6 +582,7 @@ export class Peers {
     await this.returned.note().catch((e: Error) => this.host.log(`peers: the key this device signs with not noted: ${e.message}`));
     if (this.opts.node) await this.node.becomeMember(this.memberOptions(), this.events);
     else await this.node.start(true);
+    this.opts.listedChanged?.();
     // The policy as it stands reacted to (0919): what a stop left undone, and links expired meanwhile.
     void this.members.reacting.changed().catch((e: Error) => this.host.log(`reacting to the policy: ${e.message}`));
     this.stopRefs = this.host.onRefsChanged(() => {
@@ -799,7 +805,9 @@ export class Peers {
    * everything here is held elsewhere too, as far as this device last heard.
    */
   async onlyHere(): Promise<string[]> {
-    return onlyHere(this.host.git, await this.node.heads(), this.workspaceLinks().map((l) => l.spaces ?? {}));
+    const letGo = letGoAmong(await this.node.identity.members(), (key) => this.node.offersOf(key));
+    const said = this.workspaceLinks().filter((l) => !letGo.has(l.remote ?? '')).map((l) => l.spaces ?? {});
+    return onlyHere(this.host.git, await this.node.heads(), { said, letGo });
   }
 
   /** Which of the owner's devices confirms the changes to who is in (1013): no longer this one, or this one again (node.ts, orderHere). */

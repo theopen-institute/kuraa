@@ -6,6 +6,9 @@ import { message, messages } from '@kuraa-writer/language-kit';
 import { pointOwner, type FeatureCategory } from '@kuraa-writer/feature-kit';
 import { either, list, lowered, quote } from './wording.js';
 
+/** A credential by what it is for, its name said once where that ends with it (*CSL JSON file*, whose credential is a file). */
+const credentialOf = (what: string, credential: string) => (what.toLowerCase().endsWith(` ${credential.toLowerCase()}`) ? what : `${what} ${lowered(credential)}`);
+
 export const settingsStrings = {
   settings: messages('core', {
     title: 'Settings',
@@ -75,6 +78,7 @@ export const settingsStrings = {
     /** How far this device has heard from your others (0461), under the list: why one may be missing. */
     yoursArriving: 'Your workspaces show here once your settings arrive from your other device.',
     /** 1018: awaited, and no device holding them reached. */
+    youNotKept: (why: string) => `A change to your settings was not kept. ${why}`,
     yoursStalled: 'Your settings have not arrived from your other devices yet.',
     yoursStartHere: 'Go on without them…',
     yoursStartHereAsk: 'This device starts with settings of its own. Yours come once you add this device again from one that has them.',
@@ -126,7 +130,7 @@ export const settingsStrings = {
     notifications: 'Notifications',
     notificationsAbout: 'What tells you, and when',
     connections: 'Connections',
-    connectionsAbout: 'Library, devices, sites',
+    connectionsAbout: 'Library, tablets, sites',
     'running-code': 'Running code',
     runningCodeAbout: 'Where it runs, and its limits',
     /** Beneath Document in the list, with none open. */
@@ -517,6 +521,8 @@ export const settingsStrings = {
     featureSettingsYou: 'For you, on this device',
     featureSettingsYouKept: 'For you, on all your devices',
     featureSettingsDevice: 'For this device only',
+    /** Of the open workspace alone (1086): its links to your sites, your backups of it. */
+    featureSettingsOpen: (workspace: string) => `For ${quote(workspace)}`,
     /** A component's page (0585, step 2): everything about it, each level it is switched at with who decides. */
     page: {
       open: (label: string) => `${label}: settings, and where it is on`,
@@ -574,6 +580,8 @@ export const settingsStrings = {
       themeIn: 'Fonts, sizes and colours come from your theme, in',
       /** At Connections' foot: the servers are the core's, in You. */
       serversIn: 'Your servers are in',
+      /** And what is each workspace's alone (1086), by its cards' names there. */
+      perWorkspace: (cards: string[]) => `${list(cards)} ${cards.length === 1 && !/s$/.test(cards[0]!) ? 'is' : 'are'} in`,
     },
     /**
      * The list's tabs' lines (0592, step 3; tabs since 0614): whose each level's switches are. Needs attention, the
@@ -612,7 +620,7 @@ export const settingsStrings = {
       code: 'Code and rendering',
       'reading-aloud': 'Reading aloud',
       'in-and-out': 'Bringing in and sending out',
-      devices: 'Devices and copies',
+      devices: 'Tablets and copies',
       other: 'Other',
       system: 'The app itself',
     } as Record<FeatureCategory | 'other', string>,
@@ -784,12 +792,19 @@ export const settingsStrings = {
 
   /** A credential a component asks for (0298): a key, a pairing, a token, one row for each. */
   credentials: messages('core', {
-    yours: (what: string, credential: string) => `Your ${what} ${lowered(credential)}`,
+    /** Its name said once where what it is for ends with it (*Your CSL JSON file*). */
+    yours: (what: string, credential: string) => `Your ${credentialOf(what, credential)}`,
+    /** In its one line (1086): none added, and the button that shows its fields. */
+    notConnected: 'Not connected',
+    connect: 'Connect…',
+    connectTo: (what: string) => `Connect ${what}…`,
+    change: 'Change…',
+    changeOf: (what: string) => `Change ${what}…`,
     kept: (name: string) => `Added: ${name}.`,
     /** The address entered with it (0873): the site it is for. */
     at: (address: string) => `For ${address}.`,
     remove: (credential: string) => `Remove ${lowered(credential)}`,
-    removeAsk: (what: string, credential: string) => `Remove your ${what} ${lowered(credential)} from this computer? Your workspaces keep what they have.`,
+    removeAsk: (what: string, credential: string) => `Remove your ${credentialOf(what, credential)} from this computer? Your workspaces keep what they have.`,
     add: 'Add',
     adding: 'Checking…',
     about: 'Only on this computer, never in a workspace. Others add their own.',

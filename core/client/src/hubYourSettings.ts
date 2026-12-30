@@ -2,7 +2,7 @@
 // the workspaces you are in that your other computers hold, your own themes. One area of HubApi (hubApi.ts), as
 // `hub.yourSettings` (0792 R8). Each route asked as its definition says (core-routes' HUB_YOURS: 0831 L8).
 import type { Theme, ThemeBase, ThemeDraft } from '@kuraa-writer/theme-kit';
-import { HUB_YOURS, type OwnTheme, type SetBy, type YouSettings, type YourWorkspace, type YoursNow } from '@kuraa-writer/core-routes';
+import { HUB_YOURS, type OwnTheme, type SetBy, type YouSettings, type YourWorkspace, type YoursNow, type YouStep } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
 export type { SetBy, YourWorkspace, YoursNow } from '@kuraa-writer/core-routes';
 
@@ -10,6 +10,9 @@ export type { SetBy, YourWorkspace, YoursNow } from '@kuraa-writer/core-routes';
 const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): YoursNow => ({
   workspaces: r.workspaces, arriving: r.arriving ?? false, ...(r.stalled ? { stalled: true } : {}), computers: r.computers ?? [], ...(r.where ? { where: r.where } : {}), ...(r.ask ? { ask: r.ask } : {}),
 });
+
+/** Whether a hub's refusal says that it awaits your settings from another device of yours (1092), not that it keeps none. */
+export const settingsAwaited = (e: unknown): boolean => e instanceof ApiError && e.status === 404 && (e.body as { awaited?: unknown } | null | undefined)?.awaited === true;
 
 /** Your settings where a hub keeps them (`hub.yourSettings`). */
 export class HubYourSettings {
@@ -85,20 +88,25 @@ export class HubYourSettings {
 
   /**
    * Your settings and whether the hub only reads them (0582: another process on that computer keeps them, or `pnpm dev`);
-   * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none.
+   * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none; `awaited` where it
+   * waits for them from another device of yours (1092).
    */
-  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean; setBy: SetBy | null } | null> {
+  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean; setBy: SetBy | null } | 'awaited' | null> {
     try {
       const r: { settings: YouSettings; readOnly?: true; setBy?: SetBy } = fill ? await this.hub.call(HUB_YOURS.change, { body: { change: fill, fill: true } }) : await this.hub.call(HUB_YOURS.you);
       return { settings: r.settings, readOnly: r.readOnly === true, setBy: r.setBy ?? null };
     } catch (e) {
+      if (settingsAwaited(e)) return 'awaited';
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
   }
 
-  /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
-  changeYou(change: YouSettings, fill = false) {
-    return this.hub.call(HUB_YOURS.change, { body: { change, ...(fill ? { fill } : {}) } }).then((r) => r.settings);
+  /**
+   * Change some of your settings (with `fill`, only those not set yet); what they are now. `steps`, what was changed of
+   * them, made over what the hub keeps, and how long `ago` where not now (1093).
+   */
+  changeYou(change: YouSettings, fill = false, made: { steps?: YouStep[]; ago?: number } = {}) {
+    return this.hub.call(HUB_YOURS.change, { body: { change, ...(fill ? { fill } : {}), ...made } }).then((r) => r.settings);
   }
 }

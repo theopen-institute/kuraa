@@ -11,13 +11,16 @@
 // moved to the Trash with it, and no one is told), and, where no one else is in it,
 // Delete this workspace (0545: off all your computers, each folder in the Trash). Its branch and version are not shown here (0230). Its name is
 // the section's heading, renamed there (SettingsWindow, 0061). Which components
-// it uses (its features, and their settings; its online copy) is in Settings ›
+// it uses (its features, and their settings) is in Settings ›
 // Components, in its Workspace tab (0095, 0614), and so is which of them does what several offer to (0417 §7, 1007).
-// Each of these is done at once,
+// What a component has of yours for this workspace alone (a site linked to it, your backups of it) is here, a card each
+// (1086, WorkspaceCards). Each of these is done at once,
 // asking first where it should, as it always was: none waits for the window to
 // close.
 import { computed, onMounted, ref, shallowRef } from 'vue';
+import type { FeatureStatus } from '@kuraa-writer/page-kit';
 import type { HostApi, HubApi, PeersInfo, WorkspaceInfo } from './api.js';
+import type { ActiveFeature } from './features.js';
 import { askConfirm, askTell } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { S } from './strings.js';
@@ -28,6 +31,7 @@ import MemberView from './MemberView.vue';
 import RemovalView from './RemovalView.vue';
 import { mayClaim as mayClaimHere, type Who } from './peopleView.js';
 import WorkspaceHealth from './WorkspaceHealth.vue';
+import WorkspaceCards from './WorkspaceCards.vue';
 import WorkspaceKept from './WorkspaceKept.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import { seesHealth, useHealthFacts } from './workspaceHealth.js';
@@ -40,9 +44,14 @@ const props = defineProps<{
   hubWorkspace?: string | null;
   /** The host lets people take this workspace off its list. */
   canRemove: boolean;
+  /** The components' parts in use, and how each stands: those with something of yours for this workspace have a card here (1086). */
+  parts: readonly ActiveFeature[];
+  features: readonly FeatureStatus[];
+  /** The component whose card was asked for (0183), if one was. */
+  cardAt?: { id: string } | null;
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
-const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: []; switch: [id: string] }>();
+const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: []; switch: [id: string]; component: [id: string] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 /** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
@@ -125,6 +134,8 @@ async function claimed() {
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->
       <PrivacySection :api="api" @changed="loadPeers" />
+      <!-- What components have of yours for it alone (1086): its links to your sites, your backups of it. -->
+      <WorkspaceCards :api="api" :parts="parts" :features="features" :at="cardAt ?? null" @open="(id) => emit('component', id)" />
       <WorkspaceKept v-if="health" :api="api" :facts="facts" @changed="() => { void loadHealth(); void loadPeers(); }" />
       <!-- The command (0876): Claim ownership…, for anyone but the owner. Seal… is Privacy's; Duplicate… is beside
            Rename… in the heading (0953). -->

@@ -424,6 +424,12 @@ export interface Repository {
    */
   tidy(): Promise<boolean>;
   /**
+   * No housekeeping from now on, and what is under way ended by the time this resolves (1088): asked as its folder is
+   * closed, which may be moved or deleted next, and nothing may write in it then. (But git's own where thousands of
+   * objects are due, which it does in the background by itself.)
+   */
+  stopTidying(): Promise<void>;
+  /**
    * Past versions let go of (0756): taken out of the history's objects, loose and packed, and nothing else with them
    * (housekeeping.ts, `dropObjects`); how many are no longer here. Only versions a whole copy has confirmed, put in the
    * device's list first (letGo.ts).

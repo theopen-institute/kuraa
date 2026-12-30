@@ -66,10 +66,10 @@ The core's contribution points:
 |---|---|---|
 | `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`; in the navigation region, whether the window's row has its button, `navigationButton()`, 2.1: [0514](../decisions/0514-the-windows-row.md); the room it leaves at its top line for the window's own buttons, `windowButtons()`, 2.2: [0565](../decisions/0565-the-workspace-at-the-top.md); its own items before the core's in ＋'s menu, `newMenu(at, first)`, 2.3: [0568](../decisions/0568-one-line-one-menu-one-button.md)) (2.3, `SHELL_SURFACES_2`; 1.x still served) |
 | `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's (2.0, `SHELL_MENUS_2`; 1.0 still served); 2.1: a folder's entry that makes something (`makes`, listed first under a divider) or adds files from the computer (`addsFiles`, in place of the core's Add files…); 2.2: one that makes the folder one of a kind or an ordinary one again (`folderKind`, `'make'`/`'unmake'`: a group of its own after Delete…, a folder of a kind offered only its way back, [0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)) |
-| `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device; since 1.1, a panel for you whose settings may be set otherwise in a workspace or on this device (`varies: ['workspace', 'device']`), drawn for the place chosen and reading and writing through `frame.you` in place of `ctx.you` ([0669](../decisions/0669-your-component-settings-set-otherwise.md)); since 1.2, `frame.keyHere(feature)` says whether another feature's key is in the same card of a topic, so the panel need not lead to it ([1009](../decisions/1009-components-settings-by-topic.md)). `ctx.you.get()` gives the values laid for the open workspace on this device, and `onChanged` fires as another workspace opens |
+| `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device; since 1.1, a panel for you whose settings may be set otherwise in a workspace or on this device (`varies: ['workspace', 'device']`), drawn for the place chosen and reading and writing through `frame.you` in place of `ctx.you` ([0669](../decisions/0669-your-component-settings-set-otherwise.md)); since 1.2, `frame.keyHere(feature)` says whether another feature's key is in the same card of a topic, so the panel need not lead to it ([1009](../decisions/1009-components-settings-by-topic.md)); since 1.3, a panel for what is the person's of the open workspace alone (`place: 'open-workspace'`: its links, its backups), a card in Settings › Workspace, left out while it says it has nothing there (`frame.show(false)`, [1086](../decisions/1086-connections-a-line-each.md)). `ctx.you.get()` gives the values laid for the open workspace on this device, and `onChanged` fires as another workspace opens |
 | `shell.tabs` | page-kit | A folder's tab or a page of its own (2.0, `SHELL_TABS_2`; 1.0, which took a document's surface too, still served); 2.1: navigation's `onChange` gives the file where one alone changed as its document is edited (its title typed), as `shell.views` 1.2 |
 | `shell.document-surface` | page-kit | A document's surface: what draws a document in its tab, as Kuraa's editor does (`SHELL_DOCUMENT_SURFACE`; split out of `shell.tabs` 1) |
-| `shell.views` | page-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another); since 1.2, navigation's `onChange((file) => …)` gives the file where one alone changed as its document is edited (its title, icon or conflicts as they are typed): draw that one again and ask the host nothing; without one, anything may have changed ([0835](../decisions/0835-a-title-typed-told-of-its-file-alone.md)) |
+| `shell.views` | page-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Tablets, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another); since 1.2, navigation's `onChange((file) => …)` gives the file where one alone changed as its document is edited (its title, icon or conflicts as they are typed): draw that one again and ask the host nothing; without one, anything may have changed ([0835](../decisions/0835-a-title-typed-told-of-its-file-alone.md)) |
 | `shell.search` | page-kit | The workspace's search: navigation's field and what it finds, a slot (below) |
 | `shell.citing` | page-kit | What an editor's @ searches and cites (the Library gives it), a slot |
 | `shell.open-link` | page-kit | A link followed in a document, asked before Kuraa opens it, a slot |
@@ -388,7 +388,8 @@ A component that brings a feature by its host part and block renderers by its pa
   the test.
 - `ctx.window` (`kuraa.page.window`): the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask)
   and opening its surfaces; the ways a document can be opened in the window as it is, for a menu of them
-  (`waysToOpen()`, 1.3); and what an editor of yours needs: `overEditor(element, view)` (the layer over it where
+  (`waysToOpen()`, 1.3); a new workspace made in Kuraa's own dialog, with your name for it suggested
+  (`newWorkspace(name)`, where `mayMakeWorkspace()`, 1.4: it gives your own routes there, and `open()`); and what an editor of yours needs: `overEditor(element, view)` (the layer over it where
   find's bar goes; with `open`'s `editor`, ProseMirror's view, so `kuraa.prosemirror` 1.2's: name it too),
   `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`
   commands, by feature and id, with their keys), and `modalOpen()` (a dialog open over the page: keys are not yours
@@ -825,7 +826,7 @@ people know:
 | `"code"` | Code and rendering | Running code, R, Podman, Pandoc, Preview, Mermaid |
 | `"reading-aloud"` | Reading aloud | Read aloud and its voices |
 | `"in-and-out"` | Bringing in and sending out | Import, Export, Publish |
-| `"devices"` | Devices and copies | Devices, reMarkable, Personal backup |
+| `"devices"` | Tablets and copies | Tablets, reMarkable, Personal backup |
 | `"system"` | The app itself (last, folded at first) | Sidebar, File tree, the theme editor; the Editor and the device's menus, in their own parts |
 
 A feature that says none is listed under *Other*, before the app's own. A part of another feature (a source, a voice,
@@ -844,10 +845,12 @@ A feature's settings (`shell.settings`) are on its page in Settings › Componen
 they are about, its manifest names a topic of Settings instead
 ([1009](../decisions/1009-components-settings-by-topic.md)): `"settingsTopic": "editor"` (how writing and its formatting
 behave), `"notifications"` (what tells you something happened), `"connections"` (what of yours elsewhere Kuraa reaches: a
-library, a device, a site, a backup) or `"running-code"` (what runs code, or renders, on a computer). Its panels are
+library, a tablet, a site) or `"running-code"` (what runs code, or renders, on a computer). Its panels are
 then a card there, headed by the panel's `label`, with its keys and its options for this computer; one
 that serves another feature of the topic and has only a key is a part of that feature's card. The card says which component it is from, and is on that component's page too
 ([1027](../decisions/1027-a-components-settings-on-its-page-too.md));
+A panel for the open workspace alone (`place: 'open-workspace'`) is not in the topic, but in Settings › Workspace and on
+the component's page ([1086](../decisions/1086-connections-a-line-each.md)).
 `openSettings` at its page goes to the topic, and while it is off the topic has a line with its switch. The list is the core's (`SETTINGS_TOPICS` in `@kuraa-writer/feature-kit`): a topic a Kuraa does not know
 leaves the settings on the page.
 

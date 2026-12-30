@@ -5,6 +5,10 @@ changes: [0128, 0205, 0379, 0717]
 ---
 # 0857 · The iPhone's keyboard, and its folders as the app starts
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1090](1090-settings-asked-for-as-they-open.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-16), from a tester's fourth round (0853 has the rest of it); built, not yet
 tried on an iPhone.**
 

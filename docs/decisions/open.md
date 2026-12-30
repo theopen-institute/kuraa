@@ -9,18 +9,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 362 not decided and 586 left for later, in 436 records.
+364 not decided and 601 left for later, in 441 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 159
+- [The window](#the-window): 158
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 143
 - [Identity, keys and permissions](#identity-keys-and-permissions): 194
+- [Sync, history and backups](#sync-history-and-backups): 149
+- [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 65
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 74
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -1278,12 +1281,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What makes the iPhone's app "unbearably and unusually laggy" for the tester, on an older phone.
 - The sidebar on a phone opening behind the page, the page slid aside, in place of over it (0294): the tester asked twice.
 
-### [1026](1026-the-reports-of-25-december.md) The reports of 25 December: a workspace's primary device, a peek's head on its document's line, where reports may go
-
-*Later* ([Later](1026-the-reports-of-25-december.md#later)):
-
-- A set's file merged by its keys, as `features.json` is, so that no marks are made: two changes of one setting would then take one of them, and two of different settings both.
-
 ### [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) The iPhone's page kept as its host starts again, and a new document written in at once
 
 *Later* ([Later](1036-the-iphones-page-kept-as-its-host-starts-again.md#later)):
@@ -1293,16 +1290,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
 
-### [1085](1085-once-each-and-said-plainly.md) A computer listed once, a site never linked over a workspace's writing, and Settings said plainly
+### [1086](1086-connections-a-line-each.md) Connections a line each, a workspace's own links with the workspace, Tablets, and a site given a workspace
 
-*Not decided* ([Not decided](1085-once-each-and-said-plainly.md#not-decided)):
+*Later* ([Later](1086-connections-a-line-each.md#later)):
 
-- What Connections is to hold, and in what order.
-- Another name for the devices that are paper tablets, as Devices is also a person's computers and phones.
+- A tablet's folders linked to a workspace, among its settings as its sites are: they are seen and unlinked in Tablets.
 
-*Later* ([Later](1085-once-each-and-said-plainly.md#later)):
+### [1093](1093-a-change-to-your-settings-as-its-steps.md) A change to your settings is what was changed, not the list it is in
 
-- A new workspace for a site, made and linked in one step; and unlinking a site offering to delete its documents too.
+*Later* ([Later](1093-a-change-to-your-settings-as-its-steps.md#later)):
+
+- Two devices that each change your shortcuts (or another setting dated whole) while apart still keep only the later one's when their settings meet: the file dates the list, not each entry.
+- What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked for, and many packs gathered at once in a single call.
 
 ## Rendering, export and publishing
 
@@ -1488,12 +1487,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0373-files-changed-outside-committed.md#not-done)):
 
 - An empty folder made in the file browser: is not synced: git keeps files, not folders.
-
-### [0376](0376-your-workspaces-on-all-your-computers.md) Your workspaces on all your computers
-
-*Not decided* ([Not decided](0376-your-workspaces-on-all-your-computers.md#not-decided)):
-
-- Records in the entry: signed, every member's to hold, and growing with the workspace's membership.
 
 ### [0383](0383-a-phone-keeps-a-personal-backup.md) A phone keeps a personal backup
 
@@ -1921,6 +1914,28 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A device leaving out what another has read: Devices already say which chains they hold; saying too "read through, sound, at this commit" would let a phone skip what a server or a computer read lately, and read in…
 - A read that fails elsewhere in the host (a version opened, a pack made for another device) putting the history in doubt too: today it is found by the next day's light check, or the pass.
 - A damaged object that no history reaches (left by a merge given up, say) is found by each pass, and each pass then checks in full, which finds nothing to mend: such objects taken out instead.
+
+### [1087](1087-a-sets-file-merged-by-its-settings.md) A set's file merged by its settings, the later choice kept
+
+*Not decided* ([Not decided](1087-a-sets-file-merged-by-its-settings.md#not-decided)):
+
+- Who merges it: the Sets component, by a merge of its own for its file, or the core, by a rule for any file of settings a component keeps in a folder.
+- What becomes of a property's options where both sides added some: both kept, or the later list whole.
+- A device whose clock is wrong: its change may win or lose wrongly.
+
+### [1088](1088-settings-written-as-something-changes.md) Your settings smaller, and written as something changes, not by the clock
+
+*Later* ([Later](1088-settings-written-as-something-changes.md#later)):
+
+- Loose objects beside large packs: stay until they weigh as much: 20 MB beside App Testing's 70.
+- The old entries in the history: stay in it, as every past version does.
+
+### [1089](1089-only-what-is-checked-is-deleted.md) Only what is checked is deleted, and in one way
+
+*Later* ([Later](1089-only-what-is-checked-is-deleted.md#later)):
+
+- A chain no device can mend, and no base here holds, keeps the sealed repository from being collected: it grows until then.
+- What a kept pack still has, read back by Kuraa itself: libgit2 does not go on to a sound copy where the one in the pack is damaged, as git does, so it takes a step of its own.
 
 ## Identity, keys and permissions
 
@@ -3148,10 +3163,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) A start timed in the log, and the iPhone's host started as the app begins
 
-*Not decided* ([Not decided](0981-a-start-timed-and-the-iphones-host-started-first.md#not-decided)):
-
-- Whether the page keeps its last file list and tabs to draw before the host answers.
-
 *Later* ([Later](0981-a-start-timed-and-the-iphones-host-started-first.md#later)):
 
 - Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
@@ -3239,6 +3250,37 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Tried on the owner's iPhone over days: how often its log still says the host was started again, and why.
 - The error that ended the host three times on 28 December (`Cannot read properties of null (reading 'byteLength')`, from a TCP socket's close while suspended) is another fault, not looked into here.
+
+### [1094](1094-the-last-screen-shown-as-the-app-starts.md) The last screen shown as the iPhone app starts, and its page loaded while the host gets ready
+
+*Later* ([What was tried and is not done](1094-the-last-screen-shown-as-the-app-starts.md#what-was-tried-and-is-not-done)):
+
+- Less of the host's code at the start: The libraries for PDFs and fonts (6.7 MB) kept out of what is read, and the code packed so that Bare does not look through it for imports: 434, 432 and 434 ms to read it on a…
+- The carries' questions asked without git: The wait only moved to the next to ask, as every workspace needs git's thread to open.
+- Your settings opened after the first screen: They cost a healthy start little, and since 1090 the page waits for them.
+
+*Later* ([Later](1094-the-last-screen-shown-as-the-app-starts.md#later)):
+
+- The desktop app's page loaded while its hub gets ready, as the hub now allows.
+- The page's files served by the app itself, before the host's code is read: a second or more on the iPhone.
+- Bare's TCP tells that a server has closed before it has let go of it, and refuses a new one made at the same place in memory meanwhile: its authors to be told.
+
+### [1096](1096-no-picture-of-the-last-screen.md) No picture of the last screen as the iPhone app starts
+
+*Later* ([Later](1096-no-picture-of-the-last-screen.md#later)):
+
+- The second or more from the files shown to the editor ready: what the components ask meanwhile (`details/documents`, `shapes/shapes`) takes the host over a second.
+
+### [1100](1100-the-page-starts-as-it-was-left.md) The page starts as it was left, and is typed in before its host answers
+
+*Not decided* ([Not decided](1100-the-page-starts-as-it-was-left.md#not-decided)):
+
+- What is typed before the host answers is only in the page until the room is there.
+- A document that someone else has made read-only for this person since the page was left: what is typed before the host says so is let go of, and nothing says it was.
+
+*Later* ([Later](1100-the-page-starts-as-it-was-left.md#later)):
+
+- The page itself sooner: its files served by the app, before the host's code is read (0.65 s on the owner's iPhone).
 
 ## How Kuraa is made
 

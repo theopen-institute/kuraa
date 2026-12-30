@@ -10,7 +10,7 @@
 //
 //   GET  links    the places linked here, as they stand; and whether the workspace is empty, so that all of it may be
 //   POST link     { kind, path }: the person's site of that kind linked to a folder ('' the whole workspace, an empty one: 1085)
-//   POST unlink   { path }: a place's link undone, its documents the workspace's own from now
+//   POST unlink   { path, documents? }: a place's link undone, its documents the workspace's own from now, or deleted with it (1086)
 //   POST keep     every place linked here kept in step now: how they stand after
 import { contribute, defineHost, OUTSIDE_LINKS } from '@kuraa-writer/host-kit';
 import { SITE_CONNECTIONS } from './contract.js';
@@ -47,7 +47,7 @@ export const sitesFeature = defineHost({
           return made;
         }),
         served(UNLINK, async ({ body, person }) => {
-          await links.unlink(body.path, person);
+          await links.unlink(body.path, person, { documents: body.documents === 'delete' });
           return { ok: true as const };
         }),
         served(KEEP, async () => {

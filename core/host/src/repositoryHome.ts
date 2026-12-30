@@ -5,10 +5,10 @@
 // <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
 // a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
 import { randomBytes } from './base/crypto.js';
-import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
+import { chmod, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { absent, copyInUse, syncTree, writeAtomic } from './base/files.js';
+import { absent, copyInUse, MOVED_AWAY, moveFolder, syncTree, writeAtomic } from './base/files.js';
 import { homePersonFile, kuraaHome } from './peers/index.js';
 import { repositoryAt } from './repositoryAt.js';
 
@@ -160,39 +160,6 @@ async function newPlace(folder: string, home: string): Promise<string> {
   return join(dir, `${name}-${randomBytes(3).toString('hex')}.git`);
 }
 
-/**
- * Move a folder, or copy and remove it where it cannot be moved (another disk). Copied, it is copied under a name of its
- * own beside where it goes, put on the disk itself, and only then given its name and the original removed (0809): a
- * copy cut short (a full disk, a stop) is never where the history is looked for, and the original is never removed
- * before the copy is whole and lasting.
- */
-async function moveDir(from: string, to: string): Promise<void> {
-  try {
-    await rename(from, to);
-    return;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
-  }
-  const copying = `${to}.kuraa-copying-${randomBytes(3).toString('hex')}`;
-  try {
-    await cp(from, copying, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
-    await syncTree(copying);
-    await rename(copying, to);
-    await syncTree(dirname(to), { within: false });
-  } catch (e) {
-    await rm(copying, { recursive: true, force: true }).catch(() => undefined);
-    throw e;
-  }
-  // The original set aside whole before it is removed (1000 A16): a stop as it is removed leaves no folder half gone
-  // under its own name (a `.git` that seems a broken history).
-  const gone = `${from}${MOVED_AWAY}${randomBytes(3).toString('hex')}`;
-  await rename(from, gone);
-  await rm(gone, { recursive: true, force: true });
-}
-
-/** What a folder moved to another disk was set aside as, while it is removed (moveDir): `.git.kuraa-moved-away-3f9a2c`. */
-const MOVED_AWAY = '.kuraa-moved-away-';
-
 /** Where a history moving out of its folder goes, as its pointer, written beside it before it moves (moveRepositoryOut). */
 const MOVING_OUT = '.git.kuraa-moving-out';
 
@@ -210,13 +177,13 @@ export async function moveRepositoryOut(folder: string, home: string): Promise<s
   // look at the folder finishes (repositoryState); never a folder with neither.
   await writePointer(folder, to, MOVING_OUT);
   try {
-    await moveDir(dot, to);
+    await moveFolder(dot, to);
     await finishMovingOut(folder);
   } catch (e) {
     // Never a folder left with no history: moved back, as it was.
     if (!(await isDir(dot)) && (await isDir(to))) {
       await rm(dot, { force: true }).catch(() => undefined);
-      await moveDir(to, dot);
+      await moveFolder(to, dot);
     }
     await rm(join(folder, MOVING_OUT), { force: true }).catch(() => undefined);
     throw e;
@@ -245,7 +212,7 @@ async function finishMovingOut(folder: string): Promise<boolean> {
     return false;
   }
   await rename(ready, dot);
-  // What is left of the history set aside as it was removed (moveDir, to another disk) goes too.
+  // What is left of the history set aside as it was removed (moveFolder, to another disk) goes too.
   for (const name of await readdir(folder)) if (name.startsWith(`.git${MOVED_AWAY}`)) await rm(join(folder, name), { recursive: true, force: true });
   await repositoryAt(folder).setSetting(FOLDER_SETTING, await real(folder));
   return true;
@@ -264,7 +231,7 @@ const BRINGING_IN = '.git.kuraa-bringing-in';
 export async function bringRepositoryIn(folder: string): Promise<void> {
   const gitDir = await pointerOf(folder);
   if (!gitDir || !(await isDir(gitDir))) return;
-  await moveDir(gitDir, join(folder, BRINGING_IN));
+  await moveFolder(gitDir, join(folder, BRINGING_IN));
   await finishBringingIn(folder);
   await repositoryAt(folder).unsetSetting(FOLDER_SETTING).catch(() => undefined);
 }

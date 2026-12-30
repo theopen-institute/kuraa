@@ -385,7 +385,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
     }
     case 'online':
       // Kept in your settings since 0422, which the command line does not keep: each of your computers' apps keeps them.
-      throw new Error('Your personal backups are kept in your settings, the same on each of your computers: add one in the app, in Settings › You › Personal backup.');
+      throw new Error('Your personal backups are kept in your settings, the same on each of your computers: add one in the app, in Settings › Workspace › Personal backup.');
     case 'signing-key': {
       // Commits are signed with this computer's signing key for its person (0035), not the device's connection key.
       say(`${sshPublicKey((await signingKey()).publicKey)} kuraa-${(await readPerson())?.name.replace(/\s+/g, '-') || 'signing-key'}`);

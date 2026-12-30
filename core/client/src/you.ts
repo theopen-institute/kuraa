@@ -16,24 +16,29 @@
 // **Only read** (0582): where the hub reads your settings as another process on its computer keeps them (`pnpm dev`,
 // as the desktop app keeps them), they are shown, and a change made here is kept in this browser alone
 // (`kuraa:you-read-only`), laid over them, never sent.
-import { ref, shallowRef, watch } from 'vue';
+import { getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import type { FeatureSettings } from '@kuraa-writer/feature-kit';
 import type { PageYou } from '@kuraa-writer/page-kit';
+import { heldHere, heldNow, heldWith, hostKey, overHeld, stepsOver, without, type Held } from './youHeld.js';
 import { differences, layered, routed, type Differences, type YouPlace } from './youLayers.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { ApiError, type HubApi, type YouSettings } from './api.js';
 import type { SetBy } from './hubApi.js';
+import { settingsAwaited } from './hubYourSettings.js';
+import { changeOf, stepsOf, withSteps, type YouStep } from '@kuraa-writer/core-routes';
 import { useShellState } from './shellState.js';
 
 export interface YouOptions {
-  /** Whether the hub's person is the page's (its owner, 0047). */
-  owner: () => boolean;
+  /** Whether the hub's person is the page's (its owner, 0047); null until it has said. */
+  owner: () => boolean | null;
   /** Your settings as this page has them now (kept in this browser). */
   local: () => YouSettings;
   /** Apply your settings: the hub's, with this device's overrides over them. */
   apply: (s: YouSettings) => void;
   /** The open workspace, as `featuresIn` names it (0669: as 0657's exceptions do); null with none open. */
   workspaceKey?: () => string | null;
+  /** A change the hub will not keep, however often it is asked: why. */
+  refused?: (why: string) => void;
 }
 
 /** A setting of yours this page has (yourSettings.ts): as it is now, and taken as another device of yours set it. */
@@ -100,10 +105,13 @@ const FEATURES_HERE_KEY = 'kuraa:you-features-here';
 const KNOWN_KEY = 'kuraa:you-features-known';
 type Known = Pick<YouSettings, 'features' | 'featuresIn'>;
 
-function loadKnown(): Known | null {
+/** Those of the host `host`; kept with no host named, by a version before 1093, whichever it is. */
+function loadKnown(host: string): Known | null {
   try {
     const v = JSON.parse(browserStorage().local.get(KNOWN_KEY) ?? 'null') as unknown;
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Known) : null;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const { host: of, ...known } = v as Known & { host?: string };
+    return of === undefined || of === host ? known : null;
   } catch {
     return null;
   }
@@ -140,21 +148,11 @@ export function fillable(s: YouSettings): YouSettings {
   return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined && v !== '')) as YouSettings;
 }
 
-/** Whether the hub refused a change, which asked again it would refuse again; not reached, or not able to now: false. */
-const refusedFor = (e: unknown): boolean => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429;
-
-/** Of a change not yet answered, what a later one (`by`) does not set again: components' settings each on its own. */
-function lessThan(c: YouSettings, by: YouSettings): YouSettings {
-  const next = without(c, Object.keys(by).filter((k) => k !== 'features' && k !== 'featuresIn'));
-  if (c.features && by.features) next.features = Object.fromEntries(Object.entries(c.features).filter(([id]) => !(id in by.features!)));
-  if (c.featuresIn && by.featuresIn) {
-    next.featuresIn = Object.fromEntries(Object.entries(c.featuresIn).map(([ws, m]) => [ws, Object.fromEntries(Object.entries(m).filter(([id]) => !(id in (by.featuresIn![ws] ?? {}))))]));
-  }
-  return next;
-}
-
-/** `s` without the settings named. */
-const without = (s: YouSettings, keys: string[]): YouSettings => Object.fromEntries(Object.entries(s).filter(([k]) => !keys.includes(k))) as YouSettings;
+/** Whether the hub will not have a change, however often it is asked: not one it cannot take now (not reached, shut, only read, an old code). */
+const never = (e: unknown): boolean => e instanceof ApiError && [400, 413, 422].includes(e.status);
+/** The first wait before a hub that has not said, or not taken a change, is asked again unasked; doubled each time. */
+const AGAIN_FIRST_MS = 1000;
+const AGAIN_MOST_MS = 30_000;
 
 /** Takes the window's shared state (0635): the hub the page uses. */
 export function useYou(o: YouOptions) {
@@ -168,40 +166,47 @@ export function useYou(o: YouOptions) {
   let readHere: YouSettings = loadReadHere();
   /** This device's overrides (Only on this device). */
   const here = ref<YouSettings>(loadHere());
-  /** Your settings as the hub keeps them, as last heard; `everywhere`, the same for the page to show. */
+  /** Your settings as the hub keeps them, as last heard, with what is held here; `everywhere`, the same for the page to show. */
   let yours: YouSettings = {};
+  /** The same without what is held here. */
+  let theirs: YouSettings = {};
   const everywhere = shallowRef<YouSettings>({});
   /** What was applied last, so that asking again applies only a change. */
   let last = '';
-  let asking: HubApi | null = null;
-  /**
-   * Requests to the hub, numbered as sent, and the newest change's number: an answer to asking that was sent before
-   * a change is older than it, and is dropped (the change's own answer is newer). The changes not answered yet, by
-   * number, laid over an answer to asking, which the hub may have given before it had them.
-   */
+  /** The host all of this is of (hostKey): the same under a new access code. */
+  let at: string | null = null;
+  /** Requests to the hub, numbered as sent, and the newest one whose answer was taken: an answer to one before it is older, and dropped. */
   let sent = 0;
-  let newestChange = 0;
-  const unanswered = new Map<number, YouSettings>();
-  /** Those of them the hub did not get (not reached, 1000 S8): sent again once it answers. */
-  const unsent = new Set<number>();
+  let taken = 0;
   /**
-   * Changes made here while the hub had not yet said whether it keeps your settings, asked (1000 C3): laid over its
-   * answer and sent then, or they were undone by it (the settings this browser filled it with read before them).
+   * What was changed here that the hub does not have yet, the oldest first: made before it said that it keeps your
+   * settings (1000 C3), not answered yet, not reached (1000 S8), or an earlier page's (1092). Laid over what the hub
+   * says, and sent again until it has it; `flying`, those on their way now.
    */
-  let early: YouSettings | null = null;
-  /**
-   * The same of components' settings, by component: only what was changed, laid over what the hub answers, as it is not
-   * known yet what else it keeps of them (sent whole, it would take the rest away).
-   */
-  let earlyFeatures: Record<string, Differences> = {};
+  const store = heldHere();
+  let held: Held[] = [];
+  const flying = new Set<string>();
+  /** Your settings are awaited from another device of yours (1018), as the hub last said: it has none of them yet. */
+  let awaiting = false;
   /** Askings of the hub on their way. */
   let onItsWay = 0;
+  /**
+   * Whether the hub has said if it keeps your settings (1090): not where it was not reached, or has them not open yet.
+   * Until it says, what was last known is shown and what is changed is held, as while an asking is on its way.
+   */
+  let said = false;
+  const notSaid = () => !kept.value && (o.owner() === null || (o.owner() === true && (onItsWay > 0 || !said)));
+  /** Asked again unasked, where nothing else may come to say it: while the hub has not said, or has not taken a change. */
+  let again: ReturnType<typeof setTimeout> | undefined;
+  let pause = AGAIN_FIRST_MS;
+  /** Your settings as this page had them before the change being made: what a step says was there. */
+  let shown: YouSettings = {};
   /** Components' settings set otherwise on this device (0669). */
   const featuresHere = ref<Record<string, Differences>>(loadFeaturesHere());
   /** Told, by feature, when its settings for you change (here, or on another computer of yours). */
   const featureListeners = new Set<(id: string) => void>();
   /** Until the hub answers: components' settings as it last kept them (KNOWN_KEY); null once it has, or where none were. */
-  let known = loadKnown();
+  let known: Known | null = null;
   const told = (ids: Iterable<string>) => {
     for (const id of ids) for (const fn of [...featureListeners]) fn(id);
   };
@@ -212,13 +217,20 @@ export function useYou(o: YouOptions) {
     if (text === last) return;
     last = text;
     o.apply(s);
+    shown = o.local();
+  }
+
+  /** The hub's word taken, with what is held here over it. */
+  function hear(s: YouSettings) {
+    theirs = s;
+    take(overHeld(s, held));
   }
 
   function take(s: YouSettings) {
     // Each feature whose settings for you changed, told: from those last kept, where they were read until now.
     const before: Known = known ?? yours;
     known = null;
-    browserStorage().local.set(KNOWN_KEY, JSON.stringify({ features: s.features ?? {}, featuresIn: s.featuresIn ?? {} }));
+    browserStorage().local.set(KNOWN_KEY, JSON.stringify({ host: at, features: s.features ?? {}, featuresIn: s.featuresIn ?? {} }));
     const was = before.features ?? {};
     const now = s.features ?? {};
     const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((id) => JSON.stringify(was[id] ?? null) !== JSON.stringify(now[id] ?? null));
@@ -253,31 +265,64 @@ export function useYou(o: YouOptions) {
     return next;
   }
 
-  /** `s` with the changes made here that the hub has not answered yet. */
-  function withUnanswered(s: YouSettings): YouSettings {
-    let next = s;
-    for (const c of unanswered.values()) next = withChange(next, c);
-    return next;
-  }
-
   function saveHere() {
     browserStorage().local.set(HERE_KEY, JSON.stringify(here.value));
   }
 
-  /** What was changed here before the hub answered with `s`, as one change to that; null where nothing was. */
-  function earlyOver(s: YouSettings): YouSettings | null {
-    const features = Object.fromEntries(Object.entries(earlyFeatures).map(([id, d]) => {
-      const now = layered((s.features?.[id] ?? {}) as FeatureSettings, d);
-      return [id, Object.keys(now).length ? now : null];
-    }));
-    return Object.keys(features).length ? { ...early, features } : early;
+  /** What the hub does not have yet, kept in this browser too (1092): a page closed before then loses none of it. */
+  function holding(now: Held[]) {
+    held = now;
+    store.keep(at!, held);
   }
 
-  /** Changed here before the hub said that it does not keep your settings: components' settings kept in this browser, as those are. */
-  function keepEarly() {
-    const changed = earlyFeatures;
-    earlyFeatures = {};
-    for (const [id, d] of Object.entries(changed)) keepInBrowser(id, layered(defaultSettings(id), d));
+  function later() {
+    if (again) return;
+    // Not all at once, every page of a host that restarted.
+    again = setTimeout(() => void load(), pause * (0.75 + Math.random() * 0.5));
+    pause = Math.min(pause * 2, AGAIN_MOST_MS);
+  }
+
+  /** The page's host, where it is another than before: nothing known of it yet but what this browser kept of it. */
+  function turn(hub: HubApi) {
+    const host = hostKey(hub);
+    if (host === at) return;
+    const before = [...Object.keys(yours.features ?? {}), ...inByFeature(yours).keys()];
+    at = host;
+    kept.value = false;
+    readOnly.value = false;
+    said = false;
+    awaiting = false;
+    theirs = yours = {};
+    known = loadKnown(host);
+    held = store.of(host);
+    flying.clear();
+    told(new Set(before));
+  }
+
+  /** The hub waits for your settings from another device of yours: until they are here, what was last known, and what is changed held. */
+  function awaited() {
+    kept.value = false;
+    readOnly.value = false;
+    said = false;
+    awaiting = true;
+    known ??= loadKnown(at!);
+    later();
+  }
+
+  /** The hub keeps none of your settings: components' as this browser keeps them, with what was changed before it said so. */
+  function none() {
+    const first = !said;
+    said = true;
+    awaiting = false;
+    kept.value = false;
+    readOnly.value = false;
+    const ids = new Set(held.flatMap((h) => h.steps).filter((s) => s.path[0] === 'features').map((s) => s.path[1]!));
+    const changed = held;
+    forgetKnown();
+    if (changed.length) holding([]);
+    for (const id of ids) keepInBrowser(id, (withSteps({ features: { [id]: inBrowser(id) } }, changed.flatMap((h) => h.steps)).features?.[id] ?? null) as FeatureSettings | null);
+    // Set otherwise on this device, drawn so until it said.
+    if (first) told(Object.keys(featuresHere.value));
   }
 
   /** Not kept by the hub: components' settings as last kept there no longer read, but those of this browser (0205). */
@@ -292,57 +337,42 @@ export function useYou(o: YouOptions) {
   /** Ask the hub for your settings; `fill`: first sending what this browser kept (not what is this device's alone). */
   async function load(fill = false): Promise<void> {
     const hub = hubApi.value;
-    if (!hub || !o.owner()) {
+    if (!hub) return;
+    turn(hub);
+    if (!o.owner()) {
       kept.value = false;
+      if (o.owner() === false) none();
       return;
     }
-    if (asking !== hub) {
-      early = null;
-      earlyFeatures = {};
-      unanswered.clear();
-      unsent.clear();
-    }
-    asking = hub;
+    clearTimeout(again);
+    again = undefined;
+    const host = at;
+    // Not answered yet by this hub: filled as at first, whoever asks.
+    const filling = fill || !said;
     const n = ++sent;
     onItsWay++;
     try {
-      const r = await hub.yourSettings.youAsKept(fill ? without(fillable(o.local()), Object.keys(here.value)) : undefined);
-      if (asking !== hub) return;
-      if (!r) {
-        kept.value = false;
-        readOnly.value = false;
-        early = null;
-        forgetKnown();
-        keepEarly();
-        return;
-      }
+      const r = await hub.yourSettings.youAsKept(filling ? without(fillable(o.local()), Object.keys(here.value)) : undefined);
+      if (at !== host) return;
+      if (r === 'awaited') return awaited();
+      if (!r) return none();
+      said = true;
+      awaiting = false;
       kept.value = true;
       readOnly.value = r.readOnly;
       if (JSON.stringify(r.setBy) !== JSON.stringify(setBy.value)) setBy.value = r.setBy;
-      // Changed here before it was known to keep them: over its answer, and sent to it now.
-      const meanwhile = earlyOver(r.settings);
-      early = null;
-      earlyFeatures = {};
-      // Asked before a change made here: older than it, so not shown (it would undo the change until the next).
-      if (n >= newestChange) {
-        const answer = r.readOnly ? withChange(r.settings, readHere) : withUnanswered(r.settings);
-        take(meanwhile ? withChange(answer, meanwhile) : answer);
+      if (n > taken) {
+        taken = n;
+        hear(r.readOnly ? withChange(r.settings, readHere) : r.settings);
       }
-      // Changes that did not reach it, sent again.
-      const again = r.readOnly ? [] : [...unsent].sort((a, b) => a - b).map((k) => unanswered.get(k)!);
-      for (const k of unsent) unanswered.delete(k);
-      unsent.clear();
-      for (const c of again) if (Object.keys(c).length) send(hub, c);
-      if (meanwhile) change(meanwhile);
+      if (!held.length) pause = AGAIN_FIRST_MS;
+      // What it does not have yet, sent (again). Where it only reads them now, held until it keeps them.
+      if (!r.readOnly) for (const h of held) if (!flying.has(h.id)) send(hub, h, true);
     } catch (e) {
-      // Not kept there (an older host, or none for this hub): the page keeps them. Unreachable: as they are.
-      if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 400)) {
-        kept.value = false;
-        readOnly.value = false;
-        early = null;
-        forgetKnown();
-        keepEarly();
-      }
+      if (at !== host) return;
+      // Not kept there (an older host, or none for this hub): the page keeps them. Unreachable, or not open yet: as they are.
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 400)) none();
+      else later();
     } finally {
       onItsWay--;
     }
@@ -359,61 +389,82 @@ export function useYou(o: YouOptions) {
     const out = without(c, mine);
     const hub = hubApi.value;
     if (!hub || !Object.keys(out).length) return;
-    if (!kept.value) {
-      // Whether the hub keeps them not yet known: kept until it says (load).
-      if (onItsWay && asking === hub) early = withChange(early ?? {}, out);
-      return;
-    }
-    if (readOnly.value) {
+    turn(hub);
+    const before = kept.value ? yours : { ...shown, featuresIn: componentsNow().featuresIn, ...(out.features ? { features: Object.fromEntries(Object.keys(out.features).map((id) => [id, defaultSettings(id)])) } : {}) };
+    shown = o.local();
+    if (kept.value && readOnly.value) {
       // Only read there (0582): kept in this browser, over your settings as they are read.
       readHere = withChange(readHere, out);
       browserStorage().local.set(READ_ONLY_KEY, JSON.stringify(readHere));
+      theirs = withChange(theirs, out);
       take(withChange(yours, out));
       return;
     }
-    send(hub, out);
+    if (!kept.value && !notSaid()) return;
+    const steps = stepsOf(before as YouSettings, out);
+    if (steps.length) made(hub, steps);
   }
 
-  /** A change sent to the hub, which keeps them: laid over what it says until it has answered. */
-  function send(hub: HubApi, c: YouSettings): void {
-    yours = withChange(yours, c);
+  /** What was changed, held until the hub has it; sent now, where it keeps your settings. */
+  function made(hub: HubApi, steps: YouStep[]): void {
+    const h = heldNow(at!, steps, awaiting && !known);
+    holding(heldWith(held, h, (id) => flying.has(id)));
+    if (!kept.value) return;
+    yours = withSteps(yours, steps);
     everywhere.value = yours;
     last = JSON.stringify({ ...yours, ...here.value });
+    send(hub, held.at(-1)!);
+  }
+
+  /** A held change sent to the hub, which keeps your settings; `late`: made before now, so taken only over what was set before then. */
+  function send(hub: HubApi, h: Held, late = false): void {
+    const steps = stepsOver(theirs, h);
+    if (!steps.length) return holding(held.filter((x) => x.id !== h.id));
     const n = ++sent;
-    newestChange = n;
-    // Those before it, as far as it does not set the same again: an older one answered or sent again later never undoes it.
-    for (const [k, was] of unanswered) unanswered.set(k, lessThan(was, c));
-    unanswered.set(n, c);
-    // The hub's answer, all your settings as it keeps them with this change and those before it, taken (and shown,
-    // where it differs: another computer's change) only for the newest change: an older one's lacks those after it.
-    void hub.yourSettings.changeYou(c).then((s) => {
-      if (hubApi.value !== hub) return;
-      unanswered.delete(n);
-      if (n === newestChange) take(withUnanswered(s));
+    const host = at;
+    flying.add(h.id);
+    void hub.yourSettings.changeYou(changeOf(yours, steps), false, { steps, ...(late ? { ago: Math.max(0, Date.now() - h.at) } : {}) }).then((s) => {
+      if (at !== host) return;
+      flying.delete(h.id);
+      pause = AGAIN_FIRST_MS;
+      const now = held.find((x) => x.id === h.id);
+      holding(held.filter((x) => x !== now));
+      if (n > taken) {
+        taken = n;
+        hear(s);
+        // Older than an answer taken since, which may have been given before it: that one, with this change.
+      } else if (now) theirs = withSteps(theirs, now.steps);
     }, (e: unknown) => {
-      if (hubApi.value !== hub) return;
-      // Not reached: still changed here, laid over what the hub says, and sent again as it next answers (load).
-      if (refusedFor(e)) unanswered.delete(n);
-      else unsent.add(n);
+      if (at !== host) return;
+      flying.delete(h.id);
+      if (never(e)) {
+        holding(held.filter((x) => x.id !== h.id));
+        hear(theirs);
+        o.refused?.((e as Error).message);
+      } else if (settingsAwaited(e)) awaited();
+      // Not reached, or not able to take it now: still changed here, and sent again as it next answers (load).
+      else later();
     });
   }
 
-  /** The hub asked, not yet having said whether it keeps your settings: a change to a component's waits for it (`earlyFeatures`). */
-  const waitsForHub = (id: string) => !kept.value && !!asking && asking === hubApi.value && (onItsWay > 0 || id in earlyFeatures);
-
-  /** Whether a component's settings may be set otherwise here (0669): where your settings follow you. */
-  const placed = () => kept.value && !readOnly.value;
   const openWorkspace = () => o.workspaceKey?.() ?? null;
-  const inOf = (ws: string, id: string): Differences | undefined => (yours.featuresIn?.[ws]?.[id] ?? undefined) as Differences | undefined;
+  /** Whether what is set otherwise is laid over your default here: not where the hub keeps none of yours, or only reads them. Read and set alike (1093). */
+  const layeredHere = () => (kept.value ? !readOnly.value : !!known || notSaid());
+  /** Components' settings as they stand: the hub's, or until it says, as it last kept them, with what was changed since; `id`: this one's in this browser, where nothing is known. */
+  function componentsNow(id?: string): Known {
+    if (kept.value) return yours;
+    const mine = held.flatMap((h) => h.steps).filter((s) => s.path[0] === 'features' || s.path[0] === 'featuresIn');
+    const features = known ? known.features : id === undefined ? undefined : { [id]: inBrowser(id) };
+    return withSteps({ ...(features ? { features } : {}), ...(known?.featuresIn ? { featuresIn: known.featuresIn } : {}) }, mine);
+  }
+  const inOf = (ws: string, id: string): Differences | undefined => (componentsNow().featuresIn?.[ws]?.[id] ?? undefined) as Differences | undefined;
   const hereOf = (id: string): Differences | undefined => featuresHere.value[id];
 
   /** A feature's settings for you (ctx.you): your default, with what is set otherwise in the open workspace and here over it (0669). */
   function featureSettings(id: string): FeatureSettings {
     const dflt = defaultSettings(id);
     const ws = openWorkspace();
-    // Before the hub answers: as it last kept them (0857).
-    if (known && !kept.value) return layered(dflt, ws ? ((known.featuresIn?.[ws]?.[id] ?? undefined) as Differences | undefined) : undefined, hereOf(id));
-    if (!placed()) return dflt;
+    if (!layeredHere()) return dflt;
     return layered(dflt, ws ? inOf(ws, id) : undefined, hereOf(id));
   }
 
@@ -474,8 +525,7 @@ export function useYou(o: YouOptions) {
 
   /** Your default for a feature's settings: the store's where the hub keeps your settings, else this browser's. */
   function defaultSettings(id: string): FeatureSettings {
-    if (kept.value) return (yours.features?.[id] ?? {}) as FeatureSettings;
-    return layered(known ? ((known.features?.[id] ?? {}) as FeatureSettings) : inBrowser(id), earlyFeatures[id]);
+    return (componentsNow(id).features?.[id] ?? {}) as FeatureSettings;
   }
 
   /** A feature's settings for you as this browser keeps them, where the hub keeps none of yours. */
@@ -493,7 +543,7 @@ export function useYou(o: YouOptions) {
    * where it comes from, here, the open workspace or your default (0669).
    */
   function setFeatureSettings(id: string, settings: FeatureSettings | null): void {
-    if (!placed()) return setFeatureSettingsAs(id, settings);
+    if (!layeredHere()) return setFeatureSettingsAs(id, settings);
     const ws = openWorkspace();
     const r = routed({ dflt: defaultSettings(id), workspace: ws ? inOf(ws, id) : null, here: hereOf(id) }, settings);
     if (r.here !== undefined) keepHere(id, r.here);
@@ -504,8 +554,7 @@ export function useYou(o: YouOptions) {
 
   /** Your default for a feature's settings set, whole (null: none), and it told. */
   function setFeatureSettingsAs(id: string, settings: FeatureSettings | null): void {
-    if (kept.value) change({ features: { [id]: settings } });
-    else if (waitsForHub(id)) earlyFeatures = { ...earlyFeatures, [id]: { ...earlyFeatures[id], ...differences(defaultSettings(id), settings) } };
+    if (kept.value || notSaid()) change({ features: { [id]: settings } });
     else keepInBrowser(id, settings);
     told([id]);
   }
@@ -540,7 +589,9 @@ export function useYou(o: YouOptions) {
     show();
   }
 
+  shown = o.local();
   watch(() => [hubApi.value, o.owner()] as const, () => void load(true), { immediate: true });
+  if (getCurrentScope()) onScopeDispose(() => clearTimeout(again));
   // Another workspace opened (0669): each component with settings set otherwise in either told, as they now differ.
   watch(openWorkspace, (now, was) => {
     const ids = new Set<string>();

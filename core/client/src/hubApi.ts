@@ -45,7 +45,7 @@ export class HubApi extends HostApi {
    */
   async workspaces(): Promise<HubList | null> {
     try {
-      return await this.call(HUB_WORKSPACES.list);
+      return await this.first(HUB_WORKSPACES.list);
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) return null;
       throw e;

@@ -13,9 +13,9 @@
 // the whole of that history is asked of a whole copy, by a pack that leaves out nothing this device says it has (it says
 // it has nothing), and every damaged object read from it by its id (0860). What cannot be mended (no whole copy to ask,
 // or none that has it) is said: the log, and the page.
-import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { copyFile, link, mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { absent, isThereFollowing, readBytesIfThere, writeAtomic } from './base/files.js';
+import { absent, isThereFollowing, readBytesIfThere, syncTree, writeAtomic } from './base/files.js';
 import { blobId, objectId } from './git.js';
 import { indexIds, packsIn } from './housekeeping.js';
 import { checkReached, type LetGoItem, unaccountedFor, unreadableOf, type WholeCopies } from './peers/index.js';
@@ -313,12 +313,39 @@ async function damagedOf(repo: HistoryCheckHost['git'], ids: string[]): Promise<
 }
 
 /**
+ * The packs that hold any of these kept apart as they are, with their indexes (1089), before they are taken out: a second
+ * name for the same file, or a copy where the disk gives none. On the disk itself as it returns, and thrown where they
+ * could not be kept, so that nothing is taken out. The folder they are in: nothing reads it, nor takes anything from it.
+ */
+async function keepPacks(git: HistoryCheckHost['git'], ids: Set<string>): Promise<string> {
+  const gitDir = await git.gitDir();
+  const folder = inState(stateDirIn(gitDir), 'damaged-packs');
+  const objects = join(gitDir, 'objects');
+  await mkdir(folder, { recursive: true });
+  for (const p of packsIn(objects)) {
+    const idx = join(objects, 'pack', `${p.name}.idx`);
+    if (!isThereFollowing(idx) || !indexIds(idx).some((id) => ids.has(id))) continue;
+    for (const name of [`${p.name}.idx`, `${p.name}.pack`]) {
+      const from = join(objects, 'pack', name);
+      const to = join(folder, name);
+      if (isThereFollowing(to)) continue;
+      const writing = `${to}.part`;
+      await rm(writing, { force: true });
+      await link(from, writing).catch(() => copyFile(from, writing));
+      await rename(writing, to);
+    }
+  }
+  await syncTree(folder);
+  return folder;
+}
+
+/**
  * Mend a history from the whole of it, as a whole copy has it (0860), where the check of it fails still: its commits and
  * trees read here, every object it holds looked for here, and the files the check could not mend (`unmended`) are what
  * is damaged; then every object of a pack here that holds one of those, read too, so that those stored against a damaged
  * one are found with it. Each is read from the whole copy's pack by its id, kept on the disk (0832), then, in the turn,
  * the damaged ones taken out (with the pack's others that cannot be read either, as the pack cannot be written again
- * without them) and the copies written. How many were mended.
+ * without them; that pack kept apart, 1089) and the copies written. How many were mended.
  */
 async function mendWhole(h: HistoryCheckHost, space: string, letGo: (absent: string[]) => Promise<string[]>, unmended: string[]): Promise<number> {
   const copies = h.wholeCopies();
@@ -367,12 +394,14 @@ async function mendWhole(h: HistoryCheckHost, space: string, letGo: (absent: str
       if (!still.size) return 0;
       await mkdir(folder, { recursive: true });
       for (const id of still) await writeAtomic(join(folder, `${id}.${got.get(id)!.type}`), got.get(id)!.data);
-      // Those of a damaged pack that no whole copy's history has and that cannot be read either: taken out with it, as
-      // the pack cannot be written again without them; missing from now on, which a check of another history may mend.
-      const present = new Set(await h.git.missing([...lost]));
-      const goingToo = [...lost].filter((id) => !present.has(id));
+      // Those of a damaged pack that no whole copy's history has and that still cannot be read: taken out with it, as the
+      // pack cannot be written again without them; missing from now on, which a check of another history may mend. The
+      // pack is kept (1089): one only stored against a damaged object is sound itself, and may be the last there is.
+      const missing = new Set(await h.git.missing([...lost]));
+      const goingToo = await damagedOf(h.git, [...lost].filter((id) => !missing.has(id)));
+      const kept = goingToo.length ? await keepPacks(h.git, new Set(goingToo)) : '';
       await h.git.dropVersions([...still, ...goingToo]);
-      if (goingToo.length) h.log(`history checked: ${goingToo.length} damaged object${goingToo.length > 1 ? 's' : ''} that no whole copy of this history has, taken out with the pack that held ${goingToo.length > 1 ? 'them' : 'it'}`);
+      if (goingToo.length) h.log(`history checked: ${goingToo.length} damaged object${goingToo.length > 1 ? 's' : ''} that no whole copy of this history has, taken out with the pack that held ${goingToo.length > 1 ? 'them' : 'it'}; that pack is kept in ${kept}`);
       const fixed = new Set<string>();
       for (const id of still) {
         const c = got.get(id)!;

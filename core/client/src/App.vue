@@ -12,7 +12,7 @@ import { LONG_PRESS_MENU } from './longPress.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { workspacePath } from '@kuraa-writer/kernel';
-import { creditChangesTo, type NotKeptFile, type TreeFile, type WorkspaceInfo } from './api.js';
+import { creditChangesTo, type HubWorkspace, type NotKeptFile, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { isComplete, loadSettings, type Settings } from './settings.js';
@@ -87,6 +87,7 @@ import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import type SettingsWindowView from './SettingsWindow.vue';
 import { later } from './later.js';
+import { keepLast } from './lastAnswers.js';
 import { tellStart } from './startMarks.js';
 // Settings on their own, the first time the welcome: with the page, the first thing it may show.
 import SettingsDialog from './SettingsDialog.vue';
@@ -188,7 +189,8 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
 });
 // How the page's start went, told to the workspace's host once (0981), once all its first screen asked is answered (0986).
 const startQueries = useQueryClient();
-tellStart(() => (ready.value ? api.value : null), () => startQueries.isFetching() + startQueries.isMutating());
+const startAsking = () => startQueries.isFetching() + startQueries.isMutating();
+tellStart(() => (ready.value ? api.value : null), startAsking);
 /** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
 const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
 // The other workspaces open, as Move to… offers them (0393) and a link may import from them (0415), and how an import
@@ -255,6 +257,25 @@ const docs = useDocumentTabs({
   setLiveConflicts: (p, n) => setLiveConflicts(p, n),
   surfaces: () => fh.documentTabs.value,
   scope: () => scope.value,
+});
+// The page kept as it is left (1100), for the next one to start from: what its first screen asked, and the documents shown.
+function keepAsLeft() {
+  if (!ready.value || editingSettings.value) return;
+  const left = Object.keys(layout.value.groups).flatMap((group) => {
+    const doc = docs.of(group);
+    const text = doc && !drafts.value.has(doc.path) ? doc.text() : null;
+    return doc && text !== null ? [{ path: doc.path, text, may: !readOnlyIn(group) }] : [];
+  });
+  keepLast(api.value.baseUrl, left);
+}
+const keepAsHidden = () => {
+  if (document.visibilityState === 'hidden') keepAsLeft();
+};
+document.addEventListener('visibilitychange', keepAsHidden);
+window.addEventListener('pagehide', keepAsLeft);
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', keepAsHidden);
+  window.removeEventListener('pagehide', keepAsLeft);
 });
 /** The open document (the active pane's), as its surface gave it, once it is open. */
 const activeDoc = computed(() => docs.of(layout.value.active));
@@ -329,6 +350,7 @@ const updateWaiting = ref<UpdateWaiting | null>(null);
 const toolsKey = ref(0);
 /** Add a workspace… open; or opened to join one again (0730: from its People, where this device was removed). */
 const addingWorkspace = ref<boolean | { id: string; name: string }>(false);
+const namingWorkspace = shallowRef<{ name: string; done: (made: HubWorkspace | null) => void } | null>(null);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);
 /** Claim ownership… open on a workspace of the hub's (0753): a copy Open a folder… opened to claim. */
@@ -447,6 +469,8 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   settingsOpen: () => settingsOpen.value,
   closeSettings: () => closeSettings(),
   openSettings: (place) => openSettingsAt(place),
+  mayMakeWorkspace: () => canAdd.value,
+  newWorkspace: (name) => newWorkspace(name),
   waysToOpen: () => waysToOpen(room()),
   openWhenMade: (title, made, o) => openWhenMade(title, made, o),
   nav: () => navApp,
@@ -729,7 +753,7 @@ watch(scope, () => {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, newWorkspace, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
   hub,
   chosen,
   canAdd,
@@ -743,6 +767,8 @@ const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, w
   // What you were reading from one of yours, taken into the next workspace's panes where asked (0605).
   carryYours: () => carryInto(fromYours),
   addingWorkspace,
+  namingWorkspace,
+  closeSettings: async () => !settingsOpen.value || !settingsWindow.value || settingsWindow.value.close(),
   inviting,
   claiming,
   historyKey,
@@ -848,7 +874,8 @@ provide(WORKSPACE_KEYS, workspaceKeys.state);
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
   // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
-  owner: () => canChangeSettings.value || !!props.shell.signedIn,
+  owner: () => canChangeSettings.value || !!props.shell.signedIn || (hub.value ? false : null),
+  refused: (why) => (notice.value = { kind: 'warn', text: S.settings.youNotKept(why) }),
   // As this page has each of them (yourSettings.ts).
   ...walked(yours.rows),
   // The open workspace, as a component's settings set otherwise there name it (0669).
@@ -1934,6 +1961,8 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       @open-file="(p: string) => (fileByPath.has(p) ? select(p) : void refreshTree().then(() => select(p)))"
       @close="closeSettings"
     />
+    <!-- A workspace made for something of a component's (1086: a site linked to it), over Settings, where it is asked for. -->
+    <AddWorkspaceDialog v-if="namingWorkspace" :hub="hubApi" :suggested="namingWorkspace.name" @added="(w: HubWorkspace) => namingWorkspace?.done(w)" @cancel="namingWorkspace?.done(null)" />
     <FolderPicker v-if="pickingFolder" :hub="hubApi" :title="S.openFolder.choose" @chosen="(p) => pickingFolder?.(p)" @cancel="pickingFolder?.(null)" />
     <!-- Features' dialogs (0092): over the whole page, Settings among it. -->
     <FeaturePanel

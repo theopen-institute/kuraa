@@ -408,3 +408,36 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 /** The largest file the file list reads for its title and conflicts (Host.treeEntry): larger ones are listed without them. */
 export const TREE_READ_MOST = 8 * 1024 * 1024;
+
+/** What a folder moved to another disk is set aside as, while it is removed (moveFolder): `.git.kuraa-moved-away-3f9a2c`. */
+export const MOVED_AWAY = '.kuraa-moved-away-';
+
+/**
+ * Move a folder, or copy and remove it where it cannot be moved (another disk): every folder Kuraa moves goes so (1089).
+ * Copied, it is copied under a name of its own beside where it goes, put on the disk itself, and only then given its name
+ * and the original removed (0809): a copy cut short (a full disk, a stop) is never where the folder is looked for, and the
+ * original is never removed before the copy is whole and lasting.
+ */
+export async function moveFolder(from: string, to: string): Promise<void> {
+  try {
+    await rename(from, to);
+    return;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+  }
+  const copying = `${to}.kuraa-copying-${randomBytes(3).toString('hex')}`;
+  try {
+    await cp(from, copying, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
+    await syncTree(copying);
+    await rename(copying, to);
+    await syncTree(dirname(to), { within: false });
+  } catch (e) {
+    await rm(copying, { recursive: true, force: true }).catch(() => undefined);
+    throw e;
+  }
+  // The original set aside whole before it is removed (1000 A16): a stop as it is removed leaves no folder half gone
+  // under its own name (a `.git` that seems a broken history).
+  const gone = `${from}${MOVED_AWAY}${randomBytes(3).toString('hex')}`;
+  await rename(from, gone);
+  await rm(gone, { recursive: true, force: true, maxRetries: 5 });
+}

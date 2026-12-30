@@ -5,7 +5,7 @@ area: sync
 # 0376 · Your workspaces on all your computers
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0387](0387-welcome-offers-your-workspaces.md), [0442](0442-your-servers-take-your-new-workspaces.md), [0454](0454-one-place-holds-your-identity.md), [0464](0464-offered-from-devices-still-about.md), [0496](0496-yours-offered-by-name.md), [0500](0500-people-out-of-the-workspace-picker.md), [0534](0534-adding-a-workspace-says-how-it-goes.md), [0789](0789-one-of-your-workspaces-from-its-server.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [1029](1029-a-workspaces-new-secret-from-your-list.md) and [1030](1030-a-claim-of-yours-stays-in-your-list.md).
+> Changed by [0387](0387-welcome-offers-your-workspaces.md), [0442](0442-your-servers-take-your-new-workspaces.md), [0454](0454-one-place-holds-your-identity.md), [0464](0464-offered-from-devices-still-about.md), [0496](0496-yours-offered-by-name.md), [0500](0500-people-out-of-the-workspace-picker.md), [0534](0534-adding-a-workspace-says-how-it-goes.md), [0789](0789-one-of-your-workspaces-from-its-server.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [1029](1029-a-workspaces-new-secret-from-your-list.md), [1030](1030-a-claim-of-yours-stays-in-your-list.md) and [1088](1088-settings-written-as-something-changes.md).
 <!-- /made -->
 
 **Status: built.** The owner: *"I'm a person with three different devices. I have several workspaces. If I
@@ -174,5 +174,6 @@ your store.
 - **Records in the entry**: signed, every member's to hold, and growing with the workspace's membership.
   If a workspace's grow large, the entry can carry only its genesis and let the first copy fetch the rest
   from the device it copies from, once `copyFromDevice` can.
+  *Settled by [1088](1088-settings-written-as-something-changes.md): without those that carry keys; the rest stay, as a backup holds none.*
 - ~~**Workspaces made before this and never shared** are listed only once they sync.~~ Settled by
   [0588](0588-workspaces-made-before-0376-sync-too.md): those Kuraa made start syncing as they open.

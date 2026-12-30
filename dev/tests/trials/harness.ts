@@ -21,11 +21,14 @@ export const ROOT = join(HERE, '..', '..', '..');
 const BARE_DIR = join(ROOT, 'core/host-bare');
 const PHONE = join(BARE_DIR, 'dist', 'phone.bundle');
 const STOP_AFTER = join(HERE, 'stop-after.mjs');
+const CLOCK = join(HERE, 'clock.mjs');
+/** A checkout of an earlier release, its phone's host packed, for the trials of two versions together (KURAA_TRIALS_BEFORE; RULES.md); null: those are passed over. */
+export const BEFORE = process.env.KURAA_TRIALS_BEFORE || null;
 /** How much longer to wait on a slow computer (KURAA_TEST_SLOW=2: twice as long). */
 export const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 
-/** This Kuraa's version, as an app says it to the phone's host. */
-const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version;
+/** A checkout's version, as an app says it to the phone's host. */
+const versionOf = (root: string) => (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }).version;
 
 export type Runtime = 'node' | 'bare';
 export interface Answer {
@@ -297,6 +300,10 @@ export class Device extends Running {
   readonly token: string;
   private port = 0;
   starts = 0;
+  /** The checkout it runs from: another release's (BEFORE), or this one. Changed while it is stopped: updated. */
+  root = ROOT;
+  /** How far ahead its clock is (ms), a Node device's alone: days passed without waiting for them. */
+  ahead = 0;
 
   constructor(private readonly world: World, readonly name: string, readonly runtime: Runtime) {
     super();
@@ -337,23 +344,25 @@ export class Device extends Running {
     const env = envOf(this.home, { KURAA_DEVICE_NAME: this.name });
     let child: ChildProcess;
     if (this.runtime === 'bare') {
+      if (this.ahead) throw new Error('a device on the phone’s runtime has the computer’s clock: the preload is Node’s');
       if (o.stopAfter || o.trace) throw new Error('a device on the phone’s runtime is stopped by time: the preload is Node’s');
-      const bare = (createRequire(join(BARE_DIR, 'package.json'))('bare-runtime') as () => string)();
+      const bare = (createRequire(join(this.root, 'core/host-bare', 'package.json'))('bare-runtime') as () => string)();
       const settings: Record<string, string> = {
         KURAA_APP_DIR: join(this.home, 'Library', 'Kuraa'), KURAA_WORKSPACES_DIR: join(this.home, 'Documents'), KURAA_HOST_TOKEN: this.token,
-        KURAA_HOST_PORT: String(this.port), KURAA_BOOTSTRAP: this.world.bootstrap.join(','), KURAA_GIT: 'libgit2-alone', KURAA_APP_VERSION: VERSION,
+        KURAA_HOST_PORT: String(this.port), KURAA_BOOTSTRAP: this.world.bootstrap.join(','), KURAA_GIT: 'libgit2-alone', KURAA_APP_VERSION: versionOf(this.root),
         KURAA_DEVICE_NAME: this.name, KURAA_HOST_TIMINGS: JSON.stringify({ flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }),
       };
-      child = spawn(bare, [PHONE, ...Object.entries(settings).map(([k, v]) => `${k}=${v}`)], { stdio: ['ignore', 'pipe', 'pipe'], env, cwd: this.home });
+      child = spawn(bare, [join(this.root, 'core/host-bare', 'dist', 'phone.bundle'), ...Object.entries(settings).map(([k, v]) => `${k}=${v}`)], { stdio: ['ignore', 'pipe', 'pipe'], env, cwd: this.home });
     } else {
       rmSync(join(this.home, 'armed'), { force: true });
       if (o.armed) this.arm();
       const s = o.stopAfter;
       const hooked = !!s || !!o.trace;
       if (hooked) Object.assign(env, { STOP_ARM: join(this.home, 'armed'), STOP_TRACE: join(this.home, 'trace.txt'), ...(s ? { STOP_AT: s.at, STOP_NTH: String(s.nth ?? 1), STOP_WHEN: s.when ?? 'after' } : {}) });
-      const args = [...(hooked ? ['--import', STOP_AFTER] : []), '--import', 'tsx', join(ROOT, 'apps/kuraa/src/host-cli.ts'), '--workspaces', join(this.home, 'Workspaces'), '--port', String(this.port),
+      if (this.ahead) env.CLOCK_AHEAD = String(this.ahead);
+      const args = [...(this.ahead ? ['--import', CLOCK] : []), ...(hooked ? ['--import', STOP_AFTER] : []), '--import', 'tsx', join(this.root, 'apps/kuraa/src/host-cli.ts'), '--workspaces', join(this.home, 'Workspaces'), '--port', String(this.port),
         '--flush-ms', '100', '--commit-ms', '400', ...this.world.bootstrap.flatMap((b) => ['--bootstrap', b])];
-      child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, KURAA_TOKEN: this.token }, cwd: ROOT });
+      child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, KURAA_TOKEN: this.token }, cwd: this.root });
     }
     this.starts++;
     this.note(`--- start ${this.starts} ---`);
@@ -435,6 +444,13 @@ export class Device extends Running {
     const found = this.files().filter((f) => /(^|\/)\.?device-key\.json$/.test(f));
     for (const f of found) rmSync(join(this.home, f), { force: true });
     return found.length;
+  }
+
+  /** Where its settings are kept (their folder, a repository), as it stands on disk. */
+  get you(): string {
+    const f = this.files().find((x) => /(^|\/)you\/settings\.json$/.test(x));
+    if (!f) throw new Error(`${this.name} keeps no settings yet`);
+    return dirname(join(this.home, f));
   }
 
   has = async (workspace: string, path: string) => (await this.get(`/w/${workspace}/api/files?path=${encodeURIComponent(path)}`)).status === 200;

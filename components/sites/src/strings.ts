@@ -1,16 +1,10 @@
 // What the Sites feature's panel says.
 export const S = {
+  /** In Connections, with your sites; and the open workspace's card in Workspace (1086). */
   settings: 'Sites',
+  settingsHere: 'Linked sites',
   loading: 'Loading…',
-  none: 'No kind of site is turned on.',
-  yours: 'Your sites',
-  notGiven: (label: string) => `No ${label} site yet.`,
-  give: (label: string) => `Add your ${label} site`,
-  site: (name: string, address: string) => `${name}, at ${address}`,
-
-  here: 'Linked to this workspace',
   noneHere: 'None.',
-  noWorkspace: 'Open a workspace first.',
   whole: 'The whole workspace',
   folder: (path: string) => `${path}/`,
   by: (name: string, you: boolean) => (you ? 'Linked by you' : `Linked by ${name}`),
@@ -25,7 +19,11 @@ export const S = {
   keep: 'Sync now',
   keeping: 'Syncing…',
   unlink: 'Unlink',
-  unlinkAsk: (place: string, site: string) => `Unlink ${place} from ${site}? Its documents stay.`,
+  unlinkAsk: (place: string, site: string) => `Unlink ${place} from ${site}?`,
+  alsoDelete: 'Also delete its documents here',
+  unlinkAndDelete: 'Unlink and delete',
+  unlinking: 'Unlinking…',
+  cancel: 'Cancel',
 
   link: 'Link a site',
   linkAbout: 'The site undoes changes you make to its documents here.',
@@ -34,7 +32,10 @@ export const S = {
   whereWhole: 'The whole workspace',
   whereFolder: 'A folder',
   folderName: 'Folder',
-  ownWorkspace: 'To give it a workspace of its own, make a new workspace and link it there.',
+  /** A workspace of its own, made and linked in one go (1086). */
+  ownWorkspace: 'New workspace for this site…',
+  ownWorkspaceFor: (site: string) => `New workspace for ${site}…`,
+  notLinked: (workspace: string, why: string) => `“${workspace}” was made, but the site isn’t linked to it. ${why}`,
   linkIt: 'Link',
   linking: 'Linking…',
   linked: (place: string) => `Linked to ${place}. Its documents arrive in a few minutes.`,

@@ -50,6 +50,7 @@ export const MERGE_AUTHOR = { name: 'Kuraa', email: 'merge@kuraa.invalid' };
 //    changed, and blocks both sides put in at one place both kept, beside each other.
 // 13: an item there more than once, which the base matched with each side apart takes as a different one on each, no
 //    anchor: a change both made alike taken once, not twice (0894).
+// Decided, to go with the next: a set's file merged by its settings, the later choice kept (1087).
 export const MERGE_VERSION = 13;
 
 /**

@@ -1280,7 +1280,7 @@ interface SyncStateService {
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.2";
     readonly 'kuraa.page.files': "1.7";
-    readonly 'kuraa.page.window': "1.3";
+    readonly 'kuraa.page.window': "1.4";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.8";
     readonly 'editor.footer': "1.0";
@@ -1288,7 +1288,7 @@ declare const POINTS: Readonly<{
     readonly 'shown.view': "1.3";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.2";
-    readonly 'shell.settings': "1.2";
+    readonly 'shell.settings': "1.3";
     readonly 'shell.tabs': "2.2";
     readonly 'shell.document-surface': "1.1";
     readonly 'shell.views': "1.3";
@@ -2444,6 +2444,18 @@ interface PageWindow extends FeatureWindow {
     /** Settings opened at a place (0183): where something it says is to be set. */
     openSettings(place: SettingsPlace): void;
     /**
+     * Whether a workspace may be made here, by `newWorkspace` (1086): asked as what offers it is drawn.
+     * @since kuraa.page.window 1.4
+     */
+    mayMakeWorkspace(): boolean;
+    /**
+     * A new workspace made for something of the part's own (a site linked whole to it, 1086): the person asked in the
+     * app's own dialog, `name` suggested. Once made, and before it is opened, the part's own routes there; null where
+     * they cancelled. Not opened by itself: `open` does, once what it is for is in place.
+     * @since kuraa.page.window 1.4
+     */
+    newWorkspace(name: string): Promise<MadeWorkspace | null>;
+    /**
      * The page alone (0120): the open document and nothing else on the screen, full screen where the platform allows;
      * left by asking again, by Escape, by leaving full screen, and when no document is open.
      */
@@ -2484,6 +2496,18 @@ interface PageWindow extends FeatureWindow {
      * for itself (0423 §3).
      */
     modalOpen(): boolean;
+}
+/**
+ * A workspace made by `PageWindow.newWorkspace` (1086).
+ * @since kuraa.page.window 1.4
+ */
+interface MadeWorkspace {
+    /** What it is called. */
+    readonly name: string;
+    /** The part's own routes, asked of that workspace and not of the open one. */
+    readonly route: PageContext['route'];
+    /** It opened, Settings closed. */
+    open(): void;
 }
 /**
  * A component's `editor` command (`PageWindow.editorCommands`).
@@ -2806,8 +2830,10 @@ declare const SHELL_MENUS: _kuraa_writer_feature_kit.ContributionPoint<ShellMenu
 /**
  * Where a settings panel is drawn (0417 §1): Settings › Components, the workspace's tier (its settings, while it is on
  * there), or yours; or this device's (`device`, 0417 §10), for a setting this device keeps: all on its feature's page there (1007). @since shell.settings 1.0
+ * Or, from 1.3 (said here in words, as a tag would ask 1.3 of every panel that names its place), `open-workspace` (1086): what is yours of the open workspace alone (its links to your sites, your backups of it), a
+ * card of its own in Settings › Workspace, and on its feature's page; drawn only with a workspace open.
  */
-type SettingsPanelPlace = 'workspace' | 'you' | 'device';
+type SettingsPanelPlace = 'workspace' | 'you' | 'device' | 'open-workspace';
 /** What a settings panel is given as it is drawn: which credential it is drawn below, where it is. @since shell.settings 1.0 */
 interface SettingsPanelFrame {
     /** The component whose credential it is drawn below (`beside`); null where drawn as its feature's own panel. */
@@ -2828,6 +2854,12 @@ interface SettingsPanelFrame {
      * @since shell.settings 1.2
      */
     readonly keyHere?: (feature: string) => boolean;
+    /**
+     * An `open-workspace` panel's card shown or left out (1086), as it has something for this workspace or not: shown
+     * until told otherwise. Absent on its feature's page, where it is always drawn.
+     * @since shell.settings 1.3
+     */
+    readonly show?: (on: boolean) => void;
 }
 /** A part of Settings a feature draws (0417 §1): one for each place. @since shell.settings 1.0 */
 interface SettingsPanel {
@@ -4219,4 +4251,4 @@ declare function matchInText(text: string, target: MatchTarget): {
 } | null;
 
 export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_CODE_2, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_RUNNING, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, RUNS_WORD, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, checkedPagePart, definePage, droppedFiles, droppedItems, droppedTree, foldCase, hashText, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkOutput, ChunkRef, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeService2, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentRuns, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MadeFrom, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep, RunningService, RunsWord, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WayToOpen, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkOutput, ChunkRef, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeService2, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentRuns, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MadeFrom, MadeWorkspace, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep, RunningService, RunsWord, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WayToOpen, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

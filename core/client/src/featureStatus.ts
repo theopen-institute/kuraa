@@ -7,6 +7,7 @@ import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { FeatureStatus, Person } from '@kuraa-writer/page-kit';
 import type { SlotChoices } from '@kuraa-writer/feature-kit';
 import type { HostApi } from './api.js';
+import { onOtherwise } from './lastAnswers.js';
 import type { HubApi } from './hubApi.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { onAtFirst, type FeatureChoices, type PersonExceptions } from './features.js';
@@ -105,6 +106,10 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
     known.value = false;
     if (ready.value) void load();
   }, { immediate: true });
+  // Begun from how they stood as the page last had it (1100), and the host says otherwise, or did not say: asked again.
+  const stopOtherwise = onOtherwise((at) => {
+    if (/\/api\/(features|slots)$/.test(at) && at.startsWith(`${api.value.baseUrl}/`) && ready.value) void load();
+  });
   /** The host has said how features stand for the open workspace. */
   const settled = computed(() => known.value && ready.value);
   /**
@@ -137,6 +142,7 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   }
   /** No more asking again (the page closed). */
   function stop() {
+    stopOtherwise();
     clearTimeout(retry);
   }
   return { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonHere, stop };

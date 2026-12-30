@@ -43,8 +43,8 @@ export const LINK = defineRoute({
   reply: z.object({ path: z.string() }),
 });
 
-/** A place's link undone: its documents the workspace's own from then. */
-export const UNLINK = defineRoute({ method: 'POST', path: 'unlink', body: z.object({ path: z.string(NOT_A_PLACE).max(1000, NOT_A_PLACE) }), reply: z.object({ ok: z.literal(true) }) });
+/** A place's link undone: its documents the workspace's own from then; or, asked to (`documents: 'delete'`, 1086), deleted with it. */
+export const UNLINK = defineRoute({ method: 'POST', path: 'unlink', body: z.object({ path: z.string(NOT_A_PLACE).max(1000, NOT_A_PLACE), documents: z.enum(['keep', 'delete']).optional() }), reply: z.object({ ok: z.literal(true) }) });
 
 /** Every place linked here kept in step now, by this Kuraa where it is the linker's: how they stand after. */
 export const KEEP = defineRoute({ method: 'POST', path: 'keep', reply: z.object({ links: z.array(SiteLink) }) });

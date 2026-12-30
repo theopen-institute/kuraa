@@ -26,6 +26,8 @@ export interface HeaderOptions {
   /** Lists of figures and of tables at its start (0501: `lof`, `lot`, as Pandoc's LaTeX and Quarto name them). */
   lof: boolean;
   lot: boolean;
+  /** What it numbers counted within each chapter, *Figure 2.3* (1113: Quarto's `crossref: { chapters: true }`). */
+  byChapter: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -75,5 +77,6 @@ export function headerOptions(header: Obj, format: RenderFormat): HeaderOptions 
     titled: !!str(header.title) || !!str(header.pagetitle),
     lof: said(top('lof')) === true,
     lot: said(top('lot')) === true,
+    byChapter: isObj(top('crossref')) && (top('crossref') as Obj).chapters === true,
   };
 }

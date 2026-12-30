@@ -7,7 +7,7 @@
 import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa-writer/host-kit';
 import { interchangeOf, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { inTemplates, TEMPLATES_FOLDERS } from '@kuraa-writer/templates/contract';
-import { bookItems, joinBook, type BookPart, type CompileEntry } from './book.js';
+import { bookItems, joinBook, type BookItem, type BookPart, type CompileEntry } from './book.js';
 import { isBookDocument, isCoverImage, isTemplate, STYLE_ID } from './settings.js';
 
 /** How a folder is compiled (0093, 0106), as the panel asks the core's render for it: its `compile`. */
@@ -18,6 +18,8 @@ export interface CompileRequest {
   noHeading?: string[];
   /** Folders (paths; '' the top level) whose documents' titles are no headings: what is in them runs on, a separator between (0106). */
   noTitles?: string[];
+  /** Documents (paths) of the book's front matter: after its title page, before its contents, without their titles (1113). */
+  frontMatter?: string[];
   title?: string;
   subtitle?: string;
   author?: string;
@@ -28,6 +30,8 @@ export interface CompileRequest {
   lot?: boolean;
   /** Its top-level headings as chapters (Chapter 1: …), or every heading numbered (1, 1.1, …). */
   numbering?: 'chapters' | 'sections';
+  /** Its figures, tables and equations numbered within each chapter, where its chapters are numbered (1113: Figure 2.3). */
+  figuresByChapter?: boolean;
   /** Between two documents with no heading between them: a rule (`* * *`, `---`), or this text, centred. */
   separator?: string;
   /** Its export style's id (0471), in place of the workspace's default. */
@@ -57,6 +61,7 @@ interface Options {
   exclude: string[];
   noHeading: string[];
   noTitles: string[];
+  frontMatter: string[];
   title: string;
   subtitle: string | null;
   author: string | null;
@@ -64,6 +69,7 @@ interface Options {
   lof: boolean;
   lot: boolean;
   numbering: 'chapters' | 'sections' | null;
+  figuresByChapter: boolean;
   separator: string | null;
   style: string | null;
   referenceDoc: string | null;
@@ -88,6 +94,7 @@ export function optionsOf(folder: string, request: Json): Options {
     noHeading: paths(r.noHeading),
     // The top level ('') is a folder too: its documents may have no titles.
     noTitles: Array.isArray(r.noTitles) ? r.noTitles.filter((x): x is string => typeof x === 'string').map(bare) : [],
+    frontMatter: paths(r.frontMatter),
     title: text(r.title) ?? defaultTitle(folder),
     subtitle: text(r.subtitle),
     author: text(r.author),
@@ -95,6 +102,7 @@ export function optionsOf(folder: string, request: Json): Options {
     lof: r.lof === true,
     lot: r.lot === true,
     numbering: r.numbering === 'chapters' || r.numbering === 'sections' ? r.numbering : null,
+    figuresByChapter: r.figuresByChapter === true,
     separator: text(r.separator, 100),
     style: typeof r.style === 'string' && STYLE_ID.test(r.style) ? r.style : null,
     referenceDoc: text(r.referenceDoc, 1000) && bare(text(r.referenceDoc, 1000)!),
@@ -162,14 +170,20 @@ export async function bookContents(ctx: WorkspaceContext, folder: string): Promi
 /**
  * A folder compiled ('' the top level), to render in a format: its documents
  * in the file tree's order, but those left out, each as it is now, joined into
- * one Markdown document; with the folders they are in, where what they refer
+ * one Markdown document, its front matter first (1113); with the folders they are in, where what they refer
  * to is found, and its Word template or cover beside it. A string says why
  * there is nothing.
  */
 export async function compileFolder(ctx: WorkspaceContext, folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
   const o = optionsOf(folder, request);
   const { paths, entries, orders, texts } = await workspace(ctx, folder);
-  const items = bookItems(folder, entries, orders, o.exclude, o.noHeading, folderTexts(ctx));
+  // Its front matter first, in that order too, and not among the rest (1113): a folder with nothing else in it adds no heading.
+  const frontMatter = new Set(o.frontMatter);
+  const isFront = (i: BookItem) => i.kind === 'document' && frontMatter.has(i.path);
+  const items = [
+    ...bookItems(folder, entries, orders, o.exclude, o.noHeading, folderTexts(ctx)).filter(isFront),
+    ...bookItems(folder, entries, orders, [...o.exclude, ...frontMatter], o.noHeading, folderTexts(ctx)),
+  ];
   const docs = items.flatMap((i) => (i.kind === 'document' ? [i.path] : []));
   if (!docs.length) return `${folder ? `${folder}/` : 'The workspace'} has no documents to compile${o.exclude.length ? ' that are not left out' : ''}.`;
   const titles = new Map(entries.map((e) => [e.path, e.title ?? null]));
@@ -197,10 +211,14 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
     if (read === null) return `${i.path} could not be read.`;
     // Joined as Pandoc's Markdown, as its type writes it (0428 §4: its `interchange`).
     const text = interchangeOf(ctx.typeOf(i.path)).pandoc?.(read) ?? read;
-    // A folder's own text (0147) has no heading of its own: its folder's is its title.
-    const title = i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null;
     const anchor = `kuraa-document-${Object.keys(anchors).length + 1}`;
     anchors[i.path] = anchor;
+    if (isFront(i)) {
+      parts.push({ kind: 'document', level: i.level, title: titles.get(i.path) ?? null, text, anchor, front: true });
+      continue;
+    }
+    // A folder's own text (0147) has no heading of its own: its folder's is its title.
+    const title = i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null;
     // A folder's own text begins at its folder's heading, just before it; any other, at its own heading or first words.
     const folder = i.text ? parts.at(-1) : undefined;
     if (folder?.kind === 'folder' && folder.path === folderOf(i.path)) {
@@ -209,7 +227,7 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
     } else parts.push({ kind: 'document', level: i.level, title, text, anchor });
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;
-  const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, lof: o.lof, lot: o.lot, numbering: o.numbering, separator: o.separator, style: o.style, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
+  const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, lof: o.lof, lot: o.lot, numbering: o.numbering, figuresByChapter: o.figuresByChapter, separator: o.separator, style: o.style, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
   // Its documents' comments, in a Word book where asked for (0999): the core puts them in, each in its document's part.
   return { text, folders: [...new Set(docs.map(folderOf))], files, anchors, ...(o.comments && format === 'docx' ? { comments: true } : {}) };
 }

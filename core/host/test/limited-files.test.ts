@@ -219,8 +219,12 @@ describe('a file just given to fewer people', () => {
     await until(() => inOwn(dirA) !== null, 10_000, 'given back on Ada’s device');
     await own.release();
     await until(() => b.host.spaceOf('notes.md') === null, 20_000, 'the file everyone’s on Bo’s device');
+    const atOnce = file(dirB).includes('cake');
     await wait(1000);
-    expect(file(dirB)).not.toContain('cake');
+    // Failed twice on CI (0.39.5's candidate), never here in 140 runs: what the device has then, said with it, on the
+    // failure's first line, all a flaky test's warning gives (dev/scripts/flaky-tests.mjs).
+    const has = () => JSON.stringify({ atOnce, own: inOwn(dirB)?.includes('cake'), space: b.host.spaceOf('notes.md'), status: git(dirB, 'status', '--porcelain'), history: git(dirB, 'log', '--all', '--name-status', '--format=%h %p %D: %s') });
+    expect(file(dirB), file(dirB).includes('cake') ? has() : '').not.toContain('cake');
     expect(file(dirB).trimEnd()).toBe(inOwn(dirB));
     const ref = spaceRef(dirB);
     const aside = git(dirB, 'ls-tree', '-r', '--name-only', ref).split('\n').find((p) => p.startsWith('notes.conflict-'));

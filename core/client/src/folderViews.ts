@@ -27,6 +27,8 @@ export interface FolderViewsContext {
    */
   files: () => readonly TreeFile[];
   nameOf: (p: string) => string;
+  /** A file as listed, for its document's icon (0413). */
+  fileAt: (p: string) => TreeFile | undefined;
   /** The name of a folder's own text among what is directly in it, as the core says (0147); null for none. */
   folderText: (folder: string, names: readonly string[]) => string | null;
   /** A document opened, as one clicked in the file tree is. */
@@ -39,6 +41,8 @@ export interface Crumb {
   name: string;
   /** The folder's own text (0147: the document this one is in), opened when clicked; absent for a folder without. */
   opens?: string;
+  /** That text's icon (0413), as its header has it. */
+  icon?: string;
 }
 
 /** The folder view last shown, in this browser: a folder clicked in the tree is shown in it again. */
@@ -49,7 +53,7 @@ const LAST_SELECTION_VIEW = 'kuraa:selection-view';
 export function useFolderViews(ctx: FolderViewsContext) {
   const { layout, panes } = useShellState();
   const { tabOf } = panes;
-  const { fh, openTarget, openFolderTab, navApp, navEvents, files, nameOf, folderText, openFile } = ctx;
+  const { fh, openTarget, openFolderTab, navApp, navEvents, files, nameOf, fileAt, folderText, openFile } = ctx;
 
   /**
    * What the main area shows instead of a document (0096): a folder, in one of
@@ -200,7 +204,9 @@ export function useFolderViews(ctx: FolderViewsContext) {
     const crumbs = parts.map((name, i): Crumb => {
       const path = parts.slice(0, i + 1).join('/');
       const text = textOf(path);
-      return text ? { path, name: nameOf(text), opens: text } : { path, name };
+      if (!text) return { path, name };
+      const icon = fileAt(text)?.icon;
+      return { path, name: nameOf(text), opens: text, ...(icon ? { icon } : {}) };
     });
     return crumbs.some((c) => c.opens) || ownView(folder) ? crumbs : [];
   }

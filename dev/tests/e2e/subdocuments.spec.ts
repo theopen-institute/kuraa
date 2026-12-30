@@ -3,7 +3,7 @@
 // opening its text; New document inside a document; a document dropped onto
 // another (the tree's files.rows, 0146); Split at cursor and Merge with next.
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
@@ -76,6 +76,10 @@ test('a document in a document shows the documents it is in, each opened when cl
   await page.getByTestId(`file:${folder}/book/part/scene.md`).click();
   await expect(title).toHaveText('Scene');
   await expect(crumbs).toHaveText(`${folder}›The Book›Part One`);
+  // The Book's icon (0413) beside its name, once it has one.
+  expect(readIn(`${folder}/book/index.md`)).toContain('title: The Book');
+  writeFileSync(join(E2E.dir, folder, 'book/index.md'), readIn(`${folder}/book/index.md`).replace('title: The Book', 'title: The Book\nicon: 🌊'));
+  await expect(crumbs).toHaveText(`${folder}›🌊The Book›Part One`, { timeout: 15_000 });
 
   // A document's crumb opens it; its own folder is no crumb of its own.
   await page.getByTestId(`document-crumb:${folder}/book/part`).click();

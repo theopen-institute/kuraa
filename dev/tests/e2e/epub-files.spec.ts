@@ -108,6 +108,13 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   await view.getByTestId('epub-file-flow').click();
   await expect(view.getByTestId('epub-file-flow')).toHaveText('Scroll');
 
+  // The app gone dark while it is open: the book too, its text light as the app's is.
+  const lightness = async () => (await chapterWith(page, 'The Homecoming'))?.evaluate(() => Number(/\d+/.exec(getComputedStyle(document.body).color)?.[0]));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(lightness).toBeLessThan(128);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(lightness).toBeGreaterThan(128);
+
   // Nothing in the book ran: neither its script file, nor one inline, nor a handler, nor a javascript: link clicked.
   const first = await (async () => {
     await contents.selectOption({ label: 'The Outward Passage' });

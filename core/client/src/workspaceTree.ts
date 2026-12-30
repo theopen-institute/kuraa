@@ -223,7 +223,8 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
    * commits it and keeps the order; then the host's own list, as after any
    * change (refreshTree). Where it fails, the list as the host has it again, and
    * why (FileActions says). Not where the open document moves with it: the
-   * editor follows it once the host has moved it, as before.
+   * editor follows it once the host has moved it, as before. Nor where it would
+   * give two files one path (1118), which the host refuses: a row would be drawn twice.
    */
   async function movedAtOnce(from: readonly string[], folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined): Promise<boolean> {
     from = from.map((f) => f.replace(/\/+$/, ''));
@@ -231,10 +232,16 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     // Begun before it is shown: what undoes it takes the files and the orders as they were (fileOps.ts), and taken once
     // the move was shown, they were the moved ones: undone, it came back at the top, or an arranging was not undone.
     const asked = done();
-    if (!openPaths().some((open) => from.some((f) => open === f || open.startsWith(`${f}/`)))) for (const f of from) showMoved(f, folder, names);
+    if (!openPaths().some((open) => from.some((f) => open === f || open.startsWith(`${f}/`))) && !clash(from, folder)) for (const f of from) showMoved(f, folder, names);
     const ok = (await asked) ?? false;
     if (!ok) await refreshTree();
     return ok;
+  }
+  /** Whether two would have one path in the folder: two moved there, or one moved and one there already. */
+  function clash(from: readonly string[], folder: string): boolean {
+    const at = folder ? `${folder}/` : '';
+    const to = from.filter((f) => f.slice(0, f.lastIndexOf('/') + 1) !== at).map((f) => at + f.slice(f.lastIndexOf('/') + 1));
+    return new Set(to).size < to.length || files.value.some((f) => to.some((p) => f.path === p || f.path.startsWith(`${p}/`)));
   }
   function showMoved(from: string, folder: string, names: string[] | null) {
     const name = from.slice(from.lastIndexOf('/') + 1);

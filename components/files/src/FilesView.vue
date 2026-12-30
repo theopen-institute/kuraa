@@ -327,8 +327,6 @@ const lastIn = (path: string) => folderAt(folderOf(path))?.children.at(-1)?.name
 
 /** Where a drop would land: in a folder, beside a row (or at the folder's end), onto a document for a component to take, or nowhere. */
 type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null; onto?: string };
-/** Whether a row is dragged itself, or is in a folder that is. */
-const isDragged = (from: readonly string[], { row }: DropAt) => !!row && from.some((f) => row.path === f || row.path.startsWith(`${f}/`));
 /**
  * Where a drop would land on a row, or the space below the rows: on what is dragged itself, or a row in it, nowhere
  * (it stays where it is). Another row that would not take it passes it to the folders it is in, the innermost that
@@ -338,7 +336,7 @@ const isDragged = (from: readonly string[], { row }: DropAt) => !!row && from.so
 function landing(from: readonly string[], at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const on = landingOn(from, at, where, pointerY, el);
   const row = at.row;
-  if (on || !row || isDragged(from, at)) return on;
+  if (on || !row || from.some((f) => row.path === f || row.path.startsWith(`${f}/`))) return on;
   for (let folder = folderOf(row.path); ; folder = folderOf(folder)) {
     if (canDrop(from, folder)) return { folder, beside: null };
     if (!folder) return null;
@@ -417,8 +415,8 @@ function attachRow(el: HTMLElement, get: () => DropAt): () => void {
     ctx.drag.target(el, {
       ...(get().row ? { hitbox: () => hitboxOf(get()) } : {}),
       outside: true,
-      // What is dragged takes itself, and lands nowhere: refused, the list below would take it, to the top level.
-      accepts: (d, where) => d.outside || isDragged(carried(d), get()) || !!at(d, where),
+      // A row takes any file, and one that may not go there lands nowhere (1118): refused, the list below would take it, to the top level's end.
+      accepts: (d, where) => d.outside || (get().row ? carried(d).length > 0 : !!at(d, where)),
       over: (where, d) => {
         if (where && d) {
           current = { el, get, where };

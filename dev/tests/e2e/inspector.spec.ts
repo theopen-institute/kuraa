@@ -63,8 +63,8 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await expect.poll(() => readIn(`${a}.files/notes.md`), { timeout: 15_000 }).toContain('Check the tide tables.');
     expect(readIn(a)).not.toContain('tide');
 
-    // A bookmark to another document, by its title: kept in the header by the document's id (given it now), opened from there.
-    await page.getByTestId('bookmarks-add').fill('Boats');
+    // A bookmark to another document, found by its path (other specs have a Boats too): kept in the header by the document's id (given it now), opened from there.
+    await page.getByTestId('bookmarks-add').fill(b);
     await page.getByTestId(`bookmarks-option:${b}`).click();
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
     await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/kuraa-bookmarks:\n {2}- doc:[a-z0-9]{8}\n/);

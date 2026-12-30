@@ -818,12 +818,15 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await page.getByTestId(`folder:${folder}`).click();
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');
 
-  // A folder dropped onto the set's row: not taken (a set's list shows its documents alone, so it would be out of sight).
+  // A folder dropped onto the set's row: not taken (a set's list shows its documents alone, so it would be out of sight),
+  // and it stays where it is: the list below does not take it to the top level's end (1118).
+  const order = readIn('.kuraa-order');
   await page.getByTestId(`folder:${home}`).dragTo(page.getByTestId(`folder:${folder}`));
   await page.waitForTimeout(300);
   await expect(page.getByTestId(`folder:${home}`)).toBeVisible();
   expect(readIn(`${home}/note.md`)).toContain('title: A note');
   expect(readIn(`${folder}/${home}/note.md`)).toBe('');
+  expect(readIn('.kuraa-order')).toBe(order);
 
   // A row's ✎ (shown as the pointer is over its title): typed in, its text selected to type over; Esc puts it back.
   const titleCell = (p: string) => page.getByTestId(`set-item-title:${p}`).locator('..');

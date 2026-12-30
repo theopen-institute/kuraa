@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0934, 1079, 1083]
 ---
-# 1085 · A connection that dies without a word, on the phone's host
+# 1101 · A connection that dies without a word, on the phone's host
 
 **Status: done (2026-12-29).** Shown by a test under Bare on a Mac, which failed first. Untried on an iPhone.
 

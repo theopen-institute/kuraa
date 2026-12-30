@@ -6,7 +6,7 @@ changes: [0319]
 # 0934 · Device data signed again after a key change; the page's WebSocket closed on the phone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1085](1085-a-connection-that-dies-without-a-word-on-the-phone.md).
+> Changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md).
 <!-- /made -->
 
 > Found in the sealed refs trial ([0868](0868-sealed-packs-on-refs-of-their-own.md)), 19 December 2026, in the phone's log.
@@ -33,4 +33,4 @@ WebSocket never closed: three left half closed at each return from the backgroun
 read properties of null (reading 'byteLength')").
 
 **Decided:** `ws` patched (dev/patches) to write only what it read. *Built.* Dropped once `ws` or Bare's streams agree.
-*Replaced in [1085](1085-a-connection-that-dies-without-a-word-on-the-phone.md): the patch did not reach the rooms' own copy of `ws`.*
+*Replaced in [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md): the patch did not reach the rooms' own copy of `ws`.*

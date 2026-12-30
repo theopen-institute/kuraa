@@ -287,7 +287,7 @@ const GLOBALS = !argv.includes('--eager-globals')
   : ["require('bare-node-runtime/global')"];
 // And how much a stream holds, as Node's say it (`_readableState.length`, `_writableState.length`), which Bare's
 // (streamx) keep by another name: ws asks it of a socket as it closes, and one that had died without a word was read
-// with nothing there, and the null written on, which threw (0934, 1085). For every copy of ws in the bundle, as crossws
+// with nothing there, and the null written on, which threw (0934, 1101). For every copy of ws in the bundle, as crossws
 // (the rooms') carries one of its own. None once the stream is over: nothing of it can be read then.
 GLOBALS.push("{ const d = new (require('bare-stream').Duplex)(); for (const s of [d._readableState, d._writableState]) Object.defineProperty(Object.getPrototypeOf(s), 'length', { configurable: true, get() { return this.stream.destroying ? 0 : this.buffered } }) }");
 

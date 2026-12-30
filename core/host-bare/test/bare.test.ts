@@ -294,7 +294,7 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     await until(() => git(h.dir, 'log', '-1', '--format=%s'), (s) => s.startsWith('Edit notes.md'), 15_000, 'the edit committed');
   });
 
-  it('lets go of a page whose connection died without a word, as one does while an app is suspended: gone to the others at once, and nothing thrown (0934, 1085)', async () => {
+  it('lets go of a page whose connection died without a word, as one does while an app is suspended: gone to the others at once, and nothing thrown (0934, 1101)', async () => {
     const h = await startBare({});
     await make(h, 'notes.md', '# Notes\n\nWritten under Bare.\n');
     const { room } = (await (await api(h, '/api/rooms?path=notes.md')).json()) as { room: string };

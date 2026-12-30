@@ -102,7 +102,7 @@ test('a formula in the line is changed in its place, drawn below as it is typed 
   const editor = page.getByTestId('editor');
   const formulas = editor.locator('.format-pandoc-math-inline');
   /** A formula as it is drawn: what a click lands on. */
-  const ink = (n: number) => formulas.nth(n).locator('.katex-html .mord').first();
+  const ink = (n: number) => formulas.nth(n).locator('.katex-html .mord').first(); // stale-specs: mord is KaTeX's
   const field = editor.locator('.editor-atom-field');
   const drawn = editor.locator('.editor-atom-drawn');
   await expect(formulas.first().locator('.katex').first()).toBeVisible();

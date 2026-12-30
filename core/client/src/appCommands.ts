@@ -4,7 +4,7 @@ import { computed, type Ref } from 'vue';
 import type { OpenDocument, PaletteCommand } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { FormatMenuCommand } from '@kuraa-writer/prosemirror-kit';
-import { APP_KEYS, keyMatches, specOnlyTypes, TAB_KEYS, type AppKeyName } from './keys.js';
+import { APP_KEYS, keyMatches, PANE_SIDES, specOnlyTypes, TAB_KEYS, type AppKeyName } from './keys.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 import { CORE_BY_LIST } from './shortcuts.js';
@@ -29,6 +29,10 @@ export interface AppCommandsContext {
   /** The next or the previous tab of the pane worked in; the next or the previous pane (0993). */
   stepTab: (step: -1 | 1) => void;
   stepPane: (step: -1 | 1) => void;
+  /** The pane on a side of the one worked in gone to; the pane moved that way; its tab moved along its row (1117). */
+  goToPane: (side: L.Side) => void;
+  movePane: (side: L.Side) => void;
+  moveTab: (step: -1 | 1) => void;
   /**
    * The workspaces Go lists (0909): those the workspaces' menu shows, in its order (0463, 0880), each with its key there
    * (0532), if any; the open one marked.
@@ -144,6 +148,18 @@ export function useAppCommands(ctx: AppCommandsContext) {
         { id: 'core:next-pane', label: c.nextPane, ...tabKey(TAB_KEYS.nextPane), group, run: () => ctx.stepPane(1) },
         { id: 'core:previous-pane', label: c.previousPane, ...tabKey(TAB_KEYS.previousPane), group, run: () => ctx.stepPane(-1) },
       );
+      // By direction (1117): each where there is a pane that way.
+      for (const { side, go, move } of PANE_SIDES) {
+        if (!L.paneToward(layout.value, side)) continue;
+        out.push(
+          { id: `core:pane:${side}`, label: c.goToPane(side), ...tabKey(go), group, run: () => ctx.goToPane(side) },
+          { id: `core:move-pane:${side}`, label: c.movePane(side), ...tabKey(move), group, run: () => ctx.movePane(side) },
+        );
+      }
+    }
+    for (const step of [-1, 1] as const) {
+      if (L.moveTabBy(layout.value, step) === layout.value) continue;
+      out.push({ id: `core:move-tab:${step < 0 ? 'left' : 'right'}`, label: c.moveTab(step), ...tabKey(step < 0 ? TAB_KEYS.moveTabLeft : TAB_KEYS.moveTabRight), group, run: () => ctx.moveTab(step) });
     }
     if (ctx.navigationDrawn()) out.push({ id: 'core:navigation', label: ctx.navHidden.value ? c.showNavigation : c.hideNavigation, ...app('navigation'), group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
     const type = ctx.type();

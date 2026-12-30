@@ -33,5 +33,24 @@ export function withSaved(list: readonly SavedSearch[], s: SavedSearch): SavedSe
 /** The list without the search of this name. */
 export const withoutSaved = (list: readonly SavedSearch[], name: string): SavedSearch[] => list.filter((o) => !sameName(o.name, name));
 
+/**
+ * Your own saved searches (1117), kept in Search's settings for you: each a key of its own there, its workspace's id
+ * and its name, so that one saved on each of two computers of yours at once are both kept.
+ */
+const ownKey = (workspace: string, name: string) => `${workspace}/${name}`;
+/** Those of a workspace among Search's settings for you, by name. */
+export function ownSaved(settings: { readonly [key: string]: unknown }, workspace: string): SavedSearch[] {
+  const prefix = ownKey(workspace, '');
+  return Object.entries(settings)
+    .flatMap(([key, query]) => (key.startsWith(prefix) ? (savedSearch({ name: key.slice(prefix.length), query }) ?? []) : []))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+/** Those settings with one of a workspace's saved, in place of one of its name (`query` null: taken away). */
+export function withOwn<T>(settings: { readonly [key: string]: T }, workspace: string, name: string, query: string | null): { [key: string]: T | string } {
+  const prefix = ownKey(workspace, '');
+  const rest = Object.entries(settings).filter(([key]) => !(key.startsWith(prefix) && sameName(key.slice(prefix.length), name)));
+  return { ...Object.fromEntries(rest), ...(query === null ? {} : { [ownKey(workspace, name)]: query }) };
+}
+
 /** A query as compared with another: its spaces made one. */
 export const sameQuery = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();

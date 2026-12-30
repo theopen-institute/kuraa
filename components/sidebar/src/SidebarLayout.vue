@@ -259,6 +259,7 @@ watch(query, () => {
 let settingCaret: number | null = null;
 const field: SearchField = {
   query: () => query.value,
+  workspaceId: () => workspace.value.id,
   onQuery: (fn) => {
     queryListeners.add(fn);
     return () => queryListeners.delete(fn);

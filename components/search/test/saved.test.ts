@@ -1,6 +1,6 @@
 // Saved searches (0220): the workspace's file of them, read and written, and one saved or taken away.
 import { describe, expect, it } from 'vitest';
-import { sameQuery, savedSearch, withoutSaved, withSaved } from '../src/saved.js';
+import { ownSaved, sameQuery, savedSearch, withOwn, withoutSaved, withSaved } from '../src/saved.js';
 import { readSaved, writeSaved } from '../src/savedFile.js';
 
 describe('the saved searches’ file', () => {
@@ -52,5 +52,18 @@ describe('a search saved', () => {
   it('is the same query whatever its spaces', () => {
     expect(sameQuery(' tag:x   words:>2 ', 'tag:x words:>2')).toBe(true);
     expect(sameQuery('tag:x', 'tag:y')).toBe(false);
+  });
+});
+
+describe('your own saved searches (1117)', () => {
+  it('are kept apart by workspace, each under a key of its own, one of a name', () => {
+    let settings: { [key: string]: unknown } = { other: 1, 'w2/Drafts': 'status:x' };
+    settings = withOwn(settings, 'w1', 'To do', '-done:yes');
+    settings = withOwn(settings, 'w1', 'Drafts', 'status:draft');
+    settings = withOwn(settings, 'w1', 'to do', 'done:no');
+    expect(ownSaved(settings, 'w1')).toEqual([{ name: 'Drafts', query: 'status:draft' }, { name: 'to do', query: 'done:no' }]);
+    expect(ownSaved(settings, 'w2')).toEqual([{ name: 'Drafts', query: 'status:x' }]);
+    settings = withOwn(settings, 'w1', 'Drafts', null);
+    expect(settings).toEqual({ other: 1, 'w2/Drafts': 'status:x', 'w1/to do': 'done:no' });
   });
 });

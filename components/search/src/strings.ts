@@ -82,7 +82,10 @@ export const S = {
   /** Saved searches (0220): the workspace's, under a name; one shown as a list. */
   saved: 'Saved searches',
   save: 'Save…',
-  saveHint: 'Save this search for everyone in the workspace',
+  saveHint: 'Keep this search under a name',
+  /** Saved for you alone (1117), not for everyone in the workspace; and how one is marked in the list. */
+  onlyMe: 'Only for me',
+  own: 'yours',
   saveName: 'Name',
   saveAs: 'Save',
   cancel: 'Cancel',
@@ -102,6 +105,10 @@ export const S = {
   together: 'Open together',
   togetherOff: 'Turn on One text in Settings → Components to open documents together.',
   topLevel: 'top level',
+  /** A value in the list, pressed to change it (1117). */
+  change: (column: string, title: string) => `Change ${column} of “${title}”`,
+  notChanged: (title: string, why: string) => `Could not change “${title}”. ${why}`,
+  noValue: '—',
   sortBy: (column: string) => `Sort by ${column}`,
   details: 'Details',
   /** The group it is listed under on the Markdown and shortcuts sheet: the client's own, to sit with Find and the Outline. */

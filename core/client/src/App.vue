@@ -936,6 +936,9 @@ useAppKeys({
   stepTab: (step) => stepTab(step),
   showTabAt: (n) => showTabAt(n),
   stepPane: (step) => stepPane(step),
+  goToPane: (side) => goToPane(side),
+  movePane: (side) => movePane(side),
+  moveTab: (step) => moveTab(step),
   commandKey: (e) => fh.commandKey(e),
   commandsTyped: () => fh.typedKeys.value,
 });
@@ -1315,7 +1318,7 @@ const ahead = useWritingAhead({
 });
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
-const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
+const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, goToPane, movePane, moveTab, closeTab, stillThere, goTab, splitPane, splitWindow, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
   coreMenu,
@@ -1360,6 +1363,9 @@ const { core, commandList } = useAppCommands({
   tabKeys: () => !props.shell.unsent,
   stepTab: (step) => stepTab(step),
   stepPane: (step) => stepPane(step),
+  goToPane: (side) => goToPane(side),
+  movePane: (side) => movePane(side),
+  moveTab: (step) => moveTab(step),
   // Go's workspaces (0909): those the workspaces' menu shows, with their keys; a host of one workspace's, on no list, not.
   workspaces: () =>
     workspaceKeys.state.shown.value

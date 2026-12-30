@@ -111,8 +111,9 @@ export const POINTS = Object.freeze({
   'shell.views': '1.4', // contribution point, passed on by the navigation frame (NavigationRegion.views())
   'shell.popup-menus': '1.0', // contribution point
   'shell.citing': '1.0', // contribution point, passed on by kuraa.page (provider('citing'))
-  // shell.search 1.1: the field told whether anything was found (`SearchField.found`, 1108).
-  'shell.search': '1.1', // contribution point, passed on by the navigation frame (NavigationRegion.search())
+  // shell.search 1.1: the field told whether anything was found (`SearchField.found`, 1108). 1.2: the field says which
+  // workspace is open (`SearchField.workspaceId`, 1117).
+  'shell.search': '1.2', // contribution point, passed on by the navigation frame (NavigationRegion.search())
   'shell.open-link': '1.0', // contribution point, passed on by kuraa.page.window (openLink()) and kuraa.page (provider('openLink'))
   'shell.folder-text': '1.0', // contribution point, passed on by kuraa.page.files (folderText())
   'shell.theme-editor': '1.3', // contribution point

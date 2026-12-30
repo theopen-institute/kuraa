@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { Property } from '@kuraa-writer/sets/contract';
-import { addedList, holds, needsHistory, period, plainFields, propertyList, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
+import { addedList, editableFields, holds, needsHistory, period, plainFields, propertyList, shownValues, takeConditions, type Condition, type Fact } from '../src/properties.js';
 
 const known = (key: string) => ['status', 'due', 'label', 'keywords', 'done', 'words', 'Priority'].includes(key);
 const take = (q: string) => takeConditions(q, known);
@@ -220,6 +220,24 @@ describe('what is kept and shown', () => {
       { key: 'tag', value: 'harbour, Night' },
       { key: 'status', value: 'First draft' },
     ]);
+  });
+
+  it('says which header fields a list may be changed by (1117)', () => {
+    const { conditions } = take('words:>10 tag:night -status:done has:due by:ana in:draft label:chapter');
+    expect(editableFields(fact(), conditions, null)).toEqual([
+      { key: 'tag', field: 'keywords', value: ['harbour', 'Night'], kind: 'tags' },
+      { key: 'status', field: 'status', value: 'First draft' },
+      { key: 'due', field: 'due', value: '2026-11-20' },
+      { key: 'label', field: 'label', value: 'Chapter' },
+    ]);
+    // Typed in another case: the header's own name for it.
+    expect(editableFields(fact({ fields: { priority: 'High' } }), take('Priority:high').conditions, null)).toEqual([{ key: 'Priority', field: 'priority', value: 'High' }]);
+    // Keywords and tags both: which is meant cannot be told. A file that is no document: not here.
+    expect(editableFields(fact({ fields: { keywords: ['a'], tags: ['b'] } }), take('tag:a').conditions, null)).toEqual([]);
+    expect(editableFields(fact({ file: true }), conditions, null)).toEqual([]);
+    // As its set has it: its kind, its choices, its default where the document has none.
+    const set: Property[] = [{ key: 'status', name: 'Status', type: 'select', default: 'To do', options: ['To do', 'Done'], finishes: false }];
+    expect(editableFields(fact({ fields: {} }), take('status:do').conditions, set)).toEqual([{ key: 'status', field: 'status', value: 'To do', imputed: true, kind: 'select', options: ['To do', 'Done'] }]);
   });
 
   it('keeps a header’s fields as plain data', () => {

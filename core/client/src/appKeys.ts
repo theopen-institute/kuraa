@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, type Ref } from 'vue';
 import type { KeyOwner } from './commands.js';
 import { dialogOpen } from './focus.js';
 import { APP_KEYS, backspaceGoesBack, keyMatches, RESERVED_KEYS, specOnlyTypes, TAB_KEYS, tabKeyOf, tabNumberSpec, typesText, WORKSPACE_NUMBERS, type AppKeyName } from './keys.js';
+import type { Side } from './layout.js';
 import { useShellState } from './shellState.js';
 import type { ReleaseNotes, Shell } from './shell.js';
 import { S } from './strings.js';
@@ -52,6 +53,10 @@ export interface AppKeysContext {
   stepTab: (step: -1 | 1) => void;
   showTabAt: (n: number) => void;
   stepPane: (step: -1 | 1) => void;
+  /** The pane on a side of the one worked in gone to; the pane moved that way; its tab moved along its row (1117). */
+  goToPane: (side: Side) => void;
+  movePane: (side: Side) => void;
+  moveTab: (step: -1 | 1) => void;
   /** A feature's command or panel, by its keys; and whether any of theirs only types (`specOnlyTypes`). */
   commandKey: (e: KeyboardEvent) => boolean;
   commandsTyped: () => boolean;
@@ -156,11 +161,14 @@ export function useAppKeys(ctx: AppKeysContext) {
     hear: (e) => {
       if (!ctx.tabKeys || !ready.value) return false;
       const key = tabKeyOf(e);
-      if (!key || ('pane' in key && pageAlone.value)) return false;
+      if (!key || (('pane' in key || 'toward' in key || 'movePane' in key) && pageAlone.value)) return false;
       e.preventDefault();
       e.stopPropagation();
       if ('tab' in key) ctx.stepTab(key.tab);
       else if ('pane' in key) ctx.stepPane(key.pane);
+      else if ('toward' in key) ctx.goToPane(key.toward);
+      else if ('movePane' in key) ctx.movePane(key.movePane);
+      else if ('moveTab' in key) ctx.moveTab(key.moveTab);
       else ctx.showTabAt(key.at);
       return true;
     },

@@ -23,10 +23,13 @@
 .search-save-form { display: flex; flex-wrap: wrap; gap: var(--sp-6); align-items: center; padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); font-size: var(--fs-12); }
 .search-save-form input { flex: 1; min-width: 8em; font: inherit; padding: var(--sp-2) var(--sp-6); }
 .search-save-form button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+.search-save-mine { display: flex; align-items: center; gap: var(--sp-4); white-space: nowrap; }
+.search-save-form .search-save-mine input { flex: none; min-width: 0; }
 .search-save-note { flex-basis: 100%; margin: 0; }
 .search-saved-item { display: flex; align-items: center; }
 .search-suggest .search-saved-run { flex: 1; min-width: 0; }
 .search-saved-name { font-weight: 600; white-space: nowrap; }
+.search-saved-own { font-size: var(--fs-11); white-space: nowrap; }
 .search-suggest .search-saved-action { width: auto; flex: none; padding: var(--sp-3) var(--sp-6); color: var(--muted); visibility: hidden; }
 .search-saved-item:hover .search-saved-action, .search-saved-action:focus-visible { visibility: visible; }
 /* A touch screen points at nothing (0345): always there. */
@@ -65,6 +68,10 @@
 .search-saved-list th button { border: 0; background: none; padding: var(--sp-4) var(--sp-6); font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
 .search-saved-list th button:hover { color: var(--text); }
 .search-saved-list td { padding: var(--sp-3) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); vertical-align: baseline; }
+/* A value that may be changed where it is listed (1117): as it reads, until it is pressed. */
+.search-saved-value { border: 0; background: none; padding: 0 var(--sp-4); margin-left: calc(-1 * var(--sp-4)); min-width: 2em; border-radius: var(--r-5); font: inherit; color: inherit; text-align: left; cursor: text; }
+.search-saved-value:hover, .search-saved-value:focus-visible { background: var(--selected); }
+.search-saved-default { opacity: 0.55; }
 .search-saved-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .search-saved-open:hover { color: var(--accent); text-decoration: underline; }
 

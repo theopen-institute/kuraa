@@ -100,6 +100,7 @@ export function fakeRooms(o: FakeRoomsOptions = {}): FakeRooms {
       },
       mayChange: () => may[path] ?? true,
       onMayChange: t.may.add,
+      mayChangeSaid: Promise.resolve(),
       fileText: async () => (options.draft ? '' : (o.texts?.[path] ?? '')),
       companions: async (suffix) => o.companions?.[path]?.[suffix] ?? [],
       onReplaced: t.replaced.add,

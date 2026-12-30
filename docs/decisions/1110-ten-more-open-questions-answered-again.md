@@ -62,4 +62,13 @@ changes: [0202, 0211, 0301, 0482, 0687, 0692, 0842, 0905, 1033]
 
 ## Tested
 
-TESTED
+On the host: a file, a folder and a folder into itself copied, each with its own id, pictures and references; a private
+file's copy kept private, and refused where others read; a folder merged; a file of any kind kept with a document; a
+private folder's name kept off the workspace's branch; the templates' nearest choice.
+
+In the browser (Chromium): a dropped folder merged, kept beside and cancelled; ⌘C and ⌘V on rows, undone; a file pasted
+in the text and linked; the inner folder's choice; the star under an open title; ⌥⇧⌘R while reading; New private folder in
+the owner's menu and not in a member's.
+
+Not tried: ⌘C and ⌘V on rows in the desktop app and in Safari (WebKit asks first whether there is anything to copy,
+which is answered), a file dropped (not pasted) in the text, and *run again* with R running (its rule has a unit test).

@@ -9,6 +9,7 @@ import { pdfFile } from '@kuraa-writer/format-pdf';
 import { searchFeature, type SearchResult } from '@kuraa-writer/search';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { pagesPdf } from '../../../dev/tests/e2e/pdfs.js';
+import { tinyDocx } from '../../../components/format-office/test/files.js';
 import { standardManifests } from '@kuraa-writer/own-components';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -67,6 +68,17 @@ describe('search in PDFs (0213)', () => {
     // In any of its forms, and with the other words of the PDF.
     expect(paths(await search('shallow kelp'))).toEqual(['survey.pdf']);
     expect((await search('shallow kelp')).files[0]!.lines[0]).toMatchObject({ page: 1 });
+  });
+
+  it('finds words in a Word document, by its paragraphs (1115)', async () => {
+    writeFileSync(join(dir, 'letter.docx'), tinyDocx('Dear Ada,', 'The curlews are back.'));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A letter');
+    await running.close();
+    running = await start();
+    const r = await search('curlew');
+    expect(paths(r)).toEqual(['letter.docx']);
+    expect(r.files[0]!.lines).toMatchObject([{ line: 2, text: 'The curlews are back.' }]);
   });
 
   it('finds exact text in a PDF once it has been read', async () => {

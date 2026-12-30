@@ -155,6 +155,17 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         return null;
       }
     },
+    fields: async (path) => {
+      try {
+        const header = port.typeFor(path)?.header;
+        if (!header) return await port.fileFields(path);
+        const text = (await port.liveText(path)) ?? utf8OrNull(await port.readPlainPath(path));
+        // As JSON has them (a date YAML read as one, as its text).
+        return text === null ? null : (JSON.parse(JSON.stringify(header.read(text) ?? {})) as { [field: string]: Json });
+      } catch {
+        return null;
+      }
+    },
     write: async (given, text, o) => {
       live();
       const path = featurePath(given);

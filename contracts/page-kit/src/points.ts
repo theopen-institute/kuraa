@@ -138,7 +138,8 @@ export const POINTS = Object.freeze({
   // its manifest's `may`. 2.0 (0434 §6): without ProseMirror's binding (`prosemirror`), now `kuraa.prosemirror`'s; 1.0
   // served, a component naming it given the binding as before (src/translate/kuraa-rooms-1.ts).
   // 2.1 (1000 M2): what a service of the host says of a document in its room, on its word (`Room.onWord`).
-  'kuraa.rooms': '2.1', // service point
+  // 2.2 (1115): once the host has said who may change it (`Room.mayChangeSaid`).
+  'kuraa.rooms': '2.2', // service point
   // What a document's format does in an editor (its editor module, the languages formats give), and the blocks block
   // renderers draw in it (0423 §4, formats.ts): page parts', by name; 1.1 a page half by its type (`format(type)`, 0428
   // step 3). The host's service of a document type by its id is host-kit's `kuraa.document-types` (0434 §5). 2.0 (0434

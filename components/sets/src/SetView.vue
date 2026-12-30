@@ -13,7 +13,7 @@
 // while it is sorted stays where it was until you are done in the list (0540, 0650). Where its columns do not fit the width it has (a phone's, a
 // narrow pane's), it is a list of documents, not a table (0546): each its title, its first checkbox before it, its
 // values after it as they read, pressed for a sheet of its fields. A picture or a PDF in the folder has a row too
-// (1108): its name, which opens it, and no fields.
+// (1108): its name, or the title it was given, which opens it, and the fields it was given (1115), changed in its settings.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Directive } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
@@ -148,11 +148,11 @@ const titleOf = (i: SetItem) => shownTitle(i) || S.untitled;
 
 /**
  * The folder's files that are not documents and are shown as they are (0198: a picture, a PDF), each a row of its name
- * (1108): dropped on a set, they were in its folder and seen nowhere.
+ * and the fields it was given (1108, 1115): dropped on a set, they were in its folder and seen nowhere.
  */
 const fileItems = computed(() => files.value
   .filter((f) => f.type && f.path.startsWith(prefix) && !f.path.slice(prefix.length).includes('/') && !ctx.files.typeOf(f.path))
-  .map((f): SetItem => ({ path: f.path, title: nameOf(f.path), fields: {}, body: '', file: true })));
+  .map((f): SetItem => ({ path: f.path, title: f.called ?? nameOf(f.path), fields: asked.value.value?.files?.[f.path] ?? {}, body: '', file: true })));
 const all = computed(() => [...items.value, ...fileItems.value]);
 /** Its documents and those files in the folder's order (those it does not name, after). */
 const ordered = computed(() => {
@@ -1118,13 +1118,14 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
                 @click.stop="renameCard(i)"
               >✎</button>
             </span>
-            <button
-              v-if="cardColumns.length && !i.file"
-              type="button"
-              class="sets-card-values"
-              :aria-label="S.fieldsOf(titleOf(i))"
+            <component
+              :is="i.file ? 'div' : 'button'"
+              v-if="cardColumns.length && (!i.file || chipsFor(i).length)"
+              :type="i.file ? undefined : 'button'"
+              :class="['sets-card-values', { 'sets-card-read': i.file }]"
+              :aria-label="i.file ? undefined : S.fieldsOf(titleOf(i))"
               :data-testid="`set-card-values:${i.path}`"
-              @click="showFields(i, $event)"
+              @click="i.file || showFields(i, $event)"
             >
               <span
                 v-for="(c, n) in chipsFor(i)"
@@ -1134,7 +1135,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
                 :title="c.title"
               ><span v-if="c.kind === 'flag'" class="sets-card-mark" aria-hidden="true">✓</span><span v-if="c.name" class="sets-card-name">{{ c.name }}</span>{{ c.text }}</span>
               <span v-if="!chipsFor(i).length" class="sets-card-none">{{ cardColumns.map((p) => p.name).join(' · ') }}</span>
-            </button>
+            </component>
             <button
               v-if="set.list.body && (i.body || i.images)"
               type="button"
@@ -1171,7 +1172,8 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
                 @click.stop="renameTitle($event)"
               >✎</button>
             </span>
-            <span v-else-if="i.file" role="cell" class="sets-cell" />
+            <!-- The fields such a file was given (1115), as they read: changed in its settings. -->
+            <span v-else-if="i.file" role="cell" :class="['sets-cell', { 'sets-num': p.type === 'number' }]" :data-testid="`set-file-field:${i.path}:${p.key}`"><span class="sets-innate">{{ cell(i, p).value === true ? '✓' : cell(i, p).value === false ? '' : shown(cell(i, p).value) }}</span></span>
             <span v-else role="cell" :class="['sets-cell', { 'sets-num': p.type === 'number', 'sets-check': p.type === 'checkbox', 'sets-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
               <span
                 v-if="isInnate(p.key)"

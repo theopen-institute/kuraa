@@ -4,6 +4,10 @@ area: interface
 ---
 # 0469 · Files dragged out of the sidebar into other apps
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-06): *"It should be possible to drag files from the sidebar to a non-kuraa app or
 > desktop."*
 
@@ -68,3 +72,4 @@ hand in the built app.
 - **Windows and Linux**: WebView2 and WebKitGTK have drags of their own; each needs its own way in. The service is
   not offered there, so nothing changes.
 - **Several chosen rows at once**: the tree drags one row; the service already takes several paths.
+  *Done in [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).*

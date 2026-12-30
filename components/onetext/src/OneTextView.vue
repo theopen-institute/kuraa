@@ -7,10 +7,11 @@
 // the next one's title, ↑ from a title to the end of the one before. Or the
 // files and folders chosen together in the file tree (0150), in its order. At the
 // seam between one document and the next, what components offer to do there
-// (`onetext.seams`, 0192: Join), shown as it is pointed at.
+// (`onetext.seams`, 0192: Join), shown as it is pointed at. Each editor is given the documents shown (`together`, 1115),
+// so that find finds in them all, its bar at the top of the view.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
-import { EDITOR_EMBED, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
+import { EDITOR_EMBED, type DocumentsTogether, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
 import { SEAMS, type SeamAction } from './contract.js';
 import { chosenSections, nextDocument, sections, type Section } from './sections.js';
 import { S } from './strings.js';
@@ -72,10 +73,20 @@ const root = ref<HTMLElement | null>(null);
 const editors = new Map<string, EmbeddedEditor>();
 const targets = new Map<string, HTMLElement>();
 const made = ref(new Set<string>());
+/** Those made but not open yet, their places held (1115): empty, they let the documents after them come near, and all were made at once. */
+const opening = ref(new Set<string>());
 // The editor inside the view (`editor.embed`, 0417 §3; the text editor's, 0423 step 4): asked for as the components in
 // use change, as this view, yours, may be drawn before the host has said that the workspace's text editor is on (1097).
 // Until it is, the documents' titles alone.
 const embed = computed(() => ctx.service(EDITOR_EMBED));
+/** What goes over an editor's top right (find's bar), for all of them: at the top of what the view shows. */
+const over = ref<HTMLElement | null>(null);
+/** The documents shown, as each one's editor is given them (1115). */
+const together: DocumentsTogether = {
+  paths: () => list.value.flatMap((s) => (s.kind === 'document' ? [s.path] : [])),
+  open: async (path) => (await make(path)?.opened) ?? false,
+  over: () => over.value,
+};
 
 function make(path: string): EmbeddedEditor | null {
   const have = editors.get(path);
@@ -83,9 +94,11 @@ function make(path: string): EmbeddedEditor | null {
   const el = targets.get(path);
   if (!el || !embed.value) return null;
   try {
-    const e = embed.value.document(el, path, { onGone: () => changes.value++ });
+    const e = embed.value.document(el, path, { onGone: () => changes.value++, together });
     editors.set(path, e);
     made.value = new Set([...made.value, path]);
+    opening.value = new Set([...opening.value, path]);
+    void e.opened.then(() => (opening.value = new Set([...opening.value].filter((p) => p !== path))));
     return e;
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
@@ -188,6 +201,7 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <div ref="root" class="onetext-view" data-testid="one-text" @keydown.capture="onKey">
+    <div ref="over" class="onetext-over" />
     <header class="onetext-head">
       <nav class="onetext-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
@@ -220,7 +234,7 @@ function onKey(e: KeyboardEvent) {
           <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`one-text-open:${s.path}`" @click="nav.open(s.path, { in: openIn($event) })">↗</button>
           <!-- Until its editor is made: its title, holding its place. The editor is drawn into the element below, which this view leaves alone. -->
           <div v-if="!made.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span v-if="embed" class="onetext-waiting-note">{{ S.opening }}</span></div>
-          <div :ref="(el) => target(s.path, el as Element | null)" class="onetext-mount" data-onetext :data-path="s.path" />
+          <div :ref="(el) => target(s.path, el as Element | null)" :class="['onetext-mount', { 'onetext-opening': opening.has(s.path) }]" data-onetext :data-path="s.path" />
         </template>
       </li>
     </ol>

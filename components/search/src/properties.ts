@@ -15,8 +15,10 @@ export { BUILT_IN, HEADER_PREFIX, HISTORY, type BuiltIn, type Comparison, type C
 
 /** What Search keeps of a file to search it by its properties, as it indexes it. */
 export interface Facts {
-  /** Its header's fields (null: its type has no header), each as YAML has it, made plain data. */
+  /** Its fields (null: a file with none that is not a document), each as YAML has it, made plain data. */
   fields: { [key: string]: Json } | null;
+  /** Not a document (a PDF, a picture): its fields are kept in it or beside it (0766, 1115), and it takes none of a set's defaults. */
+  file?: true;
   /** Its words, as its type counts them (null: a type without prose). */
   words: number | null;
   /** A document's title (null: none). */
@@ -139,7 +141,7 @@ export function valueFor(f: Fact, key: string, set: readonly Property[] | null):
 
 function propertyValue(f: Fact, key: string, set: readonly Property[] | null): unknown {
   const p = set?.find((x) => x.key === key) ?? set?.find((x) => x.key.toLowerCase() === key.toLowerCase());
-  if (p && f.fields) return valueOf({ fields: f.fields }, p).value;
+  if (p && f.fields) return valueOf({ fields: f.fields, ...(f.file ? { file: true } : {}) }, p).value;
   return fieldOf(f.fields, key);
 }
 

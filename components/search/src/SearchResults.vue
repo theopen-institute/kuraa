@@ -210,18 +210,20 @@ const canSave = computed(() => !!query.value.trim() && !caseSensitive.value && w
 const more = () => found.more();
 const matchCount = computed(() => result.value?.files.reduce((n, f) => n + f.lines.reduce((m, l) => m + l.marks.length, 0), 0) ?? 0);
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+/** A document's title, or the one given a file that is none (1115). */
+const titled = (f: { title?: string | null; called?: string }) => f.title ?? f.called ?? null;
 /**
  * The files' titles as the page lists them, by path, for a file whose title the search's own index lacks (0877: a note's
  * is its file's name, which the host lists and no header holds). Told of one file edited alone (0835), that one alone.
  */
-const listedTitles = shallowRef(new Map(props.ctx.files.list().map((f) => [f.path, f.title ?? null])));
+const listedTitles = shallowRef(new Map(props.ctx.files.list().map((f) => [f.path, titled(f)])));
 const stopListed = props.ctx.files.onChange((file) => {
   if (file) {
-    if (listedTitles.value.get(file.path) === (file.title ?? null)) return;
+    if (listedTitles.value.get(file.path) === titled(file)) return;
     const next = new Map(listedTitles.value);
-    next.set(file.path, file.title ?? null);
+    next.set(file.path, titled(file));
     listedTitles.value = next;
-  } else listedTitles.value = new Map(props.ctx.files.list().map((f) => [f.path, f.title ?? null]));
+  } else listedTitles.value = new Map(props.ctx.files.list().map((f) => [f.path, titled(f)]));
 });
 onBeforeUnmount(stopListed);
 /** What a file found is called: its title as indexed, else as listed, else its name. */
@@ -242,6 +244,12 @@ function parts(l: SearchLine): { text: string; found: boolean }[] {
 }
 const openLine = (path: string, l: SearchLine) => props.ctx.files.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
 const openFile = (path: string, e?: MouseEvent) => props.ctx.files.open(path, undefined, { in: e ? openIn(e) : 'here' });
+/** A result's menu (1115): the ways of opening it that fit the window now (1016: a tab, beside, a peek over the page). */
+function menuOf(path: string, e: MouseEvent) {
+  e.preventDefault();
+  const { window: win, files } = props.ctx;
+  void win.menu({ x: e.clientX, y: e.clientY }, win.waysToOpen().map((w) => ({ label: w.in === 'here' ? S.open : w.menu, testid: `search-open-${w.in}`, run: () => files.open(path, undefined, { in: w.in }) })));
+}
 
 /** ↓ and ↑ from the field and between results. */
 function move(e: KeyboardEvent, by: 1 | -1) {
@@ -316,7 +324,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       </details>
     </div>
     <ol v-if="result && query.trim()" class="search-results" data-testid="search-results">
-      <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`">
+      <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`" @contextmenu="menuOf(f.path, $event)">
         <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path, $event)">
           <span class="search-file-title">{{ titleOf(f) }}</span>
           <span v-if="f.title || f.path.includes('/')" class="muted search-file-path">{{ f.path }}</span>

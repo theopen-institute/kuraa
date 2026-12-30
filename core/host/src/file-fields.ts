@@ -5,12 +5,13 @@
 // (0109). For Document settings, which shows and changes them for any file, as YAML: what a header's form edits.
 import { lstat, readFile } from 'node:fs/promises';
 import { fieldsFileOf, shownTypeFor, type ShownProperties } from '@kuraa-writer/kernel';
+import type { Json } from '@kuraa-writer/host-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { isMap, parseDocument, stringify } from 'yaml';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { deleteFile, type MovesHost } from './file-moves.js';
-import { isThereAsync, writeAtomic } from './base/files.js';
+import { isThereAsync, TREE_READ_MOST, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What a file's fields need of the host (0792 R1: its port): a file of them taken away as deleteFile takes it. */
@@ -120,4 +121,39 @@ export async function writeFileFields(host: FieldsHost, path: string, text: stri
   }
   const yaml = `${text!.replace(/\s+$/, '')}\n`;
   return host.editFile(at.file, () => yaml, { message, by });
+}
+
+/** Fields read of files that are not documents, by path: as read (`stamp`: of what holds them), for `fieldsOf`. */
+export type FieldsKept = Map<string, { stamp: string; fields: { [field: string]: Json } | null }>;
+/** How many of them are kept in memory. */
+const KEPT_MOST = 5000;
+
+/**
+ * The fields of a file that is not a document, as components read them (1115: a set's columns, a status in the outline,
+ * Search), read again only once what holds them has changed: `{}` for none; null where there is no such file, it keeps
+ * them in a header, or they cannot be read.
+ */
+export async function fieldsOf(host: Pick<HostPorts, 'typeFor' | 'shown' | 'resolvePath'>, path: string, kept: FieldsKept): Promise<{ [field: string]: Json } | null> {
+  const at = fieldsPlaceOf(host, path);
+  if (at.place === 'header') return null;
+  // eslint-disable-next-line kuraa/read-not-absent -- only shown
+  const stat = (p: string) => lstat(p).then((s) => (s.isFile() ? s : null), () => null);
+  const file = host.resolvePath(at.place === 'beside' ? at.file : path);
+  const s = await stat(file);
+  if (!s) return at.place === 'beside' && (await stat(host.resolvePath(path))) ? {} : null;
+  const stamp = `${s.mtimeMs}:${s.size}`;
+  const hit = kept.get(path);
+  if (hit?.stamp === stamp) return hit.fields;
+  let fields: { [field: string]: Json } | null;
+  try {
+    const read = at.place === 'properties' ? await at.properties.read(new Uint8Array(await readFile(file))) : s.size > TREE_READ_MOST ? null : fieldsFromYaml(await readFile(file, 'utf8'));
+    // As JSON has them (a date YAML read as one, as its text).
+    fields = read && (JSON.parse(JSON.stringify(read)) as { [field: string]: Json });
+    // eslint-disable-next-line kuraa/read-not-absent -- only shown: none where they cannot be read
+  } catch {
+    fields = null;
+  }
+  if (kept.size >= KEPT_MOST) kept.delete(kept.keys().next().value!);
+  kept.set(path, { stamp, fields });
+  return fields;
 }

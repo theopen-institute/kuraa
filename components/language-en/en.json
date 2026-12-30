@@ -1513,6 +1513,7 @@
       "tree.label": "Files",
       "tree.mayNotMake": "You can read this workspace, but not add to it.",
       "tree.moveTo": "Move to…",
+      "tree.newAfter": "New document after…",
       "tree.newFile": "New file",
       "tree.newFolder": "New folder",
       "tree.newPrivateFolder": "New private folder",

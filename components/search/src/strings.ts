@@ -9,6 +9,7 @@ export const KEYS = {
 
 export const S = {
   title: 'Search',
+  open: 'Open',
   matchCase: 'Match case',
   matchCaseHint: 'Find the text exactly as typed, even inside words',
   hint: 'Finds files with every word. Use "quotes" for a phrase, /slashes/ for a regular expression, and properties to narrow: words:>2000, tag:harbour, due:<2026-12, modified:7d, by:ada, in:chapters, -label:red.',

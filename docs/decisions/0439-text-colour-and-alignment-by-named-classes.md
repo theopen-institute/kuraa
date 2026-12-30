@@ -5,6 +5,10 @@ changes: [0194]
 ---
 # 0439 · Text colour, background and alignment: named classes on Pandoc's spans and divs
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-06): *"The key to markdown's design is that it is descriptive, not presentational. That
 > said, there are sometimes good reasons to add presentational design. Without altering markdown, is there a way to do
 > this? Specifically, to get started, I'd like text color, text background color, and text alignment."* Then, offered
@@ -120,4 +124,6 @@ these classes, where before only backgrounds were kept, as highlights (0194). Ob
 
 ## Not now
 
-Any colour (a picker), names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
+- Any colour (a picker). *Decided against: a fixed colour does not follow the theme, so it is unreadable in light or in
+  dark ([1115](1115-ten-more-open-questions-books-fields-and-gestures.md)).*
+- Names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.

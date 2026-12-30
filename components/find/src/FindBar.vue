@@ -1,73 +1,54 @@
 <script setup lang="ts">
-// The find bar (⌘F): find in the document, the next and previous match, how
+// The find bar (⌘F): find in the document, or in all shown as one text with it (1115), the next and previous match, how
 // many there are, case, and replacing one or all. Replacing is ordinary editing.
 // Drawn over its editor's top right, in the shell's frame there (a surface in the over-editor layer: 0313, 0417 §2,
 // which closes it on Escape and gives focus back to the editor), in the page's colours and sizes (its variables).
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import type { EditorView } from 'prosemirror-view';
-import { getSearchState } from 'prosemirror-search';
-import { findCount, placeOf, putBack, replaceAll, replaceOne, setQuery, step, type Place } from './find.js';
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
+import type { Finder } from './finder.js';
 import { S, SAID } from './strings.js';
 
 const props = defineProps<{
-  view: EditorView;
-  /** Goes up with every change to the editor, so the count follows. */
+  /** What finds: in the document, or in all shown as one text with it. */
+  finder: Finder;
+  /** Goes up with every change to their editors, so the count follows. */
   tick: number;
   /** What to look for when opened (the selected text). */
   initial: string;
   /** Goes up each time ⌘F is pressed again while open. */
   focusKey: number;
-  /** The document may be changed: replacing is offered (the view's `editable` is not followed by Vue, and changes with the workspace's rules). */
-  editable: boolean;
+  /** Every match replaced, asked about first where that is in several documents. */
+  replaceAll: (replacement: string) => Promise<void>;
 }>();
 const emit = defineEmits<{ close: [] }>();
-defineExpose({ leave });
 
 const query = ref(props.initial);
 const replacement = ref('');
 const caseSensitive = ref(false);
 const replacing = ref(false);
+/** All being replaced, document after document. */
+const busy = ref(false);
 const input = useTemplateRef<HTMLInputElement>('input');
 
 const counts = computed(() => {
   void props.tick;
-  return findCount(props.view.state);
+  return props.finder.count();
+});
+/** Something may be changed: replacing is offered (an editor's `editable` is not followed by Vue, and changes with the workspace's rules). */
+const editable = computed(() => {
+  void props.tick;
+  return props.finder.mayReplace();
 });
 
-/**
- * Where the cursor was as the bar opened: what is typed is looked for from there (the match
- * found selected, as typing goes there), and closing the bar puts the cursor back, until a
- * match is gone to or replaced (null).
- */
-let origin: Place | null = placeOf(props.view);
-const look = (v = props.view) => setQuery(v, query.value, caseSensitive.value, origin ? Math.min(origin.anchor, origin.head) : undefined);
-watch([query, caseSensitive], () => look());
+const look = () => props.finder.look(query.value, caseSensitive.value);
+watch([query, caseSensitive], look);
 onMounted(() => {
   look();
   input.value?.select();
-});
-// The bar gone however it went (Source shown, not only Escape or ×): nothing is looked for, so
-// nothing stays highlighted with no bar to clear it (0136). A view opened again under the bar
-// (the workspace's features changed) is asked for what the bar still says.
-onBeforeUnmount(() => {
-  if (!props.view.isDestroyed && getSearchState(props.view.state)?.query.valid) setQuery(props.view, '', caseSensitive.value);
-});
-watch(() => props.view, (v) => {
-  origin = placeOf(v);
-  look(v);
 });
 watch(() => props.focusKey, () => {
   if (props.initial) query.value = props.initial;
   void nextTick(() => input.value?.select());
 });
-
-/** Closed by the person (Escape, ✕): nothing looked for, and the cursor back where it was, until a match was gone to. */
-function leave() {
-  if (props.view.isDestroyed) return;
-  setQuery(props.view, '', caseSensitive.value);
-  if (origin) putBack(props.view, origin);
-  props.view.focus();
-}
 
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter' && (e.target as HTMLElement).dataset.role === 'find') {
@@ -92,17 +73,15 @@ function keepFocus(e: MouseEvent) {
   if ((e.target as HTMLElement).closest('button')) e.preventDefault();
 }
 
-function go(dir: 1 | -1) {
-  origin = null;
-  step(props.view, dir);
-}
-function one() {
-  origin = null;
-  replaceOne(props.view, replacement.value);
-}
-function all() {
-  origin = null;
-  replaceAll(props.view, replacement.value);
+const go = (dir: 1 | -1) => void props.finder.step(dir);
+const one = () => void props.finder.replaceOne(replacement.value);
+async function all() {
+  busy.value = true;
+  try {
+    await props.replaceAll(replacement.value);
+  } finally {
+    busy.value = false;
+  }
 }
 </script>
 
@@ -129,13 +108,13 @@ function all() {
       >Aa</button>
       <button type="button" :title="`${S.previous} (${SAID.shiftEnter})`" :aria-label="S.previous" data-testid="find-previous" :disabled="!counts.total" @click="go(-1)">↑</button>
       <button type="button" :title="`${S.next} (${SAID.enter})`" :aria-label="S.next" data-testid="find-next" :disabled="!counts.total" @click="go(1)">↓</button>
-      <button v-if="props.editable" type="button" :class="{ 'find-active': replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.replace }}</button>
+      <button v-if="editable" type="button" :class="{ 'find-active': replacing }" :aria-pressed="replacing" data-testid="find-toggle-replace" @click="replacing = !replacing">{{ S.replace }}</button>
       <button type="button" :title="`${S.close} (${SAID.escape})`" :aria-label="S.close" data-testid="find-close" @click="emit('close')">✕</button>
     </div>
-    <div v-if="replacing && props.editable" class="find-row">
+    <div v-if="replacing && editable" class="find-row">
       <input v-model="replacement" data-role="replace" data-testid="replace-input" :placeholder="S.replaceWith" :aria-label="S.replaceWith" spellcheck="false">
-      <button type="button" data-testid="replace-one" :disabled="!counts.total" @click="one">{{ S.replace }}</button>
-      <button type="button" data-testid="replace-all" :disabled="!counts.total" @click="all">{{ S.replaceAll }}</button>
+      <button type="button" data-testid="replace-one" :disabled="!counts.total || busy" @click="one">{{ S.replace }}</button>
+      <button type="button" data-testid="replace-all" :disabled="!counts.total || busy" @click="all">{{ S.replaceAll }}</button>
     </div>
   </div>
 </template>

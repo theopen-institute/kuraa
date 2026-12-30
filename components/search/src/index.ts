@@ -63,9 +63,11 @@ export const searchFeature = defineHost({
       ctx.on('disk', tellFound),
       ctx.on('rename', tellFound),
       ctx.on('delete', tellFound),
+      ctx.on('commit', tellFound),
       ctx.on('open', ({ path }) => index.opened(path)),
       ctx.on('save', ({ path, text }) => index.saved(path, text)),
       ctx.on('merge', ({ paths }) => index.changed(paths)),
+      ctx.on('commit', ({ paths }) => index.committed(paths)),
       ctx.on('disk', ({ paths, all }) => index.changed(paths, all)),
       // Memory short (0401): the index let go of, kept on the disk, read back at the next search.
       ctx.onMemoryLow(() => void index.letGo().catch((e: unknown) => ctx.log(`could not let go of the index: ${(e as Error).message}`))),

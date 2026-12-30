@@ -23,6 +23,7 @@ import { citationPlugins, citationRules, citationViews } from './citations.js';
 import { imagePlacement, imagePlugins, imageRules, imageViews, insertFile } from './images.js';
 import { imageCopy } from './imageCopy.js';
 import { insertTable, tableEnter, tableKeys, tablePlugins } from './tables.js';
+import { tableWidths } from './tableWidths.js';
 import { pandocBar } from './bar.js';
 import { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.js';
 import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
@@ -438,6 +439,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         inputRules({ rules: [...(ext.rules?.(schema) ?? []), ...notes.rules, ...imageRules(schema), ...citationRules(schema), ...markdownRules(schema, ext)] }),
         keymap(keys),
         ...tablePlugins(ctx),
+        tableWidths(),
         ...imagePlugins(ctx),
         imageCopy(ctx),
         imagePlacement(),

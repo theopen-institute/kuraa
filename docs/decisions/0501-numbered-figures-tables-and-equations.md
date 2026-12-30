@@ -4,6 +4,10 @@ area: editor
 ---
 # 0501 · Numbered figures, tables and equations, and references to them
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
+<!-- /made -->
+
 Adds to [0040](0040-writing-in-the-editor.md) (citations), [0130](0130-images-sized-and-placed-and-columns.md)
 (figures) and [0106](0106-compile.md) (Compile); builds on [0495](0495-math-typeset-in-the-editor.md). Quarto's
 cross-references, written as Quarto writes them, numbered by the editor as they are written and by Kuraa's renders.
@@ -84,6 +88,7 @@ number it*.
 ## Not done
 
 - Numbers per chapter in a book (*Figure 2.3*): a book is numbered through, as one document.
+  *Done in [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).*
 - R Markdown rendered by R (`engine-r`) numbers as rmarkdown does (bookdown's `\@ref(fig:x)`), not by this.
   *Known limit.*
 - Quarto's prefixes for other kinds (`lst-` listings, `sol-`, `rem-`), and its options (`crossref:` titles, `fig-prefix`).

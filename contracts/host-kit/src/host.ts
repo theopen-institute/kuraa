@@ -743,6 +743,13 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    */
   shownText(path: string): Promise<ShownText | null>;
   /**
+   * A file's fields wherever it keeps them (0766): a document's in its header (as its open room has it), an Office
+   * file's in the file, any other's (a PDF's, a picture's) beside it. `{}` where it has none; null where there is no
+   * such file here, or they cannot be read.
+   * @since kuraa.host 6.10
+   */
+  fields(path: string): Promise<{ [field: string]: Json } | null>;
+  /**
    * Write one of its own files (this host's person's own file beside a
    * document that exists, or one it declared), whole, or remove it (null):
    * checked against who may change it, committed (credited to `by`), kept in

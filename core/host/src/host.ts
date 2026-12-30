@@ -2182,6 +2182,7 @@ export class Host implements HostPorts, HostServed {
     raise: (source, given, o) => this.notifying(() => this.options.notifications?.raise(source, given, o)),
     withdraw: (source, key, o) => this.notifying(() => this.options.notifications?.withdraw(source, key, o)),
     over: (source, o) => this.notifying(() => this.options.notifications?.over(source, o)),
+    onAction: (source, fn, o) => this.options.notifications?.onAction(source, fn, o) ?? (() => undefined),
   };
 
   private notifying(run: () => void): void {

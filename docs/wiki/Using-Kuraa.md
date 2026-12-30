@@ -967,7 +967,9 @@ needs you; with **+2** after it where two more wait or are new, and **2 new** wh
 happened that you have not seen. Pressed, it opens the first of them. What you have seen or dismissed on one of your
 devices is so on your others. It is there only while something waits or is new;
 where the sidebar is put away, and in a window as narrow as a phone, the button that brings the sidebar back carries a
-dot meanwhile. Beside it, who else has the open
+dot meanwhile. What is urgent (something only you can answer, or work of yours at risk) is not there but in a bar over
+the page, with its own buttons and **Dismiss**, one bar however many there are: the first, and **and 2 more**. Beside
+the mark, who else has the open
 document open, by their monograms; in a window as narrow as a phone, that is before **⋯** instead, as one monogram and
 how many more, which lists their names when pressed. Where several people are signed in on
 the computer, whose window it is is at the page's top right, in the place of **⋯**: their monogram, opening the

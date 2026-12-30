@@ -121,6 +121,7 @@ function basePort(host: PartsHost, parts: PersonParts, part: ServedPart): Compon
       raise: (feature, { about: _about, ...given }) => host.notifications.raise(feature, given, { person: true, me: host.features.person() }),
       withdraw: (feature, key) => host.notifications.withdraw(feature, key, { person: true }),
       over: (feature) => host.notifications.over(feature, { person: true }),
+      onAction: (feature, fn) => host.notifications.onAction(feature, fn, { person: true }),
     },
     // The person's own, made through a host: in the major its manifest names (0434 §4).
     coreService: (point) => {

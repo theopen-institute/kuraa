@@ -116,6 +116,8 @@ export interface HubParts {
   readonly diskReader: Pick<DiskUseReader, 'read'>;
   /** The device's list of notifications (1113), and what its person makes of each; null where the hub keeps none (a server's). */
   readonly notifications: Pick<NotificationList, 'listed' | 'seen' | 'dismiss'> | null;
+  /** A button of one pressed: those who raised it told (`DeviceServices.answerNotification`). */
+  answerNotification(key: string, action: string): Promise<'answered' | 'gone' | 'unanswered'>;
   readonly leftHistories: Pick<LeftHistories, 'remove' | 'putBack'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
   readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'fork' | 'folders' | 'found' | 'takeBack' | 'move'>;
@@ -379,6 +381,16 @@ const deviceRoutes: HubRoute[] = [
     const { key } = await read(z.object({ key: z.string().max(600) }, { error: 'The notification dismissed, by its key (key)' }));
     if (!parts.notifications?.dismiss(key)) throw new HttpError(404, 'That notification is no longer there');
     return { notifications: parts.notifications.listed() };
+  }),
+  served(HUB_NOTIFICATIONS.act, 'yours', async ({ parts, body: read }) => {
+    const { key, action } = await read(z.object({ key: z.string().max(600), action: z.string().max(200) }, { error: 'The notification, by its key (key), and its button pressed (action)' }));
+    // What the component that raised it refuses is its word to the person, not a fault of the hub's.
+    const how = await parts.answerNotification(key, action).catch((e: unknown) => {
+      throw e instanceof HttpError ? e : new HttpError(422, e instanceof Error ? e.message : String(e));
+    });
+    if (how === 'gone') throw new HttpError(404, 'That notification is no longer there');
+    if (how === 'unanswered') throw new HttpError(409, 'Nothing here answers that now');
+    return { notifications: parts.notifications?.listed() ?? [] };
   }),
   // What the workspaces here take on the disk (0742): the owner's, as their folders are (0047).
   served(HUB_DEVICE.disk, 'owner', async ({ parts }) => parts.diskReader.read()),

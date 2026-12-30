@@ -1304,6 +1304,7 @@ export class HostFeatures {
       raise: (feature, given) => this.port.notifications?.raise(feature, given, { me: this.me }),
       withdraw: (feature, key) => this.port.notifications?.withdraw(feature, key),
       over: (feature) => this.port.notifications?.over(feature),
+      onAction: (feature, fn) => this.port.notifications?.onAction(feature, fn) ?? (() => undefined),
     },
     coreService: (point) => this.port.coreService(point),
     // A workspace part's on here, else a person part's (0427 §5): where it runs for this host's person, whatever this

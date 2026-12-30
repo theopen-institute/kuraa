@@ -93,6 +93,27 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:published/1` })).said).toEqual([[`sites:${ws}:unpublished`, 'dismissed']]);
     expect((await call('/hub/api/notifications/dismiss', { key: `sites:${ws}:published/1` })).status).toBe(404);
     expect((await call('/hub/api/notifications/seen', { keys: 'all' })).status).toBe(400);
+    // A button of one pressed (1114 §3): its part told, by the key it raised it with; what it refuses said; a button
+    // it has not, or one nobody answers, refused.
+    const pressed: string[] = [];
+    part!.notifications.onAction((key, action) => {
+      if (action === 'no') throw new Error('Not while offline');
+      pressed.push(`${key}:${action}`);
+    });
+    part!.notifications.raise({ key: 'held', kind: 'sites', nature: 'condition', importance: 'urgent', title: '3 pages held', actions: [{ id: 'publish', label: 'Publish' }, { id: 'no', label: 'No' }] });
+    const act = async (key: string, action: string) => {
+      const r = await fetch(`${h.url}/hub/api/notifications/act`, { method: 'POST', body: JSON.stringify({ key, action }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      return [r.status, r.status === 200 ? '' : ((await r.json()) as { error: string }).error];
+    };
+    expect(await act(`sites:${ws}:held`, 'publish')).toEqual([200, '']);
+    expect(pressed).toEqual(['held:publish']);
+    expect(await act(`sites:${ws}:held`, 'no')).toEqual([422, 'Not while offline']);
+    expect((await act(`sites:${ws}:held`, 'other'))[0]).toBe(404);
+    expect((await act(`sites:${ws}:gone`, 'publish'))[0]).toBe(404);
+    h.hub.notifications!.raise('core', null, { key: 'asks', kind: 'update', title: 'Nobody answers', actions: [{ id: 'go', label: 'Go' }] });
+    expect((await act('core::asks', 'go'))[0]).toBe(409);
+    h.hub.notifications!.remove('core::asks');
+    part!.notifications.withdraw('held');
     // What its person made of them, for their other devices (§3): in their settings' store, this device's file; of a
     // workspace not shared, nothing.
     h.hub.notifications!.raise('core', null, { key: 'update', kind: 'update', title: 'Update ready' });

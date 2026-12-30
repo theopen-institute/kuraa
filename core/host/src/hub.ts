@@ -438,6 +438,11 @@ export class Hub implements HubServed, HubParts {
     return this.services.notifications;
   }
 
+  /** A button of a notification's pressed: those who raised it told. */
+  answerNotification(key: string, action: string): Promise<'answered' | 'gone' | 'unanswered'> {
+    return this.services.answerNotification(key, action);
+  }
+
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
     this.services.notice(n);

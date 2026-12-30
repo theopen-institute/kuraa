@@ -32,4 +32,9 @@ export class HubNotifications {
   async dismiss(key: string): Promise<NotificationListed[]> {
     return (await this.hub.call(HUB_NOTIFICATIONS.dismiss, { body: { key } })).notifications;
   }
+
+  /** A button of one pressed, by its key and the button's id, answered by the component that raised it: the list as it then stands. */
+  async act(key: string, action: string): Promise<NotificationListed[]> {
+    return (await this.hub.call(HUB_NOTIFICATIONS.act, { body: { key, action } })).notifications;
+  }
 }

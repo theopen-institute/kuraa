@@ -17,4 +17,10 @@ export const HUB_NOTIFICATIONS = {
   seen: coreRoute({ method: 'POST', path: '/hub/api/notifications/seen', body: wire<{ keys: string[] }>(), reply: wire<NotificationsView>() }),
   /** One dismissed (1114 §6), by its key in the list: an event gone, a condition out of the mark while it stays true. The list as it then stands. */
   dismiss: coreRoute({ method: 'POST', path: '/hub/api/notifications/dismiss', body: wire<{ key: string }>(), reply: wire<NotificationsView>() }),
+  /**
+   * A button of one pressed (1114 §2, §3), by its key in the list and the button's id: answered by the component that
+   * raised it. 404 where the notification or the button is no longer there, 409 where nothing here answers it now;
+   * 422 with what the component says where it refuses. The list as it then stands.
+   */
+  act: coreRoute({ method: 'POST', path: '/hub/api/notifications/act', body: wire<{ key: string; action: string }>(), reply: wire<NotificationsView>() }),
 };

@@ -342,4 +342,9 @@ export interface HostNotifications {
   withdraw(source: string, key: string, o?: { person?: boolean }): void;
   /** A part closed: the conditions it raised are over. */
   over(source: string, o?: { person?: boolean }): void;
+  /** Told as the person presses a button of one this source raised here (its key as given, the button's id). Returns how to stop. */
+  onAction(source: string, fn: NotificationAnswer, o?: { person?: boolean }): () => void;
 }
+
+/** Who answers a notification's button: told the key it was raised with and the button's id. */
+export type NotificationAnswer = (key: string, action: string) => void | Promise<void>;

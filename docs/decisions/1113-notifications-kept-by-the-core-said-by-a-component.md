@@ -255,8 +255,10 @@ read state checked in the extension, and other providers than Apple's until ther
    from another device's; the list given to its person's pages with it (`/hub/api/notifications`, seen, dismiss),
    which every open workspace's feed tells of its changes; the page reading it, and the mark from it (1114's step 1).
    The read state carried in the person's settings' store (`readCarried.ts`), each device's file signed by it.
-   Left: the one bar (1114's step 2) with the conditions it is for (step 4); the toast for passing ones with the
-   ways to tell (step 3).*
+   A notification's buttons answered by the part that raised it (`ctx.notifications.onAction`; the hub's
+   `/hub/api/notifications/act`), and the place over the page: the one bar, for what is urgent (1114's step 2).
+   Left to the steps they belong with: today's bars moved into it (step 4); the note in the corner for what is new or
+   passing, with the other ways to tell (step 3).*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
    the Notifications topic and on each component's page. Its list waits for the UI record.
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.

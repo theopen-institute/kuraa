@@ -24,8 +24,8 @@ export const POINTS = Object.freeze({
   // 6.9: a converted file's comments' replies, and whether a thread is resolved (`ConvertedFile`). 6.10: a file's fields
   // wherever it keeps them (`fields`, 1115).
   // 6.11: a notice's kind is one its manifest declares (`notices.kinds`, 1113 §4), any id of its own in place of the
-  // four of before; one it does not declare is refused. And a notification raised into the device's list and withdrawn
-  // (`notifications`, 1113 §2).
+  // four of before; one it does not declare is refused. And a notification raised into the device's list and withdrawn,
+  // its buttons answered (`notifications`, 1113 §2).
   'kuraa.host': '6.11', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only

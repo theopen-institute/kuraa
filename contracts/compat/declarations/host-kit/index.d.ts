@@ -946,6 +946,13 @@ interface FeatureNotifications {
     raise(notification: NotificationGiven): void;
     /** Take away the one raised with this key, its fact over: nothing where there is none. */
     withdraw(key: string): void;
+    /**
+     * Told as the person presses a button of one this part raised (its `actions`): the key it was raised with and the
+     * button's id. What it throws is said to the person in place of the button's doing anything. A notification stays
+     * until the part withdraws it (or, an event, the person dismisses it): pressing a button takes nothing away. Until
+     * the part closes; returns how to stop.
+     */
+    onAction(fn: (key: string, action: string) => void | Promise<void>): () => void;
 }
 /** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
 interface SyncTrouble {

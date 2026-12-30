@@ -60,6 +60,8 @@ export interface FakeBase {
   readonly keptFiles: Map<string, string>;
   /** The requests `fetch` let through to the test's network, in order. */
   readonly fetched: { url: string; init?: RequestInit }[];
+  /** A button of a notification it raised pressed (1113), by the key it was raised with and the button's id: the part told, as `onAction` listens. */
+  pressAction(key: string, action: string): Promise<void>;
   /** A credential entered, changed or (null) removed, as the person does in Settings: the part told. */
   setCredential(name: string, value: GivenCredential | null): void;
   /** The budget changed: the part told. */
@@ -98,6 +100,7 @@ function fakeBase(o: FakeBaseOptions) {
   const credentialsTold = listeners<[]>();
   const hosts = [...(o.hosts ?? []), ...(o.feature?.credentials ?? []).flatMap((c) => c.hosts ?? [])];
   const fetched: { url: string; init?: RequestInit }[] = [];
+  const answers = new Set<(key: string, action: string) => void | Promise<void>>();
   const fake = {
     logs,
     fetched,
@@ -107,6 +110,9 @@ function fakeBase(o: FakeBaseOptions) {
     },
     notices: [] as Notice[],
     raised: [] as NotificationGiven[],
+    async pressAction(key: string, action: string) {
+      for (const answer of [...answers]) await answer(key, action);
+    },
     told: [] as { message: Json; path: string | null }[],
     keptFiles,
     setBudget: b.setBudget,
@@ -145,6 +151,11 @@ function fakeBase(o: FakeBaseOptions) {
       withdraw: (key) => {
         const at = fake.raised.findIndex((x) => x.key === key);
         if (at >= 0) fake.raised.splice(at, 1);
+      },
+      onAction: (fn) => {
+        check('notify', 'listens for its notifications’ buttons');
+        answers.add(fn);
+        return () => void answers.delete(fn);
       },
     },
     tell: (message) => void fake.told.push({ message, path: null }),

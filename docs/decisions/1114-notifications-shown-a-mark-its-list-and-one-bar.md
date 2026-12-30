@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built in part.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar.**
 
 ## What there is
 
@@ -103,7 +103,10 @@ this device* is on.
    more, or how many are new; pressed, with no list yet (step 3), it opens the first: its document, in its workspace,
    or what it says said again, and it is seen. The dot on navigation's button. Left: the mark in navigation's own row
    once it is open at a phone's width, where nothing but the dot says it now.*
-2. The one bar, and today's bars moved as the table says.
+2. The one bar, and today's bars moved as the table says. *Built: the bar, for the list's urgent conditions: the
+   first, with its own buttons, answered by the component that raised it, and Dismiss; "and 1 more" in words, until
+   there is a list for it to open (step 3); what is in the bar is not said in the mark too; one of another workspace
+   says its name. Left: today's bars moved (1113's step 4).*
 3. The list: popover and sheet, seen on opening, dismissing, grouping.
 4. In front, not in front, looking at it.
 5. The dot in the file list.

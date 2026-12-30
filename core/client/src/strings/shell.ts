@@ -234,6 +234,10 @@ export const shellStrings = {
     recoverySign: 'Save recovery key',
     /** What waits, and how many more with it (1114 §1): "Update ready +2". */
     waitingAndMore: (first: string, more: number) => `${first} +${more}`,
+    /** After the bar's urgent thing, how many more are urgent (1114 §3). */
+    andMore: (n: number) => `and ${n} more`,
+    /** Something of another workspace, said in this one's window (1114 §2): its name before it. */
+    inWorkspace: (workspace: string, what: string) => `${workspace}: ${what}`,
     /** Nothing waits, and something is new (1114 §1). */
     notificationsNew: (n: number) => `${n} new`,
     /** Navigation's button, while something waits or is new and navigation is put away (1114 §1). */

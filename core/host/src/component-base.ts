@@ -33,7 +33,13 @@ export interface ComponentPort {
    * The device's list of notifications (1113), the manifest's "may" and the kind checked already: a feature's, of the
    * workspace its part is for or of none. `over`: its part closed, the conditions it raised there no longer true.
    */
-  notifications: { raise(feature: string, given: NotificationGiven): void; withdraw(feature: string, key: string): void; over(feature: string): void };
+  notifications: {
+    raise(feature: string, given: NotificationGiven): void;
+    withdraw(feature: string, key: string): void;
+    over(feature: string): void;
+    /** Told as the person presses a button of one the feature raised here. Returns how to stop. */
+    onAction(feature: string, fn: (key: string, action: string) => void | Promise<void>): () => void;
+  };
   /** One of the core's services by its point: the service, null where it has none here now, undefined where the core has none of that point. */
   coreService(point: string): object | null | undefined;
   /** A service a part provides, from the first of `providers` (feature ids) whose part does; undefined where none does. */
@@ -157,6 +163,11 @@ export function componentBase(f: HostFeature, port: ComponentPort, life: PartLif
       withdraw: (key) => {
         life.live();
         port.notifications.withdraw(f.id, key);
+      },
+      // Its own, stopped as it closes (1000 K5).
+      onAction: (fn) => {
+        life.live();
+        return kept(port.notifications.onAction(f.id, fn));
       },
     },
     budget: () => port.budget(),

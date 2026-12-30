@@ -1,6 +1,7 @@
 // The mark (1114 §1): what of the device's notifications waits for you, or is new, said in the window in a word, and
 // how many more; pressed, the first is opened, and seen. At a phone's width, a dot on navigation's button. The hub's
-// list is answered here, as nothing in the tests' workspace raises one.
+// list is answered here, as nothing in the tests' workspace raises one. And the one bar (1114 §3): what is urgent,
+// with its own buttons, answered by who raised it.
 import { expect, test, type Page } from '@playwright/test';
 import { E2E, NOTES } from './env.js';
 
@@ -13,6 +14,7 @@ interface Listed {
   title: string;
   body?: string;
   about?: { path?: string };
+  actions?: { id: string; label: string }[];
   at: number;
   unseen?: true;
   dismissed?: true;
@@ -78,4 +80,39 @@ test('at a phone’s width, navigation’s button carries a dot while something 
   await page.reload();
   await expect(page.getByTestId('show-navigation')).toBeVisible();
   await expect(page.getByTestId('navigation-waiting')).toHaveCount(0);
+});
+
+test('what is urgent takes one bar over the page, with its own buttons, and is not said in the mark too (1114)', async ({ page }) => {
+  const held: Listed = { key: 'trash::held', source: 'trash', kind: 'trash', nature: 'condition', importance: 'urgent', title: '40 files deleted on another device', body: 'They are kept here until you say.', actions: [{ id: 'restore', label: 'Restore' }, { id: 'delete', label: 'Delete' }], at: 4 };
+  const damaged: Listed = { key: 'core::history', source: 'core', kind: 'history', nature: 'condition', importance: 'urgent', title: 'This device’s history is damaged', at: 3 };
+  const list = { now: [held, damaged, UNPUBLISHED] };
+  await answer(page, list);
+  // The buttons, as the hub answers them: the first refused by who raised it, then done, its fact over.
+  const pressed: { key: string; action: string }[] = [];
+  await page.route(/\/hub\/api\/notifications\/(act|dismiss)$/, async (route) => {
+    const body = route.request().postDataJSON() as { key: string; action?: string };
+    if (!body.action) list.now = list.now.map((n) => (n.key === body.key ? { ...n, dismissed: true as const } : n));
+    else {
+      pressed.push({ key: body.key, action: body.action });
+      if (body.action === 'delete') return route.fulfill({ status: 422, json: { error: 'They cannot be deleted while offline' } });
+      list.now = list.now.filter((n) => n.key !== body.key);
+    }
+    return route.fulfill({ json: { notifications: list.now } });
+  });
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  const bar = page.getByTestId('notification-bar');
+  await expect(bar).toContainText('40 files deleted on another device They are kept here until you say.');
+  await expect(page.getByTestId('notification-bar-more')).toHaveText('and 1 more');
+  // The mark says what is not urgent only.
+  await expect(page.getByTestId('window-waiting')).toHaveText('2 pages not published');
+  await page.getByTestId('notification-bar-delete').click();
+  await expect(page.getByTestId('notice')).toContainText('They cannot be deleted while offline');
+  await expect(bar).toContainText('40 files deleted');
+  await page.getByTestId('notification-bar-restore').click();
+  expect(pressed).toEqual([{ key: 'trash::held', action: 'delete' }, { key: 'trash::held', action: 'restore' }]);
+  // The next urgent one, with no buttons of its own; dismissed, it leaves the bar (1114 §6).
+  await expect(bar).toContainText('This device’s history is damaged');
+  await expect(page.getByTestId('notification-bar-more')).toHaveCount(0);
+  await page.getByTestId('notification-bar-dismiss').click();
+  await expect(bar).toHaveCount(0);
 });

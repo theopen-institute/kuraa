@@ -39,7 +39,7 @@ import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { fedBy } from './feedSays.js';
-import { useNotificationList } from './notificationList.js';
+import { useNotificationList, waitingOf } from './notificationList.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
@@ -1431,6 +1431,18 @@ function openNotification(n: NotificationListed) {
   else if (p) void openAtText(p);
   else notify(n.body ? `${n.title}. ${n.body}` : n.title);
 }
+// The one bar (1114 §3): what is urgent of the device's notifications, the first with its own buttons, and how many more.
+const urgent = computed(() => waitingOf(notifications.listed.value).urgent);
+/** The workspace an urgent one is of, by its name, where that is not the one open. */
+const urgentIn = computed(() => {
+  const ws = urgent.value[0]?.about?.workspace;
+  return ws && ws !== chosen.value ? (hub.value?.find((w) => w.id === ws)?.name ?? null) : null;
+});
+/** A button of a notification's pressed: answered by the component that raised it; why it did nothing said, where it did not. */
+async function pressNotification(n: NotificationListed, action: string) {
+  const why = await notifications.act(n.key, action);
+  if (why) notify(why, 'warn');
+}
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
 const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, rowWaiting, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
   shell: () => props.shell,
@@ -1600,6 +1612,13 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
     <!-- This device's history damaged, and not mended (0826). -->
     <div v-if="link?.historyProblem" class="banner warn" role="alert" data-testid="history-damaged-banner">
       <strong :title="link.historyProblem">{{ S.historyDamaged.title }}</strong> {{ S.historyDamaged.body }}
+    </div>
+    <!-- What is urgent of the device's notifications (1114 §3): one bar, the first with its own buttons, and how many more. -->
+    <div v-if="urgent[0]" class="banner warn" role="alert" data-testid="notification-bar">
+      <strong>{{ urgentIn ? S.app.inWorkspace(urgentIn, urgent[0].title) : urgent[0].title }}</strong> {{ urgent[0].body }}
+      <button v-for="a in urgent[0].actions ?? []" :key="a.id" type="button" :data-testid="`notification-bar-${a.id}`" @click="pressNotification(urgent[0], a.id)">{{ a.label }}</button>
+      <button type="button" data-testid="notification-bar-dismiss" @click="notifications.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>
+      <span v-if="urgent.length > 1" class="muted" data-testid="notification-bar-more">{{ S.app.andMore(urgent.length - 1) }}</span>
     </div>
     <!-- Many files deleted on another device, put away on this one (0822): told once. -->
     <div v-for="d in link?.deletedElsewhere ?? []" :key="d.id" class="banner info" role="status" data-testid="deleted-elsewhere-banner">

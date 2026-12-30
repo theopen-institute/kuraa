@@ -733,8 +733,13 @@ ctx.notifications.withdraw('full');
 - **A condition is true while its part says so**: gone as the part closes (the component turned off, the workspace
   closed), so a part raises what is true as it starts. An event stays, across restarts.
 - **`importance`**: `passing` is told once and not kept; `urgent` is for what only the person can answer, or their
-  work at risk; unsaid, it is kept in the list and no more.
-- In a test, the fake's `raised` holds what the part has raised and not withdrawn.
+  work at risk, and takes the bar over the page; unsaid, it is kept in the list and no more.
+- **Its buttons** (`actions: [{ id, label }]`, four at most) are drawn by the page and answered by the part:
+  `ctx.notifications.onAction((key, action) => …)` is told the key it raised and the button's id. Pressing a button
+  takes nothing away: the part withdraws the notification as its fact ends. What the listener throws is said to the
+  person, in its words.
+- In a test, the fake's `raised` holds what the part has raised and not withdrawn, and `pressAction(key, action)`
+  presses a button.
 
 What a page part returns is checked as it starts, by page-kit's `checkedPagePart`, which the page, `check` and the fakes
 all use: a part whose function is `async` (a part is returned at once, and what takes time is started from it), or

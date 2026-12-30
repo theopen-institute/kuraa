@@ -2,7 +2,7 @@
 // Kuraa is not in front (the notices, and the sync trouble looked for on the hub's own clock), the system's search as a
 // feature's person part is given it, and being woken by push. Each its person's alone (0479), and never a server's.
 import { dirname, join } from 'node:path';
-import { coreNoticeKind, type Notice } from '@kuraa-writer/feature-kit';
+import { coreNoticeKind, notificationKey, type Notice } from '@kuraa-writer/feature-kit';
 import type { OnnxService, Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import { paced, type DeviceBudget, type Paced } from './budget.js';
 import { FIRST } from './devicePeople.js';
@@ -14,7 +14,7 @@ import { troubleOf } from './syncNotices.js';
 import type { HubOptions, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
-import type { HostNotifications } from './host-ports.js';
+import type { HostNotifications, NotificationAnswer } from './host-ports.js';
 import type { YouKeeper } from './youStore.js';
 
 /** How long after the network is back the sync is looked at again (0651): its devices reached by then. */
@@ -67,6 +67,9 @@ export class DeviceServices {
   readonly notifications: NotificationList | null;
   /** What its person made of them (seen, dismissed) carried to their other devices, and theirs taken (1113 §3), through their settings' store. */
   private readonly carrier: ReadCarrier | null;
+
+  /** Who answers the buttons of what a source raised in a workspace (or in none), by `source:workspace:` (the list key's beginning). */
+  private readonly answers = new Map<string, Set<NotificationAnswer>>();
 
   private syncClock: Paced | null = null;
   /** The look a minute after the network is back (0651). */
@@ -277,7 +280,31 @@ export class DeviceServices {
       raise: (source, given, o) => void list?.raise(source, of(o), given, { me: o?.me ?? null }),
       withdraw: (source, key, o) => void list?.withdraw(source, of(o), key),
       over: (source, o) => void list?.withdrawAll({ source, workspace: of(o), nature: 'condition' }),
+      onAction: (source, fn, o) => {
+        const where = notificationKey(source, of(o), '');
+        const all = this.answers.get(where) ?? new Set();
+        this.answers.set(where, all.add(fn));
+        return () => {
+          all.delete(fn);
+          if (!all.size && this.answers.get(where) === all) this.answers.delete(where);
+        };
+      },
     };
+  }
+
+  /**
+   * A button of a notification's pressed (1114 §2, §3), by its key in the list and the button's id: those who raised
+   * it told. `gone` where there is no such notification or button now; `unanswered` where nobody listens for it (its
+   * part closed, or it never did). What an answer throws is thrown.
+   */
+  async answerNotification(key: string, action: string): Promise<'answered' | 'gone' | 'unanswered'> {
+    const n = this.notifications?.current().find((x) => x.key === key);
+    if (!n?.actions?.some((a) => a.id === action)) return 'gone';
+    const where = notificationKey(n.source, n.about?.workspace ?? null, '');
+    const all = [...(this.answers.get(where) ?? [])];
+    if (!all.length) return 'unanswered';
+    for (const answer of all) await answer(key.slice(where.length), action);
+    return 'answered';
   }
 
   /**

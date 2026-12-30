@@ -48,6 +48,8 @@ export const filesStrings = {
     newFile: 'New file',
     referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} still ${paths.length === 1 ? 'links' : 'link'} to the old place.`,
     newFileMenu: (where: string) => `New file${where}…`,
+    /** On a document (1113): one made right after it in its folder. */
+    newAfter: 'New document after…',
     /** A document read by its maker alone (0687), made at once. */
     newPrivateMenu: (where: string) => `New private file${where}`,
     /** The space below the files, with none yet: its menu has a new file or folder. */

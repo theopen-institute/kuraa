@@ -242,6 +242,12 @@ function parts(l: SearchLine): { text: string; found: boolean }[] {
 }
 const openLine = (path: string, l: SearchLine) => props.ctx.files.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
 const openFile = (path: string, e?: MouseEvent) => props.ctx.files.open(path, undefined, { in: e ? openIn(e) : 'here' });
+/** A result's menu (1113): the ways of opening it that fit the window now (1016: a tab, beside, a peek over the page). */
+function menuOf(path: string, e: MouseEvent) {
+  e.preventDefault();
+  const { window: win, files } = props.ctx;
+  void win.menu({ x: e.clientX, y: e.clientY }, win.waysToOpen().map((w) => ({ label: w.in === 'here' ? S.open : w.menu, testid: `search-open-${w.in}`, run: () => files.open(path, undefined, { in: w.in }) })));
+}
 
 /** ↓ and ↑ from the field and between results. */
 function move(e: KeyboardEvent, by: 1 | -1) {
@@ -316,7 +322,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       </details>
     </div>
     <ol v-if="result && query.trim()" class="search-results" data-testid="search-results">
-      <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`">
+      <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`" @contextmenu="menuOf(f.path, $event)">
         <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path, $event)">
           <span class="search-file-title">{{ titleOf(f) }}</span>
           <span v-if="f.title || f.path.includes('/')" class="muted search-file-path">{{ f.path }}</span>

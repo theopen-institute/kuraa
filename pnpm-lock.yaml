@@ -900,6 +900,9 @@ importers:
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
+      htmlparser2:
+        specifier: ^10.1.0
+        version: 10.1.0
       lucide:
         specifier: ^1.87.0
         version: 1.87.0

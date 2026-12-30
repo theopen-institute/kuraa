@@ -128,6 +128,13 @@ function openItem(i: Item, e?: MouseEvent) {
   else if (i.type) nav.open(i.path, { in: how });
 }
 
+/** A card's or a row's menu (1113), as the file list's is: a peek over the page among it. Where text is typed, the text's own. */
+function fileMenu(i: Item, e: MouseEvent) {
+  if ((e.target as Element).closest('textarea, input, select')) return;
+  e.preventDefault();
+  nav.fileMenu(i.kind === 'folder' ? `${i.path}/` : i.path, { x: e.clientX, y: e.clientY });
+}
+
 /** Whether something was being edited as the card was pressed: the press then only ends that, and opens nothing. */
 let endsEdit = false;
 function pressed() {
@@ -369,6 +376,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         :data-path="i.path"
         @pointerdown.capture="pressed"
         @click="openAround(i, $event)"
+        @contextmenu="fileMenu(i, $event)"
         @keydown="nudge($event, i)"
       >
         <button type="button" class="corkboard-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :data-testid="`card-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
@@ -426,6 +434,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         :data-path="i.path"
         @pointerdown.capture="pressed"
         @click="openAround(i, $event)"
+        @contextmenu="fileMenu(i, $event)"
         @keydown="nudge($event, i)"
       >
         <span class="corkboard-row-title" role="cell">

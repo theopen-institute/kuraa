@@ -43,6 +43,8 @@ export const officeFile: ShownType = {
   match: (path) => officeFormatOf(path) !== null,
   mediaType: 'application/octet-stream',
   icon: (path) => officeIconOf(path),
+  // Its words, for search to find them in (0213, 1113): read by the host alone.
+  text: async (bytes, o) => (await import('./text.js')).officeText(bytes, o),
   // Its system colours fixed as it is added (0683): read where a file is added, not where one is only shown.
   kept: async (bytes) => (await import('./kept.js')).keptOffice(bytes),
   // Its fields kept in the file, as its custom properties (0766): read and written where the host asks.

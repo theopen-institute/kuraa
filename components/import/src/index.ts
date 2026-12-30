@@ -96,7 +96,8 @@ export const importFeature = defineHost({
           const r = await ctx.convert(file, bytes, { comments: true });
           if (!r.ok) throw routeError('unprocessable', r.message);
           const split: Split = body.split ?? 'chapters';
-          folder = planWord(r.markdown, name, split, r.media, r.comments ?? []);
+          const source = ext === '.odt' ? 'LibreOffice' : 'Word';
+          folder = planWord(r.markdown, name, split, r.media, (r.comments ?? []).map((c) => ({ ...c, source })));
         } else if (body.kind === 'scrivener') {
           const file = projectFile([...s.files.keys()], name);
           if (!file) throw routeError('bad-request', 'This is not a Scrivener project: it has no .scrivx file.');

@@ -5,7 +5,7 @@ area: formats
 # 0106 · A book's own settings, and EPUB
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
+> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
 <!-- /made -->
 
 **Status: built.** Compile ([0093](0093-order-and-compile-over-folders.md)) makes EPUB as well as
@@ -78,7 +78,8 @@ them, and drops them when it next writes the file.
 - Front matter other than the title page, such as a dedication or an epigraph kept apart from the
   chapters. A document whose heading is marked `{-}` comes nearest.
   *Done in [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).*
-- A top level as real parts in a LaTeX PDF (`--top-level-division=part`).
+- A top level as real parts in a LaTeX PDF (`--top-level-division=part`). *Done in [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), in every format.*
 - Numbers written as words (*Chapter One*), or a chapter's number and title on separate lines.
+  *Done in [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).*
 - A PDF template, or LaTeX and Typst settings (margins, fonts) chosen in the panel. *Settled by [0471](0471-export-styles.md).*
 - Kindle's own formats. Amazon takes EPUB. *Decided against: Amazon takes EPUB.*

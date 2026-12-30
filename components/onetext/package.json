@@ -19,10 +19,10 @@
     "requires": {
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
-      "shell.tabs": "2.0"
+      "shell.tabs": "2.4"
     },
     "uses": {
-      "editor.embed": "1.1"
+      "editor.embed": "1.2"
     },
     "provides": {
       "onetext.seams": "1.0"

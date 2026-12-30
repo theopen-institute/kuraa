@@ -5,7 +5,7 @@ area: interface
 # 0150 · Files chosen together, as one text
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0192](0192-one-page-tabs-and-beside.md) and [0989](0989-several-deleted-together.md).
+> Changed by [0192](0192-one-page-tabs-and-beside.md), [0989](0989-several-deleted-together.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
 <!-- /made -->
 
 **Status: built** (one at a time now by ⇧⌘-click, ⌘-click opening a tab: [0192](0192-one-page-tabs-and-beside.md)). Rows of the file tree are chosen together as file lists choose them, and two or more
@@ -49,3 +49,4 @@ headed by how many were chosen (*4 chosen*).
   *Done in [0989](0989-several-deleted-together.md) for deleting; dragging them together is still one at a time.*
 - The corkboard and outline offering selections.
 - Choosing in other navigation views, or from a search's results.
+  *Partly built in [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md), a search's results opened together; left: choosing in other navigation views.*

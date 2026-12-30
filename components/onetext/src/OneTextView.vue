@@ -8,7 +8,7 @@
 // files and folders chosen together in the file tree (0150), in its order. At the
 // seam between one document and the next, what components offer to do there
 // (`onetext.seams`, 0192: Join), shown as it is pointed at. Each editor is given the documents shown (`together`, 1115),
-// so that find finds in them all, its bar at the top of the view.
+// so that find finds in them all, its bar at the top of the view, by its keys wherever the focus is (1116).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_EMBED, type DocumentsTogether, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
@@ -155,6 +155,21 @@ watch(list, (now) => {
     made.value = new Set([...made.value].filter((p) => p !== path));
   }
 });
+// An editor's command (find's) with the focus in none of them (1116): done in the one worked in last, else the first,
+// made and opened for it where it is not yet.
+let last: string | null = null;
+tab.editorCommands((feature, id) => {
+  const path = last && targets.has(last) ? last : list.value.find((s) => s.kind === 'document')?.path;
+  const editor = path ? make(path) : null;
+  if (!editor) return false;
+  if (editor.view()) return editor.run(feature, id);
+  void editor.opened.then((open) => open && editor.run(feature, id));
+  return true;
+});
+function onFocus(e: FocusEvent) {
+  last = (e.target as HTMLElement).closest<HTMLElement>('[data-onetext]')?.dataset.path ?? last;
+}
+
 onBeforeUnmount(() => {
   stopChange();
   observer?.disconnect();
@@ -200,7 +215,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="root" class="onetext-view" data-testid="one-text" @keydown.capture="onKey">
+  <div ref="root" class="onetext-view" data-testid="one-text" @keydown.capture="onKey" @focusin="onFocus">
     <div ref="over" class="onetext-over" />
     <header class="onetext-head">
       <nav class="onetext-crumbs" :aria-label="S.crumbs">

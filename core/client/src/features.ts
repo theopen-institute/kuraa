@@ -101,6 +101,8 @@ export interface FeatureApp {
   recentFiles(): string[];
   /** Whether a file a link names is not this person's to read (0960: notYours.ts). */
   notYours?(path: string): boolean;
+  /** Whether you may make a file in a folder (0508: mayMake.ts). */
+  mayMakeIn?(folder: string): Promise<boolean>;
   /** The device's other workspaces, open (0415): null where there are none. */
   elsewhere?(): Elsewhere | null;
   openMatch(path: string, target: MatchTarget): void;
@@ -111,6 +113,7 @@ export interface FeatureApp {
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142). */
   showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
+  showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   /** One of a feature's pages in the main area (0179), and the one shown. */
   showPage(feature: string, page: string, arg: Json, o?: { in?: OpenIn }): boolean;
   shownPage(feature: string): { page: string; arg: Json } | null;
@@ -720,6 +723,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       onChange: (fn) => app.onFilesChange(fn),
       recent: () => app.recentFiles(),
       notYours: (path) => app.notYours?.(path) ?? false,
+      mayMakeIn: async (folder) => (await app.mayMakeIn?.(folder)) ?? true,
       typeOf: (path) => app.typeOf(path),
       order: (folder) => app.order(folder),
       folderText: (folder, names) => app.folderText(folder, names),
@@ -747,6 +751,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       open: (surface, arg, o) => app.openSurface(surface, arg, o),
       close: (surface) => app.closeSurface(surface),
       showFolder: (folder, view, o) => app.showFolder(folder, view, o),
+      showFiles: (paths, view, o) => app.showFiles(paths, view, o),
       showPage: (page, arg, o) => app.showPage(id, page, arg, o),
       shownPage: () => app.shownPage(id),
       waysToOpen: () => app.waysToOpen?.() ?? [],

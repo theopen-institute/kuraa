@@ -5,7 +5,7 @@ area: interface
 # 0148 · A folder as one text
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1097](1097-a-service-asked-for-as-components-change.md) and [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
+> Changed by [1097](1097-a-service-asked-for-as-components-change.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
 <!-- /made -->
 
 **Status: built.** A component, **One text** (`@kuraa/onetext`, on by default): a folder view, **Text**, beside the
@@ -81,6 +81,6 @@ Its host half only names it: what it shows is navigation's, and each document is
 - The ⋯ menu, the word count and the panels for the document the cursor is in (they are the open
   document's; ↗ opens it on its own for them); Composition mode over the Text view.
 - A selection of documents (a search's results, a collection) as one text, not only a folder's.
-  *Partly built in [0150](0150-files-chosen-together.md); left: a search's results or a collection as one text.*
+  *Partly built in [0150](0150-files-chosen-together.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md); left: a collection as one text.*
 - Rooms taken down again as they are scrolled far away; features turned on or off while the view is
   open reaching the editors already made (they are made with the features as they are then).

@@ -42,7 +42,7 @@ export function keyedPage(o: { tabKeys?: boolean; workspaces?: string[]; editors
     useWorkspaceKeys({ inBrowser: false, settingsOpen: () => settingsOpen.value, open: (id) => did.push(`open ${id}`), yours });
     useAppCommands({
       activeTab: () => null, stillThere: () => true, newDocumentKeys: () => undefined, canAddWorkspace: () => false, tabKeys: () => true, workspaces: () => [],
-      navigationDrawn: () => false, navHidden: ref(false), type: () => ({ id: 'md' }), viewing: () => null, document: () => null, showSource: ref(false), formatBar: ref(true),
+      navigationDrawn: () => false, navHidden: ref(false), type: () => ({ id: 'md' }), hasSource: () => true, viewing: () => null, document: () => null, showSource: ref(false), formatBar: ref(true),
       setFormatBar: (shown: boolean) => did.push(`bar ${shown}`), readOnly: () => false, conflicts: () => 0, formatMenu: () => [], coreKeys: (id: string) => shortcuts.keysOf(id), editorKeys: (k: string) => k,
       featureCommands: () => [],
     } as unknown as AppCommandsContext);

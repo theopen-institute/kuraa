@@ -173,6 +173,11 @@ test('found and replaced in all the documents shown, by one bar, those far down 
   await page.getByTestId('cork-view:onetext:text').click();
   const at = (name: string) => page.getByTestId(`one-text:${folder}/${name}.md`);
   await expect(at('a').locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  // Before anything in it is clicked (1116): ⌘F opens the bar all the same.
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(page.getByTestId('find-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('find-bar')).toHaveCount(0);
   await at('a').getByText('A heron here.').click();
   await page.keyboard.press(KEYS.lineStart);
   await page.keyboard.press('ControlOrMeta+f');

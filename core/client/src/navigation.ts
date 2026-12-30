@@ -179,12 +179,13 @@ export function tabNavigation(app: NavigationApp, events: NavigationEvents): Tab
 }
 
 /** What a folder's tab is given (0096; 0417 §1: `shell.tabs`): the folder it shows, the views it may switch to, and navigation's. */
-export function folderTab(app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null }): FolderTabFrame {
+export function folderTab(app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null; editorCommands: FolderTabFrame['editorCommands'] }): FolderTabFrame {
   return {
     folder: () => shown.folder,
     selection: () => shown.selection ?? null,
     viewKey: () => shown.key,
     folderViews: () => shown.views(),
+    editorCommands: (run) => shown.editorCommands(run),
     navigation: tabNavigation(app, events),
   };
 }

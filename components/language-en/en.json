@@ -679,6 +679,7 @@
       "fields.group": "About the file",
       "fields.keywords": "Keywords",
       "fields.status": "Status",
+      "fields.subject": "Subject",
       "fields.title": "Title",
       "fileUndo.redo": "Redo",
       "fileUndo.undo": "Undo",

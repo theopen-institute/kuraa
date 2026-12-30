@@ -465,7 +465,7 @@ declare const POINTS: Readonly<{
     readonly 'editor.plugins': "1.4";
     readonly 'editor.overTitle': "1.1";
     readonly 'editor.underTitle': "1.0";
-    readonly 'editor.embed': "1.1";
+    readonly 'editor.embed': "1.2";
 }>;
 /** What a feature shows beside the cursor (`EditorParts.atCursor`): a few words, then what can be done. @since editor.plugins 1.0 */
 interface FeatureAtCursor {
@@ -839,6 +839,8 @@ interface EmbeddedEditor {
      * @since editor.embed 1.1
      */
     readonly opened: Promise<boolean>;
+    /** An editor's command (a feature's, by its ids) done in it, as its keys do: whether it could be. @since editor.embed 1.2 */
+    run(feature: string, id: string): boolean;
     /** Taken down: its room left, its element emptied. */
     destroy(): void;
 }

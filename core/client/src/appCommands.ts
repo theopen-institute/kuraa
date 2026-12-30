@@ -50,6 +50,8 @@ export interface AppCommandsContext {
   viewing: () => unknown;
   /** A file shown as it is is open (0198: a PDF, an image), which has Document settings too (0766). */
   fileShown?: () => boolean;
+  /** What is open can be switched to its source, and back. */
+  hasSource: () => boolean;
   /** The open document, as its surface gives it (0423 §3). */
   document: () => OpenDocument | null;
   showSource: Ref<boolean>;
@@ -146,10 +148,10 @@ export function useAppCommands(ctx: AppCommandsContext) {
     if (ctx.navigationDrawn()) out.push({ id: 'core:navigation', label: ctx.navHidden.value ? c.showNavigation : c.hideNavigation, ...app('navigation'), group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
     const type = ctx.type();
     const doc = !!path.value && !!type && !ctx.viewing();
+    if (path.value && !ctx.viewing() && ctx.hasSource()) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, ...app('source'), group: S.commands.documentGroup, run: () => (showSource.value = !showSource.value) });
     if (doc) {
       const layoutType = !!type?.lines;
       const d = S.commands.documentGroup;
-      if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, ...app('source'), group: d, run: () => (showSource.value = !showSource.value) });
       // The formatting bar over the text (0396): in the View menu, beside Source.
       if (!layoutType) out.push({ id: 'core:format-bar', label: ctx.formatBar.value ? c.hideFormatBar : c.showFormatBar, ...given('core:format-bar'), group: d, run: () => ctx.setFormatBar(!ctx.formatBar.value) });
       // The format's own (1000 M3: Insert a table, Next conflict), as its editor module lists them, in the rich view:

@@ -6,7 +6,7 @@ replaces: [0088, 0090]
 # 0093 · Order and Compile over folders
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) and [0816](0816-export-is-a-dialog.md).
+> Changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md), [0816](0816-export-is-a-dialog.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
 <!-- /made -->
 
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): the host's calls below are its render
@@ -129,3 +129,6 @@ settings (*later*: author, a table of contents, numbered chapters, a Word templa
 [0106](0106-a-books-own-settings-and-epub.md)); a Quarto book or bookdown
 export made from the same order; a corkboard or outliner over the same order; a document in more than
 one book, as a reference.
+*Partly built in [0096](0096-corkboard-and-outline.md) (a corkboard and an outline), [0106](0106-a-books-own-settings-and-epub.md) (a book's settings),
+[0147](0147-documents-in-documents.md) (a folder headed by its own text's title) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) (parts);
+left: R Markdown's chunks run when compiled, a Quarto book or bookdown export, and a document in more than one book.*

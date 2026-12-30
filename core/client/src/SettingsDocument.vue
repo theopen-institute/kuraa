@@ -156,9 +156,9 @@ function wordsOf(words: HeaderWords = {}): HeaderFormWords {
 /** The fields the form offers: those that mean the same everywhere (0207), as the place can keep them. */
 function fieldsSpec(place: FileFieldsInfo['place']): FieldsSpec {
   const group = S.fields.group;
-  const f = (key: 'title' | 'author' | 'date' | 'status' | 'keywords' | 'abstract', kind: HeaderField['kind']): HeaderField => ({ key, kind, group, label: S.fields[key] });
-  // An Office file keeps one value a field, and its own title and author apart from these (Word's File › Properties).
-  if (place === 'properties') return { fields: [f('status', 'text'), f('date', 'date')] };
+  const f = (key: 'title' | 'author' | 'subject' | 'date' | 'status' | 'keywords' | 'abstract', kind: HeaderField['kind']): HeaderField => ({ key, kind, group, label: S.fields[key] });
+  // An Office file keeps one value a field, but for its keywords; the first four are its own (Word's File › Properties, 1116).
+  if (place === 'properties') return { fields: [f('title', 'text'), f('author', 'text'), f('subject', 'text'), f('keywords', 'list'), f('status', 'text'), f('date', 'date')] };
   return { fields: [f('title', 'text'), f('author', 'list'), f('date', 'date'), f('status', 'text'), f('keywords', 'list'), f('abstract', 'paragraph')] };
 }
 

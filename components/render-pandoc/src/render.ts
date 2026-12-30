@@ -35,6 +35,7 @@ import { chunksAsClasses, placeDrawings } from './drawings.js';
 import { numberCrossrefs } from './crossrefs.js';
 import { shapeBlocks } from './blocks.js';
 import { contentsAfterFrontMatter, epubFrontMatter, placeFrontMatter, unlistFrontMatter } from './front-matter.js';
+import { epubParts, numberLines, placeParts, TYPST_NUMBER_LINES, wordParts } from './parts.js';
 import { CALLOUT_KINDS, readCallouts } from '@kuraa-writer/format-pandoc/contract';
 import { epubAuthor, namesAuthor, typstAuthor, wordAuthor, xml } from './author.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
@@ -231,6 +232,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   shapeBlocks(tree as { blocks?: [] }, ext, callouts);
   // Images placed and columns side by side, as the format can have them (0130).
   layOut(tree as { blocks?: [] }, ext);
+  // A book's parts, and its headings' numbers on lines of their own (1116).
+  const parts = placeParts(tree as { blocks?: [] }, ext);
   // Text colours, backgrounds and alignment, as the format can have them (0439).
   applyLooks(tree as { blocks?: [] }, ext);
   // Images cropped (0448) and turned (0449), the picture kept as it is, as the format can have it.
@@ -315,16 +318,17 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     if (left.length) notes.push(`Of the style, left out of Word: ${left.join('; ')}.`);
   }
 
-  if (ext === 'epub' && (author || front)) {
+  if (ext === 'epub' && (author || front || parts)) {
     const file = join(out, 'document.epub');
     const made = new Uint8Array(await readFile(file));
-    const placed = front ? epubFrontMatter(made) : made;
+    const fronted = front ? epubFrontMatter(made) : made;
+    const placed = parts ? epubParts(fronted) : fronted;
     await writeFile(file, (author && epubAuthor(placed, author)) || placed);
   }
 
-  if (ext === 'html' && front) {
+  if (ext === 'html' && (front || parts)) {
     const file = join(out, 'document.html');
-    await writeFile(file, contentsAfterFrontMatter(await readFile(file, 'utf8'), 'html'));
+    await writeFile(file, numberLines(contentsAfterFrontMatter(await readFile(file, 'utf8'), 'html')));
   }
 
   // 4. A PDF: Typst, on what pandoc wrote.
@@ -337,7 +341,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     // Numbered as the other formats number them (0501), in words: Typst's own numbers for figures left out.
     const numbering = crossrefs.numbered ? '#set figure(numbering: none)\n' : '';
     // Its author first, so that one the style's template sets takes its place.
-    await writeFile(typ, `${author ? typstAuthor(author) : ''}#show figure.where(kind: table): set block(breakable: true)\n${numbering}\n${contentsAfterFrontMatter(await readFile(typ, 'utf8'), 'pdf')}`);
+    await writeFile(typ, `${author ? typstAuthor(author) : ''}#show figure.where(kind: table): set block(breakable: true)\n${numbering}${parts ? TYPST_NUMBER_LINES : ''}\n${contentsAfterFrontMatter(await readFile(typ, 'utf8'), 'pdf')}`);
     ctx.status('Making the PDF…');
     const typst = await programs.typst({ scratch: ctx.scratch, timeLimitMs: left(), signal: ctx.signal });
     await writeFile(logFile, `${await readFile(logFile, 'utf8')}\n${typst.said}`);
@@ -455,7 +459,8 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
 /**
  * A Word file with its placement styles aligned (layout.ts), its looks' styles given their look and its headings
  * their alignment (looks.ts), if pandoc made any, its images cropped by Word's own crop (crop.ts), its contents after
- * a book's front matter (front-matter.ts), and `author` named in its properties where they name none (0458).
+ * a book's front matter (front-matter.ts), its parts on pages of their own (parts.ts), and `author` named in its
+ * properties where they name none (0458).
  */
 async function alignWordFile(file: string, styled: StyleSettings | null, author: string | null, threads: readonly WordThread[]): Promise<string[]> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
@@ -476,7 +481,7 @@ async function alignWordFile(file: string, styled: StyleSettings | null, author:
     if (/^word\/theme\/[^/]+\.xml$/.test(name)) after = fixedThemeColours(before);
     // An export style's settings, where no Word template is named (0471, step 2).
     if (styled && name === 'word/styles.xml') after = styleWordStyles(after, styled);
-    if (name === 'word/document.xml') after = contentsAfterFrontMatter(after, 'docx');
+    if (name === 'word/document.xml') after = wordParts(contentsAfterFrontMatter(after, 'docx'));
     if (styled && name === 'word/document.xml') {
       const page = styleWordPage(after, styled);
       after = page.document;

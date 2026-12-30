@@ -329,6 +329,11 @@ export interface FolderTabFrame {
   folderViews(): { key: string; label: string }[];
   /** This view's own key (`feature:view`). */
   viewKey(): string;
+  /**
+   * Said by a view that has editors in it (documents as one text): an editor's command (find's ⌘F) done in the one
+   * worked in last, or its first, for when the focus is in none; whether it could be. @since shell.tabs 2.4
+   */
+  editorCommands(run: (feature: string, id: string) => boolean): void;
   readonly navigation: TabNavigation;
 }
 

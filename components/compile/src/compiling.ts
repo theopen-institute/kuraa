@@ -30,8 +30,13 @@ export interface CompileRequest {
   lot?: boolean;
   /** Its top-level headings as chapters (Chapter 1: …), or every heading numbered (1, 1.1, …). */
   numbering?: 'chapters' | 'sections';
+  /** Its chapters' numbers in words (Chapter One), and on a line above the title, where it numbers them as chapters (1116). */
+  chapterWords?: boolean;
+  chapterLine?: boolean;
   /** Its figures, tables and equations numbered within each chapter, where its chapters are numbered (1115: Figure 2.3). */
   figuresByChapter?: boolean;
+  /** Its top folders as parts (Part I), what is in them its chapters (1116). */
+  parts?: boolean;
   /** Between two documents with no heading between them: a rule (`* * *`, `---`), or this text, centred. */
   separator?: string;
   /** Its export style's id (0471), in place of the workspace's default. */
@@ -69,7 +74,10 @@ interface Options {
   lof: boolean;
   lot: boolean;
   numbering: 'chapters' | 'sections' | null;
+  chapterWords: boolean;
+  chapterLine: boolean;
   figuresByChapter: boolean;
+  parts: boolean;
   separator: string | null;
   style: string | null;
   referenceDoc: string | null;
@@ -102,7 +110,10 @@ export function optionsOf(folder: string, request: Json): Options {
     lof: r.lof === true,
     lot: r.lot === true,
     numbering: r.numbering === 'chapters' || r.numbering === 'sections' ? r.numbering : null,
+    chapterWords: r.chapterWords === true,
+    chapterLine: r.chapterLine === true,
     figuresByChapter: r.figuresByChapter === true,
+    parts: r.parts === true,
     separator: text(r.separator, 100),
     style: typeof r.style === 'string' && STYLE_ID.test(r.style) ? r.style : null,
     referenceDoc: text(r.referenceDoc, 1000) && bare(text(r.referenceDoc, 1000)!),
@@ -182,7 +193,7 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
   const isFront = (i: BookItem) => i.kind === 'document' && frontMatter.has(i.path);
   const items = [
     ...bookItems(folder, entries, orders, o.exclude, o.noHeading, folderTexts(ctx)).filter(isFront),
-    ...bookItems(folder, entries, orders, [...o.exclude, ...frontMatter], o.noHeading, folderTexts(ctx)),
+    ...bookItems(folder, entries, orders, [...o.exclude, ...frontMatter], o.noHeading, folderTexts(ctx), o.parts),
   ];
   const docs = items.flatMap((i) => (i.kind === 'document' ? [i.path] : []));
   if (!docs.length) return `${folder ? `${folder}/` : 'The workspace'} has no documents to compile${o.exclude.length ? ' that are not left out' : ''}.`;
@@ -227,7 +238,7 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
     } else parts.push({ kind: 'document', level: i.level, title, text, anchor });
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;
-  const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, lof: o.lof, lot: o.lot, numbering: o.numbering, figuresByChapter: o.figuresByChapter, separator: o.separator, style: o.style, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
+  const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, lof: o.lof, lot: o.lot, numbering: o.numbering, chapterWords: o.chapterWords, chapterLine: o.chapterLine, figuresByChapter: o.figuresByChapter, separator: o.separator, style: o.style, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
   // Its documents' comments, in a Word book where asked for (0999): the core puts them in, each in its document's part.
   return { text, folders: [...new Set(docs.map(folderOf))], files, anchors, ...(o.comments && format === 'docx' ? { comments: true } : {}) };
 }

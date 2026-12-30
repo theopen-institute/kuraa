@@ -10,7 +10,8 @@
 // Suggestions (0217): above what is found, the keys a word being typed may be, or after a key's colon the values in
 // use; while nothing is typed, what a search can be narrowed by. One taken is put in the field (its `set`), the cursor
 // after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, first,
-// each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name. Patterns
+// each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name. Its documents may be opened together
+// (1116), as one text. Patterns
 // between slashes (0593: /sea(s|side)\b/) are regular expressions, found as phrases are; one that is not is said in the
 // summary. What is found is kept live (0593): searched again as Search's host part tells that files or open documents
 // changed, what is shown staying until the new answer comes.
@@ -242,6 +243,22 @@ function parts(l: SearchLine): { text: string; found: boolean }[] {
   if (at < l.text.length) out.push({ text: l.text.slice(at), found: false });
   return out;
 }
+/**
+ * The documents found, shown together (1116), as those chosen in the file list are: offered for two or more. By words,
+ * every one found is asked for, as a saved search's list is, where only the first are listed here.
+ */
+const isDocument = (f: SearchFile) => !!props.ctx.files.typeOf(f.path)?.prose;
+const mayOpenTogether = computed(() => (result.value?.files.filter(isDocument).length ?? 0) > 1);
+async function openTogether(e: MouseEvent) {
+  const how = { in: openIn(e) };
+  try {
+    const all = words.value && result.value?.truncated ? await props.ctx.route(SEARCH, { query: { q: searched.value, list: '1' } }) : result.value;
+    const paths = (all?.files ?? []).filter(isDocument).map((f) => f.path);
+    if (!props.ctx.window.showFiles(paths, undefined, how)) props.ctx.notify(S.togetherOff, 'warn');
+  } catch (err) {
+    failed.value = props.ctx.explain(err);
+  }
+}
 const openLine = (path: string, l: SearchLine) => props.ctx.files.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
 const openFile = (path: string, e?: MouseEvent) => props.ctx.files.open(path, undefined, { in: e ? openIn(e) : 'here' });
 /** A result's menu (1115): the ways of opening it that fit the window now (1016: a tab, beside, a peek over the page). */
@@ -299,6 +316,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       <p v-else class="search-summary">{{ S.searching }}</p>
       <p v-if="result?.reading" class="search-summary search-reading" data-testid="search-reading">{{ S.reading(result.reading) }}</p>
       <span class="search-bar-tools">
+        <button v-if="mayOpenTogether" type="button" class="search-save" data-testid="search-together" @click="openTogether">{{ S.together }}</button>
         <template v-if="canSave">
           <span v-if="savedNow" class="search-saved-as" data-testid="search-saved-as">{{ S.savedAs(savedNow.name) }}</span>
           <button v-else-if="naming === null" type="button" class="search-save" :title="S.saveHint" data-testid="search-save" @click="startSaving">{{ S.save }}</button>

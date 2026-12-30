@@ -93,12 +93,12 @@ describe('a file’s fields (0766)', () => {
   });
 
   it('keeps an Office file’s in it, as its custom properties, refusing a list', async () => {
-    expect((await read('report.docx')).body).toEqual({ place: 'properties', where: 'in the file, as its custom properties', fields: {}, text: null });
+    expect((await read('report.docx')).body).toEqual({ place: 'properties', where: 'in the file, as its properties', fields: {}, text: null });
     expect((await write('report.docx', 'status: Draft\npages: 3\n')).status).toBe(200);
     expect(strFromU8(unzipSync(new Uint8Array(readFileSync(join(dir, 'report.docx'))))['docProps/custom.xml']!)).toContain('name="status"><vt:lpwstr>Draft</vt:lpwstr></property><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="pages"><vt:i4>3</vt:i4>');
     expect(existsSync(join(dir, 'report.docx.files'))).toBe(false);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Change the fields of report.docx');
-    expect((await read('report.docx')).body).toEqual({ place: 'properties', where: 'in the file, as its custom properties', fields: { status: 'Draft', pages: 3 }, text: 'status: Draft\npages: 3\n' });
+    expect((await read('report.docx')).body).toEqual({ place: 'properties', where: 'in the file, as its properties', fields: { status: 'Draft', pages: 3 }, text: 'status: Draft\npages: 3\n' });
     const r = await write('report.docx', 'authors:\n  - Ada\n  - Grace\n');
     expect(r.status).toBe(400);
     expect(JSON.stringify(await r.json())).toContain('“authors” has more than one value');

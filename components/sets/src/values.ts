@@ -270,6 +270,20 @@ export function fieldsFor(filters: readonly Filter[], properties: readonly Prope
   return fields;
 }
 
+/**
+ * The fields a new document of a set is given: what the conditions set, and the value of the column of the board it is
+ * added in (1116), over what they set of that field; none written where the document has that value by default.
+ */
+export function newFields(filters: readonly Filter[], properties: readonly Property[], title: string, column?: { key: string; value: Value }): Record<string, Value> {
+  const fields = fieldsFor(filters, properties, title);
+  const p = column && properties.find((x) => x.key === column.key);
+  if (!p || isInnate(p.key)) return fields;
+  const value = coerce(column.value, p.type);
+  if (JSON.stringify(value) === JSON.stringify(p.default)) delete fields[p.key];
+  else fields[p.key] = value;
+  return fields;
+}
+
 /** In a sort's order (those without a value last, whichever way; a box not checked is unchecked), else as they came (the folder's order). */
 export function sorted(items: readonly SetItem[], sort: Sort | null, properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[] {
   if (!sort) return [...items];

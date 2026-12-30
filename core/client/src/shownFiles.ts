@@ -2,7 +2,7 @@
 // for features over it, and a search match (0213) or a range of its text a feature opened it at (0511: a coded passage
 // from Retrieve) brought into view in one once it offers its places.
 import type { ComputedRef } from 'vue';
-import type { ShownType } from '@kuraa-writer/kernel';
+import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
 import type { FilePlaces, FormatView } from '@kuraa-writer/format-kit';
 import type { ShownSource, ShownView, ShownViewOptions } from '@kuraa-writer/editor/contract';
 import type { TreeFile } from './api.js';
@@ -22,6 +22,8 @@ export interface ShownFilesContext {
   shownTypes: ComputedRef<ShownType[]>;
   /** Each type's view, by its id. */
   views: () => Record<string, FormatView>;
+  /** A document's type, by its path (formats.ts). */
+  typeAt: (p: string | null) => DocumentType | undefined;
   /** A file of the list, as shown, by path. */
   fileAt: (p: string | null) => TreeFile | null;
   /** What a file is called: its title, or its filename. */
@@ -80,8 +82,16 @@ export function useShownFiles(ctx: ShownFilesContext) {
     // A document's own image too (0109, 0209), opened from the document: not in the list, but the host's.
     const listed = p ? fileByPath.value.get(p) : undefined;
     const id = (ctx.fileAt(p) ?? (listed?.of ? listed : undefined))?.type;
-    return id ? ctx.shownTypes.value.find((t) => t.id === id) : undefined;
+    return (id ? ctx.shownTypes.value.find((t) => t.id === id) : undefined) ?? pictureOf(p);
   };
+  /**
+   * A file of code that a shown type draws too (0209, 1116: an SVG): shown as its picture first, its code one step away,
+   * as a document's Source is. It stays a document, written together and merged by lines.
+   */
+  function pictureOf(p: string | null): ShownType | undefined {
+    const t = p && ctx.typeAt(p)?.lines ? typeOfFile(p) : undefined;
+    return t && ctx.views()[t.id] ? t : undefined;
+  }
   /** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */
   const shownMounts = new Map<string, (element: HTMLElement) => () => void>();
   function shownMountOf(p: string, t: ShownType, tab: string | null) {
@@ -148,12 +158,12 @@ export function useShownFiles(ctx: ShownFilesContext) {
    * The shown type a file is, among those on here: by its media type where given (`image/*` a family's), else by its
    * name; the one of highest priority that matches it.
    */
-  const typeOfFile = (name: string, mediaType?: string): ShownType | undefined => {
+  function typeOfFile(name: string, mediaType?: string): ShownType | undefined {
     const fits = (t: ShownType) => (mediaType
       ? t.mediaType === mediaType || (t.mediaType.endsWith('/*') && mediaType.startsWith(t.mediaType.slice(0, -1)))
       : t.match(name));
     return [...ctx.shownTypes.value].filter(fits).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))[0];
-  };
+  }
   /**
    * A file shown inside a component's element by its type's view (0417 §3: `shown.view`): the workspace's by its path,
    * its bytes from the host; bytes from elsewhere by their name. Its view alone: no feature acts on it, and nothing is
@@ -186,5 +196,5 @@ export function useShownFiles(ctx: ShownFilesContext) {
       };
     },
   };
-  return { shownAt, shownMountOf, revealMatch, shownView };
+  return { shownAt, pictureOf, shownMountOf, revealMatch, shownView };
 }

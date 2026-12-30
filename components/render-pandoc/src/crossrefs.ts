@@ -18,6 +18,7 @@
 // Each kind is counted through the document, or, where the header asks (Quarto's `crossref: chapters`, a book's Export:
 // 1115), within each chapter, as "Figure 2.3": a chapter is a heading of the first level that is numbered. As LaTeX has
 // it, one that is not (`{-}`) goes on from the chapter before it, and before the first there is no chapter to name.
+import { PART } from './parts.js';
 
 /** A glossary term's label (0499), as format-pandoc's crossrefs.ts makes it (a test keeps them the same). */
 export function glossaryId(term: string): string {
@@ -154,6 +155,8 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
     switch (b.t) {
       case 'Header': {
         const [level, attr] = b.c as [number, Attr, Inline[]];
+        // A book's part is above its chapters, not one of them (1116).
+        if (attr[1].includes(PART)) return [b];
         sections.length = level;
         for (let i = 0; i < level - 1; i++) sections[i] ??= 0;
         sections[level - 1] = (sections[level - 1] ?? 0) + 1;

@@ -40,8 +40,8 @@
   "page-kit": {
     "points": {
       "kuraa.page": "6.2",
-      "kuraa.page.files": "1.10",
-      "kuraa.page.window": "1.4",
+      "kuraa.page.files": "1.11",
+      "kuraa.page.window": "1.5",
       "kuraa.drag": "1.0",
       "shell.surfaces": "2.9",
       "editor.footer": "1.0",
@@ -50,7 +50,7 @@
       "kuraa.file-marks": "1.1",
       "shell.menus": "2.3",
       "shell.settings": "1.3",
-      "shell.tabs": "2.3",
+      "shell.tabs": "2.4",
       "shell.document-surface": "1.1",
       "shell.views": "1.4",
       "shell.popup-menus": "1.0",
@@ -167,7 +167,7 @@
       "editor.plugins": "1.4",
       "editor.overTitle": "1.1",
       "editor.underTitle": "1.0",
-      "editor.embed": "1.1"
+      "editor.embed": "1.2"
     },
     "served": {}
   },

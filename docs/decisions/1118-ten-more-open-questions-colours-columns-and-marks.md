@@ -50,11 +50,13 @@ changes: [0096, 0142, 0149, 0150, 0179, 0210, 0216, 0220, 0413, 0999]
 - Zotero not reached, a PDF kept on this computer is shown without its marks, and nothing says so.
 - *Only yours* leaves out your replies to others' comments, as the Comments panel's does.
 - Where two documents have one title, a bookmark's `#` offers the first's headings: type the path instead.
-- New: `details.fields` 1.0, `search.properties` 1.1 (`names`), `shown.view` 1.5 (`PageLayer.place`), `kuraa.renders` 1.2,
-  `kuraa.compile-folder` 1.2, `kuraa.document-comments` 1.1, `references.sources` 1.1. Each only adds.
+- New: `details.fields` 1.0, `search.properties` 1.1 (`names`), `shown.view` 1.5 (`PageLayer.place`), `kuraa.drag` 1.1
+  (`together`), `kuraa.renders` 1.2, `kuraa.compile-folder` 1.2, `kuraa.document-comments` 1.1, `references.sources` 1.1.
+  Each only adds.
 
 ## Faults found
 
 - Labels and keywords of a document changed without being opened were missing from Document details' lists until the
   next start: they are read again after each commit.
 - A tag half typed was wiped when others' values arrived.
+- An undo asked for while a move was still being written undid what was done before it: it undoes that move.

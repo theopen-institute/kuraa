@@ -2,10 +2,13 @@
 // asked of the host half as it comes into use, and again when that says one
 // changed; for the file tree's marks and the panel's suggestions.
 import { shallowRef } from 'vue';
-import type { PageContext } from '@kuraa-writer/page-kit';
-import { readProperty, type Property } from '@kuraa-writer/sets/contract';
-import { DEFAULT_STATUSES, readKeywordColours, type Details } from './details.js';
+import type { FeatureSettings, PageContext } from '@kuraa-writer/page-kit';
+import type { Property } from '@kuraa-writer/sets/contract';
+import type { DetailsFields } from './contract.js';
+import { colourOf, DEFAULT_STATUSES, readColours, type Details } from './details.js';
 import { DOCUMENTS } from './routes.js';
+import { chosenNames, fieldNames, ownFields } from './settings.js';
+import { S } from './strings.js';
 
 export const known = shallowRef<Record<string, Details>>({});
 let asked = 0;
@@ -40,39 +43,39 @@ export function used(pick: (d: Details) => (string | null)[]): string[] {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v);
 }
 
-/** The statuses offered: the workspace's, else a draft's usual stages. */
-export function statusesOf(ctx: PageContext): string[] {
+/** The workspace's settings as they are now; none while they are not known yet. */
+function settingsOf(ctx: PageContext): FeatureSettings {
   try {
-    const s = ctx.status().settings.statuses;
-    if (Array.isArray(s)) {
-      const list = s.filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim());
-      if (list.length) return list;
-    }
-  } catch { /* not known yet */ }
-  return DEFAULT_STATUSES;
-}
-
-/** The colours the workspace chose for keywords (0210). */
-export function keywordColours(ctx: PageContext): Record<string, string> {
-  try {
-    return readKeywordColours(ctx.status().settings.keywordColours);
+    return ctx.status().settings ?? {};
   } catch {
     return {};
   }
 }
 
-/** The workspace's own fields (0210), every document's: kept as a set's properties are (0142), in its settings. */
-export function fieldsOf(ctx: PageContext): Property[] {
-  try {
-    const v = ctx.status().settings.fields;
-    if (!Array.isArray(v)) return [];
-    const seen = new Set<string>();
-    return v.map(readProperty).filter((p): p is Property => !!p && !reservedField(p.key) && !seen.has(p.key) && !!seen.add(p.key));
-  } catch {
-    return [];
-  }
+/** The statuses offered: the workspace's, else a draft's usual stages. */
+export function statusesOf(ctx: PageContext): string[] {
+  const s = settingsOf(ctx).statuses;
+  const list = Array.isArray(s) ? s.filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim()) : [];
+  return list.length ? list : DEFAULT_STATUSES;
 }
 
-/** Header fields a workspace's field cannot be: the details' own, and those the core and other components keep (any `kuraa-` one, 0207). */
-const RESERVED = new Set(['title', 'synopsis', 'label', 'status', 'keywords', 'target-words', 'document-id']);
-export const reservedField = (key: string): boolean => RESERVED.has(key) || key.startsWith('kuraa-') || key.startsWith('file.');
+/** The colours the workspace chose for keywords (0210). */
+export const keywordColours = (ctx: PageContext): Record<string, string> => readColours(settingsOf(ctx).keywordColours);
+
+/** The colours the workspace chose for labels (1118). */
+export const labelColours = (ctx: PageContext): Record<string, string> => readColours(settingsOf(ctx).labelColours);
+
+/** What the label and the status are called here (1118): the workspace's names for them, else their own. */
+export const namesOf = (ctx: PageContext): { label: string; status: string } => ({ label: S.label, status: S.status, ...chosenNames(settingsOf(ctx)) });
+
+/** The workspace's own fields (0210), every document's. */
+export const fieldsOf = (ctx: PageContext): Property[] => ownFields(settingsOf(ctx));
+
+/** What other components ask of the details (1118): the fields' names, the statuses, the colours. */
+export const detailsFields = (ctx: PageContext): DetailsFields => ({
+  names: () => fieldNames(settingsOf(ctx)),
+  statuses: () => statusesOf(ctx),
+  labelColour: (label) => colourOf(label, labelColours(ctx)),
+  keywordColour: (keyword) => colourOf(keyword, keywordColours(ctx)),
+  own: () => fieldsOf(ctx),
+});

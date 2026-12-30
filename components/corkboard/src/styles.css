@@ -10,6 +10,8 @@
 .corkboard-crumb:hover { color: var(--text); text-decoration: underline; }
 .corkboard-crumb-sep { color: var(--muted); }
 .corkboard-summary { color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.corkboard-columns { margin-left: auto; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
+.corkboard-columns + .corkboard-views { margin-left: 0; }
 .corkboard-views { margin-left: auto; display: inline-flex; gap: 0; }
 .corkboard-views button { border-radius: 0; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
 .corkboard-views button:first-child { border-radius: var(--r-6) 0 0 var(--r-6); }
@@ -54,13 +56,21 @@
   flex: 1; box-sizing: border-box; min-height: 0; margin: -3px -5px; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-4);
   background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-13); line-height: 1.4; resize: none;
 }
+/* Its keywords, each in its colour, above its foot. */
+.corkboard-keywords { margin-top: auto; }
+.corkboard-keywords + .corkboard-card-foot { margin-top: 0; }
 .corkboard-card-foot { margin-top: auto; display: flex; gap: var(--sp-8); flex-wrap: wrap; align-items: baseline; font-size: var(--fs-11); color: var(--muted); }
 .corkboard-label { color: var(--text); }
 .corkboard-words { margin-left: auto; font-variant-numeric: tabular-nums; }
 .corkboard-rows { font-size: var(--fs-13); }
-.corkboard-rows-head, .corkboard-row { display: grid; grid-template-columns: minmax(12em, 3fr) minmax(8em, 2fr) minmax(8em, 2fr) 6em 7em; column-gap: var(--sp-10); align-items: center; }
+.corkboard-rows-head, .corkboard-row { display: grid; grid-template-columns: var(--corkboard-columns); column-gap: var(--sp-10); align-items: center; }
 .corkboard-rows-head { font-size: var(--fs-11); font-weight: 600; color: var(--muted); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--border); }
-.corkboard-row { padding: var(--sp-4) var(--sp-6) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: grab; position: relative; }
+/* A heading: the outline sorted by it. */
+.corkboard-rows-head button { max-width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.corkboard-rows-head button:hover { color: var(--text); }
+.corkboard-row { padding: var(--sp-4) var(--sp-6) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); position: relative; }
+.corkboard-arrangeable .corkboard-row { cursor: grab; }
+.corkboard-rows .corkboard-row.corkboard-opens { cursor: pointer; }
 /* A folder's row: tinted, its name in the folder's colour. */
 .corkboard-row.corkboard-folder { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 /* Chosen with others (1117), marked as the file tree marks its rows. */
@@ -68,18 +78,28 @@
 .corkboard-card.corkboard-chosen { outline: 1px solid var(--accent); }
 .corkboard-row.corkboard-folder .corkboard-row-title button { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
 .corkboard-rows .corkboard-num { text-align: right; font-variant-numeric: tabular-nums; }
-.corkboard-rows input { width: 100%; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); }
-.corkboard-rows input:hover, .corkboard-rows input:focus { border-color: var(--border); background: var(--panel); }
-.corkboard-rows input.corkboard-num { text-align: right; }
+.corkboard-rows [role='cell'] { min-width: 0; }
+.corkboard-rows [role='cell'] > input { width: 100%; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); }
+.corkboard-rows [role='cell'] > input:hover, .corkboard-rows [role='cell'] > input:focus { border-color: var(--border); background: var(--panel); }
+.corkboard-rows [role='cell'] > input.corkboard-num { text-align: right; }
+/* The keywords and the workspace's own fields, drawn by the inspector's field: as quiet as the others until pointed at. */
+.corkboard-field :is(input:not([type='checkbox']), select) { border: 1px solid var(--border); border-radius: var(--r-4); background: none; color: inherit; font: inherit; padding: var(--sp-2) var(--sp-4); }
+/* What a file that is no document was given, read alone: in line with the fields above and below. */
+.corkboard-given { padding: 0 var(--sp-4); overflow-wrap: anywhere; }
+/* The room to type another keyword in, after those there are: none until it is typed in, so a row is no taller for it. */
+.corkboard-rows .corkboard-field:not(:focus-within) div > span ~ input[type='text'] { position: absolute; width: 0; min-width: 0; padding: 0; border: 0; }
+@media (hover: hover) {
+  .corkboard-field:not(:hover, :focus-within) { --border: transparent; --bg: transparent; }
+}
 /* The synopsis: a second line of its own, under the title, indented. */
 .corkboard-row-synopsis { grid-column: 1 / -1; padding-left: var(--sp-22); }
 .corkboard-row-synopsis input { color: var(--muted); font-size: var(--fs-12); }
 .corkboard-row-synopsis input:focus { color: var(--text); }
 .corkboard-row-synopsis.corkboard-muted { padding-top: var(--sp-2); }
-.corkboard-row-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.corkboard-row-title button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer; color: var(--text); }
+.corkboard-row-title { display: flex; align-items: center; }
+.corkboard-row-title button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer; color: var(--text); }
 .corkboard-row-title button:hover { text-decoration: underline; }
-.corkboard-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.corkboard-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .corkboard-row.corkboard-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .corkboard-row.corkboard-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 /* A narrow pane (a phone's, 0348): two cards a row, as a board of index cards is, each no taller than it needs; one
@@ -88,10 +108,14 @@
   .corkboard-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-10); }
   .corkboard-card { min-height: 110px; padding: var(--sp-8) var(--sp-10); }
   .corkboard-card-title { overflow-wrap: anywhere; }
-  /* The outline's five columns were 41em at least, wider than a phone: the title a line of its own, its details in
-     four columns under it, the synopsis under those. */
-  .corkboard-rows-head, .corkboard-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 4em 5em; row-gap: var(--sp-2); }
-  .corkboard-rows-head > :first-child, .corkboard-row-title { grid-column: 1 / -1; }
+}
+/* The outline's columns do not fit a narrow pane: the title a line of its own, its details under it, a number or a box a
+   sixth of the width, tags the whole of it, the rest a third, each where there is room; the synopsis under those. */
+@container (max-width: 600px) {
+  .corkboard-rows-head, .corkboard-row { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: dense; row-gap: var(--sp-2); }
+  .corkboard-rows-head > *, .corkboard-row > * { grid-column: span 2; }
+  .corkboard-rows .corkboard-is-number, .corkboard-rows .corkboard-is-checkbox { grid-column: span 1; }
+  .corkboard-rows-head > :first-child, .corkboard-rows .corkboard-row-title, .corkboard-rows .corkboard-row-synopsis, .corkboard-rows .corkboard-is-tags { grid-column: 1 / -1; }
   .corkboard-row-synopsis { padding-left: 0; }
 }
 /* A touch screen: no hover to show where the outline's fields are, so they are shown faintly. The view is the app's
@@ -99,5 +123,5 @@
    field, keeps its own long press, as the client's styles give it back to what is typed in. */
 @media (hover: none) {
   .corkboard-view { -webkit-user-select: none; user-select: none; }
-  .corkboard-rows input { border-color: color-mix(in srgb, var(--border) 70%, transparent); border-radius: var(--r-4); }
+  .corkboard-rows [role='cell'] > input { border-color: color-mix(in srgb, var(--border) 70%, transparent); border-radius: var(--r-4); }
 }

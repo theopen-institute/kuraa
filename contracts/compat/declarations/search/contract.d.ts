@@ -47,6 +47,14 @@ interface PropertySource {
      * suggestions, for every file. Not waited for beyond a few seconds: then, and where it fails, taken as nothing.
      */
     values(paths: readonly string[], keys: readonly string[]): Promise<PropertyValues> | PropertyValues;
+    /**
+     * What it calls fields of documents' headers, by their keys (Document details' `label`, called POV here, 1118): each
+     * shown by that name where a set's property would be by its column's, still typed and kept by its key. Asked as the
+     * field's suggestions are. @since search.properties 1.1
+     */
+    names?(): {
+        [field: string]: string;
+    };
 }
 /** `search.properties` 1.x, a contribution point: Search's point, on the host: properties other components add (0218). */
 declare const PROPERTIES: _kuraa_writer_feature_kit.ContributionPoint<PropertySource>;

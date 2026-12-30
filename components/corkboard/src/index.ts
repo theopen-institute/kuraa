@@ -1,23 +1,25 @@
 // The corkboard and the outline (docs/decisions/0096-corkboard-and-outline.md):
 // a folder's documents and folders, in the file tree's order, as index cards or
 // as rows, in the main area. Its host half gives what they show of each: a
-// document's synopsis, label and status (its header: Document details', 0094),
+// document's synopsis, label, status and keywords (its header: Document details', 0094),
 // its words and its target; a folder's documents and words, all through it.
 // It tells its client halves when a document there is saved, or files move.
 //
-//   its routes   GET cards?folder=, and POST chosen-cards for the files and folders chosen together (./routes.ts)
-import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
+//   its routes   GET cards?folder=&fields=, and POST chosen-cards for the files and folders chosen together (./routes.ts)
+import { defineHost, route, type Json, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { detailsOf, detailsOfText } from '@kuraa-writer/details/contract';
 import { proseWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
 import { CARDS, CHOSEN_CARDS } from './routes.js';
 
-/** A document's card: its details, words and target. */
+/** A document's card: its details, words and target; and the fields of its header that were asked for, as YAML has them. */
 export interface DocumentCard {
   synopsis: string | null;
   label: string | null;
   status: string | null;
+  keywords: string[];
   words: number;
   target: number | null;
+  fields: { [key: string]: Json };
 }
 
 /** A folder's card: its documents and their words, all through it; its own text's synopsis, where it has text (0147). */
@@ -49,8 +51,12 @@ function ofChosen(chosen: readonly string[]): CardOf {
   };
 }
 
-/** What cards show: the documents', and the folders'. */
-async function cards(ctx: WorkspaceContext, cardOf: CardOf): Promise<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }> {
+/** Of a file's fields, those asked for that it has a value for, made plain data. */
+const asked = (fields: { readonly [key: string]: unknown }, keys: readonly string[]) =>
+  JSON.parse(JSON.stringify(Object.fromEntries(keys.filter((k) => Object.hasOwn(fields, k) && fields[k] !== null && fields[k] !== undefined).map((k) => [k, fields[k]])))) as DocumentCard['fields'];
+
+/** What cards show: the documents', with these fields of their headers, and the folders'. */
+async function cards(ctx: WorkspaceContext, cardOf: CardOf, keys: readonly string[] = []): Promise<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }> {
   const documents: Record<string, DocumentCard> = {};
   const folders: Record<string, FolderCard> = {};
   const all = await ctx.list();
@@ -73,15 +79,15 @@ async function cards(ctx: WorkspaceContext, cardOf: CardOf): Promise<{ documents
     if (!type?.prose) {
       // Any other file (a PDF, a picture): the details it was given (0766, 1115), where it was.
       const fields = card === p ? await ctx.fields(p) : null;
-      const { synopsis, label, status } = detailsOf((k) => fields?.[k]);
-      if (synopsis || label || status) documents[p] = { synopsis, label, status, words: 0, target: null };
+      if (fields && Object.keys(fields).length) documents[p] = { ...detailsOf((k) => fields[k]), words: 0, target: null, fields: asked(fields, keys) };
       continue;
     }
     const text = (await ctx.read(p)) ?? '';
     const words = proseWords(type, text) ?? 0;
     if (card === p) {
       const d = detailsOfText(type, text);
-      documents[p] = { synopsis: d.synopsis, label: d.label, status: d.status, words, target: targetOf(type.header?.read(text)?.['target-words']) };
+      const header = type.header?.read(text) ?? {};
+      documents[p] = { ...d, words, target: targetOf(header['target-words']), fields: asked(header, keys) };
     } else {
       const sub = card.slice(0, -1);
       const f = folders[sub] ?? { documents: 0, words: 0 };
@@ -102,8 +108,8 @@ export const corkboardFeature = defineHost({
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     return {
       routes: [
-        route(CARDS, ({ query }) => cards(ctx, inFolder((query.folder ?? '').replace(/^\/+|\/+$/g, '')))),
-        route(CHOSEN_CARDS, ({ body }) => cards(ctx, ofChosen(body.paths))),
+        route(CARDS, ({ query }) => cards(ctx, inFolder((query.folder ?? '').replace(/^\/+|\/+$/g, '')), (query.fields ?? '').split(',').filter(Boolean))),
+        route(CHOSEN_CARDS, ({ body }) => cards(ctx, ofChosen(body.paths), body.fields)),
       ],
       close: () => stops.forEach((s) => s()),
     };

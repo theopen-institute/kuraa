@@ -117,3 +117,43 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await detailsSettings({});
   }
 });
+
+test('the label called POV and coloured in Settings: said so in the inspector, the file tree and Search, the header’s key as it is', async ({ page }) => {
+  const folder = `names-${Date.now().toString(36)}`;
+  const a = `${folder}/a.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: a, content: '---\ntitle: Arrival\nlabel: Mara\n---\n\nThey come by sea.\n' }) })).status).toBe(201);
+  try {
+    await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+    await page.getByTestId(`file:${a}`).click();
+    await expect(page.getByTestId('status')).toContainText('Connected');
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('menu-inspector').click();
+    const field = page.locator('.details-section-field', { has: page.getByTestId('details-label') });
+    await expect(field).toContainText('Label');
+
+    // Its settings, by the Fields section's way there.
+    await page.getByTestId('details-fields-settings').click();
+    await page.getByTestId('details-name-label').fill('POV');
+    await page.getByTestId('details-name-label').press('Enter');
+    await expect(page.getByTestId('details-labels-setting')).toContainText('POV colours');
+    await page.getByTestId('details-labels-setting').getByLabel('Colour of Mara').selectOption('#8e44ad');
+    await page.keyboard.press('Escape');
+    await expect(field).toContainText('POV');
+    const mark = page.getByTestId(`mark:label:${a}`);
+    await expect(mark.locator('.files-tree-mark-dot')).toHaveCSS('background-color', 'rgb(142, 68, 173)');
+    await expect(page.getByTestId(`file:${a}`)).toHaveAttribute('title', /POV: Mara/);
+    const named = async () => ((await (await api('/api/features/search/properties')).json()) as { fields: { key: string; name?: string }[] }).fields.find((f) => f.key === 'label')?.name;
+    await expect.poll(named).toBe('POV');
+    expect(readIn(a)).toContain('label: Mara\n');
+
+    // An empty name is its own again.
+    await page.getByTestId('details-fields-settings').click();
+    await page.getByTestId('details-name-label').fill('');
+    await page.getByTestId('details-name-label').press('Enter');
+    await expect(page.getByTestId('details-labels-setting')).toContainText('Label colours');
+    await page.keyboard.press('Escape');
+    await expect(field).toContainText('Label');
+  } finally {
+    await detailsSettings({});
+  }
+});

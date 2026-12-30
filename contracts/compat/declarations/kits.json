@@ -196,7 +196,9 @@
     "served": {}
   },
   "details": {
-    "points": {},
+    "points": {
+      "details.fields": "1.0"
+    },
     "served": {}
   },
   "devices": {
@@ -275,7 +277,7 @@
   },
   "search": {
     "points": {
-      "search.properties": "1.0"
+      "search.properties": "1.1"
     },
     "served": {}
   },

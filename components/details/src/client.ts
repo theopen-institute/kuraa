@@ -1,20 +1,22 @@
 // Document details' page part (0094, 0210; 0417 §3): its parts of the inspector (a document's synopsis; its label,
 // status and keywords, keywords as coloured tags; the workspace's own fields), a label's colour by each document in the
 // file tree (its label and status said on pointing: a file mark, `kuraa.file-marks`, 0417 §6), and its settings
-// (`shell.settings`): the workspace's statuses, fields and keywords' colours.
+// (`shell.settings`): the label's and the status's names, the workspace's statuses, fields and colours. What those
+// settings say of the fields it gives other components too (`details.fields`, 1118).
 //
 // Sealed (0426): it imports only what the page shares (the kit, the inspector's and sets' contracts, feature-ui, Vue) and
 // its own files; its look is its own (`styles`, from styles.css, every class it draws starting "details-"), the classes
 // its sections share its own too (`details-section-field`, `-quiet`, `-link`, with the inspector's rules for its own).
 // dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere. It reads a document's
 // details from its header, as its type reads it (`header.read`), never its nodes.
-import { createApp, defineAsyncComponent, type Component } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
+import { createApp, defineAsyncComponent, watch, type Component } from 'vue';
+import { contribute, definePage, KURAA_FILE_MARKS, offer, SHELL_SETTINGS, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import DetailsSection from './DetailsSection.vue';
 import FieldsSection from './FieldsSection.vue';
-import { hasDetails, labelColour } from './details.js';
-import { forget, known, load } from './store.js';
+import { DETAILS_FIELDS } from './contract.js';
+import { hasDetails } from './details.js';
+import { detailsFields, forget, known, labelColours, load, namesOf } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -42,6 +44,9 @@ export const detailsPage = definePage('details', (ctx) => {
   forget();
   void load(ctx);
   ctx.onMessage(() => void load(ctx));
+  const fields = detailsFields(ctx);
+  // The marks say a label by its name and its colour, which the workspace's settings may change (1118).
+  const stopMarks = watch(() => JSON.stringify([namesOf(ctx), labelColours(ctx)]), () => ctx.files.marksChanged());
   return {
     // A document's header set by its path (0136): what was typed in a section for a document no longer the open one.
     contributes: [
@@ -51,10 +56,10 @@ export const detailsPage = definePage('details', (ctx) => {
         mark(path): FileMark | null {
           const d = known.value[path];
           if (!d?.label) return null;
-          return { label: S.mark(d.label, d.status), color: labelColour(d.label), testid: `mark:label:${path}` };
+          return { label: S.mark(namesOf(ctx), d.label, d.status), color: fields.labelColour(d.label), testid: `mark:label:${path}` };
         },
       }),
-      // The workspace's statuses, fields and keywords' colours, in Settings.
+      // The fields' names, the workspace's statuses, fields and colours, in Settings.
       contribute(SHELL_SETTINGS, {
         place: 'workspace',
         label: S.settings,
@@ -66,8 +71,12 @@ export const detailsPage = definePage('details', (ctx) => {
         },
       }),
     ],
+    services: [offer(DETAILS_FIELDS, fields)],
     styles: STYLES,
-    close: forget,
+    close() {
+      stopMarks();
+      forget();
+    },
   };
 });
 

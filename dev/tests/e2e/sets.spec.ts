@@ -1075,7 +1075,7 @@ test('a set as a board: a column for each value of a choice, a card moved to ano
   const board = () => page.locator('[data-testid^="set-board-column:"]').evaluateAll((els) => els.map((el) =>
     `${(el as HTMLElement).dataset.testid!.slice('set-board-column:'.length)}: ${[...el.querySelectorAll<HTMLElement>('[data-path]')].map((c) => c.dataset.path!.replace(/^.*\//, '')).join(' ')}`.trim()));
   await expect.poll(board).toEqual(['To do:', 'Doing: report.md', 'Done:', 'Waiting: roof.md', ': milk.md map.png']);
-  await expect(column('').getByRole('heading')).toHaveText('No Status');
+  await expect(column('').getByRole('heading')).toHaveText('No Status'); // stale-specs: No Status is the board's column of those without one, by its choice's name
   // A card's other values, its column's left out; nothing written by looking.
   await expect(card('report.md')).toContainText('high');
   await expect(card('report.md')).not.toContainText('Doing');

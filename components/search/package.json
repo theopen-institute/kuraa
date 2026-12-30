@@ -34,7 +34,7 @@
       "shell.tabs": "2.0"
     },
     "provides": {
-      "search.properties": "1.0"
+      "search.properties": "1.1"
     },
     "may": ["workspace.edit", "workspace.delete", "notify"]
   },

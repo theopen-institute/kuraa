@@ -20,13 +20,14 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
+import { DETAILS_FIELDS } from '@kuraa-writer/details/contract';
 import { openChoiceOf, openChoices } from './opens.js';
 import { arranged, columnsOf, moved, useArranging } from './arrange.js';
 import { boardColumns, boardOf, groupers } from './board.js';
 import { calendarOf, datesOf } from './calendar.js';
 import { chipsOf, innateText, type Chip } from './chips.js';
 import { isInnate, type DocumentSet, type Filter, type Property, type Value } from './set.js';
-import { filtered, isFinished, newFields, parseInput, shown, sorted, usedValues, valueOf, asWritten, type FilterKind, type SetItem } from './values.js';
+import { filtered, isFinished, newFields, nextSort, parseInput, shown, sorted, usedValues, valueOf, asWritten, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
@@ -524,6 +525,8 @@ function updateColumns(p: { properties?: Property[]; titleAt?: number; body?: bo
   const as = { ...(gone(s.board) ? { board: null } : {}), ...(gone(s.calendar) ? { calendar: null } : {}) };
   change({ ...(p.properties ? { properties: p.properties } : {}), ...as, list });
 }
+/** What Document details calls a header's field here (1118), for a column made of one: `label` added as POV, where that is its name. */
+const nameOfField = (key: string) => ctx.service(DETAILS_FIELDS)?.names()[key] ?? null;
 const sortName = computed(() => {
   const s = set.value?.list.sort;
   if (!s) return null;
@@ -531,8 +534,7 @@ const sortName = computed(() => {
 });
 /** A column's heading clicked: sorted by it, the other way, then the folder's order again. */
 function sortBy(key: string) {
-  const s = set.value?.list.sort;
-  change({ list: { sort: s?.key !== key ? { key, descending: false } : !s.descending ? { key, descending: true } : null } });
+  change({ list: { sort: nextSort(set.value?.list.sort ?? null, key) } });
 }
 const sortMark = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? ' ▼' : ' ▲') : '');
 const ariaSort = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? 'descending' : 'ascending') : undefined);
@@ -971,7 +973,7 @@ function renameTitle(e: MouseEvent) {
       </div>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />
-        <SetColumns v-else-if="dropped === 'columns'" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" />
+        <SetColumns v-else-if="dropped === 'columns'" :set="set" :items="items" :drag="ctx.drag" :name-of="nameOfField" @update="updateColumns" />
         <SetFields
           v-else-if="dropped === 'fields' && fieldsItem"
           :key="fieldsItem.path"

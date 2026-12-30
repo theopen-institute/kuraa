@@ -6,28 +6,38 @@
 //
 //   its routes   GET documents (./routes.ts)
 //   it writes    nothing: details are set in the open document, as any edit
-//   its settings statuses: the statuses offered (a draft's usual stages, where none)
+//   its settings statuses: the statuses offered (a draft's usual stages, where none);
+//                names: what the label and the status are called (1118); its own fields; the labels' and keywords' colours
 import { z } from 'zod';
-import { defineHost, route } from '@kuraa-writer/host-kit';
+import { contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { PROPERTIES, type PropertySource } from '@kuraa-writer/search/contract';
 import { detailsOfText, hasDetails, isEmpty, type Details } from './details.js';
 import { DOCUMENTS } from './routes.js';
+import { fieldNames } from './settings.js';
 
 export { detailsOfText, type Details } from './details.js';
 
+const colours = (of: string) => z.record(z.string(), z.string().regex(/^\s*#[0-9a-f]{3,8}\s*$/i, `a ${of}’s colour is written as #rrggbb`)).nullish();
 /**
  * The workspace's settings for details (0417 §8: checked as saved, a save that does not match refused, saying why): the
- * statuses offered, keywords' colours, and its own fields (0210), each null or left out for none. What each holds is read
- * again, leniently, where it is used (store.ts).
+ * statuses offered, keywords' and labels' colours, what the label and the status are called (1118), and its own fields
+ * (0210), each null or left out for none. What each holds is read again, leniently, where it is used (settings.ts, store.ts).
  */
 export const DetailsSettings = z.object({
   statuses: z.array(z.string()).nullish(),
-  keywordColours: z.record(z.string(), z.string().regex(/^\s*#[0-9a-f]{3,8}\s*$/i, 'a keyword’s colour is written as #rrggbb')).nullish(),
+  keywordColours: colours('keyword'),
+  labelColours: colours('label'),
+  names: z.object({ label: z.string().nullish(), status: z.string().nullish() }).nullish(),
   fields: z.array(z.looseObject({ key: z.string() })).nullish(),
 });
+
+/** Search told what the workspace calls its documents' fields (1118): `label` shown as POV, where that is its name here. */
+const searchNames = (ctx: WorkspaceContext): PropertySource => ({ properties: [], values: () => ({}), names: () => fieldNames(ctx.settings()) });
 
 export const detailsFeature = defineHost({
   id: 'details',
   settings: DetailsSettings,
+  contributes: [contributeOpened(PROPERTIES, searchNames)],
   workspace(ctx) {
     /** What is known of each document's details, by path: only those with any. */
     let known: Map<string, Details> | null = null;
@@ -109,6 +119,8 @@ export const detailsFeature = defineHost({
       })),
       ctx.on('delete', ({ path }) => follow(() => drop(path))),
       ctx.on('merge', ({ paths }) => follow(() => reread(paths))),
+      // Made here with its details, or its header changed without its room (the outline's label, 1118): neither is a save.
+      ctx.on('commit', ({ paths }) => follow(() => reread(paths))),
     ];
     return {
       routes: [route(DOCUMENTS, async () => ({ documents: Object.fromEntries(await all()) }))],

@@ -9,6 +9,7 @@
 // title page, a table of contents, numbering, a Word template, a cover). What
 // is asked to be left out (a document, or a folder with all in it) is. A
 // folder may give its documents no titles: they run on, a separator between.
+// A document of the book's front matter (1113) goes before all of it.
 // A folder with text of its own (0147) is headed by its text's title, its text
 // first under it, its own headings one level down.
 import { arranged, byShownName, draftNames, inAppFolder, isAppPath, KEEP_FILE, type FolderTexts } from '@kuraa-writer/feature-kit/workspace';
@@ -117,6 +118,13 @@ export function anchored(text: string, anchor: string): string {
 /** A heading at a level, at `######` at most. */
 const heading = (level: number, text: string) => `${'#'.repeat(Math.min(6, Math.max(1, level)))} ${text}`;
 
+/** A heading with an identifier: in the braces it ends with where they mark it (`# Preface {-}`), as Pandoc reads the last braces alone. */
+const identified = (line: string, anchor: string | undefined) => {
+  if (!anchor) return line;
+  const marked = /\{((?:\s*(?:-|\.[\w-]+))+\s*)\}\s*$/.exec(line);
+  return marked ? `${line.slice(0, marked.index)}{#${anchor} ${marked[1]!.trim()}}` : `${line} {#${anchor}}`;
+};
+
 /** ATX headings `by` levels down (a document's own sections, under its title), outside fenced code; past `######`, at `######`. */
 export function headingsDown(text: string, by = 1): string {
   if (by <= 0) return text;
@@ -143,6 +151,8 @@ export type BookPart = {
   kind: 'document'; title: string | null; text: string; level: number;
   /** Its heading's identifier (0182: links to the document go there); none without a heading of its own. */
   anchor?: string;
+  /** Front matter (1113): between the title page and the contents, on a page of its own, its title not printed. */
+  front?: boolean;
 };
 
 /** What a book says of itself (0106): its title page, and how it is put together. */
@@ -157,6 +167,8 @@ export interface BookMeta {
   lot?: boolean;
   /** Its top-level headings as chapters (Chapter 1: …), or every heading numbered (pandoc's `number-sections`). */
   numbering?: 'chapters' | 'sections' | null;
+  /** Its figures, tables and equations numbered within each chapter, where its chapters are numbered (1113: Figure 2.3). */
+  figuresByChapter?: boolean;
   /** Between two documents with no heading between them: a rule (`* * *`, `---`, `___`), or this text, centred. */
   separator?: string | null;
   /** Its export style's id (0471). */
@@ -194,9 +206,19 @@ export function chapters(text: string): string {
   }).join('\n');
 }
 
+/** The class of the div a front matter document is in, for what renders the book to place it (render-pandoc's front-matter.ts). */
+export const FRONT_MATTER = 'kuraa-front-matter';
+
+/** A document's text without its header, nor its title where it begins with that as a heading. */
+function untitled(text: string, title: string | null): string {
+  const body = withoutHeader(text).trim();
+  return title && body.split('\n', 1)[0]!.trim() === `# ${title}` ? body.slice(body.indexOf('\n') + 1 || body.length).trim() : body;
+}
+
 /**
  * The book: its header (title, subtitle, author; a table of contents, numbered
- * sections, a Word template and a cover where asked), then each folder's
+ * sections, a Word template and a cover where asked), its front matter, each
+ * document of it without its title (1113), then each folder's
  * heading and each document at its level: its title as its heading (unless it
  * begins with that heading already) and its own headings below it; a document
  * without a title, its own headings below its folder's, and the separator
@@ -205,23 +227,26 @@ export function chapters(text: string): string {
 export function joinBook(book: BookMeta | string, parts: readonly BookPart[]): string {
   const meta: BookMeta = typeof book === 'string' ? { title: book } : book;
   const sep = meta.separator ? separatorBlock(meta.separator) : '';
+  const front: string[] = [];
   const out: string[] = [];
   let afterDocument = false;
   for (const p of parts) {
+    if (p.kind === 'document' && p.front) {
+      front.push(`::: {${p.anchor ? `#${p.anchor} ` : ''}.${FRONT_MATTER}}\n${headingsDown(untitled(p.text, p.title))}\n:::`);
+      continue;
+    }
     if (p.kind === 'folder') {
-      out.push(`${heading(p.level, p.name)}${p.anchor ? ` {#${p.anchor}}` : ''}`);
+      out.push(identified(heading(p.level, p.name), p.anchor));
       afterDocument = false;
       continue;
     }
-    const body = withoutHeader(p.text).trim();
+    const body = untitled(p.text, p.title);
     if (!p.title) {
       if (sep && afterDocument) out.push(sep);
       const down = headingsDown(body, p.level - 1);
       out.push(p.anchor ? anchored(down, p.anchor) : down);
     } else {
-      const first = body.split('\n', 1)[0]!.trim();
-      const rest = first === `# ${p.title}` ? body.slice(body.indexOf('\n') + 1 || body.length) : body;
-      out.push(`${heading(p.level, p.title)}${p.anchor ? ` {#${p.anchor}}` : ''}\n\n${headingsDown(rest.trim(), p.level)}`.trim());
+      out.push(`${identified(heading(p.level, p.title), p.anchor)}\n\n${headingsDown(body, p.level)}`.trim());
     }
     afterDocument = true;
   }
@@ -233,9 +258,11 @@ export function joinBook(book: BookMeta | string, parts: readonly BookPart[]): s
   if (meta.lof) header.push('lof: true');
   if (meta.lot) header.push('lot: true');
   if (meta.numbering === 'sections') header.push('number-sections: true');
+  // By chapter only where its chapters show their numbers; as Quarto's header says it.
+  if (meta.numbering && meta.figuresByChapter) header.push('crossref:\n  chapters: true');
   if (meta.style) header.push(`style: ${yaml(meta.style)}`);
   if (meta.referenceDoc) header.push(`reference-doc: ${yaml(meta.referenceDoc)}`);
   if (meta.cover) header.push(`cover-image: ${yaml(meta.cover)}`);
   const text = out.filter(Boolean).join('\n\n');
-  return `---\n${header.join('\n')}\n---\n\n${meta.numbering === 'chapters' ? chapters(text) : text}\n`;
+  return `---\n${header.join('\n')}\n---\n\n${[...front, meta.numbering === 'chapters' ? chapters(text) : text].join('\n\n')}\n`;
 }

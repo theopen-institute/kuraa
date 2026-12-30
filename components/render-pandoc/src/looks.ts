@@ -3,7 +3,8 @@
 // tree is changed before it writes one, as images and columns are (layout.ts):
 //
 //   HTML, EPUB  an inline style (`color`, `background-color`, `text-align`), the classes kept;
-//   PDF         Typst: `#text(fill: …)[…]`, `#highlight(fill: …)[…]`, `#align(…)[…]`, `#set par(justify: true)`;
+//   PDF         Typst: `#text(fill: …)[…]`, `#highlight(fill: …)[…]`, `#align(…)[…]` in a block
+//               of the line's width, `#set par(justify: true)`;
 //   Word        a character style for a span's colours (`Red Text`, `Yellow Background`, `Red Text, Yellow
 //               Background`), a paragraph style for a div's alignment (`Text Centre`), given their look in styles.xml
 //               after pandoc makes them (`lookWordStyles`); a heading's alignment, its own or its div's, on the
@@ -50,6 +51,8 @@ const withKv = (a: Attr, key: string, value: string): Attr => [a[0], a[1], [...a
 const rawInline = (text: string): Node => ({ t: 'RawInline', c: ['typst', text] });
 const rawBlock = (text: string): Node => ({ t: 'RawBlock', c: ['typst', text] });
 const typstColour = (hex: string) => `rgb("${hex}")`;
+/** Blocks aligned in Typst, across the line: pandoc's block for a div is as wide as its words, which leaves nothing to align them in (1113). */
+const typstAligned = (align: Align, list: Node[]): Node[] => [rawBlock(`#block(width: 100%)[#align(${align})[`), ...list, rawBlock(']]')];
 
 /** The CSS for a look. */
 function css(l: Looks): string {
@@ -109,7 +112,7 @@ function block(b: Node, format: LayoutFormat, push?: Looks): Node[] {
     if (format === 'pdf') {
       let out = blocks(inner, format);
       if (l.align === 'justify') out = [rawBlock('#[#set par(justify: true);'), ...out, rawBlock(']')];
-      else if (l.align) out = [rawBlock(`#align(${l.align})[`), ...out, rawBlock(']')];
+      else if (l.align) out = typstAligned(l.align, out);
       if (l.text) out = [rawBlock(`#[#set text(fill: ${typstColour(textHex(l.text))});`), ...out, rawBlock(']')];
       if (l.background) out = [rawBlock(`#block(fill: ${typstColour(bgHex(l.background))}, inset: 0.6em, radius: 2pt, width: 100%)[`), ...out, rawBlock(']')];
       return [{ t: 'Div', c: [attr, out] }];
@@ -129,7 +132,7 @@ function block(b: Node, format: LayoutFormat, push?: Looks): Node[] {
     const align = format === 'docx' ? (l.align ?? push?.align ?? null) : l.align;
     const text = colouredText(content, format, push);
     const header: Node = { t: 'Header', c: [level, align && (format === 'html' || format === 'epub') ? withStyle(attr, `text-align:${align}`) : attr, align && format === 'docx' ? [{ t: 'RawInline', c: ['openxml', `<!--${WORD_ALIGN}${align}-->`] }, ...text] : text] };
-    if (format === 'pdf' && align) return align === 'justify' ? [header] : [rawBlock(`#align(${align})[`), header, rawBlock(']')];
+    if (format === 'pdf' && align) return align === 'justify' ? [header] : typstAligned(align, [header]);
     return [header];
   }
   if (b.t === 'Para' || b.t === 'Plain') return [{ t: b.t, c: colouredText(b.c as Node[], format, push) }];

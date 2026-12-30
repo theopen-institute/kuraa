@@ -90,6 +90,11 @@ test('a document in a document shows the documents it is in, each opened when cl
   await expect(title).toHaveText('The Book');
   // The outermost document is in no document: the file tree is the way to it.
   await expect(crumbs).toHaveCount(0);
+
+  // From the keyboard, Enter on a document's row opens it, as a click does.
+  await page.locator(`[role="treeitem"][data-path="${folder}/book/part"]`).focus();
+  await page.keyboard.press('Enter');
+  await expect(title).toHaveText('Part One');
 });
 
 test('a document dropped onto another goes inside it (the tree’s rows, 0146)', async ({ page }) => {

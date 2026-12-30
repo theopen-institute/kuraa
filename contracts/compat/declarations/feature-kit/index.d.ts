@@ -289,6 +289,76 @@ declare function noticeKindOn(settings: {
 /** A notice as given, or null: a kind's id (whose it is, the host checks) and a title; the rest only where it is words. */
 declare function noticeOf(said: unknown): Notice | null;
 
+/** An event happened once; a condition is true until it is withdrawn. */
+declare const NOTIFICATION_NATURES: readonly ["event", "condition"];
+type NotificationNature = (typeof NOTIFICATION_NATURES)[number];
+/**
+ * How much it asks of the person: `passing`, said once and not kept; `normal`, kept in the list; `urgent`, what asks
+ * something only they can answer, or work of theirs at risk (1114 §3: the one bar over the page).
+ */
+declare const NOTIFICATION_IMPORTANCE: readonly ["passing", "normal", "urgent"];
+type NotificationImportance = (typeof NOTIFICATION_IMPORTANCE)[number];
+/** A key within its source: letters, digits and `. _ : @ / -`, 200 characters at most ("c_81f2", "sync", "doc/a.md"). */
+declare const NOTIFICATION_KEY: RegExp;
+/** A button of a notification's, answered by the component that raised it. */
+interface NotificationAction {
+    id: string;
+    label: string;
+}
+/** What a notification is about, which a click opens: a document of the workspace, and a place in it. */
+interface NotificationAbout {
+    path?: string;
+    anchor?: string;
+}
+/** A notification as a component gives it (`raise`). */
+interface NotificationGiven {
+    /** Stable, from the fact, within the component: raised again with the same key, it takes the earlier one's place. */
+    key: string;
+    /** Its kind, one the component's manifest declares (`notices.kinds`), or the core's for the core's own. */
+    kind: string;
+    /** `event` where unsaid. */
+    nature?: NotificationNature;
+    /** `normal` where unsaid. */
+    importance?: NotificationImportance;
+    /** The persons it is for, by identity ID, where it is not this device's person's alone (1113 §8). */
+    for?: string[];
+    about?: NotificationAbout;
+    /** The person whose act it was, by identity ID: for grouping, and so that none is said of your own. */
+    by?: string;
+    /** What happened, in a line of plain words: "Ana replied to your comment". */
+    title: string;
+    /** A line or two more. */
+    body?: string;
+    /** Several said as one, by a name within the component: "3 replies on Chapter 2". */
+    group?: string;
+    actions?: NotificationAction[];
+}
+/** A notification as the list keeps it (not `Notification`, the browser's own): whose it is and since when, beside what was given. */
+interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'importance' | 'about'> {
+    /** Its key in the list: its source, a colon, and the key given ("comments:c_81f2"). */
+    key: string;
+    /** The component that raised it, by its feature's id; `core` for the core's own. */
+    source: string;
+    nature: NotificationNature;
+    importance: NotificationImportance;
+    /** What it is about: the workspace it was raised in, by its id, and what was given. */
+    about?: NotificationAbout & {
+        workspace?: string;
+    };
+    /** When it was raised: a condition's, when it was first. */
+    at: number;
+}
+/** The most actions a notification has, and the most persons it names. */
+declare const NOTIFICATION_ACTIONS_MOST = 4;
+declare const NOTIFICATION_FOR_MOST = 200;
+/**
+ * A notification as given, or null where it is none: a key, a kind's id and a title; the rest only where it is what
+ * the contract says, its words cut to their length (a title 200 characters, a body 1000).
+ */
+declare function notificationGivenOf(given: unknown): NotificationGiven | null;
+/** A notification's key in the list: its source, a colon, and the key given. */
+declare const notificationKey: (source: string, key: string) => string;
+
 /** A validator that speaks Standard Schema (zod 4, valibot, arktype). */
 interface StandardSchemaV1<Input = unknown, Output = Input> {
     readonly '~standard': StandardSchemaV1.Props<Input, Output>;
@@ -951,5 +1021,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, CORE_NOTICE_KINDS, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, NOTICE_KIND_ID, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, coreNoticeKind, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOf, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, NoticeKindDeclared, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, CORE_NOTICE_KINDS, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, NOTICE_KIND_ID, NOTIFICATION_ACTIONS_MOST, NOTIFICATION_FOR_MOST, NOTIFICATION_IMPORTANCE, NOTIFICATION_KEY, NOTIFICATION_NATURES, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, coreNoticeKind, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOf, noticeKindOn, noticeOf, notificationGivenOf, notificationKey, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, NoticeKindDeclared, NotificationAbout, NotificationAction, NotificationGiven, NotificationImportance, NotificationKept, NotificationNature, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };

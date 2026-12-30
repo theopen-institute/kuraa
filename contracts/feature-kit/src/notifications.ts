@@ -1,0 +1,121 @@
+// Notifications (1113 §2): what the core keeps of what the person should hear of, on each device, for any component to
+// raise and withdraw. Two natures: an event happened once ("Ana replied to your comment"); a condition is true until
+// it is not ("Not syncing"), and is withdrawn when its fact ends. Each has a key that comes from its fact, so that two
+// devices working out the same notification give it the same key, and what is dismissed on one is dismissed on all.
+import { NOTICE_KIND_ID } from './notices.js';
+
+/** An event happened once; a condition is true until it is withdrawn. */
+export const NOTIFICATION_NATURES = ['event', 'condition'] as const;
+export type NotificationNature = (typeof NOTIFICATION_NATURES)[number];
+
+/**
+ * How much it asks of the person: `passing`, said once and not kept; `normal`, kept in the list; `urgent`, what asks
+ * something only they can answer, or work of theirs at risk (1114 §3: the one bar over the page).
+ */
+export const NOTIFICATION_IMPORTANCE = ['passing', 'normal', 'urgent'] as const;
+export type NotificationImportance = (typeof NOTIFICATION_IMPORTANCE)[number];
+
+/** A key within its source: letters, digits and `. _ : @ / -`, 200 characters at most ("c_81f2", "sync", "doc/a.md"). */
+export const NOTIFICATION_KEY = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,199}$/;
+
+/** A button of a notification's, answered by the component that raised it. */
+export interface NotificationAction {
+  id: string;
+  label: string;
+}
+
+/** What a notification is about, which a click opens: a document of the workspace, and a place in it. */
+export interface NotificationAbout {
+  path?: string;
+  anchor?: string;
+}
+
+/** A notification as a component gives it (`raise`). */
+export interface NotificationGiven {
+  /** Stable, from the fact, within the component: raised again with the same key, it takes the earlier one's place. */
+  key: string;
+  /** Its kind, one the component's manifest declares (`notices.kinds`), or the core's for the core's own. */
+  kind: string;
+  /** `event` where unsaid. */
+  nature?: NotificationNature;
+  /** `normal` where unsaid. */
+  importance?: NotificationImportance;
+  /** The persons it is for, by identity ID, where it is not this device's person's alone (1113 §8). */
+  for?: string[];
+  about?: NotificationAbout;
+  /** The person whose act it was, by identity ID: for grouping, and so that none is said of your own. */
+  by?: string;
+  /** What happened, in a line of plain words: "Ana replied to your comment". */
+  title: string;
+  /** A line or two more. */
+  body?: string;
+  /** Several said as one, by a name within the component: "3 replies on Chapter 2". */
+  group?: string;
+  actions?: NotificationAction[];
+}
+
+/** A notification as the list keeps it (not `Notification`, the browser's own): whose it is and since when, beside what was given. */
+export interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'importance' | 'about'> {
+  /** Its key in the list: its source, a colon, and the key given ("comments:c_81f2"). */
+  key: string;
+  /** The component that raised it, by its feature's id; `core` for the core's own. */
+  source: string;
+  nature: NotificationNature;
+  importance: NotificationImportance;
+  /** What it is about: the workspace it was raised in, by its id, and what was given. */
+  about?: NotificationAbout & { workspace?: string };
+  /** When it was raised: a condition's, when it was first. */
+  at: number;
+}
+
+/** The most actions a notification has, and the most persons it names. */
+export const NOTIFICATION_ACTIONS_MOST = 4;
+export const NOTIFICATION_FOR_MOST = 200;
+
+const words = (v: unknown, most: number): string | undefined => (typeof v === 'string' && v.trim() ? v.slice(0, most) : undefined);
+
+/**
+ * A notification as given, or null where it is none: a key, a kind's id and a title; the rest only where it is what
+ * the contract says, its words cut to their length (a title 200 characters, a body 1000).
+ */
+export function notificationGivenOf(given: unknown): NotificationGiven | null {
+  const o = (given ?? {}) as { [k: string]: unknown };
+  if (typeof o.key !== 'string' || !NOTIFICATION_KEY.test(o.key)) return null;
+  if (typeof o.kind !== 'string' || !NOTICE_KIND_ID.test(o.kind)) return null;
+  const title = words(o.title, 200);
+  if (!title) return null;
+  const nature = (NOTIFICATION_NATURES as readonly unknown[]).includes(o.nature) ? (o.nature as NotificationNature) : undefined;
+  const importance = (NOTIFICATION_IMPORTANCE as readonly unknown[]).includes(o.importance) ? (o.importance as NotificationImportance) : undefined;
+  const body = words(o.body, 1000);
+  const by = words(o.by, 200);
+  const group = words(o.group, 200);
+  const a = (o.about ?? {}) as { [k: string]: unknown };
+  const path = words(a.path, 4096);
+  const anchor = words(a.anchor, 1000);
+  const persons = Array.isArray(o.for) ? [...new Set(o.for.filter((p): p is string => typeof p === 'string' && !!p.trim() && p.length <= 200))].slice(0, NOTIFICATION_FOR_MOST) : [];
+  const actions = Array.isArray(o.actions)
+    ? o.actions
+        .flatMap((x): NotificationAction[] => {
+          const id = words((x as { id?: unknown } | null)?.id, 80);
+          const label = words((x as { label?: unknown } | null)?.label, 60);
+          return id && label ? [{ id, label }] : [];
+        })
+        .slice(0, NOTIFICATION_ACTIONS_MOST)
+    : [];
+  return {
+    key: o.key,
+    kind: o.kind,
+    ...(nature ? { nature } : {}),
+    ...(importance ? { importance } : {}),
+    ...(persons.length ? { for: persons } : {}),
+    ...(path || anchor ? { about: { ...(path ? { path } : {}), ...(anchor ? { anchor } : {}) } } : {}),
+    ...(by ? { by } : {}),
+    title,
+    ...(body ? { body } : {}),
+    ...(group ? { group } : {}),
+    ...(actions.length ? { actions } : {}),
+  };
+}
+
+/** A notification's key in the list: its source, a colon, and the key given. */
+export const notificationKey = (source: string, key: string): string => `${source}:${key}`;

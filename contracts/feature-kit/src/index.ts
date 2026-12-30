@@ -32,6 +32,7 @@
 export * from './extensions.js';
 export * from './budget.js';
 export * from './notices.js';
+export * from './notifications.js';
 export * from './routes.js';
 export * from './slots.js';
 /** Whether a person's feature is on for you (1000 R7): the page's and the host's one reading of your choices. */

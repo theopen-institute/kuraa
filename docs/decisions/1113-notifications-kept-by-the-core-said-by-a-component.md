@@ -12,7 +12,7 @@ changes: [0351, 0391, 0400, 0628, 1009, 1084]
 > since the host is too big for quick processing. Anything you build should be based on extensibility more broadly. If
 > we need a push notification architecture, think about that too. 2. Yes 3. Yes"*.
 
-**Status: decided by the owner (2026-12-30), §8 as its step A alone. Step 1's kinds built. The list's look and use (UI and UX) are [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md)'s.**
+**Status: decided by the owner (2026-12-30), §8 as its step A alone. Step 1's kinds built, and step 2's list, not yet raised into. The list's look and use (UI and UX) are [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md)'s.**
 
 Shown §7, §8 and four questions, the owner: *"8 feels quite complicated. Can it be simplified for the same
 functionality, or is this design more robust?"*, and *"Otherwise, yes to 1"* (§7), *"do what you recommend for 3"*
@@ -223,7 +223,10 @@ read state checked in the extension, and other providers than Apple's until ther
    (`kuraa.host` 6.11, `kuraa.notices` 1.1). *Built.* The `Notification`, raising and withdrawing, and
    `kuraa.notices` 2.0 with 1.0 translated come with the list they are raised into (step 2).
 2. The core: each device's list, the read state carried in the person's own space (Yours, 0429), the place over the
-   page, the toast for passing ones.
+   page, the toast for passing ones. *Built so far: what a notification is (feature-kit's `NotificationGiven`,
+   `NotificationKept`), and the list (`notificationList.ts`): raised and withdrawn by key, events kept thirty days
+   across restarts, conditions while their source says so, passing ones told and not kept. Left: the hub holding one
+   and components raising into it (`kuraa.notices` 2.0), the read state, the page's part.*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
    the Notifications topic and on each component's page. Its list waits for the UI record.
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.

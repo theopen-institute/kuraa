@@ -1,18 +1,29 @@
 // What a workspace's host raises itself, as the core (1113 §5; 1114 §3): what was a bar over the page for each is a
 // condition in the device's list, keyed by its fact and withdrawn once it is over, so that it is said wherever the
 // person is on the device, in the one bar where it is urgent, and its buttons answered here. Deletions made outside
-// the app held for an answer (0821), and this device's history damaged and not mended (0826). A new one is a key and
-// its words, raised where its fact changes.
+// the app held for an answer (0821), and this device's history damaged and not mended (0826). And what happened, as
+// an event: many files deleted on another device, put away here (0822), put back for everyone from its button
+// (0824). A new one is a key and its words, raised where its fact changes.
 import type { NotificationGiven } from '@kuraa-writer/feature-kit';
 import type { HostNotifications } from './host-ports.js';
+import type { DeletedElsewhere } from './incoming-deletions.js';
 
 /** The core's kind for what asks the person something only they can answer, or says work of theirs is at risk. */
 export const NEEDS_KIND = 'needs';
 export const HELD_KEY = 'held';
 export const HISTORY_KEY = 'history';
+/** The core's kind for files deleted on another device. */
+export const DELETIONS_KIND = 'deletions';
+/** The key of one deletion told, by its id; and its id again. */
+const DELETED = 'deleted/';
+export const deletedKey = (id: string) => `${DELETED}${id}`;
+/** How long Kuraa keeps what it puts away where the device has no Trash (0809), in days. */
+const KEPT_DAYS = 30;
 
 const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
+const people = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''));
 
 /** Which they are, in a line: the first three by name, and how many more. */
 function which(paths: readonly string[]): string {
@@ -49,10 +60,25 @@ export function historyCondition(): NotificationGiven {
   };
 }
 
+/** Many files deleted on another device, put away here (0822): who deleted them, how many, where they went. */
+export function deletedElsewhereEvent(d: DeletedElsewhere): NotificationGiven {
+  const at = Date.parse(d.at);
+  return {
+    key: deletedKey(d.id),
+    kind: DELETIONS_KIND,
+    ...(Number.isFinite(at) ? { at } : { at: Date.now() }),
+    title: d.by.length ? `${people(d.by)} deleted ${files(d.count)}` : `${d.count === 1 ? '1 file was' : `${d.count} files were`} deleted on another device`,
+    body: `${which(d.paths)}. ${'trash' in d.where ? 'They are in the Trash on this computer.' : `Kuraa keeps them here for ${KEPT_DAYS} days.`}`,
+    actions: [{ id: 'putback', label: 'Put them back for everyone' }],
+  };
+}
+
 export interface HostConditionsOptions {
   notifications: HostNotifications;
   /** The person's answer to the deletions held: they go for everyone, or are put back. */
   answerHeld(answer: 'delete' | 'restore'): Promise<unknown>;
+  /** A deletion told, by its id, put back for everyone (0824); refused with a `status` of 404 where it is told of no more. */
+  putBack(id: string): Promise<unknown>;
   now?: () => number;
 }
 
@@ -67,7 +93,24 @@ export class HostConditions {
   listen(): () => void {
     return this.o.notifications.onAction('core', async (key, action) => {
       if (key === HELD_KEY && (action === 'delete' || action === 'restore')) await this.o.answerHeld(action);
+      else if (key.startsWith(DELETED) && action === 'putback') await this.putBack(key);
     });
+  }
+
+  /** One told put back, and its event over; over too where the host tells of it no more, which it says. */
+  private async putBack(key: string): Promise<void> {
+    try {
+      await this.o.putBack(key.slice(DELETED.length));
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) this.o.notifications.withdraw('core', key);
+      throw e;
+    }
+    this.o.notifications.withdraw('core', key);
+  }
+
+  /** Many files deleted on another device, put away here: what happened, once. */
+  deletedElsewhere(d: DeletedElsewhere): void {
+    this.o.notifications.raise('core', deletedElsewhereEvent(d));
   }
 
   /**

@@ -213,7 +213,6 @@ export type LinkPeers = { info: PeersInfo } | { reachable: boolean };
 export interface LinkAnswers {
   peers: LinkPeers;
   backups: BackupsInfo | null;
-  elsewhere: Awaited<ReturnType<HostApi['deletedElsewhere']>> | null;
   notKept: Awaited<ReturnType<HostApi['notKept']>> | null;
 }
 
@@ -231,13 +230,13 @@ export function peersForLink(api: HostApi): Promise<LinkPeers> {
  * queries (hostQueries.ts).
  */
 export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
-  const [peers, backups, elsewhere, notKept] = await Promise.all([peersForLink(api), api.backups().catch(() => null), api.deletedElsewhere().catch(() => null), api.notKept().catch(() => null)]);
-  return linkFrom({ peers, backups, elsewhere, notKept });
+  const [peers, backups, notKept] = await Promise.all([peersForLink(api), api.backups().catch(() => null), api.notKept().catch(() => null)]);
+  return linkFrom({ peers, backups, notKept });
 }
 
 /** How a workspace syncs, from what its host answered (loadWorkspaceLink, hostQueries.ts). */
 export function linkFrom(answers: LinkAnswers): WorkspaceLink {
-  const { backups, elsewhere, notKept } = answers;
+  const { backups, notKept } = answers;
   if (!('info' in answers.peers)) return { reachable: answers.peers.reachable, devices: null, online: null, state: null, trouble: [], health: null };
   const peers = answers.peers.info;
   try {
@@ -252,7 +251,6 @@ export function linkFrom(answers: LinkAnswers): WorkspaceLink {
       state,
       trouble: troubleOf(state),
       health: healthOf(state),
-      deletedElsewhere: elsewhere?.notices ?? [],
       notKept: notKept?.files ?? [],
       copies: copiesNews(peers),
       backupWanted: (backups?.canManage && backups.wanted) || null,

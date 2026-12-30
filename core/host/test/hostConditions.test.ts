@@ -36,6 +36,11 @@ describe('what a workspace’s host raises itself (1113 §5)', () => {
         },
       },
       answerHeld: async (a) => void answered.push(a),
+      putBack: async (id) => {
+        if (id === 'gone') throw Object.assign(new Error('That deletion is not told of here any more'), { status: 404 });
+        if (id === 'busy') throw new Error('Not now');
+        answered.push(`back ${id}`);
+      },
       now: () => now,
     });
     const stop = conditions.listen();
@@ -56,6 +61,20 @@ describe('what a workspace’s host raises itself (1113 §5)', () => {
     conditions.historyNow('the workspace’s history: a file is not here');
     conditions.historyNow(null);
     expect(said).toEqual(['core held withdrawn', expect.stringMatching(/^core history urgent condition at -: This device’s copy of the history is damaged \| Your files are fine/), 'core history withdrawn']);
+    // What happened, once: many files deleted on another device, put back from its button, and then over; over too
+    // where the host tells of it no more, which it says; not where it only could not just now.
+    said.length = 0;
+    conditions.deletedElsewhere({ id: 'ab12', at: new Date(5000).toISOString(), count: 4, paths: ['a/1.md', 'a/2.md', 'a/3.md', 'a/4.md'], from: 'f00d', by: ['Bo', 'Cy'], where: { trash: true } });
+    conditions.deletedElsewhere({ id: 'cd34', at: 'when', count: 3, paths: ['b.md', 'c.md', 'd.md'], from: 'f00d', by: [], where: { kept: '/kept' } });
+    expect(said.splice(0)).toEqual([
+      'core deleted/ab12 undefined undefined at 5000: Bo and Cy deleted 4 files | 1.md, 2.md, 3.md and 1 more. They are in the Trash on this computer. | putback',
+      expect.stringMatching(/^core deleted\/cd34 undefined undefined at \d+: 3 files were deleted on another device \| b\.md, c\.md, d\.md\. Kuraa keeps them here for 30 days\. \| putback$/),
+    ]);
+    await answer!('deleted/ab12', 'putback');
+    await expect(answer!('deleted/gone', 'putback')).rejects.toThrow('told of here any more');
+    await expect(answer!('deleted/busy', 'putback')).rejects.toThrow('Not now');
+    expect(answered).toEqual(['restore', 'back ab12']);
+    expect(said).toEqual(['core deleted/ab12 withdrawn', 'core deleted/gone withdrawn']);
     stop();
     expect(answer).toBeNull();
   });

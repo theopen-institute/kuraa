@@ -36,12 +36,12 @@ export interface WorkspaceLinkOptions {
 }
 
 /**
- * How the open workspace syncs (navigation.ts `linkFrom`), from four queries of its host: null until each has answered
+ * How the open workspace syncs (navigation.ts `linkFrom`), from three queries of its host: null until each has answered
  * (or while it is not open); `load` asks them again now.
  */
 export function useWorkspaceLink(o: WorkspaceLinkOptions) {
   const polled = () => (o.savingBattery() ? LINK_SAVING_MS : LINK_MS);
-  /** One of the four, `fed` by the feed's topic `what` where it says its changes (none: never fed). */
+  /** One of the three, `fed` by the feed's topic `what` where it says its changes (none: never fed). */
   function part<T>(what: FeedTopic | string, ask: (api: HostApi) => Promise<T>, fed?: { topic: FeedTopic; ms: number | false }) {
     return useQuery(() => {
       const api = o.api.value;
@@ -57,24 +57,22 @@ export function useWorkspaceLink(o: WorkspaceLinkOptions) {
   }
   const peers = part('peers', peersForLink, { topic: 'peers', ms: PEERS_FED_MS });
   const backups = part('backups', (api) => api.backups().catch(() => null), { topic: 'backups', ms: false });
-  const elsewhere = part('deleted-elsewhere', (api) => api.deletedElsewhere().catch(() => null));
   const notKept = part('not-kept', (api) => api.notKept().catch(() => null));
-  const parts = [peers, backups, elsewhere, notKept];
+  const parts = [peers, backups, notKept];
 
   const link = computed<WorkspaceLink | null>((was) => {
     if (!o.ready.value) return null;
     const p = peers.data.value;
     const b = backups.data.value;
-    const e = elsewhere.data.value;
     const k = notKept.data.value;
-    if (p === undefined || b === undefined || e === undefined || k === undefined) return null;
-    const next = linkFrom({ peers: p, backups: b, elsewhere: e, notKept: k });
+    if (p === undefined || b === undefined || k === undefined) return null;
+    const next = linkFrom({ peers: p, backups: b, notKept: k });
     // How it syncs, kept as it was where nothing changed: those told of it are told of a change alone.
     if (next.state && was?.state && JSON.stringify(next.state) === JSON.stringify(was.state)) next.state = was.state;
     return next;
   });
 
-  /** Asked again now (an answer given, a sync done), all four. */
+  /** Asked again now (an answer given, a sync done), all three. */
   async function load() {
     if (!o.ready.value) return;
     await Promise.all(parts.map((q) => q.refetch()));

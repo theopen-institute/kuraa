@@ -21,7 +21,6 @@ import { makeYourSettings } from './yourSettings.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
-import { useHeldDeletions } from './heldDeletions.js';
 import { seen, unseenOf } from './notKept.js';
 import { useDismissed, type CopiesNews } from './claims.js';
 import { useBackupWanted } from './backupWanted.js';
@@ -1219,9 +1218,6 @@ const openSyncNow = () => openSync.value;
 /** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
 const saving = computed(() => status.value?.saving ?? null);
 
-// Files deleted many at once on another device: your answers, from the bar over the page (0822, 0824;
-// heldDeletions.ts). Those deleted outside the app and held are the device's list's (1113 §5), as its host raises them.
-const { putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
 // Your changes that were not kept, in any file (1084; notKept.ts): over the page until seen. Not said of the one open,
 // whose own bar says so.
 const notKeptToSay = computed(() => unseenOf(link.value?.notKept ?? []).filter((f) => f.path !== path.value));
@@ -1715,12 +1711,6 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <button type="button" data-testid="notification-bar-dismiss" @click="notifications.dismiss(urgent[0].key)">{{ S.common.dismiss }}</button>
       <button v-if="urgent.length > 1 && notificationLists.length" type="button" data-testid="notification-bar-more" @click="openNotificationList">{{ S.app.andMore(urgent.length - 1) }}</button>
       <span v-else-if="urgent.length > 1" class="muted" data-testid="notification-bar-more">{{ S.app.andMore(urgent.length - 1) }}</span>
-    </div>
-    <!-- Many files deleted on another device, put away on this one (0822): told once. -->
-    <div v-for="d in link?.deletedElsewhere ?? []" :key="d.id" class="banner info" role="status" data-testid="deleted-elsewhere-banner">
-      <strong :title="'kept' in d.where ? d.where.kept : undefined">{{ S.deletedElsewhere.title(d.count, d.by) }}</strong> {{ 'trash' in d.where ? S.deletedElsewhere.trash : S.deletedElsewhere.kept(30) }}
-      <button type="button" data-testid="deleted-elsewhere-put-back" :title="S.deletedElsewhere.putBackTitle" @click="putBackDeletedElsewhere(d.id)">{{ S.deletedElsewhere.putBack }}</button>
-      <button type="button" data-testid="deleted-elsewhere-ok" @click="seenDeletedElsewhere(d.id)">{{ S.deletedElsewhere.ok }}</button>
     </div>
     <!-- Changes of yours that were not kept, in any file (1084): said once, wherever you are in it. -->
     <div v-if="notKeptToSay.length" class="banner warn" role="status" data-testid="not-kept-banner">

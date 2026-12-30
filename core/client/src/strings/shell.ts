@@ -336,16 +336,6 @@ export const shellStrings = {
     save: 'Save a copy…',
   }, 'notKept'),
 
-  /** Many files deleted on another device, put away on this one (0822). */
-  deletedElsewhere: messages('core', {
-    title: (n: number, by: string[]) => (by.length ? `${list(by)} deleted ${count(n, 'file', 'files')}.` : `${count(n, 'file was', 'files were')} deleted on another device.`),
-    trash: 'They are in the Trash on this computer.',
-    kept: (days: number) => `Kuraa keeps them here for ${days} days.`,
-    ok: 'OK',
-    putBack: 'Put them back for everyone',
-    putBackTitle: 'Restore those you can change, on every device',
-  }, 'deletedElsewhere'),
-
   menu: messages('core', {
     source: 'Source',
     /** The formatting bar over the text, on a computer (0396), shown or not. */

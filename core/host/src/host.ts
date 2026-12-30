@@ -413,6 +413,8 @@ export class Host implements HostPorts, HostServed {
     resolve: (p) => this.resolvePath(p, { link: 'self' }),
     away: (folder) => this.putAwayFolder(folder),
     name: () => this.name,
+    // In the device's list (1113 §5), with Put them back for everyone.
+    told: (notice) => this.conditions.deletedElsewhere(notice),
     log: (m) => this.log(m),
   });
 
@@ -976,6 +978,7 @@ export class Host implements HostPorts, HostServed {
       this.historyStepSoon(STEP_FIRST_MS);
     }
     // What it raises itself (1113 §5): its buttons answered from now, and what the last check of its history left.
+    await this.deletedElsewhere.load();
     this.stopConditions = this.conditions.listen();
     void lastChecked(this.git)
       .then((checked) => this.closed || this.conditions.historyNow(checked?.problem ?? null))
@@ -1028,6 +1031,7 @@ export class Host implements HostPorts, HostServed {
     await this.leavePersonParts?.().catch((e: Error) => this.log(`the parts of features that are yours did not close cleanly: ${e.message}`));
     for (const t of this.outside.watchTimers.values()) clearTimeout(t);
     this.outsideFiles.close();
+    await this.deletedElsewhere.written();
     // Every room, whatever happens to one of them: what is not written is kept for next time (saveUnsaved).
     // Each leaves its session, saying so, so the others go on without waiting for this device (0077).
     await this.serial(async (turn) => {
@@ -2195,7 +2199,7 @@ export class Host implements HostPorts, HostServed {
   };
 
   /** What the host raises itself, as the core (host-conditions.ts). */
-  private readonly conditions = new HostConditions({ notifications: this.notifications, answerHeld: (answer) => this.answerHeldDeletions(answer) });
+  private readonly conditions = new HostConditions({ notifications: this.notifications, answerHeld: (answer) => this.answerHeldDeletions(answer), putBack: (id) => this.putBackDeletedElsewhere(id) });
   private stopConditions: () => void = () => undefined;
 
   private notifying(run: () => void): void {

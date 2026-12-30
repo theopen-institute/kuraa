@@ -106,8 +106,8 @@ this device* is on.
 2. The one bar, and today's bars moved as the table says. *Built: the bar, for the list's urgent conditions: the
    first, with its own buttons, answered by the component that raised it, and Dismiss; "and 1 more" in words, until
    there is a list for it to open (step 3); what is in the bar is not said in the mark too; one of another workspace
-   says its name. Deletions held and the history damaged are in it (1113's step 4). Left: the rest of today's
-   bars moved.*
+   says its name. Deletions held and the history damaged are in it, and files deleted on another device are an
+   event in the list (1113's step 4). Left: the rest of today's bars moved.*
 3. The list: popover and sheet, seen on opening, dismissing, grouping. *Built: the list is the Notifications
    component's (still named System notifications until step 6), drawn in a frame the shell opens (`shell.notifications`
    1.0: a popover from the mark, a sheet at a phone's width, closed by Escape, a press elsewhere or the mark again)

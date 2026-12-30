@@ -293,8 +293,12 @@ read state checked in the extension, and other providers than Apple's until ther
    the host; more files gone since is a later fact, so that one dismissed asks again. Their two bars, and the page's
    asking for them every few seconds, are gone. The words are the host's, in English (the page's were the language
    pack's): as for every notification, under Later. Which files are held is said by the first three names and how
-   many more, not all of them. Left: changes not kept, files deleted on another device, separate copies, a backup
-   wanted, an update, the recovery key, a newer server, sync trouble.*
+   many more, not all of them. Many files deleted on another device (0822) are an event of the core's kind
+   `deletions`, saying who deleted them and where they went, with Put them back for everyone (0824), answered by
+   the host and then over; said by the system where Kuraa is not in front, as any event; which were told is kept
+   beside what is put away, so that the button still works after the host closed and opened again. Its bar, its OK
+   and its question every few seconds are gone. Left: changes not kept, separate copies, a backup wanted, an update,
+   the recovery key, a newer server, sync trouble; and the host's routes these bars asked, which no page asks now.*
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
    someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge
    brings (as the notice of 0391 was worked out), each an event of its own: its key the comment's id, its time the

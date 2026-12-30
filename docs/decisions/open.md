@@ -10,6 +10,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 362 not decided and 586 left for later, in 436 records.
 364 not decided and 601 left for later, in 441 records.
+364 not decided and 600 left for later, in 441 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -23,7 +24,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 74
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 73
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -3249,7 +3250,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md#later)):
 
 - Tried on the owner's iPhone over days: how often its log still says the host was started again, and why.
-- The error that ended the host three times on 28 December (`Cannot read properties of null (reading 'byteLength')`, from a TCP socket's close while suspended) is another fault, not looked into here.
 
 ### [1094](1094-the-last-screen-shown-as-the-app-starts.md) The last screen shown as the iPhone app starts, and its page loaded while the host gets ready
 

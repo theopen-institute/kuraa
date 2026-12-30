@@ -6,6 +6,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_pr
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -291,6 +292,46 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     c.write(new Transform(c.read()).insert(at, pandocMarkdown.schema.text('Typed live. ')).doc);
     await until(() => readFileSync(join(h.dir, 'notes.md'), 'utf8'), (t) => t.includes('Typed live. Written'), 15_000, 'the edit in the file');
     await until(() => git(h.dir, 'log', '-1', '--format=%s'), (s) => s.startsWith('Edit notes.md'), 15_000, 'the edit committed');
+  });
+
+  it('lets go of a page whose connection died without a word, as one does while an app is suspended: gone to the others at once, and nothing thrown (0934, 1101)', async () => {
+    const h = await startBare({});
+    await make(h, 'notes.md', '# Notes\n\nWritten under Bare.\n');
+    const { room } = (await (await api(h, '/api/rooms?path=notes.md')).json()) as { room: string };
+    // Ada's page reaches the host through a line that can be cut.
+    const ends = new Set<Socket>();
+    const line = createServer((from) => {
+      const to = connect(Number(new URL(h.url).port), '127.0.0.1');
+      for (const s of [from, to]) {
+        ends.add(s);
+        s.on('error', () => undefined);
+      }
+      from.pipe(to).pipe(from);
+    });
+    await new Promise<void>((r) => line.listen(0, '127.0.0.1', r));
+    const page = (url: string, name: string) => {
+      const c = connectHeadless({ url: `${url.replace(/^http/, 'ws')}/collab`, room, token: h.token, user: { name, email: `${name.toLowerCase()}@example.org`, color: '#d33' }, schema: pandocMarkdown.schema });
+      clients.push(c);
+      return c;
+    };
+    const ada = page(`http://127.0.0.1:${(line.address() as AddressInfo).port}`, 'Ada');
+    const bo = page(h.url, 'Bo');
+    await Promise.all([ada.ready, bo.ready]);
+    const seen = () => bo.peers().map((p) => p.name);
+    await until(seen, (names) => names.includes('Ada'), 10_000, 'Bo to see Ada');
+    // And her page's feed of changes, by the host's own copy of ws (the rooms' is crossws's).
+    const feed = new WebSocket(`ws://127.0.0.1:${(line.address() as AddressInfo).port}/changes`);
+    feed.onerror = () => undefined;
+    await new Promise<void>((r) => (feed.onopen = () => r()));
+    feed.send(JSON.stringify({ token: h.token }));
+    line.close();
+    for (const s of ends) s.resetAndDestroy();
+    // Well before what no one hears from is given up on (30 s).
+    await until(seen, (names) => !names.includes('Ada'), 8_000, 'Ada gone to Bo');
+    // Not as the host is gone: it said nothing went wrong, answers, and has Bo still.
+    expect(h.output()).not.toMatch(/uncaught|unexpected error/i);
+    expect((await api(h, '/api/files?path=notes.md')).status).toBe(200);
+    expect(seen()).toEqual(['Bo']);
   });
 
   it('serves as the phone app’s hub: a workspace made, edited live through the hub, found again once the app’s folders move (0275)', async () => {

@@ -19,8 +19,14 @@ changes: [0106, 0148, 0192, 0219, 0439, 0469, 0490, 0501, 0766, 0858]
    in a document set's columns, filters and sorting, on the corkboard and in the outline (synopsis, label, status), and
    in Search by property. ⌘Z undoes a change to them. In a set they are read, not written: they are changed in the
    file's own settings. *Built.*
-4. CHAPTERS
-5. FRONT
+4. **A book's figures can be numbered by chapter** ([0501](0501-numbered-figures-tables-and-equations.md)): *Figure
+   2.3*, and tables, equations and theorems with them, as Quarto does, so none counts otherwise than the next. A choice
+   in the book's Export under Numbering, off at first. A document's own header can say it too (`crossref:` `chapters:
+   true`). An unnumbered chapter goes on from the one before, and before the first the numbers are plain. *Built.*
+5. **A dedication or an epigraph goes before a book's contents**
+   ([0106](0106-a-books-own-settings-and-epub.md)): a document ticked **Front matter** in Export comes after the title
+   page, on a page of its own, without its title, a number or a line in the contents. It is laid out as it is written:
+   centring is the writer's. A preface that wants its heading stays a chapter marked `{-}`. *Built.*
 6. **Peeks are offered from the corkboard, the outline and Search** ([0490](0490-peeks-over-the-page.md)), on the
    right-click menu of a card, a row or a result, with the other ways to open it. No new keys. A peek from Search opens
    the document at its start. *Built.*
@@ -34,6 +40,12 @@ changes: [0106, 0148, 0192, 0219, 0439, 0469, 0490, 0501, 0766, 0858]
 10. **No picker of any colour for text** ([0439](0439-text-colour-and-alignment-by-named-classes.md)): the named colours
     follow the theme, light and dark, where a fixed one would be unreadable in one of them. *Decided against; nothing
     to build.*
+
+## Faults found
+
+- A document's title such as *Preface {-}* was printed in a book with its braces, and numbered.
+- A book in Word had a second, empty list of figures or tables.
+- Centred and right-aligned paragraphs, and an epigraph's attribution, were not aligned in PDFs.
 
 ## What to know
 

@@ -27,7 +27,8 @@ This is not 1094's picture: what is shown is the page itself, and it can be used
    open one's name, files and components) and the text of each document shown. *Built* (`lastAnswers.ts`).
 2. **The next page starts from them**, each once, and asks its host all the same. Where the host answers otherwise, or
    not at all, what asked asks again and is answered by the host. No tab is closed because a kept file list lacks its
-   file. *Built.*
+   file. A kept list of workspaces is started from only where it has the one to be opened:
+   one just added is waited for. *Built.*
 3. **A document's kept text can be typed in at once**, as 0653's is, and what was typed is merged into the document when
    its room is there. Where both changed the same words, both are kept, side by side, marked *Typed as it opened* and
    *In the document*. *Built.*

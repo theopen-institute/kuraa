@@ -29,8 +29,8 @@ interface Kept {
 let from: Kept | null = null;
 /** The answers of this page, the latest of each, to be kept as it is left. */
 const now = new Map<string, unknown>();
-/** The answers given from what was kept: told apart from the host's own. */
-const given = new WeakSet<object>();
+/** The answers given from what was kept, told apart from the host's own: each with whether the host then said the same. */
+const given = new WeakMap<object, Promise<boolean>>();
 const told = new Set<(address: string) => void>();
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -62,15 +62,19 @@ export function lastOr<T>(address: string, ask: () => Promise<T>): Promise<T> {
   });
   if (last === undefined) return asked;
   const was = JSON.stringify(last);
-  asked.then((answer) => JSON.stringify(answer) === was, () => false).then((same) => {
-    if (!same) for (const fn of [...told]) fn(address);
+  const same = asked.then((answer) => JSON.stringify(answer) === was, () => false);
+  void same.then((so) => {
+    if (!so) for (const fn of [...told]) fn(address);
   });
-  if (last && typeof last === 'object') given.add(last);
+  if (last && typeof last === 'object') given.set(last, same);
   return Promise.resolve(last as T);
 }
 
 /** Whether an answer is one kept from before, not the host's yet. */
 export const isLast = (answer: object): boolean => given.has(answer);
+
+/** Whether the host said the same as a kept answer, once it has answered; false where it did not (asked again then: `onOtherwise`). */
+export const saidSame = (answer: object): Promise<boolean> => given.get(answer) ?? Promise.resolve(false);
 
 /** Told as the host answers otherwise than was kept, or does not: `fn` with the address, to ask again. Returns how to stop. */
 export function onOtherwise(fn: (address: string) => void): () => void {

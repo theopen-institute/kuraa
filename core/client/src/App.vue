@@ -1016,6 +1016,11 @@ const { refreshTree } = useWorkspaceTree({
   orders,
   openPaths: () => openPaths(),
   shownAt: (p) => shownAt(p),
+  // The drawer stays open as they go (0294): the host may say so only once it has been opened, over files listed as the
+  // page last had them (1100).
+  closingKept: () => {
+    workspaceOpening = true;
+  },
   loadFeatures: () => fh.load(),
   loadYou: () => {
     void refreshOwnThemes();

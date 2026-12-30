@@ -12,7 +12,7 @@
 // list being read again, must not make new ones.
 import { keptAs } from './keptAs.js';
 import { computed, markRaw, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
-import { onOtherwise } from './lastAnswers.js';
+import { isLast, onOtherwise } from './lastAnswers.js';
 import { HostApi, HubApi, type HubWorkspace } from './api.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { Settings } from './settings.js';
@@ -114,6 +114,11 @@ export function useWorkspaces(options: {
     try {
       const answer = await asked.workspaces();
       if (asked !== hubApi.value) return; // the address changed meanwhile
+      const stored = browserStorage().local.get(chosenKey());
+      const ok = (id: string | null | undefined) => !!id && !!answer?.workspaces.some((w) => w.id === id && !w.error);
+      // From the list as the page last had it (1100), only where that has the workspace to be opened: one added since (a
+      // folder just opened from the launcher) is not in it, and another would be opened in its place, and kept to.
+      if (answer && isLast(answer) && !ok(prefer || chosen.value || preferred() || stored)) return await load(prefer);
       direct.value = !answer;
       if (!answer) {
         // A single workspace’s host: its one workspace, named once it says (the tree's header shows the host's name for it).
@@ -149,8 +154,6 @@ export function useWorkspaces(options: {
         else if (list.some((w) => w.awaiting && w.waits?.why !== 'sealed')) again(asked, AWAITING_POLL_MS);
         // A join being gone on with: asked now and then, for when it is joined, or given up.
         else if (joining.value.length) again(asked, JOINING_POLL_MS);
-        const stored = browserStorage().local.get(chosenKey());
-        const ok = (id: string | null | undefined) => !!id && list.some((w) => w.id === id && !w.error);
         chosen.value = [prefer, chosen.value, preferred(), stored, list.find((w) => !w.error)?.id].find(ok) ?? null;
       }
       onError(null);

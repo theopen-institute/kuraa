@@ -9,7 +9,7 @@ import { followChanges, type FeedTopic } from './changes.js';
 import { feedSays } from './feedSays.js';
 import { filesChanged } from './filesChanged.js';
 import { hostQueryKey } from './forApi.js';
-import { isLast, onOtherwise } from './lastAnswers.js';
+import { isLast, onOtherwise, saidSame } from './lastAnswers.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 import { startMark } from './startMarks.js';
@@ -29,6 +29,8 @@ export interface WorkspaceTreeContext {
   openPaths: () => string[];
   /** A file shown as it is (0198: a PDF), drawn again when it changes. */
   shownAt: (p: string) => unknown;
+  /** Tabs kept from before are about to close, their files gone: not by the person's doing. */
+  closingKept: () => void;
   /** Which features are on asked again; your settings asked again (0205). */
   loadFeatures: () => Promise<void>;
   loadYou: () => Promise<void>;
@@ -72,6 +74,29 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     restored = true;
   };
   /**
+   * Tabs of files gone close (0178), as the host's list has them: those kept from before, whose files may have gone since
+   * (deleted, renamed, on another device or while the page was away); and those not shown, whose files went since the
+   * list before (`before`). A file shown is told of by its editor, which follows it where it went (followGone). Nothing
+   * left open is a blank page (0097), not a main pane with nothing in it (0136).
+   */
+  function closeGone(listed: readonly { path: string }[], before: ReadonlySet<string>) {
+    const now = new Set(listed.map((f) => f.path));
+    const shown = new Set(openPaths());
+    const kept = restored;
+    restored = false;
+    // Not a file being renamed or moved here, the host not having answered yet: it has often done so already, so
+    // the list no longer has it (since 0204's feed, the list is asked again as the host commits); its tabs follow it
+    // once it answers, or, cut off, from the next list (settleCutOff). Closed now, they were lost.
+    const moving = (p: string) => [...state.renaming()].some((m) => p === m.from || p.startsWith(`${m.from}/`));
+    const left = L.closeWhere(layout.value, (t) => t.kind === 'file' && !state.drafts().has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
+    if (kept && left !== layout.value) ctx.closingKept();
+    layout.value = left;
+    // Files chosen together and shown (0150), none of them here now (moved to another workspace, deleted): closed
+    // too, as nothing is left to show.
+    const here = (p: string) => (p.endsWith('/') ? listed.some((f) => f.path.startsWith(p)) : now.has(p));
+    layout.value = L.closeWhere(layout.value, (t) => t.kind === 'folder' && !!t.paths?.length && !t.paths.some((p) => here(p) || moving(p.replace(/\/$/, ''))));
+  }
+  /**
    * The file list asked for again. `features`: whether which features are on may have changed with the files, so they
    * are asked again too (a merge, a sync, files brought in); not where nothing in `.kuraa/` changed, nor on the list's
    * first asking, when they are asked for beside it (0911: the features asked three times as a workspace opened).
@@ -92,26 +117,13 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         folderMarks.value = tree.folders ?? [];
         orders.value = tree.orders ?? {};
         state.error.value = null;
-        // Tabs of files gone close (0178): those kept from before, whose files may have gone since (deleted, renamed,
-        // on another device or while the page was away); and those not shown, whose files went since the list before.
-        // A file shown is told of by its editor, which follows it where it went (followGone). Nothing left open is a
-        // blank page (0097), not a main pane with nothing in it (0136).
-        const now = new Set(tree.files.map((f) => f.path));
-        const shown = new Set(openPaths());
-        // From the list as the page last had it (1100), no tab is closed: the host's says what is gone, a moment later.
-        const last = isLast(tree);
-        const kept = restored && !last;
-        if (!last) restored = false;
-        state.settleCutOff(now, shown);
-        // Not a file being renamed or moved here, the host not having answered yet: it has often done so already, so
-        // the list no longer has it (since 0204's feed, the list is asked again as the host commits); its tabs follow it
-        // once it answers, or, cut off, from the next list (settleCutOff). Closed now, they were lost.
-        const moving = (p: string) => [...state.renaming()].some((m) => p === m.from || p.startsWith(`${m.from}/`));
-        if (!last) layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !state.drafts().has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
-        // Files chosen together and shown (0150), none of them here now (moved to another workspace, deleted): closed
-        // too, as nothing is left to show.
-        const here = (p: string) => (p.endsWith('/') ? tree.files.some((f) => f.path.startsWith(p)) : now.has(p));
-        if (!last) layout.value = L.closeWhere(layout.value, (t) => t.kind === 'folder' && !!t.paths?.length && !t.paths.some((p) => here(p) || moving(p.replace(/\/$/, ''))));
+        state.settleCutOff(new Set(tree.files.map((f) => f.path)), new Set(openPaths()));
+        // From the list as the page last had it (1100), no tab is closed: the host's says what is gone, a moment later;
+        // one that says the same is not taken again (onOtherwise, below), so its tabs are closed as it says so.
+        if (!isLast(tree)) closeGone(tree.files, before);
+        else void saidSame(tree).then((same) => {
+          if (same && asked === api.value && n === treeShown) closeGone(tree.files, before);
+        });
         // Which features are on may have come with the files (a merge): asked again.
         if (o.features !== false) void ctx.loadFeatures();
       }

@@ -8,30 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-358 not decided and 595 left for later, in 438 records.
-317 not decided and 516 left for later, in 409 records.
+312 not decided and 512 left for later, in 405 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
-- [Formats and files](#formats-and-files): 62
-- [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 153
-- [Writing in the editor](#writing-in-the-editor): 41
-- [Formats and files](#formats-and-files): 60
+- [Formats and files](#formats-and-files): 59
 - [Reading and research](#reading-and-research): 110
-- [The window](#the-window): 147
+- [The window](#the-window): 142
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 149
-- [Identity, keys and permissions](#identity-keys-and-permissions): 193
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 73
-- [How Kuraa is made](#how-kuraa-is-made): 35
 - [Sync, history and backups](#sync-history-and-backups): 122
-- [Identity, keys and permissions](#identity-keys-and-permissions): 135
+- [Identity, keys and permissions](#identity-keys-and-permissions): 134
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 38
 - [Components and the core](#components-and-the-core): 67
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 59
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 58
 - [How Kuraa is made](#how-kuraa-is-made): 32
 
 ## Writing in the editor
@@ -857,17 +846,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0301-folders-dropped-large-files-asked-other-kinds-opened.md#not-decided)):
 
 - A dropped folder merged into one of its name: where the person means to add to it.
-
-### [0315](0315-a-formatting-bar-on-touch-screens.md) A formatting bar on touch screens
-
-*Later* ([Not done](0315-a-formatting-bar-on-touch-screens.md#not-done)):
-
-- Subscript and superscript, tasks, images, math and citations have no buttons: typed as before, or added later.
-### [0312](0312-move-to.md) Move to…
-
-*Not decided* ([Not decided here](0312-move-to.md#not-decided-here)):
-
-- A whole folder (0149, a folder whose contents are one document) is offered like any other folder.
 
 ### [0343](0343-small-screens-and-touch.md) Small screens and touch: menus, tabs, a page that never scrolls sideways
 

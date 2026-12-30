@@ -5,6 +5,10 @@ changes: [0093, 0106, 0142, 0148, 0150, 0168, 0178, 0199, 0209, 0766, 1115]
 ---
 # 1116 · Ten more open questions, on finding, pictures, sets and books' chapters
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
+<!-- /made -->
+
 > Ten more of the questions the records had left to the owner, each answered as it was recommended.
 
 **Status: decided by the owner (2026-12-30): *"Yes"*, to building the ten as recommended. Built.**
@@ -65,4 +69,4 @@ changes: [0093, 0106, 0142, 0148, 0150, 0168, 0178, 0199, 0209, 0766, 1115]
 
 - A reference to a section (`@sec-…`) counts the headings marked as not numbered too, in the document and in what is made
   from it: after a *Preface {-}*, the first chapter is *Section 2*. Not counting them asks what a reference to one of them
-  then says: its title, perhaps.
+  then says: its title, perhaps. *Settled by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md): not counted, and its title.*

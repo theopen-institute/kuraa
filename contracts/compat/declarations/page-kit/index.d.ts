@@ -1297,7 +1297,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.surfaces': "2.9";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.3";
+    readonly 'shown.view': "1.4";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
@@ -1306,7 +1306,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.views': "1.5";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
-    readonly 'shell.search': "1.1";
+    readonly 'shell.search': "1.2";
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
@@ -1658,6 +1658,12 @@ interface SearchField {
      * @since shell.search 1.1
      */
     found?(query: string, any: boolean): void;
+    /**
+     * The open workspace's id, as navigation has it (`TabNavigation.workspaceId`): what the search keeps for this workspace
+     * among its settings for you is kept by it (1117). The field is navigation's: one may not give it.
+     * @since shell.search 1.2
+     */
+    workspaceId?(): string | undefined;
 }
 
 /**

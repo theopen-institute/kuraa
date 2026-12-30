@@ -367,7 +367,7 @@ test('search saves a search under a name, offers it while nothing is typed, and 
   await item.getByTestId('search-saved-list').click();
   const c = list.getByTestId(`saved-row:${path('c')}`).getByTestId(`saved-value:${key}`);
   await c.getByTestId('saved-change').click();
-  const box = c.getByTestId('saved-input').getByRole('textbox');
+  const box = c.getByTestId('saved-input').locator('input');
   await expect(box).toBeFocused();
   await box.fill('stormy');
   await box.press('Enter');
@@ -400,6 +400,9 @@ test('search saves a search under a name, offers it while nothing is typed, and 
 test('search saves a search for its person alone, who may let go of it (1117)', async ({ page }) => {
   const id = Date.now().toString(36);
   await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  // Its files listed: the app hears its keys.
+  const listed = page.locator('[data-testid^="file:"]').first();
+  await expect(listed).toBeVisible();
   await page.keyboard.press(`${MOD}+Shift+F`);
   const input = page.getByTestId('search-input');
   const panel = page.getByTestId('search-panel');
@@ -412,6 +415,7 @@ test('search saves a search for its person alone, who may let go of it (1117)', 
   // Not in the workspace's file; there again as the page opens again.
   expect(await (await api('/api/features/search/searches')).text()).not.toContain(`Mine ${id}`);
   await page.reload();
+  await expect(page.getByTestId('search-input').or(listed).first()).toBeVisible();
   await page.keyboard.press(`${MOD}+Shift+F`);
   const item = panel.getByTestId(`search-own:Mine ${id}`);
   await expect(item).toContainText('yours');

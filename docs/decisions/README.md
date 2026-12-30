@@ -48,10 +48,10 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 164 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 217 records, 11 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 218 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 79 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 78 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 79 records
 - [How Kuraa is made](#how-kuraa-is-made): 62 records
 - [Open](#open): 58 records proposed, decided or in progress
 
@@ -689,7 +689,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0917](0917-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open | done; changed by [0986](0986-the-starts-other-work-after-the-first-screen.md) |
 | [0922](0922-a-named-version-is-always-a-commit.md) | A named version is always a commit | done |
 | [0927](0927-a-first-copy-shows-how-far-it-has-come.md) | A first copy shows how far it has come | done |
-| [0934](0934-device-data-signed-again-after-a-key-change.md) | Device data signed again after a key change; the page's WebSocket closed on the phone | done |
+| [0934](0934-device-data-signed-again-after-a-key-change.md) | Device data signed again after a key change; the page's WebSocket closed on the phone | done; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
 | [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) | Your settings written less; work held here waits for nothing | done; changed by [1088](1088-settings-written-as-something-changes.md) |
 | [0956](0956-the-sealed-repository-collected-by-what-is-kept.md) | The sealed repository collected by what is kept, and copies of the history taken in once | done; changed by [1043](1043-a-sealed-commit-here-without-its-trees.md), [1089](1089-only-what-is-checked-is-deleted.md) |
 | [0961](0961-a-copy-that-cannot-fill-says-why.md) | A copy that cannot fill says why, and sealed refs wait to be let in | done |
@@ -709,7 +709,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [1043](1043-a-sealed-commit-here-without-its-trees.md) | A sealed commit here without its trees stops no fetch, and none is left so | done |
 | [1066](1066-the-state-folder-sorted.md) | What Kuraa keeps of a workspace on a device, sorted by what may be done with it | done; changed by [1068](1068-a-history-put-back-as-a-folder.md) |
 | [1068](1068-a-history-put-back-as-a-folder.md) | A history whose folder is gone put back as a folder | done |
-| [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
+| [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md), [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
 | [1081](1081-history-read-through-a-little-at-a-time.md) | A device's history read through a little at a time, and all at once only where its disk is in doubt | done |
 | [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided |
 | [1088](1088-settings-written-as-something-changes.md) | Your settings smaller, and written as something changes, not by the clock | done; changed by [1093](1093-a-change-to-your-settings-as-its-steps.md) |
@@ -909,7 +909,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1011](1011-three-weaknesses-in-the-policys-reading.md) | Three weaknesses in the policy's reading | done |
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) |
-| [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md), [1047](1047-a-removal-undone-by-a-beginning-said.md), [1048](1048-a-beginning-beside-by-a-writer-put-out.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1051](1051-one-kind-of-beginning.md), [1058](1058-what-only-fraud-asked-for-taken-out.md), [1059](1059-nothing-lost-at-a-beginning.md) |
+| [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md), [1047](1047-a-removal-undone-by-a-beginning-said.md), [1048](1048-a-beginning-beside-by-a-writer-put-out.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1051](1051-one-kind-of-beginning.md), [1058](1058-what-only-fraud-asked-for-taken-out.md), [1059](1059-nothing-lost-at-a-beginning.md), [1102](1102-the-beginning-the-owner-stands-by.md) |
 | [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress; changed by [1026](1026-the-reports-of-25-december.md), [1044](1044-a-primary-device-left-behind-by-a-sign-in.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1053](1053-the-primary-device-passed-on-by-itself.md) |
 | [1025](1025-settings-met-again-and-where-each-workspace-is.md) | Your settings met again by a device signed in again, and where each workspace is | done; changed by [1029](1029-a-workspaces-new-secret-from-your-list.md), [1035](1035-reconnect-answered-before-syncing-starts-again.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1080](1080-the-workspace-list-held-to-its-card.md), [1085](1085-once-each-and-said-plainly.md) |
 | [1029](1029-a-workspaces-new-secret-from-your-list.md) | A workspace's new secret taken from your list, by a device signed in again | done; changed by [1030](1030-a-claim-of-yours-stays-in-your-list.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), [1041](1041-a-persons-key-and-three-acts.md) |
@@ -920,8 +920,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1044](1044-a-primary-device-left-behind-by-a-sign-in.md) | A primary device left behind by its own device signing in again is said, and ended in one step | done |
 | [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md) | Mends to joining and leaving, each from a test that failed first | done; changed by [1055](1055-what-an-admin-had-taken-stands-when-they-restrict.md) |
 | [1047](1047-a-removal-undone-by-a-beginning-said.md) | Someone taken out who is in again as the log begins again is said | done |
-| [1048](1048-a-beginning-beside-by-a-writer-put-out.md) | Devices left under a beginning by a writer since signed out are brought back | done; changed by [1057](1057-the-reviews-of-27-december.md) |
-| [1050](1050-a-change-of-owner-is-a-new-beginning.md) | A change of owner is a new beginning of the log | done; changed by [1051](1051-one-kind-of-beginning.md), [1057](1057-the-reviews-of-27-december.md), [1069](1069-a-fork-is-a-workspace-of-its-own.md) |
+| [1048](1048-a-beginning-beside-by-a-writer-put-out.md) | Devices left under a beginning by a writer since signed out are brought back | done; changed by [1057](1057-the-reviews-of-27-december.md), [1102](1102-the-beginning-the-owner-stands-by.md) |
+| [1050](1050-a-change-of-owner-is-a-new-beginning.md) | A change of owner is a new beginning of the log | done; changed by [1051](1051-one-kind-of-beginning.md), [1057](1057-the-reviews-of-27-december.md), [1069](1069-a-fork-is-a-workspace-of-its-own.md), [1102](1102-the-beginning-the-owner-stands-by.md) |
 | [1051](1051-one-kind-of-beginning.md) | One kind of beginning | done; changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1059](1059-nothing-lost-at-a-beginning.md) |
 | [1052](1052-a-persons-devices-are-the-persons-to-say.md) | A person's devices are the person's to say | done; changed by [1057](1057-the-reviews-of-27-december.md), [1067](1067-a-change-names-its-person-alone.md) |
 | [1053](1053-the-primary-device-passed-on-by-itself.md) | The primary device passed on by itself | done; changed by [1057](1057-the-reviews-of-27-december.md) |
@@ -950,6 +950,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1084](1084-changes-not-kept-said-wherever-you-are.md) | Changes of yours not kept, said wherever you are | done; changed by [1098](1098-only-lost-text-said-as-not-kept.md) |
 | [1095](1095-a-device-removed-where-it-can-be.md) | A device removed only where it can be | done |
 | [1098](1098-only-lost-text-said-as-not-kept.md) | Only a change whose text is lost is said to be not kept | done |
+| [1102](1102-the-beginning-the-owner-stands-by.md) | Of several beginnings, the one the owner stands by | done |
 
 ## Hosts, hubs and servers
 
@@ -1204,11 +1205,12 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [1037](1037-the-sidebar-beneath-the-page-on-a-phone.md) | The sidebar beneath the page on a phone | done; changed by [1078](1078-app-testing-round-16.md) |
 | [1049](1049-the-signer-is-the-shells.md) | The signer is the shell's: what is compiled into the app from outside its folder is in its fingerprint | done |
 | [1078](1078-app-testing-round-16.md) | App Testing, round 16: a match gone to is shown, the strip under the clock, a new note typed in, the disk image | done |
-| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress |
+| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
 | [1094](1094-the-last-screen-shown-as-the-app-starts.md) | The last screen shown as the iPhone app starts, and its page loaded while the host gets ready | in progress; changed by [1096](1096-no-picture-of-the-last-screen.md) |
 | [1096](1096-no-picture-of-the-last-screen.md) | No picture of the last screen as the iPhone app starts | done; changed by [1099](1099-a-start-held-up-by-its-own-queues.md), [1100](1100-the-page-starts-as-it-was-left.md) |
 | [1099](1099-a-start-held-up-by-its-own-queues.md) | What a start waits for behind something else: git's threads, and the page's six connections | done |
 | [1100](1100-the-page-starts-as-it-was-left.md) | The page starts as it was left, and is typed in before its host answers | done |
+| [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) | A connection that dies without a word, on the phone's host | done |
 
 ## How Kuraa is made
 
@@ -1335,12 +1337,12 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed; changed by [1013](1013-one-log-read-from-the-top.md) |
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1053](1053-the-primary-device-passed-on-by-itself.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md) |
 | [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
-| [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md), [1047](1047-a-removal-undone-by-a-beginning-said.md), [1048](1048-a-beginning-beside-by-a-writer-put-out.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1051](1051-one-kind-of-beginning.md), [1058](1058-what-only-fraud-asked-for-taken-out.md), [1059](1059-nothing-lost-at-a-beginning.md) |
+| [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md), [1039](1039-the-policy-of-protocol-34-reviewed.md), [1042](1042-readers-a-beginning-named-given-nothing-unagreed.md), [1047](1047-a-removal-undone-by-a-beginning-said.md), [1048](1048-a-beginning-beside-by-a-writer-put-out.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1051](1051-one-kind-of-beginning.md), [1058](1058-what-only-fraud-asked-for-taken-out.md), [1059](1059-nothing-lost-at-a-beginning.md), [1102](1102-the-beginning-the-owner-stands-by.md) |
 | [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress; changed by [1026](1026-the-reports-of-25-december.md), [1044](1044-a-primary-device-left-behind-by-a-sign-in.md), [1050](1050-a-change-of-owner-is-a-new-beginning.md), [1053](1053-the-primary-device-passed-on-by-itself.md) |
 | [1039](1039-the-policy-of-protocol-34-reviewed.md) | The policy of protocol 34 reviewed: three faults shown, and what the gate loses | in progress; changed by [1058](1058-what-only-fraud-asked-for-taken-out.md) |
 | [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) | Joining, leaving and coming back on one set of rules | in progress; changed by [1041](1041-a-persons-key-and-three-acts.md), [1045](1045-mends-to-joining-and-leaving-from-failing-tests.md), [1054](1054-the-word-that-lets-someone-in-carried-in-their-join.md), [1056](1056-a-workspaces-secret-that-stays.md) |
 | [1041](1041-a-persons-key-and-three-acts.md) | A person's key, and three acts: a device joins a person, a person or a server joins a workspace | decided; changed by [1052](1052-a-persons-devices-are-the-persons-to-say.md), [1056](1056-a-workspaces-secret-that-stays.md), [1058](1058-what-only-fraud-asked-for-taken-out.md) |
-| [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) |
-| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress |
+| [1079](1079-a-phone-open-for-seconds-still-syncs.md) | A phone open for seconds still syncs: a sealed part gone on with, keys left in their files, a report's refusal said as it is | in progress; changed by [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md), [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
+| [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) | Where the host listens let go of as the app leaves, and listened at again as it returns | in progress; changed by [1101](1101-a-connection-that-dies-without-a-word-on-the-phone.md) |
 | [1087](1087-a-sets-file-merged-by-its-settings.md) | A set's file merged by its settings, the later choice kept | decided |
 | [1094](1094-the-last-screen-shown-as-the-app-starts.md) | The last screen shown as the iPhone app starts, and its page loaded while the host gets ready | in progress; changed by [1096](1096-no-picture-of-the-last-screen.md) |

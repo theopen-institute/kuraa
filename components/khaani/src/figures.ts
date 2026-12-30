@@ -2,11 +2,12 @@
 // days written in a row: the host's PROJECT_WORDS, worked out by ./words.ts) and its codes. Asked again as the host
 // says something changed, no more than once in a few seconds (each save says so as you type).
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { dayString, firstDayOfWeek, weekStart } from '@kuraa-writer/feature-kit';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { ProjectView } from './project.js';
 import { PROJECT_WORDS } from './routes.js';
 import { lastWords } from './store.js';
-import { daysInARow, dayString, firstDayOfWeek, weekStart, writtenBetween, type ProjectWordsDay } from './words.js';
+import { daysInARow, writtenBetween, type ProjectWordsDay } from './words.js';
 
 /** How often, at most, the words are counted again while the project changes. */
 const AGAIN_MS = 5000;

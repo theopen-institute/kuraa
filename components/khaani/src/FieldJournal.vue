@@ -4,12 +4,13 @@
 // field memos written from it embedded; the project's favorites (1033) apart, above the days, each with its day. On the dashboard its latest few (`limit`); on the Field page every one, as the
 // filter has them, an observation not dated so marked, and ＋ field memo where none is written from it.
 import { computed } from 'vue';
+import { dayString } from '@kuraa-writer/feature-kit';
 import { journalOf, placeOf } from './calendar.js';
 import WrittenEntry from './WrittenEntry.vue';
 import { latestFirst, type KhaaniDocument } from './method.js';
 import type { ProjectView } from './project.js';
 import { S } from './strings.js';
-import { dayString, spokenDay } from './words.js';
+import { spokenDay } from './words.js';
 
 const props = defineProps<{ p: ProjectView; limit?: number; filter?: (d: KhaaniDocument) => boolean; page?: boolean }>();
 /** Today, as the list was drawn: a day's words ('Yesterday') are from it. */

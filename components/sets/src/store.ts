@@ -54,9 +54,13 @@ export function takeJustMade(folder: string): boolean {
  */
 export const lastShown = new Map<string, RouteAnswer<typeof SET>>();
 
+/** Where each set's calendar was left (1117), by folder: its month, and the day in it, there again as a document opened from it is left. */
+export const calendarAt = new Map<string, { month: string; day: string }>();
+
 export function forget(): void {
   asked++;
   lastShown.clear();
+  calendarAt.clear();
   sets.value = new Set();
   justMade.clear();
 }

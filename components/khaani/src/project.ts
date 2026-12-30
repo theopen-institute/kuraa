@@ -3,6 +3,7 @@
 // to date as the host says something changed; and what each of those views does: a document opened or made, a step
 // done, a kind given, a code chosen or made, another of the project's views shown.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { dayString } from '@kuraa-writer/feature-kit';
 import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page-kit';
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodedPassage } from '@kuraa-writer/coding/contract';
 import { REFERENCE_SERVICE, type ReferenceItemView, type ReferenceMatch } from '@kuraa-writer/library/contract';
@@ -12,7 +13,6 @@ import { lastSeen, makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { highest, mayGoUnder, sharedParent } from './codes.js';
 import { S } from './strings.js';
-import { dayString } from './words.js';
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 

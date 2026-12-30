@@ -265,6 +265,38 @@ describe('a set’s file', () => {
     expect(readSet('todo', text)).toEqual({ ...readSet('todo', list), board: 'status' });
   });
 
+  it('is shown as a calendar by a date where its file says so, one view at a time, each kept beside the list (1117)', () => {
+    const due = { key: 'due', name: 'Due', type: 'date' as const, default: null, options: [], finishes: false };
+    const s: DocumentSet = { ...emptySet('todo'), properties: [due], calendar: 'due' };
+    const text = writeSet(s);
+    expect(text).toContain('views:\n  - type: calendar\n    date: due\n    shown: true\n  - type: list\n');
+    expect(readSet('todo', text)).toEqual(s);
+    // The board instead: the calendar stays, not shown, with what Kuraa does not know in it; and the other way.
+    const boarded = writeSet({ ...s, calendar: undefined, board: 'status' }, text.replace('date: due\n', 'date: due\n    weeks: true\n'));
+    expect(boarded).toContain('views:\n  - type: board\n    group: status\n    shown: true\n  - type: calendar\n    date: due\n    weeks: true\n  - type: list\n');
+    expect(readSet('todo', boarded)).toEqual({ ...s, calendar: undefined, board: 'status' });
+    const back = writeSet({ ...s, calendar: 'start' }, boarded);
+    expect(back).toContain('  - type: board\n    group: status\n  - type: calendar\n    date: start\n    weeks: true\n    shown: true\n  - type: list\n');
+    // The list: both kept, neither shown.
+    expect(writeSet({ ...s, calendar: undefined }, back)).not.toContain('shown: true');
+    // Two said to be shown (an older app chose the board): the first; and once one is chosen, that one alone.
+    const both = 'views:\n  - type: board\n    group: status\n    shown: true\n  - type: calendar\n    date: due\n    shown: true\n  - type: list\n';
+    expect(readSet('x', both)).toMatchObject({ board: 'status' });
+    expect(readSet('x', both).calendar).toBeUndefined();
+    expect(writeSet({ ...readSet('x', both), board: undefined }, both)).not.toContain('shown: true');
+    expect(readSet('x', 'views: [{ type: calendar, shown: true }]').calendar).toBeUndefined();
+  });
+
+  it('keeps both of a calendar chosen on one device and a sort chosen on another (1117)', () => {
+    const due = { key: 'due', name: 'Due', type: 'date' as const, default: null, options: [], finishes: false };
+    const s: DocumentSet = { ...emptySet('todo'), properties: [due] };
+    const base = writeSet(s);
+    const list = writeSet({ ...s, list: { ...s.list, sort: { key: 'due', descending: true } } }, base);
+    const { text, conflicts } = mergeLines(base, writeSet({ ...s, calendar: 'due' }, base), list, [{ by: 'Ada' }, { by: 'Bo' }]);
+    expect(conflicts).toBe(0);
+    expect(readSet('todo', text)).toEqual({ ...readSet('todo', list), calendar: 'due' });
+  });
+
   it('makes keys from names', () => {
     expect(keyFor('Due date')).toBe('due-date');
     expect(keyFor('Priorité!')).toBe('priorite');

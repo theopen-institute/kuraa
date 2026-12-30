@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // A Khaani project's observations on a calendar, on its Field page (0604, 0606): each on the day it was
 // observed (`khaani-date`, 0598; else the day its header names), a month or a week at a time, a click
-// opening one, and ＋ on a day making one observed then (1108). The days are worked out in ./calendar.ts; weeks begin on the language's first day (./words.ts).
+// opening one, and ＋ on a day making one observed then (1108). The days are worked out in ./calendar.ts; weeks begin on the language's first day (feature-kit's days).
 import { computed, ref } from 'vue';
-import { byDay, CALENDAR_VIEWS, monthGrid, span, step, weekOf, type CalendarView, type Placed } from './calendar.js';
+import { dayString, firstDayOfWeek, monthGrid, weekOf } from '@kuraa-writer/feature-kit';
+import { byDay, CALENDAR_VIEWS, span, step, type CalendarView, type Placed } from './calendar.js';
 import type { KhaaniDocument } from './method.js';
 import type { ProjectView } from './project.js';
 import { S } from './strings.js';
-import { dayString, firstDayOfWeek } from './words.js';
 
 const props = defineProps<{ p: ProjectView }>();
 const p = props.p;

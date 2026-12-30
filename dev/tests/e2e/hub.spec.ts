@@ -397,6 +397,58 @@ for (const { what, file, typedIn, early, elsewhere, both, unheard } of [
   });
 }
 
+// Where the person was in it too: the text shown as the page starts is there from the first, not from its top until the
+// live editor is ready, moving the page under them.
+test('the page starts where its document was left, before its host answers (1106)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  try {
+    const made = await hub.hub.create('Grant');
+    writeFileSync(join(made.path, 'plan.md'), `# Plan\n\n${Array.from({ length: 120 }, (_, i) => `Paragraph ${i + 1} of the plan, walked and written down.\n`).join('\n')}`);
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await page.getByTestId('file:plan.md').click();
+    const editor = page.getByTestId('editor');
+    await editor.getByText('Paragraph 80 of').click();
+    const top = () => page.locator('.editor-scroll:not(.editor-preview)').evaluate((el) => el.scrollTop);
+    const left = await top();
+    expect(left).toBeGreaterThan(500);
+    // Kept a moment after it was scrolled.
+    await expect.poll(() => page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith('kuraa:tab-places'))?.[1] ?? '')).toContain('"scroll"');
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route(/\/api\//, async (route) => {
+      await held;
+      await route.continue().catch(() => undefined);
+    });
+    // Each place the text is at, as it is painted.
+    await page.addInitScript(() => {
+      const seen: [string, number][] = ((window as unknown as { seen: [string, number][] }).seen = []);
+      const look = () => {
+        const p = document.querySelector('.editor-preview');
+        const l = [...document.querySelectorAll<HTMLElement>('.editor-scroll:not(.editor-preview)')].find((e) => e.offsetParent && e.querySelector('[data-testid="editor"]'));
+        if (p) seen.push(['preview', p.scrollTop]);
+        else if (l) seen.push(['live', l.scrollTop]);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.reload();
+    await expect(page.getByTestId('editor-preview-text')).toBeVisible();
+    await expect(page.getByTestId('editor-preview-text').getByText('Paragraph 80 of')).toBeInViewport();
+    release();
+    await expect(editor).toBeVisible();
+    const seen = () => page.evaluate(() => (window as unknown as { seen: [string, number][] }).seen);
+    // Some frames of the live editor too, as it may be moved a moment after it is shown.
+    await expect.poll(async () => (await seen()).filter(([what]) => what === 'live').length).toBeGreaterThan(20);
+    const all = await seen();
+    expect(all[0]![0]).toBe('preview');
+    expect(all.filter(([, at]) => Math.abs(at - left) > 2)).toEqual([]);
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('people are invited from the app: a link for anyone, joined elsewhere, then revoked', async ({ page }) => {
   test.setTimeout(120_000);
   const testnet = await createTestnet(3);

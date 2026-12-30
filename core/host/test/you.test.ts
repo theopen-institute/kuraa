@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { backupKindOn, changeBackups, changeYou, mergeYouFile, readBackups, readYou } from '../src/you.js';
+import { backupKindOn, changeBackups, changeYou, mergeYouFile, readBackups, readYou, stepYou } from '../src/you.js';
 
 describe('your settings’ file (0205)', () => {
+  it('takes a change made earlier only over what was set before it, step by step (1092, 1093)', () => {
+    const editor = (smartPunctuation: boolean, formatBar: boolean) => ({ features: { editor: { smartPunctuation, formatBar } } });
+    const t = changeYou(changeYou('', { ...editor(true, true), name: 'Ada', color: '#e5484d', shortcuts: { bold: 'Mod-b', find: 'Mod-f' } }, 1000), { ...editor(true, false), color: '#30a46c', shortcuts: { bold: 'Mod-Shift-b', find: 'Mod-f' } }, 3000);
+    // Made at 2000: the name and smart punctuation, set at 1000, are changed; the colour and the bar, set at 3000, stay.
+    // Of the shortcuts, set at 3000, the one changed then stays, and one it left as it was is changed.
+    const late = [
+      { path: ['features', 'editor', 'smartPunctuation'], was: true, now: false }, { path: ['features', 'editor', 'formatBar'], was: true },
+      { path: ['name'], was: 'Ada', now: 'Ada L.' }, { path: ['color'], was: '#e5484d', now: '#0090ff' },
+      { path: ['featuresIn', 'w1w1w1w1', 'editor', 'formatBar'], now: null },
+      { path: ['shortcuts', 'bold'], was: 'Mod-b', now: 'Mod-u' }, { path: ['shortcuts', 'find'], was: 'Mod-f', now: 'Mod-g' },
+    ];
+    const after = stepYou(t, late, 2000, true);
+    expect(readYou(after)).toEqual({ name: 'Ada L.', color: '#30a46c', ...editor(false, false), featuresIn: { w1w1w1w1: { editor: { formatBar: null } } }, shortcuts: { bold: 'Mod-Shift-b', find: 'Mod-g' } });
+    // The same again changes nothing.
+    expect(stepYou(after, late, 2000, true)).toBe(after);
+    // Made now: all of it, whatever a computer whose clock is ahead dated.
+    expect(readYou(stepYou(t, late, 2500))).toMatchObject({ color: '#0090ff', shortcuts: { bold: 'Mod-u' } });
+  });
+
+  it('refuses a component’s settings too large to keep, rather than leave them out unsaid (1093)', () => {
+    expect(() => stepYou('', [{ path: ['features', 'words', 'notes'], now: 'x'.repeat(70_000) }], 1000)).toThrow(/“words” are too large/);
+  });
+
   it('keeps each setting with when it was set, checked to be of its kind', () => {
     const t = changeYou('', { name: 'Ada', color: '#E5484D', editorsOff: ['rmarkdown', 'rmarkdown', 3], email: 7 }, 1000);
     expect(readYou(t)).toEqual({ name: 'Ada', color: '#e5484d', editorsOff: ['rmarkdown'] });

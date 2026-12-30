@@ -1,20 +1,18 @@
 <script setup lang="ts">
-// A setting of yours set differently on this device (0201, step 2), as 0241 shows it: nothing beside a setting
-// until asked for. `part="offer"`, beside the setting's name: *Set differently on this device*, seen as the
-// pointer or focus is on the setting (always, on a touch screen), and only for the settings that offer it. Once
-// set differently, `part="note"` beneath the setting: that it is this device's, what your other devices use,
-// and a way back to that. A setting set differently before 0241 that no longer offers it still shows its note,
-// so it can be given up.
+// Where a setting of yours is set (0201, step 2): *Everywhere*, on every device of yours, or *This device*, kept here
+// alone. A menu beside the setting's name, always there and always in that one place (1085; an offer seen as the pointer
+// was on the setting, and a note beneath it once taken, before: 0241), in the words a component's settings for you
+// have (PlaceMenu, 0669). In the accent colour while it is this device's; what your other devices use is said in its
+// *Everywhere*. A setting set differently here that no longer offers it still shows it, so it can be given up.
 import { computed } from 'vue';
 import type { DeviceOverrides, YouKey } from './you.js';
 import { S } from './strings.js';
 
 const props = defineProps<{
   setting: YouKey;
+  /** What it sets, for people. */
+  title: string;
   overrides: DeviceOverrides;
-  part: 'offer' | 'note';
-  /** How what your other devices use is said: a value, a colour, or a set of choices (not listed). */
-  kind?: 'value' | 'colour' | 'choices';
   /** Whether it may be set differently here (0241: not your name or colour). */
   offered?: boolean;
   /** Settings set differently here with it, and given up with it: one group's (0463: the workspaces' order with their keys). */
@@ -23,35 +21,31 @@ const props = defineProps<{
 /** Set differently here: for the setting to take focus, its value now being this device's. */
 const emit = defineEmits<{ set: [] }>();
 
+const P = S.components.page;
 const on = computed(() => props.overrides.on.includes(props.setting));
+/** What your other devices use, where it differs here and is words. */
 const theirs = computed(() => {
   const v = props.overrides.yours[props.setting];
-  return typeof v === 'string' ? v : '';
+  return on.value && typeof v === 'string' ? v : '';
 });
 
-function toggle(on: boolean) {
-  for (const key of [props.setting, ...(props.also ?? [])]) props.overrides.toggle(key, on);
-}
-function set() {
-  toggle(true);
-  emit('set');
+function choose(here: boolean) {
+  for (const key of [props.setting, ...(props.also ?? [])]) props.overrides.toggle(key, here);
+  if (here) emit('set');
 }
 </script>
 
 <template>
-  <button
-    v-if="part === 'offer' && offered && !on"
-    type="button"
-    class="device-set"
-    :title="S.settings.setHereAbout"
-    :data-testid="`set-here-${setting}`"
-    @click="set"
-  >{{ S.settings.setHere }}</button>
-  <p v-else-if="part === 'note' && on" class="device-note" :data-testid="`here-${setting}`">
-    <span class="device-badge" :title="S.settings.hereAbout">{{ S.settings.here }}</span>
-    <span v-if="kind === 'choices'">{{ S.settings.otherDevicesChoices }}</span>
-    <span v-else-if="!theirs">{{ S.settings.otherDevicesNone }}</span>
-    <span v-else>{{ S.settings.otherDevicesUse }} <span v-if="kind === 'colour'" class="device-swatch" :style="{ backgroundColor: theirs }" /><strong>{{ theirs }}</strong>.</span>
-    <button type="button" class="link" :data-testid="`use-yours-${setting}`" @click="toggle(false)">{{ kind === 'choices' ? S.settings.useThose : S.settings.useThat }}</button>
-  </p>
+  <select
+    v-if="offered || on"
+    :class="['device-choice', { set: on }]"
+    :value="on ? 'here' : 'everywhere'"
+    :title="S.settings.setForAbout"
+    :aria-label="S.settings.setForLabel(title)"
+    :data-testid="`set-for-${setting}`"
+    @change="choose(($event.target as HTMLSelectElement).value === 'here')"
+  >
+    <option value="everywhere">{{ P.everywhere }}{{ theirs ? ` (${theirs})` : '' }}</option>
+    <option value="here">{{ P.thisDevice }}</option>
+  </select>
 </template>

@@ -17,7 +17,7 @@ import type { KeptHost } from './host-start.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
 import { Pairings } from './pairings.js';
 import type { SettingsKeys } from './settingsKeys.js';
-import { metIn, type ComputersKnown } from './yourWorkspaces.js';
+import { metIn, type ComputersKnown, type WhereAt } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
@@ -282,7 +282,7 @@ export class HubPerson {
   }
 
   /** Your other computers each workspace open here has met lately, by its id on the list (yourWorkspaces.ts, metIn: 1025). */
-  async metIn(): Promise<Map<string, string[]>> {
+  async metIn(): Promise<Map<string, WhereAt[]>> {
     const k = await this.keysApart();
     return new Map([...(k?.workspaces ?? [])].map(([id, known]) => [id, metIn(known, k!.self)]));
   }

@@ -317,6 +317,45 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await expect(page.getByTestId('person-status')).toHaveText('Ada’s iPhone is blocked, and your identity key recovered.');
 });
 
+test('a device removed only where it can be: where another device has your identity key, that one named, no button that fails (1095)', async ({ page }) => {
+  const id = 'a'.repeat(64);
+  const MAC = '1'.repeat(64), OLD = '2'.repeat(64);
+  const keys = [
+    { key: 'f'.repeat(64), thisComputer: true },
+    { key: MAC, thisComputer: false, names: ['Ada’s MacBook'], seen: Date.now() - 86_400_000 },
+    { key: OLD, thisComputer: false, names: ['Old phone'] },
+  ];
+  await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/person/, '');
+    if (path === '') return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity: { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'saved', keyHere: null }, keys } } });
+    return route.fallback();
+  });
+  // Your settings name the device that has the key.
+  await page.route('**/hub/api/you', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    await route.fulfill({ json: { settings: { name: 'Ada Lovelace', email: 'ada@example.org', identityHolder: MAC } } });
+  });
+
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  await openYourSettings(page);
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('device:Old phone').click();
+  await expect(page.getByTestId('remove-elsewhere')).toHaveText('Remove it from Ada’s MacBook.');
+  await expect(page.getByTestId('remove-device:Old phone')).toHaveCount(0);
+
+  // The one that has it: nothing to press until it is said to be lost and the recovery key is given.
+  await page.getByTestId('subpanel-back').click();
+  await page.getByTestId('device:Ada’s MacBook').click();
+  await page.getByTestId('remove-device:Ada’s MacBook').click();
+  const dialog = page.getByTestId('remove-device-dialog');
+  await expect(dialog.getByTestId('remove-device-not-here')).toContainText('It has your identity key');
+  await expect(dialog.getByTestId('remove-device-confirm')).toHaveCount(0);
+  await dialog.getByTestId('remove-device-elsewhere').check();
+  await expect(dialog.getByTestId('remove-device-confirm')).toHaveCount(0);
+  await dialog.getByTestId('remove-device-key').fill('kuraa-recovery:ada');
+  await expect(dialog.getByTestId('remove-device-confirm')).toHaveText('Block Ada’s MacBook and recover my identity key');
+});
+
 test('a device lost or stolen, its recovery key still on this device: used without asking (0435)', async ({ page }) => {
   const id = 'a'.repeat(64);
   const IPHONE = '1'.repeat(64);

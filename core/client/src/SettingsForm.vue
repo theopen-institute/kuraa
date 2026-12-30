@@ -158,6 +158,7 @@ onBeforeUnmount(() => {
       <div class="field you-setting">
         <div class="field-head">
           <label :for="`${id}-name`">{{ S.settings.name }}</label>
+          <DeviceOverride v-if="here" setting="name" :title="S.settings.name" :overrides="here" />
         </div>
         <input :id="`${id}-name`" v-model="s.name" v-focus="autoFocus" name="name" autocomplete="name" required>
         <!-- Your name changed (0292): saved only when you say so, as everyone in your workspaces will see it. -->
@@ -167,15 +168,13 @@ onBeforeUnmount(() => {
             <button type="button" data-testid="cancel-name" @click="s.name = initial.name">{{ S.common.cancel }}</button>
           </div>
         </div>
-        <DeviceOverride v-if="here" setting="name" :overrides="here" part="note" />
       </div>
       <div class="field you-setting">
         <div class="field-head">
           <label :for="`${id}-email`">{{ S.settings.email }}</label>
-          <DeviceOverride v-if="here" setting="email" :overrides="here" part="offer" offered @set="focusField('email')" />
+          <DeviceOverride v-if="here" setting="email" :title="S.settings.email" :overrides="here" offered @set="focusField('email')" />
         </div>
         <input :id="`${id}-email`" ref="emailInput" v-model="s.email" name="email" type="email" autocomplete="email">
-        <DeviceOverride v-if="here" setting="email" :overrides="here" part="note" />
       </div>
       <div v-if="askDevice" class="field">
         <div class="field-head">
@@ -186,9 +185,9 @@ onBeforeUnmount(() => {
       <div class="field you-setting">
         <div class="field-head">
           <label :for="`${id}-color`">{{ S.settings.colour }}</label>
+          <DeviceOverride v-if="here" setting="color" :title="S.settings.colour" :overrides="here" />
         </div>
         <input :id="`${id}-color`" v-model="s.color" name="color" type="color">
-        <DeviceOverride v-if="here" setting="color" :overrides="here" part="note" kind="colour" />
       </div>
     </template>
     <template v-if="part !== 'profile' && !shell.managesHost">

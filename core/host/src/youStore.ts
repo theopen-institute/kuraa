@@ -26,7 +26,8 @@ import { copyFromDevice, deviceFor, isHexKey, portableFrom, type PastVersionsSet
 import { startHost, type KeptHost } from './host-start.js';
 import type { Turn } from './base/serial.js';
 import { keyId, readSealKey, sealKeys } from './sealing.js';
-import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import type { YouStep } from '@kuraa-writer/core-routes';
+import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, lastSet, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, stepYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, takenFile, type Judge } from './settingsTaken.js';
@@ -56,6 +57,10 @@ export type { YouSource } from './peers/index.js';
 
 /** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
 const NOT_KEPT = 'Your settings are not kept by this host';
+/** Kept here, and not to be read now (1090): never said as none, which a page would take for no settings of yours. */
+const NOT_OPEN = 'Your settings are not open yet';
+/** How long one who asks for your settings waits for them to open (whenOpened). */
+const OPENING_MOST_MS = 20_000;
 /** Why a change is refused where your settings are only read (0582). */
 const READ_ONLY = 'Another Kuraa on this computer has your settings. Change them there.';
 const DEV_READ_ONLY = 'pnpm dev only reads your settings: change them in the Kuraa app';
@@ -90,13 +95,12 @@ export interface YouKeeperOptions {
   /** Your settings changed: here, or merged from another computer of yours (the hub tells its pages). */
   changed?: () => void;
   /**
-   * Kept by a server device (0384): never founded as the hub starts. Joined from a computer of its person's, where
-   * their approval brought the store (`source`); else, for someone who only uses a browser (`found`), founded when a
-   * page of theirs first asks, by their browser's key once they confirm with their passkey. Never handed on (no source
-   * for another), and never with the key what is shared among your computers is sealed with (0206). A change from a
-   * page here is signed by the server device's own signing key (`signing`), as a device of yours (0702), so your computers take it.
+   * Kept by a server device (0384): never founded there. Joined from a computer of its person's, where their approval
+   * brought the store (`source`). Never handed on (no source for another), and never with the key what is shared among
+   * your computers is sealed with (0206). A change from a page here is signed by the server device's own
+   * signing key (`signing`), as a device of yours (0702), so your computers take it.
    */
-  serverDevice?: { found: boolean; source: () => Promise<YouSource | null>; signing?: () => Promise<KeyPair> };
+  serverDevice?: { source: () => Promise<YouSource | null>; signing?: () => Promise<KeyPair> };
   /**
    * Never kept here, only read as another process on this computer keeps it (0582): `pnpm dev`'s, whose branch's code
    * must change nothing your other computers take, nor hold the lock the desktop app would wait for.
@@ -180,6 +184,8 @@ export class YouKeeper {
   /** The file as last read, to tell a change; and what stops watching the store's refs. */
   private lastText = '';
   private unwatch: (() => void) | null = null;
+  /** The last opening failed (1090): your settings are kept here, and cannot be read now. */
+  private notOpened = false;
   /** Read here, as another process keeps it (0582): what stops watching its file. */
   private reading: (() => void) | null = null;
 
@@ -334,13 +340,7 @@ export class YouKeeper {
     // Kept by another process here: it takes it.
     if (!(await this.lock())) return true;
     if (person.id !== t.person) {
-      if (t.aside && isThereFollowing(t.aside)) {
-        await rm(this.o.dir, { recursive: true, force: true });
-        await rename(t.aside, this.o.dir);
-      } else if (!t.aside || t.copied) {
-        // Nothing was here before it but what was copied of it.
-        await rm(this.o.dir, { recursive: true, force: true });
-      }
+      await this.putBack(t);
       await rm(this.takingFile, { force: true });
       this.awaited = false;
       return false;
@@ -361,14 +361,32 @@ export class YouKeeper {
     return !!this.running || !!this.reading;
   }
 
+  /**
+   * Waits for your settings where they are being opened now, as Kuraa starts (1090): whether they can be read here, are
+   * awaited from another device of yours (1018), or are not kept here. Kept here and still not to be read (longer than `ms`, or their opening failed): refused, to be asked again, never said as
+   * kept nowhere.
+   */
+  async whenOpened(ms = OPENING_MOST_MS): Promise<'open' | 'awaited' | 'none'> {
+    if (this.readable) return 'open';
+    if (this.arriving) return 'awaited';
+    let timer: NodeJS.Timeout | undefined;
+    const late = await Promise.race([this.opening.then(() => false), new Promise<boolean>((r) => (timer = setTimeout(() => r(true), ms)))]);
+    clearTimeout(timer);
+    if (this.readable) return 'open';
+    if (this.arriving) return 'awaited';
+    if (late || this.notOpened) throw new HttpError(503, NOT_OPEN);
+    return 'none';
+  }
+
   /** Read here, not kept (0582): every change refused, the keeper's to make. */
   get readOnly(): boolean {
     return !this.running && !!this.reading;
   }
 
-  /** Why a change is refused here. */
-  private notKept(): HttpError {
-    return this.readOnly ? new HttpError(409, this.o.readOnly ? DEV_READ_ONLY : READ_ONLY) : new HttpError(404, NOT_KEPT);
+  /** Why they are not read, or a change is refused, here: kept here and shut just now is not kept nowhere (1093). */
+  notKept(): HttpError {
+    if (this.readOnly) return new HttpError(409, this.o.readOnly ? DEV_READ_ONLY : READ_ONLY);
+    return this.made ? new HttpError(503, NOT_OPEN) : new HttpError(404, NOT_KEPT);
   }
 
   /** Open it, if there is a person to keep it for and no other process here keeps it; again now and then until then. */
@@ -386,50 +404,20 @@ export class YouKeeper {
    */
   open(): Promise<void> {
     if (this.o.serverDevice && !this.made) {
-      return this.o.serverDevice.source().then((src) => {
+      const next = this.o.serverDevice.source().then((src) => {
         if (src && !this.joining && !this.running) void this.join(src).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
       });
+      // Asked meanwhile whether they are here (whenOpened): told once it is known where they are to come from.
+      this.opening = next.then(() => void (this.notOpened = false), () => void (this.notOpened = true));
+      return next;
     }
     // A store still to be taken from another device of yours is taken, and none founded meanwhile (1018).
     const next = this.opening.then(async () => {
       if (!(await this.takeAgain())) await this.openNow();
     });
-    this.opening = next.catch(() => undefined);
+    this.opening = next.then(() => void (this.notOpened = false), () => void (this.notOpened = true));
     return next;
   }
-
-  /**
-   * On a server device of someone who only uses a browser (0384), the store founded, as a page of theirs asks for it: its genesis
-   * signed by their browser's key, once they confirm with their passkey. Not confirmed: nothing kept, and not asked
-   * again while the server device runs (their page keeps their settings, as before). Whether it is open now.
-   */
-  found(): Promise<boolean> {
-    const serverDevice = this.o.serverDevice;
-    if (this.running) return Promise.resolve(true);
-    if (!serverDevice?.found || this.declined || this.closed) return Promise.resolve(false);
-    const next = this.opening.then(async () => {
-      if (this.running) return true;
-      if (this.declined) return false;
-      try {
-        await this.openNow(undefined, true);
-      } catch (e) {
-        this.o.log(`your settings: not kept here: ${(e as Error).message}`);
-      }
-      const opened = this.host;
-      const pinned = !!opened && !!(await opened.host.peers?.node.identity.pin().catch(() => null));
-      if (pinned) return true;
-      // Not confirmed (cancelled, or not in time): no store without its policy left behind, to be founded again.
-      this.declined = true;
-      await this.shut();
-      await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
-      return false;
-    });
-    this.opening = next.then(() => undefined, () => undefined);
-    return next;
-  }
-
-  /** Founding was not confirmed in the browser (0384): not asked again while this keeper runs. */
-  private declined = false;
 
   private async person(): Promise<{ id: string } | null> {
     const peers = this.o.peers();
@@ -443,10 +431,10 @@ export class YouKeeper {
     return isThereFollowing(join(this.o.dir, '.git'));
   }
 
-  private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node'], found = false): Promise<void> {
+  private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
     if (this.closed || this.running) return;
-    // A server device founds none but as a page of its person's asks (found), and opens one made or taken from their computer.
-    if (this.o.serverDevice && !joined && !found && !this.made) return;
+    // A server device founds none, and opens one taken from its person's computer.
+    if (this.o.serverDevice && !joined && !this.made) return;
     const person = await this.person();
     if (!person) return;
     // Kept by another process here, or never by this one (pnpm dev): read as that one keeps it (0582).
@@ -477,7 +465,7 @@ export class YouKeeper {
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
     this.lastText = await this.fileText();
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
-    // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
+    // Opened (again): pages told that they were not open yet (whenOpened), or had none here, ask again.
     this.o.changed?.();
     if (aside) await this.fillFrom(aside);
     this.carry();
@@ -537,14 +525,35 @@ export class YouKeeper {
   }
 
   /**
-   * What another store had (one put aside, or a lost identity's, 0752), filled into this one where it has nothing yet.
-   * How many settings it had to give.
+   * The store's place cleared, once one was awaited in it, the one way (1089); where the store that was here before is,
+   * null where there was none. One named to be put aside and not yet moved is moved now. A store opened here since (one a
+   * version of before made) is put aside too, never removed (the review of 1018, 24 December), and so is one whose settings
+   * cannot be read. Only a copy cut short, never opened, is removed: the device it came from has it.
+   */
+  private async clearPlace(t: Taking): Promise<string | null> {
+    if (t.aside && !t.copied && !isThereFollowing(t.aside) && isThereFollowing(this.o.dir)) await rename(this.o.dir, t.aside);
+    const opened = this.made && (await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => 'not read'));
+    const kept = opened ? await this.putAside() : null;
+    if (!opened) await rm(this.o.dir, { recursive: true, force: true });
+    return t.aside && isThereFollowing(t.aside) ? t.aside : kept;
+  }
+
+  /** The store that was here before one was awaited, in its place again. */
+  private async putBack(t: Taking): Promise<void> {
+    const back = await this.clearPlace(t);
+    if (back) await rename(back, this.o.dir);
+  }
+
+  /**
+   * What another store had (one put aside, or a lost identity's, 0752), filled into this one where it has nothing yet;
+   * as set when the last of it was, so that what was changed since, and comes later, is the later word (1093). How many
+   * settings it had to give.
    */
   async fillFrom(aside: string): Promise<number> {
     // eslint-disable-next-line kuraa/read-not-absent -- nothing filled; aside or source kept
     const before = await readFile(join(aside, YOU_FILE), 'utf8').catch(() => '');
     const kept = readYou(before);
-    if (Object.keys(kept).length) await this.change(kept, { fill: true }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));
+    if (Object.keys(kept).length) await this.change(kept, { fill: true, at: lastSet(before) }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));
     return Object.keys(kept).length;
   }
 
@@ -554,12 +563,17 @@ export class YouKeeper {
     return readYou((await this.judged()).text);
   }
 
-  /** Change some of your settings (with `fill`, only those not set yet), committed at once; what they are now. */
-  async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean } = {}): Promise<YouSettings> {
+  /**
+   * Change some of your settings (with `fill`, only those not set yet), committed at once; what they are now. Given as
+   * its steps, made over what is kept here (1093); `at`: made then, not now.
+   */
+  async change(change: Partial<Record<keyof YouSettings, unknown>> | YouStep[], o: { fill?: boolean; at?: number } = {}): Promise<YouSettings> {
     const r = this.running;
     if (!r) throw this.notKept();
-    if (this.o.serverDevice) return readYou((await this.changeOnServerDevice(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings', o.fill === true)).text);
-    await this.write(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings');
+    const at = Math.min(o.at ?? Infinity, Date.now());
+    const changed = (before: string) => (Array.isArray(change) ? stepYou(before, change, at, o.at !== undefined) : changeYou(before, change, at, { fill: o.fill === true }));
+    if (this.o.serverDevice) return readYou((await this.changeOnServerDevice(r, changed, 'Change your settings', o.fill === true)).text);
+    await this.write(r, changed, 'Change your settings');
     return readYou((await this.judged()).text);
   }
 
@@ -883,8 +897,7 @@ export class YouKeeper {
     const t = await this.taking();
     if (!t || this.running || this.closed || this.o.readOnly) return;
     if (!(await this.lock())) throw new HttpError(409, READ_ONLY);
-    await rm(this.o.dir, { recursive: true, force: true });
-    if (t.aside && isThereFollowing(t.aside)) await rename(t.aside, this.o.dir);
+    await this.putBack(t);
     await rm(this.takingFile, { force: true });
     await rm(this.handedFile, { force: true });
     this.awaited = false;
@@ -923,21 +936,8 @@ export class YouKeeper {
       await rm(this.handedFile, { force: true });
       return this.taken(had.aside);
     }
-    let aside = had?.aside ?? null;
-    if (had) {
-      // Tried before: what is here is what was to be put aside, where it was not yet, else a copy cut short. But a
-      // store opened here since (one founded on a server device after a try that failed, 0384; one a version of
-      // before made) is no copy cut short: put aside too, never removed (the review of 1018, 24 December).
-      if (aside && !isThereFollowing(aside) && isThereFollowing(this.o.dir)) await rename(this.o.dir, aside);
-      else if (isThereFollowing(this.o.dir) && (await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => null))) {
-        const kept = `${this.o.dir}.replaced-${Date.now()}`;
-        await rename(this.o.dir, kept);
-        if (!aside || !isThereFollowing(aside)) aside = kept;
-      } else await rm(this.o.dir, { recursive: true, force: true });
-      if (aside && !isThereFollowing(aside)) aside = null;
-    } else if (isThereFollowing(this.o.dir)) {
-      aside = `${this.o.dir}.replaced-${Date.now()}`;
-    }
+    // Tried before: its place cleared of what that left. Else what is here is put aside, once that is noted.
+    const aside = had ? await this.clearPlace(had) : isThereFollowing(this.o.dir) ? `${this.o.dir}.replaced-${Date.now()}` : null;
     const taking: Taking = { person: person.id, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } }, aside };
     await writePrivate(this.takingFile, JSON.stringify(taking));
     await rm(this.handedFile, { force: true });
@@ -977,7 +977,7 @@ export class YouKeeper {
   private async taken(aside: string | null, node?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
     // What this computer kept of the store before (settings-taken.json, by identity, not by store) is not laid over
     // this one: signed by a key no other device counts, it stayed for good, and the devices read different settings
-    // (the audit of 24 December). What the store put aside had is filled in below, as changes of now.
+    // (the audit of 24 December). What the store put aside had is filled in below.
     if (this.o.said) await rm(takenFile(this.o.said.person), { force: true });
     await this.openNow(node);
     if (!this.running) return;

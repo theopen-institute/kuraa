@@ -115,6 +115,11 @@ export interface AppHubOptions extends HubCommonOptions {
   /** The built web client, served at `/`. */
   staticDir?: string;
   /**
+   * Its page served (1094), before the hub is ready: its app may load it now, and what the page asks is answered once
+   * the hub is. Said once, as it starts; a start that fails then is said as any is (startHub throws).
+   */
+  pageServed?(at: { url: string; token: string }): void;
+  /**
    * The device's log files (0936: deviceEntry.ts's keepConsole), the log now first and then the one put aside: what a
    * report holds. None: a report holds what the page said alone.
    */
@@ -337,8 +342,8 @@ export interface ServerHub {
   error(id: string): string | undefined;
   /** Put on its list, and the list saved (a join cut short, its copy taken up). */
   add(e: Entry): Promise<void>;
-  /** Off the list, its host stopped; its folder left (the server's to take away). */
-  remove(id: string): Promise<void>;
+  /** Off the list, its host stopped; its folder left (the server's to take away), or `putAway`: kept thirty days (putAway.ts). */
+  remove(id: string, o?: { putAway?: boolean }): Promise<void>;
   /** Its device key for a workspace (by the workspace's own id), let go of: that device out of it (0933). */
   forgetDeviceKey(workspace: string): Promise<void>;
   /** The hub closing: nothing more opened. */

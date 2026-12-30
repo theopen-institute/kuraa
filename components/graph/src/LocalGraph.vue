@@ -16,12 +16,13 @@ import { S } from './strings.js';
 
 const props = defineProps<{ page: PageContext; path: string }>();
 const { page, path } = props;
-const codebook = page.service(CODEBOOK_SERVICE);
+/** Coding's codebook while it is in use: asked for as the components in use change, as this view, yours, may be drawn before the workspace's are (1097). */
+const codebook = computed(() => page.service(CODEBOOK_SERVICE));
 
 // ── Your settings for the local graph ─────────────────────────────────────────
 const yours = () => (page.you.get() ?? {}) as Record<string, Json>;
 /** Its links, or its codes (where Coding is in use here), as last chosen. */
-const which = ref<Which>(codebook ? localWhich(yours()) : 'links');
+const which = ref<Which>(codebook.value ? localWhich(yours()) : 'links');
 const settings = ref<ViewSettings>(viewOf(yours(), LOCAL, which.value));
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const save = () => page.you.set(withView(yours(), LOCAL, which.value, settings.value));
@@ -52,6 +53,14 @@ function choose(w: Which) {
   settings.value = viewOf(yours(), LOCAL, w);
   page.you.set(withLocalWhich(yours(), w));
 }
+// Coding come into use since: its codes, where those were last chosen.
+watch(codebook, (now) => {
+  const w = now ? localWhich(yours()) : 'links';
+  if (w === which.value) return;
+  flush();
+  which.value = w;
+  settings.value = viewOf(yours(), LOCAL, w);
+});
 function restore() {
   settings.value = { ...defaults(which.value, true), open: settings.value.open, shown: true };
   keep();
@@ -64,15 +73,16 @@ function showSettings(on: boolean) {
 // ── What the host and Coding say ─────────────────────────────────────────────
 const workspace = shallowRef<Workspace | null>(null);
 const coding = shallowRef<Coding | null>(null);
-const wantsCodes = computed(() => !!codebook && (which.value === 'codes' || settings.value.filters.codes));
+const wantsCodes = computed(() => !!codebook.value && (which.value === 'codes' || settings.value.filters.codes));
 let asked = 0;
 async function load() {
   const n = ++asked;
+  const codes = codebook.value;
   try {
-    const [ws, coded] = await Promise.all([page.route(GRAPH), wantsCodes.value && codebook ? codebook.ready().then(() => codebook.coded()) : Promise.resolve(null as CodedDocument[] | null)]);
+    const [ws, coded] = await Promise.all([page.route(GRAPH), wantsCodes.value && codes ? codes.ready().then(() => codes.coded()) : Promise.resolve(null as CodedDocument[] | null)]);
     if (n !== asked) return;
     workspace.value = ws;
-    coding.value = codebook && coded ? { codes: codebook.codes(), coded } : null;
+    coding.value = codes && coded ? { codes: codes.codes(), coded } : null;
   } catch (e) {
     if (n === asked) page.notify(page.explain(e).text, 'warn');
   }
@@ -83,7 +93,9 @@ const loadSoon = () => {
   loadTimer = setTimeout(() => void load(), 250);
 };
 const stopMessage = page.onMessage(loadSoon);
-const stopCodes = codebook?.onChange(loadSoon) ?? (() => {});
+watch(codebook, (now, _, onCleanup) => {
+  if (now) onCleanup(now.onChange(loadSoon));
+}, { immediate: true });
 watch(wantsCodes, (now, was) => now && !was && void load());
 
 // ── The graph around the document ────────────────────────────────────────────
@@ -113,7 +125,7 @@ const hovered = shallowRef<GraphNode | null>(null);
 
 /** A node opened: a document or a file, as the click says (⌘ a tab, ⌥ beside); a code, everything coded with it. */
 function open(node: GraphNode, how: OpenIn) {
-  if (node.kind === 'code') codebook?.retrieve(node.id.slice(5));
+  if (node.kind === 'code') codebook.value?.retrieve(node.id.slice(5));
   else if (node.path && node.kind !== 'missing' && (node.path !== path || how !== 'here')) page.files.open(node.path, undefined, { in: how });
 }
 function menu(node: GraphNode, at: { x: number; y: number }) {
@@ -152,7 +164,6 @@ onBeforeUnmount(() => {
   flush();
   stopYou();
   stopMessage();
-  stopCodes();
   renderer?.destroy();
   renderer = null;
 });

@@ -1,5 +1,5 @@
 // What a workspace is made of, as counts (docs/decisions/0744-a-workspaces-health-in-settings-workspace.md), for
-// Settings › Workspace's Health and How it is kept, its owner's and admins': its records by kind (as this device holds
+// Settings › Workspace's Health and Statistics, its owner's and admins': its records by kind (as this device holds
 // them, how many the policy's order has settled, and how many came lately), its checkpoints (when the first was
 // written, how many); its history's versions (since when, lately, by whom); its
 // folder's files by kind, and the largest; what was carried in it to this version (0754). Facts alone: what is wrong among them is the page's to say, as the sync

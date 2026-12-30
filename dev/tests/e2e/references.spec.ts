@@ -209,23 +209,23 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
-  // Settings › Connections, the Library's card (1009): the source's key asked for there, References' panel over it saying
+  // Settings › Connections, the Library's card (1009): the source's key asked for there, References' panel beneath it saying
   // nothing of a source that has none.
   await openTopic(page, 'connections');
   const panel = page.getByTestId('feature-you-references');
   // The key, the provider's own, in the same card (the broker never holds it).
   const key = page.getByTestId('topic-card-library').getByTestId(`credential:${KEY_NAME}`);
-  await expect(key.getByTestId('credential-secret')).toBeVisible();
+  await key.getByTestId('credential-open').click();
   await expect(panel.getByTestId('references:refs')).toHaveCount(0);
   await key.getByTestId('credential-secret').fill('wrong-key-0000');
   await key.getByTestId('credential-keep').click();
   await expect(key).toContainText('Refs did not accept this key.');
   await key.getByTestId('credential-secret').fill(KEY);
   await key.getByTestId('credential-keep').click();
-  await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
+  await expect(key.getByTestId('credential-state')).toHaveText('ana');
   await expect(page.getByTestId('settings-window')).not.toContainText(KEY);
 
-  // In the panel over it: every library it reaches on, its copy made on this computer.
+  // In the panel beneath it: every library it reaches on, its copy made on this computer.
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
   // Editing a library's notes from Kuraa: off until the person says (0191); only where the key may write notes.
@@ -236,7 +236,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.getByTestId('settings-tab-components').click();
   await page.getByTestId('open-component-library').click();
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
-  await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
+  await expect(key.getByTestId('credential-state')).toHaveText('ana');
   await expect(page.getByTestId('component-keys')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
@@ -717,9 +717,10 @@ test('the Library without a key, or with every library off, links to where that 
   const panel = page.getByTestId('feature-you-references');
   await expect(page.getByTestId('settings-tab-connections')).toHaveAttribute('aria-current', 'page');
   const key = page.getByTestId('topic-card-library').getByTestId(`credential:${KEY_NAME}`);
+  await key.getByTestId('credential-open').click();
   await key.getByTestId('credential-secret').fill(KEY);
   await key.getByTestId('credential-keep').click();
-  await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
+  await expect(key.getByTestId('credential-state')).toHaveText('ana');
 
   // Every library switched off there: the Library says so, its link going back to the same place.
   await panel.getByTestId('references-on:lib/1').uncheck();

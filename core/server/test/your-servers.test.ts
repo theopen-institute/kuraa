@@ -4,10 +4,10 @@
 // owner.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys, readInviteLink, startHub, type Person, type RunningHub } from '../../host/test/kuraa-host.js';
@@ -294,10 +294,17 @@ describe('your servers (0442)', () => {
     expect(gone.body).toMatchObject({ reached: false, role: 'admin', why: expect.stringMatching(/not reached/) });
   }, 240_000);
 
-  it('copies one of your workspaces from its server where the computer of yours that holds it is off (0789)', async () => {
-    const ada = await (await personKeys()).createPerson('Ada', join(tmp('person'), 'person.json'));
-    const laptop = await computer(ada, 'Laptop');
-    const desktop = await computer(ada, 'Desktop');
+  // By an entry with no key records in it (1088): sealed, what opens its history comes from the server with the rest.
+  it.each([false, true])('copies one of your workspaces from its server where the computer of yours that holds it is off (0789), sealed: %s', async (sealed) => {
+    const file = join(tmp('person'), 'person.json');
+    const ada = await (await personKeys()).createPerson('Ada', file);
+    const own = (name: string) => {
+      const mine = join(tmp(`person-${name}`), 'person.json');
+      cpSync(dirname(file), dirname(mine), { recursive: true });
+      return mine;
+    };
+    const laptop = await computer(ada, 'Laptop', sealed ? { sealed: true, personFile: own('laptop') } : {});
+    const desktop = await computer(ada, 'Desktop', sealed ? { sealed: true, personFile: own('desktop') } : {});
     await desktop.you.join(await laptop.you.source());
     const s = await server();
     const offer = await pairServer(s.data);
@@ -305,20 +312,37 @@ describe('your servers (0442)', () => {
     expect(await offer.until).toBe('paired');
 
     // Made on the laptop with the server ticked; held by the server.
-    const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant', servers: [s.key] }) });
+    const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant', servers: [s.key], ...(sealed ? { sealed: true } : {}) }) });
     expect(made.status).toBe(201);
-    type Held = { dir: string; git: { fileAt(rev: string, path: string): Promise<Buffer | null> } };
+    type Held = { dir: string; branchName(): Promise<string | null>; git: { fileAt(rev: string, path: string): Promise<Buffer | null>; commitAt(rev: string): Promise<string | null> }; peers?: { node: Carrying } };
+    type Carrying = { ws: { id: string }; myKey: string; identity: { policy(): Promise<{ everyone: string; sealed?: unknown }> }; sealedRefs: { said(): Promise<Record<string, string>> }; sealedHolds(space: string, branch: string, commit: string, theirs: string | undefined): Promise<boolean>; spaceKeys: { records(space: string): Promise<Parameters<typeof spaceKeyRecordKey>[0][]> } };
     const onLaptop = (laptop.h.hub as unknown as { hosts: Map<string, { host: Held }> }).hosts.get(made.body.workspace.id)!.host;
-    await until(async () => (await listServer(s.data)).some((w) => w.name === 'Grant' && w.in), 90_000, 'the server to hold Grant');
-    // Its entry in Ada's list names the server, once the laptop has heard it joined (written again every five minutes,
-    // asked for here).
+    // By its id: a server reads nothing of a sealed one, its name neither.
+    const there = () => [...(s.hub.hub as unknown as { hosts: Map<string, { host: Held }> }).hosts.values()].map((h) => h.host).find((h) => h.peers?.node.ws.id === onLaptop.peers!.node.ws.id);
+    await until(() => !!there(), 90_000, 'the server to hold Grant');
+    // Its entry in Ada's list names the server, once the laptop has heard it joined: written then, not asked for (1088).
     type ForServer = { id: string; holds: boolean };
     await until(async () => (await laptop.call<{ workspaces: ForServer[] }>(`/hub/api/servers/${s.key}/workspaces`)).body.workspaces.find((w) => w.id === made.body.workspace.id)?.holds === true, 60_000, 'the laptop to hear the server joined');
-    await (laptop.h.hub as unknown as { yours: { note(): Promise<void> } }).yours.note();
+    type Yours = { yours: { source(id: string): Promise<{ entry: { servers?: { key: string }[]; workspace: { records: { kind: string }[] } } } | null> } };
+    let entry: NonNullable<Awaited<ReturnType<Yours['yours']['source']>>>['entry'] | undefined;
+    const listed = () => (desktop.h.hub as unknown as Yours).yours.source(onLaptop.peers!.node.ws.id);
+    await until(async () => (entry = (await listed())?.entry)?.servers?.length === 1, 60_000, 'the entry to name the server');
+    const kinds = new Set(entry!.workspace.records.map((r) => r.kind));
+    expect([...kinds].filter((k) => ['xwing', 'backup-xwing', 'person-key', 'person-key-for', 'secret-for'].includes(k))).toEqual([]);
+    expect([...kinds]).toEqual(expect.arrayContaining(['policy', 'vouch']));
     // Something written in it, committed on the laptop, and so synced with the server.
     writeFileSync(join(onLaptop.dir, 'chapter.md'), 'Written on the laptop.\n');
     await until(async () => !!(await onLaptop.git.fileAt('HEAD', 'chapter.md')), 30_000, 'the laptop to commit the chapter');
-    const onServer = (await listServer(s.data)).find((w) => w.name === 'Grant')!.path;
+    const onServer = there()!.dir;
+    const node = onLaptop.peers!.node;
+    expect(!!(await node.identity.policy()).sealed).toBe(sealed);
+    const carried = async () => {
+      const server = there()!.peers!.node;
+      const { everyone } = await node.identity.policy();
+      if (!(await node.sealedHolds(everyone, (await onLaptop.branchName())!, (await onLaptop.git.commitAt('HEAD'))!, (await server.sealedRefs.said())[`${everyone}/${node.myKey}`]))) return false;
+      const keys = new Set((await server.spaceKeys.records(everyone)).map(spaceKeyRecordKey));
+      return (await node.spaceKeys.records(everyone)).filter(carriable).every((r) => keys.has(spaceKeyRecordKey(r)));
+    };
     const serverHas = () => {
       try {
         return execFileSync('git', ['log', '--all', '--name-only', '--format='], { cwd: onServer, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).includes('chapter.md');
@@ -326,7 +350,7 @@ describe('your servers (0442)', () => {
         return false;
       }
     };
-    await until(serverHas, 60_000, 'the server to take the chapter');
+    await until(sealed ? carried : serverHas, 60_000, 'the server to take the chapter');
 
     // Offered on the desktop, from the laptop alone: the server is not a computer of hers.
     type Offered = { id: string; name: string; on: string[] };
@@ -349,7 +373,7 @@ describe('your servers (0442)', () => {
     expect(copied.status, JSON.stringify(copied.body)).toBe(201);
     expect(copied.body).toMatchObject({ workspace: { name: 'Grant', peers: true } });
     expect(copied.body.backup).toBeUndefined();
-    expect(copied.body.waiting).toBeUndefined();
+    expect(copied.body.waiting).toBe(sealed ? true : undefined);
     const onDesktop = (desktop.h.hub as unknown as { hosts: Map<string, { host: { dir: string } }> }).hosts.get(copied.body.workspace.id)!.host;
     await until(() => {
       try {
@@ -357,7 +381,7 @@ describe('your servers (0442)', () => {
       } catch {
         return false;
       }
-    }, 30_000, 'the laptop’s chapter on the desktop');
+    }, 60_000, 'the laptop’s chapter on the desktop');
   }, 300_000);
 
   it('takes back only its own link where a hand-off fails, not one an admin made meanwhile', async () => {

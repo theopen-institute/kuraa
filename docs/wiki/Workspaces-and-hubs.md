@@ -29,7 +29,7 @@ damaged it has again from another device, or, where none has it, seals again fro
 ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); pictures, PDFs and other binary files of 64 KiB or more are sent on their own, each version once, not inside the
 copies; a `.gitattributes` line such as `*.dta text` keeps a kind with the text). **Add a workspace › Repository** copies a git repository by its address
 (`https://github.com/you/notes`, or an SSH address) into a new folder there, its history with it, on its `main` branch
-(else `master`, else its only one): a private one with the token you gave Kuraa for its site (Settings › Connections ›
+(else `master`, else its only one): a private one with the token you gave Kuraa for its site (Settings › Workspace ›
 Personal backup), or your own git sign-in for an SSH address. Its address stays its remote `origin`, which Kuraa
 neither pushes to nor fetches from by itself. An address that is the personal backup of one of your workspaces brings
 that workspace back instead, the same workspace, as **Your workspaces** does
@@ -77,7 +77,8 @@ the open workspace off the list (Settings › Workspace › **Remove this device
 another one at once, while this computer finishes syncing it and closes it. Its folder stays, unless you tick **Also
 move its folder to the Trash** (on a device with no Trash, such as an iPhone, **Also remove its folder**: kept 30
 days, then deleted); the dialog says so first where this device has work no other device has yet
-([0545](../decisions/0545-a-workspace-deleted.md)).
+([0545](../decisions/0545-a-workspace-deleted.md)). A device that let past versions of large files go does not count as
+having it all ([1091](../decisions/1091-a-device-that-let-versions-go-holds-not-all.md)).
 
 **Delete this workspace…** (Settings › Workspace, under the other two) is there for a workspace no one else is in.
 It takes it off all your computers: this one at once, the others as they hear through your settings, and each moves
@@ -98,9 +99,10 @@ here list only what is on this device
 ([0880](../decisions/0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md); the welcome
 still offers them as you sign in, [0387](../decisions/0387-welcome-offers-your-workspaces.md)). Nothing is copied
 until you ask. It comes from a device connected now if one is, else from the one heard from latest; a device removed
-in Settings › You is not named, and neither is one not heard from in two weeks while another has been, such as the
-old copy of the app on a phone where it was deleted and installed again
-([0464](../decisions/0464-offered-from-devices-still-about.md)). One shows once this computer's settings have synced
+in Settings › You is not named, and one long silent, such as the old copy of the app on a phone where it was deleted
+and installed again, is named last until you remove it there
+([0464](../decisions/0464-offered-from-devices-still-about.md),
+[1088](../decisions/1088-settings-written-as-something-changes.md)). One shows once this computer's settings have synced
 with a computer that holds it, which can take a few minutes; Settings › You shows *On your other devices* only while
 there is a workspace to copy ([0763](../decisions/0763-settings-says-your-other-devices-only-with-one-to-copy.md)).
 A workspace opened from a folder and never shared shows once it syncs (someone invited to it).
@@ -155,8 +157,8 @@ in the menu whether or not ([0880](../decisions/0880-workspaces-hidden-from-the-
 In the desktop app, the menu bar's **Go** lists the same workspaces beneath Back and Forward, each with its key, the open
 one greyed; and Go to file lists them after `>`, under *Workspaces*, so those after the ninth open by the keyboard too
 ([0909](../decisions/0909-the-workspaces-in-the-go-menu.md)).
-The order and the boxes are your setting, the same on all your computers, unless **Set differently on this
-device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
+The order and the boxes are your setting, the same on all your computers, unless you choose **This device** beside
+it ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
 [0532](../decisions/0532-workspace-keys-by-their-place.md)).
 
 **A workspace has one name, the same for everyone in it**

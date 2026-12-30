@@ -683,7 +683,7 @@ export class Identity {
     return changesFromServersOf(records, await this.who(records), await this.serverNames(), since, most);
   }
 
-  /** The names of the devices that sign with a key, as each says its own (How it is kept: the device that confirms the changes). */
+  /** The names of the devices that sign with a key, as each says its own (Statistics: the device that confirms the changes). */
   async namesSigningWith(key: string): Promise<string[]> {
     const w = await this.who(await this.records());
     return [...new Set([...w.signsWith].filter(([, k]) => k === key).map(([d]) => w.names.get(d) ?? '').filter(Boolean))];

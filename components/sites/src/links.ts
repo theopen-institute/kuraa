@@ -73,8 +73,50 @@ export const shownPlace = (path: string) => (path ? `${path}/` : 'the whole work
 export const claimsOf = (path: string, kind: Pick<SiteKindView, 'collections' | 'siteFolder'>) =>
   [...kind.collections.map((c) => c.folder), kind.siteFolder].map((f) => (path ? `${path}/${f}` : f));
 
+/**
+ * Whether the workspace holds nothing yet (1085): no file but Kuraa's and other apps' own (a name beginning with a dot).
+ * Only then may a site be linked to all of it: elsewhere it goes in a folder, never among the workspace's own writing.
+ */
+export const isEmpty = (files: readonly string[]) => !files.some((f) => !f.split('/').some((p) => p.startsWith('.')));
+
 /** Whether two folders are one, or one is inside the other (`''`, the top, holds every folder). */
 const overlap = (a: string, b: string) => a === b || !a || !b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+
+/**
+ * What to delete for a link's documents to go with it (1086): the fewest folders and files that cover what the link made
+ * (its documents, each with its own files, and the site's folder), and hold nothing else. A folder with a file of the
+ * person's own in it stays, with that file. `at`: the place linked (`''`: the whole workspace, never deleted itself).
+ */
+export function madeByLink(at: string, files: readonly string[], documents: ReadonlySet<string>, siteFolder: string | null): string[] {
+  const link = at ? `${at}/${LINK_FILE}` : LINK_FILE;
+  const own = (f: string) => {
+    if (documents.has(f) || f === link || (siteFolder && f.startsWith(`${siteFolder}/`))) return true;
+    for (let i = f.indexOf('.files/'); i >= 0; i = f.indexOf('.files/', i + 1)) if (documents.has(f.slice(0, i))) return true;
+    // What Kuraa keeps of a folder (its order): the folder's, not a file of anyone's.
+    return f.slice(f.lastIndexOf('/') + 1).startsWith('.kuraa');
+  };
+  const cover = (folder: string, within: readonly string[]): string[] => {
+    // Its own, and not only Kuraa's files of a folder.
+    if (folder && within.every(own) && (folder === at || within.some((f) => documents.has(f) || (siteFolder && f.startsWith(`${siteFolder}/`))))) return [folder];
+    const root = folder ? folder.length + 1 : 0;
+    const folders = new Map<string, string[]>();
+    const out: string[] = [];
+    for (const f of within) {
+      const slash = f.indexOf('/', root);
+      if (slash < 0) {
+        if (documents.has(f)) out.push(f);
+        continue;
+      }
+      const sub = f.slice(0, slash);
+      // A document's own files go with it.
+      if (sub.endsWith('.files') && documents.has(sub.slice(0, -'.files'.length))) continue;
+      folders.set(sub, [...(folders.get(sub) ?? []), f]);
+    }
+    for (const [sub, inside] of folders) out.push(...cover(sub, inside));
+    return out;
+  };
+  return cover(at, at ? files.filter((f) => f.startsWith(`${at}/`)) : files).concat([...documents].filter((d) => at && !d.startsWith(`${at}/`)));
+}
 
 type State = SiteLinkView['state'];
 interface Status { state: State; why: string[]; at: string | null; documents: number; waiting: number }
@@ -437,7 +479,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
    * The person's site of a kind linked to a place (`''`: the whole workspace): declared there, kept in step from the
    * next round. Refused, in words, where it cannot be: no credential for it here, the place linked already or inside a
    * place another link claims, a folder it would claim claimed by another or holding files already, the site linked
-   * elsewhere here already.
+   * elsewhere here already; or the whole of a workspace that holds files (1085).
    */
   const link = (kindId: string, path: string, by: Person | null) => queue(async () => {
     const svc = sites();
@@ -449,6 +491,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const at = path.trim().replace(/^\/+|\/+$/g, '');
     if (at.split('/').some((p) => p === '.' || p === '..' || (at && !p) || p.startsWith('.'))) throw new Error(`${at}/ can’t be linked. Choose another folder.`);
     const files = await ctx.list();
+    if (!at && !isEmpty(files)) throw new Error('This workspace already has files. Link the site to a folder, or to a new, empty workspace.');
     const claims = claimsOf(at, kind);
     for (const o of await everyClaim(files)) {
       if (o.path === at) throw new Error(`${shownPlace(at)} is linked already.`);
@@ -471,8 +514,12 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     return { path: at };
   });
 
-  /** A place's link undone: each of its documents the workspace's own from now (its link's fields taken out, one commit), the declaration taken away. */
-  const unlink = (path: string, by: Person | null) => queue(async () => {
+  /**
+   * A place's link undone: each of its documents the workspace's own from now (its link's fields taken out, one commit),
+   * the declaration taken away; or, asked to (1086), what the link made deleted with it, as the file tree deletes
+   * (undoable), and nothing the person put there.
+   */
+  const unlink = (path: string, by: Person | null, o: { documents?: boolean } = {}) => queue(async () => {
     const at = path.trim().replace(/^\/+|\/+$/g, '');
     const links = await read();
     const l = links.get(at);
@@ -486,8 +533,16 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const second = here[keyOf(l)] !== undefined && here[keyOf(l)] !== l.path && [...links.values()].some((x) => keyOf(x) === keyOf(l) && here[keyOf(x)] === x.path);
     const docs = second ? new Map<string, string>() : await documentsHere(l, files, here[keyOf(l)] === l.path ? seen[keyOf(l)] : undefined);
     const strip = writingFields({ [documentField(l.kind)]: null, [siteField(l.kind)]: null });
-    if (docs.size) await ctx.setHeaders([...docs.values()].map((p) => ({ path: p, fields: { ...strip, ...UNLINKED } as { [field: string]: Json } })), { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}: its documents copies now`, by });
-    await ctx.remove(at ? `${at}/${LINK_FILE}` : LINK_FILE, { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}`, by });
+    let whole = false;
+    if (o.documents) {
+      // Its site's own files too, but for a second declaration, whose they are not.
+      const kind = second ? null : kindOf(l.kind);
+      const going = second ? [] : madeByLink(at, [...files], new Set(docs.values()), kind ? `${at ? `${at}/` : ''}${kind.siteFolder}` : null);
+      for (const p of going) await ctx.remove(p, { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}: ${p} deleted`, by });
+      // The place itself, where it held nothing else: the declaration went with it.
+      whole = !!at && going.includes(at);
+    } else if (docs.size) await ctx.setHeaders([...docs.values()].map((p) => ({ path: p, fields: { ...strip, ...UNLINKED } as { [field: string]: Json } })), { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}: its documents copies now`, by });
+    if (!whole) await ctx.remove(at ? `${at}/${LINK_FILE}` : LINK_FILE, { message: `Unlink ${shownPlace(at)} from ${l.name || l.site}`, by });
     if (here[keyOf(l)] === l.path) {
       delete seen[keyOf(l)];
       delete here[keyOf(l)];
@@ -579,5 +634,8 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     },
   };
 
-  return { round, link, unlink, views, outside };
+  /** Whether the whole workspace may be linked (isEmpty). */
+  const empty = async () => isEmpty(await ctx.list());
+
+  return { round, link, unlink, views, empty, outside };
 }

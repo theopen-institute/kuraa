@@ -6,6 +6,8 @@ import { themeProblem, type Theme } from '@kuraa-writer/theme-kit';
 import { FEATURE_ID, pointOwner } from '@kuraa-writer/host-kit';
 import { onForYou, type PersonChoices, type SwitchedFeature } from '@kuraa-writer/feature-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
+import { asItWas, changeOf, type YouSettings as SentYou, type YouStep } from '@kuraa-writer/core-routes';
+import { HttpError } from './base/errors.js';
 import { stable } from './featureFiles.js';
 import { isHexKey, isSignature } from './peers/index.js';
 
@@ -390,6 +392,27 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
 }
 
 /**
+ * The file with the steps of a change made at `at` (1093), each over what it holds now. `late`, made before now: not one
+ * whose setting was set since then, but where that setting holds more than it (your shortcuts, a workspace's exceptions)
+ * and its own place is still as it was: another was changed since, and both stand.
+ */
+export function stepYou(textOf: string, steps: readonly YouStep[], at: number, late = false): string {
+  const e = entries(textOf);
+  const now = readYou(textOf) as SentYou;
+  const features = featureKeys(e);
+  const setAt = ([k, a, b]: string[]): number =>
+    (k === 'features' ? features.get(a!)?.get(b!)?.at : e[k === 'featuresIn' ? featureInKey(b!, a!) : k!]?.at) ?? 0;
+  const some = steps.filter((s) => !late || setAt(s.path) < at || (s.path.length > 1 && s.path[0] !== 'features' && asItWas(now, s)));
+  const change = changeOf(now, some);
+  const large = [...Object.entries(change.features ?? {}), ...Object.values(change.featuresIn ?? {}).flatMap((m) => Object.entries(m))].find(([, v]) => v && !featureSettings(v));
+  if (large) throw new HttpError(413, `The settings of “${large[0]}” are too large to keep`);
+  return changeYou(textOf, change, at);
+}
+
+/** When the last of the file's settings was set; 0 with none. */
+export const lastSet = (textOf: string): number => Object.values(entries(textOf)).reduce((n, e) => Math.max(n, e.at), 0);
+
+/**
  * Two versions of the file merged by setting: each the later one (by when it was set, then by its value, so every
  * device takes the same), whichever side it is on. Settings of other kinds are merged the same way. Never a conflict.
  */
@@ -601,6 +624,12 @@ export interface WorkspacesChange {
    * what it says again and not now, or it would win over what another computer said since (that you opened it again).
    */
   deleted?: Record<string, { sealed: string; again?: true }>;
+  /**
+   * TRANSITION(1088, until 0.41): entries saying the same with less in them, sealed: each only where the one it stands for, by its date (`of`),
+   * is there still, and dated just after it and not now, so that what another computer said meanwhile (a new secret)
+   * wins, whether it reaches this file before this is written or after.
+   */
+  leaner?: Record<string, { sealed: string; of: number }>;
 }
 
 /**
@@ -615,6 +644,10 @@ export function changeWorkspaces(textOf: string, change: WorkspacesChange, at: n
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   };
   for (const [id, v] of Object.entries(change.workspaces ?? {})) if (WORKSPACE_ID.test(id)) set(workspaceSetting(id), v, MOST_WORKSPACE);
+  for (const [id, v] of Object.entries(change.leaner ?? {})) {
+    const had = e[workspaceSetting(id)];
+    if (had && had.value !== null && had.at === v.of && v.sealed.length <= MOST_WORKSPACE) e[workspaceSetting(id)] = { value: v.sealed, at: v.of + 1 };
+  }
   for (const h of change.holders ?? []) if (WORKSPACE_ID.test(h.id) && isHexKey(h.key)) set(holderSetting(h.id, h.key), h.sealed, MOST_HOLDER);
   for (const [id, d] of Object.entries(change.deleted ?? {})) {
     if (!WORKSPACE_ID.test(id) || d.sealed.length > MOST_DELETED) continue;

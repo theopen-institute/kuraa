@@ -5,12 +5,13 @@
 // on the one open (no "asked !== api" guards); read again as the host's change feed says it changed (0622: the feed's
 // `told` asks again whatever is kept under its topic, these too) and every few seconds only where it does not; and not
 // at all while the window is hidden (a query's interval waits for the page to be seen again).
-import { computed, watch, type Ref } from 'vue';
+import { computed, onScopeDispose, watch, type Ref } from 'vue';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/vue-query';
 import type { FileAccess, HostApi, ImportStanding, OutsideLinkView } from './api.js';
 import type { FeedTopic } from './changes.js';
 import { pollUnlessFed } from './feedSays.js';
 import { hostQueryKey } from './forApi.js';
+import { onOtherwise } from './lastAnswers.js';
 import { linkFrom, peersForLink } from './navigation.js';
 import type { WorkspaceLink } from './types.js';
 
@@ -142,6 +143,10 @@ export function useFileQueries(o: FileQueriesOptions) {
     });
   }
   const access = perFile<FileAccess>('access', (api, p) => api.access(p));
+  // Begun from what the page last had of a file shown (1100), and the host says otherwise, or did not say: asked again.
+  onScopeDispose(onOtherwise((at) => {
+    if (at.startsWith(`${o.api.value.baseUrl}/api/access?`)) void client.invalidateQueries({ queryKey: hostQueryKey(o.api.value, 'access') });
+  }));
   const links = perFile<OutsideLinkView>('outside-link', async (api, p) => {
     const l = await api.outsideLink(p);
     // An import (0415, step 2): how it stands against its source, where the hub holds that.

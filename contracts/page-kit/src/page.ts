@@ -399,6 +399,18 @@ export interface PageWindow extends FeatureWindow {
   /** Settings opened at a place (0183): where something it says is to be set. */
   openSettings(place: SettingsPlace): void;
   /**
+   * Whether a workspace may be made here, by `newWorkspace` (1086): asked as what offers it is drawn.
+   * @since kuraa.page.window 1.4
+   */
+  mayMakeWorkspace(): boolean;
+  /**
+   * A new workspace made for something of the part's own (a site linked whole to it, 1086): the person asked in the
+   * app's own dialog, `name` suggested. Once made, and before it is opened, the part's own routes there; null where
+   * they cancelled. Not opened by itself: `open` does, once what it is for is in place.
+   * @since kuraa.page.window 1.4
+   */
+  newWorkspace(name: string): Promise<MadeWorkspace | null>;
+  /**
    * The page alone (0120): the open document and nothing else on the screen, full screen where the platform allows;
    * left by asking again, by Escape, by leaving full screen, and when no document is open.
    */
@@ -439,6 +451,19 @@ export interface PageWindow extends FeatureWindow {
    * for itself (0423 §3).
    */
   modalOpen(): boolean;
+}
+
+/**
+ * A workspace made by `PageWindow.newWorkspace` (1086).
+ * @since kuraa.page.window 1.4
+ */
+export interface MadeWorkspace {
+  /** What it is called. */
+  readonly name: string;
+  /** The part's own routes, asked of that workspace and not of the open one. */
+  readonly route: PageContext['route'];
+  /** It opened, Settings closed. */
+  open(): void;
 }
 
 /**

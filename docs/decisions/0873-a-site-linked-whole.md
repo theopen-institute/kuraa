@@ -6,7 +6,7 @@ changes: [0191, 0417]
 # 0873 · A site linked whole: Sites, and Ghost
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md).
+> Changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md), [1085](1085-once-each-and-said-plainly.md) and [1086](1086-connections-a-line-each.md).
 <!-- /made -->
 
 > Widens [0191](0191-outside-data-viewed-copied-or-linked.md)'s link to a new kind of source, a site, as

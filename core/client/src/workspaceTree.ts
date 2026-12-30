@@ -2,13 +2,14 @@
 // files changed (0204's feed), the answers that overlap told apart (0134), the tabs of files gone closed (0178, 0136),
 // and a move shown at once while the host makes it (0093).
 import { HERE_MOST_MS, hostOnThisDevice } from '@kuraa-writer/session/client';
-import { computed, onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue';
+import { computed, onBeforeUnmount, onScopeDispose, shallowRef, watch, type ShallowRef } from 'vue';
 import type { Json } from '@kuraa-writer/page-kit';
 import { useQueryClient } from '@tanstack/vue-query';
 import { followChanges, type FeedTopic } from './changes.js';
 import { feedSays } from './feedSays.js';
 import { filesChanged } from './filesChanged.js';
 import { hostQueryKey } from './forApi.js';
+import { isLast, onOtherwise } from './lastAnswers.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 import { startMark } from './startMarks.js';
@@ -97,18 +98,20 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         // blank page (0097), not a main pane with nothing in it (0136).
         const now = new Set(tree.files.map((f) => f.path));
         const shown = new Set(openPaths());
-        const kept = restored;
-        restored = false;
+        // From the list as the page last had it (1100), no tab is closed: the host's says what is gone, a moment later.
+        const last = isLast(tree);
+        const kept = restored && !last;
+        if (!last) restored = false;
         state.settleCutOff(now, shown);
         // Not a file being renamed or moved here, the host not having answered yet: it has often done so already, so
         // the list no longer has it (since 0204's feed, the list is asked again as the host commits); its tabs follow it
         // once it answers, or, cut off, from the next list (settleCutOff). Closed now, they were lost.
         const moving = (p: string) => [...state.renaming()].some((m) => p === m.from || p.startsWith(`${m.from}/`));
-        layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !state.drafts().has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
+        if (!last) layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !state.drafts().has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
         // Files chosen together and shown (0150), none of them here now (moved to another workspace, deleted): closed
         // too, as nothing is left to show.
         const here = (p: string) => (p.endsWith('/') ? tree.files.some((f) => f.path.startsWith(p)) : now.has(p));
-        layout.value = L.closeWhere(layout.value, (t) => t.kind === 'folder' && !!t.paths?.length && !t.paths.some((p) => here(p) || moving(p.replace(/\/$/, ''))));
+        if (!last) layout.value = L.closeWhere(layout.value, (t) => t.kind === 'folder' && !!t.paths?.length && !t.paths.some((p) => here(p) || moving(p.replace(/\/$/, ''))));
         // Which features are on may have come with the files (a merge): asked again.
         if (o.features !== false) void ctx.loadFeatures();
       }
@@ -123,6 +126,11 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   watch([api, editingSettings, ready], () => {
     if (!editingSettings.value && ready.value) void refreshTree(undefined, { features: false });
   }, { immediate: true });
+
+  // Begun from the files as the page last had them (1100), and the host's are others, or did not come: asked again.
+  onScopeDispose(onOtherwise((at) => {
+    if (/\/api\/(workspace|tree\?shown=1)$/.test(at) && at.startsWith(`${api.value.baseUrl}/`) && ready.value && !editingSettings.value) void refreshTree(undefined, { features: false });
+  }));
 
   // The workspace's change feed (0204): the host says when its files change, to this page whatever it shows (a
   // document, a PDF, a component's page, a folder's view, nothing), and which. The list is asked for again a moment

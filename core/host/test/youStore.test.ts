@@ -1,9 +1,10 @@
 // Your settings' workspace (0205): kept by a hub, on no list; and kept in step between two computers of one person,
 // the second taking it from the first as the holder hands it with its vouch (0454), with no invite link.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
@@ -330,11 +331,14 @@ describe('your settings’ workspace (0205)', () => {
     const desktopDir = join(temp('kuraa-you-desktop-'), 'you');
     const desktop = computer(ada, 'desktop', undefined, { dir: desktopDir, copyMs: 2_000 });
     await desktop.start();
-    await desktop.change({ editorsOff: ['text'] });
+    await desktop.change({ editorsOff: ['text'], nameInFiles: true });
     await desktop.join(src);
+    const waiting = Date.now();
     // No store here now, least of all a new one of its own, which yours would never meet: still on their way.
     expect(desktop.host).toBeNull();
     expect(desktop.arriving).toBe(true);
+    // Said to a page as awaited, not as kept nowhere (1092).
+    expect(await desktop.whenOpened()).toBe('awaited');
     expect(existsSync(desktopDir)).toBe(false);
     // Opened again, as the app does now and then: still none founded, and not tried again at once (the pause
     // doubles with each try that failed).
@@ -355,6 +359,8 @@ describe('your settings’ workspace (0205)', () => {
     await until(async () => (await desktopAgain.read())?.editorsOff?.[0] === 'text', 20_000, 'what the desktop had filled in');
     await until(() => !existsSync(`${desktopDir}.taking.json`), 20_000, 'nothing awaited any longer');
     expect(desktopAgain.arriving).toBe(false);
+    // One a page changed as yours were awaited, sent once they are here: later than what the store put aside had (1093).
+    expect((await desktopAgain.change([{ path: ['nameInFiles'], was: true, now: false }], { at: waiting })).nameInFiles).toBe(false);
   });
 
   // The review of 24 December: with the device that vouched gone, your others, holding the same store, were never
@@ -419,6 +425,43 @@ describe('your settings’ workspace (0205)', () => {
     const aside = (JSON.parse(readFileSync(`${desktopDir}.taking.json`, 'utf8')) as { aside: string | null }).aside;
     expect(aside).toMatch(/\.replaced-\d+$/);
     expect(existsSync(join(aside!, '.git')) || existsSync(join(aside!, 'HEAD'))).toBe(true);
+    await again.close();
+  });
+
+  // The audit of 29 December: two of the three places that clear the store's folder removed whatever was in it.
+  it.each(['nothing was put aside', 'it was not put aside yet'] as const)('goes on with a store opened here, never removed, where you wait no longer and %s (1089)', async (how) => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const dir = join(temp('kuraa-you-desktop-'), 'you');
+    const desktop = computer(ada, 'desktop', undefined, { dir });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    const src = youOf(JSON.parse(JSON.stringify(await desktop.source())))!;
+    await desktop.close();
+    writeFileSync(`${dir}.taking.json`, JSON.stringify({ person: ada.id, source: { workspace: { ...src.workspace, id: 'ab'.repeat(16) }, from: { key: 'cd'.repeat(32), name: 'Laptop' } }, aside: how === 'nothing was put aside' ? null : `${dir}.replaced-1` }));
+    const again = computer(ada, 'desktop', undefined, { dir });
+    await again.startHere();
+    expect((await again.read())?.editorsOff).toEqual(['text']);
+    expect(existsSync(`${dir}.taking.json`)).toBe(false);
+    await again.close();
+  });
+
+  it('puts a store opened here aside, never removes it, where the one awaited was for an identity gone from here (1089)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const dir = join(temp('kuraa-you-desktop-'), 'you');
+    const desktop = computer(ada, 'desktop', undefined, { dir });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    const src = youOf(JSON.parse(JSON.stringify(await desktop.source())))!;
+    await desktop.close();
+    // The store there before it, put aside for it.
+    execFileSync('cp', ['-R', dir, `${dir}.replaced-1`]);
+    writeFileSync(join(dir, 'only-here'), '');
+    writeFileSync(`${dir}.taking.json`, JSON.stringify({ person: 'ef'.repeat(32), source: src, aside: `${dir}.replaced-1` }));
+    const again = computer(ada, 'desktop', undefined, { dir });
+    await again.start();
+    expect((await again.read())?.editorsOff).toEqual(['text']);
+    const beside = readdirSync(dirname(dir)).filter((n) => n.startsWith('you.replaced-'));
+    expect(beside.map((n) => existsSync(join(dirname(dir), n, 'only-here')))).toEqual([true]);
     await again.close();
   });
 
@@ -526,6 +569,53 @@ describe('your settings’ workspace (0205)', () => {
       if (before === undefined) delete process.env.KURAA_PERSON;
       else process.env.KURAA_PERSON = before;
     }
+  });
+
+  it('is waited for by a page that asks as the hub starts, never said as not kept (1090)', async () => {
+    const home = temp('kuraa-you-hub-');
+    const before = process.env.KURAA_PERSON;
+    process.env.KURAA_PERSON = join(home, 'person.json');
+    try {
+      await createPerson('Ada', process.env.KURAA_PERSON);
+      const start = async () => {
+        const h = await startHub({ defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never, lan: false } });
+        hubs.push(h);
+        return { h, call: (init: RequestInit = {}) => fetch(`${h.url}/hub/api/you`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } }) };
+      };
+      const off: { features: { editor: Record<string, boolean> } } = { features: { editor: { smartPunctuation: false } } };
+      const first = await start();
+      // Asked, and changed, at once, the store being founded: both answered once it is open.
+      const [asked, changed] = await Promise.all([first.call(), first.call({ method: 'PATCH', body: JSON.stringify({ change: off }) })]);
+      expect([asked.status, changed.status]).toEqual([200, 200]);
+      // One made before that, reaching it only now (1092): what was set since stays.
+      const late = { change: {}, steps: [{ path: ['features', 'editor', 'smartPunctuation'], now: true }, { path: ['features', 'editor', 'formatBar'], now: false }], ago: 60_000 };
+      expect(await (await first.call({ method: 'PATCH', body: JSON.stringify(late) })).json()).toEqual({ settings: { features: { editor: { smartPunctuation: false, formatBar: false } } } });
+      const large = { change: {}, steps: [{ path: ['features', 'words', 'notes'], now: 'x'.repeat(70_000) }] };
+      expect((await first.call({ method: 'PATCH', body: JSON.stringify(large) })).status).toBe(413);
+      off.features.editor = { smartPunctuation: false, formatBar: false };
+      await first.h.close();
+      const again = await (await start()).call();
+      expect(again.status).toBe(200);
+      expect(await again.json()).toEqual({ settings: off });
+    } finally {
+      if (before === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = before;
+    }
+  });
+
+  it('says that they are not open yet where they take too long, or could not be opened; none only where none is kept (1090)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const slow = computer(ada, 'slow');
+    const started = slow.start();
+    await expect(slow.whenOpened(0)).rejects.toMatchObject({ status: 503 });
+    await started;
+    expect(await slow.whenOpened(0)).toBe('open');
+    // Its folder's place taken by a file: not opened.
+    const place = join(temp('kuraa-you-place-'), 'file');
+    writeFileSync(place, '');
+    const broken = computer(ada, 'broken', undefined, { dir: join(place, 'you') });
+    await expect(broken.start()).rejects.toThrow();
+    await expect(broken.whenOpened()).rejects.toMatchObject({ status: 503 });
   });
 
   it('is not kept by a hub not given its folder: the page keeps your settings', async () => {

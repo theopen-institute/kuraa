@@ -372,6 +372,13 @@ const keptLine = computed(() => {
   return S.account.keptElsewhere(id.name, holderName.value);
 });
 
+/**
+ * Whether a device of yours can be removed from here: the identity's key signs it, so where this device or a server
+ * account has it. Where another device of yours has it, only that one itself, lost, by your recovery key; where which one
+ * has it is not known, any may be it.
+ */
+const removableHere = (d: { key: string }) => !!me.value?.identity?.keyHere || !!account.value || !holderKey.value || holderKey.value === d.key;
+
 /** Move…, on the device keeping it: the words the device to keep it shows, typed here. */
 const moveWords = ref('');
 const moving = ref(false);
@@ -768,7 +775,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       <section v-if="!shownDevice.here" class="settings-part" :data-testid="`device-view:${shownDevice.name}`">
         <div class="account-device-line">
           <span v-if="facts(shownDevice)" class="menu-facts">{{ facts(shownDevice) }}</span>
-          <button v-if="!shownDevice.here" type="button" class="account-device-remove" :title="S.account.removeTitle(shownDevice.name)" :data-testid="`remove-device:${shownDevice.name}`" @click="removing = shownDevice; message = null">{{ S.account.remove }}</button>
+          <span v-if="!removableHere(shownDevice)" class="menu-facts" data-testid="remove-elsewhere">{{ S.account.removeElsewhere(holderName) }}</span>
+          <button v-else type="button" class="account-device-remove" :title="S.account.removeTitle(shownDevice.name)" :data-testid="`remove-device:${shownDevice.name}`" @click="removing = shownDevice; message = null">{{ S.account.remove }}</button>
         </div>
         <!-- A server device (0912): a new link there, for another browser, from Add a device… as it was made. -->
         <div v-if="shownDevice.serverDevice" class="menu-actions">
@@ -782,7 +790,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <span>{{ b.label }}</span>
               <code class="device-tag" :title="S.account.deviceKeyTitle(b.key)">{{ short(b.key) }}</code>
               <span v-if="b.seen" class="menu-facts">{{ S.account.seen(ago(b.seen)) }}</span>
-              <button type="button" class="account-device-remove" :title="S.account.removeTitle(b.name)" :data-testid="`remove-device:${b.name}`" @click="removeBrowser(b)">{{ S.account.remove }}</button>
+              <button v-if="removableHere(b)" type="button" class="account-device-remove" :title="S.account.removeTitle(b.name)" :data-testid="`remove-device:${b.name}`" @click="removeBrowser(b)">{{ S.account.remove }}</button>
             </li>
           </ul>
         </template>

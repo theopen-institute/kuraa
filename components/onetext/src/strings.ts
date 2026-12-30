@@ -9,5 +9,4 @@ export const S = {
   summary: (n: number) => `${n.toLocaleString()} ${n === 1 ? 'document' : 'documents'}`,
   open: (title: string) => `Open ${title} on its own`,
   opening: 'Opening…',
-  cannot: 'Update Kuraa to write here.',
 };

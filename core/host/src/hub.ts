@@ -98,6 +98,7 @@ import { thisDevice, type Device } from './device.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { dropHandedYou, forServerDevice, keepHandedYou, settingsLogTag, YouKeeper, youDir } from './youStore.js';
+import { NotedSoon } from './notedSoon.js';
 import { YourWorkspaces } from './yourWorkspaces.js';
 import { YourServers } from './yourServers.js';
 import { carriedFromSaid, carryDevice, carryHolder } from './carries/index.js';
@@ -108,7 +109,7 @@ import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import { errorBody, errorStatus } from './error-kinds.js';
 import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './base/newerData.js';
-import { hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
+import { asksPageFile, hubRequest, type HubOwn, type HubParts, type HubServed } from './hub-routes.js';
 import { StaticFiles } from './static-files.js';
 import { OnceCodes } from './once-codes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
@@ -140,6 +141,8 @@ const NO_PAGE_MS = 1500;
 const BACKUP_SHARE_MS = 8000;
 /** How long a site is waited for to make a repository for a copy's backup (1077), before its person is asked for one. */
 const MAKE_MS = 15_000;
+/** How long before your settings' list is looked at again where a workspace here could not be told of (1088), nothing else having changed. */
+const LOOK_AGAIN_MS = 5 * 60_000;
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 export async function shared(dir: string): Promise<boolean> {
@@ -192,7 +195,7 @@ export class Hub implements HubServed, HubParts {
   private servers: YourServers | null = null;
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
-  private yoursTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly yoursSoon = new NotedSoon(() => this.yours?.note());
   /** The server keeping your identity kept among your servers and handed your workspaces (0697), hourly. */
   private accountTimer: ReturnType<typeof setInterval> | undefined;
   /**
@@ -293,6 +296,7 @@ export class Hub implements HubServed, HubParts {
       deviceKeyFrom: (workspace) => this.deviceKeyFrom(workspace),
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.nodes.sourceOf(e), copyHere: (w, name, copy) => this.joining.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.joining.copyFromDevices(...a), metIn: () => this.person.metIn(), log: (m) => this.log(m),
+      lookAgain: () => this.yoursSoon.within(LOOK_AGAIN_MS),
     });
     // Your devices' X-Wing keys named in any act, while your identity's key is held for it (0755).
     this.stopNamingXwings = whileIdentityHeld(async (p) => void (await this.person.nameXwings(p)));
@@ -544,6 +548,52 @@ export class Hub implements HubServed, HubParts {
     this.optionsGiven = givenOptions(this.o.componentOptions ?? [], (id) => this.device.optionsSchemaOf(id));
     // Headless (0099): a server serves no app, until people sign in to one somehow.
     if (this.profile.headless && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
+    // Its page served from the first (1094), the rest once it is ready: a page takes a while to load, and asks nothing
+    // of the hub until it has.
+    const readied = this.o.staticDir ? this.holdRequests() : null;
+    if (readied) {
+      try {
+        this.address = await this.listening.begin(this.o.port ?? 0, this.o.host ?? '127.0.0.1');
+        const line = startLine('the page served');
+        if (line) this.log(line);
+        this.o.pageServed?.({ url: localUrl(this.address), token: this.token });
+        await this.makeReady();
+      } catch (e) {
+        readied(false);
+        await this.listening.close();
+        throw e;
+      }
+    } else {
+      await this.makeReady();
+      this.address = await this.listening.begin(this.o.port ?? 0, this.o.host ?? '127.0.0.1');
+    }
+    const listed = this.table.entries().length;
+    this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
+    const serving = startLine('the hub serving');
+    if (serving) this.log(serving);
+    readied?.(true);
+    // Joins cut short as it last stopped (1040), gone on with once what it holds has opened.
+    if (!this.newerData) void this.opened().then(() => this.joining.resumeLeft()).catch((e: Error) => this.log(`joins cut short: ${e.message}`));
+    // What it put away itself (0545), deleted once kept thirty days.
+    void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
+    return this.address;
+  }
+
+  /** Whether it is ready, for what is asked of it while it is not (1094); null once it is. */
+  private readying: Promise<boolean> | null = null;
+
+  /** What is asked from now on held, but for the page's own files, until told whether the hub is ready, or could not start. */
+  private holdRequests(): (ready: boolean) => void {
+    let tell!: (ready: boolean) => void;
+    this.readying = new Promise<boolean>((r) => (tell = r));
+    return (ready) => {
+      if (ready) this.readying = null;
+      tell(ready);
+    };
+  }
+
+  /** Everything a start does before the hub answers: what this device keeps carried and read, its workspaces opening. */
+  private async makeReady(): Promise<void> {
     this.o.server?.attach(this.forServer);
     // The person's folder (`~/.kuraa`: their keys, settings and servers' data) opened by them alone (0579), however it was
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
@@ -687,6 +737,7 @@ export class Hub implements HubServed, HubParts {
         heldIds: () => this.yourWorkspaces.heldWorkspaceIds(),
         computers: () => this.person.yourComputers(),
         deleted: (id) => this.deletedElsewhere(id),
+        tryAgain: (ms) => this.yoursSoon.failed(ms),
         log: (m) => this.log(m),
       });
       this.servers = new YourServers({
@@ -726,9 +777,6 @@ export class Hub implements HubServed, HubParts {
         ...(this.o.deviceServer ? { deviceServer: async () => (await this.o.deviceServer?.()) ?? null } : {}),
         log: (m) => this.log(m),
       });
-      // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.
-      this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
-      this.yoursTimer.unref?.();
       // The server keeping your identity (0697): a minute after your settings open, its workspaces open by then; hourly after.
       if (this.profile.asksYourServers) {
         this.accountTimer = setInterval(() => {
@@ -755,16 +803,6 @@ export class Hub implements HubServed, HubParts {
         }).catch((e: Error) => this.youFailed(e));
       }
     }
-    this.address = await this.listening.begin(this.o.port ?? 0, this.o.host ?? '127.0.0.1');
-    const listed = this.table.entries().length;
-    this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
-    const serving = startLine('the hub serving');
-    if (serving) this.log(serving);
-    // Joins cut short as it last stopped (1040), gone on with once what it holds has opened.
-    if (!this.newerData) void this.opened().then(() => this.joining.resumeLeft()).catch((e: Error) => this.log(`joins cut short: ${e.message}`));
-    // What it put away itself (0545), deleted once kept thirty days.
-    void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
-    return this.address;
   }
 
   /** A server that answers as this hub does, not listening yet (listening.ts). */
@@ -774,7 +812,13 @@ export class Hub implements HubServed, HubParts {
       if (status === 500) this.log(`error: ${err.stack ?? err}`);
       if (!res.headersSent) send(res, status, errorBody(err, status));
     }));
-    server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
+    server.on('upgrade', (req, socket, head) => {
+      const take = () => this.passing.upgrade(req, socket as import('node:net').Socket, head);
+      if (!this.readying) return take();
+      // Asked for before the hub is ready: a client gone while it waits, no one else listens for its error yet.
+      socket.on('error', () => socket.destroy());
+      void this.readying.then((ready) => (ready && !socket.destroyed ? take() : socket.destroy()));
+    });
     return server;
   }
 
@@ -942,7 +986,7 @@ export class Hub implements HubServed, HubParts {
       // a workspace here, or your store, says whose the computer that sealed it was, and that may come after the store's
       // last change; waited for a minute then, where it was never asked again (CI of 28 December).
       void this.settingsKeys?.sync();
-    } };
+    }, listedChanged: () => this.yoursSoon.changed() };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
@@ -1353,6 +1397,7 @@ export class Hub implements HubServed, HubParts {
     if (!this.table.holds(e)) return;
     void this.table.save().catch((err: Error) => this.log(`could not save the list of workspaces: ${err.message}`));
     void this.here.tell({ kind: 'renamed', workspace: e.id, name });
+    this.yoursSoon.changed();
     // Its folder called by its new name (0847): closed and opened again for it, where it follows its name.
     if (this.places.folderForName(e, name)) void this.places.reopenForName(e.id).catch((err: Error) => this.log(`[${e.id}] its folder could not follow its name: ${err.message}`));
   }
@@ -1613,7 +1658,7 @@ export class Hub implements HubServed, HubParts {
       if (!e) throw new HttpError(404, `No workspace ${id}`);
       // Your other computers told it is no longer here (0376): the workspace's id and this device's key in it.
       const node = this.hosts.get(id)?.host.peers?.node;
-      const was = node ? { workspace: node.ws.id, key: node.myKey } : null;
+      const was = { workspace: await this.nodes.ownId(e).catch(() => null), key: node?.myKey ?? null };
       // Where this device confirms the changes to who is in (1013) and another of its owner's could, not while no
       // device is connected to hear that it stops (the audit of 24 December): the word would go with the workspace,
       // and the others wait for good. Only where a person asked: what the app removes by itself goes on.
@@ -1627,9 +1672,9 @@ export class Hub implements HubServed, HubParts {
       // device that no longer has the workspace.
       await node?.checkpointing.moveOff().catch((err: Error) => this.log(`removing ${id}: the writer's term not ended: ${err.message}`));
       await this.table.closeHost(id);
-      if (was) void this.yours?.removed(was.workspace, was.key);
       // Everything known of it forgotten, and the list saved.
       await this.table.drop(id);
+      if (was.workspace) void this.yours?.removed(was.workspace, was.key);
       // Told (0629): what was sent back from its imports goes with it (0613 L22), its documents no longer found by the
       // system's search.
       void this.here.tell({ kind: 'removed', workspace: id });
@@ -1728,7 +1773,6 @@ export class Hub implements HubServed, HubParts {
     for (const end = Date.now() + 10_000; this.you && !this.you.readable && Date.now() < end;) await new Promise((r) => setTimeout(r, 200));
     await this.backedUpToo(from, to, await this.nodes.heldWorkspace(to));
     await this.yours?.removed(from, device);
-    void this.yours?.note();
   }
 
   /** A copy on the list (`id`), made or joined beside the workspace of `from`: backed up as that one is (1077), or its person asked where. */
@@ -1784,7 +1828,8 @@ export class Hub implements HubServed, HubParts {
 
   // HTTP ----------------------------------------------------------------------
 
-  private handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (this.readying && !asksPageFile(req, this.o.staticDir) && !(await this.readying)) return void res.destroy();
     return hubRequest(this, this, this.forRoutes, req, res);
   }
 
@@ -1822,7 +1867,7 @@ export class Hub implements HubServed, HubParts {
     open: (e) => this.open(e),
     error: (id) => this.table.errorOf(id),
     add: (e) => this.table.add(e),
-    remove: async (id) => void (await this.remove(id)),
+    remove: async (id, o) => void (await this.remove(id, o)),
     forgetDeviceKey: async (workspace) => void (await this.o.forgetDeviceKey?.(workspace)),
     closing: () => this.closing,
     log: (m) => this.log(m),
@@ -1894,7 +1939,7 @@ export class Hub implements HubServed, HubParts {
     this.components.close();
     this.o.server?.stop();
     this.forks.close();
-    clearInterval(this.yoursTimer);
+    this.yoursSoon.close();
     clearInterval(this.accountTimer);
     await this.reports.stop();
     this.giving.accountServer.stop();

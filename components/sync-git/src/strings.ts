@@ -1,4 +1,4 @@
-// The personal backup's words, in its panel (Settings › Components).
+// The personal backup's words, in its card (Settings › Workspace).
 export const S = {
   label: 'Personal backup',
   /** What a backup holds, said where one is added (0757): what you read, as it is, readable by whoever reads the repository. */

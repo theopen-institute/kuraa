@@ -14,6 +14,8 @@ export interface GitRunOptions {
   timeoutMs?: number;
   /** Stopped once it has said nothing for this long (a long fetch that is still going, is not). */
   idleMs?: number;
+  /** Stopped as this is aborted, and never started once it is: what nothing waits for, as its repository closes. */
+  signal?: AbortSignal;
   /** What it writes to stderr, as it comes (a fetch's --progress). */
   onStderr?(chunk: string): void;
 }
@@ -220,6 +222,7 @@ export class Git {
   }
 
   private runOnce(args: string[], opts: GitRunOptions): Promise<GitResult & { signal: NodeJS.Signals | null }> {
+    if (opts.signal?.aborted) return Promise.resolve({ stdout: '', stderr: 'stopped before it began', code: 1, bytes: Buffer.alloc(0), signal: null });
     return new Promise((resolve, reject) => {
       const child = spawnGit([...NO_NESTED, ...this.settings, ...args], { cwd: this.dir, env: gitEnv(this.env, opts.env) });
       const out: Buffer[] = [];
@@ -227,6 +230,8 @@ export class Git {
       // Past its time, or quiet for too long, the whole group goes (git, and the ssh or helper it started).
       const timer = opts.timeoutMs ? setTimeout(() => killGroup(child), opts.timeoutMs) : undefined;
       let idle: NodeJS.Timeout | undefined;
+      const stop = () => killGroup(child);
+      opts.signal?.addEventListener('abort', stop, { once: true });
       const stillGoing = () => {
         if (!opts.idleMs) return;
         clearTimeout(idle);
@@ -246,6 +251,7 @@ export class Git {
       child.on('close', (exit, signal) => {
         clearTimeout(timer);
         clearTimeout(idle);
+        opts.signal?.removeEventListener('abort', stop);
         const bytes = Buffer.concat(out);
         const stdout = bytes.toString('utf8');
         const stderr = Buffer.concat(err).toString('utf8');

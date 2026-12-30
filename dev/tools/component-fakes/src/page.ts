@@ -409,6 +409,8 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       shownPage: () => shownPage,
       waysToOpen: () => (['here', 'tab', 'beside', 'side-peek', 'center-peek'] as const).map((w) => ({ in: w, name: w, menu: w, also: [] })),
       openSettings: (place) => void rec.shown.push({ settings: place }),
+      mayMakeWorkspace: () => false,
+      newWorkspace: async () => null,
       setPageAlone: (on) => void (alone !== on && told.alone.tell((alone = on))),
       pageAlone: () => alone,
       onPageAlone: (fn) => sub(told.alone.add(fn)),

@@ -1917,6 +1917,34 @@ describe('one full copy of a space, shared by its chains (0868)', () => {
     close(ada, bo, cy);
   });
 
+  it.each(['a commit in the middle', 'a tree'] as const)('take nothing away while what a chain needs cannot be told, %s of it gone; and again once it is mended (1089)', async (gone) => {
+    const [ada, server] = [workspace(), workspace(SERVER, { readsNothing: true })];
+    ada.commit('plan.md', long());
+    const base = (await append(ada))!;
+    ada.commit('notes.md', long());
+    const middle = (await append(ada))!;
+    ada.commit('more.md', long());
+    const tip = (await append(ada))!;
+    await fetchAll(server, ada);
+    const sealed = await server.refs.sealed();
+    const all = (await sealed.objectIds()).sort();
+    const hurt = gone === 'a tree' ? git(sealedDir(server), 'rev-parse', `${base}:pack`) : middle;
+    spoil(server, hurt);
+    await reopened(server);
+    await server.refs.check({ full: true });
+    const left = all.filter((id) => id !== hurt);
+    expect((await sealed.objectIds()).sort()).toEqual(left);
+    // The whole pack beneath is here still, and may be the last copy: a collection takes none of it.
+    expect(await server.refs.collect({ graceMs: 0 })).toBeNull();
+    expect((await sealed.objectIds()).sort()).toEqual(left);
+    // Mended, it is collected as before.
+    await server.refs.heard(await linkTo(ada));
+    expect(await server.refs.said()).toEqual({ [ADAS]: tip });
+    expect(await server.refs.collect({ graceMs: 0 })).not.toBeNull();
+    expect((await sealed.objectIds()).sort()).toEqual(all);
+    close(ada, server);
+  });
+
   it('let go of no chain on the word of a damaged base', async () => {
     const wholeLeast = { value: WHOLE_LEAST };
     const [ada, bo, server] = [workspace(), workspace(BO, { wholeLeast }), workspace(SERVER, { readsNothing: true })];

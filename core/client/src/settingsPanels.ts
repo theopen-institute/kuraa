@@ -54,6 +54,8 @@ export interface TopicCard {
   computer: boolean;
   /** Those that serve it and have only a key, or are off: in its card, each under its name. */
   parts: TopicCard[];
+  /** What is connected first, a line each, and its component's own settings beneath (1086): Connections' cards. */
+  keysFirst?: boolean;
   /** Not in use: what keeps it from being (null: only that it is off), turning it on where this person may, and whether that is set place by place, on its page. */
   off: { why: string | null; turnOn: (() => void) | null; byPlace: boolean } | null;
 }

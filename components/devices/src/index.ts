@@ -55,7 +55,7 @@ import { folderLinks } from './folder-links.js';
 import { computerKeepers } from './keepers.js';
 
 /** What is said where nobody's devices can be reached here. */
-const NOT_HERE = 'Devices can’t be paired on a host open to the network.';
+const NOT_HERE = 'Tablets can’t be paired on a host open to the network.';
 /** The folder beside a document where its annotations are (the annotations feature's, 0082). */
 const ANNOTATIONS = '.annotations';
 
@@ -64,7 +64,7 @@ export const sentStamp = (d: Date) =>
   `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** What is said where changing a device from Kuraa is off (0252, 0390). */
-const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Turn it on in Devices’ settings.`;
+const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Turn it on in Settings › Connections.`;
 
 /** A folder a request names ('' the top level), as a prefix of paths in it; null where it is no folder of the workspace. */
 function folderOf(given: string): string | null {

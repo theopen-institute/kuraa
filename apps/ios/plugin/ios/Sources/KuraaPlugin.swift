@@ -36,6 +36,8 @@ class KuraaPlugin: Plugin {
   private static let rendersWaitS: TimeInterval = 5
   /** The host's page, as it last said (each start of the host a new address): the one page answered. */
   private var page: URL?
+  /** The page loaded before its host was ready (1094), which has not said yet that it is. */
+  private var opening = false
   /** What the app tells the page (the device's facts as they change, a notification clicked, links waiting). */
   private var teller: PlatformTeller?
   private var observers: [NSObjectProtocol] = []
@@ -92,6 +94,11 @@ class KuraaPlugin: Plugin {
       webview.backgroundColor = colour
       webview.scrollView.backgroundColor = colour
     }
+    // TRANSITION(1096, until 0.41): the picture of the last screen that 0.39.2 kept, which may show a document, deleted.
+    if let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
+      try? FileManager.default.removeItem(at: caches.appendingPathComponent("last-screen.jpg"))
+      UserDefaults.standard.removeObject(forKey: "lastScreenOf")
+    }
     webview.allowsBackForwardNavigationGestures = false
     // A long press on a link is the page's (0342: its menu, or a word selected in the text), not Safari's preview of
     // where the link goes, which opened over it, in competition.
@@ -137,6 +144,20 @@ class KuraaPlugin: Plugin {
   private func heard(_ said: KuraaHost.Said) {
     guard let view else { return }
     switch said {
+    case .opening(let page):
+      // Loaded while its host gets ready (1094), which answers what it asks once it is. A host started again finds the
+      // page there: looked at once that host is ready, as below.
+      guard self.page == nil else { return }
+      self.page = page
+      opening = true
+      view.load(URLRequest(url: page))
+    case .served(_, let renderPage) where opening:
+      // The page loading already, or loaded: this is the host it asked.
+      opening = false
+      if view.isLoading { showRenderPageLater(renderPage, beside: view) } else { showRenderPage(renderPage, beside: view) }
+      #if DEBUG
+      tryScript(in: view)
+      #endif
     case .served(let page, let renderPage):
       // A host started again (iOS takes its socket while the app is away) takes the page it finds (1036: its access code
       // is the app's, the same at each start): looked at, told to make its connections anew, and loaded only where it is
@@ -155,6 +176,8 @@ class KuraaPlugin: Plugin {
       tryScript(in: view)
       #endif
     case .failed(let why):
+      if opening { self.page = nil }
+      opening = false
       view.loadHTMLString(Self.said("Kuraa could not start", why), baseURL: nil)
     case .measured(let measured):
       // The host measured (KURAA_BENCH, 0327), in place of the page.

@@ -24,6 +24,7 @@ import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } 
 import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
 import { onCameBack } from './cameBack.js';
 import { carryOver } from './carry.js';
+import { lastText } from './lastAnswers.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 import type { RoomStatus } from './types.js';
@@ -368,7 +369,10 @@ export function useRooms(ctx: RoomsContext) {
         told.may.add(fn);
         return () => void told.may.delete(fn);
       },
-      fileText: () => (draft ? Promise.resolve('') : api.fileText(path)),
+      // As it was left, where the page starts on it (1100): what is typed in it is merged into the room, whatever that
+      // holds. Only of a format with a merge of its own, which keeps both where both changed the same words; another's
+      // is waited for, as what was typed would be let go of there.
+      fileText: async () => (draft ? '' : (type?.merge ? lastText(api.baseUrl, path) : null) ?? api.fileText(path)),
       companions: async (suffix) => (await api.companions(path, suffix)).map((c) => ({ person: c.person, text: c.text })),
       onReplaced: (fn) => {
         told.replaced.add(fn);

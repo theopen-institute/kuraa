@@ -12,12 +12,11 @@
 // Or the long calls alone on a thread (KURAA_GIT_THREAD=long, the notes host's, 0601): every other call in place, and
 // the worker started for a long one and let go once idle, so that no second engine is held for calls of milliseconds,
 // and housekeeping or a pack made for another device still never holds the host's thread.
-import * as os from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { NotHere, type Quarantine, type Repository, type Served } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { LibgitRepository } from './repositoryLibgit.js';
-import { libgitWorkerData, takeEarlyWorker } from './libgitEarly.js';
+import { libgitPoolSize, libgitWorkerData, takeEarlyWorker } from './libgitEarly.js';
 import { carried, landed } from './wire.js';
 
 // —— What goes between the two sides ——
@@ -46,7 +45,9 @@ export type ToHost =
   | { t: 'done'; id: number; value?: unknown; json?: string }
   | { t: 'fail'; id: number; error: WireError }
   | { t: 'cb'; call: number; fn: number; args: unknown[]; reply: number }
-  | { t: 'pull'; stream: number };
+  | { t: 'pull'; stream: number }
+  // What the worker's console said, for the host's, whose lines the device's log keeps (deviceStart.ts; 1093).
+  | { t: 'said'; level: 'log' | 'info' | 'warn' | 'error'; text: string };
 /** A repository made in a worker (a quarantine's, one for merging), as the host is told of it. */
 export interface Opened {
   __repo: number;
@@ -82,7 +83,7 @@ const WHERE = {
   files: 'folder', status: 'folder', ignoredOf: 'folder', stage: 'folder', unstage: 'folder', indexTree: 'folder', checkoutFiles: 'folder',
   checkoutBranch: 'folder', fastForward: 'folder', commitAll: 'folder',
   fetch: 'folder', push: 'folder',
-  writePack: 'long', writePackLeaving: 'long', binaryFiles: 'long', quarantine: 'long', takePack: 'long', unpack: 'long', tidy: 'long',
+  writePack: 'long', writePackLeaving: 'long', binaryFiles: 'long', quarantine: 'long', takePack: 'long', unpack: 'long', tidy: 'long', stopTidying: 'long',
   dropVersions: 'long', keepOnly: 'long', objectIds: 'long', zip: 'long',
 } as const satisfies Record<keyof Repository, 'here' | 'folder' | 'long'>;
 /** Where `key` is done; null where the contract has no such member (`then`, `toJSON` and the like). */
@@ -233,6 +234,7 @@ class Thread {
   private heard(m: ToHost): void {
     if (m.t === 'pull') return void this.pull(m.stream);
     if (m.t === 'cb') return void this.answer(m);
+    if (m.t === 'said') return console[m.level](m.text);
     const c = this.calls.get(m.id);
     if (!c) return;
     this.calls.delete(m.id);
@@ -305,23 +307,6 @@ function buffers(v: unknown): unknown {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, buffers(x)]));
 }
 
-/**
- * How many workers every call is shared out among (KURAA_GIT_THREADS, else one fewer than the processors there are, at
- * most three, at least one): each a second engine with libgit2 in it, so few.
- */
-function poolSize(): number {
-  const asked = Number(process.env.KURAA_GIT_THREADS);
-  if (Number.isInteger(asked) && asked >= 1) return asked;
-  let processors = 1;
-  try {
-    // Under Bare, whichever of the two its os has.
-    processors = (os.availableParallelism as (() => number) | undefined)?.() ?? os.cpus().length;
-  } catch {
-    // Not said here: one.
-  }
-  return Math.min(3, Math.max(1, processors - 1));
-}
-
 const pool: Thread[] = [];
 /** The worker each folder's repositories are on: always the same one, so a folder's calls stay in order. */
 const placed = new Map<string, Thread>();
@@ -333,7 +318,7 @@ function threadFor(dir: string): Thread {
   const had = placed.get(dir);
   if (had) return had;
   if (!pool.length) pool.push(threads.every);
-  const size = poolSize();
+  const size = libgitPoolSize();
   while (pool.length < size) pool.push(new Thread());
   const t = pool.reduce((a, b) => ((folders.get(b) ?? 0) < (folders.get(a) ?? 0) ? b : a));
   placed.set(dir, t);
@@ -412,7 +397,12 @@ export class ThreadedRepository {
     }) as unknown as Repository;
   }
 
+  /** Whether housekeeping was ever asked for here: else there is none to stop, and no thread started to say so. */
+  private tidied = false;
+
   private call(method: keyof Repository, args: unknown[]): Promise<unknown> {
+    if (method === 'tidy') this.tidied = true;
+    if (method === 'stopTidying' && !this.tidied) return Promise.resolve();
     const long = WHERE[method] === 'long' && this.own !== null;
     if (long) threads.long.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own!.env, program: this.program !== null });
     const thread = long ? threads.long : this.thread;
@@ -476,13 +466,15 @@ export function longOnThread(repo: LibgitRepository, env: Record<string, string>
   const h = nextHandle++;
   const opened = { t: 'open', h, dir: repo.dir, env, program: repo.program !== null } satisfies FromHost;
   const onThread = (key: PropertyKey) => whereOf(key) === 'long' && key !== 'quarantine' && key !== 'takePack' && key !== 'unpack';
+  let tidied = false;
   const wrapped = new Proxy(repo, {
     get: (target, key, receiver) => {
       if (key === 'close') return () => (threads.long.close(h), target.close());
       if (typeof key !== 'string' || !onThread(key)) return Reflect.get(target, key, receiver);
       const here = (Reflect.get(target, key, receiver) as (...a: unknown[]) => Promise<unknown>).bind(target);
       return async (...args: unknown[]) => {
-        if (longFailed) return here(...args);
+        if (key === 'tidy') tidied = true;
+        if (longFailed || (key === 'stopTidying' && !tidied)) return here(...args);
         try {
           threads.long.open(opened);
           const done = await threads.long.call(h, key, args, (v) => v);

@@ -46,7 +46,7 @@ const RENDER_FEATURE = 'render-pandoc';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
-import { POINTS, type FeatureStatus, type SettingsPanel } from '@kuraa-writer/page-kit';
+import { POINTS, type FeatureStatus, type SettingsPanel, type SettingsPanelPlace } from '@kuraa-writer/page-kit';
 import type { ComponentsInfo, CredentialsInfo, HostApi, HubApi, ToolInfo, ToolsInfo } from './api.js';
 import type { Shell } from './shell.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
@@ -112,6 +112,8 @@ const props = defineProps<{
   /** The topic shown in place of the list (1009), and the component whose card was asked for in it. */
   topic?: SettingsTopic | null;
   topicAt?: { id: string } | null;
+  /** The component whose page was asked for from its card in Workspace (1086): a new object each time. */
+  pageAsked?: { id: string } | null;
   /** Turn a device's feature on or off for this device (0417 §10): in the Device tab, and on its page (0585). */
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** This device's hub keeps those choices (else this browser does). */
@@ -132,7 +134,7 @@ const props = defineProps<{
    */
   youPlaces?: YouPlacesView | null;
 }>();
-const emit = defineEmits<{ editing: [format: string, on: boolean]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[]]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: [] }>();
+const emit = defineEmits<{ editing: [format: string, on: boolean]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[]]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: []; workspace: [id: string | null] }>();
 const { view, editable, options } = props.form;
 /** A device's component's options (1000 M1), where it has some: its owner's, drawn on its page. */
 const optionsOf = (id: string) => options.value?.components.find((c) => c.id === id) ?? null;
@@ -609,6 +611,11 @@ function pageAt(kind: Kind, id: string): Opened | 'topic' | null {
       emit('topic', topicWith(x)!, id);
       return 'topic';
     }
+    // Its settings are the open workspace's alone (1086): in Workspace, at its card.
+    if (props.workspaceName && settingsOf(x.part)['open-workspace']) {
+      emit('workspace', id);
+      return 'topic';
+    }
     return { kind: 'feature', id };
   }
   if (kind === 'formats' && formatRows.value.some((r) => r.id === id)) {
@@ -628,6 +635,8 @@ watch([featureRows, formatRows, runsCodeKnown], () => {
   placed = true;
 }, { immediate: true });
 watch(opened, () => (waiting = null));
+// A component's page, asked for from its card in Workspace (1086): in the list, back to which goes ‹ Components.
+watch(() => props.pageAsked, (p) => p && openFromTopic(p.id));
 // Another place asked for while Settings is open (a panel's link to another component's key, 0427: References' to its
 // provider's): gone to, as one opening Settings is.
 watch(() => props.at, (at) => {
@@ -671,14 +680,16 @@ async function setDevice(id: string, on: boolean) {
     featureError.value = S.features.failed(featureRows.value.find((x) => x.id === id)?.label ?? id, (e as Error).message);
   }
 }
-/** A feature's settings panels, in use: the workspace's, yours, this device's while it is on here (0417 §10). */
+/** A feature's settings panels, in use: the workspace's, yours, yours of the open workspace (1086), this device's while it is on here (0417 §10). */
 function panelsOf(x: FeatureRow): PagePanel[] {
   const settings = settingsOf(x.part);
   const panels: PagePanel[] = [];
-  const add = (key: 'workspace' | 'you' | 'device', panel: SettingsPanel, note: string, testid: string, places?: PagePlace[]) =>
+  const add = (key: SettingsPanelPlace, panel: SettingsPanel, note: string, testid: string, places?: PagePlace[]) =>
     panels.push({ key, feature: x.id, label: panel.label, note, mount: panelMount(panel, x.id), testid: `${testid}-${x.id}`, ...(places ? { places } : {}) });
   if (settings.workspace) add('workspace', settings.workspace, S.components.featureSettingsFor(props.workspaceName ?? ''), 'feature-settings');
   if (settings.you) add('you', settings.you, featureSettingsYou.value, 'feature-you', placesOf(x.id, settings.you));
+  // What is yours of the open workspace alone (1086): in Settings › Workspace, and here.
+  if (settings['open-workspace'] && props.workspaceName) add('open-workspace', settings['open-workspace'], S.components.featureSettingsOpen(props.workspaceName), 'feature-here');
   if (settings.device && x.status && chosenOn(x.status, choices.value)) add('device', settings.device, S.components.featureSettingsDevice, 'feature-device');
   return panels;
 }
@@ -732,7 +743,7 @@ const featurePage = computed(() => {
   // Its exceptions (0657).
   const exceptions = x.scope === 'person' && st && props.exceptions && fixedOn(st, choices.value) === null ? exceptionRows(props.exceptions, x.id, defaultOn(st, choices.value)) : [];
   // Its settings, and those of the ones listed with it (0667), under their names; not those a topic has (1009).
-  const panels = [...(x.topic ? [] : panelsOf(x)), ...listedHere.filter((r) => !r.topic).flatMap((r) => panelsOf(r).map((p) => ({ ...p, key: `${p.key}:${r.id}`, title: r.label })))];
+  const panels = [...panelsOf(x).filter((p) => !x.topic || p.key === 'open-workspace'), ...listedHere.filter((r) => !r.topic).flatMap((r) => panelsOf(r).map((p) => ({ ...p, key: `${p.key}:${r.id}`, title: r.label })))];
   const partLabels = new Set(parts.map((r) => r.label));
   const relations: PageLine[] = [];
   const needs = (rel?.needs ?? []).filter((l) => l !== parent?.label);
@@ -834,7 +845,9 @@ function topicCards(x: FeatureRow, serving: FeatureRow[] = []): TopicCard[] {
   const listed = listedOf(x).filter((r) => r.topic === x.topic);
   const components = [x, ...listed, ...serving].map((r) => r.id);
   const from = { id: x.id, label: x.label };
-  const own = panelsOf(x);
+  // Not what is the open workspace's alone (1086): in Workspace, where a topic's are for you everywhere.
+  const inTopic = (r: FeatureRow) => panelsOf(r).filter((p) => p.key !== 'open-workspace');
+  const own = inTopic(x);
   const why = offWhy(x);
   if (!own.length && (!wanted(x) || why)) {
     const lacks = !!props.featureRelations.get(x.id)?.lacks.length;
@@ -844,12 +857,12 @@ function topicCards(x: FeatureRow, serving: FeatureRow[] = []): TopicCard[] {
       off: { why, turnOn: wanted(x) || lacks ? null : turnOnOf(x), byPlace: !!x.status && x.scope === 'person' && excepted(x.id) },
     }];
   }
-  const panels = [...own, ...listed.flatMap(panelsOf)];
+  const panels = [...own, ...listed.flatMap(inTopic)];
   const keys = [x, ...listed].flatMap((r) => featureKeys(r.id));
   const parts = serving.flatMap((r) => topicCards(r));
   const computer = hasComputer(x.id);
   const cards: TopicCard[] = [];
-  const card = (c: Partial<TopicCard>) => cards.push({ id: x.id, components, title: x.label, from, who: null, panels: [], keys: [], computer: false, parts: [], off: null, ...c });
+  const card = (c: Partial<TopicCard>) => cards.push({ id: x.id, components, title: x.label, from, who: null, panels: [], keys: [], computer: false, parts: [], off: null, ...(x.topic === 'connections' ? { keysFirst: true } : {}), ...c });
   if (computer) card({ computer, who: P.thisComputer });
   if (panels.length || keys.length || parts.length) {
     const device = panels.every((p) => p.key === 'device');
@@ -869,7 +882,7 @@ const topicRows = (t: SettingsTopic) => featureRows.value.filter((x) => x.topic 
 const topicsCards = computed(() => new Map(SETTINGS_TOPICS.map((t) => {
   const rows = topicRows(t).toSorted((a, b) => a.label.localeCompare(b.label));
   const servedBy = (x: FeatureRow) => rows.find((r) => r.id === partOf.value.get(x.id)) ?? null;
-  const within = (x: FeatureRow) => !!servedBy(x) && !settingsOf(x.part).you && !settingsOf(x.part).workspace && !settingsOf(x.part).device && !hasComputer(x.id);
+  const within = (x: FeatureRow) => !!servedBy(x) && !Object.keys(settingsOf(x.part)).length && !hasComputer(x.id);
   const cards = (some: FeatureRow[]) => some
     .filter((x) => !within(x) && !listedWithIn(x, rows))
     .flatMap((x) => topicCards(x, rows.filter((r) => within(r) && servedBy(r) === x && !listedWithIn(r, rows))));
@@ -879,11 +892,14 @@ const topicsCards = computed(() => new Map(SETTINGS_TOPICS.map((t) => {
 /** The topic a feature's settings are in, where it has any there: its own, or that of one listed with it. */
 const topicWith = (x: FeatureRow): SettingsTopic | null =>
   SETTINGS_TOPICS.find((t) => [...topicsCards.value.get(t)!.first, ...topicsCards.value.get(t)!.rest].some((c) => c.components.includes(x.id))) ?? null;
+/** The components' cards in Workspace (1086), by name. */
+const perWorkspace = computed(() => (props.workspaceName ? featureRows.value.flatMap((x) => settingsOf(x.part)['open-workspace']?.label ?? []).toSorted((a, b) => a.localeCompare(b)) : []));
 const topicPage = computed(() => {
   const t = props.topic;
   if (!t) return null;
   return {
     topic: t, at: props.topicAt ?? null, ...topicsCards.value.get(t)!,
+    perWorkspace: t === 'connections' ? perWorkspace.value : [],
     formats: t === 'editor' ? formatsOpened.value : [], opensAsPlaces: opensAsPlaces(formatsOpened.value),
   };
 });
@@ -919,6 +935,7 @@ watch(shownPage, (p) => {
         :kept-on-server="!!credentials?.onServer"
         @open="openFromTopic"
         @you="emit('you')"
+        @workspace="emit('workspace', null)"
       >
         <template #computer="{ id }"><ComputerSettings v-bind="computerOf(id)" /></template>
       </SettingsTopicPage>

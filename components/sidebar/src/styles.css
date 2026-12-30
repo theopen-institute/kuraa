@@ -15,15 +15,17 @@
 .sidebar-connection-dot.sidebar-sync-offline { background: var(--muted); }
 .sidebar-trouble.sidebar-sync-delayed { color: #f5b524; --sidebar-sync-ink: #3d2c00; }
 .sidebar-trouble.sidebar-sync-failing { color: #e5484d; --sidebar-sync-ink: #fff; }
-/* Nothing to sync with: no light, and no room kept for it (the element stays, with its words for screen readers). */
+/* No light (nothing to sync with, or not known yet): the element stays, with its words for screen readers. Before a name
+   its room is kept (1085), so that the name does not move as the light comes; the names of the files below start there. */
 .sidebar-connection-light.sidebar-no-light { position: absolute; }
+.sidebar-bar-place > .sidebar-connection-light.sidebar-no-light, .sidebar-into > .sidebar-connection-light.sidebar-no-light { position: static; width: 8px; height: 8px; }
 /* Below the header, the view shown, the bar above it. */
 .sidebar-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* The bar (0190): quiet, the view's name small and muted, its buttons as quiet as the header's icons. */
 .sidebar-bar { flex: none; display: flex; align-items: center; gap: var(--sp-4); min-height: 30px; padding: var(--sp-6) var(--sp-8) var(--sp-2) var(--sp-12); }
 .sidebar-bar:has(> .sidebar-back:first-child) { padding-left: var(--sp-6); }
 /* The view's name (0568: larger, as a heading of what is below it; 12px and quiet before). */
-.sidebar-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); font-weight: 600; color: var(--text); }
+.sidebar-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-15); font-weight: 600; color: var(--text); }
 /* The view's name as a menu (0232: of the views; 0568: and of what ＋ makes besides a document): the name, a small ▾ after
    it; only as wide as it is, so its menu opens under it. */
 .sidebar-bar .sidebar-bar-views { display: flex; align-items: center; gap: var(--sp-4); flex: 0 1 auto; min-width: 0; height: 24px; margin-left: calc(-1 * var(--sp-6)); padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: inherit; cursor: pointer; }
@@ -44,10 +46,11 @@
 .sidebar-waiting-line { font-size: var(--fs-12); color: var(--muted); }
 @keyframes sidebar-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sidebar-waiting-turn, .sidebar-waiting-fill { animation: none; transition: none; } }
-/* The workspace's light before the view's name (0565; in the header before). */
-.sidebar-bar-place { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
+/* The workspace's light before the view's name (0565; in the header before).
+   The light above the files' icons, its name above theirs (1085), a warning in the light's place taking no more room. */
+.sidebar-bar-place { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; margin-left: -3px; }
+.sidebar-bar-place > .sidebar-connection-light.sidebar-trouble { margin: -4px -6px; }
 .sidebar-bar-place > .sidebar-bar-title { flex: 0 1 auto; }
-.sidebar-bar-place .sidebar-bar-views { margin-left: calc(-1 * var(--sp-4)); }
 /* Above one of your views (0429): Into, the workspace's light and its name, a menu of the workspaces; as quiet as a view's
    name, the light as small as in the header. */
 .sidebar-into { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
@@ -82,7 +85,8 @@
 @media (hover: hover) { .sidebar-header .sidebar-workspace-switcher:hover:not(:disabled) { background: var(--selected); } }
 /* After the light, apart from it: the shade, pressed, would touch the light, the two looking off centre together; the
    warning's own box (20px, the mark 14px in it) taking no more room than its mark, so the shade never covers it. */
-.sidebar-connection-light + .sidebar-workspace-switcher, .sidebar-connection-light:not(.sidebar-no-light) + .sidebar-bar-views { margin-left: 0; }
+.sidebar-connection-light + .sidebar-workspace-switcher, .sidebar-connection-light + .sidebar-bar-views { margin-left: 0; }
+.sidebar-bar-place > .sidebar-connection-light + .sidebar-bar-views { margin-left: -2px; padding-left: var(--sp-4); }
 /* The name only as wide as it is (so its menu opens under it), ＋ still at the row's end. */
 .sidebar-title > .sidebar-workspace-switcher { flex: 0 1 auto; margin-right: auto; }
 .sidebar-workspace-switcher .sidebar-workspace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -321,6 +321,68 @@ test('the page stays as its host starts again at its address with its code, told
   }
 });
 
+// An app begun again (1100): its page loaded with a document open as it was left, its host answering nothing yet, not
+// even started; typed in meanwhile, and the file changed where it is since the host last ran.
+for (const { what, file, typedIn, early, elsewhere, both } of [
+  {
+    what: 'what is typed and what changed elsewhere are both there',
+    file: '# Plan\n\nWalk the transect.\n\nThen rest.\n',
+    typedIn: 'Walk the transect.',
+    early: ' Twice.',
+    elsewhere: '# Plan\n\nWalk the transect.\n\nThen rest. An hour.\n',
+    both: ['Walk the transect. Twice.', 'Then rest. An hour.'],
+  },
+  {
+    what: 'the same words changed in both are kept as both have them',
+    file: '# Plan\n\nWalk the transect.\n',
+    typedIn: 'Walk the transect.',
+    early: ' Twice.',
+    elsewhere: '# Plan\n\nWalk the transect. Slowly.\n',
+    both: ['Twice.', 'Slowly.'],
+  },
+]) {
+  test(`the page starts as it was left and is typed in before its host answers; ${what} (1100)`, async ({ page }) => {
+    const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
+    const start = (at: { port?: number; token?: string } = {}) => startHub({ root, staticDir: STATIC, ...at, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+    let hub = await start();
+    const made = await hub.hub.create('Grant');
+    const path = join(made.path, 'plan.md');
+    const { port } = new URL(hub.url);
+    const { token } = hub;
+    try {
+      writeFileSync(path, file);
+      await page.goto(`${hub.url}/?token=${token}&name=Ada`);
+      await page.getByTestId('file:plan.md').click();
+      const editor = page.getByTestId('editor');
+      await expect(editor).toContainText(typedIn);
+      let release = () => {};
+      const held = new Promise<void>((r) => (release = r));
+      await page.route(/\/api\//, async (route) => {
+        await held;
+        await route.continue().catch(() => undefined);
+      });
+      await page.reload();
+      await expect(page.getByTestId('file:plan.md')).toBeVisible();
+      await page.getByTestId('editor-preview-text').getByText(typedIn).click();
+      await page.keyboard.press(KEYS.lineEnd);
+      await page.keyboard.type(early);
+      await expect(editor).toBeHidden();
+      await hub.close();
+      writeFileSync(path, elsewhere);
+      hub = await start({ port: Number(port), token });
+      release();
+      await expect(editor).toBeFocused();
+      for (const text of both) {
+        await expect(editor).toContainText(text);
+        await expect.poll(() => readFileSync(path, 'utf8'), { timeout: 20_000 }).toContain(text);
+      }
+    } finally {
+      await hub.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
 test('people are invited from the app: a link for anyone, joined elsewhere, then revoked', async ({ page }) => {
   test.setTimeout(120_000);
   const testnet = await createTestnet(3);

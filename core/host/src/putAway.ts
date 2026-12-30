@@ -2,8 +2,8 @@
 // Trash where the device's app offers it (the platform's `trash`), for the person to take back as they take back
 // anything else; else kept by the hub itself, in a folder beside its list of workspaces (`Deleted workspaces`), for
 // thirty days, then deleted (sweepKept). Never deleted outright: a mistake is undone from the Trash, or from there.
-import { cp, mkdir, readdir, rename, rm } from 'node:fs/promises';
-import { isThereFollowing } from './base/files.js';
+import { mkdir, readdir, rm } from 'node:fs/promises';
+import { isThereFollowing, moveFolder } from './base/files.js';
 import { basename, dirname, join } from 'node:path';
 import type { TrashService } from '@kuraa-writer/platform-kit';
 
@@ -34,14 +34,7 @@ export async function putAway(dir: string, o: { trash?: TrashService | null; kep
   const base = `${basename(dir)} (deleted ${day(o.now ?? new Date())})`;
   let to = join(o.kept, base);
   for (let i = 2; isThereFollowing(to); i++) to = join(o.kept, `${base} ${i}`);
-  try {
-    await rename(dir, to);
-  } catch (e) {
-    // Another volume (a workspace opened from a folder elsewhere): copied, then the original deleted.
-    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
-    await cp(dir, to, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
-  }
+  await moveFolder(dir, to);
   return { kept: to };
 }
 

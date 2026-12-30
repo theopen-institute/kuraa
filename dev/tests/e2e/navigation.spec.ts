@@ -248,7 +248,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   const library = menu.getByTestId('sidebar-view:library:library');
   const devices = menu.getByTestId('sidebar-view:devices:devices');
   await expect(library).toHaveText('Library');
-  await expect(devices).toHaveText('Devices');
+  await expect(devices).toHaveText('Tablets');
   await expect(menu.getByTestId('sidebar-view:files:files')).toHaveCount(0);
   const ids = await menu.locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.testid ?? ''));
   const lastWorkspace = ids.map((t) => t.startsWith('workspace:')).lastIndexOf(true);
@@ -316,7 +316,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await page.getByTestId('workspace-switcher').click();
   await devices.click();
   await expect(page.getByTestId('devices-view')).toBeVisible();
-  await expect(name).toHaveText('Devices');
+  await expect(name).toHaveText('Tablets');
   await page.getByTestId('workspace-switcher').click();
   await expect(devices).toContainText('✓');
   await openWorkspace.click();

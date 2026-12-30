@@ -108,6 +108,7 @@ test('people on two devices edit one document; a member made owner renames their
     await expect(ada.getByTestId('devices').locator('[data-testid^="person:"]')).toHaveText([/^Ada \(you\)owner/, /^Bomember/]);
     await expect(ada.getByTestId('devices').getByRole('button', { name: /Remove|Lost/ })).toHaveCount(0);
     // Tidy the record of changes… (1020): the owner's, on the primary device; asked first.
+    await ada.getByTestId('kept-open').click();
     await ada.getByTestId('begin-again').click();
     await expect(ada.getByText('Who is in, and what they can do, stays exactly as it is now.', { exact: false })).toBeVisible();
     await ada.getByRole('button', { name: 'Cancel' }).click();

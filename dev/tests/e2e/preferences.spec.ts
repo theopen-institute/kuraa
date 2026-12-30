@@ -86,9 +86,11 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await topic.getByTestId('topic-from-render-pandoc').click();
     await expect(page.getByTestId('component-page:render-pandoc').getByTestId('pref-render-for')).toBeVisible();
 
-    // Connections: the reMarkable's pairing asked for in Your devices' card, the panel over it silent on one not paired.
+    // Connections: the reMarkable's pairing asked for in Tablets' card, a line until its button is pressed (1086), its panel silent on one not paired.
     await page.getByTestId('settings-tab-connections').click();
-    await expect(page.getByTestId('topic-card-devices').getByTestId('credential-secret')).toBeVisible();
+    await expect(page.getByTestId('topic-card-devices').getByTestId('credential-secret')).toHaveCount(0);
+    await page.getByTestId('topic-card-devices').getByTestId('credential-open').click();
+    await expect(page.getByTestId('topic-card-devices').getByTestId('credential-secret')).toBeFocused();
     await expect(page.getByTestId('devices:remarkable')).toHaveCount(0);
     await expect(page.getByTestId('devices-pair')).toHaveCount(0);
     await page.getByTestId('settings-tab-running-code').click();

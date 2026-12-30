@@ -8,7 +8,7 @@ import { callRoute, type DocumentType, type OutsideLinks } from '@kuraa-writer/h
 import { FAKE_ME, fakeHostContext } from '@kuraa-writer/component-fakes';
 import type { SiteConnection, SiteConnections, SiteDocument, SiteKindView } from '../src/contract.js';
 import { sitesFeature } from '../src/index.js';
-import { LINK_FILE } from '../src/links.js';
+import { LINK_FILE, madeByLink } from '../src/links.js';
 import { KEEP, LINK, LINKS, UNLINK } from '../src/routes.js';
 import { headerValue } from '../src/writing.js';
 
@@ -112,9 +112,13 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('linked to the whole workspace, brings in its posts, pages and own files, with their images and its record beside them', async () => {
+    t = setup({ files: {} });
+    expect((await callRoute(t.part.routes, LINKS, {})).empty).toBe(true);
     expect(await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' }, person: { name: 'Ana', email: 'ana@example.org', color: '#3366cc' } })).toEqual({ path: '' });
     expect(JSON.parse(t.host.files.get(LINK_FILE)!)).toMatchObject({ kind: 'ghost', site: SITE, name: 'The Daily', 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME, left: [] });
 
+    // Written there since: left alone.
+    t.host.files.set('Notes/idea.md', 'Mine.');
     const { links } = await t.keep();
     expect(links).toEqual([expect.objectContaining({ path: '', state: 'in-step', documents: 4, waiting: 0, why: [expect.stringMatching(/^offers\.json not read/), expect.stringMatching(/An image not copied here/)] })]);
     const files = [...t.host.files.keys()].sort();
@@ -141,6 +145,7 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('writes nothing again where nothing changed, and follows what changed on the site', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     await t.keep();
     const commits = t.host.commits.length;
@@ -169,6 +174,7 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('puts back what changed here: a document deleted made again, one moved moved back', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     await t.keep();
     await t.host.remove('Posts/2024/p2.md');
@@ -194,7 +200,11 @@ describe('a site linked to a place (0873)', () => {
       await expect(callRoute(s.part.routes, LINK, { body: { kind: 'ghost', path } })).rejects.toThrow(re);
     };
     // A folder it would claim holding files already.
-    await refused('', /Posts\/ already has files/, { files: { 'Posts/mine.md': 'Mine.' } });
+    await refused('Blog', /Blog\/Posts\/ already has files/, { files: { 'Blog/Posts/mine.md': 'Mine.' } });
+    // The whole of a workspace with files of its own (1085); what an app keeps in it is none.
+    await refused('', /This workspace already has files/);
+    expect((await callRoute(t.part.routes, LINKS, {})).empty).toBe(false);
+    expect((await callRoute(setup({ files: { '.kuraa/workspace.json': '{}' } }).part.routes, LINKS, {})).empty).toBe(true);
     // Inside a tablet's folder link (0465), or claiming one.
     await refused('Notebooks/Blog', /is inside Notebooks\/, which is linked already/, { files: { 'Notebooks/.kuraa-link': '{"device":"remarkable","folder":""}' } });
     await refused('', /Posts\/ is part of Posts\//, { files: { 'Posts/.kuraa-link': '{"device":"remarkable","folder":""}' } });
@@ -281,12 +291,14 @@ describe('a site linked to a place (0873)', () => {
   });
 
   it('says why where the key here is missing or for another site', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     t.setAccount(false);
     expect((await t.keep()).links[0]).toMatchObject({ state: 'problem', why: [expect.stringMatching(/Enter your Ghost site’s address and key/)] });
   });
 
   it('unlinked, leaves its documents as the workspace’s own, their link’s fields taken out', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     await t.keep();
     await callRoute(t.part.routes, UNLINK, { body: { path: '' } });
@@ -297,7 +309,49 @@ describe('a site linked to a place (0873)', () => {
     expect((await callRoute(t.part.routes, LINKS, {})).links).toEqual([]);
   });
 
+  it('unlinked, deletes its documents with it only where asked to, and nothing the person put among them (1086)', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
+    await t.keep();
+    const before = [...t.host.files.keys()].filter((f) => !f.startsWith('Blog/'));
+    // The person's own, beside a post, and in the place linked.
+    t.host.files.set('Blog/Posts/2024/mine.md', 'Mine.');
+    t.host.files.set('Blog/plan.md', 'Mine.');
+    await callRoute(t.part.routes, UNLINK, { body: { path: 'Blog', documents: 'delete' } });
+    expect([...t.host.files.keys()].sort()).toEqual([...before, 'Blog/Posts/2024/mine.md', 'Blog/plan.md'].sort());
+    expect((await callRoute(t.part.routes, LINKS, {})).links).toEqual([]);
+    // Its next round brings nothing back.
+    await t.keep();
+    expect(t.host.files.has('Blog/Posts/2024/p1.md')).toBe(false);
+  });
+
+  it('unlinked with its documents, a place holding nothing else goes whole; the whole workspace is empty again (1086)', async () => {
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
+    await t.keep();
+    const commits = t.host.commits.length;
+    await callRoute(t.part.routes, UNLINK, { body: { path: 'Blog', documents: 'delete' } });
+    expect([...t.host.files.keys()].filter((f) => f.startsWith('Blog'))).toEqual([]);
+    expect(t.host.commits.length).toBe(commits + 1);
+
+    t = setup({ files: {} });
+    await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
+    await t.keep();
+    await callRoute(t.part.routes, UNLINK, { body: { path: '', documents: 'delete' } });
+    expect([...t.host.files.keys()]).toEqual([]);
+    expect((await callRoute(t.part.routes, LINKS, {})).empty).toBe(true);
+  });
+
+  it('what goes with a link: the fewest folders holding only what it made (1086)', () => {
+    const docs = new Set(['Posts/2024/a.md', 'Posts/2025/b.md']);
+    const files = ['.kuraa-link', 'Posts/.kuraa-order', 'Posts/2024/a.md', 'Posts/2024/a.md.files/x.jpg', 'Posts/2025/b.md', 'Posts/2025/b.md.files/ghost.json', 'Posts/2025/note.txt', 'Site/settings.json', 'Notes/n.md'];
+    expect(madeByLink('', files, docs, 'Site').sort()).toEqual(['Posts/2024', 'Posts/2025/b.md', 'Site']);
+    // Its kind not on here: the site's own files are not known to be its.
+    expect(madeByLink('', files, docs, null).sort()).toEqual(['Posts/2024', 'Posts/2025/b.md']);
+    // A document of it moved out of the place goes too.
+    expect(madeByLink('Blog', ['Blog/.kuraa-link', 'Blog/a.md', 'Else/b.md'], new Set(['Blog/a.md', 'Else/b.md']), 'Blog/Site').sort()).toEqual(['Blog', 'Else/b.md']);
+  });
+
   it('shows a banner above each of its documents, and one unlinked there is left out from then', async () => {
+    t = setup({ files: {} });
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: '' } });
     await t.keep();
     const outside = t.part.contributes!.find((c) => c.point.id === 'kuraa.outside-links')!.contribution as OutsideLinks;

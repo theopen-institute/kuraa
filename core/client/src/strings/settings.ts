@@ -6,6 +6,9 @@ import { message, messages } from '@kuraa-writer/language-kit';
 import { pointOwner, type FeatureCategory } from '@kuraa-writer/feature-kit';
 import { either, list, lowered, quote } from './wording.js';
 
+/** A credential by what it is for, its name said once where that ends with it (*CSL JSON file*, whose credential is a file). */
+const credentialOf = (what: string, credential: string) => (what.toLowerCase().endsWith(` ${credential.toLowerCase()}`) ? what : `${what} ${lowered(credential)}`);
+
 export const settingsStrings = {
   settings: messages('core', {
     title: 'Settings',
@@ -20,19 +23,9 @@ export const settingsStrings = {
     changeName: 'Change name',
     email: 'Email (optional)',
     colour: 'Cursor colour',
-    /**
-     * A setting of yours set differently on this device (0201, step 2), where your settings follow you (0205): offered
-     * beside the setting as it is pointed at, and once set, said beneath it with a way back (0241).
-     */
-    setHere: 'Set differently on this device',
-    setHereAbout: 'Changes here then stay on this device.',
-    here: 'This device',
-    hereAbout: 'Changes here stay on this device.',
-    otherDevicesUse: 'Your other devices use',
-    otherDevicesNone: 'Your other devices have none set.',
-    otherDevicesChoices: 'Your other devices use your usual choices.',
-    useThat: 'Use that here too',
-    useThose: 'Use those here too',
+    /** Beside a setting of yours (0201, step 2; 1085), over its menu: everywhere, or this device alone. */
+    setForLabel: (setting: string) => `${setting}: set for`,
+    setForAbout: 'Everywhere: the same on all your devices. This device: changes here stay on this device.',
     host: 'Host address',
     code: 'Access code',
     saveConnection: 'Save connection',
@@ -85,6 +78,7 @@ export const settingsStrings = {
     /** How far this device has heard from your others (0461), under the list: why one may be missing. */
     yoursArriving: 'Your workspaces show here once your settings arrive from your other device.',
     /** 1018: awaited, and no device holding them reached. */
+    youNotKept: (why: string) => `A change to your settings was not kept. ${why}`,
     yoursStalled: 'Your settings have not arrived from your other devices yet.',
     yoursStartHere: 'Go on without them…',
     yoursStartHereAsk: 'This device starts with settings of its own. Yours come once you add this device again from one that has them.',
@@ -136,7 +130,7 @@ export const settingsStrings = {
     notifications: 'Notifications',
     notificationsAbout: 'What tells you, and when',
     connections: 'Connections',
-    connectionsAbout: 'Library, devices, sites',
+    connectionsAbout: 'Library, tablets, sites',
     'running-code': 'Running code',
     runningCodeAbout: 'Where it runs, and its limits',
     /** Beneath Document in the list, with none open. */
@@ -418,12 +412,11 @@ export const settingsStrings = {
     thisDevice: 'this device',
   }, 'health'),
 
-  /** Settings › Workspace, How it is kept (0744): what the workspace is made of, layer by layer, counted. */
+  /** Settings › Workspace, Statistics (0744, 1085): what the workspace is made of, layer by layer, counted. */
   kept: messages('core', {
-    legend: 'How it is kept',
+    legend: 'Statistics',
     counting: 'Counting…',
     notCounted: 'This host does not count these yet.',
-    details: 'Details',
     files: 'Files',
     noFiles: 'No files yet.',
     documents: message('{count, plural, one {# document} other {# documents}}', 'count'),
@@ -446,28 +439,7 @@ export const settingsStrings = {
     confirmedHere: 'This is the primary device.',
     confirmedOn: message('The primary device is {device}.', 'device'),
     confirmedElsewhere: 'The primary device is one of the owner’s.',
-    byKind: 'Records by kind',
-    kindRow: message('{held} here, {inOrder} settled, {week} in the last week', 'held', 'inOrder', 'week'),
-    kinds: {
-      vouch: 'Devices said to be someone’s',
-      signs: 'Keys the devices sign with',
-      'revoke-key': 'Devices removed',
-      'key-event': 'Changes to people’s identity keys',
-      policy: 'Changes to people and permissions',
-      checkpoint: 'Checkpoints of the order',
-      link: 'Invite links',
-      'revoke-link': 'Invite links closed or used',
-      secret: 'Keys made anew after a removal',
-      rekey: 'Which of those keys counts',
-      ack: 'Devices saying what they hold',
-      continues: 'Lost identity keys carried on',
-      founded: 'The workspace founded again',
-      joined: 'People gone on in a workspace founded again',
-      xwing: 'Keys for encrypting to a device',
-      'backup-xwing': 'Keys for encrypting to a recovery key',
-      moved: 'Devices under a new key of their own',
-    } as Record<string, string>,
-    people: 'People and permissions',
+    people: 'People',
     noPeople: 'Only you. It doesn’t sync with anyone yet.',
     peopleLine: message('{count, plural, one {# person} other {# people}} ({admins, plural, =0 {only the owner an admin} one {# admin besides the owner} other {# admins besides the owner}}), with {devices, plural, one {# device} other {# devices}}', 'count', 'admins', 'devices'),
     servers: message('{count, plural, one {# server} other {# servers}}', 'count'),
@@ -549,6 +521,8 @@ export const settingsStrings = {
     featureSettingsYou: 'For you, on this device',
     featureSettingsYouKept: 'For you, on all your devices',
     featureSettingsDevice: 'For this device only',
+    /** Of the open workspace alone (1086): its links to your sites, your backups of it. */
+    featureSettingsOpen: (workspace: string) => `For ${quote(workspace)}`,
     /** A component's page (0585, step 2): everything about it, each level it is switched at with who decides. */
     page: {
       open: (label: string) => `${label}: settings, and where it is on`,
@@ -606,6 +580,8 @@ export const settingsStrings = {
       themeIn: 'Fonts, sizes and colours come from your theme, in',
       /** At Connections' foot: the servers are the core's, in You. */
       serversIn: 'Your servers are in',
+      /** And what is each workspace's alone (1086), by its cards' names there. */
+      perWorkspace: (cards: string[]) => `${list(cards)} ${cards.length === 1 && !/s$/.test(cards[0]!) ? 'is' : 'are'} in`,
     },
     /**
      * The list's tabs' lines (0592, step 3; tabs since 0614): whose each level's switches are. Needs attention, the
@@ -644,7 +620,7 @@ export const settingsStrings = {
       code: 'Code and rendering',
       'reading-aloud': 'Reading aloud',
       'in-and-out': 'Bringing in and sending out',
-      devices: 'Devices and copies',
+      devices: 'Tablets and copies',
       other: 'Other',
       system: 'The app itself',
     } as Record<FeatureCategory | 'other', string>,
@@ -816,12 +792,19 @@ export const settingsStrings = {
 
   /** A credential a component asks for (0298): a key, a pairing, a token, one row for each. */
   credentials: messages('core', {
-    yours: (what: string, credential: string) => `Your ${what} ${lowered(credential)}`,
+    /** Its name said once where what it is for ends with it (*Your CSL JSON file*). */
+    yours: (what: string, credential: string) => `Your ${credentialOf(what, credential)}`,
+    /** In its one line (1086): none added, and the button that shows its fields. */
+    notConnected: 'Not connected',
+    connect: 'Connect…',
+    connectTo: (what: string) => `Connect ${what}…`,
+    change: 'Change…',
+    changeOf: (what: string) => `Change ${what}…`,
     kept: (name: string) => `Added: ${name}.`,
     /** The address entered with it (0873): the site it is for. */
     at: (address: string) => `For ${address}.`,
     remove: (credential: string) => `Remove ${lowered(credential)}`,
-    removeAsk: (what: string, credential: string) => `Remove your ${what} ${lowered(credential)} from this computer? Your workspaces keep what they have.`,
+    removeAsk: (what: string, credential: string) => `Remove your ${credentialOf(what, credential)} from this computer? Your workspaces keep what they have.`,
     add: 'Add',
     adding: 'Checking…',
     about: 'Only on this computer, never in a workspace. Others add their own.',
@@ -938,7 +921,6 @@ export const settingsStrings = {
     legend: 'Language',
     about: 'The language of the app’s words, for you, in this browser. A language pack can make the app say anything, so add one only from someone you trust.',
     label: 'Language',
-    builtIn: message('{label} (built in)', 'label'),
     yours: message('{label} (yours)', 'label'),
     add: 'Add a language pack from a file…',
     remove: 'Remove your pack for this language',

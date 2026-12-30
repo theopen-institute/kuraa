@@ -321,7 +321,7 @@ export class Hearing {
     link.hello = h;
     // Its refs, unless it said newer since this hello was made (1000 A6: a hello made before they moved, come after).
     link.takeRefs(h);
-    if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
+    if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key) && this.ctx.hintsStore.noteHints(link.key, h)) this.ctx.events().reached?.(link);
     if (h.workspace === this.ctx.ws().id) await this.ctx.gossiping.asked(link, { gossip: true });
     if (link.closed) return;
     // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
@@ -488,7 +488,7 @@ export class Hearing {
     if (link.closed) return;
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
-    if (same && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
+    if (same && this.ctx.access.hintsFrom(link.key) && this.ctx.hintsStore.noteHints(link.key, h)) this.ctx.events().reached?.(link);
     this.ctx.hints().seen[link.key] = Date.now();
     // A server says how it stands to each member let in, and every few minutes after (0121).
     if (this.ctx.can(this.ctx.myKey(), 'exposed')) void this.ctx.sayHealth(link).catch(() => undefined);

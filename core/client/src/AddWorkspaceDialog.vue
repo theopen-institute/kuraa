@@ -31,11 +31,13 @@ const props = defineProps<{
    * id on the hub and its name: only a link for it is taken, and the copy it joins replaces a removed one on the list.
    */
   rejoin?: { id: string; name: string } | null;
+  /** A new one made for something of a component's (1086: a site linked to it): this name suggested, and no other way to add one. */
+  suggested?: string | null;
 }>();
 const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: [] }>();
 
 const mode = ref<'new' | 'join' | 'folder' | 'repository'>(props.rejoin ? 'join' : 'new');
-const name = ref('');
+const name = ref(props.suggested ?? '');
 /** A repository's address (0788). */
 const address = ref('');
 const invitation = ref('');
@@ -219,8 +221,8 @@ async function submit() {
 <template>
   <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="onEscape">
     <form class="modal naming add-workspace" data-testid="add-workspace" @submit.prevent="submit">
-      <h2 id="add-workspace-title">{{ rejoin ? S.addWorkspace.rejoinTitle(rejoin.name) : S.addWorkspace.title }}</h2>
-      <div v-if="!rejoin" class="segmented" role="group" :aria-label="S.addWorkspace.how">
+      <h2 id="add-workspace-title">{{ rejoin ? S.addWorkspace.rejoinTitle(rejoin.name) : suggested != null ? S.addWorkspace.newTitle : S.addWorkspace.title }}</h2>
+      <div v-if="!rejoin && suggested == null" class="segmented" role="group" :aria-label="S.addWorkspace.how">
         <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy || !!made" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
         <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy || !!made" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>
         <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy || !!made" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
@@ -315,7 +317,7 @@ async function submit() {
       </div>
       <ErrorBanner v-if="error" :error="error" inline class="naming-error" />
       <div v-if="made" class="modal-actions">
-        <button type="button" class="primary" data-testid="add-workspace-open" @click="emit('added', made.workspace)">{{ S.addWorkspace.open }}</button>
+        <button type="button" class="primary" data-testid="add-workspace-open" @click="emit('added', made.workspace)">{{ suggested != null ? S.addWorkspace.goOn : S.addWorkspace.open }}</button>
       </div>
       <div v-else class="modal-actions">
         <button type="button" :disabled="busy" @click="emit('cancel')">{{ S.common.cancel }}</button>

@@ -182,8 +182,8 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await page.getByTestId('subpanel-back').click();
     // A personal backup is yours (0422), a person's feature whose panel is yours: kept by your own computers, so none
     // added on a host that isn't yours.
-    await page.getByTestId('settings-tab-connections').click();
-    await expect(page.getByTestId('feature-you-sync-git')).toContainText('Add backups in the desktop app');
+    await page.getByTestId('settings-tab-workspace').click();
+    await expect(page.getByTestId('workspace-panel-sync-git')).toContainText('Add backups in the desktop app');
     await expect(page.getByTestId('sync-address')).toHaveCount(0);
   } finally {
     await host.close();

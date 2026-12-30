@@ -36,8 +36,9 @@ change opens read only, marked **Read only** at its top right, its tooltip sayin
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
 the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
 maker is told, over the page wherever they are in the workspace, with each file to open or, where it is not there, to
-save a copy of ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md),
-[1084](../decisions/1084-changes-not-kept-said-wherever-you-are.md)). Changes to the
+save a copy of; not of a move or a deletion, which lost no text ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md),
+[1084](../decisions/1084-changes-not-kept-said-wherever-you-are.md),
+[1098](../decisions/1098-only-lost-text-said-as-not-kept.md)). Changes to the
 policy go into one order that every device agrees on, and each counts as everything before it in that
 order says; one refused there is listed in Workspace settings (to the owner and admins, and to whoever made it), where
 whoever may can **Make it again**. Once the workspace's **primary device** (one of its owner's: the one that made the workspace, unless they chose another) has placed it in a checkpoint, it is settled: a late change from a
@@ -45,7 +46,7 @@ device that was offline goes after it, never before
 ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md), after [0504](../decisions/0504-the-policy-settled.md),
 which replaced [0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). While that
 device is away, nothing settles (the changes count all the same); People says since when something waits; if that device is
-lost, its owner signs it out in Settings › You and another of their devices takes over (where they have several left, the one they choose under People, **Make this the primary device**); if it was one of the owner's devices before that device signed in again, People says so on their other devices, and **Make this the primary device** there signs that earlier sign-in out too ([1044](../decisions/1044-a-primary-device-left-behind-by-a-sign-in.md)); to move it off a device seldom open, the owner chooses **Change the primary device…** under How it is kept (Settings › Workspace) on that device. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
+lost, its owner signs it out in Settings › You and another of their devices takes over (where they have several left, the one they choose under People, **Make this the primary device**); if it was one of the owner's devices before that device signed in again, People says so on their other devices, and **Make this the primary device** there signs that earlier sign-in out too ([1044](../decisions/1044-a-primary-device-left-behind-by-a-sign-in.md)); to move it off a device seldom open, the owner chooses **Change the primary device…** under Statistics (Settings › Workspace) on that device. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
 change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 

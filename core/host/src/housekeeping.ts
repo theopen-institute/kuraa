@@ -13,12 +13,17 @@
 // anything is taken away.
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { isThereFollowing } from './base/files.js';
+import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { packIndexHas, packIndexIds } from './pack-index.js';
 
 /** git's defaults: `gc.auto` (loose objects, about), `gc.autoPackLimit` (packs). */
 export const LOOSE_LIMIT = 6700;
 export const PACK_LIMIT = 50;
+/** The least loose objects take up before they are packed for outweighing the packs (1088), as a chain's whole pack (0868). */
+export const LOOSE_LEAST = 4 * 1024 * 1024;
+/** How much is packed at a time where Kuraa does it (looseBatches, 1088): about a second, of what no compression makes smaller. */
+export const BATCH = 16 * 1024 * 1024;
 
 export interface Gathering {
   /** The repository's objects folder (`.git/objects`). */
@@ -57,6 +62,64 @@ function looseEstimate(objects: string): number {
   } catch {
     return 0;
   }
+}
+
+/**
+ * Whether loose objects that take up `loose` on disk outweigh the packs (1088), and are LOOSE_LEAST at least. Loose, each
+ * version of a file is whole; packed, most are what differs from another. git counts them alone, so a few hundred
+ * versions of a large file took more than twice what the whole history does packed, and were not due.
+ */
+export function outweighsPacks(objects: string, loose: number): boolean {
+  return loose > Math.max(LOOSE_LEAST, packsIn(objects).reduce((n, p) => n + p.size, 0));
+}
+
+/** The loose objects, each with what it takes up and when it was written. */
+async function weighed(objects: string): Promise<{ id: string; size: number; at: number }[]> {
+  const out: { id: string; size: number; at: number }[] = [];
+  // eslint-disable-next-line kuraa/read-not-absent -- weighed as less: packed later
+  const list = (dir: string) => readdir(dir).catch(() => [] as string[]);
+  for (const dir of (await list(objects)).filter((d) => HEX2.test(d))) {
+    const files = (await list(join(objects, dir))).filter((f) => HEX38.test(f));
+    // eslint-disable-next-line kuraa/read-not-absent -- packed meanwhile, or weighed as less: packed later
+    out.push(...await Promise.all(files.map((f) => stat(join(objects, dir, f)).then((s) => ({ id: dir + f, size: s.size, at: s.mtimeMs }), () => ({ id: dir + f, size: 0, at: 0 })))));
+  }
+  return out;
+}
+
+/** What the loose objects take up, in bytes: those that are packed for their weight (looseBatches). */
+export async function looseBytes(objects: string): Promise<number> {
+  return (await weighed(objects)).reduce((n, o) => n + (o.size > BATCH ? 0 : o.size), 0);
+}
+
+/**
+ * The loose objects in groups of `most` bytes at the most, to be packed one group at a time (1088): all at once held
+ * libgit2's thread for seconds, and every fetch with it. One larger is left loose, and out of the weight (1093): packing
+ * it took three times its size in memory, and most so large are of a kind nothing makes smaller. In the order they were written, so that
+ * versions of a file made one after another are in one pack, each most of what the one before is.
+ */
+export async function looseBatches(objects: string, most = BATCH): Promise<string[][]> {
+  const out: string[][] = [];
+  let bytes = 0;
+  for (const o of (await weighed(objects)).filter((x) => x.size <= most).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) {
+    if (!out.length || bytes + o.size > most) {
+      out.push([]);
+      bytes = 0;
+    }
+    out.at(-1)!.push(o.id);
+    bytes += o.size;
+  }
+  return out;
+}
+
+/** These loose objects packed, and the file of each taken away where the new pack holds it: how many went. */
+export function packLoose(objects: string, ids: string[], write: Gathering['write']): number {
+  const made = written(objects, write(ids));
+  if (!made) return 0;
+  const packDir = join(objects, 'pack');
+  const holds = new Set(indexIds(join(packDir, `${made.name}.idx`)));
+  for (const ext of ['pack', 'idx']) durable(join(packDir, `${made.name}.${ext}`));
+  durable(packDir);
+  return removeLoose(objects, ids.filter((id) => holds.has(id)));
 }
 
 /** Every loose object's id. */
@@ -99,16 +162,16 @@ function written(objects: string, name: string | null): Pack | null {
   return name ? (packsIn(objects).find((p) => p.name === name) ?? null) : null;
 }
 
-/**
- * Housekeeping where due: loose objects packed once there are more than `looseLimit` (about), and packs
- * gathered into one once there are more than `packLimit` (all but the largest, and those kept). Null where
- * nothing was due.
- */
 /** Every object in this folder, loose or in a pack its index lists, whether it can be read or not. */
 export function allIds(objects: string): string[] {
   return [...new Set([...looseIds(objects), ...packsIn(objects).flatMap((p) => indexIds(join(objects, 'pack', `${p.name}.idx`)))])];
 }
 
+/**
+ * Housekeeping where due: loose objects packed once there are more than `looseLimit` (about), and packs
+ * gathered into one once there are more than `packLimit` (all but the largest, and those kept). Null where
+ * nothing was due.
+ */
 export function gather(o: Gathering): Gathered | null {
   const looseLimit = o.looseLimit ?? LOOSE_LIMIT;
   const packLimit = o.packLimit ?? PACK_LIMIT;
@@ -454,6 +517,8 @@ function takePackAway(packDir: string, name: string): boolean {
 /** How long a pack's file is left without its index before it is taken as one whose index was lost: one being
  * written has its index written after it, within moments. */
 const LEFT_MS = 60 * 60 * 1000;
+/** How long a pack git or libgit2 left half written is kept: one being written is never so old. git's own prune keeps them two weeks. */
+const HALF_WRITTEN_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Packs' files without their index. One this housekeeping let go of (`takePackAway`, its file held open then, marked)
@@ -480,6 +545,15 @@ function leftWithoutIndex(packDir: string, index?: (packFile: string) => boolean
     try {
       if (index?.(join(packDir, f))) indexed++;
     } catch { /* one cut short or damaged: left as it is */ }
+  }
+  // What git left of a pack it failed to write (a full disk, 1088: a repack asked for each time what is loose doubles),
+  // and libgit2 of one it was stopped at (a phone's app ended, 1093).
+  for (const f of files) {
+    if (!/^(?:tmp_(?:pack|idx|rev)|pack_git2)_/.test(f)) continue;
+    try {
+      if (Date.now() - statSync(join(packDir, f)).mtimeMs > HALF_WRITTEN_MS) rmSync(join(packDir, f), { force: true });
+      // eslint-disable-next-line kuraa/read-not-absent -- nothing taken away
+    } catch { /* gone already, or in use (Windows): taken away by a later round */ }
   }
   // A mark whose pack is gone.
   for (const f of files) {

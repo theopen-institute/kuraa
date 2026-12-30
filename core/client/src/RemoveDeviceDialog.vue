@@ -54,12 +54,15 @@ const recent = computed(() => !!props.seen && Date.now() - props.seen < HOUR);
 // Recovering your identity, lost or stolen (0435) ------------------------------------
 
 const me = shallowRef<PersonInfo | null>(null);
+/** Your identity's key in a server account (0611), which signs for this device. */
+const onServer = ref(false);
 /** The recovery key still on this device, if it is. */
 const keyHere = ref<string | null>(null);
 const pasted = ref('');
 onMounted(async () => {
   if (!props.person || !props.deviceKey) return;
   me.value = await props.person.get().catch(() => null);
+  onServer.value = !!(await props.person.account?.get().catch(() => null));
   if (me.value?.identity?.recovery === 'here') keyHere.value = await props.person.recoveryLine();
 });
 /**
@@ -72,6 +75,13 @@ const mayHold = computed(() => {
 });
 /** Your identity known here, and the device may hold it: recovered here. */
 const canRecover = computed(() => !!props.person && !!props.deviceKey && !!me.value?.identity && mayHold.value);
+/**
+ * Another device of yours has your identity's key, which signs a removal: none can be made here but by your recovery key,
+ * which brings the identity here first. (null: nowhere here; absent, an older host, which kept it here.)
+ */
+const notHere = computed(() => me.value?.identity?.keyHere === null && !onServer.value);
+/** Nothing to press, then, but where it is lost and your recovery key is given. */
+const mayConfirm = computed(() => !notHere.value || (elsewhere.value && canRecover.value && !!recoveryKey.value));
 /** Removing it is enough: it held only its own key. */
 const keyOnly = computed(() => !!me.value?.identity && !mayHold.value);
 /** Recovered already, where it is recovered first (the identity's key not here), its removal still to do. */
@@ -106,7 +116,7 @@ const confirmLabel = computed(() => {
 });
 
 async function confirm() {
-  if (busy.value) return;
+  if (busy.value || !mayConfirm.value) return;
   busy.value = true;
   error.value = null;
   try {
@@ -188,10 +198,11 @@ function cancel() {
     </div>
     <form v-else class="modal" data-testid="remove-device-dialog" @submit.prevent="confirm">
       <h2 id="remove-device-title">{{ S.account.removeAsk(name, seenAgo) }}</h2>
-      <p>{{ S.account.removeWhat }}</p>
+      <p v-if="notHere && !elsewhere" data-testid="remove-device-not-here">{{ holds ? S.account.removeHolder : S.account.removeElsewhere(null) }}</p>
+      <p v-else>{{ S.account.removeWhat }}</p>
       <p v-if="browsers?.length" data-testid="remove-device-browsers">{{ S.account.removeBrowsers(browsers) }}</p>
       <p v-if="recent && seenAgo" role="alert" data-testid="remove-device-recent">{{ S.account.recentlySeen(seenAgo) }}</p>
-      <label class="check remove-device-lost">
+      <label v-if="!notHere || canRecover" class="check remove-device-lost">
         <input v-model="elsewhere" type="checkbox" :disabled="busy || blocked" data-testid="remove-device-elsewhere">
         <span>{{ S.account.elsewhere }}</span>
       </label>
@@ -202,7 +213,7 @@ function cancel() {
         <template v-else>
           <label class="menu-facts" for="remove-device-key">{{ S.account.recoverKeyAsk }}</label>
           <input id="remove-device-key" v-model="pasted" :placeholder="S.person.recoverPlaceholder" :aria-label="S.account.recoverKeyLabel" :disabled="busy" spellcheck="false" autocapitalize="off" autocorrect="off" data-testid="remove-device-key">
-          <p v-if="!pasted.trim()" class="remove-device-warning" role="alert" data-testid="remove-device-no-key">{{ S.account.recoverNoKey(name) }}</p>
+          <p v-if="!pasted.trim() && !notHere" class="remove-device-warning" role="alert" data-testid="remove-device-no-key">{{ S.account.recoverNoKey(name) }}</p>
         </template>
         <template v-if="others.length && recoveryKey">
           <p class="menu-facts">{{ S.account.keepAsk }}</p>
@@ -219,7 +230,7 @@ function cancel() {
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="remove-device-error">{{ error }}</p>
       <div class="modal-actions">
         <button type="button" :disabled="busy" @click="cancel">{{ S.common.cancel }}</button>
-        <button type="submit" class="danger" :disabled="busy" data-testid="remove-device-confirm">{{ confirmLabel }}</button>
+        <button v-if="mayConfirm" type="submit" class="danger" :disabled="busy" data-testid="remove-device-confirm">{{ confirmLabel }}</button>
       </div>
     </form>
   </ModalDialog>

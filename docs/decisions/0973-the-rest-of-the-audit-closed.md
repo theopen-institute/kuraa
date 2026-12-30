@@ -6,7 +6,7 @@ changes: [0237, 0272, 0301, 0333, 0368, 0382, 0452, 0705, 0741, 0823, 0968]
 # 0973 · The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0978](0978-whose-device-on-a-shelf.md).
+> Changed by [0978](0978-whose-device-on-a-shelf.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 > Changes [0823](0823-what-is-kept-found-again.md) (edits kept beside a file gone: into its space),
@@ -104,4 +104,4 @@ changes: [0237, 0272, 0301, 0333, 0368, 0382, 0452, 0705, 0741, 0823, 0968]
 ## Later
 
 - The desktop app's own `--join --token` (`desktop.rs`) takes its access code on the command line too: the same
-  `--token-file` there.
+  `--token-file` there. *Done in [1106](1106-small-open-items-the-easy-ones.md).*

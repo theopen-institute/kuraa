@@ -6,7 +6,7 @@ changes: [0399, 0911]
 # 0981 · A start timed in the log, and the iPhone's host started as the app begins
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1094](1094-the-last-screen-shown-as-the-app-starts.md).
+> Changed by [1094](1094-the-last-screen-shown-as-the-app-starts.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 > Changes [0399](0399-the-ios-app-on-tauri.md), whose plugin started the host once Tauri's web view was there and
@@ -68,3 +68,4 @@ start.
   versions, off the main thread; a compile cache for the host's code.
 - The page before its code has run: its HTML is empty, so it is blank in the system's colours until then. *Done in [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md)*, in the system's colours.
 - The text's place kept as the editor takes the preview's place.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*

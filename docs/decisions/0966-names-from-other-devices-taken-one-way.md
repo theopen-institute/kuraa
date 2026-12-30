@@ -89,4 +89,4 @@ holds it. Refused rather than carried, as a prototype may, since no file of the 
 
 - Other places that turn a backslash into a slash in a path (commit-files.ts and repositoryLibgit.ts `workspacePath`,
   worktree-paths.ts) are reached only by paths the host has already resolved, so no longer by one with a backslash; they
-  could refuse one too, for one rule in every place.
+  could refuse one too, for one rule in every place. *Known limit.*

@@ -7,7 +7,7 @@ replaces: [0701]
 # 0876 · The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md), [0930](0930-fewer-words-everywhere.md) and [0953](0953-a-testers-reports-of-20-december.md).
+> Changed by [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md), [0930](0930-fewer-words-everywhere.md), [0953](0953-a-testers-reports-of-20-december.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-17), of the invite dialog with a link made: *"This is waaaay too verbose. The explanatory
@@ -96,3 +96,4 @@ network's part in a first connection, is now where a person meets it: when the w
 
 - **Whether the joiner's dialog should know the link names no server**, and say the network's part only then. The host
   decodes the link, so it could; for now the line is said whenever looking takes a while.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*

@@ -6,7 +6,7 @@ changes: [0142]
 # 0144 · A set's title among its columns, in one grid
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0437](0437-a-sets-columns-as-a-short-list.md) and [0546](0546-a-set-that-does-not-fit-is-a-list.md).
+> Changed by [0437](0437-a-sets-columns-as-a-short-list.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 > Revises [0142](0142-document-sets.md) (document sets): the list's title was always first.
@@ -42,4 +42,4 @@ to the end of the row; a new document's title is typed in the title's column.
 
 ## Not yet
 
-Columns arranged by dragging their headings in the list.
+Columns arranged by dragging their headings in the list. *Done in [1106](1106-small-open-items-the-easy-ones.md).*

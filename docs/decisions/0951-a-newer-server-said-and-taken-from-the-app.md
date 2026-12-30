@@ -5,6 +5,10 @@ changes: [0052, 0638, 0947]
 ---
 # 0951 · A newer server said, and taken, from the app
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+<!-- /made -->
+
 > Builds [0052](0052-the-server-updates-itself.md)'s item left for later (*saying in the app that a newer server is
 > available, for servers not run with `--auto-update`*), and adds to [0638](0638-a-servers-settings-from-the-app.md)'s
 > server view an update and a restart for its owner at any time, not only with settings waiting
@@ -55,3 +59,4 @@ from the app only while a setting waited for a restart.
 - Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
   *Known limit.*
 - Release notes beside *update available*, as the desktop app's update shows them (0143).
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*

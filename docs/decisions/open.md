@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-263 not decided and 406 left for later, in 346 records.
+256 not decided and 391 left for later, in 336 records.
 
 - [Writing in the editor](#writing-in-the-editor): 29
-- [Formats and files](#formats-and-files): 46
-- [Reading and research](#reading-and-research): 96
-- [The window](#the-window): 117
+- [Formats and files](#formats-and-files): 45
+- [Reading and research](#reading-and-research): 95
+- [The window](#the-window): 112
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 96
-- [Identity, keys and permissions](#identity-keys-and-permissions): 103
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 32
-- [Components and the core](#components-and-the-core): 53
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 50
+- [Sync, history and backups](#sync-history-and-backups): 92
+- [Identity, keys and permissions](#identity-keys-and-permissions): 101
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
+- [Components and the core](#components-and-the-core): 52
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 46
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
 ## Writing in the editor
@@ -236,7 +236,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Search in books: a shown type may give its text (`ShownType.text`, 0213), read on the host.
 - Search within the open book (foliate-js has one) and reading aloud a book (0254, foliate-js's TTS).
-- The devices' and library's EPUBs (0181, 0233), which Kuraa does not show but saves: this view could show them.
 - Themes for the book itself (sepia, a font of its own, line width) beyond the app's colour and a size.
 
 ### [0543](0543-an-image-copied.md) An image copied
@@ -528,7 +527,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0720-files-dropped-on-a-tablets-folder.md#not-decided)):
 
 - Kuraa's own folder without the switch: Kuraa adds to its own folder with the switch off when it sends (0181); a drop there could too, through the device's `send`, but a drop anywhere is one rule for now.
-- A ＋ menu item to pick files, for a touch screen with no drag from a file manager (a phone): not asked for yet.
 
 *Later* ([Later](0720-files-dropped-on-a-tablets-folder.md#later)):
 
@@ -618,12 +616,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Other views (a board grouped by a choice, a table, a calendar by a date), and more than one list with filters of its own; a set's properties shown and edited with an open document (its header is in Document settings…
 
-### [0144](0144-a-sets-title-among-its-columns.md) A set's title among its columns, in one grid
-
-*Later* ([Not yet](0144-a-sets-title-among-its-columns.md#not-yet)):
-
-- Columns arranged by dragging their headings in the list.
-
 ### [0148](0148-a-folder-as-one-text.md) A folder as one text
 
 *Later* ([Not yet](0148-a-folder-as-one-text.md#not-yet)):
@@ -672,7 +664,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A file's own times (on disk) for a document never committed.
 - A move not counted as a change (git says how alike the two are; the history's `changes` does not pass it on yet).
-- Renaming an innate column.
 
 ### [0168](0168-the-sidebar-put-away.md) The sidebar put away
 
@@ -827,7 +818,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0489-panes-of-any-shape.md#not-yet)):
 
 - Keys to move between panes (to the one left, right, above, below), and to move a pane by the keyboard alone, other than its menu's edges.
-- A pane dragged onto a pane's tab strip (its tabs into that pane).
 
 ### [0493](0493-a-sets-title-opens-its-document.md) A set's title opens its document
 
@@ -921,7 +911,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether a shown file's bar fades while typing in it (an office document), as the formatting bar does where the person keeps it so (0525): that setting is the editor's own, which the shell does not read.
 - The features' entries in a shown file's ⋯ menu (Read aloud's panel beside a PDF, 0254): `shell.menus` gives an entry a document's context; a file's would be an addition to that point.
-- The way back to a set or a folder (0167, 0574) over a shown file, as a document has it.
 
 ### [0847](0847-a-folder-called-by-its-workspaces-name.md) A folder called by its workspace's name
 
@@ -1035,12 +1024,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A set's documents read again only where they changed: the host reads each of them for every answer, one to two seconds for four hundred on a phone, and up to ten as the app starts.
 - A set's last rows kept from one start of the app to the next.
 - What makes typing slow on an older iPhone: its log is needed.
-
-### [1086](1086-connections-a-line-each.md) Connections a line each, a workspace's own links with the workspace, Tablets, and a site given a workspace
-
-*Later* ([Later](1086-connections-a-line-each.md#later)):
-
-- A tablet's folders linked to a workspace, among its settings as its sites are: they are seen and unlinked in Tablets.
 
 ### [1093](1093-a-change-to-your-settings-as-its-steps.md) A change to your settings is what was changed, not the list it is in
 
@@ -1320,12 +1303,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether a person may still choose that a device carry nothing for others (a phone short of room), as a setting of its own, named for what it does, and shown to the workspace's owner in Health as a device that carries…
 
-### [0832](0832-no-step-taken-on-a-guess.md) No step taken on a guess
-
-*Not decided* ([Not decided](0832-no-step-taken-on-a-guess.md#not-decided)):
-
-- Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
-
 ### [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) What differs between two trees, by libgit2's diff
 
 *Later* ([Later](0834-what-differs-between-two-trees-by-libgit2s-diff.md#later)):
@@ -1416,12 +1393,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Kept across a restart: The fact is known from what a device sent since Kuraa started.
 
-### [0966](0966-names-from-other-devices-taken-one-way.md) Names from other devices taken one way everywhere
-
-*Later* ([Later](0966-names-from-other-devices-taken-one-way.md#later)):
-
-- Other places that turn a backslash into a slash in a path (commit-files.ts and repositoryLibgit.ts `workspacePath`, worktree-paths.ts) are reached only by paths the host has already resolved, so no longer by one with…
-
 ### [0968](0968-the-git-program-runs-nothing-a-repository-names.md) The git program runs nothing a repository names, and a site's token goes to that site alone
 
 *Not decided* ([Not decided](0968-the-git-program-runs-nothing-a-repository-names.md#not-decided)):
@@ -1456,12 +1427,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A phone on cellular whose only other device is a computer at home has no relay to go through.
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
 - The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
-
-### [0995](0995-warnings-the-colour-says-what-it-does.md) Warnings: the colour says what it does, the words what to do
-
-*Later* ([Later](0995-warnings-the-colour-says-what-it-does.md#later)):
-
-- A button on the light's lines where the warning has one (Update Kuraa, Your servers), as Health has.
 
 ### [1032](1032-a-device-turned-away-waits-and-says-so.md) A device turned away is met less and less often, and the one that turned it away says so
 
@@ -1516,12 +1481,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Who merges it: the Sets component, by a merge of its own for its file, or the core, by a rule for any file of settings a component keeps in a folder.
 - What becomes of a property's options where both sides added some: both kept, or the later list whole.
-
-### [1088](1088-settings-written-as-something-changes.md) Your settings smaller, and written as something changes, not by the clock
-
-*Later* ([Later](1088-settings-written-as-something-changes.md#later)):
-
-- Loose objects beside large packs: stay until they weigh as much: 20 MB beside App Testing's 70.
 
 ### [1089](1089-only-what-is-checked-is-deleted.md) Only what is checked is deleted, and in one way
 
@@ -1670,12 +1629,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Dropping box keys: They still name a device (a statement's box, a lockbox's `for`, your settings' entries), and open what was sealed to them before inside the signer.
 
-### [0876](0876-the-invite-and-move-pages-say-less.md) The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed
-
-*Not decided* ([Not decided](0876-the-invite-and-move-pages-say-less.md#not-decided)):
-
-- Whether the joiner's dialog should know the link names no server, and say the network's part only then.
-
 ### [0903](0903-the-policy-settled-by-checkpoints.md) The policy settled by checkpoints
 
 *Later* ([Later](0903-the-policy-settled-by-checkpoints.md#later)):
@@ -1707,7 +1660,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - The rest of weakness 1: one `wordOf(key)` for every place asking whether a key counts (the gate's personOf, the intake's judge, cutKeysOf, statementFor in policyMaking.ts, leavingBehind, droppedKeys), each moved to…
 - In a dispute, a key its person revoked earlier is neither in nor cut (whoOf's `once` reads no disputed identity), so its past word goes; reading it would also give it all its commits (cutKeysOf), so it waits for the…
-- passedOver in Health beside the clashes, and in policy-replay's comparison.
 
 *Not decided* ([Not decided](0929-the-policy-read-checked.md#not-decided)):
 
@@ -2048,39 +2000,17 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether a workspace is served before it starts syncing with its devices (the 1.1 s), which a document opened meanwhile would then join live editing without: to measure on the phone with the steps' times first.
 
-### [0742](0742-disk-use-in-settings-host.md) Disk use in Settings › Host
-
-*Not decided* ([Not decided](0742-disk-use-in-settings-host.md#not-decided)):
-
-- What else Kuraa keeps on the computer besides its workspaces (the packages and tools folder, a person's folder in `~/.kuraa`, caches) is not counted here.
-
 ### [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) The web app loads sooner, and says it is loading
 
 *Later* ([Later](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#later)):
 
 - A name in the invite link itself, so that a joined workspace is named as it is from the start.
 
-### [0950](0950-who-uses-a-server-from-a-browser.md) Who uses a server from a browser, and its components set for them all
-
-*Not decided* ([Not decided](0950-who-uses-a-server-from-a-browser.md#not-decided)):
-
-- A flag for who can use it (`--devices-for`), as its other settings have: for later, if an operator asks.
-
-### [0951](0951-a-newer-server-said-and-taken-from-the-app.md) A newer server said, and taken, from the app
-
-*Later* ([Later](0951-a-newer-server-said-and-taken-from-the-app.md#later)):
-
-- Release notes beside update available, as the desktop app's update shows them (0143).
-
 ### [0973](0973-the-rest-of-the-audit-closed.md) The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
 
 *Not decided* ([Not decided](0973-the-rest-of-the-audit-closed.md#not-decided)):
 
 - F-5's further step: asking Windows whether a kind is dangerous (`AssocIsDangerous`), and a Mark of the Web on files from other devices, need a native call; the list is what is built.
-
-*Later* ([Later](0973-the-rest-of-the-audit-closed.md#later)):
-
-- The desktop app's own `--join --token` (`desktop.rs`) takes its access code on the command line too: the same `--token-file` there.
 
 ## Components and the core
 
@@ -2233,7 +2163,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0990-search-by-links-and-citations.md#later)):
 
 - A document's own files: The pictures and files a document shows.
-- Citations in the index: `cites:` parses each document with an `@` at each search that asks.
 
 ### [1001](1001-a-server-takes-components.md) A server takes components
 
@@ -2337,10 +2266,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether the key should be kept off the server, so that only the developer's computer opens reports (the server keeping sealed copies it cannot read).
 
-*Later* ([Later](0936-reports-of-what-went-wrong.md#later)):
-
-- The workspaces' Health (0744) in a report: their facts, not only their names.
-
 ### [0943](0943-the-page-reconnects-as-it-comes-back.md) The page reconnects as it comes back to the front
 
 *Later* ([Later](0943-the-page-reconnects-as-it-comes-back.md#later)):
@@ -2367,7 +2292,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and details, the policy's records and their signatures, whose device this is.
 - The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old versions, off the main thread; a compile cache for the host's code.
-- The text's place kept as the editor takes the preview's place.
 
 ### [0984](0984-back-from-the-background-without-a-wait.md) Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
 
@@ -2378,8 +2302,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0984-back-from-the-background-without-a-wait.md#later)):
 
 - A leave on a network that does not answer at all, which the four seconds are for, did not come up while it was tried: the first ordinary use says.
-- The slow DHT said once, not once for each workspace that shares the node.
-- A sync with a backup begun by a token given, or by a workspace that opens while the app is away, is not put off; one put off is done on coming back whatever the data budget says.
 - Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
 - Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.
 - The render page looked at on coming back, as the app's page is.

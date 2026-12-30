@@ -66,7 +66,7 @@ Kuraa                                   # your workspaces (new ones in ~/Kuraa W
 Kuraa --workspaces ~/research           # new workspaces in another folder
 Kuraa --open ~/research/notes
 Kuraa --open ~/research/notes --engine none            # nothing runs code
-Kuraa --join http://192.168.1.20:4321 --token <token>
+Kuraa --join http://192.168.1.20:4321 --token <token>   # or --token-file <file>, which no other user can read
 ```
 
 The app runs a hub inside it, on the loopback address, with a port and token kept from one start to

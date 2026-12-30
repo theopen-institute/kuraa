@@ -6,7 +6,7 @@ changes: [0717, 0943, 0804, 0327]
 # 0984 · Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) and [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md).
+> Changed by [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md), [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 > Changes [0717](0717-the-phones-bar-keyboard-and-page.md) (the page looked at on coming back),
@@ -81,8 +81,10 @@ that answers, the page comes back in some 20 ms and twenty small requests. What 
 - A leave on a network that does not answer at all, which the four seconds are for, did not come up while it was
   tried: the first ordinary use says.
 - The slow DHT said once, not once for each workspace that shares the node.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 - A sync with a backup begun by a token given, or by a workspace that opens while the app is away, is not put off;
   one put off is done on coming back whatever the data budget says.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 
 - Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
 - Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.

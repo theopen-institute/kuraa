@@ -6,7 +6,7 @@ changes: [0256, 0376, 0464, 0935]
 # 1088 · Your settings smaller, and written as something changes, not by the clock
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1093](1093-a-change-to-your-settings-as-its-steps.md).
+> Changed by [1093](1093-a-change-to-your-settings-as-its-steps.md) and [1106](1106-small-open-items-the-easy-ones.md).
 <!-- /made -->
 
 **Status: done (2026-12-29).** Not yet tried on the owner's devices.
@@ -98,5 +98,6 @@ By this rule the owner's settings (69 MB loose, 26 packed) and Aging Project (52
 
 - **Loose objects beside large packs** stay until they weigh as much: 20 MB beside App Testing's 70. A ceiling (32 MiB, say)
   would pack them sooner, as only what is loose is written again, whatever the packs weigh.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 - **The old entries in the history** stay in it, as every past version does. Beginning your settings' history again would
   drop them. *Known limit.*

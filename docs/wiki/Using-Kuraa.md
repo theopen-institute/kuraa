@@ -32,7 +32,7 @@ your servers listed, else Other… asks for an address. Yours on every device of
 server keeping your identity's where it sends its people's there; and **Send a report…**, also in the Help
 menu: *What happened?* (optional), then **Send**, which gives a code to name in an issue, or **Save as file…**, the report
 as JSON to read and send yourself. A report holds the end of this device's logs, the app's last errors and warnings,
-the device's name and release, and the names of the workspaces open: they name workspaces, files and devices, never
+the device's name and release, and the names of the workspaces open, with how each stands in counts (its files, versions and records) where you sent it yourself: they name workspaces, files and devices, never
 what a document says, and your home folder is said as `~`. On a device several people use, it holds none of the
 others' lines ([0998](../decisions/0998-a-report-holds-its-persons-lines-alone.md)). It is encrypted to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: where new workspaces go, and, under
 **Advanced**, the starting points for finding other computers on a private network, and how soon edits are written
@@ -50,7 +50,7 @@ until you ask ([0964](../decisions/0964-looking-for-updates-turned-off-and-the-s
 At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
 many files), its history (with how many versions, and the encrypted copy of it kept for the other devices) and Kuraa's
 records for it (with how many records), the whole, and how much is free on the disk, and on a device with no Trash (a
-phone) what it keeps of workspaces deleted or taken off, for thirty days; added up from the disk each time
+phone) what it keeps of workspaces deleted or taken off, for thirty days, and the packages, tools and caches Kuraa keeps beside your workspaces; added up from the disk each time
 Settings opens ([0742](../decisions/0742-disk-use-in-settings-host.md),
 [0895](../decisions/0895-a-testers-fifth-round-later-reports.md)). Histories whose folder is gone from this computer, deleted or moved
 outside Kuraa, are listed there too, each with where its folder was, its versions and its size. **Put back…** makes the folder again where you
@@ -202,11 +202,11 @@ them (**Open the PDF** in the bar above one shows it from the tablet, [decision 
 tablet: a document or folder renamed or moved is renamed or moved there, one deleted goes to the tablet's trash, and a
 document you make there becomes a notebook with your typed text; if the tablet changed it too, the tablet's version
 is kept. With it off, what you change there is put back as the tablet has it. A document moved out of the folder is
-no longer part of it (its notebook stays linked on its own). The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
+no longer part of it (its notebook stays linked on its own). The folder's row says where it is linked, as Settings › Workspace does, with **Unlink**, which leaves its documents as the workspace's own copies;
 only the computer you linked it on keeps it in step, and the same for a notebook linked alone; your others, and anyone
 else's, leave it to that one ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md), [0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)). PDFs and EPUBs dragged from your
 computer onto a folder of the tablet there, or onto its name for the top, are added in that folder, named by their files
-([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)). Changing the tablet from Kuraa (writing on its pages, making
+([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)); **Add files…** on either chooses them instead. Changing the tablet from Kuraa (writing on its pages, making
 folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Settings › Connections, under *Tablets*. In a browser signed in to a server, you pair it in
 your server device there, the pairing kept on the server, which can read it (a server's owner can turn this
 off, setting the reMarkable **Always off** for the people using it ([0950](../decisions/0950-who-uses-a-server-from-a-browser.md)); [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
@@ -467,7 +467,7 @@ research files, its notes and project notes in a Notes folder, its comments as c
 words they were on) and its linked footnotes as footnotes ([0116](../decisions/0116-importing.md)).
 A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
 pages in it as a folder with its own text, each database as a document set whose columns are its
-properties (their kinds guessed from a Markdown & CSV export's values), and the links between its pages kept ([0194](../decisions/0194-importing-from-notion.md), [0200](../decisions/0200-notion-markdown-and-csv.md)).
+properties (their kinds guessed from a Markdown & CSV export's values), the links between its pages kept, and a page's emoji its document's icon ([0194](../decisions/0194-importing-from-notion.md), [0200](../decisions/0200-notion-markdown-and-csv.md)).
 Where its dates are written like 05/01/2024 and nothing in the export says whether the day or the month comes first,
 Import asks ([0957](../decisions/0957-notion-dates-day-or-month-first.md)).
 An Obsidian vault (or any folder of Markdown notes; its folder or a .zip of it) comes as it is, each
@@ -547,7 +547,7 @@ documents are opened, and after a reload, until it is closed. Its sections come 
 workspace's own **fields** (a checkbox, text, number, date, choice or tags, set in Settings › Components ›
 Document details, a default shown faint until set); a set's columns, for a document in a set; its **words**
 and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
-everyone at once; **bookmarks** to documents (by their id: they never break) and web pages, the document's in
+everyone at once; **bookmarks** to documents (by their id: they never break; drag one there from the file list) and web pages, the document's in
 its header and the workspace's in `.kuraa-bookmarks.yml`; when it was made and last changed; and the
 workspace's notes (`.kuraa-notes.md`) ([0210](../decisions/0210-the-inspector.md)).
 
@@ -563,7 +563,7 @@ file tree, or **Join** at the seam between two documents in the Text view) adds 
 deletes it ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).
 A document in another document shows, at its top left, the way back: the folders above it by name and the documents
 it is in by title, `Drafts › The Book › Part One`; clicking a document opens it, clicking a folder shows it, as a
-document in a set does ([0574](../decisions/0574-the-way-back-from-a-document-in-a-document.md)). In a peek it is not
+document in a set does ([0574](../decisions/0574-the-way-back-from-a-document-in-a-document.md)). A picture, a PDF or a book kept there has it too ([1106](../decisions/1106-small-open-items-the-easy-ones.md)). In a peek it is not
 shown ([1006](../decisions/1006-the-iphones-reports-of-21-december.md)).
 
 ## Templates
@@ -701,7 +701,7 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
 every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), and a
-column's heading sorts by it too; a row you change in a sorted list stays where it is while you work there, so the
+column's heading sorts by it too, and dragged, arranges the columns; a row you change in a sorted list stays where it is while you work there, so the
 next click lands where you aim ([0540](../decisions/0540-a-changed-row-stays-put.md)), and glides to its place once the
 mouse leaves the list (from the keyboard, once you leave it; on a touch screen, two seconds after your last change;
 [0650](../decisions/0650-changed-rows-settle-once-you-are-done.md)). Click a document's title to open it; **Open in**,
@@ -1099,7 +1099,7 @@ their order twice, anything Kuraa could not bring up to its version there, and a
 to its version since it started ([0754](../decisions/0754-transitions-marked-to-go.md)), and the changes to the workspace itself made in the last 30 days from a server someone made their device or keeps their identity on, each with who, from which server and when ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)); packages, people and computers, its groups and permissions, which feature does what where several
 offer to; for its owner and admins, **Statistics**, folded until you open it: its files, their history, its people and rules,
 how it syncs, with the Kuraa each device runs, and its records, each said in a line and counted
-([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md), [1085](../decisions/1085-once-each-and-said-plainly.md)); the sites linked to it and your personal backup of it, which are yours alone ([1086](../decisions/1086-connections-a-line-each.md)); and removing it from the list; in the
+([0744](../decisions/0744-a-workspaces-health-in-settings-workspace.md), [1085](../decisions/1085-once-each-and-said-plainly.md)); the sites and the tablet's folders linked to it and your personal backup of it, which are yours alone ([1086](../decisions/1086-connections-a-line-each.md)); and removing it from the list; in the
 workspace) and **Host** ([0485](../decisions/0485-this-host.md):
 first the features switched for this device alone, as popup menus and the menu bar, with their settings, and which
 navigation is drawn here where there is more than one, kept on this computer or in this browser; then the host's

@@ -5,6 +5,10 @@ changes: [0181, 0298, 0422, 0873, 1007, 1008, 1009]
 ---
 # 1086 · Connections a line each, a workspace's own links with the workspace, Tablets, and a site given a workspace
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+<!-- /made -->
+
 **Status: agreed by the owner and built (2026-12-29).** The owner said yes to three questions
 [1085](1085-once-each-and-said-plainly.md) left open, from App Testing reports of the same day: the Connections page is
 confusing, *Devices* is a poor name for a reMarkable, and a Ghost site is hard to bring in and to take out.
@@ -44,3 +48,4 @@ Workspace, which is right for its settings; but a link to a site is a fact about
 ## Later
 
 - A tablet's folders linked to a workspace, among its settings as its sites are: they are seen and unlinked in Tablets.
+  *Done in [1106](1106-small-open-items-the-easy-ones.md).*

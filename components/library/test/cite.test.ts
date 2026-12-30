@@ -24,10 +24,12 @@ describe('an entry in the bibliography', () => {
     expect(makeKey(article('Hall', 2017, 'X'), new Set())).toBe('hall2017');
     expect(makeKey(article('Hall', 2017, 'X'), new Set(['hall2017']))).toBe('hall2017a');
     expect(makeKey(article('Hall', 2017, 'X'), new Set(['hall2017', 'hall2017a']))).toBe('hall2017b');
-    expect(makeKey(article('Müller', 2020, 'X'), new Set())).toBe('muller2020');
-    expect(makeKey(article('王', 2021, 'X'), new Set())).toMatch(/^[a-z]+2021$/);
-    // In ASCII, though file names keep their script (0946): Pandoc reads no mark in a key.
-    expect(makeKey(article('Толстой', 1869, 'X'), new Set())).toBe('tolstoy1869');
+    // In the name's own script, as file names are (0946), an accent written apart (NFD) put together.
+    expect(makeKey(article('Müller', 2020, 'X'), new Set())).toBe('müller2020');
+    expect(makeKey(article('Müller'.normalize('NFD'), 2020, 'X'), new Set(['müller2020']))).toBe('müller2020a');
+    expect(makeKey(article('Толстой', 1869, 'X'), new Set())).toBe('толстой1869');
+    expect(makeKey(article('王', 2021, 'X'), new Set())).toBe('王2021');
+    // But for one with marks, which Pandoc reads in no key.
     expect(makeKey(article('प्रेमचंद', 1936, 'X'), new Set())).toMatch(/^[a-z]+1936$/);
     expect(makeKey({ type: 'book', title: 'Anonymous Works' }, new Set())).toBe('anonymous');
   });

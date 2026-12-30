@@ -25,13 +25,20 @@ function year(csl: CslItem): string {
   return /\d{4}/.exec(String(issued.raw ?? issued.literal ?? ''))?.[0] ?? '';
 }
 
+/**
+ * A name as a key has it: its letters and digits, lowercase, in its own script (0946), as a file name has them. Pandoc
+ * reads no mark as part of a key, so a name written with some (प्रेमचंद's vowel signs) is in Latin letters.
+ */
+function keyName(s: string): string {
+  // slugify makes 'untitled' of nothing.
+  if (!s.trim()) return '';
+  const own = slugify(s);
+  return /\p{M}/u.test(own) ? anyAscii(own).toLowerCase().replace(/[^a-z0-9]/g, '') : own.replace(/[^\p{L}\p{N}]/gu, '');
+}
+
 /** A key for an item, as Pandoc's writers make them: family name and year (`hall2017`), `a`, `b`… after it if taken. */
 export function makeKey(csl: CslItem, taken: Set<string>): string {
-  // Letters of any script in Latin ones, as file names were made before 0946 (0158): Pandoc reads no mark as part of a
-  // key (हिन्दी's vowel signs), so a key keeps to ASCII where a file name keeps its script. slugify makes 'untitled' of
-  // nothing.
-  const latin = (s: string) => (s.trim() ? anyAscii(slugify(s)).toLowerCase().replace(/[^a-z0-9]/g, '') : '');
-  const name = latin(families(csl)[0] ?? '') || latin(String(csl.title ?? '').trim().split(/\s+/)[0] ?? '') || 'ref';
+  const name = keyName(families(csl)[0] ?? '') || keyName(String(csl.title ?? '').trim().split(/\s+/)[0] ?? '') || 'ref';
   const base = `${/^[0-9]/.test(name) ? `x${name}` : name}${year(csl)}`;
   if (!taken.has(base)) return base;
   for (let i = 0; ; i++) {

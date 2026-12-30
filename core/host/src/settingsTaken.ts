@@ -37,7 +37,7 @@ import { stable } from './featureFiles.js';
 import { writePrivate } from './base/keys.js';
 import { personFile } from './peers/index.js';
 import { entrySaid, type Said } from './settingsSigned.js';
-import { isServerSetting, readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';
+import { entriesText, isServerSetting, laterOf, readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';
 import { signHex, type SigningKey } from './signer.js';
 
 /** Who judges here (0661's `Said`), and, of keys not yours now, those known here surely not to be (held, cut, revoked). */
@@ -115,7 +115,6 @@ export function taken(name: string, k: Kept, j: Judge): boolean {
   return v === 'unsigned' && settingKind(name) === 'held' && k.value !== null;
 }
 
-const later = (a: Kept, b: Kept) => (a.at !== b.at ? (a.at > b.at ? a : b) : stable(a) >= stable(b) ? a : b);
 const same = (a: Kept | undefined, b: Kept | undefined) => !!a && !!b && stable(a) === stable(b);
 
 /** What a computer takes of your store, and what it would write back and keep. */
@@ -147,7 +146,7 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge): Ta
     const m = keptHere[name];
     const sTaken = !!s && taken(name, s, j);
     const mTaken = !!m && taken(name, m, j);
-    let r = sTaken && mTaken ? later(s, m) : sTaken ? s : mTaken ? m : undefined;
+    let r = sTaken && mTaken ? laterOf(s, m) : sTaken ? s : mTaken ? m : undefined;
     // Kept here, as the store still has it, signed by a key of yours since removed: signed again here, as it is.
     const keptBy = m && (settingKind(name) !== 'sealed' ? m.by : isServerSetting(name) ? sealedEntryOf(name, m)?.by : undefined);
     if (!r && m && same(s, m) && keptBy && j.gone?.has(keptBy)) {
@@ -169,32 +168,34 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge): Ta
     if (r === s || out.back[name]) continue;
     // Kept here, and not in the store, or later than the store's (an older one put back, or one written over by
     // rewriting the file): put back as it was, signed as it is. Over a later one not taken, read so here alone.
-    if (!s || r.at > s.at) out.back[name] = r;
+    if (!s || sTaken || r.at > s.at) out.back[name] = r;
   }
   return out;
 }
 
 
 /**
- * The settings of `after` changed from `before`, unsigned, signed here (0673): every kind but the settings key's own and
- * what is sealed (each signed in its value, 0661).
+ * The store as a change made here is made over it (1109): what this computer takes of it, as its pages show it, never what
+ * it passes over; each setting dated no earlier than the store's, so that what is changed is dated after that too.
  */
-export function signChanged(before: string, after: string, signing: SigningKey): Record<string, Kept> {
-  const b = readEntries(before);
-  const a = readEntries(after);
-  for (const [name, k] of Object.entries(a)) {
-    const kind = settingKind(name);
-    if ((kind === 'said' || kind === 'held') && !k.sig && !same(b[name], k)) a[name] = signKept(name, k, signing);
-  }
-  return a;
+export function takenText(file: string, keptHere: Record<string, Kept>, j: Judge): string {
+  const store = readEntries(file);
+  const { entries } = take(file, keptHere, j);
+  return entriesText(Object.fromEntries(Object.entries(entries).map(([name, k]) => [name, (store[name]?.at ?? 0) > k.at ? { ...k, at: store[name]!.at } : k])));
 }
 
-/** The settings of `after` a page changed through its server device (0673): `said` ones changed from `before`, unsigned. */
-export function changedSaid(before: string, after: string): Record<string, Kept> {
-  const b = readEntries(before);
-  const out: Record<string, Kept> = {};
-  for (const [name, k] of Object.entries(readEntries(after))) if (settingKind(name) === 'said' && !k.sig && !same(b[name], k)) out[name] = k;
-  return out;
+/**
+ * The store's file with what a change made of `over` (takenText, or the file itself) as `after`: only the settings it
+ * changed, each dated after what the file has of it, one passed over too, and then signed as `sign` does.
+ */
+export function changedFile(file: string, over: string, after: string, sign: (name: string, k: Kept) => Kept): string {
+  if (after === over) return file;
+  const e = readEntries(file);
+  const was = readEntries(over);
+  for (const [name, k] of Object.entries(readEntries(after))) {
+    if (!same(was[name], k)) e[name] = sign(name, { ...k, at: Math.max(k.at, (e[name]?.at ?? 0) + 1) });
+  }
+  return entriesText(e);
 }
 
 // Since when every setting is signed (0673) ------------------------------------------------------------------------------

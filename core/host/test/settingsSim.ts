@@ -3,7 +3,7 @@
 // that thousands of histories play in seconds. What the rules are, settings-random.test.ts says.
 import crypto from 'hypercore-crypto';
 import { valueAt, withSteps, type YouSettings, type YouStep } from '@kuraa-writer/core-routes';
-import { signChanged, signKept, take, type Judge } from '../src/settingsTaken.js';
+import { changedFile, signKept, take, takenText, type Judge } from '../src/settingsTaken.js';
 import { entriesText, mergeYouFile, readEntries, readYou, stepYou, type Kept } from '../src/you.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -41,9 +41,10 @@ export class Dev {
   }
   /** YouKeeper.change, given steps. */
   change(steps: YouStep[], at: number, late: boolean): void {
-    const after = stepYou(this.text, steps, at, late);
-    if (after === this.text) return;
-    this.text = entriesText(signChanged(this.text, after, this.key));
+    const over = takenText(this.text, this.kept, this.judge);
+    const after = stepYou(over, steps, at, late);
+    if (after === over) return;
+    this.text = changedFile(this.text, over, after, (name, k) => signKept(name, k, this.key));
     this.changed();
   }
 }

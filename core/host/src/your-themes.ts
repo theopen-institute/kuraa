@@ -130,6 +130,32 @@ export async function saveTheme(host: ThemesHost, id: string, theme: unknown, fo
   await host.replaceFolder(folder, files, { message, by: null });
 }
 
+/**
+ * The themes of another store of yours (`from`: a lost identity's, 0752, or one put aside, 1109) kept in this one too,
+ * each in a commit of its own, where it has none by that id: how many. One that cannot be kept is said (`log`), and the
+ * rest are kept.
+ */
+export async function bringThemes(host: ThemesHost, from: string, whose: string, log: (m: string) => void): Promise<number> {
+  const have = new Set((await readThemes(host.dir)).map((t) => t.id));
+  let brought = 0;
+  for (const t of await readThemes(from)) {
+    if (have.has(t.id)) continue;
+    try {
+      const fonts: Uint8Array[] = [];
+      for (const f of t.theme.fontFiles ?? []) {
+        const bytes = await readThemeFont(from, t.id, f.file);
+        if (!bytes) throw new Error(`its font ${f.file} is not there`);
+        fonts.push(bytes);
+      }
+      await saveTheme(host, t.id, t.theme, fonts, `Your theme ${t.id}, from ${whose}`, t.draft ?? null, t.base ?? null);
+      brought++;
+    } catch (e) {
+      log(`your theme ${t.id} from ${whose}: ${(e as Error).message}`);
+    }
+  }
+  return brought;
+}
+
 /** One of your themes taken away, with its fonts, in one commit; nothing where there is none. Whether it was there. */
 export async function removeTheme(host: ThemesHost, id: string): Promise<boolean> {
   if (!THEME_ID.test(id)) return false;

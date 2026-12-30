@@ -21,6 +21,14 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(stepYou(t, late, 2500))).toMatchObject({ color: '#0090ff', shortcuts: { bold: 'Mod-u' } });
   });
 
+  it('takes a change made earlier where nobody changed its place, though it is dated later by a clock ahead (1109)', () => {
+    const ahead = changeYou('', { name: 'Ada', features: { editor: { formatBar: true } } }, 9000);
+    const late = [{ path: ['name'], was: 'Ada', now: 'Ada L.' }, { path: ['features', 'editor', 'formatBar'], was: true, now: false }];
+    const after = stepYou(ahead, late, 2000, true);
+    expect(readYou(after)).toEqual({ name: 'Ada L.', features: { editor: { formatBar: false } } });
+    expect(stepYou(after, late, 2000, true)).toBe(after);
+  });
+
   it('refuses a component’s settings too large to keep, rather than leave them out unsaid (1093)', () => {
     expect(() => stepYou('', [{ path: ['features', 'words', 'notes'], now: 'x'.repeat(70_000) }], 1000)).toThrow(/“words” are too large/);
   });

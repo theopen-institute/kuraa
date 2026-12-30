@@ -1,11 +1,12 @@
 ---
-status: proposed
+status: done
 area: sync
+changes: [0752, 1093]
 ---
 # 1109 · Your settings on random histories, and what does not hold
 
-**Status: audit asked for by the owner (2026-12-30), done; its mends proposed, none built.** Nothing in the app changes
-here: rules written down, tests that play them, and what they found.
+**Status: audit asked for by the owner (2026-12-30), and the first three of its mends ("Yes, build the first three
+fixes"): built.** The fourth waits for the owner.
 
 ## The rules
 
@@ -20,7 +21,7 @@ here: rules written down, tests that play them, and what they found.
 Rules 1 to 4 are played at random: `settings-random.test.ts` (several devices over the real functions for the file, the
 merge and the judging; with clocks that differ, changes a page held, devices signed out and in) and `you-random.test.ts`
 (the page's real code against a host shut, not reached, or not heard). Rules 5 and 6 were read for in the code and tried on
-the real keeper: `settings-audit.test.ts`, with each fault below as a test marked as failing.
+the real keeper: `settings-audit.test.ts`, with each fault below but the first as a test.
 
 ## What holds
 
@@ -28,7 +29,7 @@ Rules 1 and 4 in all 2,500 histories of devices (seeds from 1000). In 900 of a p
 shows what was just set, and nothing stays held. A change written and not committed as Kuraa stopped is committed at the
 next opening.
 
-## What does not
+## What did not, before the mends
 
 The counts are of short, crowded histories, made to find faults: they are no measure of how often anyone meets them.
 
@@ -55,26 +56,40 @@ The counts are of short, crowded histories, made to find faults: they are no mea
 8. **A held change to a single value is dropped where another device's clock is ahead** by more than the time since, though nobody
    changed it meanwhile (7 of 500). For a place in a list, 1093 asks whether it is still as it was; for a single value it does not.
 
-## Proposed
+After the mends, on the same histories: 1, 2 and 4 hold in all 2,500; 3 fails only for the lists of the first fault above
+(84 to 156 of each 500, as before), and on a page only as *Later* says.
 
-No new design: the file, its place in a workspace of yours and its sealed chain stay. Four mends, in this order:
+## What it decides
 
-1. **Every change made in the store's turn, over what this device takes** (5, 6), and one comparison of two entries for
-   the merge and the judging (2). For a held change, whatever its setting: taken where its place is still as it was (8).
-2. **What was put aside filled in whole** (its themes and backups with it, by the one function 0752 uses), its note kept
-   until it is done, tried again as the store changes (3, 4).
-3. **While your settings' syncing starts again, they are not open yet** (503), and pages are told once they are (7).
-4. **Each item of a list dated apart**, as each of a component's settings is since 0379 (1): shortcuts, switches, formats,
-   names of keys, what is set otherwise in a workspace. This one changes the form of the file: a Kuraa from before
-   reads such a list as it last was whole.
+No new design: the file, its place in a workspace of yours and its sealed chain stay.
+
+1. **A change is made in the store's turn, over what this device takes of it** (5, 6), which is what its pages show; what
+   it changes is dated after the file's own entry too, one passed over included. Only what is added where the file has
+   none as late (what was put aside, a carry) is still made over all the file has. *Built* (`YouKeeper.write`, the one way
+   for every setting but the settings key's own; `takenText`, `changedFile`).
+2. **One comparison of two entries**, for the merge and for what a device takes (2). *Built* (`laterOf`).
+3. **A held change is taken where its place is still as it was**, whatever its setting (8): changes 1093's point 2, which
+   said so of a list's places alone. *Built* (`stepYou`).
+4. **What was put aside is filled in whole**: your settings, your themes and your backups (4). Its note
+   (`you.filling.json`) is kept until that is done, and it is tried again as the store changes, each minute and as Kuraa
+   starts (3). A lost identity's settings (0752) are asked for again too where the store takes nothing yet. *Built*
+   (`YouKeeper.fillIn`, `bringThemes`).
+5. **While syncing starts again as a device signs in, your settings wait for it**, 20 seconds at the most and then "not
+   open yet" (503); your pages are told once it is done (7). *Built* (`keysKnown`). The same where their syncing did not
+   start again at all: whose keys are yours is not known then, and a change would leave out what the others set.
 
 ## Not decided
 
-- Whether mend 4 is worth a change of form, with older versions beside it for a while, or stays a known limit.
+- Each item of a list dated apart, as each of a component's settings is since 0379 (1): shortcuts, switches, formats,
+  names of keys, what is set otherwise in a workspace. It changes the form of the file: a Kuraa from before reads such a
+  list as it last was whole. Worth that, or a known limit?
 
 ## Later
 
 - The keeper's taking of a store from another device (awaited, put aside, taken again, given up) played at random with
   stops between its steps. Read here, and tried in 3 and 4 only.
-- A held change whose answer was lost, its place since set and cleared again on another device, is made once more
-  (1 of 300, with the host's clock an hour ahead).
+- A held change whose answer was lost, its place since set and cleared again on another device, is made once more (1 of
+  300, with the host's clock an hour ahead).
+- A place set twice on a page, the first taken by the host but its answer lost: the second says what was there before the
+  first, so it is dropped where another device has changed that list since, or has its clock ahead (2 of 300, and 11 of
+  300 with the others' clocks an hour ahead; 3 and 41 before the mends, of every cause). The step could say both.

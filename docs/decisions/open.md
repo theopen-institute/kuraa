@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-229 not decided and 376 left for later, in 322 records.
+230 not decided and 370 left for later, in 322 records.
 
-- [Writing in the editor](#writing-in-the-editor): 25
-- [Formats and files](#formats-and-files): 34
+- [Writing in the editor](#writing-in-the-editor): 24
+- [Formats and files](#formats-and-files): 32
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 104
+- [The window](#the-window): 102
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -51,7 +51,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not now](0439-text-colour-and-alignment-by-named-classes.md#not-now)):
 
-- Any colour (a picker), names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
+- Names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
 
 ### [0490](0490-peeks-over-the-page.md) Peeks over the page: a side peek and a centre peek
 
@@ -75,7 +75,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not done](0501-numbered-figures-tables-and-equations.md#not-done)):
 
-- Numbers per chapter in a book (Figure 2.3): a book is numbered through, as one document.
 - Quarto's prefixes for other kinds (`lst-` listings, `sol-`, `rem-`), and its options (`crossref:` titles, `fig-prefix`).
 
 ### [0510](0510-a-blocks-kind-cued.md) A block's kind cued
@@ -137,7 +136,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0106-a-books-own-settings-and-epub.md#not-yet)):
 
-- Front matter other than the title page, such as a dedication or an epigraph kept apart from the chapters.
 - A top level as real parts in a LaTeX PDF (`--top-level-division=part`).
 - Numbers written as words (Chapter One), or a chapter's number and title on separate lines.
 
@@ -247,7 +245,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0766-fields-and-settings-for-every-file.md#later)):
 
 - Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
-- Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
 
 ### [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) A notes workspace's .txt notes read as Markdown
 
@@ -653,7 +650,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0192-one-page-tabs-and-beside.md#not-yet)):
 
-- Merging several documents chosen together at once (Merge N documents), and New document after on a document's menu.
 - Split at the cursor offered at a place in the Text view (its keys work there), and on a right-click in the text: a menu of our own there would hide the system's spelling suggestions (native spell check).
 
 ### [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) Settings: the host's, the workspace's and yours, overridden on a device
@@ -741,7 +737,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A browser (a seat, a server's page): Chromium's `DownloadURL` drag takes a file from an address, but the host's file routes need its token in a header, which a download cannot send; and Safari and Firefox have…
 - Windows and Linux: WebView2 and WebKitGTK have drags of their own; each needs its own way in.
-- Several chosen rows at once: the tree drags one row; the service already takes several paths.
 
 ### [0481](0481-a-list-number-takes-its-items-look.md) A list's number takes its item's look
 
@@ -864,12 +859,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Tried on an iPhone: the gap gone, the caret where it is left, the folders closed from the start.
 
-### [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) A tester's fourth round: syncing's words, a table's columns, pastes and folders
-
-*Later* ([Later](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md#later)):
-
-- A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
-
 ### [0878](0878-workspace-parameters.md) Workspace parameters
 
 *Not decided* ([Not decided](0878-workspace-parameters.md#not-decided)):
@@ -963,6 +952,12 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1112-ten-more-open-questions-headings-books-and-merging.md#not-decided)):
 
 - Pictures left behind: A split or a merge undone leaves the copies it made, and a split leaves the first document the pictures only the second uses.
+
+### [1113](1113-ten-more-open-questions-books-fields-and-gestures.md) Ten more open questions, on books, files' fields, and things done by hand
+
+*Not decided* ([Not decided](1113-ten-more-open-questions-books-fields-and-gestures.md#not-decided)):
+
+- ⌘F in the Text view before anything in it is clicked: it does nothing yet, as the cursor is in no document.
 
 ## Rendering, export and publishing
 

@@ -11,7 +11,10 @@ changes: [0106, 0148, 0192, 0219, 0439, 0469, 0490, 0501, 0766, 0858]
 
 ## What is decided
 
-1. FIND
+1. **⌘F in a folder's Text view finds in every document shown** ([0148](0148-a-folder-as-one-text.md)), as it does where
+   several files are chosen together: one bar, one count, next and previous going on from one document into the next.
+   **Replace all** asks first, saying how many matches in how many documents, and says how many could not be changed.
+   Undo is each document's own, as writing there is. *Built.*
 2. **Search finds words in Office files** ([0219](0219-office-documents.md)): Word, Excel, PowerPoint
    and OpenDocument. A result opens the file, not yet at the word, as its view has no places to go to. Not searched:
    comments, deleted text, and a spreadsheet's numbers. *Built.*
@@ -47,8 +50,19 @@ changes: [0106, 0148, 0192, 0219, 0439, 0469, 0490, 0501, 0766, 0858]
 - A book in Word had a second, empty list of figures or tables.
 - Centred and right-aligned paragraphs, and an epigraph's attribution, were not aligned in PDFs.
 
+- A table's kept column widths (0858) were drawn only in proportion: its columns shared what their words needed, not the
+  table's width. They are drawn as wide as they are now.
+- In the Text view, a document being opened had no height for a moment, so those after it were opened too early.
+
 ## What to know
 
-- `kuraa.host` 6.10 (`ctx.fields`: a file's fields, whatever its kind), which only adds. The search index is made again
+- `kuraa.host` 6.10 (`ctx.fields`: a file's fields, whatever its kind), `editor.embed` 1.1 and `editor.plugins` 1.4 (documents shown
+  together) and `kuraa.rooms` 2.2 (`mayChangeSaid`): each only adds. The search index is made again
   once, as it now keeps files' fields.
 - An Office file is read for Search up to 64 MB unzipped and 4 million characters.
+- In the Text view, a document far down has no editor yet: it is found in by its file's text, and is opened as a match in
+  it is gone to or replaced. Text typed there meanwhile by someone else is counted once the bar is opened again.
+
+## Not decided
+
+- ⌘F in the Text view before anything in it is clicked: it does nothing yet, as the cursor is in no document.

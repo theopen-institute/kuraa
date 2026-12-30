@@ -4,6 +4,10 @@ area: formats
 ---
 # 0106 · A book's own settings, and EPUB
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).
+<!-- /made -->
+
 **Status: built.** Compile ([0093](0093-order-and-compile-over-folders.md)) makes EPUB as well as
 Word, PDF and HTML, and a book has settings of its own: a subtitle and an author, a table of contents,
 numbering, what goes between scenes without titles, a Word template and a cover. So does a single

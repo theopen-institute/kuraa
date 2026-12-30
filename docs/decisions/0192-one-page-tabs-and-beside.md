@@ -6,7 +6,7 @@ changes: [0065, 0094, 0147, 0150, 0178, 0184, 0185]
 # 0192 · One page, tabs by ⌘, two side by side, and each command where it belongs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0489](0489-panes-of-any-shape.md), [0955](0955-recent-files-first-in-go-to-file.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+> Changed by [0489](0489-panes-of-any-shape.md), [0955](0955-recent-files-first-in-go-to-file.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).
 <!-- /made -->
 
 **Status: built** (its two side by side and ⌘' opening or closing the pane beside revised by

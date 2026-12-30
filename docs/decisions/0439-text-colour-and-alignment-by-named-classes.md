@@ -5,6 +5,10 @@ changes: [0194]
 ---
 # 0439 · Text colour, background and alignment: named classes on Pandoc's spans and divs
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-06): *"The key to markdown's design is that it is descriptive, not presentational. That
 > said, there are sometimes good reasons to add presentational design. Without altering markdown, is there a way to do
 > this? Specifically, to get started, I'd like text color, text background color, and text alignment."* Then, offered

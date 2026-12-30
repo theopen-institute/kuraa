@@ -5,7 +5,7 @@ area: editor
 # 0490 · Peeks over the page: a side peek and a centre peek
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0596](0596-a-links-one-peek.md), [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+> Changed by [0596](0596-a-links-one-peek.md), [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); built.** It adds two ways of opening to

@@ -6,7 +6,7 @@ changes: [0207, 0646, 0764]
 # 0766 · Fields and settings for every file
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).
 <!-- /made -->
 
 **Status: built.** Every file has Document settings: its fields, wherever it keeps them, and in a shared workspace its

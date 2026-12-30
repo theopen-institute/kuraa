@@ -5,7 +5,7 @@ area: interface
 # 0148 · A folder as one text
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1097](1097-a-service-asked-for-as-components-change.md).
+> Changed by [1097](1097-a-service-asked-for-as-components-change.md) and [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).
 <!-- /made -->
 
 **Status: built.** A component, **One text** (`@kuraa/onetext`, on by default): a folder view, **Text**, beside the

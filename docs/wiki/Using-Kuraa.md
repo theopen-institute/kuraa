@@ -604,6 +604,8 @@ dashboard, nor offered when you link to a concept map ([0591](../decisions/0591-
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](../decisions/0148-a-folder-as-one-text.md)).
+⌘F in one of them finds and replaces in all of them, **Replace all** asking first
+([1113](../decisions/1113-ten-more-open-questions-books-fields-and-gestures.md)).
 Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
 or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)).
 The menu of a row chosen with others acts on all of them: **Move N items to…**

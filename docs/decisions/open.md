@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-364 not decided and 600 left for later, in 439 records.
+362 not decided and 600 left for later, in 439 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 197
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 73
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 71
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -3261,11 +3261,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Less of the host's code at the start: The libraries for PDFs and fonts (6.7 MB) kept out of what is read, and the code packed so that Bare does not look through it for imports: 434, 432 and 434 ms to read it on a…
 - The carries' questions asked without git: The wait only moved to the next to ask, as every workspace needs git's thread to open.
 - Your settings opened after the first screen: They cost a healthy start little, and since 1090 the page waits for them.
-
-*Not decided* ([Not decided](1094-the-last-screen-shown-as-the-app-starts.md#not-decided)):
-
-- A picture of what the page does not come back to: an open dialog, Settings, the keyboard's room under the text.
-- Whether the picture should say that it is one, where a start is slow.
 
 *Later* ([Later](1094-the-last-screen-shown-as-the-app-starts.md#later)):
 

@@ -92,16 +92,9 @@ const early: unknown[] = [];
 
 /**
  * What the app says, a JSON object a line: `{ device }`, the device's facts; `{ memory }`, memory short (0401);
- * `{ answer }`, its answer to a call; `{ start, at }`, a step of its start, and when it came.
+ * `{ answer }`, its answer to a call.
  */
 function heard(o: unknown): void {
-  // A step of the app's own start (1094), as it came: said in the log beside the host's.
-  if (o && typeof o === 'object' && 'start' in o) {
-    const { start, at } = o as { start: unknown; at?: unknown };
-    const line = startLine(String(start), Number(at));
-    if (line) console.log(line);
-    return;
-  }
   if (!entry) return void early.push(o);
   // Memory short (0401), and the network changed under the phone (0985: Wi-Fi to cellular, one Wi-Fi to another),
   // online all the while: the start's (deviceStart), told every hub.

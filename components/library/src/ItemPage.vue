@@ -15,8 +15,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
 import { useForHost } from '@kuraa-writer/feature-ui';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa-writer/devices/contract';
+import { SHOWN_VIEW } from '@kuraa-writer/editor/contract';
 import NoteList from './NoteList.vue';
-import { isImage, isPdf, sizeOf, webLinkOf } from './files.js';
+import { EPUB, isEpub, isImage, isPdf, sizeOf, webLinkOf } from './files.js';
 import { editing, lastDocument, NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceItemView, ReferenceLinkView, ReferenceNoteView, ReferenceService } from './contract.js';
@@ -154,6 +155,9 @@ const firstPdf = computed(() => item.value?.files.find((f) => f.kind === 'stored
  * A PDF or an image, in this page's place (0192: Back comes back here), or where ⌘ or ⌥ say: fetched there, as it is
  * shown (0185).
  */
+const viewer = props.ctx.service(SHOWN_VIEW);
+/** Whether a file is one shown here: a PDF, an image, or an EPUB while its format is on (0460). */
+const opens = (f: File) => isPdf(f) || isImage(f) || (isEpub(f) && !!viewer?.shows(f.name ?? f.title, EPUB));
 function open(f: File, e?: MouseEvent) {
   const arg = {
     item: id, key: f.key, title: f.name ?? f.title, type: f.type, name: f.name,
@@ -351,7 +355,7 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
               <span class="library-item-file-do">
                 <a v-if="f.kind === 'link' && webLinkOf(f)" :href="webLinkOf(f)!" target="_blank" rel="noopener noreferrer">{{ S.openLink }}</a>
                 <template v-else-if="f.kind === 'stored'">
-                  <button v-if="isPdf(f) || isImage(f)" type="button" class="library-link" :data-testid="`item-show:${f.key}`" @click="open(f)">{{ S.openFile }}</button>
+                  <button v-if="opens(f)" type="button" class="library-link" :data-testid="`item-show:${f.key}`" @click="open(f)">{{ S.openFile }}</button>
                   <span v-if="saving?.key === f.key" class="muted" :data-testid="`item-saving:${f.key}`">{{ saving.total ? S.savingOf(Math.floor((saving.got / saving.total) * 100)) : S.saving(sizeOf(saving.got)) }}</span>
                   <button v-else type="button" class="library-link" :disabled="!!saving" :data-testid="`item-save:${f.key}`" @click="save(f)">{{ S.saveFile }}</button>
                 </template>

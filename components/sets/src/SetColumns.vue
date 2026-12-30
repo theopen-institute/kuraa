@@ -10,9 +10,10 @@
 // Shown as a short list (0437): each column a row with a grip to drag it by (or Alt+↑/↓ on it), its kind's icon, its
 // name and a switch to show it in the list or hide it (its settings kept); a row clicked shows that column's settings
 // in the box instead, and ＋ Add a column the ways to add one, each with a way back to the list.
-import { computed, nextTick, onBeforeUnmount, ref, type Directive } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Clock, GripVertical, Hash, Heading, Plus, SquareCheck, Tags, Text, Trash2, User } from 'lucide';
 import type { PageDrag } from '@kuraa-writer/page-kit';
+import { arranged, columnsOf, keyOf, moved, useColumnDrag } from './arrange.js';
 import { INNATE, innateProperty, isInnate, KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type InnateKey, type Property, type PropertyType } from './set.js';
 import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from './values.js';
 import { S } from './strings.js';
@@ -21,20 +22,20 @@ const props = defineProps<{ set: DocumentSet; items: readonly SetItem[]; drag: P
 const emit = defineEmits<{ update: [patch: { properties?: Property[]; titleAt?: number; body?: boolean }] }>();
 
 const properties = computed(() => props.set.properties);
-/** The columns in the list's order, the title among them (null) where the list puts it. */
-const entries = computed<(Property | null)[]>(() => {
-  const at = Math.min(props.set.list.titleAt, properties.value.length);
-  return [...properties.value.slice(0, at), null, ...properties.value.slice(at)];
-});
+const entries = computed(() => columnsOf(props.set));
 const put = (next: Property[]) => emit('update', { properties: next });
-/** The columns arranged anew, the title among them: the properties in their order, and how many come before the title. */
 function arrange(next: (Property | null)[]) {
-  const titleAt = next.indexOf(null);
-  const properties = next.filter((p): p is Property => p !== null);
+  const { properties, titleAt } = arranged(next);
   emit('update', { properties, ...(titleAt !== props.set.list.titleAt ? { titleAt } : {}) });
 }
 function change(at: number, patch: Partial<Property>) {
   put(properties.value.map((p, i) => (i === at ? { ...p, ...patch } : p)));
+}
+/** A column called what is typed; nothing typed: by its field's name, or Kuraa's own for an innate one (0166). */
+function rename(p: Property, field: HTMLInputElement) {
+  const name = field.value.trim() || (isInnate(p.key) ? innateProperty(p.key).name : p.key);
+  field.value = name;
+  change(indexOf(p), { name });
 }
 function changeType(at: number, type: PropertyType) {
   const p = properties.value[at]!;
@@ -46,8 +47,6 @@ function setFinishes(at: number, finishes: boolean) {
   change(at, finishes ? { finishes, page: true } : { finishes });
 }
 const indexOf = (p: Property) => properties.value.indexOf(p);
-/** A row's key: a property's, or the title's. */
-const keyOf = (p: Property | null) => p?.key ?? 'title';
 
 // What the box shows: the list, one column's settings, or the ways to add one. A new set, with none yet, starts at adding.
 type Showing = { at: 'list' } | { at: 'column'; key: string } | { at: 'add' };
@@ -75,13 +74,8 @@ function remove(p: Property) {
 // Arranging: a row dragged above or below another by the page's drag (0426 H4), as the set's rows are; or moved by
 // Alt+↑/↓ on it.
 function moveTo(key: string, by: string, side: 'before' | 'after') {
-  const from = entries.value.findIndex((e) => keyOf(e) === key);
-  if (from < 0 || key === by) return;
-  const next = entries.value.filter((_, i) => i !== from);
-  const at = next.findIndex((e) => keyOf(e) === by);
-  if (at < 0) return;
-  next.splice(side === 'before' ? at : at + 1, 0, entries.value[from]!);
-  arrange(next);
+  const next = moved(entries.value, key, by, side);
+  if (next) arrange(next);
 }
 function nudge(e: KeyboardEvent, key: string) {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -91,62 +85,7 @@ function nudge(e: KeyboardEvent, key: string) {
   if (other === undefined) return;
   moveTo(key, keyOf(other), e.key === 'ArrowUp' ? 'before' : 'after');
 }
-const list = Symbol('set columns');
-type Arranged = { columns: symbol; key: string };
-const ours = (data: unknown): data is Arranged => typeof data === 'object' && data !== null && (data as Arranged).columns === list && typeof (data as Arranged).key === 'string';
-const dragging = ref<string | null>(null);
-const dropAt = ref<{ key: string; side: 'before' | 'after' } | null>(null);
-const keyAt = new WeakMap<HTMLElement, string>();
-const stops = new WeakMap<HTMLElement, () => void>();
-/** A row, made an item to drag and a place to drop one, by its top or bottom edge. */
-const vArrange: Directive<HTMLElement, string> = {
-  mounted(el, { value }) {
-    keyAt.set(el, value);
-    const stopItem = props.drag.item(el, { data: () => ({ columns: list, key: keyAt.get(el)! }) });
-    const stopTarget = props.drag.target(el, {
-      accepts: (d) => ours(d.data) && d.data.key !== keyAt.get(el),
-      sticky: true,
-      hitbox: 'vertical',
-      over: (where) => {
-        const key = keyAt.get(el)!;
-        if (where?.edge) dropAt.value = { key, side: where.edge === 'top' ? 'before' : 'after' };
-        else if (dropAt.value?.key === key) dropAt.value = null;
-      },
-      drop: (d, where) => {
-        if (ours(d.data) && where.edge) moveTo(d.data.key, keyAt.get(el)!, where.edge === 'top' ? 'before' : 'after');
-      },
-    });
-    stops.set(el, () => {
-      stopItem();
-      stopTarget();
-    });
-  },
-  updated(el, { value }) {
-    keyAt.set(el, value);
-  },
-  beforeUnmount(el) {
-    stops.get(el)?.();
-  },
-};
-/** The rows together: a drop between two lands by the one last pointed at. */
-const vRows: Directive<HTMLElement> = {
-  mounted(el) {
-    stops.set(el, props.drag.target(el, { accepts: (d) => ours(d.data), drop: () => {} }));
-  },
-  beforeUnmount(el) {
-    stops.get(el)?.();
-  },
-};
-const stopDrag = props.drag.onDrag(({ phase, dragged }) => {
-  if (!ours(dragged.data)) return;
-  if (phase === 'start') dragging.value = dragged.data.key;
-  else if (phase === 'end') {
-    dragging.value = null;
-    dropAt.value = null;
-  }
-});
-onBeforeUnmount(stopDrag);
-const dropClass = (key: string) => (dropAt.value?.key === key ? `sets-drop-${dropAt.value.side}` : '');
+const { vArrange, vColumns, dragging, dropClass } = useColumnDrag(props.drag, 'vertical', moveTo);
 
 // Each kind's icon (Lucide's), the title's and the history's.
 type IconNode = [tag: string, attrs: Record<string, string | number | undefined>][];
@@ -211,15 +150,12 @@ function setOptions(at: number, text: string) {
         <svg class="sets-icon" viewBox="0 0 24 24" aria-hidden="true"><component :is="tag" v-for="([tag, attrs], j) in ICONS.back" :key="j" v-bind="attrs" /></svg>{{ S.columns }}
       </button>
       <div class="sets-column-settings" :data-testid="`set-column-settings:${editing.key}`">
-        <template v-if="isInnate(editing.key)">
-          <span class="sets-column-heading">{{ editing.name }}</span>
-          <p class="sets-help">{{ S.innateHelp }}</p>
-        </template>
+        <label class="sets-setting">
+          <span>{{ S.settingName }}</span>
+          <input :value="editing.name" :title="S.columnKey(editing.key)" :data-testid="`set-column-name:${editing.key}`" @change="rename(editing, $event.target as HTMLInputElement)" />
+        </label>
+        <p v-if="isInnate(editing.key)" class="sets-help">{{ S.innateHelp }}</p>
         <template v-else>
-          <label class="sets-setting">
-            <span>{{ S.settingName }}</span>
-            <input :value="editing.name" :title="S.columnKey(editing.key)" :data-testid="`set-column-name:${editing.key}`" @change="change(indexOf(editing), { name: ($event.target as HTMLInputElement).value.trim() || editing.key })" />
-          </label>
           <label class="sets-setting">
             <span>{{ S.columnType }}</span>
             <select :value="editing.type" :data-testid="`set-column-type:${editing.key}`" @change="changeType(indexOf(editing), ($event.target as HTMLSelectElement).value as PropertyType)">
@@ -290,7 +226,7 @@ function setOptions(at: number, text: string) {
     <!-- The list. -->
     <template v-else>
       <span class="sets-columns-head">{{ S.columns }}</span>
-      <ul v-rows class="sets-column-list" :aria-label="S.columns" :title="S.arrangeColumns">
+      <ul v-columns class="sets-column-list" :aria-label="S.columns" :title="S.arrangeColumns">
         <li
           v-for="p in entries"
           :key="keyOf(p)"

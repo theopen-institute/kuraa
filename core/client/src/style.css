@@ -446,7 +446,7 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 /* The bar in the pane's top band as tall as the window's row, its buttons on the line of Back, Forward and ⋯ (0564). */
 .format-bar-place:has(> *) { display: flex; flex-direction: column; justify-content: center; min-height: var(--row-h); }
 .pane-history ~ .centre-stack > .format-bar-place, .pane-history ~ .shown-file-pane .shown-file-band { --format-bar-start: var(--sp-76); }
-.centre-stack:has(> .document-crumbs) > .format-bar-place:has(> *) { margin-top: 38px; border-top: 1px solid var(--border); }
+:is(.centre-stack, .shown-file-pane):has(> .document-crumbs) .format-bar-place:has(> *) { margin-top: 38px; border-top: 1px solid var(--border); }
 .app.page-alone .format-bar-place { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .format-bar-place:hover, .app.page-alone .format-bar-place:focus-within { opacity: 1; }
 /* Where the formatting bar is not over the text (a phone's, or turned off), the ⋯ menu, Back and Forward and the way
@@ -625,9 +625,9 @@ dialog.modal-backdrop:focus { outline: none; }
   .pane-group.nav-corner { --nav-corner: 52px; }
   .pane-group.nav-corner .pane-history { left: calc(var(--nav-corner) + 2px); }
   .pane-group.nav-corner > .tab-strip { padding-left: var(--nav-corner); }
-  .pane-group.nav-corner .centre-stack .document-crumbs { left: calc(var(--nav-corner) + 16px); max-width: calc(100% - var(--nav-corner) - 80px - var(--here-room, 0px)); }
+  .pane-group.nav-corner :is(.centre-stack, .shown-file-pane) .document-crumbs { left: calc(var(--nav-corner) + 16px); max-width: calc(100% - var(--nav-corner) - 80px - var(--here-room, 0px)); }
   .pane-group.nav-corner .pane-history ~ :is(.centre-stack, .shown-file-pane) { --clear-of-history: calc(108px + var(--nav-corner)); }
-  .pane-group.nav-corner .pane-history ~ .centre-stack .document-crumbs { left: var(--clear-of-history); max-width: calc(100% - 172px - var(--nav-corner) - var(--here-room, 0px)); }
+  .pane-group.nav-corner .pane-history ~ :is(.centre-stack, .shown-file-pane) .document-crumbs { left: var(--clear-of-history); max-width: calc(100% - 172px - var(--nav-corner) - var(--here-room, 0px)); }
   .pane-group.nav-corner:not(.tabs-shown) > .pane-body > :is(.folder-view-pane, .shown-file-pane, .pane-empty):not(.pane-history ~ *) { padding-top: var(--sp-44); }
   /* The grip (0994): a short bar at the left edge, half way down, where the drawer is drawn out from; pressed, it opens it.
      A finger's width to press, the bar drawn within it. */
@@ -1513,13 +1513,13 @@ button.device-tag:disabled { cursor: progress; }
 .others-here-list ul { display: grid; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; }
 .others-here-list li { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; }
 .others-here-name { min-width: 0; overflow-wrap: anywhere; }
-/* The way back from a document in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
+/* The way back from a document or a shown file in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
 .document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px - var(--here-room, 0px)); display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; padding: var(--sp-2) var(--sp-6); margin-left: -6px; border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14); }
 /* Back and forward in the tab (0192), at its top left, opposite the ⋯: the only pane's always (0564), else while there is somewhere to go. */
 /* The band the crumbs are over, along the window's top: the window dragged by it (its height the formatting bar's
    room above it, else the page's clear top). */
 .crumbs-band { position: absolute; top: 0; left: 0; right: 0; height: var(--page-top-clear, 38px); z-index: 14; }
-.centre-stack:has(> .format-bar-place > *) > .crumbs-band { height: 38px; }
+:is(.centre-stack:has(> .format-bar-place > *), .shown-file-pane) > .crumbs-band { height: 38px; }
 .pane-history { position: absolute; top: 8px; left: 10px; z-index: 16; display: flex; gap: var(--sp-2); }
 .pane-history button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); }
 .pane-history button svg { display: block; }
@@ -1534,12 +1534,12 @@ button.device-tag:disabled { cursor: progress; }
    phone's back is, the view below at its whole width. */
 @media (max-width: 700px) { .pane-history ~ .folder-view-pane { padding-left: 0; padding-top: var(--sp-44); } }
 /* The way back from a document in a set (0167), beside them. */
-.pane-history ~ .centre-stack .document-crumbs { left: 76px; max-width: calc(100% - 140px - var(--here-room, 0px)); }
+.pane-history ~ :is(.centre-stack, .shown-file-pane) .document-crumbs { left: 76px; max-width: calc(100% - 140px - var(--here-room, 0px)); }
 /* On a touch screen they are a finger's size (44px each, 0318), and what is beside them keeps clear of that: 108px,
    whatever the theme's density, as the buttons are. */
 @media (pointer: coarse) {
   .pane-history ~ :is(.centre-stack, .shown-file-pane) { --clear-of-history: 108px; }
-  .pane-history ~ .centre-stack .document-crumbs { left: var(--clear-of-history); max-width: calc(100% - 172px - var(--here-room, 0px)); }
+  .pane-history ~ :is(.centre-stack, .shown-file-pane) .document-crumbs { left: var(--clear-of-history); max-width: calc(100% - 172px - var(--here-room, 0px)); }
   .pane-history ~ .centre-stack > .format-bar-place, .pane-history ~ .shown-file-pane .shown-file-band { --format-bar-start: var(--clear-of-history); }
   /* The way back one row, each crumb cut short as the row runs out: wrapped, each line a finger's height, two lines
      reached over the document's title and hid it. */

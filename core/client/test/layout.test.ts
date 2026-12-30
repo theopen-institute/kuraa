@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192, 0489): a tree of splits and groups of tabs, each tab with its way back; panes
 // split either way or along an edge of the whole area, moved whole, swapped, and each kept room enough.
 import { describe, expect, it } from 'vitest';
-import { activate, beside, canGo, carried, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, paneAfter, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, stepTab, swap, tabAt, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
+import { activate, beside, canGo, carried, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, joinGroup, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, paneAfter, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, stepTab, swap, tabAt, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -616,6 +616,20 @@ describe('panes of any shape (0489)', () => {
     expect(s.groups).toBe(l.groups);
     expect(s.active).toBe(a);
     expect(swap(l, a, a)).toBe(l);
+  });
+
+  it('joins a pane to another’s tabs, from where it is dropped: what it showed shown there, the pane gone', () => {
+    let l = open(single(file('a.md')), file('b.md'), { tab: true });
+    const a = l.active;
+    l = open(split(l, a, 'right', file('c.md')), file('b.md'), { tab: true });
+    const b = l.active;
+    // Dropped after the first tab; the same thing open in both is one tab, and it was what the pane showed.
+    const j = joinGroup(l, b, a, 1);
+    expect(groupOrder(j)).toEqual([a]);
+    expect(j.active).toBe(a);
+    expect(j.groups[a]!.tabs.map((t) => t.kind === 'file' && t.path)).toEqual(['a.md', 'c.md', 'b.md']);
+    expect(shownTab(j.groups[a])).toMatchObject({ path: 'b.md' });
+    expect(joinGroup(l, a, a, 0)).toBe(l);
   });
 
   it('moves a tab to an edge: a new pane there with it; its pane, left with none, gone', () => {

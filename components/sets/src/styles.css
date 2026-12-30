@@ -100,6 +100,9 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 /* A heading's words where its values' start: past their fields' border and padding. */
 .sets-rows-head button { border: 0; background: none; padding: var(--sp-2) var(--sp-5); font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
 .sets-rows-head button:hover { color: var(--text); }
+.sets-rows-head > .sets-drop-before { box-shadow: inset 2px 0 0 var(--accent); }
+.sets-rows-head > .sets-drop-after { box-shadow: inset -2px 0 0 var(--accent); }
+.sets-rows-head > .sets-dragging { opacity: 0.45; }
 .sets-rows-head .sets-num { text-align: right; }
 .sets-rows-head .sets-check { text-align: center; }
 .sets-rows-head .sets-check button { padding: var(--sp-2) 0; }

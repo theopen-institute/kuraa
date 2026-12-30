@@ -172,6 +172,8 @@ const emit = defineEmits<{
   invite: [];
   /** This workspace joined again by a new invite link (0730), where this device was removed from it. */
   rejoin: [];
+  /** One of your servers' own view, in You (0995), by its key. */
+  yourServer: [key: string];
   /** One of your workspaces on your other devices, to copy here (0376). */
   openYours: [w: YourWorkspace];
   /** A file's or folder's permissions, to open (0069). */
@@ -482,6 +484,7 @@ function onEscape() {
             :card-at="workspaceAt"
             @component="openComponent"
             @you="section = 'you'"
+            @your-server="(key) => emit('yourServer', key)"
             @switch="chooseWorkspace"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @delete="thenClose(() => emit('deleteWorkspace'))"

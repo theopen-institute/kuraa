@@ -14,7 +14,7 @@ import { clashLines, fromServersLines, healthLines, type HealthFacts, type Healt
 /** `yours`: for someone who sees no more of it (seesHealth), their own changes that had no effect alone (1084). */
 const props = defineProps<{ api: HostApi; facts: HealthFacts | null; yours?: boolean }>();
 /** The facts changed by something done here: read again by whoever holds them. */
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{ changed: []; yourServer: [key: string] }>();
 
 /** A change that did not count made again (0078, 0504): by its line's button. */
 const busy = ref(false);
@@ -66,6 +66,7 @@ function show(line: HealthLine) {
       <li v-for="l in lines" :key="l.text" :class="['health-line', l.level]" :data-testid="`health-${l.level}`">
         <span>{{ l.text }}</span>
         <button v-if="l.where" type="button" class="link" :data-testid="`health-${l.where}`" @click="show(l)">{{ l.where === 'server' ? S.servers.add : S.health.see }}</button>
+        <button v-if="l.yourServer" type="button" class="link" data-testid="health-your-server" @click="emit('yourServer', l.yourServer)">{{ S.health.yourServers }}</button>
         <button v-if="l.redo" type="button" :disabled="busy" :title="l.redoWords ? undefined : S.rules.redoTitle" :data-testid="`redo:${l.redo}`" @click="redo(l.redo)">{{ l.redoWords ?? S.rules.redo }}</button>
         <button v-if="l.dismiss" type="button" class="link" :disabled="busy" :title="S.rules.dismissTitle" :data-testid="`dismiss:${l.dismiss}`" @click="dismiss(l.dismiss)">{{ S.rules.dismiss }}</button>
         <span v-if="l.detail" class="pref-hint health-detail" data-testid="health-detail">{{ l.detail }}</span>

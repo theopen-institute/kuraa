@@ -10,7 +10,7 @@
 // top, are added there (0720). The person's (0429): the filter, the folders open and how far down are kept for
 // them, whichever workspace is open, and the view drawn again on a switch starts
 // as it was (viewMemory.ts) while it looks again.
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, h, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { openIn, type PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import type { DeviceLibraryEntry, DeviceOverview, DeviceService, PdfLinkService } from './contract.js';
@@ -283,7 +283,8 @@ async function toTrash(d: DeviceOverview, e: DeviceLibraryEntry) {
   }
 }
 
-// Files of the computer dropped on a folder, or on the device's name for its top (0720): PDFs and EPUBs added there,
+// Files of the computer dropped on a folder, or on the device's name for its top (0720), or chosen for it by its Add
+// files button: PDFs and EPUBs added there,
 // one after another, while changing the device from here is on. What it would not take is said, never sent.
 
 /** Where files dragged over would go, by device and folder (`''` its top), shown there. */
@@ -307,12 +308,32 @@ function dragLeave(e: DragEvent) {
   dropAt.value = null;
 }
 
-async function dropFiles(d: DeviceOverview, folder: DeviceLibraryEntry | null, e: DragEvent) {
+function dropFiles(d: DeviceOverview, folder: DeviceLibraryEntry | null, e: DragEvent) {
   if (!carriesFiles(e)) return;
   e.preventDefault();
   dropAt.value = null;
+  void addFiles(d, folder, [...(e.dataTransfer?.files ?? [])]);
+}
+
+/** A page with a ＋, drawn as the trash is. */
+const AddFilesIcon = () => h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': 'true' }, [h('path', { d: 'M9 2H4v12h8V5zM9 2v3h3M8 7.5v4M6 9.5h4', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })]);
+
+/** Files chosen for a folder of a device, or its top, where they are not dragged (a phone). */
+const chooser = useTemplateRef<HTMLInputElement>('chooser');
+let choosingFor: { d: DeviceOverview; folder: DeviceLibraryEntry | null } | null = null;
+function chooseFiles(d: DeviceOverview, folder: DeviceLibraryEntry | null) {
+  choosingFor = { d, folder };
+  chooser.value?.click();
+}
+function filesChosen() {
+  const files = [...(chooser.value?.files ?? [])];
+  // The same file chosen again is a change again.
+  if (chooser.value) chooser.value.value = '';
+  if (choosingFor) void addFiles(choosingFor.d, choosingFor.folder, files);
+}
+
+async function addFiles(d: DeviceOverview, folder: DeviceLibraryEntry | null, files: File[]) {
   const l = libraries.value.get(d.id);
-  const files = [...(e.dataTransfer?.files ?? [])];
   if (!devices?.addFile || !l || !files.length || busy.value.has(d.id)) return;
   if (!l.adds) {
     props.ctx.notify(l.changes ? S.addsNot(d.label) : S.changesOff(d.label), 'warn');
@@ -364,6 +385,7 @@ const pairNote = computed(() => {
 
 <template>
   <div ref="root" class="devices-view" data-testid="devices-view" @scroll.passive="onScroll">
+    <input ref="chooser" type="file" multiple accept=".pdf,.epub,application/pdf,application/epub+zip" hidden data-testid="devices-files" @change="filesChosen">
     <p v-if="!devices?.overview" class="devices-note">{{ S.none }}</p>
     <p v-else-if="failed && !overview" class="devices-note warn" role="alert" data-testid="devices-failed">{{ failed }}</p>
     <p v-else-if="!overview" class="devices-note">{{ S.loading }}</p>
@@ -381,6 +403,7 @@ const pairNote = computed(() => {
             <span class="devices-muted" data-testid="devices-account">{{ S.account(d.account!) }}</span>
           </div>
           <button v-if="libraries.get(d.id) && !linkedAt(d.id, '')" type="button" class="devices-refresh" :disabled="busy.has(d.id)" :title="S.linkAllTitle(d.label)" :aria-label="S.linkAllTitle(d.label)" data-testid="devices-link-all" @click="linkFolder(d, null)">↔</button>
+          <button v-if="libraries.get(d.id)?.adds" type="button" class="devices-refresh" :disabled="busy.has(d.id)" :title="S.addFilesTo(S.top(d.label))" :aria-label="S.addFilesTo(S.top(d.label))" data-testid="devices-add-files" @click="chooseFiles(d, null)"><AddFilesIcon /></button>
           <button v-if="libraries.get(d.id)?.changes" type="button" class="devices-refresh" :disabled="busy.has(d.id)" :title="S.newFolderTitle(d.label)" :aria-label="S.newFolderTitle(d.label)" data-testid="devices-new-folder" @click="newFolder(d, null)">＋</button>
           <button type="button" class="devices-refresh" :disabled="looking" :title="S.refresh" :aria-label="S.refresh" data-testid="devices-refresh" @click="look(true)">{{ looking ? '…' : '↻' }}</button>
         </div>
@@ -420,6 +443,7 @@ const pairNote = computed(() => {
                 <span v-if="libraries.get(d.id)?.changes || (r.e.folder && !linkedAt(d.id, ''))" class="devices-row-actions">
                   <button v-if="r.e.folder && !linkedAt(d.id, '') && !linkedAt(d.id, r.e.id)" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.linkFolderTitle(r.e.name)" :aria-label="S.linkFolderTitle(r.e.name)" data-testid="devices-link-folder" @click="linkFolder(d, r.e)">↔</button>
                   <button v-if="r.e.folder && linkedAt(d.id, r.e.id)" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.unlinkFolderTitle(linkedAt(d.id, r.e.id)!)" :aria-label="S.unlinkFolderTitle(linkedAt(d.id, r.e.id)!)" data-testid="devices-unlink-folder" @click="unlinkFolder(d, linkedAt(d.id, r.e.id)!)">{{ S.unlinkFolder }}</button>
+                  <button v-if="r.e.folder && libraries.get(d.id)?.adds" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.addFilesTo(r.e.name)" :aria-label="S.addFilesTo(r.e.name)" data-testid="devices-add-files-in" @click="chooseFiles(d, r.e)"><AddFilesIcon /></button>
                   <button v-if="r.e.folder && libraries.get(d.id)?.changes" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.newFolderIn(r.e.name)" :aria-label="S.newFolderIn(r.e.name)" data-testid="devices-new-folder-in" @click="newFolder(d, r.e)">＋</button>
                   <button v-if="libraries.get(d.id)?.changes" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.trashTitle(d.label)" :aria-label="`${S.trash}: ${r.e.name}`" data-testid="devices-trash" @click="toTrash(d, r.e)">
                     <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5M6.8 7v4M9.2 7v4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>

@@ -3,8 +3,9 @@
 // the workspace's (`.kuraa-bookmarks.yml`), each a document (its title as it is
 // now, looked up by its id, 0182) or a web page, opened by a click (⌘: in a tab
 // of its own; ⌥: beside); × takes one away. A bookmark is added by a document's
-// title (the list as `[[` shows it) or a web address, typed in the field.
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+// title (the list as `[[` shows it) or a web address, typed in the field; or by a
+// document dragged onto them, from the file tree or a set's rows.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import { openIn, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import { documentHref } from '@kuraa-writer/feature-kit/workspace';
@@ -110,6 +111,19 @@ async function choose(f: NavigationFile) {
   const id = await props.idOf(f);
   add(id ? documentHref(id) : f.path);
 }
+// A document dragged onto them: bookmarked as one chosen is.
+const root = useTemplateRef<HTMLElement>('root');
+const over = ref(false);
+const dragged = (file: string | null) => (file && file !== path ? ctx.files.list().find((f) => f.path === file && !!f.type) : undefined);
+onMounted(() => stops.push(ctx.drag.target(root.value!, {
+  accepts: (d) => !!dragged(d.file),
+  over: (where) => (over.value = !!where),
+  drop: (d) => {
+    over.value = false;
+    const f = dragged(d.file);
+    if (f) void choose(f);
+  },
+})));
 function enter() {
   const web = typedBookmark(typed.value);
   if (web) {
@@ -130,7 +144,7 @@ const kindOf = (b: string) => bookmarkKind(b);
 </script>
 
 <template>
-  <div class="links-bookmarks" :data-testid="here ? 'bookmarks' : 'project-bookmarks'">
+  <div ref="root" :class="['links-bookmarks', { 'links-bookmarks-over': over }]" :data-testid="here ? 'bookmarks' : 'project-bookmarks'">
     <ul v-if="shown.length" class="links-bookmarks-list">
       <li v-for="s in shown" :key="s.b" :class="{ 'links-bookmarks-missing': s.missing }" data-testid="bookmark">
         <span :class="['links-bookmarks-kind', kindOf(s.b) === 'web' ? 'links-bookmarks-web' : 'links-bookmarks-doc']" aria-hidden="true" />

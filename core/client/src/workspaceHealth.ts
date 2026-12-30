@@ -35,6 +35,8 @@ export interface HealthLine {
   level: 'delayed' | 'failing';
   text: string;
   where?: 'people' | 'server';
+  /** A server this person runs that it is about, by its key (0995): its own view, in Your servers. */
+  yourServer?: string;
   redo?: string;
   /** What making it again does, where it is not the same change (0923: a join made again lets its person in). */
   redoWords?: string;

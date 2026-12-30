@@ -6,8 +6,8 @@
 // pages, its typed text in its styles and its handwriting drawn, with Copy
 // (a copy) and Link (kept in step, 0191) above them, each into a folder chosen
 // (0569): the device is the source, the workspace gets a copy or a link from
-// here (0233), and nowhere else (Import… no longer, 0569); an EPUB, which Kuraa
-// does not show, saved as a copy where asked. Its tab closed while it comes, the
+// here (0233), and nowhere else (Import… no longer, 0569); an EPUB drawn by its
+// format's view (0460) where that is on, and saved as a copy where asked. Its tab closed while it comes, the
 // reading is stopped. A PDF linked to a library's says so above it (0251), how it
 // stands; one that is the same file as a library's offers Link and Copy marks.
 //
@@ -388,21 +388,25 @@ function layerOf(layer: ShownPageLayer) {
   };
 }
 
-/** The page's view of PDFs (`shown.view`): the PDF drawn into its box, the layer over each page, as it comes. */
+/** The page's views of files (`shown.view`): the PDF drawn into its box, the layer over each page, as it comes; or the EPUB (0460), while its format is on. */
 const viewer = props.ctx.service(SHOWN_VIEW);
-const pdfBox = useTemplateRef<HTMLElement>('pdfBox');
-let unmountPdf: (() => void) | null = null;
-watch([pdf, pdfBox], ([blob, box]) => {
-  unmountPdf?.();
-  unmountPdf = null;
+const EPUB = 'application/epub+zip';
+const epub = computed(() => (doc.value?.format === 'epub' && viewer?.shows(doc.value.name, EPUB) ? doc.value.blob : null));
+const viewBox = useTemplateRef<HTMLElement>('viewBox');
+let unmountView: (() => void) | null = null;
+watch([() => pdf.value ?? epub.value, viewBox], ([blob, box]) => {
+  unmountView?.();
+  unmountView = null;
   if (!blob || !box || !viewer) return;
   try {
-    unmountPdf = viewer.mount(box, { bytes: blob, name: doc.value?.name ?? 'document.pdf', mediaType: 'application/pdf' }, { layer: layerOf });
+    unmountView = pdf.value
+      ? viewer.mount(box, { bytes: blob, name: doc.value?.name ?? 'document.pdf', mediaType: 'application/pdf' }, { layer: layerOf })
+      : viewer.mount(box, { bytes: blob, name: doc.value!.name, mediaType: EPUB });
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }
 }, { flush: 'post' });
-onBeforeUnmount(() => unmountPdf?.());
+onBeforeUnmount(() => unmountView?.());
 /** A PDF's pages added on the device, which the PDF has not got. */
 const added = computed(() => (drawn.value?.format === 'pdf' ? drawn.value.pages.filter((x) => x.pdfPage === null).length : 0));
 /** A notebook's page's size, in its units: its own, else a reMarkable's. */
@@ -424,7 +428,10 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
     </div>
     <p v-if="pdf && (linkSaid || linkFailed)" class="devices-document-link-said" :class="{ 'devices-document-warn': !!linkFailed }" :role="linkFailed ? 'alert' : undefined" data-testid="device-pdf-link-said">{{ linkFailed ?? linkSaid }}</p>
     <p v-if="pdf && added" class="devices-document-added muted" data-testid="device-added-pages">{{ S.addedPages(added, label) }}</p>
-    <div v-if="pdf" ref="pdfBox" class="devices-pdf" data-testid="device-pdf" />
+    <div v-if="epub" class="devices-epub-bar">
+      <button type="button" data-testid="device-save-copy" @click="saveCopy">{{ S.saveCopy }}</button>
+    </div>
+    <div v-if="pdf || epub" ref="viewBox" class="devices-pdf" :data-testid="pdf ? 'device-pdf' : 'device-epub-shown'" />
     <div v-else-if="doc?.format === 'epub'" class="devices-document-coming">
       <p class="devices-document-title">{{ doc.name }}</p>
       <p class="muted" data-testid="device-epub">{{ S.epub }}</p>

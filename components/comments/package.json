@@ -37,7 +37,10 @@
       "kuraa.renders": "1.0",
       "platform.save": "1.0"
     },
-    "may": ["notify"]
+    "may": ["notify"],
+    "notices": {
+      "kinds": [{ "id": "comments", "label": "Comments and replies" }]
+    }
   },
   "exports": {
     ".": "./src/index.ts",

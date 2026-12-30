@@ -100,6 +100,7 @@ export const COMPANION_SUFFIX = /^\.[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/;
 /** A person's own file's name (`@<identity ID>.<ext>`) and whose a path is: the core's rule, the kernel's (0601), given here. */
 export { OWN_NAME, ownerOf } from '@kuraa-writer/kernel/references';
 import { ownerOf } from '@kuraa-writer/kernel/references';
+import type { NoticeKindDeclared } from './notices.js';
 
 /** A feature's settings for a workspace: its entry in .kuraa/features.json, without `on`. */
 export type FeatureSettings = { [key: string]: Json };
@@ -166,6 +167,8 @@ export interface FeatureStatus {
   settingsTopic?: string;
   /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
   onByDefault?: boolean;
+  /** The kinds of notice it says (1113 §4): its manifest's `notices.kinds`, each the person's to turn off; absent where it declares none. */
+  noticeKinds?: readonly NoticeKindDeclared[];
   /** Its settings for the workspace. */
   settings: FeatureSettings;
   /** Whether this person may change the workspace's choice and settings (who may change .kuraa/features.json). */

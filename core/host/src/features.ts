@@ -27,7 +27,7 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, NOTICE_KINDS, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -909,6 +909,7 @@ export class HostFeatures {
       ...(f.listedWith !== undefined ? { listedWith: f.listedWith } : {}),
       ...(f.settingsTopic !== undefined ? { settingsTopic: f.settingsTopic } : {}),
       ...(f.onByDefault !== undefined ? { onByDefault: f.onByDefault } : {}),
+      ...(f.noticeKinds?.length ? { noticeKinds: f.noticeKinds } : {}),
       // As the workspace keeps them: the page changes them as they are (its parts have what the schema makes of them).
       settings: this.keptSettings(f.id),
       mayChange,
@@ -947,6 +948,16 @@ export class HostFeatures {
    */
   networkRule(id: string, reached?: () => Promise<readonly string[]>): NetworkRule {
     return { id, may: () => this.pointsOf(id).may.includes('network'), hosts: () => this.hostsOf(id), ...(reached ? { reached } : {}) };
+  }
+
+  /** Whether a kind of notice is a feature's to say (1113 §4): one its component's manifest declares for it (`notices.kinds`). */
+  saysNoticeKind(id: string, kind: unknown): boolean {
+    if (typeof kind !== 'string') return false;
+    const declared = this.loaded.get(id)?.noticeKinds ?? [];
+    // TRANSITION(1113, until 0.42): a component written before kinds were declared (kuraa.host 6.9 and before), its
+    // manifest declaring none, says the four of before, as it could.
+    if (!declared.length) return (NOTICE_KINDS as readonly string[]).includes(kind);
+    return declared.some((k) => k.id === kind);
   }
 
   /** A feature's points, as its component's manifest names them (0403): none where the host has no manifest for it. */

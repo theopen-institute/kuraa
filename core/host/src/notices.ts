@@ -5,7 +5,7 @@
 // what becomes a notification (which kinds are wanted, how long a render must take, when trouble has lasted, the words):
 // the listener does, and shows it through the device's app (the platform's `notify`, which the core keeps) or tells its
 // own page parts of the workspace where the host has no app (a browser's). Said and forgotten.
-import { contributionsAsNewest, NOTICES, servedHere, type FeatureSettings, type HostFeature, type Json, type NoticeEvent, type NoticeListener, type NoticeWays } from '@kuraa-writer/host-kit';
+import { contributionsAsNewest, CORE_NOTICE_KINDS, NOTICES, servedHere, type FeatureSettings, type HostFeature, type Json, type NoticeEvent, type NoticeKindDeclared, type NoticeListener, type NoticeWays } from '@kuraa-writer/host-kit';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { CORE_POINTS, manifestSchema } from './manifest-schema.js';
 import type { YouSettings } from './you.js';
@@ -36,6 +36,8 @@ function settingsOf(yours: YouSettings | null, id: string): FeatureSettings {
 export class Notices {
   /** The features that listen, whatever is on: those whose manifest names the point at a version served, and says they may tell the person. */
   private readonly all: { id: string; listener: NoticeListener }[];
+  /** Every kind of notice declared (1113 §4): the core's, and those of the manifests the hub is given. */
+  private readonly kinds = new Map<string, NoticeKindDeclared>(CORE_NOTICE_KINDS.map((k) => [k.id, k]));
 
   constructor(private readonly o: NoticesOptions) {
     const named = new Map<string, { points: Record<string, string>; may: readonly string[] }>();
@@ -43,6 +45,7 @@ export class Notices {
       const parsed = manifestSchema.safeParse(m);
       if (!parsed.success) continue;
       for (const id of parsed.data.brings?.features ?? []) named.set(id, { points: { ...parsed.data.uses, ...parsed.data.requires }, may: parsed.data.may ?? [] });
+      for (const k of parsed.data.notices?.kinds ?? []) if (!this.kinds.has(k.id)) this.kinds.set(k.id, { id: k.id, label: k.label, ...(k.off ? { off: true } : {}) });
     }
     this.all = [];
     for (const f of o.features) {
@@ -71,9 +74,12 @@ export class Notices {
   }
 
   /** Tell every listener in use of an event, one after another; what one throws is logged. */
-  async tell(event: NoticeEvent): Promise<void> {
+  async tell(said: NoticeEvent): Promise<void> {
     const now = this.all.filter((l) => this.o.on(l.id));
     if (!now.length) return;
+    // A notice said, with its kind as declared (1113 §4), for the listener to read whether it is off until turned on.
+    const declared = said.kind === 'said' ? this.kinds.get(String((said.notice as { kind?: unknown } | null)?.kind)) : undefined;
+    const event: NoticeEvent = said.kind === 'said' && declared && !said.declared ? { ...said, declared } : said;
     // The person's settings read once for the event, and only where a listener asks.
     let yours: Promise<YouSettings | null> | undefined;
     const notify = this.o.platform.get('notify') ?? null;

@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.9",
+      "kuraa.host": "6.10",
       "kuraa.host.person": "1.1",
       "kuraa.server": "1.0",
       "server.web": "1.1",
@@ -29,7 +29,7 @@
       "kuraa.folder-text": "1.0",
       "kuraa.commit-line": "1.0",
       "kuraa.git-sites": "1.2",
-      "kuraa.notices": "1.0"
+      "kuraa.notices": "1.1"
     },
     "served": {
       "kuraa.host": [

@@ -11,7 +11,7 @@
 // A device's feature (0417 §10): the hub reads its listener where this device has it on, never on a server.
 //
 // Sealed (0426): it imports only the host's kit and its own words.
-import { contribute, defineHost, noticeKindOn, noticeOf, NOTICES, type Notice, type NoticeEvent, type NoticeListener, type NoticeWays, type ShownNotification, type SyncTrouble } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, noticeKindOn, noticeOf, NOTICES, type Notice, type NoticeEvent, type NoticeKindDeclared, type NoticeListener, type NoticeWays, type ShownNotification, type SyncTrouble } from '@kuraa-writer/host-kit';
 import { S } from './strings.js';
 
 /** How long a render or a run must take for its end to be told (`done`): long enough to have gone to something else. */
@@ -26,10 +26,13 @@ export type NoticeOutcome = 'shown' | 'told' | 'off' | 'unshown';
 /** A tag of its own for each notice said without one: told to several pages at once (a browser's tabs), it is shown once. */
 const tagOf = (notice: Notice) => notice.tag ?? `${notice.kind}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 
-/** A notice of a workspace's (a click opens its document), or of none (an update): shown, told to the pages, or not. */
-export async function tell(workspace: string | null, given: Notice, ways: NoticeWays): Promise<NoticeOutcome> {
+/**
+ * A notice of a workspace's (a click opens its document), or of none (an update): shown, told to the pages, or not.
+ * `declared`: its kind as declared (1113 §4), where it is off until the person turns it on.
+ */
+export async function tell(workspace: string | null, given: Notice, ways: NoticeWays, declared?: NoticeKindDeclared): Promise<NoticeOutcome> {
   const notice = noticeOf(given);
-  if (!notice || !noticeKindOn(await ways.settings(), notice.kind)) return 'off';
+  if (!notice || !noticeKindOn(await ways.settings(), notice.kind, declared)) return 'off';
   const person = ways.person;
   const n: ShownNotification = {
     title: notice.title,
@@ -121,7 +124,7 @@ export function noticesListener(now: () => number = Date.now): NoticeListener {
   return {
     async heard(event: NoticeEvent, ways: NoticeWays) {
       if (event.kind === 'said') {
-        await tell(event.workspace, event.notice, ways);
+        await tell(event.workspace, event.notice, ways, event.declared);
       } else if (event.kind === 'done') {
         const n = doneNotice(event);
         if (n) await tell(event.workspace, n, ways);

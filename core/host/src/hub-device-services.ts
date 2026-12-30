@@ -1,7 +1,7 @@
 // The device's own services as a hub uses them (hub.ts; 0391, 0400, 0629): what its person may want to hear of while
 // Kuraa is not in front (the notices, and the sync trouble looked for on the hub's own clock), the system's search as a
 // feature's person part is given it, and being woken by push. Each its person's alone (0479), and never a server's.
-import type { Notice } from '@kuraa-writer/feature-kit';
+import { coreNoticeKind, type Notice } from '@kuraa-writer/feature-kit';
 import type { OnnxService, Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import { paced, type DeviceBudget, type Paced } from './budget.js';
 import { FIRST } from './devicePeople.js';
@@ -197,6 +197,12 @@ export class DeviceServices {
 
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
+    // The app's are the core's kinds (1113 §4): a feature says its own through its part (`ctx.notice`), checked there.
+    const kind = (n as { kind?: unknown } | null)?.kind;
+    if (typeof kind !== 'string' || !coreNoticeKind(kind)) {
+      this.p.log(`a notice of a kind that is not the core's was not said: ${JSON.stringify(kind ?? null)}`);
+      return;
+    }
     void this.notices.tell({ kind: 'said', workspace: null, notice: n as Notice }).catch((e: Error) => this.p.log(`a notice could not be said: ${e.message}`));
   }
 

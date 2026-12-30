@@ -6,7 +6,7 @@
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
 import { acknowledgmentProblem, ACKNOWLEDGMENT_GROUPS } from '@kuraa-writer/kernel/acknowledgments';
-import { FEATURE_CATEGORIES, SETTINGS_TOPICS, FEATURE_ID, POINT_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { FEATURE_CATEGORIES, SETTINGS_TOPICS, FEATURE_ID, NOTICE_KIND_ID, POINT_ID, coreNoticeKind, noticeKindOf, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -80,6 +80,9 @@ const SCOPE = `its "scope" is where the feature it brings is switched on: ${SCOP
 const CATEGORY = `its "category" is what the feature it brings does for the writer: one of ${FEATURE_CATEGORIES.map((x) => `"${x}"`).join(', ')}`;
 const LISTED_WITH = 'its "listedWith" is the id of the feature it is listed with: lower-case letters, digits and dashes, as an id is';
 const SETTINGS_TOPIC = `its "settingsTopic" is the topic of Settings its settings are under: ${SETTINGS_TOPICS.map((x) => `"${x}"`).join(', ')}`;
+/** The most kinds of notice a component declares. */
+export const NOTICE_KINDS_MOST = 20;
+const NOTICE_KINDS_SAID = `its "notices" › "kinds" are the kinds of notice its features say, ${NOTICE_KINDS_MOST} at most, each { "id", "label" }, with "off": true where it is off until turned on: the id its feature's, or that, a dot and a word ("acme.cloud", "acme.cloud.synced"); the label what its switch is called, up to 60 characters`;
 const ID = `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
 const RUNTIMES_SAID = `its "runtimes" are where its host half runs: some of ${RUNTIMES.map((r) => `"${r}"`).join(', ')}`;
 const ids = (kind: string) => {
@@ -206,6 +209,28 @@ export const manifestSchema = z
         .regex(/^[a-z][a-z-]{0,39}$/, { error: SETTINGS_TOPIC })
         .optional()
         .describe('The topic of Settings its settings are under (1009), in place of its own page in Settings › Components: "editor" (how writing and its formatting behave), "notifications" (what tells you something happened), "connections" (your accounts and devices elsewhere: their addresses and keys, and what Kuraa may change there), "running-code" (where documents’ code runs and what renders them; only where code can run, else on its page). For settings people look for by what they are about. Absent, or a topic this Kuraa does not have, they are on its page.'),
+      notices: z
+        .strictObject(
+          {
+            kinds: z
+              .array(
+                z.strictObject(
+                  {
+                    id: z.string({ error: NOTICE_KINDS_SAID }).regex(NOTICE_KIND_ID, { error: NOTICE_KINDS_SAID }),
+                    label: z.string({ error: NOTICE_KINDS_SAID }).max(60, { error: NOTICE_KINDS_SAID }).refine((s) => !!s.trim(), { error: NOTICE_KINDS_SAID }),
+                    off: z.boolean({ error: NOTICE_KINDS_SAID }).optional(),
+                  },
+                  { error: NOTICE_KINDS_SAID },
+                ),
+                { error: NOTICE_KINDS_SAID },
+              )
+              .min(1, { error: NOTICE_KINDS_SAID })
+              .max(NOTICE_KINDS_MOST, { error: NOTICE_KINDS_SAID }),
+          },
+          { error: NOTICE_KINDS_SAID },
+        )
+        .optional()
+        .describe('The kinds of notice its features say (1113 §4), each the person’s to turn off: { "kinds": [{ "id": "acme.cloud.synced", "label": "A sync finished" }] }. An id is its feature’s, or that, a dot and a word; "off": true for a kind that is off until the person turns it on. A notice of a kind it does not declare is refused. With "may": ["notify"].'),
       host: part('host', 'Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.'),
       page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
@@ -314,6 +339,19 @@ export function manifestProblem(m: unknown, own: boolean | null, points: PointsS
   // engine's, an environment's; 1109: a format's). Never a workspace's nor a person's: what they say (an image, a
   // program) is code.
   if (v.options !== undefined && v.scope !== 'server' && v.scope !== 'device' && !v.brings?.formats?.length) return 'it has "options", which only a server\'s or a device\'s feature has ("scope": "server" or "device"), or a format';
+  // The kinds of notice it says (1113 §4): each a feature's it brings, said once, none of the core's; and only by a
+  // component that may tell the person.
+  if (v.notices !== undefined) {
+    const features = v.brings?.features ?? [];
+    const kinds = v.notices.kinds.map((k) => k.id);
+    const cores = kinds.filter(coreNoticeKind);
+    if (cores.length) return `its "notices" › "kinds" take kinds of the core's own: ${cores.map((k) => `"${k}"`).join(', ')}`;
+    const stray = kinds.filter((k) => !features.some((f) => noticeKindOf(f, k)));
+    if (stray.length) return `its "notices" › "kinds" are of no feature it brings: ${stray.map((k) => `"${k}"`).join(', ')} (each is a feature's id, or that, a dot and a word: ${features[0] ?? v.id}.…)`;
+    const twice = kinds.filter((k, i) => kinds.indexOf(k) !== i);
+    if (twice.length) return `its "notices" › "kinds" say a kind twice: "${twice[0]}"`;
+    if (!v.may?.includes('notify')) return 'it declares kinds of notice ("notices") without saying it may tell the person ("may": ["notify"])';
+  }
   if (v.listedWith !== undefined && v.brings?.features?.includes(v.listedWith)) return `its "listedWith" names a feature it brings itself ("${v.listedWith}"): it is the feature it is listed with in Settings, another's`;
   // The point each kind is brought under, required; and a theme's, a language pack's.
   const asked = new Set(Object.keys(v.requires ?? {}));

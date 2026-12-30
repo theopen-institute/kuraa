@@ -1,5 +1,5 @@
 ---
-status: decided
+status: in progress
 area: components
 changes: [0351, 0391, 0400, 0628, 1009, 1084]
 ---
@@ -12,7 +12,7 @@ changes: [0351, 0391, 0400, 0628, 1009, 1084]
 > since the host is too big for quick processing. Anything you build should be based on extensibility more broadly. If
 > we need a push notification architecture, think about that too. 2. Yes 3. Yes"*.
 
-**Status: decided by the owner (2026-12-30), §8 as its step A alone. Nothing built. The list's look and use (UI and UX) are [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md)'s.**
+**Status: decided by the owner (2026-12-30), §8 as its step A alone. Step 1's kinds built. The list's look and use (UI and UX) are [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md)'s.**
 
 Shown §7, §8 and four questions, the owner: *"8 feels quite complicated. Can it be simplified for the same
 functionality, or is this design more robust?"*, and *"Otherwise, yes to 1"* (§7), *"do what you recommend for 3"*
@@ -218,7 +218,10 @@ read state checked in the extension, and other providers than Apple's until ther
 
 ## Steps
 
-1. The kits and the manifest's kinds; `kuraa.notices` 2.0, 1.0 translated.
+1. The manifest's kinds: declared (`notices.kinds`), a notice of a kind its feature does not declare refused, the
+   core's three its own (`done`, `sync`, `update`), each notice told to listeners with its kind as declared
+   (`kuraa.host` 6.10, `kuraa.notices` 1.1). *Built.* The `Notification`, raising and withdrawing, and
+   `kuraa.notices` 2.0 with 1.0 translated come with the list they are raised into (step 2).
 2. The core: each device's list, the read state carried in the person's own space (Yours, 0429), the place over the
    page, the toast for passing ones.
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under

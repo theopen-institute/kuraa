@@ -1,5 +1,5 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, RouteDef, RouteArgs, StandardSchemaV1, RouteAnswer, Json, Budget, Notice, ServicePoint, Anchor, Person, RouteInput, RouteReply, BytesReply, AnyTranslation } from '../feature-kit/index.js';
+import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, RouteDef, RouteArgs, StandardSchemaV1, RouteAnswer, Json, Budget, Notice, ServicePoint, Anchor, Person, RouteInput, RouteReply, BytesReply, NoticeKindDeclared, AnyTranslation } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
 
@@ -1836,7 +1836,9 @@ interface BaseContext {
      * Tell the person something while Kuraa is not in front (0391): said to the features listening to the hub's notices
      * (`NOTICES`, 0628: the System notifications component shows it as the system's notification, where it is on for the
      * device and the person has not turned the notice's kind off); a click opens its document (`path`, of the workspace
-     * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown.
+     * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown. Its kind
+     * is one its component's manifest declares (`"notices": { "kinds": [{ "id", "label" }] }`, 1113 §4; since host 6.10 any
+     * id of its feature's own, the person's to turn off): one it does not declare is refused, as an entry "may" leaves out is.
      * @may notify
      */
     notice(notice: Notice): void;
@@ -2280,13 +2282,19 @@ interface SyncTrouble {
     line: string;
     since: number | null;
 }
-/** One of the hub's events (`kuraa.notices` 1.0). */
+/** One of the hub's events (`kuraa.notices` 1.x). */
 type NoticeEvent = 
-/** A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an update ready, of none). */
+/**
+ * A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an
+ * update ready, of none). `declared` (since 1.1): its kind as the core or its feature's manifest declares it (1113 §4),
+ * for its label and whether it is off until the person turns it on (`noticeKindOn`'s third); absent where no manifest
+ * this hub has declares it.
+ */
 {
     kind: 'said';
     workspace: string | null;
     notice: Notice;
+    declared?: NoticeKindDeclared;
 }
 /** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
  | {
@@ -2903,7 +2911,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.9";
+    readonly 'kuraa.host': "6.10";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";
@@ -2927,7 +2935,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
     readonly 'kuraa.git-sites': "1.2";
-    readonly 'kuraa.notices': "1.0";
+    readonly 'kuraa.notices': "1.1";
 }>;
 /**
  * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each

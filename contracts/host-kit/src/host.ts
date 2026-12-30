@@ -581,7 +581,9 @@ export interface BaseContext {
    * Tell the person something while Kuraa is not in front (0391): said to the features listening to the hub's notices
    * (`NOTICES`, 0628: the System notifications component shows it as the system's notification, where it is on for the
    * device and the person has not turned the notice's kind off); a click opens its document (`path`, of the workspace
-   * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown.
+   * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown. Its kind
+   * is one its component's manifest declares (`"notices": { "kinds": [{ "id", "label" }] }`, 1113 §4; since host 6.10 any
+   * id of its feature's own, the person's to turn off): one it does not declare is refused, as an entry "may" leaves out is.
    * @may notify
    */
   notice(notice: Notice): void;

@@ -232,14 +232,41 @@ declare const RESTING_MS: number;
  */
 declare function roundDue(budget: Budget, lastMs: number, now?: number): boolean;
 
-/** The kinds, each the person's to turn off. */
+/**
+ * A kind of notice as its component declares it (1113 §4: its manifest's `notices.kinds`), the person's to turn off:
+ * its id, the feature's own or that, a dot and words of its own (`comments`, `acme.cloud.synced`); what its switch is
+ * called; and `off`, where it is off until the person turns it on.
+ */
+interface NoticeKindDeclared {
+    id: string;
+    label: string;
+    off?: boolean;
+}
+/** A kind's id: words of lower-case letters, digits and dashes, with dots between; 80 characters at most. */
+declare const NOTICE_KIND_ID: RegExp;
+/**
+ * The core's own kinds (1113 §4), which no component declares: a render or run you asked for, done or failed, after
+ * long enough to leave (`done`); sync trouble that lasts (`sync`); an update ready to install (`update`).
+ */
+declare const CORE_NOTICE_KINDS: readonly NoticeKindDeclared[];
+/** Whether a kind is one of the core's own. */
+declare const coreNoticeKind: (kind: string) => boolean;
+/**
+ * Whether a kind is a feature's to declare and to say: the feature's id, or that, a dot and words of its own. Never one
+ * of the core's.
+ */
+declare function noticeKindOf(feature: string, kind: string): boolean;
+/**
+ * The kinds of before 1113, the core's three and the comments': what System notifications lists switches for until
+ * they are drawn from the manifests (1113, step 3).
+ */
 declare const NOTICE_KINDS: readonly ["comments", "done", "sync", "update"];
 /**
- * A notice's kind: a comment or reply on a document of yours, or replying to yours (`comments`); a render or run you
- * asked for, done or failed, after long enough to leave (`done`); sync trouble that lasts (`sync`); an update ready to
- * install (`update`).
+ * A notice's kind, by its id: one of the core's (`CORE_NOTICE_KINDS`), or one the manifest of the feature that says it
+ * declares (`notices.kinds`): a comment or reply on a document of yours, or replying to yours, is the comments'
+ * (`comments`).
  */
-type NoticeKind = (typeof NOTICE_KINDS)[number];
+type NoticeKind = string;
 /** What a notice says. */
 interface Notice {
     kind: NoticeKind;
@@ -252,11 +279,14 @@ interface Notice {
     /** One of a kind at a time: another with the same tag takes its place. */
     tag?: string;
 }
-/** Whether the person's settings of the component that shows them leave a kind on: each is, unless turned off. */
+/**
+ * Whether the person's settings of the component that shows them leave a kind on: each is, unless turned off; one its
+ * declaration has off (`declared.off`), only once turned on.
+ */
 declare function noticeKindOn(settings: {
     readonly [key: string]: unknown;
-} | null | undefined, kind: NoticeKind): boolean;
-/** A notice as given, or null: a kind the contract names and a title; the rest only where it is words. */
+} | null | undefined, kind: NoticeKind, declared?: Pick<NoticeKindDeclared, 'off'>): boolean;
+/** A notice as given, or null: a kind's id (whose it is, the host checks) and a title; the rest only where it is words. */
 declare function noticeOf(said: unknown): Notice | null;
 
 /** A validator that speaks Standard Schema (zod 4, valibot, arktype). */
@@ -848,6 +878,8 @@ interface FeatureStatus {
     settingsTopic?: string;
     /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
     onByDefault?: boolean;
+    /** The kinds of notice it says (1113 §4): its manifest's `notices.kinds`, each the person's to turn off; absent where it declares none. */
+    noticeKinds?: readonly NoticeKindDeclared[];
     /** Its settings for the workspace. */
     settings: FeatureSettings;
     /** Whether this person may change the workspace's choice and settings (who may change .kuraa/features.json). */
@@ -919,5 +951,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, CORE_NOTICE_KINDS, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, NOTICE_KIND_ID, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, coreNoticeKind, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOf, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, NoticeKindDeclared, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };

@@ -698,6 +698,23 @@ a component never imports it.
 component needs, and says where its manifest falls short; also where its code uses the platform's own `fetch` (or
 Node's network modules) without `network`, which the host cannot check in its process.
 
+A notice its host part says (`ctx.notice({ kind, title, … })`, what the person hears of while Kuraa is not in front) is
+of a kind its manifest declares ([1113](../decisions/1113-notifications-kept-by-the-core-said-by-a-component.md) §4,
+`kuraa.host` 6.10), so that the person has a switch for it:
+
+```json
+"may": ["notify"],
+"notices": { "kinds": [{ "id": "acme.cloud.synced", "label": "A sync finished" }, { "id": "acme.cloud.full", "label": "Storage nearly full", "off": true }] }
+```
+
+A kind's id is its feature's id, or that, a dot and a word of its own; its `label` is what its switch is called; `off`
+says it is off until the person turns it on. A notice of a kind the manifest does not declare is refused, as an entry
+`may` leaves out is. The core has three of its own, which no component takes: `done` (a long render or run), `sync`
+(sync trouble that lasts) and `update` (an update ready). A component whose manifest declares none may still say the four of before
+(`comments`, `done`, `sync`, `update`) until Kuraa 0.42. A listener to the hub's notices is told each notice said with
+its kind as declared (`declared`, `kuraa.notices` 1.1), and reads whether it is on with `noticeKindOn(settings, kind,
+declared)`.
+
 What a page part returns is checked as it starts, by page-kit's `checkedPagePart`, which the page, `check` and the fakes
 all use: a part whose function is `async` (a part is returned at once, and what takes time is started from it), or
 whose `contributes` is no list, could not start, said in the console; an entry of `contributes` that is no contribution

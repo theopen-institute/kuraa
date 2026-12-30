@@ -131,6 +131,9 @@ export function componentBase(f: HostFeature, port: ComponentPort, life: PartLif
     notice: (n) => {
       life.live();
       if (!features.pointsOf(f.id).may.includes('notify')) throw new NotAllowed(`The feature ${f.id} tells the person something without its manifest saying it may ("may": ["notify"]).`);
+      // Of a kind its manifest declares (1113 §4), so that the person has a switch for it: never the core's, nor another's.
+      const kind = (n as { kind?: unknown } | null)?.kind;
+      if (!features.saysNoticeKind(f.id, kind)) throw new NotAllowed(`The feature ${f.id} says a notice of a kind its manifest does not declare (${JSON.stringify(kind ?? null)}; "notices": { "kinds": [{ "id": "${f.id}", "label": "…" }] }).`);
       port.notice(n);
     },
     budget: () => port.budget(),

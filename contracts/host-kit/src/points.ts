@@ -22,7 +22,9 @@ export const POINTS = Object.freeze({
   // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978). 6.7: the history's log bounded, the
   // newest at most (`FeatureHistory.log`'s `max`, 1000 K10). 6.8: the workspace's name (`workspaceName`).
   // 6.9: a converted file's comments' replies, and whether a thread is resolved (`ConvertedFile`).
-  'kuraa.host': '6.9', // service point
+  // 6.10: a notice's kind is one its manifest declares (`notices.kinds`, 1113 §4), any id of its own in place of the
+  // four of before; one it does not declare is refused.
+  'kuraa.host': '6.10', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
@@ -79,7 +81,9 @@ export const POINTS = Object.freeze({
   'kuraa.git-sites': '1.2', // contribution point, passed on by kuraa.backups (now().kinds)
   // What the hub tells of for the person to hear while Kuraa is not in front (0628): a notice said, a render or run done,
   // the open workspaces' sync; the listeners a device's features contribute decide what becomes a notification.
-  'kuraa.notices': '1.0', // contribution point
+  // 1.1: a notice said comes with its kind as declared (`declared`, 1113 §4): its label, and whether it is off until
+  // turned on.
+  'kuraa.notices': '1.1', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

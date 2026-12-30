@@ -61,8 +61,18 @@ describe('notices (0391)', () => {
     const kindOff = ways({ shows: true, settings: { comments: false } });
     expect(await tell('w1', { kind: 'comments', title: 'x' }, kindOff.w)).toBe('off');
     expect(await tell('w1', { kind: 'done', title: 'x' }, kindOff.w)).toBe('shown');
-    expect(await tell('w1', { kind: 'made-up', title: 'x' } as never, kindOff.w)).toBe('off');
+    expect(await tell('w1', { kind: 'Made Up', title: 'x' }, kindOff.w)).toBe('off');
     expect(await tell('w1', { kind: 'done', title: '  ' }, kindOff.w)).toBe('off');
+  });
+
+  it('says one of a kind declared off only once the person turned it on (1113 §4)', async () => {
+    const declared = { id: 'acme.cloud.synced', label: 'A sync finished', off: true };
+    expect(await tell('w1', { kind: 'acme.cloud.synced', title: 'Synced' }, ways({ shows: true }).w, declared)).toBe('off');
+    expect(await tell('w1', { kind: 'acme.cloud.synced', title: 'Synced' }, ways({ shows: true, settings: { 'acme.cloud.synced': true } }).w, declared)).toBe('shown');
+    // As the hub tells it: the kind's declaration with the notice said.
+    const viaHub = ways({ shows: true });
+    await noticesListener().heard({ kind: 'said', workspace: 'w1', notice: { kind: 'acme.cloud.synced', title: 'Synced' }, declared }, viaHub.w);
+    expect(viaHub.shown).toEqual([]);
   });
 });
 

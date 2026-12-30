@@ -26,7 +26,7 @@
       "shell.settings": "1.0"
     },
     "uses": {
-      "kuraa.notices": "1.0",
+      "kuraa.notices": "1.1",
       "platform.notify": "1.3"
     },
     "may": ["notify"]

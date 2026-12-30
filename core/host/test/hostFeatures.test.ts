@@ -259,6 +259,30 @@ describe('the host’s features', () => {
     expect(() => ctx!.notice({ kind: 'done', title: 'Hello' })).toThrow(/"may": \["notify"\]/);
   });
 
+  it('take a notice only of a kind the feature’s manifest declares (1113 §4), and say its kinds in its status', async () => {
+    let ctx: WorkspaceContext | null = null;
+    const loud = defineHost({ id: 'loud', workspace: (c) => ((ctx = c), {}) });
+    const kinds = [{ id: 'loud', label: 'Loud news' }, { id: 'loud.rare', label: 'Rare news', off: true }];
+    const { host, say } = setUp([loud], [{ ...manifestOf('loud', { onByDefault: true, may: ['notify'] }), notices: { kinds } }]);
+    await say({});
+    expect(() => ctx!.notice({ kind: 'loud', title: 'Hello' })).not.toThrow();
+    expect(() => ctx!.notice({ kind: 'loud.rare', title: 'Hello' })).not.toThrow();
+    // The core's, another's and one it never declared: refused, saying what its manifest would say.
+    for (const kind of ['done', 'comments', 'loud.other']) {
+      expect(() => ctx!.notice({ kind, title: 'Hello' })).toThrow(`a kind its manifest does not declare ("${kind}"; "notices": { "kinds"`);
+    }
+    expect((await host.status()).find((f) => f.id === 'loud')?.noticeKinds).toEqual(kinds);
+  });
+
+  it('let a feature whose manifest declares no kinds say the four of before (1113: until 0.42)', async () => {
+    let ctx: WorkspaceContext | null = null;
+    const older = defineHost({ id: 'older', workspace: (c) => ((ctx = c), {}) });
+    const { say } = setUp([older], [manifestOf('older', { onByDefault: true, may: ['notify'] })]);
+    await say({});
+    expect(() => ctx!.notice({ kind: 'done', title: 'Hello' })).not.toThrow();
+    expect(() => ctx!.notice({ kind: 'older', title: 'Hello' })).toThrow('a kind its manifest does not declare ("older"');
+  });
+
   it('give each feature its own copy of what it is told', async () => {
     const seen: string[][] = [];
     const mine = (id: string, change: boolean) => defineHost({

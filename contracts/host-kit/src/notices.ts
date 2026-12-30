@@ -4,7 +4,7 @@
 // when sync trouble has lasted, the words), and shows it through the device's app (`notify`) or tells its own page
 // parts (`tellPages`) where the host has no app. A hub tells nothing on a server: whose a notice is there is its
 // people's, each told on their own devices.
-import { contributionPoint, type FeatureSettings, type Json, type Notice } from '@kuraa-writer/feature-kit';
+import { contributionPoint, type FeatureSettings, type Json, type Notice, type NoticeKindDeclared } from '@kuraa-writer/feature-kit';
 
 /** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
 export interface SyncTrouble {
@@ -12,10 +12,15 @@ export interface SyncTrouble {
   since: number | null;
 }
 
-/** One of the hub's events (`kuraa.notices` 1.0). */
+/** One of the hub's events (`kuraa.notices` 1.x). */
 export type NoticeEvent =
-  /** A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an update ready, of none). */
-  | { kind: 'said'; workspace: string | null; notice: Notice }
+  /**
+   * A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an
+   * update ready, of none). `declared` (since 1.1): its kind as the core or its feature's manifest declares it (1113 §4),
+   * for its label and whether it is off until the person turns it on (`noticeKindOn`'s third); absent where no manifest
+   * this hub has declares it.
+   */
+  | { kind: 'said'; workspace: string | null; notice: Notice; declared?: NoticeKindDeclared }
   /** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
   | { kind: 'done'; workspace: string; what: 'render' | 'run'; path: string; ok: boolean; ms: number; format?: string }
   /**

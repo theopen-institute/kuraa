@@ -80,6 +80,20 @@ describe("the hub's notices (0628)", () => {
     ]);
   });
 
+  it('says a notice with its kind as declared, the core’s or a manifest’s (1113 §4)', async () => {
+    const a = listening('a');
+    const cloud = { ...manifestOf('acme.cloud', { may: ['notify'] }), notices: { kinds: [{ id: 'acme.cloud.synced', label: 'A sync finished', off: true }] } };
+    const n = new Notices({ features: [a.feature], manifests: [listens('a'), cloud], on: () => true, platform: NO_PLATFORM, you: async () => null, tellPages: () => false, log: () => undefined });
+    await n.tell({ kind: 'said', workspace: 'w1', notice: { kind: 'acme.cloud.synced', title: 'Synced' } });
+    await n.tell({ kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 9 is ready' } });
+    await n.tell({ kind: 'said', workspace: 'w1', notice: { kind: 'unknown.kind', title: 'x' } });
+    expect(a.heard.map((h) => (h.event.kind === 'said' ? h.event.declared : null))).toEqual([
+      { id: 'acme.cloud.synced', label: 'A sync finished', off: true },
+      { id: 'update', label: 'An update ready' },
+      undefined,
+    ]);
+  });
+
   it('gives null for notify where the device has no app, none of the settings where none are kept, and logs what a listener throws', async () => {
     const throws = defineHost({ id: 'throws', contributes: [contribute(NOTICES, { heard: () => Promise.reject(new Error('no')) })] });
     const after = listening('after');

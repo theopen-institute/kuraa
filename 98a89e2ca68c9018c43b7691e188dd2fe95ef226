@@ -1,0 +1,18 @@
+Kuraa-Release: v0.39.4
+
+Kuraa starts with your files and documents as you left them, even if you closed the app by swiping it away.
+
+This version syncs with 0.39.0, 0.39.1, 0.39.2 and 0.39.3.
+
+## Changed
+
+- **Kuraa keeps your place as you work, not only as you leave** (1103). 0.39.3 was meant to open with your files and documents as you left them, ready to type in, but it kept them only at the moment you left. Closing the iPhone app by swiping it away could lose them, and the next start was then no quicker. They are now kept as a document opens and each time it's saved. The first start after updating is as before, as nothing has been kept yet.
+
+## Fixed
+
+- **A device could stop following who is in a workspace, for good** (1102). It was rare: it took a workspace's record of its people being started afresh more than once while the device was away, for instance if the owner tidied it on a laptop and then signed that laptop out. The device now goes on with the record the owner stands by.
+- **A document's connection lost while the iPhone app was in the background caused an error when it closed** (1101). It's now closed properly.
+
+## Kuraa Notes
+
+- **A device could stop following who is in a workspace, for good** (1102). It was rare, and took a workspace's record of its people being started afresh more than once while the device was away. The device now goes on with the record the owner stands by.

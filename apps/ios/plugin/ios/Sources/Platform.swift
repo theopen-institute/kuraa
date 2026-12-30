@@ -30,7 +30,7 @@ enum PlatformServices {
     // The device's power and network (0389): Low Power Mode, the battery, the network's path.
     "device": "1.0",
     // The system's notifications (0391): shown while Kuraa is not in front, a click opening what it is about.
-    "notify": "1.3",
+    "notify": "1.4",
     // Links to Kuraa other apps open (0391, step 2): kept until the page takes them.
     "links": "1.0",
     // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
@@ -92,6 +92,10 @@ enum PlatformServices {
         if !tag.isEmpty { SystemNotifications.shared.withdraw(tag, person) }
         reply(NSNull(), nil)
       }
+    case ("notify", "badge"):
+      // The number on the app's icon (1114 §7): how many things are new; 0, none.
+      let count = max(0, (args.first as? NSNumber)?.intValue ?? 0)
+      UNUserNotificationCenter.current().setBadgeCount(count) { _ in reply(NSNull(), nil) }
     case ("searchIndex", "put"):
       SystemSearch.put(args.first as? [[String: Any]] ?? []) { onMain(nil, $0) }
     case ("searchIndex", "remove"):
@@ -899,7 +903,7 @@ final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
 
   /** Whether the person allows them, asked the first time (a prompt only while the app is in front). */
   func allow(done: @escaping (Bool) -> Void) {
-    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
       DispatchQueue.main.async { done(granted) }
     }
   }
@@ -910,7 +914,7 @@ final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
     guard let title = n["title"] as? String, !title.isEmpty else { return reply(false) }
     guard UIApplication.shared.applicationState != .active else { return reply(false) }
     let center = UNUserNotificationCenter.current()
-    center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+    center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
       guard granted else { return reply(false) }
       let content = UNMutableNotificationContent()
       content.title = String(title.prefix(200))

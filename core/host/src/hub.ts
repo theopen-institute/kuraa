@@ -347,7 +347,7 @@ export class Hub implements HubServed, HubParts {
       defaultRoot: () => this.defaultRoot(), canAdd: () => this.canAdd, reconfigure: () => this.reconfigure(),
     });
     this.device = new DeviceSettings({
-      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), optionsGiven: () => this.optionsGiven, log: (m) => this.log(m),
+      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), interruptsChanged: () => this.services.countNew(), optionsGiven: () => this.optionsGiven, log: (m) => this.log(m),
     });
     this.reports = new HubReports({
       logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.yoursSet(),

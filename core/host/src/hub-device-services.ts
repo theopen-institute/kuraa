@@ -132,6 +132,7 @@ export class DeviceServices {
     // its person made of one here, carried to their other devices.
     list?.onChange((change) => {
       for (const h of this.p.hosts.values()) h.host.changes?.told('notifications');
+      this.countNew();
       if (change.kind === 'read' && change.by !== 'taken') this.carrier?.changedHere(change.by);
       // News (an event not said before, or a later fact under its key; a passing one, said once): told to the
       // notices' listeners as a notice is (0391), which say it by the system where Kuraa is not in front. So what a
@@ -340,10 +341,41 @@ export class DeviceServices {
    * listeners say which are wanted.
    */
   async listedNotifications(): Promise<NotificationListed[]> {
+    const turn = ++this.listings;
     const all = this.notifications?.listed() ?? [];
-    if (!all.length) return all;
-    const wanted = await this.notices.wanted(all.map((n) => n.kind));
-    return all.filter((n) => wanted.has(n.kind));
+    const wanted = all.length ? await this.notices.wanted(all.map((n) => n.kind)) : new Set<string>();
+    const listed = all.filter((n) => wanted.has(n.kind));
+    // Counted from the latest reading alone: one begun earlier may end later.
+    if (turn === this.listings) this.badge(listed);
+    return listed;
+  }
+
+  /** How many times the list has been read for its person. */
+  private listings = 0;
+
+  /** The number last put on the app's icon. */
+  private badged = 0;
+  private counting = false;
+
+  /**
+   * The number on the app's icon (1114 §7): the events not yet seen, of the kinds wanted; none while the device does
+   * not interrupt its person. Said to the device's app only as it changes.
+   */
+  private badge(listed: readonly NotificationListed[]): void {
+    const count = this.p.interrupts() ? listed.filter((n) => n.nature === 'event' && n.unseen).length : 0;
+    if (count === this.badged) return;
+    this.badged = count;
+    void this.p.platform.get('notify')?.badge?.(count).catch((e: Error) => this.p.log(`the number on the icon could not be set: ${e.message}`));
+  }
+
+  /** Counted again, once for the changes of one turn: as the list changes, and as the device's switch does. */
+  countNew(): void {
+    if (this.counting || !this.notifications) return;
+    this.counting = true;
+    queueMicrotask(() => {
+      this.counting = false;
+      void this.listedNotifications().catch(() => undefined);
+    });
   }
 
   /** What is new and not yet told, by what it is about: the newest of each. */
@@ -362,10 +394,14 @@ export class DeviceServices {
       queueMicrotask(() => {
         const all = [...this.newsWaiting];
         this.newsWaiting.clear();
-        for (const [of, one] of all) {
-          const notice: Notice = { kind: one.kind, title: one.title, ...(one.body ? { body: one.body } : {}), ...(one.about?.path ? { path: one.about.path } : {}), tag: of };
-          void this.notices.tell({ kind: 'said', workspace: one.about?.workspace ?? null, notice }).catch((e: Error) => this.p.log(`a notification could not be said: ${e.message}`));
-        }
+        // One after another, in the order raised: each telling reads the person's settings, and two at once
+        // would be said in whichever order those reads came back.
+        void (async () => {
+          for (const [of, one] of all) {
+            const notice: Notice = { kind: one.kind, title: one.title, ...(one.body ? { body: one.body } : {}), ...(one.about?.path ? { path: one.about.path } : {}), tag: of };
+            await this.notices.tell({ kind: 'said', workspace: one.about?.workspace ?? null, notice }).catch((e: Error) => this.p.log(`a notification could not be said: ${e.message}`));
+          }
+        })();
       });
     }
     const was = this.newsWaiting.get(tag);

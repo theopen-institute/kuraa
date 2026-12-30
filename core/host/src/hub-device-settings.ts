@@ -51,6 +51,8 @@ export interface DeviceSettingsPort {
   readonly budget: DeviceBudget;
   /** Every workspace opened again with the options as they now are. */
   reconfigure(): Promise<void>;
+  /** *Notifications on this device* changed: the number on the app's icon counted again (1114 §7). */
+  interruptsChanged?(): void;
   /** The device's components' options given where the hub started (1000 M1), which win over those set here. */
   optionsGiven(): Record<string, FeatureSettings>;
   log(m: string): void;
@@ -179,6 +181,7 @@ export class DeviceSettings {
     if (!parsed.success) throw new HttpError(400, 'Notifications on this device are on or off (on: true or false).');
     const store = this.p.o.settings;
     await this.p.serial(() => store.save({ ...store.saved, notificationsHere: parsed.data.on }));
+    this.p.interruptsChanged?.();
     return this.notificationsHere();
   }
 

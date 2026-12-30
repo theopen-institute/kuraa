@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contribute, defineHost, NOTICES, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import type { Platform } from '@kuraa-writer/platform-kit';
 import { SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
 
@@ -21,6 +22,9 @@ afterEach(async ({ task }) => {
   for (const close of closing.splice(0)) await close().catch(() => undefined);
   for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
 });
+
+/** Not the hub's own about the test's person, whose recovery key is on this device only (0949). */
+const notRecovery = (key: string) => key !== 'core::recovery';
 
 describe('a component’s notifications, kept by the hub (1113)', () => {
   it('are its workspace’s in the device’s list; its conditions over as its part closes, its events kept', async () => {
@@ -62,7 +66,7 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
       return h;
     };
     let h = await start();
-    const keys = () => h.hub.notifications!.current().map((n) => n.key);
+    const keys = () => h.hub.notifications!.current().map((n) => n.key).filter(notRecovery);
     const here = async (on: boolean | null) => {
       const r = await fetch(`${h.url}/hub/api/person-here`, { method: 'PUT', body: JSON.stringify({ id: 'sites', on }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
       expect(r.status).toBe(200);
@@ -92,7 +96,7 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     // As its person's pages ask for it: each with what they have made of it.
     const call = async (path: string, body?: unknown) => {
       const r = await fetch(`${h.url}${path}`, { ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
-      return { status: r.status, said: ((await r.json()) as { notifications?: { key: string; unseen?: true; dismissed?: true }[] }).notifications?.map((n) => [n.key, ...(n.unseen ? ['unseen'] : []), ...(n.dismissed ? ['dismissed'] : [])]) };
+      return { status: r.status, said: ((await r.json()) as { notifications?: { key: string; unseen?: true; dismissed?: true }[] }).notifications?.filter((n) => notRecovery(n.key)).map((n) => [n.key, ...(n.unseen ? ['unseen'] : []), ...(n.dismissed ? ['dismissed'] : [])]) };
     };
     expect(await call('/hub/api/notifications')).toEqual({ status: 200, said: [[`sites:${ws}:unpublished`], [`sites:${ws}:published/1`, 'unseen']] });
     expect((await call('/hub/api/notifications/seen', { keys: [`sites:${ws}:published/1`] })).said).toEqual([[`sites:${ws}:unpublished`], [`sites:${ws}:published/1`]]);
@@ -185,17 +189,22 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
       },
     });
     const manifest = { ...manifestOf('sites', { scope: 'person', onByDefault: true, label: 'Sites', may: ['notify'], uses: { 'kuraa.notices': '1.1' } }), notices: { kinds: [{ id: 'sites', label: 'Pages not published' }, { id: 'sites.published', label: 'Pages published', off: true }] } };
+    // The device's app, as far as the number on its icon goes (§7 of 1114's steps).
+    const badges: number[] = [];
+    const notify = { show: async () => false, allow: async () => false, badge: async (n: number) => void badges.push(n) };
+    const platform = { get: (n: string) => (n === 'notify' ? notify : null), has: (n: string) => n === 'notify', offered: () => ['notify'] } as unknown as Platform;
     const h = await startHub({
       defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
       you: { dir: join(base, 'you') },
       log: (m) => void logged.push(m),
+      platform,
       hosts: { timings: FAST, features: [sites], manifests: [manifest] },
     });
     closing.push(() => h.close());
     const ws = (await h.hub.create('Notes')).id;
     const ask = async (path: string) => (await (await fetch(`${h.url}${path}`, { headers: { authorization: `Bearer ${h.token}` } })).json()) as { notifications?: { key: string }[]; groups?: { name: string; kinds: { id: string }[] }[] };
-    const given = async () => (await ask('/hub/api/notifications')).notifications!.map((n) => n.key);
-    const kept = () => h.hub.notifications!.current().map((n) => n.key);
+    const given = async () => (await ask('/hub/api/notifications')).notifications!.map((n) => n.key).filter(notRecovery);
+    const kept = () => h.hub.notifications!.current().map((n) => n.key).filter(notRecovery);
     /** The kinds as the person switches them: one of their settings. */
     const kinds = async (noticeKinds: Record<string, boolean>) => {
       await expect.poll(async () => (await fetch(`${h.url}/hub/api/you`, { method: 'PATCH', body: JSON.stringify({ change: { noticeKinds } }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } })).status, { timeout: 20_000 }).toBe(200);
@@ -227,5 +236,16 @@ describe('a component’s notifications, kept by the hub (1113)', () => {
     part!.notifications.raise({ key: 'published/2', kind: 'sites.published', title: 'Published again', at: Date.now() });
     await new Promise((r) => setTimeout(r, 50));
     expect(await given()).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/2`]);
+    // The number on the app's icon: the events not yet seen, said as it changes; a condition is not counted. None
+    // once they are seen, and none while the device does not interrupt its person.
+    await expect.poll(() => badges).toEqual([1]);
+    part!.notifications.raise({ key: 'published/3', kind: 'sites.published', title: 'Published once more', at: Date.now() });
+    await expect.poll(() => badges).toEqual([1, 2]);
+    expect(await hereAt(false)).toEqual([200, false]);
+    await expect.poll(() => badges).toEqual([1, 2, 0]);
+    expect(await hereAt(true)).toEqual([200, true]);
+    await expect.poll(() => badges).toEqual([1, 2, 0, 2]);
+    await fetch(`${h.url}/hub/api/notifications/seen`, { method: 'POST', body: JSON.stringify({ keys: [`sites:${ws}:published/2`, `sites:${ws}:published/3`] }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+    await expect.poll(() => badges).toEqual([1, 2, 0, 2, 0]);
   });
 });

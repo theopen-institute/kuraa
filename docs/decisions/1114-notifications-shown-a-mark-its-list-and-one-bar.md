@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; step 2; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; step 6.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; step 2; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; step 6; step 7, the number on the icon, written and untried on a device.**
 
 ## What there is
 
@@ -162,7 +162,13 @@ this device* is on.
    which no switch reaches. The component is a person's (owner, 2026-12-30), named Notifications: on for you on
    every device of yours, under Components › You; what is a device's is the one switch, Notifications on this
    device, which its panel keeps for the device. The hub reads its listener where its person has it on.*
-7. The number on the icon.
+7. The number on the icon. *Built (owner, 2026-12-30), untried on a device: the hub counts the events not yet
+   seen, of the kinds wanted (a condition is not counted: the mark has it), and says the number to the device's app
+   as it changes (`platform.notify` 1.4, `badge`); none while Notifications on this device is off, and none once the
+   list is opened, as opening is seeing. The Mac's app sets it on its Dock icon where the system has it (macOS 13),
+   the iPhone's on its icon; both ask for the badge with the notifications' permission, so where notifications were
+   allowed before this, the system may show none until they are allowed again. Not in a browser, not on Windows
+   or Linux, not on Android. Several people signed in on one device: the number is the last hub's that said one.*
 
 ## Later
 

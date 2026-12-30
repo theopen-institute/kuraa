@@ -316,7 +316,9 @@ describe('a hub’s settings', () => {
     running.push(h);
     const opts = async (init?: RequestInit) => {
       const r = await call(h, '/hub/api/component-options', init);
-      return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+      const body = (await r.json()) as { components?: { id: string }[] };
+      // Its own alone: a hub's formats may have options too (1109).
+      return { status: r.status, body: body.components ? { components: body.components.filter((c) => c.id === 'acme.engine') } : body };
     };
     // Its options but a program's, none set yet, those given shown.
     expect((await opts()).body).toEqual({ components: [{ id: 'acme.engine', options: { images: { type: 'array', title: 'Images' }, limit: { type: 'integer', minimum: 1, default: 5 } }, set: {}, given: { limit: 7 } }] });
@@ -336,6 +338,25 @@ describe('a hub’s settings', () => {
     // Unset: none said for it.
     await put({ images: null, limit: null });
     expect(JSON.parse(readFileSync(file, 'utf8'))).not.toHaveProperty('componentOptions');
+  });
+
+  it('of a format are set the same way, by its type’s id, and its service reads them as they are now (1109)', async () => {
+    const base = temp('kuraa-hub-options-format-');
+    const manifest = {
+      id: 'acme.boxes', label: 'Boxes', host: './host.js', brings: { formats: ['box'] }, requires: { 'kuraa.format': '4.0' },
+      options: { type: 'object', properties: { fetching: { type: 'boolean', default: true } } },
+    };
+    const h = await startHub({
+      defaultRoot: join(base, 'workspaces'), registry: join(base, 'app', 'workspaces.json'), settings: new SettingsStore(join(base, 'app', 'settings.json'), {}, join(base, 'app')),
+      hosts: { timings: FAST, manifests: [manifest] },
+    });
+    running.push(h);
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
+    const now = () => h.hub.hostOf('notes')!.host.options.formatOptions!('box');
+    expect(now()).toEqual({ fetching: true });
+    const r = await call(h, '/hub/api/component-options', { method: 'PUT', body: JSON.stringify({ id: 'box', options: { fetching: false } }) });
+    expect(await r.json()).toEqual({ components: expect.arrayContaining([{ id: 'box', options: { fetching: { type: 'boolean', default: true } }, set: { fetching: false }, given: {} }]) });
+    expect(now()).toEqual({ fetching: false });
   });
 
   it('are read from where a server keeps them, where the hub keeps no settings of its own, those given winning', async () => {

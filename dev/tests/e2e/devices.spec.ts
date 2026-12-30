@@ -165,6 +165,12 @@ test('people on two devices edit one document; a member made owner renames their
     // Bo, the owner now: renames this computer, from his own view.
     await expect(bo.getByTestId('role:Bo')).toHaveText('owner', { timeout: 15_000 });
     await expect(bo.getByTestId('invite-button')).toBeVisible();
+    // From here his list is told Ada's computer was last seen over three months ago (1109): read so as the rename is done.
+    await bo.route('**/api/peers', async (route) => {
+      const answer = await route.fetch();
+      const info = await answer.json() as { devices?: object[] };
+      await route.fulfill({ response: answer, json: { ...info, devices: info.devices?.map((d) => ({ ...d, online: false, through: [], lastSeen: Date.now() - 100 * 24 * 3600_000 })) } });
+    });
     await bo.getByTestId('person:Bo').click();
     await bo.getByTestId('rename-device').click();
     await bo.getByTestId('ask').locator('input').fill('Bo’s laptop');
@@ -175,7 +181,12 @@ test('people on two devices edit one document; a member made owner renames their
     // device is removed by its own person, everywhere); she keeps her copy.
     await bo.getByTestId('person:Ada').click();
     const adas = bo.getByTestId('member-devices').locator('li[data-testid^="device:"]');
+    // Folded under one line, until that is pressed.
+    await expect(bo.getByTestId('unused-devices')).toHaveText('Not used for months (1)');
+    await expect(adas).toHaveCount(0);
+    await bo.getByTestId('unused-devices').click();
     await expect(adas).toHaveCount(1);
+    await bo.unroute('**/api/peers');
     await expect(adas.getByRole('button')).toHaveCount(0);
     await bo.getByTestId('member-remove').click();
     await expect(bo.getByTestId('ask')).toContainText('keep their copy');

@@ -11,8 +11,8 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { documentOfFiles } from '@kuraa-writer/kernel/references';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
-import type { Budget, Notice, PersonChoices, PointsServed } from '@kuraa-writer/feature-kit';
-import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
+import type { Budget, FeatureSettings, Notice, PersonChoices, PointsServed } from '@kuraa-writer/feature-kit';
+import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type DraftBy, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
 import { blobId } from './git.js';
@@ -223,6 +223,8 @@ export interface HostOptions extends PortOptions {
    * what runs code (0427 §6) is read only from those on. Absent (no hub to switch them), every one given is on (0874).
    */
   deviceFeatureOn?: (id: string) => boolean;
+  /** A format's options, by its type's id, as the hub's settings say them now (1109). Absent (no hub to set them): none. */
+  formatOptions?: (type: string) => FeatureSettings;
   /**
    * The manifests of the components that bring them (0403: Kuraa's own as @kuraa-writer/own-components gives them,
    * `standardManifests`; those named or in the Components folder as they are loaded): what each feature requires, uses,
@@ -722,7 +724,7 @@ export class Host implements HostPorts, HostServed {
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
     // format's own service (0428 §6): those given with the types, and those of the formats components bring.
     // Each doing only what its component's manifest says it may (1000 K4).
-    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []), formatServicesMay(this.options.manifests));
+    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []), formatServicesMay(this.options.manifests), this.options.formatOptions);
     this.backing.start();
     await this.startRunner(providers, run);
     await this.startRenders();
@@ -1149,7 +1151,7 @@ export class Host implements HostPorts, HostServed {
   // for a while (dropMs), so opening its file again is at once.
 
   /** The current room for a file, creating it if need be (room-opening.ts). */
-  room(path: string, o: { draft?: boolean } = {}): Promise<RoomRecord> {
+  room(path: string, o: { draft?: DraftBy | boolean } = {}): Promise<RoomRecord> {
     return this.desk.opener.room(path, o);
   }
 
@@ -2261,6 +2263,7 @@ export class Host implements HostPorts, HostServed {
       typeFor: (p) => this.typeFor(p),
       history: gitHistory(this.git),
       edited: () => this.editedDocuments(),
+      workspaceName: () => this.name,
       gitDir: () => this.git.gitDir(),
       liveText: (p) => this.liveTextOf(p),
       exportStyles: () => this.options.exportStyles ?? [],

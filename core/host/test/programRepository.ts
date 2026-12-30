@@ -532,11 +532,11 @@ export class ProgramRepository implements Repository {
     return this.git.out(['hash-object', '-t', 'tree', '-w', '--stdin'], { input: '' });
   }
 
-  async writeCommit(o: { tree: string; parents: string[]; message: string; author?: Signature; committer?: Signature; sign?: (raw: Buffer) => Buffer | Promise<Buffer>; gitSigns?: boolean }): Promise<string> {
+  async writeCommit(o: { tree: string; parents: string[]; message: string; author?: Signature; committer?: Signature; sign?: (raw: Buffer) => Buffer | Promise<Buffer> }): Promise<string> {
     const who = (s: Signature | undefined, role: 'AUTHOR' | 'COMMITTER'): Record<string, string> => (s ? {
       [`GIT_${role}_NAME`]: s.name, [`GIT_${role}_EMAIL`]: s.email, [`GIT_${role}_DATE`]: `@${s.time} ${s.zone}`,
     } : {});
-    const unsigned = await this.git.out(['commit-tree', ...(o.gitSigns === false ? ['--no-gpg-sign'] : []), o.tree, ...o.parents.flatMap((p) => ['-p', p]), '-F', '-'], {
+    const unsigned = await this.git.out(['commit-tree', o.tree, ...o.parents.flatMap((p) => ['-p', p]), '-F', '-'], {
       input: o.message,
       env: { ...who(o.author, 'AUTHOR'), ...who(o.committer, 'COMMITTER') },
     });

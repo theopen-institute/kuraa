@@ -136,7 +136,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ editing: [format: string, on: boolean]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[]]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: []; workspace: [id: string | null] }>();
 const { view, editable, options } = props.form;
-/** A device's component's options (1000 M1), where it has some: its owner's, drawn on its page. */
+/** A device's component's options (1000 M1), or a format's (1109), where it has some: its owner's, drawn on its page. */
 const optionsOf = (id: string) => options.value?.components.find((c) => c.id === id) ?? null;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 const L = S.components.levels;
@@ -791,7 +791,7 @@ const formatPage = computed(() => {
     about: [...(t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : []), ...offeredOf(t.id)], relations: [], problems: [], levels: [], exceptions: [], noLevel: P.noLevel, panels: [],
     // How its documents open, where there are two ways: Editor's too (1009, 1019), here for it alone.
     cards: [], opensAs: opens.length ? { formats: opens, places: opensAsPlaces(opens) } : null,
-    panelsLater: null, credentials: [], computer: false, tools: toolsOf(t.id),
+    panelsLater: null, credentials: [], computer: hasComputer(t.id), tools: toolsOf(t.id),
   };
 });
 // ── The topics (1009): the settings of the components that name one, whichever tab each is listed under; the app's own

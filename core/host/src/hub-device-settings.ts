@@ -7,8 +7,8 @@ import { CODE_POINTS } from '@kuraa-writer/run-kit';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, isDeviceSlot, onForYou, type FeatureStatus, type PersonChoices, type SaveChoices } from '@kuraa-writer/feature-kit';
 import { HttpError } from './base/errors.js';
 import { HostFeatures } from './features.js';
-import { knownFeatures, type KnownFeature } from './feature-shape.js';
-import { optionProblem } from './component-options.js';
+import { knownFeatures, withOptions, type WithOptions } from './feature-shape.js';
+import { keptOptions, optionProblem, optionsFor } from './component-options.js';
 import type { OptionsSchema, OptionValue } from './manifest-schema.js';
 import type { ComponentOption, ComponentOptionsView } from '@kuraa-writer/core-routes';
 import type { FeatureSettings } from '@kuraa-writer/feature-kit';
@@ -40,7 +40,7 @@ export interface UpdateLooks {
 
 /** What a device's settings are given of the hub that keeps them. */
 export interface DeviceSettingsPort {
-  readonly o: Pick<HubOptions, 'hosts' | 'settings' | 'componentsDir' | 'withoutComponents'>;
+  readonly o: Pick<HubOptions, 'hosts' | 'settings' | 'keptComponentOptions' | 'componentsDir' | 'withoutComponents'>;
   /** The hub's turn: adding, removing and saving its settings, one at a time. */
   readonly serial: SerialQueue;
   /** The workspaces' hosts open now, by id: each told the device's new name. */
@@ -305,20 +305,26 @@ export class DeviceSettings {
     return this.deviceFeatures() ?? {};
   }
 
-  /** A device's feature that says options in its manifest (1000 M1); undefined for any other. */
-  private withOptions(id: string): (KnownFeature & { options: OptionsSchema }) | undefined {
-    const f = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).find((x) => x.id === id && x.scope === 'device');
-    return f?.options ? (f as KnownFeature & { options: OptionsSchema }) : undefined;
+  /** What here has options its owner sets: the device's features, and formats, that say some in their manifests. */
+  private withOptions(): WithOptions[] {
+    return withOptions(this.p.o.hosts?.features, this.p.o.hosts?.manifests);
   }
 
   /** A device's component's options as its manifest says them (1000 M1); undefined for one that says none. */
   optionsSchemaOf(id: string): OptionsSchema | undefined {
-    return this.withOptions(id)?.options;
+    return this.withOptions().find((x) => x.id === id)?.options;
+  }
+
+  /** A component's options as they are now: its owner's, those given where the hub started winning, its defaults where neither says. */
+  optionsOf(id: string): FeatureSettings {
+    const schema = this.optionsSchemaOf(id);
+    const kept = this.p.o.settings?.current.componentOptions ?? this.p.o.keptComponentOptions?.();
+    return optionsFor(schema, keptOptions(schema, kept?.[id]).kept, this.p.optionsGiven()[id]).options;
   }
 
   /**
-   * The device's components' options, for their pages in Settings › Components (1000 M1): each device's feature that
-   * has some, its options but a program's (given only where Kuraa starts), as its owner set them and as given where the
+   * The device's components' options, for their pages in Settings › Components (1000 M1): each device's feature and format
+   * that has some, its options but a program's (given only where Kuraa starts), as its owner set them and as given where the
    * hub started. Null where the hub keeps no settings of its own.
    */
   componentOptions(): ComponentOptionsView | null {
@@ -326,8 +332,7 @@ export class DeviceSettings {
     if (!store) return null;
     const given = this.p.optionsGiven();
     const kept = store.current.componentOptions ?? {};
-    const components = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).flatMap((f) => {
-      if (f.scope !== 'device' || !f.options) return [];
+    const components = this.withOptions().flatMap((f) => {
       const shown = Object.entries(f.options.properties).filter(([, p]) => !p.program);
       if (!shown.length) return [];
       const options = Object.fromEntries(shown.map(([name, p]): [string, ComponentOption] => [name, {
@@ -353,7 +358,7 @@ export class DeviceSettings {
   async setComponentOptions(id: string, change: Record<string, unknown>): Promise<ComponentOptionsView> {
     const store = this.p.o.settings;
     if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
-    const f = this.withOptions(id);
+    const f = this.withOptions().find((x) => x.id === id);
     if (!f) throw new HttpError(404, `No component "${id}" with options on this device`);
     for (const [name, v] of Object.entries(change)) {
       const p = f.options.properties[name];

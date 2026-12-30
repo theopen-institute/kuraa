@@ -119,6 +119,15 @@ describe('the fonts a document is drawn with', () => {
     expect(Object.keys(JSON.parse(readFileSync(join(cache, 'google.json'), 'utf8')) as object).sort()).toEqual(['lato', 'wingdings']);
   });
 
+  it('are not asked of Google Fonts where its fetching is off, those fetched before still used', async () => {
+    const { make, asked } = setUp({ Lato: 'Lato', Inter: 'Inter' });
+    const fonts = make();
+    await fonts.forDocument(doc('Lato'));
+    asked.length = 0;
+    expect((await fonts.forDocument(doc('Lato', 'Inter'), false)).map((f) => f.family)).toEqual(['Lato']);
+    expect(asked).toEqual([]);
+  });
+
   it('opens a document without waiting long for Google Fonts, keeping what comes for the next time', async () => {
     const cache = temp();
     let answer: (r: Response) => void = () => undefined;

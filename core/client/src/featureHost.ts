@@ -155,7 +155,7 @@ export interface FeatureHostOptions {
   place?(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile?(folder?: string): Promise<string | null>;
   addFiles?(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
-  deleteFile?(path: string): Promise<void>;
+  deleteFile?(path: string): Promise<(() => Promise<void>) | null>;
   /** A file shown by its format's view inside a contribution (0417 §3: `shown.view`). */
   shownView?(): ShownView | null;
   /** What this device offers (0369): the shell's services, and the browser's. */
@@ -278,7 +278,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     addFiles: async (folder, files, paths, emptyFolders) => (await o.addFiles?.(folder, files, paths, emptyFolders)) ?? [],
     deleteFile: async (path) => {
       if (!o.deleteFile) throw new Error('Files cannot be deleted from here.');
-      await o.deleteFile(path);
+      return o.deleteFile(path);
     },
     shownView: () => o.shownView?.() ?? null,
     platform: () => o.platform?.() ?? NO_PLATFORM,

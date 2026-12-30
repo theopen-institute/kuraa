@@ -177,6 +177,10 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/templates/contract",
+      "host": true
+    },
+    {
       "name": "@kuraa-writer/feature-ui",
       "page": true
     },

@@ -4,6 +4,10 @@ area: research
 ---
 # 0133 · Inline comments: a discussion in the text, after its block
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1109](1109-ten-more-open-questions-answered.md).
+<!-- /made -->
+
 The owner asked for a new kind of annotation, **inline comments**: a threaded conversation shown
 after the block it is about, so that a discussion between several people can be read in the body of
 the text itself, and visually distinct from that text.
@@ -74,5 +78,5 @@ replies written there join the same thread.
 
 ## Not decided here
 
-Turning a margin comment into an inline one or back; resolving a thread; an inline comment on the
-document as a whole.
+Turning a margin comment into an inline one or back; resolving a thread (*done in [1109](1109-ten-more-open-questions-answered.md)*); an inline
+comment on the document as a whole.

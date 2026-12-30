@@ -124,6 +124,18 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
   return [...out, ...[...halves.values()].filter((f) => !named.has(f.id))];
 }
 
+/** What a device has with options its owner sets (1000 M1): a device's feature, or (1109) a format, by its own id. */
+export interface WithOptions { id: string; label: string; options: OptionsSchema }
+
+export function withOptions(features: readonly HostFeature[] = [], manifests: readonly unknown[] = []): WithOptions[] {
+  const out: WithOptions[] = knownFeatures(features, manifests).flatMap((f) => (f.scope === 'device' && f.options ? [{ id: f.id, label: f.label, options: f.options }] : []));
+  for (const m of manifests) {
+    const { data } = manifestSchema.safeParse(m);
+    if (data?.options) for (const id of data.brings?.formats ?? []) out.push({ id, label: data.label ?? id, options: data.options });
+  }
+  return out;
+}
+
 /**
  * What is wrong with one feature's host half, its own shape as the contract says it, in words (`the feature "x": …`);
  * null if nothing. The host checks each as it is given (checkFeatures), and each from a package as it is loaded

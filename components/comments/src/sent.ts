@@ -1,11 +1,11 @@
 // Documents' comments as they are sent out with them, read on the host (0999: a book's documents' comments, in its
 // Word render; the core's `kuraa.document-comments`). As the panel sends one document's (0216): each comment or
 // highlight, on its passage or the whole document, with its replies after it; a highlight with nothing written marked
-// so, for the renderer to leave out. Everyone's this device holds, each by whose own file it is in, by the name the
+// so, for the renderer to leave out; a resolved thread not sent, as the panel does not list it. Everyone's this device holds, each by whose own file it is in, by the name the
 // workspace knows them by (0136), else the name written in it.
 import { ownerOf, type DocumentComments, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import type { SentComment } from '@kuraa-writer/feature-kit';
-import { aboutOf, annotationsDocOf, authorOf, kindOf, readPage, shownText, textOf, type Item } from '@kuraa-writer/annotations/contract';
+import { aboutOf, annotationsDocOf, authorOf, kindOf, readPage, resolvedIn, shownText, textOf, type Item } from '@kuraa-writer/annotations/contract';
 
 /** One annotation read, with whose file it is in. */
 interface Read {
@@ -26,8 +26,9 @@ export function threadsOf(all: readonly Read[], names: { readonly [person: strin
     const about = aboutOf(r.item);
     return about?.kind === 'passage' ? (about.start ?? Infinity) : -1;
   };
+  const resolved = resolvedIn(all.map((r) => r.item));
   return all
-    .filter((r) => kindOf(r.item) === 'comment' || kindOf(r.item) === 'highlight')
+    .filter((r) => (kindOf(r.item) === 'comment' || kindOf(r.item) === 'highlight') && !resolved.has(String(r.item.id)))
     .sort((a, b) => where(a) - where(b) || created(a).localeCompare(created(b)))
     .map((r) => {
       const about = aboutOf(r.item);

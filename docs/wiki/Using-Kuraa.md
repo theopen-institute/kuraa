@@ -99,6 +99,8 @@ the text selected (**Comment**, **Inline**, **Code**, **Read from here**), and i
 for the browser's own menu. With text selected, a ＋ bubble in the margin beside it comments on it too (⌥⌘M). On a
 touch screen what can be done with a selection is in the bar at the foot, and there is no ＋ bubble
 ([decision 0791](../decisions/0791-the-texts-right-click-menu.md), [decision 0987](../decisions/0987-codes-on-a-phone-as-comments-are.md)).
+**Resolve**, on a comment's thread, puts it away for everyone: gone from the text and the margin, and kept in the
+Comments panel under *Resolved*, with **Reopen**. A reply reopens it too. Whoever may comment may do either.
 A code is shown in the right margin by its name, beside its passage. On a phone, where the margin has no room for a
 name, a coded passage is tinted in its code's colour and has a **#** beside it (**#2**, **#3** where it has several
 codes): tap it for a card that names each code and who coded it, with **Remove**, **Everything coded …** and **Add a
@@ -233,6 +235,8 @@ Paste or drop an image to keep it with the document, in its own folder (`report.
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
+**Files…**, in the document's ⋯ menu where it keeps any, lists them: open one by its name, or **Remove** it, with **Undo**
+beside ([1109](../decisions/1109-ten-more-open-questions-answered.md)).
 A picture added any other way (dropped onto a folder, imported, or in a Notion export, a Scrivener project or a Word
 file) is kept the same way, known by what it is whatever its name: a PNG, JPEG, GIF, WebP or SVG, and a phone's HEIC or
 AVIF photo, without where it was taken, the camera or when. A TIFF (a scan, a camera's raw file), whose details cannot
@@ -461,7 +465,7 @@ section), its comments as comments on the words they were on, its tracked change
 ([0199](../decisions/0199-word-comments-imported.md)), its tables as tables where a document can hold them, and a table
 that lays out a page (a CV's, a form's: cells joined, lists in cells) as the paragraphs and lists in it
 ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and back out: the Comments panel's **Export to Word with
-comments** saves a document as Word with its comments as Word's own, each on its words
+comments** saves a document as Word with its comments (but those resolved) as Word's own, each on its words
 ([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export **With comments** its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
@@ -536,7 +540,7 @@ The open document's **words** are at the foot of its ⋯ menu, below when it was
 opens a panel to set a target for the document (kept in its header as
 `target-words`) and one for a day (yours, on this device), and to see everyone's words today and
 yours for the last seven days. Words by day come from the workspace's history: every save but merges
-counts on the day it was made, for everyone it names, on whichever device. A folder's Export shows each document's words, the
+counts on the day it was made, for everyone it names, on whichever device; [templates](#templates) are not counted. A folder's Export shows each document's words, the
 book's total, and a target for the book ([0094](../decisions/0094-word-counts-and-document-details.md)).
 
 ## The inspector
@@ -561,7 +565,7 @@ dropping a document onto another's row put documents in it; **Add text to this f
 at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
 it begins with, its footnotes, label, status and keywords with it; **Merge with next document** (a document's menu in the
 file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
-deletes it ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).
+deletes it, and one Undo there gives both back ([1109](../decisions/1109-ten-more-open-questions-answered.md)) ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).
 A document in another document shows, at its top left, the way back: the folders above it by name and the documents
 it is in by title, `Drafts › The Book › Part One`; clicking a document opens it, clicking a folder shows it, as a
 document in a set does ([0574](../decisions/0574-the-way-back-from-a-document-in-a-document.md)). A picture, a PDF or a book kept there has it too ([1106](../decisions/1106-small-open-items-the-easy-ones.md)). In a peek it is not
@@ -576,6 +580,12 @@ made with the template's text and its label, status and keywords. **Save as temp
 into the templates folder, making a `Templates` folder where there is none. **Template for new documents…** on a folder's menu
 chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
 to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)).
+
+A template fills in three words, once, as a document is made from it: `{{date}}` (the day, as 2026-12-30), `{{name}}` (your
+name) and `{{folder}}` (the folder the document goes in, or the workspace at the top level). Type them in its text, its
+title or a field of its header: a template titled `Journal {{date}}` gives each new document that title, to keep or change. The template keeps
+the words, and so does code in it. Templates are not counted in the words written each day, and a templates folder is left
+out when the folder it is in is exported; one exported itself makes a book of its templates.
 
 Templates work with **shapes**, which say what a kind of document must hold. Where a folder has no template chosen and a
 shape applies to it, a new document there begins with what the shape requires: its headings, its fields. The shapes
@@ -1000,7 +1010,7 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. It is drawn as it prints, without the grey lines an editor draws around a table that has no borders, and in its own fonts: those this computer has, or those Google Fonts has openly, fetched once (a document waits a few seconds for them at most) ([0765](../decisions/0765-office-documents-drawn-as-printed-in-their-own-fonts.md)); the fetching is turned off on the page of **Office documents** in Settings › Components, those fetched before still used ([1109](../decisions/1109-ten-more-open-questions-answered.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
 highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the right-click menu of a passage you select, each kept
 by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)); an Office document's right-click menu has Cut, Copy and Paste,
 then Read Aloud ([decision 0794](../decisions/0794-a-shown-files-right-click-menu.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at

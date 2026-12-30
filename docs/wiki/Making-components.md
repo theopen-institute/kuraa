@@ -176,6 +176,7 @@ component that names it.
 | `@kuraa-writer/sets/contract` | A document set's file and its properties' values, read as the set reads them (`readSet`, `coerce`), and each document's history as its columns | page and host |
 | `@kuraa-writer/sites/contract` | `sites.kinds` (a provider contract: a kind of site, contributed from a provider's person part with its own credential: its collections and the folder of its own files, each document listed with where its kind lays it out, read whole as HTML with its header's fields and the site's record, its images) and the service point `sites.connections` (each kind's site opened once for the person), on the host ([0873](../decisions/0873-a-site-linked-whole.md)) | page and host |
 | `@kuraa-writer/shapes/contract` | The point a component gives its shapes to (`SHAPE_DEFINITIONS`, `shapes.definitions` 1.x: what a kind of document must hold, 0586), and the shapes read from what was given (`readShapes`, `shapesOf`; 1.1: the workspace's own, `.kuraa/shapes/<id>.yml`, `WORKSPACE_SHAPES`, laid over what they extend, `extendShape`, `basesOf`; 1.2: the shapes' language and its checker, `readShape`, `checkShape`, `guardRefuses`, `starterBlocks`, …, which were `@kuraa-writer/format-kit/shapes`' until [1000](../decisions/1000-what-the-review-of-21-december-found.md), M5); `shapes.workspace` 1.0, the host's service of the shapes in effect (`SHAPES_SERVICE`, `shapeInPlaceOf`), for a component reading its own kinds as a workspace changed them; 1.1: the folders set aside (`setAside`), the shapes begun by name (`startable`) and what a new document begins with (`starter`); `shapes.set-aside` 1.0, folders whose documents are no documents of their shapes elsewhere (`SET_ASIDE`, `inFolders`: Templates gives its templates folders, 0591) | page and host |
+| `@kuraa-writer/templates/contract` | The workspace's templates folders (`TEMPLATES_FOLDERS`, `templates.folders` 1.0; `inTemplates`), for a component that counts or gathers a workspace's writing: a template is none of it (Word counts and Export leave them out, [0211](../decisions/0211-templates.md)) | host |
 
 A document's id, the field it is kept in and a link's address are the workspace's, not Links': they are in
 `@kuraa-writer/feature-kit/workspace` (`DOCUMENT_ID_FIELD`, `documentIdIn`, `newDocumentId`, `documentHref`), with
@@ -458,7 +459,8 @@ source text, as `selection()` and `text()` count them, and the change is the per
 asks the surface's `replaceRange`, or, for a surface made before it, reads the text and replaces it in the same step. Do
 not read `text()`, wait for something, and give back `replaceText()`: whatever someone else wrote in the meantime would be
 undone. Read the range, ask, and replace it once the answer is in; positions not within the text throw a `RangeError`, and
-`false` says the document is not ready. A surface of your own gives `replaceRange` where it can
+`false` says the document is not ready. An edit made with something outside the text (a file deleted: `files.delete`
+answers what puts it back) carries prosemirror-kit's `UNDO_WITH`, so that one Undo takes back both ([1109](../decisions/1109-ten-more-open-questions-answered.md)). A surface of your own gives `replaceRange` where it can
 ([decision 0907](../decisions/0907-part-of-a-document-replaced-and-replies-streamed.md)). Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
 settings its own; [decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md), step 5), started before
 the host has said which components are in use (`definePage(…, { navigation: true })`), so a document reopened over a
@@ -568,6 +570,9 @@ filled in, and its engine or environment given them (its context's `options`, an
 program it runs with the owner's rights is `"program": true`: given only where Kuraa starts, never from a page
 ([1000](../decisions/1000-what-the-review-of-21-december-found.md) M1). What a workspace asks (`.kuraa/run.json`) is never
 an option: an image, a program is code, and its owner's alone.
+
+A format may have options too ([1109](../decisions/1109-ten-more-open-questions-answered.md)), set on its page there the same way, or by `--option <its type's id>.<option>=<value>`:
+its service reads them, as they are then, with its context's `options()` (`kuraa.format` 4.15).
 
 A workspace file it reads itself (a lock file, its package manifest) is read with `readWorkspaceFile` (or
 `readWorkspaceFileSync`) from `@kuraa-writer/run-kit/node`, confined as the host confines every workspace path: never

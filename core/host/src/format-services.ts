@@ -7,6 +7,7 @@
 // downloads; a service no manifest brings may do neither.
 import { lstat, readFile } from 'node:fs/promises';
 import type { FormatDownload, FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/format-kit/host';
+import type { FeatureSettings } from '@kuraa-writer/feature-kit';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { creditFor } from './committer.js';
@@ -43,7 +44,7 @@ export class FormatServices {
   /** The services whose downloads were left out, said once. */
   private readonly unsaid = new Set<string>();
 
-  constructor(private readonly host: FormatServicesHost, private readonly services: Map<string, FormatService>, private readonly mayOf: (type: string) => readonly string[]) {}
+  constructor(private readonly host: FormatServicesHost, private readonly services: Map<string, FormatService>, private readonly mayOf: (type: string) => readonly string[], private readonly optionsOf: (type: string) => FeatureSettings = () => ({})) {}
 
   /**
    * What the services fetch when first needed (LibreOffice), listed with the tools, each with the format it is for:
@@ -101,6 +102,7 @@ export class FormatServices {
         if (ended) throw new PartClosed();
         return this.write(type, path, bytes, o);
       },
+      options: () => this.optionsOf(type),
       log: (m) => this.host.log(`${service.label}: ${m}`),
     };
     let made: FormatServiceSession | undefined;

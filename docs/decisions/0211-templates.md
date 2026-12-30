@@ -4,6 +4,10 @@ area: components
 ---
 # 0211 · Templates
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1109](1109-ten-more-open-questions-answered.md).
+<!-- /made -->
+
 **Status: going ahead; steps 1 and 2 built** (a templates folder, New from template…, Save as
 template; a folder's template for new documents). A component, `@kuraa/templates` (on by default);
 step 2 adds one hook to the feature contract (`draftText`, version 2.6). Joined with shapes by
@@ -108,11 +112,11 @@ folder's template for new documents), `POST new`, `POST save`, `POST folder`, `D
 
 - **Placeholders** in a template filled as a document is made from it (today's date, the person's
   name, the folder's name): which words to use, and whether they are kept in the text or only filled
-  in once, is to be decided.
+  in once, is to be decided. *Done in [1109](1109-ten-more-open-questions-answered.md).*
 - Templates of other kinds of file (a data file, a script): a template is a document with a title.
 - A templates folder left out of a whole workspace's word counts and targets, and out of Compile where
   a book takes in the folder that holds it (it is a folder like any other there: a document left out
-  of a book is left out by hand today).
+  of a book is left out by hand today). *Done in [1109](1109-ten-more-open-questions-answered.md).*
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is
   in the tree's menus).
 - A template's companions (comments, its images folder) copied with it.

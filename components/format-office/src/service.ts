@@ -298,7 +298,7 @@ class OfficeSession implements FormatServiceSession {
         const bytes = await this.ctx.read(path);
         // Its fonts first, so it is laid out in them from the start.
         try {
-          await this.engine.useFonts(await sharedFonts((m) => this.ctx.log(m)).forDocument(bytes));
+          await this.engine.useFonts(await sharedFonts((m) => this.ctx.log(m)).forDocument(bytes, this.ctx.options().googleFonts !== false));
         } catch (e) {
           this.ctx.log(`the fonts ${path} names were not looked for: ${(e as Error).message}`);
         }

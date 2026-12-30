@@ -35,6 +35,11 @@ export interface Shown {
   to: number | null;
   /** About a passage no longer found. */
   lost: boolean;
+  /**
+   * A comment whose thread is resolved (`resolvedIn`), by everyone's annotations, whoever's are shown.
+   * @since annotations.kinds 1.2
+   */
+  resolved: boolean;
 }
 
 /** Whose annotations are shown: the reader's choice (0082), kept in this browser. */

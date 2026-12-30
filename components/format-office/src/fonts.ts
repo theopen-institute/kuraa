@@ -251,15 +251,16 @@ export class OfficeFonts {
     log: (m: string) => void;
     /** This computer's font folders (deviceFontFolders). */
     folders?: string[];
-    /** Whether to ask Google Fonts for a font this computer lacks. */
-    online?: boolean;
     /** How long a document waits for its fonts from Google Fonts (WAIT_MS). */
     waitMs?: number;
     fetch?: typeof fetch;
   }) {}
 
-  /** The font files an office file needs beyond LibreOffice's own, found here or fetched (each family once). */
-  async forDocument(bytes: Uint8Array): Promise<FontFile[]> {
+  /**
+   * The font files an office file needs beyond LibreOffice's own, found here or fetched (each family once). `fetching`:
+   * whether Google Fonts may be asked (1109); where not, those fetched before are still used.
+   */
+  async forDocument(bytes: Uint8Array, fetching = true): Promise<FontFile[]> {
     const named = familiesNamed(bytes).slice(0, 64);
     if (!named.length) return [];
     const lo = this.o.libreoffice();
@@ -271,11 +272,11 @@ export class OfficeFonts {
     const out: FontFile[] = [];
     const online: string[] = [];
     for (const family of lacking) {
-      const here = this.device.fonts.get(key(family));
+      const here = this.device.fonts.get(key(family)) ?? (await this.kept(family));
       if (here) out.push(...here);
       else online.push(family);
     }
-    if (this.o.online !== false && online.length) {
+    if (fetching && online.length) {
       // Waited for a few seconds at most: a font still coming is kept when it comes, for the next time it is opened.
       const asked = online.slice(0, 16).map((f) => this.google(f));
       const waited = await Promise.race([
@@ -318,10 +319,15 @@ export class OfficeFonts {
     await rename(tmp, join(this.o.cache, 'google.json'));
   }
 
+  /** A family's files fetched from Google Fonts before, where they are still there; else null. */
+  private async kept(family: string): Promise<FontFile[] | null> {
+    const known = (await this.record())[key(family)];
+    return known && 'files' in known && known.files.every((f) => existsSync(join(this.o.cache, f))) ? known.files.map((f) => ({ path: join(this.o.cache, f), family })) : null;
+  }
+
   private async fetchGoogle(family: string): Promise<FontFile[]> {
     const k = key(family);
     const known = (await this.record())[k];
-    if (known && 'files' in known && known.files.every((f) => existsSync(join(this.o.cache, f)))) return known.files.map((f) => ({ path: join(this.o.cache, f), family }));
     if (known && 'missing' in known && Date.now() - known.missing < MISSING_FOR_MS) return [];
     const get = this.o.fetch ?? fetch;
     const q = googleQuery(family);

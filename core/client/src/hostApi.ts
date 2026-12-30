@@ -268,8 +268,8 @@ export class HostApi {
   publish(path: string, update?: string) { return this.call(ACCESS.publish, { body: { path, ...(update ? { update } : {}) } }); }
   /** Take a page away, for good. */
   unpublish(path: string, id: string) { return this.call(ACCESS.unpublish, { query: { path, id } }); }
-  /** A document's room; with `draft`, one with no file yet may open, empty (0097). */
-  room(path: string, draft = false) { return this.call(WORKSPACE.room, { query: { path, ...(draft ? { draft: '1' as const } : {}) } }); }
+  /** A document's room; with `draft`, one with no file yet may open, empty (0097) or as its folder's template begins it for whoever makes it, today (0211). */
+  room(path: string, draft: { name: string; date: string } | null = null) { return this.call(WORKSPACE.room, { query: { path, ...(draft ? { draft: '1' as const, ...draft } : {}) } }); }
   /**
    * A file's text; refused (404) where there is no such file. Asked `if-any`, so a file not there (often: a bibliography
    * not made yet) is said as nothing there (204), not as a failure in the page's console; an older host's 404 is as before.

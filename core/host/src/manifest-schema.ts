@@ -255,7 +255,7 @@ export const manifestSchema = z
         .describe('What the feature it brings does with documents’ header fields (0182): read without running anything.'),
       options: optionsSchema
         .optional()
-        .describe('Its options (1001 §4, 1000 M1), a server’s feature’s or a device’s: a JSON Schema of an object, each option a string, number, integer, boolean or list of strings. A server’s are set by whoever runs the server (`kuraa server components <id> <option>=<value>`) and kept with its settings, read by its part as `ctx.options()`; a device’s (an engine’s, an environment’s) by the device’s owner, on its page in Settings › Components or `--option <id>.<option>=<value>` where Kuraa starts, and given to what it contributes to running code. A secret is the path of a file holding it ("secret": "file"), never its value; a program run with the owner’s rights its path ("program": true), given only where Kuraa starts.'),
+        .describe('Its options (1001 §4, 1000 M1), a server’s feature’s, a device’s or a format’s: a JSON Schema of an object, each option a string, number, integer, boolean or list of strings. A server’s are set by whoever runs the server (`kuraa server components <id> <option>=<value>`) and kept with its settings, read by its part as `ctx.options()`; a device’s (an engine’s, an environment’s) and a format’s by the device’s owner, on its page in Settings › Components or `--option <id>.<option>=<value>` where Kuraa starts, and given to what it contributes to running code, or to the format’s service as `ctx.options()`. A secret is the path of a file holding it ("secret": "file"), never its value; a program run with the owner’s rights its path ("program": true), given only where Kuraa starts.'),
     },
     { error: 'its "kuraa" field in package.json is not an object' },
   )
@@ -311,8 +311,9 @@ export function manifestProblem(m: unknown, own: boolean | null, points: PointsS
   // What people see of a feature is its manifest's (0417 §4): said only by a component that brings one.
   if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined || v.category !== undefined || v.listedWith !== undefined || v.settingsTopic !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope", "category", "listedWith", "settingsTopic") but brings none ("brings": { "features": [...] })';
   // Options (1001 §4) are set by whoever runs a server, for its own features; a device's by its owner (1000 M1: an
-  // engine's, an environment's). Never a workspace's nor a person's: what they say (an image, a program) is code.
-  if (v.options !== undefined && v.scope !== 'server' && v.scope !== 'device') return 'it has "options", which only a server\'s or a device\'s feature has ("scope": "server" or "device")';
+  // engine's, an environment's; 1109: a format's). Never a workspace's nor a person's: what they say (an image, a
+  // program) is code.
+  if (v.options !== undefined && v.scope !== 'server' && v.scope !== 'device' && !v.brings?.formats?.length) return 'it has "options", which only a server\'s or a device\'s feature has ("scope": "server" or "device"), or a format';
   if (v.listedWith !== undefined && v.brings?.features?.includes(v.listedWith)) return `its "listedWith" names a feature it brings itself ("${v.listedWith}"): it is the feature it is listed with in Settings, another's`;
   // The point each kind is brought under, required; and a theme's, a language pack's.
   const asked = new Set(Object.keys(v.requires ?? {}));

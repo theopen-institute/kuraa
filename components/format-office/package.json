@@ -15,12 +15,23 @@
       "formats": ["office"]
     },
     "requires": {
-      "kuraa.format": "4.11"
+      "kuraa.format": "4.15"
     },
     "uses": {
       "shown.view": "1.3"
     },
-    "may": ["workspace.edit", "network"]
+    "may": ["workspace.edit", "network"],
+    "options": {
+      "type": "object",
+      "properties": {
+        "googleFonts": {
+          "type": "boolean",
+          "default": true,
+          "title": "Get missing fonts from Google Fonts",
+          "description": "Fonts a document names that this computer lacks are fetched once and kept. Google sees the fonts’ names."
+        }
+      }
+    }
   },
   "exports": {
     ".": "./src/index.ts",

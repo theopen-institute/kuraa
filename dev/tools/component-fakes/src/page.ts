@@ -345,7 +345,9 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
         files = files.map((f) => (under(f.path, from) ? { ...f, path: to + f.path.slice(from.length) } : f));
       }),
       delete: gated('workspace.delete', 'deletes a file', (path: string) => {
-        files = files.filter((f) => !under(f.path, path));
+        const gone = files.filter((f) => under(f.path, path));
+        files = files.filter((f) => !gone.includes(f));
+        return async () => void (files = [...files, ...gone]);
       }),
       create: gated('workspace.create', 'makes a document', (folder = '') => {
         const at = (n: number) => `${folder ? `${folder}/` : ''}Untitled${n ? ` ${n + 1}` : ''}.md`;

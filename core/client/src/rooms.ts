@@ -97,6 +97,9 @@ interface CoreRoom extends Room {
   retoken(): void;
 }
 
+/** A day as a document has it: 2026-12-30. */
+const isoDay = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+
 /**
  * A room as a page part is given it (1000 K5): its members as `kuraa.rooms` says them, a view of the core's own and not
  * that object, so that what is the shell's (`status`, `retoken`, `reconnect`) is out of its reach. A view of
@@ -238,9 +241,11 @@ export function useRooms(ctx: RoomsContext) {
       }
     };
 
+    // Who makes a new document, and their day: what its folder's template fills in (0211).
+    const by = draft ? { name: user().name, date: isoDay(new Date()) } : null;
     const ready = (async () => {
       if (!type) throw new Error(S.editor.cannotEmbed(path));
-      const info = await api.room(path, draft);
+      const info = await api.room(path, by);
       if (closed) return;
       update({ room: info, lastFlushAt: info.lastFlushAt, lastCommitAt: info.lastCommitAt, lastCommit: info.lastCommit });
       const c = connectRoom({
@@ -261,7 +266,7 @@ export function useRooms(ctx: RoomsContext) {
           // so. Said as a code refused only once the host says it is still this room, or refuses the code itself:
           // until then connecting, not the banner for a code refused, which flashed as the client moved (0188).
           update({ connection: 'connecting' });
-          void api.room(path, draft).then((now) => {
+          void api.room(path, by).then((now) => {
             if (closed) return;
             if (now.room !== info.room) void replaced(null);
             else update({ connection: 'unauthorized' });

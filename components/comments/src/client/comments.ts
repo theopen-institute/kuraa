@@ -9,7 +9,9 @@
 //   conversation (Inline comment, ⌥⇧⌘M, on a selection or the caret's block).
 // - The Comments panel (⌥⌘K): the document's threads in order, each comment with its replies; reply, and edit or
 //   delete your own; comment on the whole document; whose are shown (everyone's, or yours: your choice, in this
-//   browser); and those no longer found, whose passages are gone.
+//   browser); those resolved, folded; and those no longer found, whose passages are gone.
+// - A thread is resolved, by whoever may comment, for everyone: gone from the text, the margin and the panel's list,
+//   and kept, in the panel, to be read or reopened; a reply reopens it too.
 // - Recent comments (a panel of the workspace): everyone's newest, each opening at its passage.
 // - On the document as a whole (0082, revision): each comment's thread under its title, drawn as an inline
 //   comment's is, begun from Comment there (shown while the title is pointed at) or from the Comments panel.
@@ -28,7 +30,7 @@ import type { Node } from 'prosemirror-model';
 import { KURAA_RENDERS, browserStorage, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa-writer/devices/contract';
-import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
+import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, resolvingOf, screenAt, select, shownText, textOf, topAction, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
 import STYLES from '../styles.css?inline';
 import { RECENT } from '../routes.js';
@@ -100,8 +102,8 @@ function setHidden(on: boolean) {
     d.base.redrawSoon();
   }
 }
-/** How many comments a document has (threads: a reply is part of its comment's), as they are shown to this reader. */
-const commentCount = (base: Store, doc: Node) => base.collect(doc).filter((s) => s.kind === 'comment').length;
+/** How many comments a document has (threads, but those resolved: a reply is part of its comment's), as they are shown to this reader. */
+const commentCount = (base: Store, doc: Node) => base.collect(doc).filter((s) => s.kind === 'comment' && !s.resolved).length;
 
 /** Its surfaces: the document's comments (the feature's own id), and the workspace's newest. */
 const COMMENTS = 'comments';
@@ -115,6 +117,8 @@ const DOC_NEW = 'doc:new';
 
 /** A comment, or a highlight kept from a device: what is drawn at its passage and listed as a thread. */
 const threaded = (kind: Shown['kind']) => kind === 'comment' || kind === 'highlight';
+/** One of these still open, not resolved: what the text, the margin and what is sent have. */
+const open = (s: Shown) => threaded(s.kind) && !s.resolved;
 
 /** A mark's colour as the text shows it. */
 const MARK_COLOURS: Record<string, string> = { yellow: '#e8c200', green: '#4caf50', pink: '#e91e8c', blue: '#2196f3', red: '#e53935', gray: '#9e9e9e' };
@@ -185,12 +189,13 @@ function keepMark(store: Doc, mark: DeviceMark): boolean {
 
 /**
  * The document's threads as they are sent with it to a device (step 4): each comment or highlight kept, on its
- * passage or the document, with its replies; one whose passage is gone goes too, and is said to be not found.
+ * passage or the document, with its replies; one whose passage is gone goes too, and is said to be not found; one
+ * resolved does not.
  */
 function threadsToSend(ctx: PeopleContext, all: readonly Shown[]): SentComment[] {
   const replies = new Map<string, Shown[]>();
   for (const a of all) if (a.kind === 'reply' && a.about?.kind === 'annotation') replies.set(a.about.id, [...(replies.get(a.about.id) ?? []), a]);
-  return all.filter((a) => threaded(a.kind)).sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity) || String(a.item.created).localeCompare(String(b.item.created))).map((a) => {
+  return all.filter(open).sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity) || String(a.item.created).localeCompare(String(b.item.created))).map((a) => {
     const text = textOf(a.item);
     return {
       quote: a.about?.kind === 'passage' && a.about.exact ? { exact: a.about.exact, prefix: a.about.prefix, suffix: a.about.suffix } : null,
@@ -221,6 +226,24 @@ function editComment(state: FeatureState, id: string, text: string) {
   if (!was) return;
   const b = (was.item.body && typeof was.item.body === 'object' && !Array.isArray(was.item.body) ? was.item.body : {}) as { [k: string]: Json };
   state.update({ set: { [id]: { ...was, item: { ...was.item, body: { ...b, value: text }, modified: new Date().toISOString() } } as unknown as Json } });
+}
+
+/**
+ * What you said of whether a comment's thread is resolved, by id: another word of yours takes its place, and it goes
+ * with the comment.
+ */
+const saidOf = (state: FeatureState, id: string) => Object.entries(state.entries()).flatMap(([key, v]) => (resolvingOf((v as unknown as RoomAnnotation).item)?.id === id ? [key] : []));
+
+/** An annotation of yours taken away. */
+const removeOwn = (state: FeatureState, id: string) => state.update({ remove: [id, ...saidOf(state, id)] });
+
+/** Resolve a comment's thread, or reopen it, for everyone. */
+function resolveThread(base: Store, doc: Node, id: string, resolved: boolean) {
+  const state = base.ctx.state;
+  if (!state) return;
+  const item = resolving(base.ctx, state.me, id, resolved, base.collect(doc).map((s) => s.item));
+  state.update({ set: { [String(item.id)]: { item } as unknown as Json }, remove: saidOf(state, id) });
+  base.tell();
 }
 
 /**
@@ -307,11 +330,13 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
     const replies = all.filter((a) => a.kind === 'reply' && a.about?.kind === 'annotation' && a.about.id === id);
     return { c, replies: replies.sort((x, y) => String(x.item.created).localeCompare(String(y.item.created))) };
   };
-  const sign = (t: ReturnType<typeof thread>) => JSON.stringify([editing, namesOf(ctx).version, t ? [t.c, ...t.replies].map((a) => [a.id, a.item.modified ?? '', textOf(a.item)]) : null]);
+  const sign = (t: ReturnType<typeof thread>) => JSON.stringify([editing, namesOf(ctx).version, t ? [t.c.resolved, ...[t.c, ...t.replies].map((a) => [a.id, a.item.modified ?? '', textOf(a.item)])] : null]);
   let shownAs = '';
+  const holding = () => [...store.base.drafts].some(([k, v]) => k.startsWith(draft('')) && v.trim() !== '');
   const follow = () => {
     const t = thread();
-    if (!t) card.close('done');
+    // Gone, or resolved (kept open while something typed in it is not saved).
+    if (!t || (t.c.resolved && !holding())) card.close('done');
     else if (sign(t) !== shownAs) card.redraw();
     else card.move();
   };
@@ -323,7 +348,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
       const t = thread();
       return t ? screenAt(view, t.c.from, t.c.to) : null;
     },
-    holding: () => [...store.base.drafts].some(([k, v]) => k.startsWith(draft('')) && v.trim() !== ''),
+    holding,
     draw: (box) => {
       const t = thread();
       shownAs = sign(t);
@@ -365,7 +390,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
               card.redraw();
               card.element.querySelector<HTMLTextAreaElement>('textarea[data-testid="thread-edit"]')?.focus();
             }, 'thread-edit-button', 'comments-card-link'), button('Delete', () => {
-              state.update({ remove: [a.id] });
+              removeOwn(state, a.id);
               store.base.tell();
             }, 'thread-delete', 'comments-card-link danger')));
           }
@@ -394,7 +419,7 @@ function openThread(store: Doc, view: EditorView, id: string, owner?: HTMLElemen
         store.focus = id;
         ownCtx?.window.open(COMMENTS);
         store.base.tell();
-      }, 'thread-panel', 'comments-card-link')));
+      }, 'thread-panel', 'comments-card-link'), state ? button(t.c.resolved ? 'Reopen' : 'Resolve', () => resolveThread(store.base, view.state.doc, id, !t.c.resolved), 'thread-resolve', 'comments-card-link') : null));
     },
     closed: (how) => {
       store.base.listeners.delete(follow);
@@ -533,8 +558,12 @@ function threadFor(store: Doc, view: EditorView, id: string): ThreadView {
       store.base.tell();
     },
     remove: (cid) => {
-      ctx.state?.update({ remove: [cid] });
+      if (ctx.state) removeOwn(ctx.state, cid);
       store.base.tell();
+    },
+    resolve: (resolved) => {
+      store.inlineHover = null;
+      resolveThread(store.base, view.state.doc, id, resolved);
     },
     cancel: () => {
       const n = store.inlineNew;
@@ -604,7 +633,7 @@ function openInline(store: Doc, view: EditorView): boolean {
 
 /** The threads at the top of the document, in the order written: its comments on it as a whole (and one being begun). */
 function documentThreads(store: Doc, doc: Node): string[] {
-  const ids = store.base.collect(doc).filter((a) => threaded(a.kind) && a.about?.kind === 'document')
+  const ids = store.base.collect(doc).filter((a) => open(a) && a.about?.kind === 'document')
     .sort((a, b) => String(a.item.created).localeCompare(String(b.item.created))).map((a) => a.id);
   if (store.onDocument && store.base.ctx.state) ids.push(DOC_NEW);
   return ids;
@@ -658,9 +687,10 @@ function documentThreadFor(store: Doc, view: EditorView, id: string): ThreadView
       store.base.tell();
     },
     remove: (cid) => {
-      ctx.state?.update({ remove: [cid] });
+      if (ctx.state) removeOwn(ctx.state, cid);
       store.base.tell();
     },
+    resolve: (resolved) => resolveThread(store.base, view.state.doc, id, resolved),
     cancel: () => {
       for (const k of [...store.base.drafts.keys()]) if (k.startsWith(`inline:${DOC_NEW}:`)) store.base.drafts.delete(k);
       store.onDocument = false;
@@ -732,8 +762,8 @@ function editor(base: Store): KindEditor {
     decorations: (doc) => {
       const size = doc.content.size;
       // Hidden (0680): none drawn in the text, nor a device's marks.
-      const shown = hidden ? [] : base.collect(doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
-      const decos = shown.filter((s) => threaded(s.kind) && !isInline(s.item)).map((s) =>
+      const shown = hidden ? [] : base.collect(doc).filter((s) => open(s) && s.from !== null && s.to !== null && s.to <= size);
+      const decos = shown.filter((s) => !isInline(s.item)).map((s) =>
         Decoration.inline(s.from!, s.to!, { class: s.id === store.focus ? 'comments-commented comments-commented-focus' : 'comments-commented', 'data-annotation': s.id }));
       // Marks made on a device, not kept: underlined in their colour, yours alone (0181).
       for (const p of hidden ? [] : placedMarks(store, doc)) {
@@ -781,7 +811,7 @@ function editor(base: Store): KindEditor {
     },
     // A speech bubble at each comment, in its maker's colour (yours as it is now, for your own), opening its thread below its passage.
     // Not an inline comment's: its thread is in the text (0133). And one to comment on the text selected (0791).
-    margin: (view) => [...(hidden ? [] : base.collect(view.state.doc)).filter((s) => s.from !== null && threaded(s.kind) && !isInline(s.item)).map((s) => ({
+    margin: (view) => [...(hidden ? [] : base.collect(view.state.doc)).filter((s) => s.from !== null && open(s) && !isInline(s.item)).map((s) => ({
       key: s.id,
       pos: s.from!,
       label: 'Comment',
@@ -875,8 +905,11 @@ const BUBBLE = { paths: ['M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.
 /** A new comment (0791): the bubble with ＋ in it. */
 const NEW_BUBBLE = { paths: [...BUBBLE.paths, 'M8 4.75v4.5M5.75 7h4.5'] };
 
-/** A new annotation of this person's: a comment or a reply, with its text; a highlight (0202), with none. */
-function newItem(ctx: PeopleContext, me: string, motivation: 'commenting' | 'replying' | 'highlighting', value: string, target: Json): Item {
+/**
+ * A new annotation of this person's: a comment or a reply, with its text; a highlight (0202), with none; what they say
+ * of a thread (`resolving`).
+ */
+function newItem(ctx: PeopleContext, me: string, motivation: 'commenting' | 'replying' | 'highlighting' | 'moderating', value: string, target: Json): Item {
   const now = new Date().toISOString();
   return {
     id: `urn:uuid:${crypto.randomUUID()}`,
@@ -888,6 +921,17 @@ function newItem(ctx: PeopleContext, me: string, motivation: 'commenting' | 'rep
     ...(motivation === 'highlighting' ? {} : { body: { type: 'TextualBody', value, format: 'text/markdown', purpose: motivation } }),
     target,
   };
+}
+
+/**
+ * A comment's thread said by this person to be resolved, or reopened (`resolvingOf`): made after all `said` in it, whose
+ * clocks may be ahead of this one, as the last word counts.
+ */
+function resolving(ctx: PeopleContext, me: string, id: string, resolved: boolean, said: Item[]): Item {
+  const item = newItem(ctx, me, 'moderating', resolved ? 'resolved' : 'reopened', id);
+  const times = said.map((i) => (i.target === id ? Date.parse(String(i.created)) || 0 : 0));
+  const at = new Date(Math.max(Date.parse(String(item.created)), ...times.map((t) => t + 1))).toISOString();
+  return { ...item, created: at, modified: at };
 }
 
 /**
@@ -934,6 +978,8 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
   let composers = new Set<string>();
   let wasOpen = new Set<string>();
   let held: { id: string; start: number; end: number } | null = null;
+  /** Whether those resolved are unfolded: kept as the panel is drawn again. */
+  let unfolded = false;
 
   /** A composer: a box to type in, kept as typed whatever is drawn again, with what to do with it. */
   const composer = (id: string, placeholder: string, save: (text: string) => void, cancel: () => void, initial = '') => {
@@ -1045,7 +1091,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
   }
   const sign = (s: Doc, all: readonly Shown[]) => JSON.stringify([
     opened.path(), s.base.ctx.state?.me ?? null, s.base.whose(), s.onDocument, s.replyTo, s.editing, s.focus, namesOf(ctx).version,
-    all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
+    all.map((a) => [a.id, a.item.modified ?? '', textOf(a.item), a.lost, a.resolved, a.from === null, a.about?.kind === 'passage' ? a.about.exact : '']),
     s.marks.map((m) => [m.id, m.passage?.exact ?? null]), s.marksNote, sendable.map((d) => d.id), sending, exporting,
   ]);
   /** The document's store told of something: drawn again only if what is shown changed. */
@@ -1091,7 +1137,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     if (!state) body.append(el('p', { cls: 'annotations-note', text: 'Comments can’t be saved here.' }));
 
     // The document as Word, with the comments shown here as Word's own (0216).
-    if (all.some((a) => threaded(a.kind))) {
+    if (all.some(open)) {
       const b = button('Export to Word with comments', () => void exportToWord(), 'annotations-export-word');
       b.title = 'Save as a Word document with these comments';
       body.append(el('div', { cls: 'annotations-bar comments-send' }, b));
@@ -1165,8 +1211,9 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     // The threads: comments on the document first, then each on a passage, in the order of the text; their replies under them.
     const replies = new Map<string, Shown[]>();
     for (const a of all) if (a.kind === 'reply' && a.about?.kind === 'annotation') replies.set(a.about.id, [...(replies.get(a.about.id) ?? []), a]);
-    const comments = all.filter((a) => threaded(a.kind) && !a.lost);
-    comments.sort((a, b) => (a.from ?? -1) - (b.from ?? -1) || String(a.item.created).localeCompare(String(b.item.created)));
+    const inOrder = (a: Shown, b: Shown) => (a.from ?? -1) - (b.from ?? -1) || String(a.item.created).localeCompare(String(b.item.created));
+    const comments = all.filter((a) => open(a) && !a.lost).sort(inOrder);
+    const resolved = all.filter((a) => threaded(a.kind) && a.resolved).sort(inOrder);
     const shownIds = new Set(comments.map((c) => c.id));
 
     const entry = (a: Shown, isReply: boolean) => {
@@ -1188,13 +1235,13 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
         if (!isReply && state) actions.append(button('Reply', () => {
           s.replyTo = a.id;
           s.base.tell();
-        }, 'annotations-reply-button'));
+        }, 'annotations-reply-button'), button(a.resolved ? 'Reopen' : 'Resolve', () => resolveThread(s.base, doc, a.id, !a.resolved), 'annotations-resolve'));
         if (a.mine && state) {
           actions.append(button('Edit', () => {
             s.editing = a.id;
             s.base.tell();
           }, 'annotations-edit'), button('Delete', () => {
-            state.update({ remove: [a.id] });
+            removeOwn(state, a.id);
             s.base.tell();
           }, 'annotations-delete', 'danger'));
         }
@@ -1203,11 +1250,11 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
       return wrap;
     };
 
-    const list = el('div', { cls: 'comments-threads' });
-    for (const c of comments) {
+    const threadOf = (c: Shown) => {
       const thread = el('div', { cls: c.id === s.focus ? 'comments-thread comments-focus' : 'comments-thread', testid: 'annotations-thread' });
       thread.dataset.annotation = c.id;
-      if (c.about?.kind === 'passage') {
+      if (c.about?.kind === 'passage' && c.lost) thread.append(el('blockquote', { text: c.about.exact }));
+      else if (c.about?.kind === 'passage') {
         const q = button(`“${c.about.exact}”`, () => {
           s.focus = c.id;
           select(view, c);
@@ -1230,14 +1277,22 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
           s.base.tell();
         }));
       }
-      list.append(thread);
       if (c.id === s.focus) queueMicrotask(() => thread.scrollIntoView({ block: 'nearest' }));
-    }
-    if (!comments.length && !s.onDocument) list.append(el('p', { cls: 'annotations-note', text: 'No comments yet. Select some text, then Comment (⌥⌘M).' }));
+      return thread;
+    };
+    const list = el('div', { cls: 'comments-threads' }, ...comments.map(threadOf));
+    if (!comments.length && !resolved.length && !s.onDocument) list.append(el('p', { cls: 'annotations-note', text: 'No comments yet. Select some text, then Comment (⌥⌘M).' }));
     body.append(list);
 
+    if (resolved.length) {
+      const box = el('details', { cls: 'comments-lost', testid: 'annotations-resolved' }, el('summary', { text: `Resolved (${resolved.length})` }), el('div', { cls: 'comments-threads' }, ...resolved.map(threadOf)));
+      box.open = unfolded;
+      box.ontoggle = () => (unfolded = box.open);
+      body.append(box);
+    }
+
     // No longer found: comments whose passages are gone, and replies whose comments are gone. Kept, never dropped.
-    const lost = all.filter((a) => (threaded(a.kind) && a.lost) || (a.kind === 'reply' && a.about?.kind === 'annotation' && !shownIds.has(a.about.id) && !all.some((x) => x.id === (a.about as { id: string }).id && threaded(x.kind))));
+    const lost = all.filter((a) => (open(a) && a.lost) || (a.kind === 'reply' && a.about?.kind === 'annotation' && !shownIds.has(a.about.id) && !all.some((x) => x.id === (a.about as { id: string }).id && threaded(x.kind))));
     if (lost.length) {
       const box = el('details', { cls: 'comments-lost', testid: 'annotations-lost' });
       box.append(el('summary', { text: `No longer found (${lost.length})` }));
@@ -1246,7 +1301,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
         if (a.about?.kind === 'passage') row.append(el('blockquote', { text: a.about.exact }));
         const who = whoMade(ctx, a);
         row.append(el('div', { cls: 'annotations-meta', text: `${who.name} · ${when(String(a.item.created ?? ''))}`, title: a.mine ? undefined : who.title }), el('div', { cls: 'annotations-text', text: shownText(a.item) }));
-        if (a.mine && state) row.append(el('div', { cls: 'annotations-actions' }, button('Delete', () => state.update({ remove: [a.id] }), 'annotations-delete', 'danger')));
+        if (a.mine && state) row.append(el('div', { cls: 'annotations-actions' }, button('Delete', () => removeOwn(state, a.id), 'annotations-delete', 'danger')));
         box.append(row);
       }
       body.append(box);
@@ -1333,7 +1388,7 @@ export const commentsKind: ClientKind = {
   editor: (base) => editor(base),
   // A file shown as it is (0202: a PDF), with the base's context (whose route writes the files there): its passages
   // highlighted and commented on. Its panels and what it tells, by its own context.
-  shown: (ctx) => shownFile(ctx, { newItem, whoMade, when, openPanel: (id) => ownCtx?.window.open(id), notify: (text, kind) => ownCtx?.notify(text, kind) }),
+  shown: (ctx) => shownFile(ctx, { newItem, resolving, whoMade, when, openPanel: (id) => ownCtx?.window.open(id), notify: (text, kind) => ownCtx?.notify(text, kind) }),
 };
 
 // Its page part (0417 §3). Marks made on a device (0181), shown as the person's own layer and kept as highlights; the

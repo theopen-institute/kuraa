@@ -8,9 +8,11 @@
 .comments-drawing { display: block; max-width: 100%; max-height: 160px; margin: 4px 0; background: #fff; border: 1px solid var(--border, #ddd); border-radius: 4px; }
 .comments-commented { background: color-mix(in srgb, var(--accent, #c08a00) 16%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--accent, #c08a00) 45%, transparent); }
 .comments-commented-focus { background: color-mix(in srgb, var(--accent, #c08a00) 30%, transparent); }
+.comments-threads { display: flex; flex-direction: column; gap: 10px; }
 .comments-thread { border: 1px solid var(--border, #ddd); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .comments-focus { border-color: var(--accent, #c08a00); box-shadow: 0 0 0 1px var(--accent, #c08a00); }
 .comments-reply { margin-left: 12px; padding-left: 8px; border-left: 2px solid var(--border, #ddd); }
+.comments-lost[open] summary { margin-bottom: 6px; }
 .comments-lost summary { cursor: pointer; color: var(--muted, #666); }
 .comments-card { width: 320px; min-width: 0; max-width: calc(100vw - 16px); padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
 .comments-card-head { color: var(--muted, #666); font-size: 12px; }
@@ -28,7 +30,7 @@
 .comments-card-hint { margin-right: auto; color: var(--muted, #666); font-size: 11.5px; }
 .comments-card-send { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 5px; border: 1px solid var(--accent, #c08a00); background: var(--accent, #c08a00); color: var(--bg, #fff); cursor: pointer; }
 .comments-card-send:disabled { opacity: 0.45; cursor: default; }
-.comments-card-foot { border-top: 1px solid var(--border, #ddd); padding-top: 6px; }
+.comments-card-foot { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border, #ddd); padding-top: 6px; }
 
 /* Inline comments (0133): a thread in the text, set apart from the text it sits in. */
 .comments-inline { --rail: var(--accent, #2f6f5e); position: relative; margin: 0.2em 0 1.1em; padding: 8px 12px 10px 14px; border: 1px solid color-mix(in srgb, var(--rail) 22%, var(--border, #ddd)); border-left: 3px solid var(--rail); border-radius: 4px 8px 8px 4px; background: color-mix(in srgb, var(--rail) 6%, var(--surface, #fff)); color: var(--text, inherit); font: 13.5px/1.45 var(--font, system-ui); font-variant-ligatures: normal; cursor: default; user-select: text; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
@@ -37,7 +39,8 @@
 .comments-inline-icon { width: 15px; height: 15px; }
 .comments-inline-title { font-weight: 600; letter-spacing: 0.01em; }
 .comments-inline-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.comments-inline-fold { margin-left: auto; }
+.comments-inline-resolve, .comments-inline-fold { margin-left: auto; }
+.comments-inline-resolve + .comments-inline-fold { margin-left: 2px; }
 .comments-inline-faces { display: inline-flex; }
 .comments-inline-faces .comments-inline-face { width: 18px; height: 18px; font-size: 10px; margin-left: -4px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--rail) 6%, var(--surface, #fff)); }
 .comments-inline-faces .comments-inline-face:first-child { margin-left: 0; }

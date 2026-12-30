@@ -6,6 +6,7 @@
 // it is now (its open room's text, else its file).
 import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa-writer/host-kit';
 import { interchangeOf, proseWords } from '@kuraa-writer/feature-kit/workspace';
+import { inTemplates, TEMPLATES_FOLDERS } from '@kuraa-writer/templates/contract';
 import { bookItems, joinBook, type BookPart, type CompileEntry } from './book.js';
 import { isBookDocument, isCoverImage, isTemplate, STYLE_ID } from './settings.js';
 
@@ -112,7 +113,8 @@ const textOf = async (ctx: WorkspaceContext, path: string): Promise<string | nul
  * A folder ('' the top level) as its book sees it: its files, all through it, but those kept beside documents, each
  * saying whether it is a document a book is made of, with its title; its folders' orders; and the texts read for
  * them, each read once (0136: every titled document of the workspace was read to compile one folder, and the
- * folder's own a second time for their words or their text). `paths` is every file of the workspace.
+ * folder's own a second time for their words or their text). `paths` is every file of the workspace. A templates folder
+ * in it (0211) is no part of its book, but a templates folder compiled for itself is a book of its templates.
  */
 async function workspace(ctx: WorkspaceContext, folder: string): Promise<{ paths: string[]; entries: CompileEntry[]; orders: Map<string, string[]>; texts: Map<string, string | null> }> {
   const paths = await ctx.list();
@@ -121,8 +123,10 @@ async function workspace(ctx: WorkspaceContext, folder: string): Promise<{ paths
   const texts = new Map<string, string | null>();
   const at = folder.replace(/\/+$/, '');
   const prefix = at ? `${at}/` : '';
+  const templates = (await ctx.service(TEMPLATES_FOLDERS)?.list()) ?? [];
+  const ofTemplates = inTemplates(prefix, templates) !== null;
   for (const path of paths) {
-    if (!path.startsWith(prefix)) continue;
+    if (!path.startsWith(prefix) || (!ofTemplates && inTemplates(path, templates) !== null)) continue;
     const ordered = orderedFolder(path);
     if (ordered !== null) {
       const text = await ctx.read(path);

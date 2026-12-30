@@ -95,7 +95,7 @@ export class Integrator {
       [],
       [...changes.filter((c) => edits.has(c.path)).map((c) => `Kuraa-Restored: ${c.commit} ${c.path}`), ...(await this.port.trailersHere())],
     );
-    const commit = await git.writeCommit({ tree: await git.writeTree(tree, edits), parents: [merge], message: `${message}\n`, sign: (raw) => this.port.signRaw(raw), gitSigns: false });
+    const commit = await git.writeCommit({ tree: await git.writeTree(tree, edits), parents: [merge], message: `${message}\n`, sign: (raw) => this.port.signRaw(raw) });
     await (space ? this.host.bringSpace(turn, space, branch, commit) : this.host.bringBranch(turn, branch, commit));
     this.host.log(`put back ${paths.join(', ')}: kept out before what a removal named as still counting had come, and it counts`);
     return true;
@@ -307,7 +307,7 @@ export class Integrator {
       [],
       await this.port.trailersHere(),
     );
-    const commit = await this.host.git.writeCommit({ tree, parents: [theirs, own], message, sign: (raw) => this.port.signRaw(raw), gitSigns: false });
+    const commit = await this.host.git.writeCommit({ tree, parents: [theirs, own], message, sign: (raw) => this.port.signRaw(raw) });
     const outcome = await this.integrate(turn, commit, { commit, kind: 'fast-forward', conflicts: [], copies: [] });
     return { outcome, carried, beside };
   }

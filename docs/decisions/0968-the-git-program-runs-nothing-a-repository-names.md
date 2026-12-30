@@ -6,7 +6,7 @@ changes: [0136, 0248, 0285, 0321, 0804]
 # 0968 · The git program runs nothing a repository names, and a site's token goes to that site alone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0973](0973-the-rest-of-the-audit-closed.md) and [1104](1104-small-open-items-the-host.md).
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md), [1104](1104-small-open-items-the-host.md) and [1109](1109-ten-more-open-questions-answered.md).
 <!-- /made -->
 
 > Changes what the git program beside libgit2 takes from a repository's settings ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md),
@@ -92,7 +92,7 @@ start with a planted program on a PATH holding `.`, on a Mac; Git for Windows's 
 
 - Whether a commit made where the person's own settings ask for signing should be signed by the program (`-S`). It never
   was (see *Later*): signing at once would start GPG, or the SSH signer, on commits that have gone unsigned until now,
-  and a signer that waits for a passphrase would hold commits up. The owner's to decide.
+  and a signer that waits for a passphrase would hold commits up. The owner's to decide. *Decided against by [1109](1109-ten-more-open-questions-answered.md).*
 
 ## Later
 

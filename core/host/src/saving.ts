@@ -122,7 +122,7 @@ export class Saving {
       const making = rec.draft && !(await isThereAsync(abs));
       // Nothing written in it yet (0682): its id (0182) and a title typed and taken away again are not, nor its folder's
       // template untouched; it stays a draft, no file made, until something is.
-      if (making && !notText && nothingWritten(rec.type, text, (await this.host.features.draftText(rec.path)) ?? '')) return;
+      if (making && !notText && nothingWritten(rec.type, text, rec.begun ?? (await this.host.features.draftText(rec.path)) ?? '')) return;
       if (making) rec.madeIn(this.host.peers ? await this.host.peers.spaceForNew(rec.path) : null);
       try {
         if (making) await mkdir(dirname(abs), { recursive: true });

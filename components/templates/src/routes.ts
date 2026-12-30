@@ -7,13 +7,20 @@ import { S } from './strings.js';
 const FOLDER_SAID = 'folder: a folder of the workspace';
 const Folder = z.object({ folder: z.string() });
 
-/** The templates folders, their templates in order, and each folder's for new documents (by folder, '' the top level). */
+/** The day it is for whoever asks, for a template's `{{date}}`: theirs, as the host may be elsewhere. */
+const Today = z.iso.date().optional();
+
+/**
+ * The templates folders, their templates in order, and each folder's for new documents (by folder, '' the top level).
+ * With `folder`, for a new document there: the title each template begins it with, where its own has words to fill in.
+ */
 export const TEMPLATES = defineRoute({
   method: 'GET',
   path: 'templates',
+  query: z.object({ folder: z.string(FOLDER_SAID).optional(), date: Today }),
   reply: z.object({
     folders: z.array(z.string()),
-    templates: z.array(z.object({ path: z.string(), title: z.string(), folder: z.string() })),
+    templates: z.array(z.object({ path: z.string(), title: z.string(), folder: z.string(), begins: z.string().optional() })),
     defaults: z.record(z.string(), z.string()),
     /** The shapes a document may be begun from by name (0591 §2), and the shape each folder's new documents begin with. */
     shapes: z.array(z.object({ id: z.string(), name: z.string() })),
@@ -30,6 +37,7 @@ export const NEW = defineRoute({
     shape: z.string('shape: the shape it is begun from').optional(),
     folder: z.string(FOLDER_SAID).optional(),
     title: z.string(S.needsTitle),
+    date: Today,
   }),
   reply: z.object({ path: z.string() }),
 });

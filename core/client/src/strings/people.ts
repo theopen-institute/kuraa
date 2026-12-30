@@ -95,6 +95,8 @@ export const peopleStrings = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'Connected through another device in the workspace.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
+    /** Those not seen for three months (1109), folded in a list of devices. */
+    longUnused: (n: number) => `Not used for months (${n})`,
     /** Whether it has this computer's latest work (0551): connected, as it says its branch; else when it last had. */
     synced: 'synced',
     syncedTitle: 'It has all your work from this computer.',

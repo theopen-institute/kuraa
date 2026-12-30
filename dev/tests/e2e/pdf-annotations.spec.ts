@@ -1,7 +1,7 @@
 // Highlights and comments on a PDF (0202): a passage selected in a PDF of the workspace, highlighted or commented on
 // from its right-click menu (or the ＋ beside the page); each kept in the person's own file beside the PDF as a W3C annotation naming the passage by
 // its page, its quote and its place; drawn over the page in their colour, again once the page is loaded anew; a
-// comment's thread opened from its mark and replied to; a highlight taken away from its own.
+// comment's thread opened from its mark, replied to, resolved and reopened; a highlight taken away from its own.
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -53,6 +53,8 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
   const path = `sources/annotated-${Date.now().toString(36)}.pdf`;
   mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
   writeFileSync(join(E2E.dir, path), tinyPdf('Tidal flats in winter'));
+  // Taken in by the host first: told of later, the page draws the PDF afresh, and a card open over it closes.
+  await expect.poll(async () => (await (await api(`/api/history?path=${encodeURIComponent(path)}`)).json() as { commits: unknown[] }).commits.length, { timeout: 15_000 }).toBe(1);
   expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: true, by: { name: 'Ada', email: 'ada@example.org' } }) })).status).toBe(200);
   const { errors, reload } = pageErrors(page);
   try {
@@ -104,10 +106,27 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
     await expect(thread).not.toContainText('edited');
     await page.keyboard.press('Escape');
 
+    // Resolved, from its card: its mark gone; read from the panel, folded there, and reopened.
+    await clickMark(page, c.id);
+    await thread.getByTestId('inline-resolve').click();
+    await expect(thread).toHaveCount(0);
+    await expect(shown.getByTestId(`pdf-mark:annotations:${c.id}`)).toHaveCount(0);
+    await page.getByTestId('pdf-comments-open').click();
+    const resolved = page.getByTestId('pdf-comments-resolved');
+    await resolved.locator('summary').click();
+    await resolved.getByTestId(`pdf-comments-row:${c.id}`).locator('button').click();
+    await expect(thread).toContainText('2019, she says.');
+    await thread.getByTestId('inline-resolve').click();
+    await expect(resolved).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(shown.getByTestId(`pdf-mark:annotations:${c.id}`).first()).toBeVisible();
+    // One word of yours on it, the last.
+    await expect.poll(() => kinds(path)).toEqual(['commenting', 'highlighting', 'moderating', 'replying']);
+
     // The highlight, from its mark: taken away.
     await clickMark(page, h!.id);
     await page.getByTestId('pdf-highlight-remove').click();
-    await expect.poll(() => kinds(path)).toEqual(['commenting', 'replying']);
+    await expect.poll(() => kinds(path)).toEqual(['commenting', 'moderating', 'replying']);
     await expect(shown.getByTestId(`pdf-mark:annotations:${h!.id}`)).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {

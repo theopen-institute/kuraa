@@ -40,7 +40,7 @@ export interface Crossref {
   id: string;
   kind: string;
   number: string;
-  /** Its caption's text, where it has one (a figure's description, a table's caption). */
+  /** Its caption's text, where it has one (a figure's description, a table's caption, a section's title). */
   caption: string;
   pos: number;
   /** A figure within a figure (a panel's), lettered: `(a)`. */
@@ -61,11 +61,15 @@ function labelOf(attrs: unknown): string {
   return id && crossrefKind(id) ? id : '';
 }
 
+/** A heading's attributes, `-` read as what it is short for: `.unnumbered`. */
+const headingAttrs = (attrs: unknown) => String(attrs ?? '').replace(/([{\s])-(?=[\s}])/, '$1.unnumbered');
+
 const read = new WeakMap<PMNode, Map<string, Crossref>>();
 
 /**
  * What a document numbers, by label, in its order: each kind counted on its own through the document; a section by
- * its place among the headings (`2.1`); a figure within a figure lettered after its panel's number (`1a`). Read once
+ * its place among the headings that are numbered (`2.1`), one marked as not (`{-}`, `.unnumbered`) having no number
+ * (1117), as Pandoc counts them; a figure within a figure lettered after its panel's number (`1a`). Read once
  * for each state of the document.
  */
 export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
@@ -88,12 +92,18 @@ export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
     if (panel && pos >= panel.end) panel = null;
     const name = node.type.name;
     if (name === 'heading') {
+      const attrs = headingAttrs(node.attrs.attrs);
+      const id = labelOf(attrs);
+      const labelled = crossrefKind(id) === 'sec';
+      if (parseAttrs(attrs).classes.includes('unnumbered')) {
+        if (labelled) add(id, { number: '', caption: node.textContent, pos });
+        return false;
+      }
       const level = Number(node.attrs.level) || 1;
       sections.length = level;
       for (let i = 0; i < level - 1; i++) sections[i] ??= 0;
       sections[level - 1] = (sections[level - 1] ?? 0) + 1;
-      const id = labelOf(node.attrs.attrs);
-      if (id && crossrefKind(id) === 'sec') add(id, { number: sections.join('.'), caption: node.textContent, pos });
+      if (labelled) add(id, { number: sections.join('.'), caption: node.textContent, pos });
       return false;
     }
     if (name === 'image') {
@@ -153,13 +163,13 @@ export function crossrefNumber(c: Crossref): string {
   return c.sub ? `${c.number.slice(0, -1)} (${c.number.slice(-1)})` : c.number;
 }
 
-/** What a numbered thing is, in a tooltip or the @ picker: "Figure 2: The harbour"; a glossary's term "Glossary: entropy". */
+/** What a numbered thing is, in a tooltip or the @ picker: "Figure 2: The harbour"; a glossary's term "Glossary: entropy", a section without a number "Section: Preface". */
 export function crossrefDescription(c: Crossref): string {
-  return c.kind === 'gls' ? `Glossary: ${c.caption}` : [crossrefText(c), c.caption].filter(Boolean).join(': ');
+  return !c.number ? `${CROSSREF_KINDS[c.kind]}: ${c.caption}` : [crossrefText(c), c.caption].filter(Boolean).join(': ');
 }
 
-/** What a reference to a label says, "Figure 2", "Figure 1 (a)"; the number alone where it is suppressed (`-@fig-a`). */
+/** What a reference to a label says, "Figure 2", "Figure 1 (a)"; the number alone where it is suppressed (`-@fig-a`). What has no number says itself: a glossary's term, a section's title (1117). */
 export function crossrefText(c: Crossref, bare = false): string {
-  if (c.kind === 'gls') return c.caption;
+  if (!c.number) return c.caption;
   return bare ? crossrefNumber(c) : `${CROSSREF_KINDS[c.kind]} ${crossrefNumber(c)}`;
 }

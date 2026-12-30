@@ -265,6 +265,7 @@ export const settingsStrings = {
     free: message('{free} free of {size} on this disk.', 'free', 'size'),
     /** What is kept of workspaces deleted or taken off, where there is no Trash (a phone): thirty days (0900). */
     kept: message('Removed workspaces, kept for 30 days: {size}.', 'size'),
+    tools: message('Packages, tools and caches: {size}.', 'size'),
     each: message('Each of the {count} workspaces', 'count'),
     workspace: 'Workspace',
     folder: 'Folder',
@@ -365,6 +366,7 @@ export const settingsStrings = {
     proposed: 'Something in People is waiting for your decision.',
     recordsFast: message('{day, plural, one {# change} other {# changes}} to this workspace’s people, devices and permissions in the last day, more than in the whole week before ({week}). Each is kept for good on every device: check People for anything repeating.', 'day', 'week'),
     see: 'See People',
+    yourServers: 'See Your servers',
     notCarried: message('Kuraa couldn’t finish updating this workspace for this version: {what} ({why}). It tries again each time the workspace opens.', 'what', 'why'),
     /** 0868, step 6: a whole sealed copy that does not hold the whole history, another's or this device's own. */
     sealedRefused: message('{name}’s device sent its history with a part missing ({why}, at {at}), so this device stopped taking it in. Your files here are fine; {name}’s device has to repair its history before it can send it again.', 'name', 'at', 'why'),

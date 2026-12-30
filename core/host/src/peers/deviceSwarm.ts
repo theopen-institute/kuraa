@@ -28,6 +28,8 @@ import { wasShown, type WasSaid } from './keyBefore.js';
 const NOW = 'kuraa/now/1';
 /** How long a connection under a key of before stays open once it has said so. */
 const NOW_SAID_MS = 5_000;
+/** A DHT let go of this slowly, as the app goes away, is said in the log (Hub.suspend waits LET_GO_MS for it). */
+const LEAVING_SLOW_MS = 4000;
 /** The most keys of before one end shows on a connection. */
 const WAS_MOST = 8;
 
@@ -250,9 +252,11 @@ class DeviceSwarm {
   /**
    * The swarm brought to what its workspaces want now, one turn at a time: asked again while it turns, it turns again
    * at the end, to what is wanted then. So a phone put away, taken up and put away again in a moment ends let go of,
-   * and one taken up twice ends awake, whatever order the calls came in.
+   * and one taken up twice ends awake, whatever order the calls came in. What it says is said once, by the workspace
+   * that began the turn: the stages of coming back, and a letting go that took long, with the stage it waited longest
+   * for (read on an iPhone: telling the DHT it is leaving).
    */
-  settle(o: { log?: (m: string) => void } = {}): Promise<void> {
+  settle(log: (m: string) => void = () => undefined): Promise<void> {
     if (this.turning) return this.turning;
     if (this.wantsAsleep() === this.asleep) return Promise.resolve();
     const turn = (async () => {
@@ -260,8 +264,18 @@ class DeviceSwarm {
         // Each turn waits on Hyperswarm, so `turning` is set before this ends.
         while (this.wantsAsleep() !== this.asleep) {
           const to = this.wantsAsleep();
-          if (to) await this.swarm.suspend(o);
-          else await this.swarm.resume(o);
+          const started = Date.now();
+          let last = started;
+          let longest = { ms: 0, before: '' };
+          if (to) {
+            await this.swarm.suspend({ log: (m: string) => {
+              const ms = Date.now() - last;
+              if (ms > longest.ms) longest = { ms, before: m };
+              last = Date.now();
+            } });
+            const took = Date.now() - started;
+            if (took >= LEAVING_SLOW_MS) log(`peers: going away: letting go of the DHT took ${took} ms, ${longest.ms} ms of it before "${longest.before}"`);
+          } else await this.swarm.resume({ log: (m) => log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
           this.asleep = to;
         }
       } finally {
@@ -273,17 +287,17 @@ class DeviceSwarm {
   }
 
   /** Let go of with the app (0360), once every workspace on it has: Hyperswarm closes its connections and suspends the DHT node. */
-  suspend(seat: SwarmSeat, o: { log?: (m: string) => void }): Promise<void> {
+  suspend(seat: SwarmSeat, log?: (m: string) => void): Promise<void> {
     this.away.add(seat);
     this.back.delete(seat);
-    return this.settle(o);
+    return this.settle(log);
   }
 
   /** Taken up again, as the first workspace on it comes back. */
-  resume(seat: SwarmSeat, o: { log?: (m: string) => void }): Promise<void> {
+  resume(seat: SwarmSeat, log?: (m: string) => void): Promise<void> {
     this.away.delete(seat);
     this.back.add(seat);
-    return this.settle(o);
+    return this.settle(log);
   }
 
   /** A workspace's node gone from the swarm; the last, the swarm itself (its notices on the DHT taken back unless quitting, 0774). */
@@ -394,12 +408,12 @@ export class SwarmSeat {
     if (this.dialled.delete(key)) this.shared.undial(key);
   }
 
-  suspend(o: { log?: (m: string) => void } = {}): Promise<void> {
-    return this.shared.suspend(this, o);
+  suspend(log?: (m: string) => void): Promise<void> {
+    return this.shared.suspend(this, log);
   }
 
-  resume(o: { log?: (m: string) => void } = {}): Promise<void> {
-    return this.shared.resume(this, o);
+  resume(log?: (m: string) => void): Promise<void> {
+    return this.shared.resume(this, log);
   }
 
   /** The node closing: off its topics, dialling no one, and off the swarm, which goes with its last seat. */

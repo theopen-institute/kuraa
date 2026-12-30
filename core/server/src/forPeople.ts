@@ -150,6 +150,11 @@ export class ForPeople {
     return p;
   }
 
+  /** Who handed each workspace over (0697), by the workspace's own id. */
+  async keptBy(): Promise<Readonly<Record<string, string>>> {
+    return (await this.load()).keptFor;
+  }
+
   /** A workspace kept for a person (0697), remembered as theirs for the limits. */
   async keptFor(workspace: string, person: string): Promise<void> {
     const k = await this.load();

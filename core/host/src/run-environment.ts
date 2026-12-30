@@ -89,6 +89,9 @@ export interface RunOptions {
   renderWhereCodeRuns?: boolean;
 }
 
+/** The folders in the data folder that hold packages and tools: each engine's (runner.ts), and the tools fetched (tools.ts). */
+export const toolFolders = (dataDir = defaultDataDir()): string[] => ['engines', 'tools'].map((f) => join(dataDir, f));
+
 /** The per-user folder for data shared by workspaces on this computer. */
 export function defaultDataDir(): string {
   const home = homedir();

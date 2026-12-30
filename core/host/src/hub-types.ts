@@ -415,6 +415,8 @@ export interface JoinStatus {
    */
   step: 'pairing' | 'waiting' | JoinProgress['step'] | 'opening' | 'making' | 'syncing' | 'server' | 'backup';
   slowNetwork: boolean;
+  /** Joining by a link that names no server (0876). */
+  noServer?: true;
   from?: string;
   /** Looked for among its servers (0789): their names. */
   servers?: string;

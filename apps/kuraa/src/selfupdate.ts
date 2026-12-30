@@ -754,6 +754,7 @@ export function watchReleases(o: {
     return v && isVersion(v) && compareVersions(v, o.build.version) > 0 ? v : null;
   };
   return {
+    notes: (version) => `https://github.com/${repo}/releases/tag/v${version}`,
     newer: () => (latest && compareVersions(latest, o.build.version) > 0 && latest !== readMark(root, 'failed') && latest !== placed() ? latest : null),
     placed,
     // Built without the release key (0052): any archive matching GitHub's checksum would be taken, as autoUpdate refuses.

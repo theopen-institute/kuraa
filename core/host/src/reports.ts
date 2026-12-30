@@ -53,6 +53,8 @@ export interface Report {
   console: string[];
   /** The reports of the last joins that failed on it (0996, joinReport.ts), oldest first: none, where none did. */
   joins?: string[];
+  /** How each workspace open on it stands, in a line of counts (0744), where a person asked for the report. */
+  health?: string[];
 }
 
 /** What a report is made of, but its logs. */
@@ -138,6 +140,7 @@ export async function makeReport(logs: readonly string[], given: ReportGiven, ho
     device: given.device, workspaces: given.workspaces, logs: kept,
     console: given.console.slice(-CONSOLE_MOST).map((l) => homeAsTilde(l.slice(0, 4000), home)),
     ...(given.joins?.length ? { joins: given.joins.map((j) => homeAsTilde(j.slice(0, JOIN_MOST), home)) } : {}),
+    ...(given.health?.length ? { health: given.health } : {}),
   };
 }
 
@@ -181,6 +184,7 @@ function reportOf(v: unknown): Report | null {
     logs: items(o.logs).filter((l) => typeof l.name === 'string' && typeof l.text === 'string').map((l) => ({ name: printable(l.name as string), text: printable(l.text as string) })),
     console: (Array.isArray(o.console) ? o.console : []).filter((l): l is string => typeof l === 'string').map(printable),
     ...(Array.isArray(o.joins) && o.joins.length ? { joins: o.joins.filter((j): j is string => typeof j === 'string').map(printable) } : {}),
+    ...(Array.isArray(o.health) && o.health.length ? { health: o.health.filter((l): l is string => typeof l === 'string').map(printable) } : {}),
   };
 }
 

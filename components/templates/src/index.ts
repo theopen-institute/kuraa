@@ -6,7 +6,8 @@
 // template (its text as it is now, with the title given), and a template from a
 // document. The same file names the template a folder's new documents begin
 // with (`new`): a draft there begins with it (`draftText`), and the name follows
-// the template when it is renamed or moved, and is forgotten when it is deleted.
+// the template when it is renamed or moved, and is forgotten when it is deleted. A folder that names none takes the
+// nearest folder's above it (1111).
 // A new document's text has the template's words filled in, `{{date}}`, `{{name}}` and `{{folder}}` (./fill.ts).
 //
 // With shapes (0591): where a folder names no template, a draft there begins with what Shapes says a shape begins it
@@ -19,7 +20,7 @@
 //                POST new {template|shape, folder, title, date}  a new document from a template or a shape, in a folder
 //                POST folder {folder}                         a folder made a templates folder
 //                DELETE folder?folder=                        an ordinary folder again (its documents stay)
-//                POST default {folder, template|shape|null}   what a folder's new documents begin with ('' the top level), or nothing
+//                POST default {folder, template|shape|null}   what a folder's new documents begin with ('' the top level), or nothing (then as the folder above, or blank)
 //                POST save {path}                             a document copied into a templates folder (one made if none)
 //   it offers    templates.folders 1.0: the templates folders, for what counts or gathers the workspace's writing (Word
 //                counts, Export)
@@ -33,7 +34,7 @@ import { inTemplates, TEMPLATES_FOLDERS } from './contract.js';
 import { fillIn, type Fills } from './fill.js';
 import { DEFAULT, MAKE_FOLDER, NEW, SAVE, TEMPLATES, UNMAKE_FOLDER } from './routes.js';
 import { S } from './strings.js';
-import { draftFrom, followRename, fromTemplate, goneWith, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './templates.js';
+import { choiceFor, draftFrom, followRename, fromTemplate, goneWith, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './templates.js';
 
 export { inTemplates, TEMPLATES_FOLDERS, type TemplatesFolders } from './contract.js';
 export { TEMPLATES_FILE, draftFrom, followRename, fromTemplate, goneWith, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile, type TemplatesFile } from './templates.js';
@@ -137,15 +138,16 @@ export const templatesFeature = defineHost({
     }
 
     /**
-     * What a draft begins with (0097; step 2): the template its folder names, as it is now, its words filled in for who
+     * What a draft begins with (0097; step 2): the template its folder names, or the nearest above it that names one
+     * (1111), as it is now, its words filled in for who
      * makes it (`by`), its title taken away; only a template of the draft's own kind (a Markdown template for a Markdown
-     * document). None where the folder names none, or what it names is not a template here now.
+     * document). None where no folder names one, or what it names is not a template here now.
      */
     async function draftText(path: string, by: DraftBy | null = null): Promise<string | null> {
-      const file = readTemplatesFile((await ctx.read(templatesFileOf(folderOf(path)))) ?? '');
-      const named = file.new;
-      // No template named: a shape's beginning, the one the folder names or one applying to the draft where it is (0591 §1).
-      if (!named) return starter(path, file.shape ?? undefined);
+      const file = (await choiceFor(folderOf(path), async (f) => readTemplatesFile((await ctx.read(templatesFileOf(f))) ?? '')))?.file;
+      const named = file?.new;
+      // No template named: a shape's beginning, the one named or one applying to the draft where it is (0591 §1).
+      if (!named) return starter(path, file?.shape ?? undefined);
       const type = ctx.typeOf(path);
       const paths = await ctx.list();
       if (!type || ctx.typeOf(named)?.id !== type.id || !(await isTemplate(named, paths))) return null;
@@ -265,7 +267,16 @@ export const templatesFeature = defineHost({
             const begins = fills ? fillIn(t.title, fills) : t.title;
             return begins === t.title ? t : { ...t, begins };
           });
-          return { folders, templates, defaults, shapes: await startable(), shapeDefaults };
+          const shapes = await startable();
+          // What the folder's new documents begin with where it says nothing itself: the choice above it (1111).
+          let above: { folder: string; title: string } | null = null;
+          if (query.folder && !files.get(query.folder)?.templates) {
+            const chosen = await choiceFor(folderOf(folderParam(query.folder, true)), (f) => files.get(f));
+            const title = chosen && (templates.find((t) => t.path === chosen.file.new)?.title ?? shapes.find((s) => s.id === chosen.file.shape)?.name);
+            if (chosen && title) above = { folder: chosen.folder, title };
+          }
+          const blanks = [...files].filter(([, t]) => t.blank).map(([f]) => f);
+          return { folders, templates, defaults, shapes, shapeDefaults, blanks, above };
         }),
         route(NEW, ({ body, person }) => fromOne(body, person)),
         route(SAVE, ({ body, person }) => save(body.path, person)),
@@ -291,11 +302,12 @@ export const templatesFeature = defineHost({
           const paths = await ctx.list();
           if (template !== null && !(await isTemplate(template, paths))) throw routeError('bad-request', S.notTemplate(template));
           if (shape !== null && !(await startable()).some((s) => s.id === shape)) throw routeError('bad-request', S.notShape(shape));
-          const was = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null, shape: null };
-          if (was.new !== template || (was.shape ?? null) !== shape) {
+          const blank = template === null && shape === null && !!body.blank;
+          const { blank: wasBlank, ...was } = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null, shape: null };
+          if (was.new !== template || (was.shape ?? null) !== shape || !!wasBlank !== blank) {
             const where = folder || 'the top level';
-            const message = template ? `New documents in ${where} from template ${template}` : shape ? `New documents in ${where} of shape ${shape}` : `New documents in ${where} blank`;
-            await saveFile(folder, { ...was, new: template, shape }, message, person);
+            const message = template ? `New documents in ${where} from template ${template}` : shape ? `New documents in ${where} of shape ${shape}` : blank ? `New documents in ${where} blank` : `New documents in ${where} as in the folder above`;
+            await saveFile(folder, { ...was, new: template, shape, ...(blank ? { blank } : {}) }, message, person);
           }
           return { folder, template, shape };
         }),

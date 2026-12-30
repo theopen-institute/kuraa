@@ -8,18 +8,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-240 not decided and 388 left for later, in 326 records.
+232 not decided and 388 left for later, in 324 records.
 
-- [Writing in the editor](#writing-in-the-editor): 29
+- [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 42
-- [Reading and research](#reading-and-research): 92
-- [The window](#the-window): 107
+- [Reading and research](#reading-and-research): 90
+- [The window](#the-window): 106
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
-- [Running code](#running-code): 6
+- [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
-- [Identity, keys and permissions](#identity-keys-and-permissions): 99
+- [Identity, keys and permissions](#identity-keys-and-permissions): 98
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 49
+- [Components and the core](#components-and-the-core): 47
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
@@ -119,12 +119,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0904-a-testers-fifth-round-the-editor-group.md#not-decided)):
 
 - Whether a rename in a folder kept by name should arrange the folder (above).
-
-### [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) The cursor at the end on opening; folders a drag opened, shut again
-
-*Not decided* ([Not decided](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#not-decided)):
-
-- Folders' open state for each device: The owner chose to keep it for each device, on being told that it already was.
 
 ### [0987](0987-codes-on-a-phone-as-comments-are.md) Codes on a phone as comments are, and a selection that leaves the margin alone
 
@@ -338,7 +332,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0202-highlights-and-comments-on-pdfs.md#not-decided)):
 
-- Comments' Markdown: shown as typed, as the inline thread shows it.
 - PDFs with no text (scans): nothing to select.
 
 ### [0214](0214-reading-pdfs.md) Reading PDFs: where you were, and their comments in the panel
@@ -503,7 +496,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0692-the-cursor-and-the-reading-apart.md#not-decided)):
 
 - One touch to move the reading on a phone, for those who mostly listen: say, a tap moving the reading while the keyboard is down and the cursor while it is up.
-- A key for Read from the cursor: None yet: the player's button and ⌥-click.
 
 ### [0695](0695-reading-on-in-the-background.md) Reading on in the background
 
@@ -726,12 +718,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether the menu should show each view's icon and keys.
 
-### [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) Folders dropped, large files asked about, other kinds opened in their own apps
-
-*Not decided* ([Not decided](0301-folders-dropped-large-files-asked-other-kinds-opened.md#not-decided)):
-
-- A dropped folder merged into one of its name: where the person means to add to it.
-
 ### [0343](0343-small-screens-and-touch.md) Small screens and touch: menus, tabs, a page that never scrolls sideways
 
 *Later* ([Not done](0343-small-screens-and-touch.md#not-done)):
@@ -792,8 +778,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0482-files-and-folders-pasted.md#not-decided)):
 
-- Copy within the app: ⌘C on a row of the file list, then ⌘V on a folder, to make a copy of a document or folder in the workspace (or another workspace); and ⌘C on a row putting the file on the computer's clipboard,…
-- A file pasted in a document's text (not a picture) added beside the document and linked from the text.
 - Paste: in a folder's menu: a page can read only text and pictures from the clipboard when asked, not files, so it would need the desktop app to read them for it.
 
 ### [0489](0489-panes-of-any-shape.md) Panes of any shape, with little to see
@@ -998,6 +982,13 @@ not listed. See the [index](README.md) for the records themselves.
 - Two devices that each change your shortcuts (or another setting dated whole) while apart still keep only the later one's when their settings meet: the file dates the list, not each entry.
 - What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked for, and many packs gathered at once in a single call.
 
+### [1111](1111-ten-more-open-questions-answered-again.md) Ten more open questions, on files, templates and reading
+
+*Not decided* ([Not decided](1111-ten-more-open-questions-answered-again.md#not-decided)):
+
+- A private folder for people who are not admins: It would need a rule of the policy: a folder's readers set by whoever makes it, for a folder not there yet.
+- A copy pasted in another workspace, or in the Finder: For the Finder, a row can be dragged out (0469); to another workspace, moved (0393).
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -1051,7 +1042,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0842-a-sessions-state-named-and-kept.md#not-decided)):
 
 - Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget.
-- Whether "ran out of order" should be quieter where the only runs since were of the chunk itself or below it (editing a plot and running it again, where the state above it was not kept): exact now, it may be too loud.
 
 *Later* ([Later](0842-a-sessions-state-named-and-kept.md#later)):
 
@@ -1484,7 +1474,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0687-new-private-file.md#not-decided)):
 
 - Search, links and graph views may still find the owner's not-listed files: only the file list (and what is chosen from it, as quick open) leaves them out.
-- A New private folder: a folder's Permissions… may now leave its maker alone, but ＋ offers no such item.
 
 ### [0689](0689-continuity-carried-further.md) Continuity carried further
 
@@ -1975,7 +1964,7 @@ not listed. See the [index](README.md) for the records themselves.
 - Templates of other kinds of file (a data file, a script): a template is a document with a title.
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is in the tree's menus).
 - A template's companions (comments, its images folder) copied with it.
-- A folder's template for new documents taken by the folders inside it, or New document making a document of the template's kind (an R Markdown template for an R Markdown document).
+- New document making a document of the template's kind (an R Markdown template for an R Markdown document).
 
 ### [0403](0403-one-manifest-versioned-points.md) A component said by its manifest alone; everything it meets a point with a version
 
@@ -2114,13 +2103,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1001-a-server-takes-components.md#later)):
 
 - A server's components' settings on that server's page in the app, for its owner alone (Not decided's second item, settled).
-
-### [1033](1033-a-khaanis-favorites.md) A Khaani's favorites, first in each list
-
-*Not decided* ([Not decided](1033-a-khaanis-favorites.md#not-decided)):
-
-- Favorites of one's own, beside the project's.
-- A star in the calendar, and under an open document's title.
 
 ## The desktop and phone apps
 

@@ -13,6 +13,7 @@ import { browserStorage } from '@kuraa-writer/page-kit';
 import { composer } from './commentbox.js';
 import { lineIcon } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
+import { written } from './written.js';
 
 export interface Message {
   id: string;
@@ -286,7 +287,11 @@ export function threadView(o: ThreadOptions): ThreadView {
             draw();
           },
         }));
-      } else body.append(make('div', 'comments-inline-text', m.text));
+      } else {
+        const text = make('div', 'comments-inline-text');
+        text.append(...written(m.text));
+        body.append(text);
+      }
       row.append(face, body);
       list.append(row);
     }

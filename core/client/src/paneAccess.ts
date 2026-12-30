@@ -38,6 +38,8 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   const sharedKnown = ref(false);
   /** Whether this person owns the open workspace (0110): their New private file is theirs alone, and says nothing (0687). */
   const youOwn = ref(false);
+  /** Whether this person is an admin of the open workspace: a folder's readers are an admin's to say (0069), so New private folder theirs (1111). */
+  const youAdmin = ref(false);
   /** Sealed (0073): each file read by its readers alone; `ownerReads`, the owner too, by the workspace's rule (step 5). */
   const sealed = ref<{ ownerReads: boolean } | null>(null);
   /** Private files sealed in a workspace not sealed (0938): kept from its servers, not from its owner. */
@@ -50,6 +52,7 @@ export function usePaneAccess(ctx: PaneAccessContext) {
       sharedWithDevices.value = peers.enabled;
       const people = peers.enabled ? peers.people : null;
       youOwn.value = !!people?.owner && people.owner === people.people.find((p) => p.you)?.id;
+      youAdmin.value = !!people?.founded && people.admin;
       sealed.value = people?.sealed ?? null;
       privateSealed.value = !!people?.privateSealed?.on;
       sharedKnown.value = true;
@@ -57,6 +60,7 @@ export function usePaneAccess(ctx: PaneAccessContext) {
       if (asked !== api.value) return;
       sharedWithDevices.value = false;
       youOwn.value = false;
+      youAdmin.value = false;
       sealed.value = null;
       privateSealed.value = false;
       sharedKnown.value = true;
@@ -113,11 +117,12 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   watch([api, ready], () => {
     sharedWithDevices.value = false;
     youOwn.value = false;
+    youAdmin.value = false;
     sealed.value = null;
     privateSealed.value = false;
     sharedKnown.value = false;
     if (ready.value) void checkShared();
   }, { immediate: true });
 
-  return { sharedWithDevices, sharedKnown, youOwn, sealed, privateSealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly };
+  return { sharedWithDevices, sharedKnown, youOwn, youAdmin, sealed, privateSealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly };
 }

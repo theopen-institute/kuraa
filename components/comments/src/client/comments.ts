@@ -37,6 +37,7 @@ import { RECENT } from '../routes.js';
 import { composer as cardComposer, openCard, type Card } from './commentbox.js';
 import { threadView, type Thread, type ThreadView } from './inline.js';
 import { mountShownComments, onShownComments, shownCommentsOf, shownFile } from './shown.js';
+import { written } from './written.js';
 
 const COMMENT_KEYS = 'Mod-Alt-m';
 const INLINE_KEYS = 'Mod-Alt-Shift-m';
@@ -1230,7 +1231,9 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
           s.base.tell();
         }, textOf(a.item)));
       } else {
-        wrap.append(el('div', { cls: 'annotations-text', text: shownText(a.item) }), ...[drawingEl(a.item)].filter((x): x is HTMLElement => !!x));
+        const text = el('div', { cls: 'annotations-text' });
+        text.append(...written(shownText(a.item)));
+        wrap.append(text, ...[drawingEl(a.item)].filter((x): x is HTMLElement => !!x));
         const actions = el('div', { cls: 'annotations-actions' });
         if (!isReply && state) actions.append(button('Reply', () => {
           s.replyTo = a.id;

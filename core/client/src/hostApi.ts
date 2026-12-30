@@ -312,6 +312,10 @@ export class HostApi {
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
     return this.call(WRITING.image, { query: { doc, name, by: by.name, email: by.email }, body: image });
   }
+  /** Keep a file of any kind with a document, as one of its own (1111); its path, and its address relative to the document. */
+  addOwnFile(doc: string, name: string, file: Blob, by: { name: string; email: string }) {
+    return this.call(WRITING.ownFile, { query: { doc, name, by: by.name, email: by.email }, body: file });
+  }
   /** Keep an image in a folder ('' the top) as a file of its own (0209); its path, and whether the same image was there already. */
   addFolderImage(folder: string, name: string, image: Blob, by: { name: string; email: string }) {
     return this.call(WRITING.folderImage, { query: { folder, name, by: by.name, email: by.email }, body: image });
@@ -347,12 +351,15 @@ export class HostApi {
   storage() { return this.call(HISTORY.storage); }
   /** Who made a commit, and when (ISO). */
   commitInfo(hash: string) { return this.call(HISTORY.commit, { params: { hash } }); }
-  createFolder(path: string) { return this.call(FILES.folder, { body: { path, by: credited() } }); }
+  /** A new folder; `private` (1111): what is made in it read by its maker alone, as a private file is. */
+  createFolder(path: string, o: { private?: boolean } = {}) { return this.call(FILES.folder, { body: { path, ...(o.private ? { private: true as const } : {}), by: credited() } }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
   appendToFile(path: string, text: string, by: Asker | null = credited()) { return this.call(FILES.append, { body: { path, text, by } }); }
   /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
   createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}), by: credited() } }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
+  /** Files and folders copied into a folder ('' the top) of the workspace (1111): where each copy is. */
+  copyFiles(paths: string[], folder: string) { return this.call(FILES.copy, { body: { paths, folder, by: credited() } }); }
   renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title, by: credited() } }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
   deleteFile(path: string) { return this.call(FILES.delete, { query: { path, ...creditedQuery() } }); }

@@ -14,6 +14,8 @@ export const S = {
   chooseDefault: 'Template for new documents…',
   defaultHeading: (where: string | null) => (where ? `New documents in ${q(where)} begin with` : 'New documents at the top level begin with'),
   blank: 'A blank document',
+  /** First in an inner folder's list (1111): what the nearest folder above that has a choice begins its new documents with. */
+  asAbove: (where: string | null, title: string) => `As ${where ? `in ${q(where)}` : 'at the top level'}: ${title}`,
   save: 'Save',
   defaultSet: (template: string, where: string | null) => `New documents ${where ? `in ${q(where)}` : 'at the top level'} begin with ${q(template)}.`,
   defaultCleared: (where: string | null) => `New documents ${where ? `in ${q(where)}` : 'at the top level'} are blank.`,

@@ -2014,7 +2014,7 @@ export class Host implements HostPorts, HostServed {
     return this.making.replaceFolder(folder, files, o);
   }
 
-  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     return this.making.createFiles(files, o);
   }
 

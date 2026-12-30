@@ -28,7 +28,8 @@
     },
     "provides": {
       "files.rows": "1.0"
-    }
+    },
+    "may": ["notify"]
   },
   "exports": {
     "./package.json": "./package.json",

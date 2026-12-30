@@ -132,18 +132,30 @@ export interface AddedImage {
  */
 export async function addImage(host: WritingHost, doc: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedImage> {
   const { bytes, ext, removed } = cleaned(host, given);
+  return { ...(await keepOwn(host, doc, safeImageName(name, ext), bytes, 'image', by)), size: bytes.length, removed };
+}
+
+/** Keep a file of any kind as one of a document's own files (1111), as `addImage` keeps an image: under its own name. */
+export async function addOwnFile(host: WritingHost, doc: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<{ path: string; src: string }> {
+  const kept = folderFileName(name);
+  const bytes = documentImage(kept, given) ? cleaned(host, given).bytes : await keptBy(host, kept, given);
+  return keepOwn(host, doc, kept, bytes, 'file', by);
+}
+
+/** Bytes kept in a document's own files' folder under a name not yet taken, or the same file's: where, and its address from the document. */
+async function keepOwn(host: WritingHost, doc: string, base: string, bytes: Buffer, what: 'image' | 'file', by?: { name: string; email: string; color: string } | null): Promise<{ path: string; src: string }> {
   const docPath = host.relPath(doc);
   if (host.peers && !(await host.peers.access(docPath)).canWrite) throw new HttpError(403, `You can’t change ${docPath}, so you can’t add to its files.`);
   const folder = filesFolderOf(docPath);
-  const base = safeImageName(name, ext);
-  const stem = base.slice(0, -(ext.length + 1));
+  const ext = /\.[A-Za-z0-9]{1,10}$/.exec(base)?.[0] ?? '';
+  const stem = base.slice(0, base.length - ext.length);
   const hash = hashing('sha256').update(bytes).digest('hex');
   return host.serial(async (turn) => {
     // Not while git is busy outside the app (a rebase, a merge): 409 until it is done.
     await host.requireWritable();
     let path: string;
     for (let n = 1; ; n++) {
-      path = `${folder}/${n === 1 ? stem : `${stem}-${n}`}.${ext}`;
+      path = `${folder}/${n === 1 ? stem : `${stem}${stem.includes(' ') ? ' ' : '-'}${n}`}${ext}`;
       // resolvePath refuses the folder or file if it is (or goes through) a link.
       const abs = host.resolvePath(path);
       const there = await whatIsAt(abs, bytes.length, hash);
@@ -154,16 +166,15 @@ export async function addImage(host: WritingHost, doc: string, name: string, giv
         // In the document's space (a document of its own audience), else where a file made there goes (0069).
         const space = host.spaceOf(docPath) ?? (host.peers ? await host.peers.spaceForNew(path) : null);
         const coAuthors = creditFor(by);
-        if (space) await host.commitIntoSpace(turn, space, [path], `Add image ${path}`, coAuthors);
-        else await host.commitPaths(turn, [path], `Add image ${path}`, coAuthors);
+        if (space) await host.commitIntoSpace(turn, space, [path], `Add ${what} ${path}`, coAuthors);
+        else await host.commitPaths(turn, [path], `Add ${what} ${path}`, coAuthors);
         break;
       }
-      // The same image already there: use it.
+      // The same one already there: use it.
       if (there === 'same') break;
     }
     // As the document writes it: relative to its folder (spaces and the like made safe).
-    const src = encodeURI(relativeTarget(docPath, path));
-    return { path, src, size: bytes.length, removed };
+    return { path, src: encodeURI(relativeTarget(docPath, path)) };
   });
 }
 
@@ -322,12 +333,12 @@ export interface AddedFiles {
  *
  * - **A file on its own** (`Budget.xlsx`): a name taken numbered (`Budget 2.xlsx`); the same file already there under
  *   it kept once.
- * - **A file in a dropped folder** (`Notes/2026/a.md`): exactly there, the folder made; the page chose a folder name not
- *   taken (`Notes 2`), so a file there already is left out, said.
+ * - **A file in a dropped folder** (`Notes/2026/a.md`): there, the folder made, or merged into the one there (1111),
+ *   which the page asks about first; named as one on its own is, so that nothing there is written over.
  * - **An empty folder** (`folders`: a dropped folder with nothing in it, or one in a dropped folder, `Notes/drafts`):
  *   made there with a `.gitkeep`, as a new folder is, as git keeps no empty folders; one there already left out, said.
  *
- * One too large, not an image though named as one, or named twice is left out and said; the others are added. Made
+ * One too large, or not an image though named as one, is left out and said; the others are added. Made
  * as any new file is (`createFiles`): only where this person may add files, into the space a file made there goes to.
  */
 export async function addFilesToFolder(host: WritingHost, folder: string, files: FileToAdd[], by?: { name: string; email: string; color: string } | null, folders: string[] = []): Promise<AddedFiles> {
@@ -356,25 +367,16 @@ export async function addFilesToFolder(host: WritingHost, folder: string, files:
       skipped.push({ path: f.path, why: TOO_LARGE_FILE });
       continue;
     } else bytes = await keptBy(host, safe[safe.length - 1]!, bytes);
-    if (safe.length > 1) {
-      const path = under(safe.join('/'));
-      if (!(await free(path))) {
-        skipped.push({ path: f.path, why: claimed.has(path.toLowerCase()) ? `${path} is named twice` : `${path} is there already` });
-        continue;
-      }
-      claimed.add(path.toLowerCase());
-      ready.push({ from: f.path, path, bytes });
-      continue;
-    }
-    // On its own: numbered as it is named where the name is taken; the same file there already, kept once.
-    const base = safe[0]!;
+    // Numbered as it is named where the name is taken; the same file there already, kept once.
+    const base = safe.pop()!;
+    const into = safe.map((n) => `${n}/`).join('');
     const ext = /\.[A-Za-z0-9]{1,10}$/.exec(base)?.[0] ?? '';
     const stem = base.slice(0, base.length - ext.length);
     const join = stem.includes(' ') ? ' ' : '-';
     const hash = hashing('sha256').update(bytes).digest('hex');
     for (let n = 1; ; n++) {
-      if (n === 1000) throw new HttpError(409, `Too many files named ${base} in ${dir || 'the top of the workspace'}.`);
-      const path = under(n === 1 ? base : `${stem}${join}${n}${ext}`);
+      if (n === 1000) throw new HttpError(409, `Too many files named ${base} in ${under(into) || 'the top of the workspace'}.`);
+      const path = under(into + (n === 1 ? base : `${stem}${join}${n}${ext}`));
       if (await free(path)) {
         claimed.add(path.toLowerCase());
         ready.push({ from: f.path, path, bytes });
@@ -494,6 +496,12 @@ export const writingRoutes: Route[] = [
     const { doc, name, by, email } = c.query(ImageQuery);
     const bytes = await readBytes(c.req, bodyLimit(c.req));
     return withStatus(201, await addImage(c.host, doc, name, bytes, by ? personOf({ name: by, email }) : null));
+  }),
+  // A file of any kind pasted or dropped in a document's text (1111): one of its own.
+  served(WRITING.ownFile, { body: { max: MAX_FILE_BYTES } }, async (c) => {
+    const { doc, name, by, email } = c.query(ImageQuery);
+    const bytes = await readBytes(c.req, bodyLimit(c.req), TOO_LARGE_FILE);
+    return withStatus(201, await addOwnFile(c.host, doc, name, bytes, by ? personOf({ name: by, email }) : null));
   }),
   // An image added to a folder as a file of its own (0209): dropped on the file list.
   served(WRITING.folderImage, { body: { max: MAX_IMAGE_BYTES } }, async (c) => {

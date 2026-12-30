@@ -219,20 +219,67 @@ describe('writing: images and files', () => {
     ]);
     expect(res.status).toBe(201);
     const done = (await res.json()) as { added: { path: string }[]; skipped: { path: string; why: string }[] };
-    expect(done.added.map((f) => f.path)).toEqual(['chapters/Field notes/day one.md', 'chapters/Field notes/photos/Shore.png', 'chapters/Field notes/file-con/data.csv', 'chapters/Field notes/DATA.txt']);
-    // Two names one on a computer that does not tell case apart: the second left out, said.
-    expect(done.skipped).toMatchObject([{ path: 'Field notes/data.TXT', why: expect.stringContaining('named twice') }]);
+    expect(done.added.map((f) => f.path)).toEqual(['chapters/Field notes/day one.md', 'chapters/Field notes/photos/Shore.png', 'chapters/Field notes/file-con/data.csv', 'chapters/Field notes/DATA.txt', 'chapters/Field notes/data-2.TXT']);
+    // Two names one on a computer that does not tell case apart: the second numbered.
+    expect(done.skipped).toEqual([]);
     expect(readFileSync(join(dir, 'chapters/Field notes/photos/Shore.png')).equals(PNG)).toBe(true);
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add 4 files to chapters');
-    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').trim().split('\n')).toHaveLength(4);
-    // A file of a dropped folder there already: left out, said; the others added.
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add 5 files to chapters');
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').trim().split('\n')).toHaveLength(5);
+    // Merged into the folder there (1111): a name taken numbered, the same file kept once, nothing written over.
     const again = (await (await addFiles('chapters', [
       { path: 'Field notes/day one.md', body: Buffer.from('# Changed\n') },
       { path: 'Field notes/day two.md', body: Buffer.from('# Day two\n') },
-    ])).json()) as { added: { path: string }[]; skipped: { path: string; why: string }[] };
-    expect(again.added.map((f) => f.path)).toEqual(['chapters/Field notes/day two.md']);
-    expect(again.skipped).toMatchObject([{ path: 'Field notes/day one.md', why: expect.stringContaining('there already') }]);
+      { path: 'Field notes/DATA.txt', body: Buffer.from('1') },
+    ])).json()) as { added: { path: string; existed: boolean }[]; skipped: { path: string; why: string }[] };
+    expect(again.added.filter((f) => !f.existed).map((f) => f.path)).toEqual(['chapters/Field notes/day one 2.md', 'chapters/Field notes/day two.md']);
+    expect(again.added.filter((f) => f.existed).map((f) => f.path)).toEqual(['chapters/Field notes/DATA.txt']);
+    expect(again.skipped).toEqual([]);
     expect(readFileSync(join(dir, 'chapters/Field notes/day one.md'), 'utf8')).toBe('# Day one\n');
+  });
+
+  it('keeps a file of any kind with a document, as one of its own files (1111)', async () => {
+    const keep = (body: string) => call('/api/own-files?doc=chapters/one.md&name=Budget%202026.xlsx&by=Ada&email=ada@example.org', { method: 'POST', body });
+    expect(await (await keep('PK\x03\x04 one')).json()).toEqual({ path: 'chapters/one.md.files/Budget 2026.xlsx', src: 'one.md.files/Budget%202026.xlsx' });
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add file chapters/one.md.files/Budget 2026.xlsx');
+    // The same one again is kept once; another of its name is numbered.
+    expect(await (await keep('PK\x03\x04 one')).json()).toMatchObject({ path: 'chapters/one.md.files/Budget 2026.xlsx' });
+    expect(await (await keep('PK\x03\x04 two')).json()).toMatchObject({ path: 'chapters/one.md.files/Budget 2026 2.xlsx' });
+  });
+
+  it('copies files and folders within the workspace: each a document of its own, what is kept with it too (1111)', async () => {
+    mkdirSync(join(dir, 'chapters/one.md.files'));
+    mkdirSync(join(dir, 'chapters/one.md.annotations'));
+    writeFileSync(join(dir, 'chapters/one.md'), '---\ntitle: One\nkuraa-document-id: aaaa1111\n---\n\n![Plot](one.md.files/plot.png) and [two](two.md).\n');
+    writeFileSync(join(dir, 'chapters/one.md.files/plot.png'), PNG);
+    writeFileSync(join(dir, 'chapters/two.md'), '---\ntitle: Two\n---\n\nSee [one](one.md), and [the references](../refs.bib).\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Two');
+    const copy = async (paths: string[], folder: string) => (await call('/api/files/copy', { method: 'POST', body: JSON.stringify({ paths, folder }), headers: { 'content-type': 'application/json' } }));
+    const text = (p: string) => readFileSync(join(dir, p), 'utf8');
+
+    // Beside itself: its name numbered, its title with it; its picture its own, an id of its own.
+    const one = await copy(['chapters/one.md'], 'chapters');
+    expect([one.status, await one.json()]).toEqual([201, { copies: [{ path: 'chapters/one-2.md', folder: false }] }]);
+    expect(text('chapters/one-2.md')).toContain('title: One 2');
+    expect(text('chapters/one-2.md')).toContain('![Plot](one-2.md.files/plot.png) and [two](two.md).');
+    expect(text('chapters/one-2.md')).toMatch(/kuraa-document-id: /);
+    expect(text('chapters/one-2.md')).not.toContain('aaaa1111');
+    expect(readFileSync(join(dir, 'chapters/one-2.md.files/plot.png')).equals(PNG)).toBe(true);
+    expect(text('chapters/one.md')).toContain('title: One\n');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Copy chapters/one.md to chapters/one-2.md');
+
+    // A folder, into another: its documents name each other there, and what is outside it as before.
+    mkdirSync(join(dir, 'drafts'));
+    expect(await (await copy(['chapters/', 'chapters/two.md'], 'drafts')).json()).toEqual({ copies: [{ path: 'drafts/chapters', folder: true }] });
+    expect(text('drafts/chapters/two.md')).toContain('See [one](one.md), and [the references](../../refs.bib).');
+    expect(text('drafts/chapters/two.md')).toContain('title: Two\n');
+    // And into itself: a copy inside, not one within one.
+    expect(await (await copy(['drafts'], 'drafts')).json()).toEqual({ copies: [{ path: 'drafts/drafts', folder: true }] });
+    expect(readdirSync(join(dir, 'drafts/drafts'))).toEqual(['chapters']);
+
+    expect((await copy(['missing.md'], '')).status).toBe(404);
+    expect((await copy(['chapters/one.md'], '../elsewhere')).status).toBe(400);
+    expect((await copy(['.git/config'], '')).status).toBe(400);
   });
 
   it('makes a dropped folder\'s empty folders, and an empty folder dropped alone, with a .gitkeep, in the same commit', async () => {

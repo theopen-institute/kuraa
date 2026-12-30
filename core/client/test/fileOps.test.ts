@@ -52,6 +52,7 @@ function twoWorkspaces() {
     registry: () => ({ resolve: () => null }) as unknown as TypeRegistry,
     shared: () => false,
     youOwn: () => true,
+    youAdmin: () => true,
     sealed: () => null,
     privateSealed: () => false,
     orders: () => ({}),

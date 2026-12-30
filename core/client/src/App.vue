@@ -671,7 +671,7 @@ async function openMatch(p: string, target: MatchTarget) {
 
 // Who may change each pane's file, its link outside the workspace, whether the workspace syncs with other devices:
 // whether a pane's document is shown or edited (paneAccess.ts).
-const { sharedWithDevices, sharedKnown, youOwn, sealed, privateSealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
+const { sharedWithDevices, sharedKnown, youOwn, youAdmin, sealed, privateSealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
   historyKey,
   madeHere: (p) => madeHere.value.has(p),
   // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
@@ -688,6 +688,7 @@ const fileOps = useFileOps({
   registry: () => hostRegistry.value,
   shared: () => sharedWithDevices.value,
   youOwn: () => youOwn.value,
+  youAdmin: () => youAdmin.value,
   sealed: () => sealed.value,
   privateSealed: () => privateSealed.value,
   featureItems: (p) => fh.fileMenu(p),

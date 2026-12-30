@@ -513,6 +513,27 @@ describe('a private file (0687)', () => {
     expect(tree.files.find((f) => f.path === 'diary.md')?.readers).toBe('Only you');
   });
 
+  it('is what a file made in a private folder is, the folder’s own name kept off the workspace’s branch too (1111)', async () => {
+    const { h, dir, ada } = await workspace();
+    expect((await api(h, '/api/folders', { method: 'POST', body: JSON.stringify({ path: 'journal', private: true }) })).status).toBe(201);
+    await make(h, 'journal/monday.md', '# Monday\n');
+    const space = h.host.spaceOf('journal/monday.md');
+    expect(space).not.toBeNull();
+    expect(h.host.spaceOf('journal/.gitkeep')).toBe(space);
+    expect((await h.host.peers!.node.policy()).policy.spaces.get(space!)?.audience).toEqual([ada.id]);
+    expect(git(dir, 'log', '--format=%H', 'main', '--', 'journal')).toBe('');
+    // A name whose reading was set for a folder there before: refused, that folder's space left as it is.
+    const again = await api(h, '/api/folders', { method: 'POST', body: JSON.stringify({ path: 'plans', private: true }) });
+    expect(again.status).toBe(409);
+    expect((await h.host.peers!.permissions('plans/')).own?.read).toHaveLength(2);
+    // A copy of what is in it is read by her alone too, wherever it is made; and none goes where others read.
+    const copy = (folder: string) => api(h, '/api/files/copy', { method: 'POST', body: JSON.stringify({ paths: ['journal/monday.md'], folder }) });
+    expect((await copy('')).status).toBe(201);
+    expect(h.host.spaceOf('monday.md')).toBe(space);
+    expect(git(dir, 'log', '--format=%H', 'main', '--', 'monday.md')).toBe('');
+    expect((await copy('plans')).status).toBe(409);
+  });
+
   it('its edits kept as the host stopped, the file then deleted while no host ran, go into its space, never onto the workspace’s own branch (0823)', async () => {
     const { h, dir, again } = await workspace([], { ...FAST, flushMs: 3_600_000, idleCommitMs: 3_600_000, maxCommitMs: 3_600_000 });
     expect((await api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.md', content: '# Diary\n\nMonday.\n', private: true }) })).status).toBe(201);

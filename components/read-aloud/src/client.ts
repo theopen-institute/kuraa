@@ -22,12 +22,21 @@ const Player = defineAsyncComponent(() => import('./Player.vue'));
 const VoicesSettings = defineAsyncComponent(() => import('./VoicesSettings.vue'));
 
 const KEYS = 'Mod-Alt-r';
+const CURSOR_KEYS = 'Mod-Alt-Shift-r';
 /** The player's id. */
 const PLAYER = 'read-aloud.player';
 
 function read(view: EditorView | null): boolean {
   if (!view) return false;
   reader.toggle(reader.editorSurface(view));
+  return true;
+}
+
+/** Read from the cursor (1111): the reading moved there, or begun there where this document is not read. */
+function fromCursor(view: EditorView | null): boolean {
+  if (!view) return false;
+  if (reader.readsIn(view)) reader.fromCursor();
+  else read(view);
   return true;
 }
 
@@ -70,13 +79,16 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
     contributes: [
       contribute(SHELL_MENUS_2, {
         group: S.label,
-        commands: [{ id: 'read', label: S.menu, keys: KEYS, about: 'editor', help: S.help }],
+        commands: [
+          { id: 'read', label: S.menu, keys: KEYS, about: 'editor', help: S.help },
+          { id: 'from-cursor', label: S.fromCursor, keys: CURSOR_KEYS, about: 'editor', help: S.fromCursorHelp },
+        ],
         documentMenu: (document) => (document.source ? [] : [{ label: S.menu, keys: KEYS, testid: 'menu-read-aloud', run: () => void read(document.view()) }]),
       }),
       contribute(EDITOR_PLUGINS, {
         open: (document) => ({
           plugins: () => [reader.plugin(document.type)],
-          commands: { read: (view) => read(view) },
+          commands: { read: (view) => read(view), 'from-cursor': (view) => fromCursor(view) },
           // While this document is read: the reading moved to the selection's start (0692; on a phone, a word held).
           selectionActions: (view) => (reader.readsIn(view) ? [{ label: S.fromHere, testid: 'read-aloud-from-here', run: () => reader.fromCursor() }] : []),
         }),

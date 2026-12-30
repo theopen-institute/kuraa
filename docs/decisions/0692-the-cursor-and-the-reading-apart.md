@@ -4,6 +4,10 @@ area: research
 ---
 # 0692 · The cursor and the reading apart
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1111](1111-ten-more-open-questions-answered-again.md).
+<!-- /made -->
+
 > Decides what [0254](0254-read-aloud-and-voices.md) left open (*A click while reading, in a document that can be
 > written in*), and changes what it built: a click no longer moves the reading.
 
@@ -55,7 +59,7 @@ a document. Being able to write while it reads is worth the extra touch.
 - **One touch to move the reading on a phone**, for those who mostly listen: say, a tap moving the reading while the
   keyboard is down and the cursor while it is up. A mode, and one that needs another way to bring the keyboard up
   while reading. Not built unless asked for.
-- **A key for Read from the cursor.** None yet: the player's button and ⌥-click.
+- **A key for Read from the cursor.** None yet: the player's button and ⌥-click. *Done in [1111](1111-ten-more-open-questions-answered-again.md)*: ⌥⇧⌘R.
 
 ## How
 

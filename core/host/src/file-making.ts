@@ -28,12 +28,13 @@ export class FileMaking {
    * be new (nothing overwritten), portable, and somewhere this host's person
    * may write; an image is kept without its details (0108: its format's `clean`, 0630), and
    * one whose details could not be found, or that no format here cleans, is left out, said in `skipped`.
+   * `space`: the one a file goes into where its folder puts it in none (1111: a copy, read by those its original is).
    */
-  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     if (!files.length) return { created: [], skipped: [] };
     const started = Date.now();
     const seen = new Set<string>();
-    const ready: { path: string; abs: string; data: string | Uint8Array; copiedFrom?: string }[] = [];
+    const ready: { path: string; abs: string; data: string | Uint8Array; copiedFrom?: string; space: string | null }[] = [];
     const skipped: { path: string; why: string }[] = [];
     for (const f of files) {
       const path = this.host.relPath(f.path);
@@ -61,12 +62,12 @@ export class FileMaking {
         }
         data = kept.bytes;
       }
-      ready.push({ path, abs, data, ...(copiedFrom ? { copiedFrom } : {}) });
+      ready.push({ path, abs, data, space: f.space ?? null, ...(copiedFrom ? { copiedFrom } : {}) });
     }
     // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
     const bySpace = new Map<string | null, string[]>();
     for (const f of ready) {
-      const space = await this.host.spaceForNewFile(f.path);
+      const space = (await this.host.spaceForNewFile(f.path)) ?? f.space;
       bySpace.set(space, [...(bySpace.get(space) ?? []), f.path]);
     }
     const by = creditFor(o.by);

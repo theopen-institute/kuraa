@@ -5,7 +5,7 @@ area: research
 # 0202 · Highlights and comments on PDFs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0794](0794-a-shown-files-right-click-menu.md).
+> Changed by [0794](0794-a-shown-files-right-click-menu.md) and [1111](1111-ten-more-open-questions-answered-again.md).
 <!-- /made -->
 
 **Status: built.** A passage of a PDF in the workspace is highlighted or commented on as a document's is. Select
@@ -87,7 +87,7 @@ everyone's files; what you do is written to yours.
   now does whatever the page shows.
 - ~~**A PDF's comments in the Comments panel**~~: listed there beside it, each opened at its passage
   ([0214](0214-reading-pdfs.md)).
-- **Comments' Markdown**: shown as typed, as the inline thread shows it.
+- **Comments' Markdown**: shown as typed, as the inline thread shows it. *Done in [1111](1111-ten-more-open-questions-answered-again.md)*: bold, italics, code and links.
 - **PDFs with no text** (scans): nothing to select. Boxes on a page (a W3C `SvgSelector` or `FragmentSelector` with
   `viewrect=`) would name places there.
 - **Coding a PDF's passages** (`classifying`), which the route refuses for now. *Done in [0511](0511-coding-pdfs.md).*

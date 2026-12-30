@@ -28,6 +28,8 @@ export const S = {
   notSynced: 'not synced',
   /** A file or folder kept beside a document that is not there (0800): its comments, say, or its pictures. */
   besideGone: (doc: string) => `Kept beside ${doc}, which is no longer here`,
+  /** ⌘V of files copied (⌘C) while another workspace was open (1111). */
+  copiedElsewhere: 'Files can be copied only within a workspace.',
   fold: 'Close the folder',
   unfold: 'Open the folder',
   /** The group of its keys on the Markdown and shortcuts sheet: the client's own. */
@@ -39,6 +41,7 @@ export const S = {
     open: 'Open the file',
     rename: 'Rename',
     remove: 'Delete',
+    copy: 'Copy, and paste a copy',
     menu: 'More',
     menuNote: 'new, move, the header',
   },

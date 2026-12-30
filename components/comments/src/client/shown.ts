@@ -14,6 +14,7 @@ import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
 import { lineIcon } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
+import { written } from './written.js';
 
 /** What it shares with the rest of the client half (client.ts), given it, so neither imports the other. */
 export interface ShownHelpers {
@@ -502,7 +503,7 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
     if (a.kind === 'comment') {
       const text = document.createElement('div');
       text.className = 'comments-shown-text';
-      text.textContent = textOf(a.item);
+      text.append(...written(textOf(a.item)));
       r.append(text);
     }
     return r;

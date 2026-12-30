@@ -39,4 +39,4 @@ MB against 267).
 
 ## Later
 
-- What remains of a workspace's opening is mostly starting to sync (1.0–1.6 s), little of it git.
+- What remains of a workspace's opening is mostly starting to sync (1.0–1.6 s), little of it git. *Known limit.*

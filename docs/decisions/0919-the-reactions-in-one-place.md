@@ -80,4 +80,4 @@ back.
 ## Not decided
 
 - Whether the transport's reactions (`refresh`, `secretChanged`, the checkpoint) should join the module, one order for
-  all: left in the node for now; they are read-only or the transport's, and run first.
+  all: left in the node for now; they are read-only or the transport's, and run first. *Known limit.*

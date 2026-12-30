@@ -44,3 +44,4 @@ The code component requires `kuraa.host` 6.6.
   by the device's person, or by the server's name, no longer by the person who asked. Saying who asked would need the
   asking proved by the device that ran it.
 - Which clearings count is weighed again as outputs come; a change of permissions alone is seen at the next one.
+  *Known limit.*

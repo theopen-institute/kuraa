@@ -97,8 +97,8 @@ Obsidian and pandoc read alike: headings, emphasis, lists, task lists, tables, f
 ### Not yet
 
 - Notes shown inside notes (transclusion), and links to blocks.
-- Folding of callouts.
-- Dataview queries and other plugins' blocks, which stay as code blocks.
-- A shared attachments folder kept as one: each note's files are its own.
+- Folding of callouts. *Known limit.*
+- Dataview queries and other plugins' blocks, which stay as code blocks. *Known limit.*
+- A shared attachments folder kept as one: each note's files are its own. *Known limit.*
 - Ulysses' and Bear's exports. A folder of their Markdown imports as any folder of notes, but their
   own marks are not read.

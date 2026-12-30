@@ -40,6 +40,6 @@ going to the next one, so a click landed on the row that took its place, or on n
 ## Not done
 
 - A row changed from elsewhere (its document's line under the title, the inspector, another person) moves as its values
-  say: only what is changed in the list is held there.
+  say: only what is changed in the list is held there. *Known limit.*
 - The set read again for each change, its Modified read from the whole history each time: slow on a long history, but
   not what moved the rows.

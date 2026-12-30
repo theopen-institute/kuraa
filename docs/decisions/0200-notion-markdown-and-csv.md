@@ -89,6 +89,6 @@ in them.
 
 ### Not yet
 
-- Toggles, which this export writes as lists, and callouts' colours.
-- A date that is a range (`January 5, 2024 → January 8, 2024`), kept as text.
-- Notion's views of a database, beyond the set's one list.
+- Toggles, which this export writes as lists, and callouts' colours. *Known limit.*
+- A date that is a range (`January 5, 2024 → January 8, 2024`), kept as text. *Known limit.*
+- Notion's views of a database, beyond the set's one list. *Known limit.*

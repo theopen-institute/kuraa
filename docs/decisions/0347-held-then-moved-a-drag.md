@@ -52,5 +52,5 @@ WebKit, Chromium and the test browser, so the drag is tested as it runs (`touch.
 ## Not done
 
 - A drag from the drawer to a pane: at a phone's width the drawer covers the panes, and the page dimmed beside it
-  takes no drop. A file is opened in a pane by a tap, or a new tab (0343).
-- A corkboard's cards keep WebKit's drag: they have no menu, so nothing turned it away.
+  takes no drop. A file is opened in a pane by a tap, or a new tab (0343). *Known limit.*
+- A corkboard's cards keep WebKit's drag: they have no menu, so nothing turned it away. *Known limit.*

@@ -39,5 +39,5 @@ the app was quit and opened again. The review found it by reading; it was not ch
 
 - **Dialling through a transport**: the interface 0249 sketched had `dial` too. Dials stay in `connections.ts` (TCP
   and the local network's) and `reaching.ts` (the DHT's), as there is still no third way to reach a device to choose
-  among; that is the time to move them.
+  among; that is the time to move them. *Known limit.*
 - **Tried on the phone**: by the owner, with another device on the same network and the DHT out of reach.

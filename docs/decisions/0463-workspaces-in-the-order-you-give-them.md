@@ -46,7 +46,7 @@ said so.
   long press in a menu on a phone is easily made by mistake. *Decided against: a menu closes as a drag begins, and a long press in one is easily made by mistake.*
 - **Numbering in order** (⌘1 to the first, and on): not asked for; the rows show their keys, so a few choices do it. *Done in [0532](0532-workspace-keys-by-their-place.md).*
 - **The order of the hub's own list**, which the first workspace opened with nothing else to go by still follows: a
-  computer's, not yours.
+  computer's, not yours. *Known limit.*
 
 ## Where it is
 

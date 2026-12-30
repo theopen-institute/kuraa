@@ -70,7 +70,7 @@ Both were in 0252 step 5's `textEdit`, and touched a linked notebook too:
 
 - **Typing on a PDF's pages** (the tablet's text boxes there): not read yet.
 - **Where the tablet wraps**: the editor wraps in the font it draws in, as the page view does (0252 step 2): near the
-  tablet, not the same.
+  tablet, not the same. *Known limit.*
 - **A character outside the Basic Multilingual Plane** (an emoji) before an edit's place: the tablet counts ids by
   UTF-16 unit, the edit's character diff by code point; as for a linked notebook, untried.
   *Done in [1104](1104-small-open-items-the-host.md).*

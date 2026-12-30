@@ -236,14 +236,14 @@ function indexText({ records, areas }) {
 // A record's sections headed *Not decided* (or an older name: *Questions for the owner*, *Left open*, *Open
 // questions*) hold what is undecided; *Later* (or *Not yet*, *Not done*, *Not now*, *What is left*) what is put off.
 // Each item there (a list item, or a paragraph where the section has no list) is open until its record marks it, at the
-// item's end, in italics: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why*; or
-// strikes it through. A replaced record's items are not listed: what still matters of them, the record that replaced
+// item's end, in italics: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why*,
+// *Known limit* (how it is, asking for no work); or strikes it through. A replaced record's items are not listed: what still matters of them, the record that replaced
 // it says.
 
 const UNDECIDED = /not decided|undecided|questions? for the owner|open questions?|left open|^the question$|^open$/i;
 const LATER = /not yet|\blater\b|deferred|to come|not now|what is left|what remains|remains? of|not done|^left$/i;
 const NOT_OPEN_HEADING = /settled|^decided|built\)|as built|considered|cannot do|still held/i;
-const SETTLED = /~~|\*(?:Settled|Done|Decided against|Decided by|Dropped|Answered)\b[^*\n]*\*/;
+const SETTLED = /~~|\*(?:Settled|Done|Decided against|Decided by|Dropped|Answered|Known limit)\b[^*\n]*\*/;
 
 // GitHub's anchors for a record's headings, in order (a repeated one numbered).
 function headingAnchors(lines) {
@@ -320,8 +320,8 @@ function openText({ records, areas }) {
     'What the decision records leave open: questions not yet decided, and work put off, gathered from each record\'s',
     'sections for them (*Not decided* and *Later*, or an older name: *Questions for the owner*, *Not yet*, *Not done*,',
     '*What is left*…). An item leaves this list when its record marks it, at the item\'s end: *Settled by [NNNN](…)*,',
-    '*Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record\'s items are not listed. See the',
-    '[index](README.md) for the records themselves.',
+    '*Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record\'s items are',
+    'not listed. See the [index](README.md) for the records themselves.',
     '',
     `${count('undecided')} not decided and ${count('later')} left for later, in ${listed.length} records.`,
     '',

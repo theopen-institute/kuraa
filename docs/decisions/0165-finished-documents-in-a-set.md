@@ -49,4 +49,4 @@ other set looks as before.
 ## Not yet
 
 - Fading rows by any condition (a date passed, a choice *Archived*), with Filter's conditions: the
-  general case of this, once one is wanted.
+  general case of this, once one is wanted. *Known limit.*

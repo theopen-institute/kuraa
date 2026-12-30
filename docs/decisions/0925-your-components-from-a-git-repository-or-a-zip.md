@@ -63,7 +63,7 @@ and adding the new one.
 
 - **Updated without a restart.** Taking out what one component brought, and putting in its new version's, while the
   host runs (as a component an author is making is loaded again, 0196 step 11) needs the host to keep, for each
-  component of the folder, what it brought. Not worth it until restarts are felt.
+  component of the folder, what it brought. Not worth it until restarts are felt. *Known limit.*
 - **A tag followed instead of a branch**, and a version chosen from the repository's tags.
 - **Told without opening Settings**: an update offered said where the person will see it, and checked for in the
   background.

@@ -62,7 +62,7 @@ Three things did not follow that shape:
 ## Not decided
 
 - **A device that no longer has the lost identity** (all lost) carries nothing: there is nothing to carry from. A
-  backup of the person's settings store, sealed with a key they no longer have, cannot be read either.
+  backup of the person's settings store, sealed with a key they no longer have, cannot be read either. *Known limit.*
 - **Found again is open to anyone with a copy but its owner** (0738), so whether its owner is really lost rests on the
   person's word, as the button's question says. Nothing in the records can tell a lost owner from one who is away.
   *Settled by [0753](0753-recovery-made-simple.md): a claim is open to anyone, the owner too, and says itself a reclaim

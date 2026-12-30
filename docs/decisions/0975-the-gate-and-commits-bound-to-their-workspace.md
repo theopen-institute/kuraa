@@ -101,7 +101,7 @@ change of what commits carry allowed. Built.**
 - **Older history judged commit by commit.** A commit from before this release naming operations no device holds (from
   before the fresh start, or a claim) that a device takes in for the first time onto history it holds (an old branch
   never merged into the one checked out) now counts as the bringing device's person's: refused where they may not
-  change what it changes. No device was seen to need it; said here in case one does.
+  change what it changes. No device was seen to need it; said here in case one does. *Known limit.*
 - **A workspace claimed (0753) keeps its ID.** A commit made in the copy left behind, after the claim, names the same
   workspace: caught by the policy it names (the old one's, never held in the claim), unless the history is judged
   whole. *Settled by [1069](1069-a-fork-is-a-workspace-of-its-own.md): a fork has an ID of its own.*
@@ -116,8 +116,8 @@ change of what commits carry allowed. Built.**
   older Kuraa there is not told until the next admin's host opens the workspace and writes it (0208 had every host
   that may change the workspace write it first). Devices of another protocol do not sync at all, so this is the
   components' names, and a core name added within a protocol. A member's merge of two admins' changes to the file
-  holds both and is taken (tried).
+  holds both and is taken (tried). *Known limit.*
 - **A history judged whole that holds an older change to the file by someone not an admin** (a copy taken by a link
   from before links said their tip; a merge of the file made by another version of merging, by a member) is refused
   as any change no one who may made is, where the tip still has the file so. A link made now names its tip, and what
-  came before it is not judged, so no join by one is touched; said here in case an old link is.
+  came before it is not judged, so no join by one is touched; said here in case an old link is. *Known limit.*

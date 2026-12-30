@@ -105,6 +105,7 @@ adds is the concept map beside each code, which none of them has: the code's exp
 - **Renamed in tandem only where a Khaani view sees it.** A map renamed with no Khaani view open (on another device, or
   with every view closed) is not followed by its code: the Codes page then says the map is named otherwise, with both
   ways to put it right. Doing it in the host would have Khaani write Coding's codebook, which only Coding writes.
+  *Known limit.*
 - **Others' codings moved**, and **codings in a document open here, or open on another device** (its room led there):
   the room would need a way to be given changed annotations from outside it.
 - **A split's passages proposed** (by words they share with the new codes' names, say): each is the person's choice. *Decided against: each passage is the person's choice.*

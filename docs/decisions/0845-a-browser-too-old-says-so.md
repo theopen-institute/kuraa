@@ -57,4 +57,4 @@ not a newer system.
 
 - Should the page's code come to need a newer engine than Safari 16.4 (a regular expression's `v` flag, a library
   calling what Safari 16.4 lacks), the test in `unsupported.js` and its words, or `polyfills.ts`, move with it;
-  nothing checks that they do.
+  nothing checks that they do. *Known limit.*

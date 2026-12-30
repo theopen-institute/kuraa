@@ -40,6 +40,6 @@ site's page shows one of them, whoever may read the repository reads all, and de
 ## Later
 
 - An address emptied of its backup in Kuraa still holds what was there. Another workspace backed up there afterwards takes
-  that in. The wiki says to give each a new, empty repository.
+  that in. The wiki says to give each a new, empty repository. *Known limit.*
 - Two computers of yours moving to the same fork at the same moment, before either hears of the other, each make a
-  repository. The fork is then backed up at both.
+  repository. The fork is then backed up at both. *Known limit.*

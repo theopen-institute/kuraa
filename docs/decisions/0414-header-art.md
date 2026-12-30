@@ -72,6 +72,6 @@ the band is shown and nothing is offered.
 - Unsplash with Kuraa's own key, for no setup: an app registered with Unsplash, once the owner wants
   one.
 - A server's browser seat: no person part there, so no Unsplash search; uploads and pictures in the
-  workspace work, and covers chosen elsewhere show.
+  workspace work, and covers chosen elsewhere show. *Known limit.*
 - Untried as built: a search with a real access key (Unsplash's answers are tested with a fake), and
   the phone's host (Bare, which the component says it runs on, as its fetch and files are the host's).

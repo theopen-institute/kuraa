@@ -133,7 +133,7 @@ device's address for good.
 reach, over TCP to a server's address, and over one link per pair of computers.*
 
 - **Fewer connections than every device to every other,** for workspaces of many devices: not
-  needed at this size (Hyperswarm allows 64 connections to a node by default).
+  needed at this size (Hyperswarm allows 64 connections to a node by default). *Known limit.*
 - **The trust model** (0038): a link holder is a full member, a removed member who still holds a
   link for anyone can join again with a new device, concurrent removals can split the workspace,
   and a copied folder is the same device. These belong to the trust redesign, not to the network.

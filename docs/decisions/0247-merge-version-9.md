@@ -97,7 +97,7 @@ is updated. Servers first.
 ## Not done
 
 - **A block moved and changed on the same side**, then changed on the other: not followed (its text is not the
-  same), merged as before.
+  same), merged as before. *Known limit.*
 - **A paragraph split or joined** on one side and changed on the other: the blocks do not line up, so most often a
   conflict.
 - **Conflicts the size of a paragraph**: one word both changed differently makes the whole block a conflict. A

@@ -71,7 +71,7 @@ No change of protocol: the records are as they were, and every device judges the
 ## Later
 
 - A space this device first learns of from a beginning: everyone it names is noted, and only this person's **Yes**
-  ends it, as the device knew no reader of it.
+  ends it, as the device knew no reader of it. *Known limit.*
 - A workspace that is not sealed is as it was: its owner reads everything, so whoever a beginning makes its owner
   does. With the audit of forking (1039, finding 1).
   *Settled by [1050](1050-a-change-of-owner-is-a-new-beginning.md): only its owner begins it.*

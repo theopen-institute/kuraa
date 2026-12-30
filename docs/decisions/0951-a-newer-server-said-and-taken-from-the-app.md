@@ -53,4 +53,5 @@ from the app only while a setting waited for a restart.
 ## Later
 
 - Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
+  *Known limit.*
 - Release notes beside *update available*, as the desktop app's update shows them (0143).

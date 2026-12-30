@@ -40,4 +40,4 @@ changes: [0601]
 
 ## Later
 
-- Styling only the lines an edit touched, if a note ever grows long enough for the whole to be felt.
+- Styling only the lines an edit touched, if a note ever grows long enough for the whole to be felt. *Known limit.*

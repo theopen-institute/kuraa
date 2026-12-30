@@ -175,4 +175,4 @@ Built on `worktree-policy-r6-build`, 2026-12-18, the five steps as one change (5
 - A server as an opt-in settler, for an owner away for weeks: a `checkpoint` from a server the owner named so, read as
   the owner's. Not wanted now.
 - The checkpoint as the place a commit's policy line points into ([0897](0897-commits-point-into-the-policys-log.md)):
-  a commit naming the checkpoint its maker held, and a device waiting only until its chain is as long.
+  a commit naming the checkpoint its maker held, and a device waiting only until its chain is as long. *Known limit.*

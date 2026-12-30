@@ -34,4 +34,4 @@ Nothing kept that was not already: the object database lives as long as its repo
 
 - Why `odb()` is never collected is es-git's, as 0404's was; another of its methods returning a wrapper per call
   (`index()`, `config()`, `revwalk()`) may hold memory alike. None is called as often; looked at if the host still
-  grows.
+  grows. *Known limit.*

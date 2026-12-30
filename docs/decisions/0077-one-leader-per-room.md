@@ -95,6 +95,7 @@ patching or starting again rooms no one was in; resuming a room's state from `.g
 - Edits not yet committed when the network parts are in both sides' rooms, and both sides commit
   them. Where both sides then edit the same paragraph beside them, git keeps a conflict block. (Where only one side
   types on beside them, they come in once since [0851](0851-what-a-busy-device-typed-comes-in-once.md).)
+  *Known limit.*
 - A device that does not lead a room renders its file as last committed, not as being typed.
 - The app forgets its copy of a room when it next opens a file whose session is new: edits made
   offline and not sent before the page was closed are not carried across a reload. *Done in [0136](0136-what-a-review-of-the-whole-application-found.md): kept in the browser's cache until carried into the next room.*

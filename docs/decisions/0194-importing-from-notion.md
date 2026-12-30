@@ -147,8 +147,8 @@ cannot be converted at all keeps its words without their formatting, and the res
 
 ### Not yet
 
-- PDF exports. (Markdown & CSV ones: since [0200](0200-notion-markdown-and-csv.md).)
-- Toggles keep their contents but not their folding: a toggle's title is a paragraph.
+- PDF exports. (Markdown & CSV ones: since [0200](0200-notion-markdown-and-csv.md).) *Known limit.*
+- Toggles keep their contents but not their folding: a toggle's title is a paragraph. *Known limit.*
 - Text colours, page icons and covers, comments, and Notion's database views (only a list is made).
   *Partly built in [0439](0439-text-colour-and-alignment-by-named-classes.md); left: all but text colours.*
 - A relation as links rather than titles, and people as more than names.

@@ -140,8 +140,8 @@ export function useFolderViews(ctx: FolderViewsContext) {
   }
   /**
    * The folder views offered for files chosen together (0150), by what their components do (0585's categories, in their
-   * order; one that says none last), so writing's (One text) is the first, before organising's (the graph, 0572), and
-   * not by the components' names.
+   * order; one that says none last), so writing's (One text) is the first, before organising's (the corkboard and the
+   * outline, 1117; the graph, 0572), and not by the components' names.
    */
   const selectionViews = () => {
     const rank = (v: (typeof fh.folderViews.value)[number]) => {

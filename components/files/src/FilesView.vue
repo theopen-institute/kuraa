@@ -19,8 +19,8 @@
 import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
 import { TreeRoot } from 'reka-ui';
 import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type FileMark, type NavigationFile, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
-import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
-import { afterLastRow, afterSections, choose, folderOf, lineOf, openFolders, placeKept, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
+import { buildTree, chooseRows, nudgeName, placeName, type ChooseMode } from '@kuraa-writer/feature-kit/workspace';
+import { afterLastRow, afterSections, folderOf, lineOf, openFolders, placeKept, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, folderSeen, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeRow from './TreeRow.vue';
@@ -112,7 +112,7 @@ function showChosen(open?: () => void) {
   } else nav.open(only);
 }
 function chooseRow(key: string, mode: ChooseMode, open?: () => void) {
-  const next = choose(allRows(), [...chosen.value], anchor, key, mode, openRow());
+  const next = chooseRows(allRows(), [...chosen.value], anchor, key, mode, openRow());
   anchor = next.anchor;
   chosen.value = new Set(next.chosen);
   showChosen(open);

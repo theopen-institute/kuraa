@@ -166,22 +166,83 @@ export function buildTree<F extends OrderedFile>(files: readonly F[], orders: Or
 }
 
 /**
- * A folder's names after one of them is put before another (`before`; null:
- * at the end), taken from where it was, if it was there.
- * @since feature-kit 5.0
+ * The files and folders chosen together (0150), by key (a folder's path ending in `/`), in the order shown, wherever
+ * they are: each file chosen (a folder's own text too, where it is chosen itself), and each folder chosen, whole: what is
+ * in it is not given again on its own.
+ * @since feature-kit 7.2
  */
-export function placeName(names: readonly string[], name: string, before: string | null): string[] {
-  const rest = names.filter((n) => n !== name);
-  const at = before === null ? -1 : rest.indexOf(before);
-  return at < 0 ? [...rest, name] : [...rest.slice(0, at), name, ...rest.slice(at)];
+export function chosenIn<F extends OrderedFile>(root: Folder<F>, chosen: readonly string[]): Child<F>[] {
+  const set = new Set(chosen);
+  const pick = (dir: Folder<F>): Child<F>[] => [
+    ...(dir.text && set.has(dir.text.path) ? [{ name: nameOf(dir.text.path), file: dir.text }] : []),
+    ...dir.children.flatMap((c) => {
+      if (c.folder) return set.has(`${c.folder.path}/`) ? [c] : pick(c.folder);
+      return set.has(c.file.path) ? [c] : [];
+    }),
+  ];
+  return pick(root);
 }
 
-/** A folder's names with one moved up (-1) or down (1) a place; null where it cannot go further. @since feature-kit 5.0 */
-export function nudgeName(names: readonly string[], name: string, by: -1 | 1): string[] | null {
-  const i = names.indexOf(name);
-  const j = i + by;
-  if (i < 0 || j < 0 || j >= names.length) return null;
+/** How a row is chosen (`chooseRows`): a click, one more or one less, or a range. @since feature-kit 7.2 */
+export type ChooseMode = 'plain' | 'toggle' | 'range';
+
+/**
+ * How rows, or cards, are chosen (0150, 0192): a plain click chooses none (it opens the
+ * row, and starts a range there; ⌘ and ⌥ open it in a tab or beside); ⇧⌘-click
+ * (Shift+Ctrl-click elsewhere) adds a row or takes it away, starting from the row open (`seed`)
+ * where none is chosen yet; Shift-click chooses every row from where the range
+ * began to this one. Rows by key (a folder's ending in `/`), `order` every row
+ * there is, first to last. What is chosen, in that order, and where a range
+ * now begins.
+ * @since feature-kit 7.2
+ */
+export function chooseRows(order: readonly string[], chosen: readonly string[], anchor: string | null, key: string, mode: ChooseMode, seed: string | null = null): { chosen: string[]; anchor: string } {
+  const inPlace = (keys: ReadonlySet<string>) => order.filter((k) => keys.has(k));
+  if (mode === 'plain') return { chosen: [], anchor: key };
+  if (mode === 'toggle') {
+    const base = new Set(chosen.length ? chosen : seed ? [seed] : []);
+    if (base.has(key)) base.delete(key);
+    else base.add(key);
+    return { chosen: inPlace(base), anchor: key };
+  }
+  const from = anchor ?? seed ?? key;
+  const [a, b] = [order.indexOf(from), order.indexOf(key)];
+  if (a < 0 || b < 0) return { chosen: inPlace(new Set([key])), anchor: key };
+  return { chosen: order.slice(Math.min(a, b), Math.max(a, b) + 1), anchor: from };
+}
+
+/** One name or several, as a set. */
+const several = (names: string | readonly string[]) => new Set(typeof names === 'string' ? [names] : names);
+
+/**
+ * A folder's names after one of them, or several together (1117), in the order they had, are put before another
+ * (`before`; null: at the end), taken from where they were, if they were there.
+ * @since feature-kit 5.0
+ */
+export function placeName(names: readonly string[], name: string | readonly string[], before: string | null): string[] {
+  const moved = several(name);
+  const rest = names.filter((n) => !moved.has(n));
+  const going = [...names.filter((n) => moved.has(n)), ...[...moved].filter((n) => !names.includes(n))];
+  const at = before === null ? -1 : rest.indexOf(before);
+  return at < 0 ? [...rest, ...going] : [...rest.slice(0, at), ...going, ...rest.slice(at)];
+}
+
+/**
+ * A folder's names with one, or several together (1117), moved up (-1) or down (1) a place, those already at that end
+ * staying; null where none can go further.
+ * @since feature-kit 5.0
+ */
+export function nudgeName(names: readonly string[], name: string | readonly string[], by: -1 | 1): string[] | null {
+  const moved = several(name);
   const out = [...names];
-  [out[i], out[j]] = [out[j]!, out[i]!];
-  return out;
+  let any = false;
+  // The foremost first, so that each finds the place before it already left.
+  for (let n = 0; n < out.length; n++) {
+    const i = by < 0 ? n : out.length - 1 - n;
+    const j = i + by;
+    if (j < 0 || j >= out.length || !moved.has(out[i]!) || moved.has(out[j]!)) continue;
+    [out[i], out[j]] = [out[j]!, out[i]!];
+    any = true;
+  }
+  return any ? out : null;
 }

@@ -1301,9 +1301,9 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
-    readonly 'shell.tabs': "2.4";
+    readonly 'shell.tabs': "2.5";
     readonly 'shell.document-surface': "1.1";
-    readonly 'shell.views': "1.4";
+    readonly 'shell.views': "1.5";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
     readonly 'shell.search': "1.1";
@@ -3038,11 +3038,16 @@ interface TabNavigation {
     sortByName(folder: string): void;
     /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */
     marks(path: string): FileMark[];
-    /** The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. */
+    /**
+     * The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. What it does to
+     * several, it does to those `together` names, `path` among them (a view whose own cards or rows are chosen, 1117), or
+     * to `path` alone where it names fewer than two; where it is not given, to those chosen in navigation with `path`
+     * (`shownFiles`). `together` since shell.views 1.5 and shell.tabs 2.5: a core before them passes it over.
+     */
     fileMenu(path: string, at: {
         x: number;
         y: number;
-    }): void;
+    }, together?: readonly string[]): void;
     /**
      * Show a folder ('' the top level) in the main area, in a folder view
      * (0096: `feature:view`, as `'corkboard:outline'`; none: the one last

@@ -112,7 +112,7 @@ export interface FileOpsOptions {
 }
 
 /** A menu open: at a point, for a file, a folder or the top level (''), or ＋'s. */
-export interface FileMenu { x: number; y: number; path: string; plus?: boolean; may?: boolean; first?: WindowMenuItem[] }
+export interface FileMenu { x: number; y: number; path: string; plus?: boolean; may?: boolean; first?: WindowMenuItem[]; together?: readonly string[] }
 
 /** What the dialogs and the menus are drawn from (FileActions.vue): each open while it is not null. */
 export interface FileDialogs {
@@ -211,7 +211,8 @@ export interface FileOperations {
   move(from: string, folder: string): Promise<boolean>;
   place(from: string, folder: string, names: string[]): Promise<boolean>;
   sortByName(folder: string): Promise<void>;
-  fileMenu(path: string, at: { x: number; y: number }): Promise<void>;
+  /** The menu for a file, a folder or the top level; for those `together`, where a view says which of its own are chosen (1117). */
+  fileMenu(path: string, at: { x: number; y: number }, together?: readonly string[]): Promise<void>;
   /** What a drag of this file or folder takes out of the page (1115): the others chosen with it too, those in a folder chosen with that folder. */
   draggedWith(path: string): string[];
   /** A file's fields were changed in its settings (0766): what they were, as YAML, kept to undo (1115). */
@@ -1020,11 +1021,11 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
 
   /**
    * The rows chosen together (0150) that a menu asked for on `path` (a folder's ending in `/`) is for: all of them, where
-   * it is one of two or more; else none, and the menu is that row's alone.
+   * it is one of two or more; else none, and the menu is that row's alone. Chosen in navigation, or in the view the menu
+   * was asked for in, where that says so (1117).
    */
-  function chosenWith(path: string): string[] | null {
-    const chosen = o.chosen();
-    return chosen && chosen.length > 1 && chosen.includes(path) ? chosen : null;
+  function chosenWith(path: string, chosen: readonly string[] | null | undefined = o.chosen()): string[] | null {
+    return chosen && chosen.length > 1 && chosen.includes(path) ? [...chosen] : null;
   }
 
   const draggedWith = (path: string): string[] => outermost(chosenWith(path) ?? chosenWith(`${path}/`) ?? [path]);
@@ -1172,9 +1173,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   // The menus: a file has what is done to that file (opening it is a click); a
   // folder or the top level, what goes in it. ＋ is the top level's, with what the
   // views add.
-  function menuItems(path: string, plus = false, may = true): ContextItem[] {
+  function menuItems(path: string, plus = false, may = true, chosen?: readonly string[]): ContextItem[] {
     const kind = path === '' ? 'top' : path.endsWith('/') ? 'folder' : 'file';
-    const together = chosenWith(path);
+    const together = chosenWith(path, chosen);
     if (kind === 'file') {
       const file = o.files().find((f) => f.path === path);
       // In groups (0192): where to open it; what features do with it as a thing in the tree (New document inside, Merge
@@ -1254,11 +1255,11 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    * The menu for a file, a folder (ending in `/`) or the top level (''), at a point: a folder's or the top's once it is
    * known whether you may make a file there (0508; kept a while, so at once after the first).
    */
-  async function fileMenu(path: string, at: { x: number; y: number }) {
+  async function fileMenu(path: string, at: { x: number; y: number }, together?: readonly string[]) {
     const asked = ++menuAsked;
     const may = path === '' || path.endsWith('/') ? await mayOffer(path.replace(/\/+$/, '')) : true;
     if (asked !== menuAsked) return;
-    menu.value = { x: at.x, y: at.y, path, may };
+    menu.value = { x: at.x, y: at.y, path, may, ...(together ? { together } : {}) };
     // Nothing left to offer (the top level, for one who only reads): no empty menu.
     if (!menuList.value.length) menu.value = null;
   }
@@ -1278,7 +1279,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       return [...first, ...own.map((i, n) => (n === 0 && first.length ? { ...i, divided: true } : i))];
     }
     // The top level's: what the views add to ＋ too (0097: ＋ itself makes a document at once), and what features add for it (as the folder `/`: 0116).
-    return [...menuItems(m.path, false, m.may), ...(m.path === '' ? topItems() : [])];
+    return [...menuItems(m.path, false, m.may, m.together), ...(m.path === '' ? topItems() : [])];
   });
 
   /**
@@ -1413,7 +1414,7 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     sortByName: (folder) => now.value?.sortByName(folder) ?? Promise.resolve(),
     draggedWith: (path) => now.value?.draggedWith(path) ?? [path],
     fieldsSet: (path, was) => now.value?.fieldsSet(path, was),
-    fileMenu: (path, at) => now.value?.fileMenu(path, at) ?? Promise.resolve(),
+    fileMenu: (path, at, together) => now.value?.fileMenu(path, at, together) ?? Promise.resolve(),
     newMenu: (at, first) => now.value?.newMenu(at, first) ?? Promise.resolve(),
     newMenuOpen: computed(() => !!now.value?.newMenuOpen.value),
     undo: (redo) => now.value?.undo(redo) ?? false,

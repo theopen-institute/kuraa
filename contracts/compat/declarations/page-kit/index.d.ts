@@ -1060,7 +1060,7 @@ interface RenderService {
      * 0126: its COMPILE_FOLDER), as `compile` asks: what that holds
      * is that feature's to say. A document's Word render may put in comments, as
      * Word's own, each on the words it quotes (0216: `o.comments`): those given, or those the workspace holds on it,
-     * everyone's or only yours (1118, @since kuraa.renders 1.2).
+     * everyone's or only yours (1118; from `kuraa.renders` 1.2).
      */
     render(path: string, format: RenderFormat, compile?: Json, o?: {
         comments?: SentComment[] | 'everyone' | 'mine';

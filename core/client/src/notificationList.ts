@@ -34,7 +34,8 @@ export function lookedAt(
   o: { had: ReadonlySet<string> | null; inFront: boolean; workspace: string | null; path: string | null },
 ): { seen: string[]; say: NotificationListed[]; had: Set<string> } {
   const news = listed.filter((n) => n.nature === 'event' && n.unseen);
-  const here = (n: NotificationListed) => o.inFront && !!o.path && n.about?.path === o.path && (n.about?.workspace ?? null) === o.workspace;
+  // One that names no workspace is of the one open, as it opens there (App.vue's `elsewhereName`).
+  const here = (n: NotificationListed) => o.inFront && !!o.path && n.about?.path === o.path && (!n.about.workspace || n.about.workspace === o.workspace);
   return {
     seen: news.filter(here).map((n) => n.key),
     say: o.had && o.inFront ? news.filter((n) => !o.had!.has(n.key) && !here(n)) : [],

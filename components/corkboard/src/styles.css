@@ -63,6 +63,9 @@
 .corkboard-row { padding: var(--sp-4) var(--sp-6) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: grab; position: relative; }
 /* A folder's row: tinted, its name in the folder's colour. */
 .corkboard-row.corkboard-folder { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+/* Chosen with others (1117), marked as the file tree marks its rows. */
+.corkboard-card.corkboard-chosen, .corkboard-row.corkboard-chosen { background: var(--selected); }
+.corkboard-card.corkboard-chosen { outline: 1px solid var(--accent); }
 .corkboard-row.corkboard-folder .corkboard-row-title button { color: color-mix(in srgb, var(--accent) 70%, var(--text)); }
 .corkboard-rows .corkboard-num { text-align: right; font-variant-numeric: tabular-nums; }
 .corkboard-rows input { width: 100%; box-sizing: border-box; border: 1px solid transparent; background: none; font: inherit; padding: var(--sp-2) var(--sp-4); }

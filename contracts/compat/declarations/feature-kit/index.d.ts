@@ -514,6 +514,49 @@ declare function slotChoicesOf(v: unknown, slot: (name: string) => boolean): Slo
  */
 declare function chosenOf<T>(candidates: readonly T[], chosen: string | undefined, id: (c: T) => string): T | undefined;
 
+/**
+ * A day as YYYY-MM-DD, where this is (a Date's own day, not UTC's).
+ * @since feature-kit 7.3
+ */
+declare const dayString: (d: Date) => string;
+/**
+ * The day `n` days after `day` (before, for below nought).
+ * @since feature-kit 7.3
+ */
+declare function addDays(day: string, n: number): string;
+/**
+ * The day a number of months after `day` (before, below nought), its day of the month kept where the month has it, else its last.
+ * @since feature-kit 7.3
+ */
+declare function addMonths(day: string, n: number): string;
+/**
+ * The day a week begins on, here: the language's own (Monday in most of the world, Sunday in some), where the browser
+ * says; else Monday. 1 Monday … 7 Sunday, as `Intl.Locale`'s week info numbers them.
+ * @since feature-kit 7.3
+ */
+declare function firstDayOfWeek(language?: string): number;
+/**
+ * The first day of the week `day` is in, the week beginning on `firstDay` (1 Monday … 7 Sunday).
+ * @since feature-kit 7.3
+ */
+declare function weekStart(day: string, firstDay?: number): string;
+/**
+ * The days of a week, from the first of the week `day` is in (`firstDay`: 1 Monday … 7 Sunday).
+ * @since feature-kit 7.3
+ */
+declare function weekOf(day: string, firstDay: number): string[];
+/**
+ * The first day of the month a day is in.
+ * @since feature-kit 7.3
+ */
+declare const monthStart: (day: string) => string;
+/**
+ * The month a day is in as a calendar shows it: its weeks, whole (days of the months either side at their ends), from
+ * the week its first day is in to the week its last is in: four to six of them.
+ * @since feature-kit 7.3
+ */
+declare function monthGrid(day: string, firstDay: number): string[][];
+
 /** What is switched for you, as the page and the host read it: each a feature's id (as `switchedAs` says it) and on or off. */
 interface PersonChoices {
     /** Your default, everywhere (0657): the switch in Settings › Components' list. */
@@ -919,5 +962,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SETTINGS_TOPICS, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, addDays, addMonths, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, dayString, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, firstDayOfWeek, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, monthGrid, monthStart, namedAs, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText, weekOf, weekStart };
 export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, SettingsTopic, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };

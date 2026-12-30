@@ -1297,16 +1297,16 @@ declare const POINTS: Readonly<{
     readonly 'shell.surfaces': "2.9";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.3";
+    readonly 'shown.view': "1.4";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
-    readonly 'shell.tabs': "2.4";
+    readonly 'shell.tabs': "2.5";
     readonly 'shell.document-surface': "1.1";
-    readonly 'shell.views': "1.4";
+    readonly 'shell.views': "1.5";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
-    readonly 'shell.search': "1.1";
+    readonly 'shell.search': "1.2";
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
@@ -1658,6 +1658,12 @@ interface SearchField {
      * @since shell.search 1.1
      */
     found?(query: string, any: boolean): void;
+    /**
+     * The open workspace's id, as navigation has it (`TabNavigation.workspaceId`): what the search keeps for this workspace
+     * among its settings for you is kept by it (1117). The field is navigation's: one may not give it.
+     * @since shell.search 1.2
+     */
+    workspaceId?(): string | undefined;
 }
 
 /**
@@ -3038,11 +3044,16 @@ interface TabNavigation {
     sortByName(folder: string): void;
     /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */
     marks(path: string): FileMark[];
-    /** The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. */
+    /**
+     * The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. What it does to
+     * several, it does to those `together` names, `path` among them (a view whose own cards or rows are chosen, 1117), or
+     * to `path` alone where it names fewer than two; where it is not given, to those chosen in navigation with `path`
+     * (`shownFiles`). `together` since shell.views 1.5 and shell.tabs 2.5: a core before them passes it over.
+     */
     fileMenu(path: string, at: {
         x: number;
         y: number;
-    }): void;
+    }, together?: readonly string[]): void;
     /**
      * Show a folder ('' the top level) in the main area, in a folder view
      * (0096: `feature:view`, as `'corkboard:outline'`; none: the one last

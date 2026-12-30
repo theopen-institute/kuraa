@@ -6,20 +6,25 @@
 // or Alt+↑/↓ on one (the folder's order, the file tree's too). A document's title opens it, as its card does
 // wherever nothing is edited; a folder's, that folder here. A synopsis (on a card, and in the outline), a
 // label, a status and a target are edited in place, into the document's
-// header, open or not.
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, type Directive } from 'vue';
+// header, open or not. Or the files and folders chosen together in the file tree (0150, 1117), wherever they are, in
+// its order: no folder's to arrange. Cards and rows are chosen together as the file tree's rows are (1117): ⇧⌘-click
+// (Shift+Ctrl-click elsewhere) one at a time, Shift-click a range, Escape none; dragged, moved by the keys, and by their
+// menu, together.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch, type Directive } from 'vue';
 import { KURAA_DOCUMENTS, droppedTree, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
-import { buildTree, nudgeName, shownName, type Folder } from '@kuraa-writer/feature-kit/workspace';
+import { buildTree, chooseRows, chosenIn, nudgeName, placeName, shownName, type ChooseMode, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa-writer/details/contract';
 import type { DocumentCard, FolderCard } from './index.js';
 import { S } from './strings.js';
-import { CARDS } from './routes.js';
+import { CARDS, CHOSEN_CARDS } from './routes.js';
 
 const props = defineProps<{ page: PageContext; tab: FolderTabFrame; mode: 'cards' | 'rows' }>();
 const { page, tab } = props;
 const nav = tab.navigation;
 const folder = tab.folder();
+/** The files and folders chosen together in the file tree, where it shows those (0150); null for a folder. */
+const selection = tab.selection();
 
 /** A folder's icon, as the file tree draws it. */
 const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
@@ -47,7 +52,7 @@ let asked = 0;
 async function loadCards() {
   const n = ++asked;
   try {
-    const r = await page.route(CARDS, { query: { folder } });
+    const r = await (selection ? page.route(CHOSEN_CARDS, { body: { paths: selection } }) : page.route(CARDS, { query: { folder } }));
     if (n === asked) {
       cards.value = withWriting(r);
       loaded.value = true;
@@ -92,12 +97,13 @@ function peekOf(dir: Folder<NavigationFile>): { titles: { title: string; folder:
   return { titles, more: dir.children.length - titles.length };
 }
 
-/** What is in the folder, in the file tree's order. */
+/** What is in the folder, or those chosen, in the file tree's order. */
 const items = computed(() => {
   void changes.value;
-  let dir: Folder<NavigationFile> | undefined = buildTree(files.value, (f) => nav.order(f), (f, names) => page.files.folderText(f, names));
+  const tree = buildTree(files.value, (f) => nav.order(f), (f, names) => page.files.folderText(f, names));
+  let dir: Folder<NavigationFile> | undefined = tree;
   for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
-  return (dir?.children ?? []).map((c) => {
+  return (selection ? chosenIn(tree, selection) : dir?.children ?? []).map((c) => {
     // A folder with text of its own (0147): its text's title.
     if (c.folder) return { kind: 'folder' as const, path: c.folder.path, name: c.name, title: c.folder.text ? shownName(c.folder.text) : c.name, card: cards.value.folders[c.folder.path] ?? null, icon: FOLDER, peek: peekOf(c.folder) };
     const isDoc = !!c.file.type && !!page.files.typeOf(c.file.path)?.prose;
@@ -113,7 +119,7 @@ const summary = computed(() => {
   const words = docs.reduce((n, d) => n + ((d.card as DocumentCard | null)?.words ?? 0), 0) + subs.reduce((n, f) => n + ((f.card as FolderCard | null)?.words ?? 0), 0);
   return S.summary(count, words, items.value.filter((i) => i.kind === 'file').length);
 });
-const title = computed(() => (folder ? nameOf(folder) : nav.workspaceName() || S.top));
+const title = computed(() => (selection ? S.chosenFiles(selection.length) : folder ? nameOf(folder) : nav.workspaceName() || S.top));
 /** The folders above it, from the workspace down, each to show here instead (the whole workspace first). */
 const above = computed(() => {
   const parts = folder ? folder.split('/') : [];
@@ -123,16 +129,66 @@ const views = computed(() => tab.folderViews());
 
 /** Opening: a document in the editor, a folder here; with ⌘ in a tab of its own, with ⌥ beside (0192). */
 function openItem(i: Item, e?: MouseEvent) {
+  choose(i, 'plain');
   const how = e ? openIn(e) : 'here';
   if (i.kind === 'folder') nav.showFolder(i.path, tab.viewKey(), { in: how });
   else if (i.type) nav.open(i.path, { in: how });
 }
 
-/** A card's or a row's menu (1115), as the file list's is: a peek over the page among it. Where text is typed, the text's own. */
+// Cards and rows chosen together (1117), by key (a folder's ending in `/`), as the file tree's rows are (0150, 0192);
+// where a range begins.
+const keyOf = (i: Item) => (i.kind === 'folder' ? `${i.path}/` : i.path);
+const picked = shallowRef<readonly string[]>([]);
+let anchor: string | null = null;
+/** Those of them here now: one moved elsewhere, renamed or deleted is not. */
+const chosen = computed(() => {
+  const keys = new Set(picked.value);
+  return new Set(items.value.map(keyOf).filter((k) => keys.has(k)));
+});
+function choose(i: Item, mode: ChooseMode) {
+  const next = chooseRows(items.value.map(keyOf), [...chosen.value], anchor, keyOf(i), mode);
+  anchor = next.anchor;
+  picked.value = next.chosen;
+}
+/**
+ * A click with Shift, before anything on the card or the row hears it: chosen, with ⌘ (Ctrl elsewhere) one at a time,
+ * else a range. Not in its fields, where it selects text. The focus is its title's then, for the keys that move it.
+ */
+function chooseBy(i: Item, e: MouseEvent) {
+  if (!e.shiftKey || (e.target as Element).closest('input, textarea, select')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  window.getSelection()?.removeAllRanges();
+  choose(i, openIn(e) === 'tab' ? 'toggle' : 'range');
+  (e.currentTarget as HTMLElement).querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+}
+/** What goes with a card or a row dragged, or moved by the keys: those chosen, where it is one of them; else it alone. */
+const goingWith = (i: Item) => (chosen.value.has(keyOf(i)) ? items.value.filter((x) => chosen.value.has(keyOf(x))) : [i]);
+/** The view clicked where no card is, or Escape: none chosen. Escape in a field, or elsewhere on the page, is not the board's. */
+function chooseNone() {
+  picked.value = [];
+}
+function clickedAround(e: MouseEvent) {
+  if (!(e.target as Element).closest('[data-path], button')) chooseNone();
+}
+function escaped(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.defaultPrevented || !chosen.value.size) return;
+  const at = document.activeElement;
+  if (at && at !== document.body && (!root.value?.contains(at) || at.closest('input, textarea, select'))) return;
+  e.preventDefault();
+  chooseNone();
+}
+onMounted(() => document.addEventListener('keydown', escaped));
+onBeforeUnmount(() => document.removeEventListener('keydown', escaped));
+
+/**
+ * A card's or a row's menu (1115), as the file list's is: a peek over the page among it; for all those chosen, on one of
+ * them (1117). Where text is typed, the text's own.
+ */
 function fileMenu(i: Item, e: MouseEvent) {
   if ((e.target as Element).closest('textarea, input, select')) return;
   e.preventDefault();
-  nav.fileMenu(i.kind === 'folder' ? `${i.path}/` : i.path, { x: e.clientX, y: e.clientY });
+  nav.fileMenu(keyOf(i), { x: e.clientX, y: e.clientY }, chosen.value.has(keyOf(i)) ? [...chosen.value] : []);
 }
 
 /** Whether something was being edited as the card was pressed: the press then only ends that, and opens nothing. */
@@ -204,12 +260,13 @@ const labels = computed(() => [...new Set(Object.values(cards.value.documents).m
 // The drag is the page's (`ctx.drag`, 0426 H4): what is dragged is this board's own data, marked by the board, so only
 // this board's cards and rows are taken (a drag from the other view of it, in another tab, is not); the one last
 // pointed at stays where it lands while the pointer is between two (sticky), as long as it is on the board (a target
-// itself, for that).
+// itself, for that). One of those chosen takes them all with it (1117), none of them a place to drop. Files chosen in the
+// file tree are in no one folder: nothing of them is arranged.
 const board = Symbol('board');
-type Arranged = { board: symbol; path: string };
-const dragging = ref<string | null>(null);
+type Arranged = { board: symbol; paths: string[] };
+const dragging = shallowRef(new Set<string>());
 const dropAt = ref<{ path: string; side: 'before' | 'after' } | null>(null);
-const ours = (data: unknown): data is Arranged => typeof data === 'object' && data !== null && (data as Arranged).board === board && typeof (data as Arranged).path === 'string';
+const ours = (data: unknown): data is Arranged => typeof data === 'object' && data !== null && (data as Arranged).board === board && Array.isArray((data as Arranged).paths);
 const pathOf = new WeakMap<HTMLElement, string>();
 const stops = new WeakMap<HTMLElement, () => void>();
 /** The side of a card or a row a drop lands by. */
@@ -217,10 +274,11 @@ const sideOf = (edge: string | null): 'before' | 'after' | null => (edge === 'le
 /** A card or a row, attached to the drag as it is drawn, let go of as it goes. */
 const vArrange: Directive<HTMLElement, string> = {
   mounted(el, { value }) {
+    if (selection) return;
     pathOf.set(el, value);
-    const stopItem = page.drag.item(el, { data: () => ({ board, path: pathOf.get(el)! }) });
+    const stopItem = page.drag.item(el, { data: () => ({ board, paths: items.value.filter((i) => i.path === pathOf.get(el)).flatMap(goingWith).map((i) => i.path) }) });
     const stopTarget = page.drag.target(el, {
-      accepts: (d) => ours(d.data) && d.data.path !== pathOf.get(el),
+      accepts: (d) => ours(d.data) && !d.data.paths.includes(pathOf.get(el)!),
       sticky: true,
       hitbox: () => (props.mode === 'cards' ? 'horizontal' : 'vertical'),
       // Shown while it is where the drag would land; let go of only by the card that showed it.
@@ -232,7 +290,7 @@ const vArrange: Directive<HTMLElement, string> = {
       },
       drop: (d, where) => {
         const side = sideOf(where.edge);
-        if (ours(d.data) && side) arrange(d.data.path, { path: pathOf.get(el)!, side });
+        if (ours(d.data) && side) arrange(d.data.paths, { path: pathOf.get(el)!, side });
       },
     });
     stops.set(el, () => {
@@ -258,11 +316,13 @@ const vBoard: Directive<HTMLElement> = {
 };
 /**
  * The whole view, its empty room too, takes files and folders dragged in from the computer (0853), into the folder
- * shown, as the file tree's row of that folder would (0209, 0301): nothing took them here, and they were refused.
+ * shown, as the file tree's row of that folder would (0209, 0301): nothing took them here, and they were refused. Not
+ * where files chosen together are shown: no folder is.
  */
 const filesOver = ref(false);
 const vTakesFiles: Directive<HTMLElement> = {
   mounted(el) {
+    if (selection) return;
     stops.set(el, page.drag.target(el, {
       outside: true,
       accepts: (d) => d.outside,
@@ -285,33 +345,34 @@ function shown(at: { path: string; side: 'before' | 'after' } | null) {
 }
 const stopDrag = page.drag.onDrag(({ phase, dragged }) => {
   if (!ours(dragged.data)) return;
-  if (phase === 'start') dragging.value = dragged.data.path;
+  if (phase === 'start') dragging.value = new Set(dragged.data.paths);
   else if (phase === 'end') {
-    dragging.value = null;
+    dragging.value = new Set();
     dropAt.value = null;
   }
 });
 onBeforeUnmount(stopDrag);
-function arrange(from: string, at: { path: string; side: 'before' | 'after' }) {
-  const name = nameOf(from);
-  const rest = items.value.map((i) => i.name).filter((n) => n !== name);
+/** Those dragged, in the order they had, before or after another: the folder's order made at once, so undone at once. */
+function arrange(from: string[], at: { path: string; side: 'before' | 'after' }) {
+  const names = items.value.map((i) => i.name);
+  const moved = from.map(nameOf);
+  const rest = names.filter((n) => !moved.includes(n));
   const by = nameOf(at.path);
   const before = at.side === 'before' ? by : rest[rest.indexOf(by) + 1] ?? null;
-  const at2 = before === null ? rest.length : rest.indexOf(before);
-  void nav.place(from, folder, [...rest.slice(0, at2), name, ...rest.slice(at2)]);
+  void nav.place(from[0]!, folder, placeName(names, moved, before));
 }
 
 /**
  * Alt+↑ or Alt+↓ on a card or a row (0136: as in the file tree, where arranging here was by dragging alone): a place
- * earlier or later in the folder's order, which the folder keeps from then on. Not while typing in one of its
- * fields, where the keys are the field's. The focus stays with what was moved.
+ * earlier or later in the folder's order, which the folder keeps from then on; those chosen with it too (1117). Not
+ * while typing in one of its fields, where the keys are the field's. The focus stays with what was moved.
  */
 const root = useTemplateRef<HTMLElement>('root');
 function nudge(e: KeyboardEvent, i: Item) {
-  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if (selection || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
   if ((e.target as HTMLElement).closest('input, textarea, select')) return;
   e.preventDefault();
-  const names = nudgeName(items.value.map((x) => x.name), i.name, e.key === 'ArrowUp' ? -1 : 1);
+  const names = nudgeName(items.value.map((x) => x.name), goingWith(i).map((x) => x.name), e.key === 'ArrowUp' ? -1 : 1);
   if (!names) return;
   // (Moved in the page, what has the focus loses it: given back once the cards are in their new order, whenever
   // that is drawn, before or after the host has answered.)
@@ -341,7 +402,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
 </script>
 
 <template>
-  <div ref="root" v-takes-files :class="['corkboard-view', `corkboard-mode-${mode}`, { 'corkboard-files-over': filesOver }]" data-testid="corkboard">
+  <div ref="root" v-takes-files :class="['corkboard-view', `corkboard-mode-${mode}`, { 'corkboard-files-over': filesOver }]" data-testid="corkboard" @click="clickedAround">
     <header class="corkboard-head">
       <nav class="corkboard-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
@@ -358,28 +419,29 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
           type="button"
           :aria-pressed="v.key === tab.viewKey()"
           :data-testid="`cork-view:${v.key}`"
-          @click="nav.showFolder(folder, v.key)"
+          @click="selection ? nav.showFiles(selection, v.key) : nav.showFolder(folder, v.key)"
         >{{ v.label }}</button>
       </span>
     </header>
-    <p v-if="!items.length" class="corkboard-empty">{{ S.empty }}</p>
+    <p v-if="!items.length" class="corkboard-empty">{{ selection ? S.gone : S.empty }}</p>
 
     <!-- The corkboard: a card for each, in the folder's order. -->
-    <ul v-else-if="mode === 'cards'" v-board class="corkboard-cards" :title="S.dragHint">
+    <ul v-else-if="mode === 'cards'" v-board class="corkboard-cards" :title="selection ? undefined : S.dragHint">
       <li
         v-for="i in items"
         :key="i.path"
         v-arrange="i.path"
-        :class="['corkboard-card', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging === i.path, 'corkboard-opens': opens(i) }]"
+        :class="['corkboard-card', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging.has(i.path), 'corkboard-opens': opens(i), 'corkboard-chosen': chosen.has(keyOf(i)) }]"
         :style="docCard(i)?.label ? { '--label': labelColour(docCard(i)!.label!) } : undefined"
         :data-testid="`card:${i.path}`"
         :data-path="i.path"
         @pointerdown.capture="pressed"
+        @click.capture="chooseBy(i, $event)"
         @click="openAround(i, $event)"
         @contextmenu="fileMenu(i, $event)"
         @keydown="nudge($event, i)"
       >
-        <button type="button" class="corkboard-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :data-testid="`card-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
+        <button type="button" class="corkboard-card-title" :title="i.kind === 'folder' ? S.openFolder(i.title) : S.open(i.title)" :aria-description="chosen.has(keyOf(i)) ? S.chosen : undefined" :data-testid="`card-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
         <template v-if="i.kind === 'document'">
           <textarea
             v-if="editing?.path === i.path && editing.field === 'synopsis'"
@@ -434,18 +496,19 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         v-for="i in items"
         :key="i.path"
         v-arrange="i.path"
-        :class="['corkboard-row', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging === i.path, 'corkboard-opens': opens(i) }]"
+        :class="['corkboard-row', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging.has(i.path), 'corkboard-opens': opens(i), 'corkboard-chosen': chosen.has(keyOf(i)) }]"
         role="row"
         :data-testid="`row:${i.path}`"
         :data-path="i.path"
         @pointerdown.capture="pressed"
+        @click.capture="chooseBy(i, $event)"
         @click="openAround(i, $event)"
         @contextmenu="fileMenu(i, $event)"
         @keydown="nudge($event, i)"
       >
         <span class="corkboard-row-title" role="cell">
           <span v-if="docCard(i)?.label" class="corkboard-dot" :style="{ backgroundColor: labelColour(docCard(i)!.label!) }" :title="docCard(i)!.label!" />
-          <button type="button" :data-testid="`row-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
+          <button type="button" :aria-description="chosen.has(keyOf(i)) ? S.chosen : undefined" :data-testid="`row-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
         </span>
         <template v-if="i.kind === 'document'">
           <span role="cell"><input :value="fieldValue(i, 'label')" list="cork-labels" :aria-label="S.columns.label" :data-testid="`row-label:${i.path}`" @input="typed(i, 'label', ($event.target as HTMLInputElement).value)" @change="save(i, 'label', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'label', ($event.target as HTMLInputElement).value)" /></span>

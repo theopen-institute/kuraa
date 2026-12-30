@@ -9,7 +9,7 @@
 // file found with its values for them. A PDF's lines (0213) are said by their page; PDFs still being read are counted.
 // Suggestions (0217): above what is found, the keys a word being typed may be, or after a key's colon the values in
 // use; while nothing is typed, what a search can be narrowed by. One taken is put in the field (its `set`), the cursor
-// after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, first,
+// after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, and your own after them (1117), first,
 // each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name. Its documents may be opened together
 // (1116), as one text. Patterns
 // between slashes (0593: /sea(s|side)\b/) are regular expressions, found as phrases are; one that is not is said in the
@@ -21,7 +21,7 @@ import { useForHost, useForHostPages } from '@kuraa-writer/feature-ui';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import type { PropertyList } from './properties.js';
 import { nameOf, narrowBy, suggest, type Suggestion } from './suggest.js';
-import { sameName, sameQuery, type SavedSearch } from './saved.js';
+import { ownSaved, sameName, sameQuery, withOwn, type SavedSearch } from './saved.js';
 import { S } from './strings.js';
 import { PROPERTIES, SAVE_SEARCH, SEARCH, SEARCHES } from './routes.js';
 
@@ -61,7 +61,30 @@ function take(sg: Suggestion) {
  * failed), none offered: searching is as it was.
  */
 const savedAsked = useForHost<SavedSearch[]>(['search', 'saved'], async () => (await props.ctx.route(SEARCHES)).searches);
-const saved = computed(() => savedAsked.value.value ?? []);
+/**
+ * And your own (1117), in Search's settings for you, kept by the workspace: offered where the field says which one is
+ * open.
+ */
+const workspace = props.field.workspaceId?.();
+const own = ref(workspace === undefined ? [] : ownSaved(props.ctx.you.get(), workspace));
+const stopYou = props.ctx.you.onChanged((settings) => {
+  if (workspace !== undefined) own.value = ownSaved(settings, workspace);
+});
+/** Keep one of your own (its query null: let go of). */
+function setOwn(name: string, query: string | null) {
+  props.ctx.you.set(withOwn(props.ctx.you.get(), workspace!, name, query));
+  own.value = ownSaved(props.ctx.you.get(), workspace!);
+}
+/** Whether you may change the workspace's: without it, a search is saved for you alone. */
+const mayShare = ref(true);
+void props.ctx.files.mayMakeIn('').then((may) => (mayShare.value = may));
+interface Kept extends SavedSearch {
+  own: boolean;
+}
+const saved = computed<Kept[]>(() => [
+  ...(savedAsked.value.value ?? []).map((s) => ({ ...s, own: false })),
+  ...own.value.map((s) => ({ ...s, own: true })),
+]);
 const stopMessage = props.ctx.onMessage((m) => {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return;
   if ((m as { searches?: unknown }).searches) void savedAsked.load();
@@ -75,10 +98,14 @@ const savedNow = computed(() => saved.value.find((s) => sameQuery(s.query, query
 /** The name being typed for what is typed, while it is being saved; null while it is not. */
 const naming = ref<string | null>(null);
 const nameInput = ref<HTMLInputElement | null>(null);
+/** Whether it is saved for you alone, not for the workspace (1117). */
+const onlyMe = ref(false);
+const forMe = computed(() => workspace !== undefined && (onlyMe.value || !mayShare.value));
 /** A saved search the name typed would replace. */
-const replacing = computed(() => (naming.value?.trim() ? (saved.value.find((s) => sameName(s.name, naming.value!.trim()))?.name ?? null) : null));
+const replacing = computed(() => (naming.value?.trim() ? (saved.value.find((s) => s.own === forMe.value && sameName(s.name, naming.value!.trim()))?.name ?? null) : null));
 function startSaving() {
   naming.value = query.value.trim().slice(0, 60);
+  onlyMe.value = false;
   void nextTick(() => {
     nameInput.value?.focus();
     nameInput.value?.select();
@@ -88,14 +115,16 @@ async function save() {
   const name = naming.value?.trim();
   if (!name) return;
   try {
-    savedAsked.set((await props.ctx.route(SAVE_SEARCH, { body: { save: { name, query: query.value.trim() } } })).searches);
+    if (forMe.value) setOwn(name, query.value.trim());
+    else savedAsked.set((await props.ctx.route(SAVE_SEARCH, { body: { save: { name, query: query.value.trim() } } })).searches);
     naming.value = null;
     failed.value = null;
   } catch (e) {
     failed.value = props.ctx.explain(e);
   }
 }
-async function removeSaved(s: SavedSearch) {
+async function removeSaved(s: Kept) {
+  if (s.own) return setOwn(s.name, null);
   try {
     savedAsked.set((await props.ctx.route(SAVE_SEARCH, { body: { remove: s.name } })).searches);
   } catch (e) {
@@ -197,6 +226,7 @@ onBeforeUnmount(() => {
   stopQuery();
   stopDown();
   stopMessage();
+  stopYou();
   clearTimeout(timer);
 });
 
@@ -285,10 +315,10 @@ function move(e: KeyboardEvent, by: 1 | -1) {
     <section v-if="savedShown.length" class="search-suggest search-saved" :aria-label="S.saved" data-testid="search-saved">
       <h3 class="muted">{{ S.saved }}</h3>
       <ul>
-        <li v-for="s in savedShown" :key="s.name" class="search-saved-item" :data-testid="`search-saved:${s.name}`">
-          <button type="button" class="search-saved-run" :title="s.query" data-testid="search-saved-run" @click="runSaved(s)"><span class="search-saved-name">{{ s.name }}</span> <span class="muted search-suggest-label search-suggest-key">{{ s.query }}</span></button>
+        <li v-for="s in savedShown" :key="`${s.own}:${s.name}`" class="search-saved-item" :data-testid="`${s.own ? 'search-own' : 'search-saved'}:${s.name}`">
+          <button type="button" class="search-saved-run" :title="s.query" data-testid="search-saved-run" @click="runSaved(s)"><span class="search-saved-name">{{ s.name }}</span> <span v-if="s.own" class="muted search-saved-own">{{ S.own }}</span> <span class="muted search-suggest-label search-suggest-key">{{ s.query }}</span></button>
           <button type="button" class="search-saved-action" :title="S.showListHint" :aria-label="S.showList" data-testid="search-saved-list" @click="showList(s, $event)">▤</button>
-          <button type="button" class="search-saved-action" :title="S.removeHint(s.name)" :aria-label="S.removeHint(s.name)" data-testid="search-saved-remove" @click="removeSaved(s)">×</button>
+          <button v-if="s.own || mayShare" type="button" class="search-saved-action" :title="S.removeHint(s.name)" :aria-label="S.removeHint(s.name)" data-testid="search-saved-remove" @click="removeSaved(s)">×</button>
         </li>
       </ul>
     </section>
@@ -328,6 +358,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       <input ref="nameInput" v-model="naming" :aria-label="S.saveName" :placeholder="S.saveName" data-testid="search-save-name" @keydown.escape.stop.prevent="naming = null" @keydown.down.stop @keydown.up.stop>
       <button type="submit" :disabled="!naming.trim()" data-testid="search-save-ok">{{ S.saveAs }}</button>
       <button type="button" @click="naming = null">{{ S.cancel }}</button>
+      <label v-if="workspace !== undefined" class="search-save-mine"><input type="checkbox" :checked="forMe" :disabled="!mayShare" data-testid="search-save-mine" @change="onlyMe = ($event.target as HTMLInputElement).checked"> {{ S.onlyMe }}</label>
       <p v-if="replacing" class="search-save-note muted" data-testid="search-save-replaces">{{ S.replaces(replacing) }}</p>
     </form>
     <p v-if="conditions.length && query.trim()" class="search-where" data-testid="search-where">

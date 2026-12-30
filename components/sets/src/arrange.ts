@@ -1,6 +1,7 @@
 // A set's columns arranged by hand (0144): the properties and the title among them, one put before or after another by
 // the page's drag (0426 H4) or the keyboard, in the box of columns (SetColumns.vue) and by the list's headings
-// (SetView.vue); and the drag itself (useArranging), the list's rows' and the board's cards' too (SetBoard.vue).
+// (SetView.vue); and the drag itself (useArranging), the list's rows' and the board's cards' too (SetBoard.vue); and the
+// places a document is dropped in to be given their value (usePlaces), a board's columns and a calendar's days.
 import { onBeforeUnmount, ref, type Directive } from 'vue';
 import type { Dragged, PageDrag } from '@kuraa-writer/page-kit';
 import type { DocumentSet, Property } from './set.js';
@@ -110,4 +111,51 @@ export function useArranging(drag: PageDrag, along: 'vertical' | 'horizontal', m
   }));
   const dropClass = (key: string) => (dropAt.value?.key === key ? `sets-drop-${dropAt.value.side}` : '');
   return { vArrange, vAll, dragging, dropClass, keyIn };
+}
+
+/**
+ * Places that each stand for a value, a thing dropped in one given it (1116, 1117): a board's columns, a calendar's days.
+ * `keyIn` says which of the things arranged together a drag is of (useArranging's), `valueOf` the place one is in now.
+ */
+export function usePlaces(drag: PageDrag, o: {
+  keyIn: (d: Pick<Dragged, 'data'>) => string | null;
+  valueOf: (key: string) => string | null | undefined;
+  takes: (key: string, value: string | null) => boolean;
+  move: (key: string, value: string | null) => void;
+}) {
+  /** The place one of another is over, to drop it there. */
+  const over = ref<{ value: string | null } | null>(null);
+  const valueAt = new WeakMap<HTMLElement, string | null>();
+  const stops = new WeakMap<HTMLElement, () => void>();
+  const vPlace: Directive<HTMLElement, string | null> = {
+    mounted(el, { value }) {
+      valueAt.set(el, value);
+      stops.set(el, drag.target(el, {
+        accepts: (d) => {
+          const key = o.keyIn(d);
+          return key !== null && o.takes(key, valueAt.get(el)!);
+        },
+        over: (where, d) => {
+          const key = d && o.keyIn(d);
+          const to = valueAt.get(el)!;
+          if (where && key && o.valueOf(key) !== to) over.value = { value: to };
+          else if (over.value?.value === to) over.value = null;
+        },
+        drop: (d) => {
+          const key = o.keyIn(d);
+          const to = valueAt.get(el)!;
+          if (key !== null && o.valueOf(key) !== to) o.move(key, to);
+        },
+      }));
+    },
+    updated(el, { value }) {
+      valueAt.set(el, value);
+    },
+    beforeUnmount(el) {
+      stops.get(el)?.();
+    },
+  };
+  /** Whether a place is the one a drop would move it to. */
+  const isOver = (value: string | null) => over.value !== null && over.value.value === value;
+  return { vPlace, isOver };
 }

@@ -8,6 +8,7 @@
 import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import { isAppPath } from '@kuraa-writer/feature-kit/workspace';
 import type { Condition } from './keys.js';
+import type { EditableField } from './properties.js';
 import { compile, PatternError, wholePattern, type Pattern } from './patterns.js';
 
 /**
@@ -62,6 +63,8 @@ export interface SearchFile {
   more: boolean;
   /** By words with conditions (0203): its values for the properties they are on, as typed in the query. */
   values?: { key: string; value: string }[];
+  /** In a list (0220): the fields the conditions are on that may be changed there (1117). */
+  fields?: EditableField[];
 }
 
 export interface SearchResult {

@@ -4,6 +4,10 @@ area: interface
 ---
 # 0154 · Search by words, in any language
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
+<!-- /made -->
+
 *Since [0203](0203-search-by-properties.md):* a search is narrowed by properties typed beside its words (`words:>2000`, `tag:harbour`, `in:chapters`, `type:md`, `-label:red`), each file's header fields and words indexed with it.
 
 **Status: built.** Search ([0042](0042-search.md), [0124](0124-search-searches-for-itself.md)) finds files
@@ -135,7 +139,7 @@ cut at spaces and punctuation alone. A page has the system's own ICU, always.
 - **Meaning, not words**: semantic search by local embeddings (a small multilingual model). This
   would be a component of its own, its results merged with these through an extension point of
   Search's ([0146](0146-components-own-extension-points.md)), and the same vectors would give
-  *related documents*.
+  *related documents*. *Decided against in [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md): it needs a language model on each device.*
 - ~~Jumping to a document by its title~~: Quick open, ⌘P ([0157](0157-quick-open.md)).
 - **A language for each paragraph**: a document in two languages is stemmed in one.
 - **Narrowing a search**: by folder, by type, leaving out a word (`-word`), ~~regular expressions~~ ([0593](0593-search-by-regular-expressions-kept-live.md)),

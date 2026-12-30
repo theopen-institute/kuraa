@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192, 0489): a tree of splits and groups of tabs, each tab with its way back; panes
 // split either way or along an edge of the whole area, moved whole, swapped, and each kept room enough.
 import { describe, expect, it } from 'vitest';
-import { activate, beside, canGo, carried, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, joinGroup, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, paneAfter, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, stepTab, swap, tabAt, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
+import { activate, beside, canGo, carried, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, joinGroup, move, moveTabBy, movedTargets, moveGroup, moveToEdge, moveToSide, open, paneAfter, paneToward, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, stepTab, swap, tabAt, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -794,5 +794,46 @@ describe('the tabs and the panes by their keys (0993)', () => {
     expect(paneAfter(l, 1)).toBe(a);
     l = peek(activate(l, a), file('d.md'), 'side');
     expect(paneAfter(l, 1)).toBe(b);
+  });
+});
+
+describe('panes and tabs by direction (1117)', () => {
+  /** a on the left, whole; on the right b above c. */
+  const three = () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = beside(l, file('b.md'));
+    const b = l.active;
+    l = split(l, b, 'down', file('c.md'));
+    return { l, a, b, c: l.active };
+  };
+
+  it('the pane on a side of the one worked in: the nearest, that lies most along it; none where there is none', () => {
+    const { l, a, b, c } = three();
+    expect([paneToward(l, 'up'), paneToward(l, 'left'), paneToward(l, 'right'), paneToward(l, 'down')]).toEqual([b, a, null, null]);
+    const from = activate(l, a);
+    // Both as near and as much along it: the first.
+    expect(paneToward(from, 'right')).toBe(b);
+    // The lower one larger: that one.
+    const at = isSplit(from.root) && from.root.children.findIndex(isSplit);
+    expect(paneToward(resize(from, [at as number], [0.3, 0.7]), 'right')).toBe(c);
+    expect(paneToward(from, 'up')).toBeNull();
+  });
+
+  it('a tab moved along its row, then into the pane beside, at the end it came by', () => {
+    let l = single(file('a.md'));
+    l = open(l, file('b.md'), { tab: true });
+    const first = l.active;
+    const paths = (g: string) => l.groups[g]?.tabs.map((t) => (t.kind === 'file' ? t.path : ''));
+    expect(moveTabBy(l, 1)).toBe(l);
+    l = moveTabBy(l, -1);
+    expect(paths(first)).toEqual(['b.md', 'a.md']);
+    expect(moveTabBy(l, -1)).toBe(l);
+    l = activate(beside(l, file('c.md')), first);
+    const second = groupOrder(l)[1]!;
+    l = moveTabBy(moveTabBy(l, 1), 1);
+    expect(paths(first)).toEqual(['a.md']);
+    expect(paths(second)).toEqual(['b.md', 'c.md']);
+    expect(l.active).toBe(second);
   });
 });

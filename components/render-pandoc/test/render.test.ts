@@ -334,10 +334,10 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
   });
 
   // 0501: figures, tables, equations, sections and theorems numbered, as the editor numbers them, and referred to.
-  const NUMBERED = '---\nlof: true\nlot: true\n---\n\n# Results {#sec-results}\n\n![A pixel](art/pixel.png){#fig-pixel}\n\n'
+  const NUMBERED = '---\nlof: true\nlot: true\n---\n\n# Preface {- #sec-preface}\n\n# Results {#sec-results}\n\n![A pixel](art/pixel.png){#fig-pixel}\n\n'
     + '| a | b |\n|---|---|\n| 1 | 2 |\n\n: Counts {#tbl-counts}\n\n$$\nE = mc^2\n$$ {#eq-energy}\n\n'
     + '::: {#thm-line}\n## Line\nA line is straight.\n:::\n\n'
-    + 'See @fig-pixel, [@tbl-counts], @eq-energy, @sec-results and @thm-line; also @fig-missing.\n';
+    + 'See @fig-pixel, [@tbl-counts], @eq-energy, @sec-results, @sec-preface and @thm-line; also @fig-missing.\n';
 
   it('numbers what is labelled and refers to it in HTML: captions, an equation’s number, a theorem, lists, links', async () => {
     const html = await render(doc(NUMBERED), 'html');
@@ -352,6 +352,8 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(page).toContain('<a href="#tbl-counts">Table 1</a>');
     expect(page).toContain('<a href="#eq-energy">Equation 1</a>');
     expect(page).toContain('<a href="#sec-results">Section 1</a>');
+    // Marked as not numbered: not counted, and said by its title (1117).
+    expect(page).toContain('<a href="#sec-preface">Preface</a>');
     expect(page).toContain('<a href="#thm-line">Theorem 1</a>');
     expect(page).toContain('<strong>?@fig-missing</strong>');
     expect(page).toMatch(/List of Figures[\s\S]*Figure 1: A pixel[\s\S]*List of Tables[\s\S]*Table 1: Counts/);

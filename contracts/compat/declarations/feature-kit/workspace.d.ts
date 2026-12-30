@@ -174,13 +174,40 @@ type FolderTexts = (folder: string, names: readonly string[]) => string | null;
  */
 declare function buildTree<F extends OrderedFile>(files: readonly F[], orders?: Orders, texts?: FolderTexts): Folder<F>;
 /**
- * A folder's names after one of them is put before another (`before`; null:
- * at the end), taken from where it was, if it was there.
+ * The files and folders chosen together (0150), by key (a folder's path ending in `/`), in the order shown, wherever
+ * they are: each file chosen (a folder's own text too, where it is chosen itself), and each folder chosen, whole: what is
+ * in it is not given again on its own.
+ * @since feature-kit 7.2
+ */
+declare function chosenIn<D extends Folder>(root: D, chosen: readonly string[]): D['children'];
+/** How a row is chosen (`chooseRows`): a click, one more or one less, or a range. @since feature-kit 7.2 */
+type ChooseMode = 'plain' | 'toggle' | 'range';
+/**
+ * How rows, or cards, are chosen (0150, 0192): a plain click chooses none (it opens the
+ * row, and starts a range there; ⌘ and ⌥ open it in a tab or beside); ⇧⌘-click
+ * (Shift+Ctrl-click elsewhere) adds a row or takes it away, starting from the row open (`seed`)
+ * where none is chosen yet; Shift-click chooses every row from where the range
+ * began to this one. Rows by key (a folder's ending in `/`), `order` every row
+ * there is, first to last. What is chosen, in that order, and where a range
+ * now begins.
+ * @since feature-kit 7.2
+ */
+declare function chooseRows(order: readonly string[], chosen: readonly string[], anchor: string | null, key: string, mode: ChooseMode, seed?: string | null): {
+    chosen: string[];
+    anchor: string;
+};
+/**
+ * A folder's names after one of them, or several together (1117), in the order they had, are put before another
+ * (`before`; null: at the end), taken from where they were, if they were there.
  * @since feature-kit 5.0
  */
-declare function placeName(names: readonly string[], name: string, before: string | null): string[];
-/** A folder's names with one moved up (-1) or down (1) a place; null where it cannot go further. @since feature-kit 5.0 */
-declare function nudgeName(names: readonly string[], name: string, by: -1 | 1): string[] | null;
+declare function placeName(names: readonly string[], name: string | readonly string[], before: string | null): string[];
+/**
+ * A folder's names with one, or several together (1117), moved up (-1) or down (1) a place, those already at that end
+ * staying; null where none can go further.
+ * @since feature-kit 5.0
+ */
+declare function nudgeName(names: readonly string[], name: string | readonly string[], by: -1 | 1): string[] | null;
 
 /** What the names of the header fields Kuraa keeps for itself begin with. @since feature-kit 5.0 */
 declare const KURAA_FIELD_PREFIX = "kuraa-";
@@ -330,5 +357,5 @@ declare function findQuote(text: string, quote: string, context?: {
     suffix?: string;
 }): FoundQuote | null;
 
-export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, interchangeOf, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, wordChange, writingFields };
-export type { Child, Folder, FolderTexts, FoundQuote, ImageType, Imported, Linker, OrderedFile, Orders };
+export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, chooseRows, chosenIn, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, interchangeOf, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, wordChange, writingFields };
+export type { Child, ChooseMode, Folder, FolderTexts, FoundQuote, ImageType, Imported, Linker, OrderedFile, Orders };

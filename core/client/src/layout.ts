@@ -298,6 +298,42 @@ export function paneAfter(l: Layout, step: -1 | 1): string | null {
 }
 
 /**
+ * The pane beside the one worked in, on a side of it (1117: ⌥⌘ and an arrow): the nearest that way, of those as near the
+ * one that lies most along it, then the first in reading order; null where there is none. A peek's: beside the pane under it.
+ */
+export function paneToward(l: Layout, side: Side): string | null {
+  const at = place(l).groups;
+  const from = at[worked(l)];
+  if (!from) return null;
+  // Shares are fractions added up: near enough is the same.
+  const near = 1e-6;
+  const across = side === 'left' || side === 'right';
+  let best: { group: string; away: number; along: number } | null = null;
+  for (const group of groupOrder(l)) {
+    const r = at[group]!;
+    const away = side === 'left' ? from.x - (r.x + r.w) : side === 'right' ? r.x - (from.x + from.w) : side === 'up' ? from.y - (r.y + r.h) : r.y - (from.y + from.h);
+    const along = across ? Math.min(from.y + from.h, r.y + r.h) - Math.max(from.y, r.y) : Math.min(from.x + from.w, r.x + r.w) - Math.max(from.x, r.x);
+    if (group === worked(l) || away < -near || along <= near) continue;
+    if (!best || away < best.away - near || (away < best.away + near && along > best.along + near)) best = { group, away, along };
+  }
+  return best?.group ?? null;
+}
+
+/**
+ * The shown tab of the pane worked in moved one place along its row (1117: ⌃⇧⇟), and past the row's end into the pane on
+ * that side, at the end of its row it came by; the same layout where there is nowhere to go.
+ */
+export function moveTabBy(l: Layout, step: -1 | 1): Layout {
+  const g = l.groups[l.active];
+  const at = g ? g.tabs.findIndex((t) => t.id === g.shown) : -1;
+  if (!g || at < 0 || l.active === l.peek?.group) return l;
+  const tab = g.tabs[at]!.id;
+  if (g.tabs[at + step]) return move(l, g.id, tab, g.id, at + step);
+  const to = paneToward(l, step < 0 ? 'left' : 'right');
+  return to ? move(l, g.id, tab, to, step < 0 ? undefined : 0) : l;
+}
+
+/**
  * A tab closed: the one beside it shown in its place (the one after it, else before). A group left with none goes,
  * unless it is the only one; the active group then the one nearest it.
  */

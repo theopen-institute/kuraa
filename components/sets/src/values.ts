@@ -94,6 +94,19 @@ export function isFinished(item: Pick<SetItem, 'fields' | 'file'>, properties: r
   return properties.some((p) => p.type === 'checkbox' && p.finishes && valueOf(item, p).value === true);
 }
 
+/**
+ * A date's field given another day (1117): what is written after its day (a time: `2026-12-10 14:30`) kept after the new
+ * one, so that a document moved to another day, or its day picked in a field that shows the day alone, keeps its time.
+ */
+export function onDay(raw: unknown, day: string): string {
+  const said = typeof raw === 'string' ? raw.trim() : '';
+  return DATE.test(said) ? day + said.slice(10) : day;
+}
+
+/** A value as it is written in a field that has `raw` now: a date's day as `onDay` gives it, any other as it is. */
+export const asWritten = (raw: unknown, type: PropertyType, value: Value): Value =>
+  type === 'date' && typeof value === 'string' && DATE.exec(value)?.[1] === value ? onDay(raw, value) : value;
+
 /** What a person typed into a property's field, as its value (null: nothing). */
 export function parseInput(text: string, type: PropertyType): Value {
   const t = text.trim();

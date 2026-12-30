@@ -70,7 +70,7 @@ export interface NavigationApp {
   shownFolder(): string | null;
   showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   shownFiles(): string[] | null;
-  fileMenu(path: string, at: { x: number; y: number }): void;
+  fileMenu(path: string, at: { x: number; y: number }, together?: readonly string[]): void;
   icon(file: NavigationFile): FileIcon | undefined;
 }
 
@@ -173,7 +173,7 @@ export function tabNavigation(app: NavigationApp, events: NavigationEvents): Tab
     shownFolder: () => app.shownFolder(),
     showFiles: (paths, view, o) => app.showFiles(paths, view, o),
     shownFiles: () => app.shownFiles(),
-    fileMenu: (path, at) => app.fileMenu(path, at),
+    fileMenu: (path, at, together) => app.fileMenu(path, at, together),
     icon: (file) => app.icon(file),
   };
 }

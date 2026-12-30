@@ -187,6 +187,22 @@ describe('New document after… (1115)', () => {
   });
 });
 
+it('a view’s own rows chosen: its menu is for those it names, whatever navigation has chosen, and for the one alone where it names none (1117)', async () => {
+  const w = twoWorkspaces();
+  w.files.splice(0, w.files.length, { path: 'x.md', type: 'markdown' }, { path: 'y.md', type: 'markdown' }, { path: 'z.md', type: 'markdown' });
+  const label = async (together?: string[]) => {
+    await w.ops.fileMenu('x.md', { x: 0, y: 0 }, together);
+    return w.ops.menuList.value.find((i) => i.testid === 'context:delete')!.label;
+  };
+  const alone = await label();
+  expect(await label(['x.md', 'y.md', 'z.md'])).toContain('3');
+  w.chosenRows.value = ['x.md', 'y.md'];
+  expect(await label()).toContain('2');
+  expect(await label([])).toBe(alone);
+  expect(await label(['y.md', 'z.md'])).toBe(alone);
+  w.stop();
+});
+
 it('a drag takes the rows chosen with the one dragged, and none in a folder chosen twice (1115)', () => {
   const w = twoWorkspaces();
   expect(w.ops.draggedWith('x.md')).toEqual(['x.md']);

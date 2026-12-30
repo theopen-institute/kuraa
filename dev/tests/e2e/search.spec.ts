@@ -2,6 +2,8 @@
 // (0154), documents by their title, what is being typed found at once, and a result
 // opens its file at what was found; Match case for the text exactly as typed. Search
 // is a view in the sidebar's strip (0176): its field (0156), and what is found below it.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { E2E } from './env.js';
 
@@ -360,6 +362,21 @@ test('search saves a search under a name, offers it while nothing is typed, and 
   await list.getByTestId(`saved-row:${path('a')}`).getByTestId('saved-open').click();
   await expect(page.getByTestId('editor')).toContainText(`Gulls${id} cry.`);
 
+  // A value changed where it is listed (1117): the row stays while the list is worked in, and goes once it is left.
+  await item.hover();
+  await item.getByTestId('search-saved-list').click();
+  const c = list.getByTestId(`saved-row:${path('c')}`).getByTestId(`saved-value:${key}`);
+  await c.getByTestId('saved-change').click();
+  const box = c.getByTestId('saved-input').locator('input');
+  await expect(box).toBeFocused();
+  await box.fill('stormy');
+  await box.press('Enter');
+  await expect.poll(() => readFileSync(join(E2E.dir, path('c')), 'utf8'), { timeout: 10_000 }).toContain(`${key}: stormy`);
+  await expect(rows).toHaveCount(2);
+  await list.getByTestId('saved-refresh').click();
+  await expect(rows).toHaveCount(1);
+  writeFileSync(join(E2E.dir, path('c')), `---\ntitle: Saved c ${id}\n${key}: calm\n---\n\nGulls${id} cry.\n`);
+
   // Every document found, as one text (1116), in the file list's order: from the results, and from the list.
   const texts = page.locator('[data-testid^="one-text:"]');
   await input.fill(`gulls${id}`);
@@ -375,6 +392,33 @@ test('search saves a search under a name, offers it while nothing is typed, and 
 
   // Taken away.
   await expect(item).toBeVisible();
+  await item.hover();
+  await item.getByTestId('search-saved-remove').click();
+  await expect(item).toHaveCount(0);
+});
+
+test('search saves a search for its person alone, who may let go of it (1117)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  // Its files listed: the app hears its keys.
+  const listed = page.locator('[data-testid^="file:"]').first();
+  await expect(listed).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const input = page.getByTestId('search-input');
+  const panel = page.getByTestId('search-panel');
+  await input.fill('in:runs');
+  await panel.getByTestId('search-save').click();
+  await panel.getByTestId('search-save-name').fill(`Mine ${id}`);
+  await panel.getByTestId('search-save-mine').check();
+  await panel.getByTestId('search-save-ok').click();
+  await expect(panel.getByTestId('search-saved-as')).toHaveText(`Saved as “Mine ${id}”`);
+  // Not in the workspace's file; there again as the page opens again.
+  expect(await (await api('/api/features/search/searches')).text()).not.toContain(`Mine ${id}`);
+  await page.reload();
+  await expect(page.getByTestId('search-input').or(listed).first()).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const item = panel.getByTestId(`search-own:Mine ${id}`);
+  await expect(item).toContainText('yours');
   await item.hover();
   await item.getByTestId('search-saved-remove').click();
   await expect(item).toHaveCount(0);

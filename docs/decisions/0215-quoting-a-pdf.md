@@ -5,7 +5,7 @@ area: formats
 # 0215 · Quoting a PDF
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0794](0794-a-shown-files-right-click-menu.md).
+> Changed by [0794](0794-a-shown-files-right-click-menu.md) and [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
 <!-- /made -->
 
 **Status: built.** Select a passage in a PDF of the workspace, and the bar above it has **Quote**, beside Highlight
@@ -63,7 +63,7 @@ where its key is known; else Quote says to open one.
 ## Not decided
 
 - **Quoting from a PDF of the Library** (a Zotero item's, 0185), whose item is known: its page draws the PDF itself,
-  not as a file shown as it is, so it has no bar yet.
+  not as a file shown as it is, so it has no bar yet. *Done in [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).*
 - **Words broken across lines** (`salt-` `marsh`): joined with a space, as written, since a hyphen at a line's end may
   be the word's own. *Answered in the item itself, and built so (quote.ts).*
 - **Choosing inline or block** each time: decided by length alone.

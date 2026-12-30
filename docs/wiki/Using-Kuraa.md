@@ -140,7 +140,7 @@ Figures, tables, equations, sections and theorems are numbered as Quarto numbers
 `# Arrival {#sec-arrival}`, `::: {#thm-line}`; an image's **Label…**, a table's **Caption…**, the field after a math
 block's *math*) and refer to it as a citation, `@fig-harbour`, which reads *Figure 1* in the editor and in every
 render; `@` offers what the document numbers first. Images in a `::: {#fig-views}` div are a figure of figures,
-lettered (a), (b); the header's `lof: true` and `lot: true` list the figures and tables at the start
+lettered (a), (b). A heading marked `{-}`, as not numbered, is not counted, and a reference to it says its title ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)); the header's `lof: true` and `lot: true` list the figures and tables at the start
 ([decision 0501](../decisions/0501-numbered-figures-tables-and-equations.md)).
 
 Callouts, theorems, proofs and epigraphs are blocks of their own: type `::: note` (or `tip`, `warning`, `caution`,
@@ -274,7 +274,7 @@ and dark (a theme's **Text colours**), and every export follows them in Kuraa's 
 makes a table (Tab between cells, right-click for rows and columns, and to make a column wider or narrower, as dragging its edge with the mouse does ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)): its dashes in
 the file, which Pandoc makes the columns' relative widths, [0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md); **Insert table** in the menu);
 `$$` then Enter starts display math, and `$x$` puts math in the line: each is typeset as you write (click a formula,
-or move into it, to change its TeX; double-click one in a line), and may use what the document defines with
+or move into it, to change its TeX, drawn beneath as you type; one in a line too, Enter keeping it and Escape leaving it as it was, [1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)), and may use what the document defines with
 `\newcommand` in its math or its header's `header-includes`
 ([decision 0495](../decisions/0495-math-typeset-in-the-editor.md)). ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first
@@ -607,7 +607,7 @@ next, ↑ from a title back into the one before, and ↗ opens one on its own ([
 ⌘F finds and replaces in all of them, **Replace all** asking first
 ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)).
 Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
-or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)). **Open together**,
+or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)), or as cards or rows by **Corkboard** and **Outline** above it ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). **Open together**,
 above what a search finds and on a saved search's list, shows the documents found so too ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)).
 The menu of a row chosen with others acts on all of them: **Move N items to…**
 ([0542](../decisions/0542-several-moved-together.md)) and **Delete N items**, as the Delete key does; asked first where a
@@ -638,7 +638,9 @@ window only once no tab is left; ⇧⌘W closes the window meanwhile. In another
 In the app (not in a browser, which keeps these keys for its own tabs), **⌃Tab** and **⌃⇧Tab** go to the next and the
 previous tab of the pane you are in, **⌃1** to **⌃8** (Alt+1 to 8 on Windows and Linux) to that tab, **⌃9** (Alt+9) to its
 last, and **⌃`** and **⌃⇧`** to the next and the previous pane; ⌘1 to ⌘9 stay your workspaces'
-([0993](../decisions/0993-keys-for-the-tabs-and-the-panes.md)). Drag tabs, or documents from the file tree, into a pane, to any side of one for a new pane
+([0993](../decisions/0993-keys-for-the-tabs-and-the-panes.md)). **⌥⌘** and an arrow (Ctrl+Alt elsewhere) goes to the pane on that side,
+and with ⇧ moves the pane you are in that way; **⌃⇧Page Up** and **⌃⇧Page Down** move the tab along its row, and past the
+row's end into the pane there ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). Drag tabs, or documents from the file tree, into a pane, to any side of one for a new pane
 there, or to an edge of the window for a pane along all of it; drag the dividers between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
 panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
 where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),
@@ -666,7 +668,7 @@ where a document is; its icon opens and closes it, as does a double click on its
 tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
 (the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
 and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
-press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card names the first few things
+press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). Choose several as in the file tree (⇧⌘-click, Shift+Ctrl-click elsewhere, for one more or one less, Shift-click for a range, Escape for none) to arrange, move or delete them together ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). A folder's card names the first few things
 in it, in the tree's order, and how many more there are ([0908](../decisions/0908-a-folders-card-names-what-is-in-it.md)); it opens that folder; a click on a document's card, anywhere but its synopsis, opens the document
 ([0096](../decisions/0096-corkboard-and-outline.md), [1022](../decisions/1022-a-testers-reports-of-23-december.md)). Files or folders dropped on it from the computer are added to the
 folder, as a drop on its row in the file tree adds them; and the line beside its name counts its documents, their words
@@ -754,6 +756,10 @@ Once a set has a choice among its columns, **View** in its toolbar shows it as a
 choice's values, a card in it for each document. Drag a card to another column (or press Alt+Shift+← or →) to give the
 document that value, or up and down to arrange it; **＋** at a column's head adds a document with that value, and **✎** on a card
 shows its fields ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)).
+
+Once it has a date, **View** shows it as a **calendar** by that date too: a month, each day with its documents. Drag a
+document to another day (or press Alt+Shift+← or → for a day, ↑ or ↓ for a week) to give it that date; **＋** on a day adds
+a document with it, and those with no date are listed below ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)).
 
 The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
@@ -1027,7 +1033,8 @@ click there offering what a coding's tag offers in a document ([decision 0511](.
 ([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the right-click menu of a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
 passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
-kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). An image (PNG, JPEG, GIF, WebP, AVIF, SVG) opens
+kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.md)). A PDF opened from the **Library** is quoted
+the same way, its reference known ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). An image (PNG, JPEG, GIF, WebP, AVIF, SVG) opens
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch), an SVG's code shown by **Source** on its **⋯** menu, to be edited ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
@@ -1116,7 +1123,7 @@ words, though its key is what is typed (*Importance to Mateo* for `importance-to
 the files a document links to and those linking to it (`links-to:storm.md`, `linked-from:index.md`), and the keys it
 cites (`cites:hall2017`) ([0990](../decisions/0990-search-by-links-and-citations.md));
 a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
-condition ([0220](../decisions/0220-saved-searches.md)); a regular expression between slashes, `/sea(s|side)\b/`, beside
+condition ([0220](../decisions/0220-saved-searches.md)), whose values you change there as in a document set, or, by **Only for me**, saved for you alone ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)); a regular expression between slashes, `/sea(s|side)\b/`, beside
 words and conditions, whatever its case (RE2's syntax: no look-arounds or back-references), and what is found kept up to
 date as documents change ([0593](../decisions/0593-search-by-regular-expressions-kept-live.md)); **Match case** for the
 exact text, or a pattern alone in its case; a result opens the file at the match, marked and in the middle of the page, [0042](../decisions/0042-search.md),

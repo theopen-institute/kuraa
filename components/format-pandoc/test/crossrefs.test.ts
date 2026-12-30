@@ -2,7 +2,7 @@
 // a figure's panel's figures lettered, sections by their place; references said as what they refer to.
 import { describe, expect, it } from 'vitest';
 import { pandocMarkdown as md } from '../src/index.js';
-import { CROSSREF_KINDS, crossrefsOf, crossrefText, tableCaption } from '../src/crossrefs.js';
+import { CROSSREF_KINDS, crossrefDescription, crossrefsOf, crossrefText, tableCaption } from '../src/crossrefs.js';
 import { citationLabel, Bibliography } from '../src/editor/citations.js';
 import { KINDS } from '../../render-pandoc/src/crossrefs.js';
 
@@ -62,6 +62,13 @@ describe('what a document numbers', () => {
   it('numbers a section by its place among the headings', () => {
     expect(said('sec-arrival')).toBe('Section 1');
     expect(said('sec-boats')).toBe('Section 1.1.1');
+  });
+
+  it('leaves a section marked as not numbered out of the count, and says it by its title (1117)', () => {
+    const doc = md.parse('# Preface {- #sec-preface}\n\n## Thanks {.unnumbered #sec-thanks}\n\n# Arrival {#sec-arrival}\n\n## Boats {#sec-boats}\n').doc;
+    const text = (id: string, bare = false) => crossrefText(crossrefsOf(doc).get(id)!, bare);
+    expect([text('sec-preface'), text('sec-thanks', true), text('sec-arrival'), text('sec-boats')]).toEqual(['Preface', 'Thanks', 'Section 1', 'Section 1.1']);
+    expect(crossrefDescription(crossrefsOf(doc).get('sec-preface')!)).toBe('Section: Preface');
   });
 
   it('keeps each one’s caption: a figure’s description, a table’s caption without its label, a panel’s last paragraph', () => {

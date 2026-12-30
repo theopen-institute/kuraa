@@ -1,7 +1,8 @@
 // A Khaani project's observations on a calendar (0604): each on the day it says it was observed (`khaani-date`, 0598;
 // its `dated`, 0602, a time of day after the day where it says one), shown a month or a week at a time. What the calendar works out, apart from how it is drawn
-// (./ObservationCalendar.vue), so it can be tested on its own. Days are YYYY-MM-DD, where the writer is (./words.ts).
-import { addDays, dayString, weekStart } from './words.js';
+// (./ObservationCalendar.vue), so it can be tested on its own. Days are YYYY-MM-DD, where the writer is (feature-kit's days,
+// whose weeks and months are every calendar's, 1117).
+import { addDays, addMonths, dayString, monthStart, weekOf } from '@kuraa-writer/feature-kit';
 
 export const CALENDAR_VIEWS = ['month', 'week'] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
@@ -38,38 +39,6 @@ export function byDay<D extends { title: string; dated?: string | null }>(docs: 
   }
   for (const list of days.values()) list.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.doc.title.localeCompare(b.doc.title));
   return { days, undated };
-}
-
-/** The first day of the month a day is in. */
-export const monthStart = (day: string): string => `${day.slice(0, 7)}-01`;
-
-/** The day a number of months after `day` (before, below nought), its day of the month kept where the month has it, else its last. */
-export function addMonths(day: string, n: number): string {
-  const [y, m, d] = day.split('-').map(Number);
-  const first = new Date(y!, m! - 1 + n, 1);
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  return `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d!, last)).padStart(2, '0')}`;
-}
-
-/** The days of a week, from the first of the week `day` is in (`firstDay`: 1 Monday … 7 Sunday). */
-export function weekOf(day: string, firstDay: number): string[] {
-  const start = weekStart(day, firstDay);
-  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
-}
-
-/**
- * A month as a calendar shows it: its weeks, whole (days of the months either side at their ends), from the week its
- * first day is in to the week its last is in: four to six of them.
- */
-export function monthGrid(day: string, firstDay: number): string[][] {
-  const first = monthStart(day);
-  const month = first.slice(0, 7);
-  const weeks: string[][] = [];
-  for (let start = weekStart(first, firstDay); start.slice(0, 7) <= month || weeks.length === 0; start = addDays(start, 7)) {
-    weeks.push(weekOf(start, firstDay));
-    if (weeks.length > 6) break;
-  }
-  return weeks;
 }
 
 /** The days a view shows, first to last: a month's (its own days alone) or a week's. */

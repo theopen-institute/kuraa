@@ -4,6 +4,10 @@ area: interface
 ---
 # 0220 · Saved searches
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
+<!-- /made -->
+
 **Status: built.** Step 5 of [0203](0203-search-by-properties.md), the last of its steps. A search can be saved
 under a name, and opened again from Search's panel. It can also be shown as a list across the whole workspace: the
 documents it finds, a column for each property its conditions are on. This is a set drawn by a search rather than
@@ -70,6 +74,6 @@ It is a list to read, not to edit. Editing values in its cells, as a set's list 
 ## Not decided
 
 - **Your own saved searches**, kept in your settings ([0205](0205-your-settings-kept-in-step.md)) rather than the
-  workspace's.
-- **Editing in the list**, as a set's list does, through `documents.setHeader`.
+  workspace's. *Done in [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).*
+- **Editing in the list**, as a set's list does, through `documents.setHeader`. *Done in [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).*
 - **Saved searches in the file list**, beside the folders, as a set's folder is.

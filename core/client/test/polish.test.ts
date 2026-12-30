@@ -138,6 +138,20 @@ describe('the tabs’ and the panes’ keys (0993)', () => {
     expect(keyLabel('Ctrl-`', false)).toBe('Ctrl+`');
   });
 
+  it('⌥⌘ (Ctrl+Alt) and an arrow the pane on that side, with ⇧ the pane moved; ⌃⇧⇞ and ⌃⇧⇟ the tab moved (1117)', () => {
+    const arrow = e('ArrowLeft', 'ArrowLeft', { altKey: true });
+    expect(tabKeyOf({ ...arrow, metaKey: true }, true)).toEqual({ toward: 'left' });
+    expect(tabKeyOf({ ...arrow, metaKey: true, shiftKey: true }, true)).toEqual({ movePane: 'left' });
+    expect(tabKeyOf({ ...arrow, ctrlKey: true }, false)).toEqual({ toward: 'left' });
+    // ⌃⌥ is VoiceOver's on a Mac; Windows' own key never one.
+    expect(tabKeyOf({ ...arrow, ctrlKey: true }, true)).toBeNull();
+    expect(tabKeyOf({ ...arrow, metaKey: true }, false)).toBeNull();
+    for (const mac of [true, false]) {
+      expect(tabKeyOf(e('PageUp', 'PageUp', { ctrlKey: true, shiftKey: true }), mac)).toEqual({ moveTab: -1 });
+      expect(tabKeyOf(e('PageDown', 'PageDown', { ctrlKey: true, shiftKey: true }), mac)).toEqual({ moveTab: 1 });
+    }
+  });
+
   it('a tab by its place: ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere; ⌘1–⌘9 (Ctrl+1–9) the workspaces’', () => {
     expect(tabKeyOf(e('3', 'Digit3', { ctrlKey: true }), true)).toEqual({ at: 3 });
     expect(tabKeyOf(e('9', 'Digit9', { ctrlKey: true }), true)).toEqual({ at: 9 });

@@ -168,6 +168,23 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     activateGroup(group);
     ctx.focusPane(group);
   }
+  /** The pane on a side of the one worked in gone to (1117: ⌥⌘ and an arrow), the focus in it. */
+  function goToPane(side: L.Side) {
+    const group = L.paneToward(layout.value, side);
+    if (!group) return;
+    activateGroup(group);
+    ctx.focusPane(group);
+  }
+  /** The pane worked in moved that way (1117: with ⇧): its place taken by the one there, as one dropped on another's middle. */
+  function movePane(side: L.Side) {
+    const l = L.closePeek(layout.value);
+    const to = L.paneToward(l, side);
+    if (to) layout.value = L.swap(l, l.active, to);
+  }
+  /** The tab shown in the pane worked in moved along its row, and past its end into the pane there (1117). */
+  function moveTab(step: -1 | 1) {
+    layout.value = L.moveTabBy(layout.value, step);
+  }
   function closeTab(group: string, tab: string) {
     layout.value = L.close(layout.value, group, tab);
   }
@@ -351,5 +368,5 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
 
   // A file opened, for the composables made before this that open one (the file list, new files).
   state.give({ select });
-  return { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
+  return { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, goToPane, movePane, moveTab, closeTab, stillThere, goTab, splitPane, splitWindow, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
 }

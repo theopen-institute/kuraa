@@ -24,12 +24,13 @@
       ]
     },
     "requires": {
+      "kuraa.documents": "1.0",
       "kuraa.host": "6.10",
       "kuraa.page": "6.0",
-      "kuraa.page.files": "1.10",
+      "kuraa.page.files": "1.11",
       "kuraa.page.window": "1.5",
       "shell.menus": "2.0",
-      "shell.search": "1.1",
+      "shell.search": "1.2",
       "shell.tabs": "2.0"
     },
     "provides": {

@@ -50,10 +50,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Sync, history and backups](#sync-history-and-backups): 164 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 217 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
-- [Components and the core](#components-and-the-core): 78 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 78 records
 - [Components and the core](#components-and-the-core): 79 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 76 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 78 records
 - [How Kuraa is made](#how-kuraa-is-made): 62 records
 - [Open](#open): 58 records proposed, decided or in progress
 

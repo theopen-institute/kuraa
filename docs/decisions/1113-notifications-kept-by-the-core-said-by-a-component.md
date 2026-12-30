@@ -12,9 +12,13 @@ changes: [0351, 0391, 0400, 0628, 1009, 1084]
 > since the host is too big for quick processing. Anything you build should be based on extensibility more broadly. If
 > we need a push notification architecture, think about that too. 2. Yes 3. Yes"*.
 
-**Status: §1–6 decided by the owner (2026-12-30); §7 (the host in stages) and §8 (pushed notices) proposed, for the
-owner's answer (*Not decided*, below). Nothing built. The list's look and use (UI and UX) come next, in a record of
-their own.**
+**Status: §1–7 decided by the owner (2026-12-30); §8 (a visible push) proposed, for the owner's answer (*Not
+decided*, below). Nothing built. The list's look and use (UI and UX) come next, in a record of their own.**
+
+Shown §7, §8 and four questions, the owner: *"8 feels quite complicated. Can it be simplified for the same
+functionality, or is this design more robust?"*, and *"Otherwise, yes to 1"* (§7), *"do what you recommend for 3"*
+(the read state in a file of its own in Yours) *"and that's fine for 4"* (the kinds a person takes pushed, said in the
+hello). §8 is here in the simpler form that answer asked for.
 
 ## What there is
 
@@ -38,7 +42,7 @@ decide what is shown.
   a background part (§7); each device's list; the read state, carried between a person's devices; `may: notify`; and
   a minimum that is always there: one place over the page for what needs you now (§5), and the toast.
 - **A component, Notifications** (today's System notifications, grown): the list (its UI, next), the system's
-  notifications, pushed notices (§8), grouping, the switches (§4).
+  notifications, pushes (§8), grouping, the switches (§4).
 - **Why the core**: every component must be able to raise a notification without depending on another being on; the
   read state must follow the person, which is the core's sync; and some notifications must be seen even with the
   component off (changes not kept, a device refused).
@@ -88,7 +92,8 @@ interface Notification {
   ```
 
   Dismissed on one device, so on all: each device withdraws its system notification of that key as the read state
-  reaches it.
+  reaches it. **Kept in a file of its own in Yours** (0429), so it reaches a device through a server whichever of the
+  person's devices are on; apart from the settings' file, whose history stays small (1088).
 - **No new way in**: another person reaches you only through shared data you already take. A notification is not a
   message anyone can send you (§8 keeps to this).
 
@@ -133,12 +138,13 @@ Each part is a seam a component from elsewhere can use, as the core's own do:
 - **Who raises**: any component's host half, page part or background part, with kinds of its own.
 - **Who works it out in the background**: a component's background part (§7), a narrow part that runs where the whole
   host does not.
-- **Who delivers**: `kuraa.notices` 2.0 is a point for *ways to tell*: the system's notifications and pushed notices
+- **Who delivers**: `kuraa.notices` 2.0 is a point for *ways to tell*: the system's notifications and pushes
   (§8) are two; another component may add one (mail, a chat service, a digest).
-- **Who carries a push**: the relay's providers behind one interface (§8): Apple's now, others later.
+- **Who carries a push**: the relay's providers behind one interface: Apple's now, others once there is an app to
+  push to.
 - **Who shows the list**: a component, and one of several that may offer to (0417 §7).
 
-## 7. Proposed: the host in stages, and what runs beside it
+## 7. The host in stages, and what runs beside it
 
 **The problem.** A round woken in the background (0327) starts the whole host when the app is not running: 284 MB at
 most in 0327's measurement, and the modules of every component. The owner: *"the host is too big for quick
@@ -146,7 +152,7 @@ processing"*. And iOS's extensions (a notification's, a widget's, sharing into K
 of MB: about 24 MB for a notification's, as developers measure it (Apple does not publish it). The host will never run
 there.
 
-**Proposed: one host, started in two stages, on every device** (no phone special case):
+**One host, started in two stages, on every device** (no phone special case):
 
 1. **The sync stage**: the sync core 0601 cut out for Kuraa Notes (4.2 MB of modules against the host's 17), the
    person's keys through the signer, and the components' **background parts**. Enough for a round: sync, work out
@@ -169,39 +175,37 @@ from peers into the host's modules are left, the signer's among them.
 **Beside the host, iOS's extensions** never run Bare or JavaScript. They are native (Swift, and Rust crates such as
 the signer's) and meet the host through the app group's container, a *shelf*: small summaries the host writes (the
 read state, the switches, the list for a widget) and a drop box they write into (a photo shared into Kuraa, a quick
-note) that the host takes up at its next start. The notification extension is the first (§8).
+note) that the host takes up at its next start. None is built until one is needed (§8's step B would be the first).
 
-## 8. Proposed: pushed notices
+## 8. Proposed: a visible push, plain first
 
 **The problem.** A background push is a hint iOS may hold (§6). A *visible* push is not held that way: iOS shows it
-even to an app swiped away, and an extension of the app's may change it first. But a visible push carries its words,
-and 0400 holds that nothing of a workspace passes through a service of ours.
+even to an app swiped away. But 0400 holds that nothing of a workspace passes through a service of ours.
 
-**Proposed: a notice sealed to the phone, opened on it.**
+**What cannot be left out**, whatever the design: someone awake must decide that a sleeping phone's person is
+concerned. So **the device whose commit it was pushes**: its background part works out notifications with `for` (§7);
+it keeps its own person's, and asks the relay to push to the others' phones, where they say (in the hello, beside the
+wake token) that they take that kind pushed, and are not linked to it now (one that is gets it by syncing). Only
+devices you sync with hold your tokens, the relay limits each, and a person may take none.
 
-- **The relay becomes a push relay** with two kinds of message: a wake (as now, empty) and a sealed notice (an alert
-  push with `mutable-content`, its payload unreadable: an X-Wing seal, 0755, about 1.1 KB, within APNs' 4 KB). What it
-  keeps and sees is what it sees now: a token, a time, a size.
-- **Each phone has a notice key**, made by the app, for opening notices and nothing else: its private half in the
-  keychain under an access group shared with the notification extension, its public half said in the hello beside the
-  wake token (0400), with the kinds this person takes pushed (§4's switches, so a sender skips what is turned off).
-- **Who pushes: the device whose commit it was.** The background part works out notifications on every device, with
-  `for` (§7); each device keeps its own person's, and only the device that made the commit pushes those for others,
-  where their devices say they take that kind pushed and are not linked to it now (one that is gets it by syncing).
-  Signed by the sending device.
-- **On the phone, the extension** opens it (CryptoKit's X-Wing, since iOS 26, or the signer's crate), checks it against
-  the shelf's read state, and shows it under its key, so the one worked out later on the phone takes its place, and a
-  dismissal anywhere takes it away.
-- **The facts stay the truth**: when the phone's host next runs, it works out its own, and withdraws a pushed notice no
-  fact holds up (one undone, or one made up by a member).
-- **Who can push to you**: only devices you sync with hold your tokens (as with the wake); the relay limits each token;
-  a person may take no pushed notices at all.
-- **Providers behind one interface** in the relay: Apple's (APNs) now; Google's (FCM) once there is an Android app;
-  Web Push for browsers (its payloads are encrypted already, RFC 8291); UnifiedPush and others, as components of the
-  server's.
+**Step A: a visible push that says nothing.** The relay sends an alert push with fixed words the phone holds itself
+(*Something new in Kuraa*), which also asks iOS to wake the app (`content-available`). Woken, the phone syncs, works
+out the real notification, and puts it in the plain one's place. Not woken (swiped away, Low Power Mode), the plain
+one stays, and a tap opens the app, which syncs. No key, no sealing, no extension, nothing new on the phone but the
+words. The relay learns what it learns now: a token and a time.
 
-**One limit**: iOS does not let the extension drop a notice unless Apple grants the app the filtering entitlement
-(`com.apple.developer.usernotifications.filtering`). Hence the kinds in the hello: a sender skips what you turned off.
+**Step B, only if A's plain words prove too little: the words sealed in the push.** The same push carries the
+notification sealed to the phone (X-Wing, 0755; within APNs' 4 KB); an extension of the app's opens it and shows it
+under its key. It needs three things A does not, none of which can be done without if the words are to be shown while
+the host does not run: a key on the phone that the extension can reach (a notice key of its own, in a keychain group
+shared with it), the extension (native, so a change to it is a whole-app update, 1049, and its format must be read
+across versions), and Apple's filtering entitlement or the sender's care, as iOS does not let an extension drop a
+notice. Where the extension fails, iOS shows the push's own words: A's. So A is B's fallback, and building A first
+loses nothing.
+
+**Left out of both** (in an earlier form of this section): the sending device's signature (the extension could not
+check membership; the facts are the truth, and the phone's host withdraws a pushed notice no fact holds up), the
+read state checked in the extension, and other providers than Apple's until there is an app to push to.
 
 ## Kits and versions
 
@@ -221,17 +225,15 @@ and 0400 holds that nothing of a workspace passes through a service of ours.
    the Notifications topic and on each component's page. Its list waits for the UI record.
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts.
-6. If decided: §7, after R2's remainder; measured on the iPhone (a round's start and memory, against the whole host's).
-7. If decided: §8, the push relay, the notice key, the notification extension.
+6. §7: R2's remainder; the host in two stages; background parts, the comments' first; a round's start and memory on
+   the iPhone said beside the whole host's.
+7. If decided: §8's step A, the relay's visible push and the sender's part. Step B only if asked for.
 
 ## Not decided
 
 - The list's look and use (UI and UX): next, in a record of its own.
-- §7: the host in two stages, background parts, and the shelf for iOS's extensions.
-- §8: pushed notices, and whether to ask Apple for the filtering entitlement.
-- Where the read state is carried: a file of its own in Yours (it reaches a device through a server, whichever of the
-  person's devices are on), or only between the person's devices as they meet (no history).
-- Whether saying in the hello which kinds a person takes pushed is acceptable: the workspace's other devices learn it.
+- §8: a visible push that says nothing (step A), and after it, if its plain words prove too little, the words sealed
+  in the push (step B), with Apple's filtering entitlement asked for then.
 
 ## Later
 

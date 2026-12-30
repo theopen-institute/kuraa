@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-234 not decided and 379 left for later, in 323 records.
+231 not decided and 379 left for later, in 323 records.
 
 - [Writing in the editor](#writing-in-the-editor): 25
 - [Formats and files](#formats-and-files): 34
@@ -19,7 +19,7 @@ not listed. See the [index](README.md) for the records themselves.
 - [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 56
+- [Components and the core](#components-and-the-core): 53
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
@@ -2083,10 +2083,7 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](1113-notifications-kept-by-the-core-said-by-a-component.md#not-decided)):
 
 - The list's look and use (UI and UX): next, in a record of its own.
-- §7: the host in two stages, background parts, and the shelf for iOS's extensions.
-- §8: pushed notices, and whether to ask Apple for the filtering entitlement.
-- Where the read state is carried: a file of its own in Yours (it reaches a device through a server, whichever of the person's devices are on), or only between the person's devices as they meet (no history).
-- Whether saying in the hello which kinds a person takes pushed is acceptable: the workspace's other devices learn it.
+- §8: a visible push that says nothing (step A), and after it, if its plain words prove too little, the words sealed in the push (step B), with Apple's filtering entitlement asked for then.
 
 *Later* ([Later](1113-notifications-kept-by-the-core-said-by-a-component.md#later)):
 

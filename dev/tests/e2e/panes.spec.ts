@@ -369,14 +369,13 @@ test('panes of any shape (0489): split down and along an edge by dragging; a pan
 
   // Boats given a second tab, and Cliffs dropped on its tabs by its grip: its tab among them, shown, its pane gone.
   await pane(1).getByText('Little ones.').click();
-  await page.keyboard.press(MAC ? 'Meta+KeyT' : 'Control+KeyT');
+  await page.getByTestId(`file:${folder}/a.md`).click({ modifiers: [MAC ? 'Meta' : 'Control'] });
   await expect(pane(1).getByTestId('tab-strip')).toBeVisible();
-  const boats = (await panesNow(page))[1]!.tabs.length;
   await pane(2).hover();
-  await pane(2).getByTestId('pane-grip').dragTo(pane(1).getByTestId('tab-strip').locator('.tab').last());
+  // On the left of the last tab: before it.
+  await pane(2).getByTestId('pane-grip').dragTo(pane(1).getByTestId('tab-strip').locator('.tab').last(), { targetPosition: { x: 6, y: 8 } });
   await expect(page.getByTestId('pane')).toHaveCount(2);
-  await expect.poll(async () => (await panesNow(page))[1]!.tabs).toHaveLength(boats + 1);
-  expect((await panesNow(page))[1]!.tabs.at(-1)).toBe('Cliffs*');
+  await expect.poll(async () => (await panesNow(page))[1]!.tabs).toEqual(['Boats', 'Cliffs*', 'Arrival']);
 });
 
 test('Back and Forward by their keys from the text, the cursor just after a horizontal rule', async ({ page }) => {

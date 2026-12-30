@@ -871,7 +871,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     // Books moved to the trash: asked first, saying what is in it and that nothing is deleted for good. Cancelled: still there.
     await books.hover();
     await books.getByTestId('devices-trash').click();
-    await expect(ask).toContainText('Move the folder “Books” and the 4 documents and 1 folder in it to your Tablet’s trash?');
+    await expect(ask).toContainText('Move the folder “Books” and the 5 documents and 1 folder in it to your Tablet’s trash?');
     await expect(ask).toContainText('You can take it out again there.');
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();

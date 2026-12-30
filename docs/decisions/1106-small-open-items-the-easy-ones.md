@@ -59,3 +59,12 @@ changes: [0144, 0147, 0166, 0194, 0210, 0460, 0489, 0697, 0720, 0742, 0764, 0832
 
 ## Tested
 
+`core/client/test/layout.test.ts` and `dev/tests/e2e/panes.spec.ts`: a pane dropped on another's tabs.
+`components/files/test/tree.test.ts` and `subdocuments.spec.ts`: Enter on a folder with a text of its own.
+`components/sets/test/set.test.ts` and `sets.spec.ts`: an innate column renamed and Kuraa's again; a heading dragged;
+the way back over a picture in a set, clear of its bar. `inspector.spec.ts`: a document dragged onto the bookmarks.
+`paired-devices.spec.ts`: PDFs chosen by the button, an EPUB of the library read, a linked folder said in Settings.
+`core/client/test/syncTrouble.test.ts`: which lines have a button to your server.
+`components/import-notion/test/notion.test.ts`: a page's icon.
+`core/host/test/`: disk use with tools, loose objects at 32 MiB, health in a report asked for and in no other.
+`core/server/test/server.test.ts`: a folder set aside, said in `server status`.

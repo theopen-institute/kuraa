@@ -11,7 +11,11 @@
 .links-picker { position: fixed; z-index: 30; min-width: 280px; max-width: min(520px, 90vw); max-height: 280px; overflow: auto; padding: 4px; background: var(--surface, #fff); border: 1px solid var(--border, #ddd); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.16); font: 13px var(--font, system-ui); }
 .links-option { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
 .links-option.links-option-active { background: var(--selected, #eee); }
-.links-option-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A document's icon (0413) before its title, which takes the room there is. */
+.links-option-icon { flex: none; align-self: center; display: flex; margin-right: -4px; color: var(--muted, #666); }
+.links-option-icon svg { width: 14px; height: 14px; }
+.links-option-icon .doc-icon-text { width: 14px; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+.links-option-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .links-option-path { color: var(--muted, #666); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; flex: none; }
 .links-none { padding: 5px 8px; color: var(--muted, #666); }
 .links-chooser { padding: 6px; }

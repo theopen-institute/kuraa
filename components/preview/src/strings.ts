@@ -18,6 +18,9 @@ export const S = {
   /** Your name as the files' author (0458), chosen where you export (0484). */
   nameInFiles: 'Put my name in the file',
   nameInFilesTitle: 'Exported files list you as author, unless the document names its own. Nothing is added to the page.',
+  /** A Word file's comments (1118), as a book's Export has them. */
+  comments: 'Comments in Word',
+  whoseComments: { none: 'None', everyone: 'Everyone’s', mine: 'Only yours' },
   cannot: 'This file can’t be rendered.',
   nothingYet: 'Nothing rendered yet.',
   rendering: (label: string, progress: string | null) => `Rendering ${label}…${progress ? ` ${progress}` : ''}`,

@@ -5,6 +5,9 @@ import { bookmarkKind, readBookmarks, readBookmarksFile, typedBookmark, webText,
 describe('bookmarks', () => {
   it('are documents by id, web addresses, or documents by path in the workspace', () => {
     expect(bookmarkKind('doc:k7f3q2')).toBe('doc');
+    // A heading in one (1118), as a link to it is written.
+    expect(bookmarkKind('doc:k7f3q2#the-harbour')).toBe('doc');
+    expect(bookmarkKind('doc:k7f3q2#a#b')).toBeNull();
     expect(bookmarkKind('https://example.org/a')).toBe('web');
     expect(bookmarkKind('mailto:ana@example.org')).toBe('web');
     expect(bookmarkKind('book/one.md')).toBe('path');

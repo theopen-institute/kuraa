@@ -33,7 +33,7 @@
       "shell.surfaces": "2.0"
     },
     "uses": {
-      "kuraa.renders": "1.1",
+      "kuraa.renders": "1.2",
       "kuraa.tools": "1.0",
       "devices.devices": "1.0",
       "platform.save": "1.0"

@@ -27,5 +27,7 @@ describe('a document’s comments as they are sent', () => {
       { quote: { exact: 'dawn', prefix: 'The ', suffix: '.' }, by: 'Ada Lovelace', text: 'Highlighted', highlightOnly: true, date: '2026-01-04', replies: [] },
       { quote: { exact: 'dusk', prefix: 'The ', suffix: '.' }, by: 'Ada Lovelace', text: 'Done.', date: '2026-01-07', resolved: true, replies: [] },
     ]);
+    // Only Ada's (1118): Bo's comments left out, with her reply to one; what Bo resolved still is.
+    expect(threadsOf(items as never, { [ADA]: 'Ada Lovelace', [BO]: 'Bo' }, ADA).map((c) => [c.text, c.resolved ?? false])).toEqual([['First.', false], ['Highlighted', false], ['Done.', true]]);
   });
 });

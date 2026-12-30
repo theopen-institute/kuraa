@@ -1059,10 +1059,11 @@ interface RenderService {
      * is joined into one document by the feature that compiles folders (0093,
      * 0126: its COMPILE_FOLDER), as `compile` asks: what that holds
      * is that feature's to say. A document's Word render may put in comments, as
-     * Word's own, each on the words it quotes (0216: `o.comments`).
+     * Word's own, each on the words it quotes (0216: `o.comments`): those given, or those the workspace holds on it,
+     * everyone's or only yours (1118, @since kuraa.renders 1.2).
      */
     render(path: string, format: RenderFormat, compile?: Json, o?: {
-        comments?: SentComment[];
+        comments?: SentComment[] | 'everyone' | 'mine';
     }): Promise<RenderState>;
     /** A document's latest output in a format. */
     output(path: string, format: RenderFormat): Promise<Blob>;
@@ -1297,7 +1298,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.surfaces': "2.9";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.4";
+    readonly 'shown.view': "1.5";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
@@ -1311,7 +1312,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
     readonly 'kuraa.documents': "1.1";
-    readonly 'kuraa.renders': "1.1";
+    readonly 'kuraa.renders': "1.2";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "2.0";
     readonly 'kuraa.running': "1.0";

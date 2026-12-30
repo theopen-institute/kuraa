@@ -61,6 +61,9 @@ function setNameInFiles(on: boolean) {
   renders.nameInFiles.set(on);
 }
 
+/** Whose comments a Word file carries (1118): asked each time the dialog opens, as a book's (0999). */
+const comments = ref<'none' | 'everyone' | 'mine'>('none');
+
 let asked = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let toolTimer: ReturnType<typeof setTimeout> | undefined;
@@ -220,7 +223,7 @@ async function render(format: RenderFormat, thenSave = false) {
   if (format !== 'html' || thenSave) delivery.value = null;
   try {
     await synced();
-    const state = await renders.render(path.value, format);
+    const state = await renders.render(path.value, format, undefined, format === 'docx' && comments.value !== 'none' ? { comments: comments.value } : undefined);
     if (!exportShown(format)) shown.value = state;
     if (state.state === 'failed') toSave.delete(format);
     await refresh();
@@ -508,6 +511,7 @@ const status = computed(() => {
         data-export
         @click="sendTo(d)"
       >{{ S.sendTo(d.label) }}</button>
+      <label v-if="info.formats.includes('docx')" class="preview-comments">{{ S.comments }} <select v-model="comments" data-testid="export-comments"><option v-for="(name, w) in S.whoseComments" :key="w" :value="w">{{ name }}</option></select></label>
       <label class="preview-name-in-files" :title="S.nameInFilesTitle"><input :checked="nameInFiles" type="checkbox" data-testid="name-in-files" @change="setNameInFiles(($event.target as HTMLInputElement).checked)"> {{ S.nameInFiles }}</label>
     </div>
     <p v-else-if="info" class="muted pad">{{ S.cannot }}</p>

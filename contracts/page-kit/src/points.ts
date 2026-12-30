@@ -69,8 +69,8 @@ export const POINTS = Object.freeze({
   // `editor.embed`) are its component's (0423 step 4), provided by text-editor's manifest, their versions in the
   // contract's own `POINTS`; these three are the core's, which no manifest provides (0434 §1).
   'editor.footer': '1.0', 'shown.places': '1.0', // contribution point
-  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527); 1.3, the pane's top band for its bar (`FormatViewContext.top`, 0764); 1.4, what can be done with a passage selected in it (`ShownViewOptions.selectionActions`, 1117).
-  'shown.view': '1.4', // service point
+  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527); 1.3, the pane's top band for its bar (`FormatViewContext.top`, 0764); 1.4, what can be done with a passage selected in it (`ShownViewOptions.selectionActions`, 1117); 1.5, a point of a page's own space placed in its layer (`PageLayer.place`, 1118).
+  'shown.view': '1.5', // service point
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`; 1.1, a folder that
   // is a section of what is beside it (`section`, 0685), drawn as a heading over what is in it.
   'kuraa.file-marks': '1.1', // contribution point, passed on by the tab's frame (TabNavigation.marks())
@@ -122,9 +122,10 @@ export const POINTS = Object.freeze({
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2). kuraa.renders 1.1: your name in the files
   // you export, shown and changed where you export (`nameInFiles`, 0484). kuraa.documents 1.1: the parts a save
-  // changed, a field (`DocumentVersion.parts`, 1000 K10), not read from its message by pattern.
+  // changed, a field (`DocumentVersion.parts`, 1000 K10), not read from its message by pattern. kuraa.renders 1.2: a document's comments put
+  // in as the workspace holds them, everyone's or only yours (`render`'s `comments`, 1118).
   'kuraa.documents': '1.1', // service point
-  'kuraa.renders': '1.1', // service point
+  'kuraa.renders': '1.2', // service point
   'kuraa.tools': '1.0', // service point
   // kuraa.code 1.2: a session's state named by the chunks' keys, and what is out of date run (0842). 2.0 (1000 M2): the
   // open document's session alone, without a document's runner and what draws its chunks (`runner`, `drawChunks`), now

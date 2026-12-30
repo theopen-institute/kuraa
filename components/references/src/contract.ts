@@ -1,7 +1,7 @@
 // References' contract (0427 §3): what other components may use of @kuraa-writer/references, imported by name and
 // given by the host, one copy, References'. Two points:
 //
-// - `references.sources` 1.0, its provider contract: a reference source (Zotero, a CSL file, Mendeley), contributed by
+// - `references.sources` 1.1, its provider contract: a reference source (Zotero, a CSL file, Mendeley), contributed by
 //   a provider's person part (`contribute(REFERENCE_SOURCES, …)`), reached with the provider's own credential, which
 //   References never holds (its panel draws the core's row for it);
 // - `references.libraries` 1.0, its service, offered by its person part: the person's libraries, switched on or off
@@ -83,7 +83,7 @@ export interface ReferenceFile {
 
 /**
  * An annotation on a PDF kept at a reference library's source (0251), as the source has it: its kind, page, colour
- * and comment. Only what Kuraa needs to keep its own in step: not where it lies.
+ * and comment, and where it lies, to be drawn over its page (1118).
  */
 export interface PdfAnnotation {
   /** Its id at the source (Zotero's: its key). */
@@ -97,6 +97,13 @@ export interface PdfAnnotation {
   colour: string;
   comment: string;
   text?: string;
+  /**
+   * Where it lies, in the file's own space (points, y upwards): its boxes ([left, bottom, right, top]: a highlight's
+   * lines, a note's place, an image's), or ink's strokes ([x, y, x, y, …]) and their width. @since references.sources 1.1
+   */
+  rects?: [number, number, number, number][];
+  paths?: number[][];
+  width?: number;
 }
 
 /** A page as the PDF draws it, and a glyph on it (the kernel's): what a source draws a device's mark on (PdfMarkWrite). */

@@ -10,6 +10,9 @@ import type { Mark, Node as PMNode } from 'prosemirror-model';
 import type { EditorState } from 'prosemirror-state';
 import { Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { h, render } from 'vue';
+import type { FileIcon } from '@kuraa-writer/feature-kit';
+import DocIcon from '@kuraa-writer/feature-ui/DocIcon.vue';
 import { S } from './strings.js';
 
 /** `[[` and what is typed after it, up to the cursor: no bracket, no line break. */
@@ -72,8 +75,8 @@ export function optionsFor(files: readonly NavigationFile[], query: string, here
   );
 }
 
-/** An option drawn in a list: its title (a heading's after its document's), and where it is. */
-export function optionElement(o: Option): HTMLElement {
+/** An option drawn in a list: its document's icon (0413, 1118; a heading has none), its title (a heading's after its document's), and where it is. */
+export function optionElement(o: Option, typeIcon?: LinkEditor['typeIcon']): HTMLElement {
   const el = document.createElement('div');
   el.className = 'links-option';
   el.setAttribute('role', 'option');
@@ -85,6 +88,12 @@ export function optionElement(o: Option): HTMLElement {
   where.className = 'links-option-path';
   // An import (0415) by where it is from, not by its place in .kuraa/imports.
   where.textContent = o.heading ? `${titleOf(o.file)} #${o.heading.anchor}` : isImportPath(o.file.path) ? S.imported : o.file.path;
+  if (!o.heading) {
+    const icon = document.createElement('span');
+    icon.className = 'links-option-icon';
+    render(h(DocIcon, { icon: o.file.icon, fallback: typeIcon?.(o.file.path) }), icon);
+    el.append(icon);
+  }
   el.append(title, where);
   return el;
 }
@@ -195,6 +204,8 @@ export interface LinkEditor {
   readOnly: boolean;
   /** The workspace's files, as navigation has them. */
   files(): NavigationFile[];
+  /** The icon a file's type gives it (its `DocumentType.icon`), for one with none of its own. */
+  typeIcon(path: string): FileIcon | undefined;
   /** The other workspaces this device holds (0415), where it holds any. */
   elsewhere(): Elsewhere | null;
   /** Files were made here: navigation looks again. */
@@ -362,7 +373,7 @@ class PickerView {
       return;
     }
     options.forEach((o, i) => {
-      const el = optionElement(o);
+      const el = optionElement(o, (path) => this.ctx.typeIcon(path));
       el.addEventListener('click', () => void this.choose(i));
       el.addEventListener('mousemove', () => this.highlight(i));
       this.dom.append(el);

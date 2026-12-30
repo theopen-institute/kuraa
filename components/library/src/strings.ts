@@ -10,6 +10,8 @@ export const S = {
   search: 'Search this library',
   allItems: 'All items',
   ownNotes: 'Notes on their own',
+  /** What is marked on a PDF at its library with a comment (1118): its button, and what it opens. */
+  markComment: 'Comment',
   collections: 'Collections',
   sort: 'Sort by',
   sorts: { author: 'Author', year: 'Year', title: 'Title', added: 'Date added' } as const,

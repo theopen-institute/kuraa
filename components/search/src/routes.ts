@@ -29,6 +29,14 @@ const SearchFile = z.object({
   lines: z.array(SearchLine),
   more: z.boolean(),
   values: z.array(z.object({ key: z.string(), value: z.string() })).optional(),
+  fields: z.array(z.object({
+    key: z.string(),
+    field: z.string(),
+    value: z.union([z.boolean(), z.number(), z.string(), z.array(z.string()), z.null()]),
+    imputed: z.literal(true).optional(),
+    kind: z.enum(['checkbox', 'text', 'number', 'date', 'select', 'tags']).optional(),
+    options: z.array(z.string()).optional(),
+  })).optional(),
 });
 
 /**

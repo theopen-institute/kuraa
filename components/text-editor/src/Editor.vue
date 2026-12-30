@@ -58,6 +58,7 @@ import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type DocumentsTo
 import { CODE_RUNNER, lateRunner } from '@kuraa-writer/code/contract';
 import { readOnlyGuard } from './readOnly.js';
 import { blackClipboard } from './clipboard.js';
+import { atomKeys } from './atoms.js';
 import { escapeUntaken } from './escape.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
 import { formatBarFades, formatBarShown } from './barFade.js';
@@ -751,7 +752,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const headerBlock = type.header?.block;
     const plugins = layout
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
+      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, atomKeys(), historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     // Where the line being written sits on the screen (caretPlace.ts, 0558): out of the bottom quarter, and kept where it is as the text is laid out anew.
@@ -765,7 +766,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !readOnly.value,
-      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service(KURAA_BLOCKS), keepDrawings: !draft, ask: ctx.window.ask }, rows),
+      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service(KURAA_BLOCKS), keepDrawings: !draft }, rows),
       // A document that may not be changed takes the focus (a reader comments on a passage of it, 0082): only then is a
       // selection in it the view's, and what features offer beside it shown.
       attributes: () => ({

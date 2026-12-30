@@ -1291,22 +1291,22 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.2";
-    readonly 'kuraa.page.files': "1.10";
-    readonly 'kuraa.page.window': "1.4";
+    readonly 'kuraa.page.files': "1.11";
+    readonly 'kuraa.page.window': "1.5";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.9";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.3";
+    readonly 'shown.view': "1.4";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
-    readonly 'shell.tabs': "2.3";
+    readonly 'shell.tabs': "2.5";
     readonly 'shell.document-surface': "1.1";
-    readonly 'shell.views': "1.4";
+    readonly 'shell.views': "1.5";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
-    readonly 'shell.search': "1.1";
+    readonly 'shell.search': "1.2";
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
@@ -1660,6 +1660,12 @@ interface SearchField {
      * @since shell.search 1.1
      */
     found?(query: string, any: boolean): void;
+    /**
+     * The open workspace's id, as navigation has it (`TabNavigation.workspaceId`): what the search keeps for this workspace
+     * among its settings for you is kept by it (1117). The field is navigation's: one may not give it.
+     * @since shell.search 1.2
+     */
+    workspaceId?(): string | undefined;
 }
 
 /**
@@ -2169,6 +2175,14 @@ interface PageFiles {
      * @since kuraa.page.files 1.6
      */
     notYours(path: string): boolean;
+    /**
+     * Whether the person may make a file in a folder ('' the top), and so change what is in it but for a file with a
+     * permission of its own (1116): not someone who only reads the workspace (0508), nor in a folder whose permission
+     * names others. As the host says; true where the workspace has no rules, or it does not answer. What it gives is for
+     * what is offered: the host refuses what may not be changed.
+     * @since kuraa.page.files 1.11
+     */
+    mayMakeIn(folder: string): Promise<boolean>;
     /** A file opened, at a range of its text (offsets in its text) if given; where `in` says (0192), else here. */
     open(path: string, at?: {
         from: number;
@@ -2459,6 +2473,15 @@ interface PageDrag {
 interface PageWindow extends FeatureWindow {
     /** A folder ('' the top level) shown in the main area, in a folder view (0142): whether it was. */
     showFolder(folder: string, view?: string, o?: {
+        in?: OpenIn;
+    }): boolean;
+    /**
+     * Several files shown together in the main area (0150), as those chosen in the file list are: in a folder view that
+     * offers selections (`view` as `feature:view`, else the one last shown for a selection, else the first). Whether they
+     * were: false where no component gives one.
+     * @since kuraa.page.window 1.5
+     */
+    showFiles(paths: string[], view?: string, o?: {
         in?: OpenIn;
     }): boolean;
     /** One of its pages shown in the main area, in a document's place, with what it is to show (0179): whether it was. */
@@ -3023,11 +3046,16 @@ interface TabNavigation {
     sortByName(folder: string): void;
     /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */
     marks(path: string): FileMark[];
-    /** The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. */
+    /**
+     * The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. What it does to
+     * several, it does to those `together` names, `path` among them (a view whose own cards or rows are chosen, 1117), or
+     * to `path` alone where it names fewer than two; where it is not given, to those chosen in navigation with `path`
+     * (`shownFiles`). `together` since shell.views 1.5 and shell.tabs 2.5: a core before them passes it over.
+     */
     fileMenu(path: string, at: {
         x: number;
         y: number;
-    }): void;
+    }, together?: readonly string[]): void;
     /**
      * Show a folder ('' the top level) in the main area, in a folder view
      * (0096: `feature:view`, as `'corkboard:outline'`; none: the one last
@@ -3067,6 +3095,11 @@ interface FolderTabFrame {
     }[];
     /** This view's own key (`feature:view`). */
     viewKey(): string;
+    /**
+     * Said by a view that has editors in it (documents as one text): an editor's command (find's ⌘F) done in the one
+     * worked in last, or its first, for when the focus is in none; whether it could be. @since shell.tabs 2.4
+     */
+    editorCommands(run: (feature: string, id: string) => boolean): void;
     readonly navigation: TabNavigation;
 }
 /** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 2.0 */

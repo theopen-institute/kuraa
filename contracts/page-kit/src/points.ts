@@ -33,15 +33,16 @@ export const POINTS = Object.freeze({
   // 1.6: a file a link names not yours to read (`notYours`, 0960). 1.7: a document opened while it is made
   // (`openWhenMade`, 1016). 1.8: when a file last changed, where the newest are listed first (`NavigationFile.modified`, 1108).
   // 1.9: a delete answers what puts it back (`delete`, 1109). 1.10: the title given a file that is no document
-  // (`NavigationFile.called`, 1112).
-  'kuraa.page.files': '1.10', // service point
+  // (`NavigationFile.called`, 1112). 1.11: whether the person may make a file in a folder (`mayMakeIn`, 1116).
+  'kuraa.page.files': '1.11', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but
   // not to be done now (`PaletteCommand.disabled`, 0909: the open workspace in Go). 1.3: the ways a document can be
   // opened now, one of them a window of its own (`waysToOpen`, `OpenIn`'s `window`, 1016). 1.4: a new workspace made for
-  // something of the part's own (`newWorkspace`, `mayMakeWorkspace`, 1086).
-  'kuraa.page.window': '1.4', // service point
+  // something of the part's own (`newWorkspace`, `mayMakeWorkspace`, 1086). 1.5: several files
+  // shown together (`showFiles`, 1116).
+  'kuraa.page.window': '1.5', // service point
   // The page's drags (0426 H4: `ctx.drag`, Pragmatic drag and drop's shapes), apart from `kuraa.page` since 0434 §5, so
   // that a break in a third-party library's shape majors this point alone. Its members are marked `@since kuraa.drag 1.n`,
   // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.
@@ -68,8 +69,8 @@ export const POINTS = Object.freeze({
   // `editor.embed`) are its component's (0423 step 4), provided by text-editor's manifest, their versions in the
   // contract's own `POINTS`; these three are the core's, which no manifest provides (0434 §1).
   'editor.footer': '1.0', 'shown.places': '1.0', // contribution point
-  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527); 1.3, the pane's top band for its bar (`FormatViewContext.top`, 0764).
-  'shown.view': '1.3', // service point
+  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527); 1.3, the pane's top band for its bar (`FormatViewContext.top`, 0764); 1.4, what can be done with a passage selected in it (`ShownViewOptions.selectionActions`, 1117).
+  'shown.view': '1.4', // service point
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`; 1.1, a folder that
   // is a section of what is beside it (`section`, 0685), drawn as a heading over what is in it.
   'kuraa.file-marks': '1.1', // contribution point, passed on by the tab's frame (TabNavigation.marks())
@@ -94,8 +95,10 @@ export const POINTS = Object.freeze({
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts). 2.1: one
   // file edited alone told with it (`TabNavigation.onChange`'s `file`, 0835), as shell.views 1.2. 2.2: the files on
   // their way as a workspace opens (`TabNavigation.filesComing`, 0911), as shell.views 1.3. 2.3: files and folders
-  // copied within the workspace (`TabNavigation.copyInto`, 1111), as shell.views 1.4.
-  'shell.tabs': '2.3', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
+  // copied within the workspace (`TabNavigation.copyInto`, 1111), as shell.views 1.4. 2.4: an editor's commands done in a
+  // folder view's own editors (`FolderTabFrame.editorCommands`, 1116). 2.5: a file's menu for those chosen in the view
+  // itself (`TabNavigation.fileMenu`'s `together`, 1117), as shell.views 1.5.
+  'shell.tabs': '2.5', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
   // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
   // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
   // Its members are marked `@since shell.document-surface 1.n`, its .0 ones too; the page reads a surface only from a
@@ -105,12 +108,14 @@ export const POINTS = Object.freeze({
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429). 1.2: one file edited alone told with it
   // (`ViewNavigation.onChange`'s `file`, 0835), as shell.tabs 2.1. 1.3: the files on their way as a workspace opens
   // (`ViewNavigation.filesComing`, 0911), as shell.tabs 2.2. 1.4: files and folders copied within the workspace
-  // (`ViewNavigation.copyInto`, 1111), as shell.tabs 2.3.
-  'shell.views': '1.4', // contribution point, passed on by the navigation frame (NavigationRegion.views())
+  // (`ViewNavigation.copyInto`, 1111), as shell.tabs 2.3. 1.5: a file's menu for those chosen in the view itself
+  // (`ViewNavigation.fileMenu`'s `together`, 1117), as shell.tabs 2.5.
+  'shell.views': '1.5', // contribution point, passed on by the navigation frame (NavigationRegion.views())
   'shell.popup-menus': '1.0', // contribution point
   'shell.citing': '1.0', // contribution point, passed on by kuraa.page (provider('citing'))
-  // shell.search 1.1: the field told whether anything was found (`SearchField.found`, 1108).
-  'shell.search': '1.1', // contribution point, passed on by the navigation frame (NavigationRegion.search())
+  // shell.search 1.1: the field told whether anything was found (`SearchField.found`, 1108). 1.2: the field says which
+  // workspace is open (`SearchField.workspaceId`, 1117).
+  'shell.search': '1.2', // contribution point, passed on by the navigation frame (NavigationRegion.search())
   'shell.open-link': '1.0', // contribution point, passed on by kuraa.page.window (openLink()) and kuraa.page (provider('openLink'))
   'shell.folder-text': '1.0', // contribution point, passed on by kuraa.page.files (folderText())
   'shell.theme-editor': '1.3', // contribution point

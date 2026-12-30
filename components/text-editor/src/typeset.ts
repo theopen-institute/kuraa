@@ -7,6 +7,7 @@
 import type { Node as PMNode } from 'prosemirror-model';
 import type { EditorView as PMView } from 'prosemirror-view';
 import type { NodeLook } from '@kuraa-writer/prosemirror-kit';
+import type { NodeViewContext } from './nodeviews.js';
 
 type Katex = typeof import('katex').default;
 
@@ -114,4 +115,22 @@ export function drewWith(view: PMView, key: string, self: () => void): void {
   if (!mine || mine.key === key) return;
   mine.key = key;
   for (const redraw of mine.parts) if (redraw !== self) redraw();
+}
+
+/** The math typeset in a view, with what its document defines (0495). Null: KaTeX not loaded yet. */
+export function typesetIn(view: PMView, ctx: Pick<NodeViewContext, 'looks' | 'texDefinitions'>, tex: string, display: boolean, self: () => void): ReturnType<typeof typesetTex> | null {
+  const k = katexLoaded();
+  if (!k) return null;
+  const { key, macros } = documentMacros(k, view.state.doc, ctx.looks ?? {}, ctx.texDefinitions);
+  const out = typesetTex(k, tex, display, macros);
+  drewWith(view, key, self);
+  return out;
+}
+
+/** Typeset HTML (KaTeX's, run untrusted) as the page's elements. */
+export function typesetElement(html: string, tag: 'span' | 'div'): HTMLElement {
+  const el = document.createElement(tag);
+  el.className = 'editor-typeset';
+  el.innerHTML = html;
+  return el;
 }

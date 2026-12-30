@@ -2,7 +2,7 @@
 // /workspace): folders and files in the order people read them, a folder's own text, drafts, and names placed.
 import { describe, expect, it } from 'vitest';
 import { createdAt, createdStamp, spokenDate } from '../src/filenames.js';
-import { buildTree, nudgeName, placeName, shownName, type OrderedFile } from '../src/order.js';
+import { buildTree, chooseRows, chosenIn, nudgeName, placeName, shownName, type OrderedFile } from '../src/order.js';
 
 describe('documents without a title (0270)', () => {
   const doc = (path: string, title: string | null = null): OrderedFile => ({ path, title });
@@ -96,5 +96,48 @@ describe('a folder’s names arranged (0093)', () => {
     expect(placeName(['a', 'b'], 'new', 'b')).toEqual(['a', 'new', 'b']);
     expect(nudgeName(['a', 'b', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);
     expect(nudgeName(['a', 'b', 'c'], 'c', 1)).toBeNull();
+  });
+
+  it('puts several before another, in the order they had, whatever order they are named in (1117)', () => {
+    expect(placeName(['a', 'b', 'c', 'd', 'e'], ['d', 'b'], 'a')).toEqual(['b', 'd', 'a', 'c', 'e']);
+    expect(placeName(['a', 'b', 'c', 'd', 'e'], ['a', 'c'], null)).toEqual(['b', 'd', 'e', 'a', 'c']);
+    expect(placeName(['a', 'b'], ['b', 'new'], 'a')).toEqual(['b', 'new', 'a']);
+  });
+
+  it('nudges several a place each, those at the end staying, until none can go further (1117)', () => {
+    expect(nudgeName(['a', 'b', 'c', 'd'], ['b', 'c'], -1)).toEqual(['b', 'c', 'a', 'd']);
+    expect(nudgeName(['a', 'b', 'c', 'd'], ['b', 'c'], 1)).toEqual(['a', 'd', 'b', 'c']);
+    expect(nudgeName(['a', 'b', 'c', 'd'], ['a', 'd'], -1)).toEqual(['a', 'b', 'd', 'c']);
+    expect(nudgeName(['a', 'b', 'c', 'd'], ['a', 'b'], -1)).toBeNull();
+    expect(nudgeName(['a', 'b'], ['gone'], 1)).toBeNull();
+  });
+});
+
+describe('rows chosen together (0150)', () => {
+  const order = ['notes/', 'notes/x.md', 'a.md', 'b.md', 'c.md'];
+  it('chooses none with a plain click, which starts a range there', () => {
+    expect(chooseRows(order, ['a.md', 'b.md'], null, 'c.md', 'plain')).toEqual({ chosen: [], anchor: 'c.md' });
+  });
+  it('adds a row or takes it away with ⌘, from the row open where none is chosen yet, in the tree’s order', () => {
+    expect(chooseRows(order, [], null, 'c.md', 'toggle', 'a.md')).toEqual({ chosen: ['a.md', 'c.md'], anchor: 'c.md' });
+    expect(chooseRows(order, ['a.md', 'c.md'], 'c.md', 'notes/', 'toggle')).toEqual({ chosen: ['notes/', 'a.md', 'c.md'], anchor: 'notes/' });
+    expect(chooseRows(order, ['a.md', 'c.md'], 'c.md', 'a.md', 'toggle')).toEqual({ chosen: ['c.md'], anchor: 'a.md' });
+    expect(chooseRows(order, [], null, 'b.md', 'toggle')).toEqual({ chosen: ['b.md'], anchor: 'b.md' });
+  });
+  it('chooses a range with Shift, from where it began to the row, either way, keeping where it began', () => {
+    expect(chooseRows(order, [], 'notes/x.md', 'b.md', 'range')).toEqual({ chosen: ['notes/x.md', 'a.md', 'b.md'], anchor: 'notes/x.md' });
+    expect(chooseRows(order, ['a.md', 'b.md'], 'b.md', 'notes/', 'range')).toEqual({ chosen: ['notes/', 'notes/x.md', 'a.md', 'b.md'], anchor: 'b.md' });
+    // From the row open, where nothing began one.
+    expect(chooseRows(order, [], null, 'c.md', 'range', 'a.md')).toEqual({ chosen: ['a.md', 'b.md', 'c.md'], anchor: 'a.md' });
+  });
+  it('are found in the order shown, wherever they are, a folder whole and nothing in it twice (1117)', () => {
+    const files: OrderedFile[] = ['a.md', 'notes/index.md', 'notes/x.md', 'notes/deep/y.md', 'other/z.md'].map((path) => ({ path, title: path }));
+    const tree = buildTree(files, () => null, (_f, names) => (names.includes('index.md') ? 'index.md' : null));
+    const found = (...keys: string[]) => chosenIn(tree, keys).map((c) => c.file?.path ?? `${c.folder!.path}/`);
+    expect(found('a.md', 'other/z.md', 'notes/x.md')).toEqual(['notes/x.md', 'other/z.md', 'a.md']);
+    expect(found('a.md', 'notes/', 'notes/x.md', 'notes/deep/y.md')).toEqual(['notes/', 'a.md']);
+    // A folder's own text, chosen as the document it is (a search's results opened together, 1116).
+    expect(found('notes/index.md', 'a.md')).toEqual(['notes/index.md', 'a.md']);
+    expect(found('gone.md')).toEqual([]);
   });
 });

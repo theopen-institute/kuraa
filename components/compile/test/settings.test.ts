@@ -75,6 +75,13 @@ describe('a book’s own settings (0106)', () => {
     expect(afterDelete(byFolder, 'novel/dedication.md')).toEqual([folder('novel', { exclude: ['notes.md'] })]);
   });
 
+  it('says how its chapters’ numbers are written, and whether its top folders are parts (1116)', () => {
+    const c = readCompile('novel', 'numbering: chapters\nchapter-words: true\nchapter-line: true\nparts: true\n');
+    expect(c).toEqual(folder('novel', { numbering: 'chapters', chapterWords: true, chapterLine: true, parts: true }));
+    expect(readCompile('novel', writeCompile(c)!)).toEqual(c);
+    expect(writeCompile({ ...c, parts: false }, 'parts: true\nmine: 1\nnumbering: chapters\nchapter-words: true\nchapter-line: true\n')).toBe('mine: 1\nnumbering: chapters\nchapter-words: true\nchapter-line: true\n');
+  });
+
   it('follows a template or cover renamed or moved, or the folder it is in; forgets it when deleted', () => {
     const byFolder = new Map([
       ['novel', folder('novel', { referenceDoc: 'templates/manuscript.docx', cover: 'novel/art/cover.png', exclude: ['notes.md'] })],

@@ -54,31 +54,6 @@ export interface TreeItem {
 }
 
 /**
- * How rows are chosen (0150, 0192): a plain click chooses none (it opens the
- * row, and starts a range there; ⌘ and ⌥ open it in a tab or beside); ⇧⌘-click
- * (Shift+Ctrl-click elsewhere) adds a row or takes it away, starting from the row open (`seed`)
- * where none is chosen yet; Shift-click chooses every row from where the range
- * began to this one. Rows by key (a folder's ending in `/`), `order` every row
- * of the tree, top to bottom. What is chosen, in that order, and where a range
- * now begins.
- */
-export type ChooseMode = 'plain' | 'toggle' | 'range';
-export function choose(order: readonly string[], chosen: readonly string[], anchor: string | null, key: string, mode: ChooseMode, seed: string | null = null): { chosen: string[]; anchor: string } {
-  const inOrder = (keys: Iterable<string>) => [...new Set(keys)].filter((k) => order.includes(k)).sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  if (mode === 'plain') return { chosen: [], anchor: key };
-  if (mode === 'toggle') {
-    const base = new Set(chosen.length ? chosen : seed ? [seed] : []);
-    if (base.has(key)) base.delete(key);
-    else base.add(key);
-    return { chosen: inOrder(base), anchor: key };
-  }
-  const from = anchor ?? seed ?? key;
-  const [a, b] = [order.indexOf(from), order.indexOf(key)];
-  if (a < 0 || b < 0) return { chosen: inOrder([key]), anchor: key };
-  return { chosen: order.slice(Math.min(a, b), Math.max(a, b) + 1), anchor: from };
-}
-
-/**
  * How many sections a file or folder is in (0685): the folders above it that are sections (`section`), each of which
  * lists what is in it at its own indent, as though it were beside it. Not the path itself.
  */

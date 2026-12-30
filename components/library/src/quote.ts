@@ -1,9 +1,9 @@
-// Quote (docs/decisions/0215-quoting-a-pdf.md): a passage selected in a PDF of the workspace, put in the document last
+// Quote (docs/decisions/0215-quoting-a-pdf.md): a passage selected in a PDF, put in the document last
 // written in, at its cursor, with its citation and page, as the Library's Cite puts a citation there. Which reference
-// the PDF is: as linked (`.kuraa/sources.json`, kept by the host half, following the PDF as it moves), else as its name
+// the PDF is: the item it is a file of, for one of a library's (1117); else as linked (`.kuraa/sources.json`, kept by the host half, following the PDF as it moves), else as its name
 // says (`smith2020.pdf` where the workspace's bibliography has `smith2020`), else asked, once, and linked.
 import { createApp, h } from 'vue';
-import type { FileSelection, PageContext } from '@kuraa-writer/page-kit';
+import type { FeatureMenuItem, FileSelection, PageContext } from '@kuraa-writer/page-kit';
 import type { ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
 import ChooseReference from './ChooseReference.vue';
 import type { SourceLink } from './index.js';
@@ -11,10 +11,12 @@ import { ENTRIES, LINK_PDF, PDF_SOURCE } from './routes.js';
 import { S } from './strings.js';
 import { REFERENCE_SERVICE, type Quotation, type ReferenceListItem } from './contract.js';
 
+type FilePlaces = ShownFile['places'];
+
 /** Where a place is in a PDF, as a citation's locator says it: its printed page where it has one, else its page. */
-function locatorOf(file: ShownFile, offset: number): string | undefined {
-  const label = file.places.pageLabel?.(offset) ?? null;
-  const page = label ?? /^page=(\d+)$/.exec(file.places.fragment(offset)?.value ?? '')?.[1] ?? null;
+function locatorOf(places: FilePlaces, offset: number): string | undefined {
+  const label = places.pageLabel?.(offset) ?? null;
+  const page = label ?? /^page=(\d+)$/.exec(places.fragment(offset)?.value ?? '')?.[1] ?? null;
   return page ? `p. ${page}` : undefined;
 }
 
@@ -55,22 +57,21 @@ function choose(ctx: PageContext, file: ShownFile): Promise<SourceLink | null> {
   });
 }
 
-export function quoteIn(ctx: PageContext, file: ShownFile): ShownParts {
+/**
+ * Quote for a passage selected: put in the document last written in, with its page and its reference (`linked`: which it
+ * is; null where none was chosen).
+ */
+function quoteAction(ctx: PageContext, places: FilePlaces, linked: () => Promise<SourceLink | null>) {
   async function quote(sel: FileSelection) {
-    const text = file.places.text.slice(sel.from, sel.to).trim();
+    const text = places.text.slice(sel.from, sel.to).trim();
     if (!text) return;
-    const locator = locatorOf(file, sel.from);
+    const locator = locatorOf(places, sel.from);
     try {
-      const r = await ctx.route(PDF_SOURCE, { body: { path: file.path } });
-      let link = r.link;
-      if (!link) {
-        link = await choose(ctx, file);
-        if (!link) return;
-        await ctx.route(LINK_PDF, { body: { path: file.path, ...link } });
-      }
+      const link = await linked();
+      if (!link) return;
       const q: Quotation = { text, ...(locator ? { locator } : {}), ...link };
       if (await ctx.service(REFERENCE_SERVICE)?.quoteInDocument(q)) {
-        file.places.clearSelection();
+        places.clearSelection();
         ctx.notify(link.key ? S.quoted(link.key) : S.quotedItem);
         return;
       }
@@ -83,7 +84,21 @@ export function quoteIn(ctx: PageContext, file: ShownFile): ShownParts {
       ctx.notify(S.quoteFailed(ctx.explain(e).text), 'warn');
     }
   }
+  return (sel: FileSelection): FeatureMenuItem[] => [{ label: S.quote, title: S.quoteTitle, testid: 'pdf-quote', run: () => void quote(sel) }];
+}
+
+/** Quote in a PDF of the workspace. */
+export function quoteIn(ctx: PageContext, file: ShownFile): ShownParts {
   return {
-    selectionActions: (sel) => [{ label: S.quote, title: S.quoteTitle, testid: 'pdf-quote', run: () => void quote(sel) }],
+    selectionActions: quoteAction(ctx, file.places, async () => {
+      const r = await ctx.route(PDF_SOURCE, { body: { path: file.path } });
+      if (r.link) return r.link;
+      const link = await choose(ctx, file);
+      if (link) await ctx.route(LINK_PDF, { body: { path: file.path, ...link } });
+      return link;
+    }),
   };
 }
+
+/** Quote in a PDF of an item of a library (1117), whose reference is the item. */
+export const quoteFrom = (ctx: PageContext, item: string, places: FilePlaces) => quoteAction(ctx, places, () => Promise.resolve({ id: item }));

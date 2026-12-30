@@ -294,8 +294,13 @@ export interface TabNavigation {
   sortByName(folder: string): void;
   /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */
   marks(path: string): FileMark[];
-  /** The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. */
-  fileMenu(path: string, at: { x: number; y: number }): void;
+  /**
+   * The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. What it does to
+   * several, it does to those `together` names, `path` among them (a view whose own cards or rows are chosen, 1117), or
+   * to `path` alone where it names fewer than two; where it is not given, to those chosen in navigation with `path`
+   * (`shownFiles`). `together` since shell.views 1.5 and shell.tabs 2.5: a core before them passes it over.
+   */
+  fileMenu(path: string, at: { x: number; y: number }, together?: readonly string[]): void;
   /**
    * Show a folder ('' the top level) in the main area, in a folder view
    * (0096: `feature:view`, as `'corkboard:outline'`; none: the one last
@@ -329,6 +334,11 @@ export interface FolderTabFrame {
   folderViews(): { key: string; label: string }[];
   /** This view's own key (`feature:view`). */
   viewKey(): string;
+  /**
+   * Said by a view that has editors in it (documents as one text): an editor's command (find's ⌘F) done in the one
+   * worked in last, or its first, for when the focus is in none; whether it could be. @since shell.tabs 2.4
+   */
+  editorCommands(run: (feature: string, id: string) => boolean): void;
   readonly navigation: TabNavigation;
 }
 

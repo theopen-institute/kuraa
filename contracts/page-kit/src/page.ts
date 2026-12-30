@@ -106,6 +106,14 @@ export interface PageFiles {
    * @since kuraa.page.files 1.6
    */
   notYours(path: string): boolean;
+  /**
+   * Whether the person may make a file in a folder ('' the top), and so change what is in it but for a file with a
+   * permission of its own (1116): not someone who only reads the workspace (0508), nor in a folder whose permission
+   * names others. As the host says; true where the workspace has no rules, or it does not answer. What it gives is for
+   * what is offered: the host refuses what may not be changed.
+   * @since kuraa.page.files 1.11
+   */
+  mayMakeIn(folder: string): Promise<boolean>;
   /** A file opened, at a range of its text (offsets in its text) if given; where `in` says (0192), else here. */
   open(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
   /**
@@ -388,6 +396,13 @@ export interface PageDrag {
 export interface PageWindow extends FeatureWindow {
   /** A folder ('' the top level) shown in the main area, in a folder view (0142): whether it was. */
   showFolder(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
+  /**
+   * Several files shown together in the main area (0150), as those chosen in the file list are: in a folder view that
+   * offers selections (`view` as `feature:view`, else the one last shown for a selection, else the first). Whether they
+   * were: false where no component gives one.
+   * @since kuraa.page.window 1.5
+   */
+  showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   /** One of its pages shown in the main area, in a document's place, with what it is to show (0179): whether it was. */
   showPage(page: string, arg: Json, o?: { in?: OpenIn }): boolean;
   /** The page of its own shown in the main area, and what it shows, if one is (0179). */

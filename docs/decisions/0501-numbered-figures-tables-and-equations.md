@@ -5,7 +5,7 @@ area: editor
 # 0501 · Numbered figures, tables and equations, and references to them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
+> Changed by [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) and [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
 <!-- /made -->
 
 Adds to [0040](0040-writing-in-the-editor.md) (citations), [0130](0130-images-sized-and-placed-and-columns.md)

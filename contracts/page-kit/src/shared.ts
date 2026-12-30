@@ -300,4 +300,10 @@ export interface SearchField {
    * @since shell.search 1.1
    */
   found?(query: string, any: boolean): void;
+  /**
+   * The open workspace's id, as navigation has it (`TabNavigation.workspaceId`): what the search keeps for this workspace
+   * among its settings for you is kept by it (1117). The field is navigation's: one may not give it.
+   * @since shell.search 1.2
+   */
+  workspaceId?(): string | undefined;
 }

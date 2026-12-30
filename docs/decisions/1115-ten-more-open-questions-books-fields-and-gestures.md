@@ -5,6 +5,10 @@ changes: [0106, 0148, 0192, 0219, 0439, 0469, 0490, 0501, 0766, 0858]
 ---
 # 1115 · Ten more open questions, on books, files' fields, and things done by hand
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
+<!-- /made -->
+
 > Ten more of the questions the records had left to the owner, each answered as it was recommended.
 
 **Status: decided by the owner (2026-12-30): *"Yes"*, to building the ten as recommended. Built.**
@@ -66,3 +70,4 @@ changes: [0106, 0148, 0192, 0219, 0439, 0469, 0490, 0501, 0766, 0858]
 ## Not decided
 
 - ⌘F in the Text view before anything in it is clicked: it does nothing yet, as the cursor is in no document.
+  *Done in [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).*

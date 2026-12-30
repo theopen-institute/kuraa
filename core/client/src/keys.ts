@@ -108,7 +108,21 @@ export const WORKSPACE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
  * tabs' numbers for its own tabs. ⌃Tab and ⌃⇧Tab the next and the previous tab of the pane worked in, as browsers and
  * editors have them; ⌃` and ⌃⇧` the next and the previous pane, as ⌘` is the next window on a Mac.
  */
-export const TAB_KEYS = { nextTab: 'Ctrl-Tab', previousTab: 'Ctrl-Shift-Tab', nextPane: 'Ctrl-`', previousPane: 'Ctrl-Shift-`' } as const;
+export const TAB_KEYS = { nextTab: 'Ctrl-Tab', previousTab: 'Ctrl-Shift-Tab', nextPane: 'Ctrl-`', previousPane: 'Ctrl-Shift-`',
+  // By direction (1117): the pane on a side gone to, the pane worked in moved that way, as terminals have them; its tab
+  // moved along its row, as browsers have it.
+  paneLeft: 'Mod-Alt-ArrowLeft', paneRight: 'Mod-Alt-ArrowRight', paneUp: 'Mod-Alt-ArrowUp', paneDown: 'Mod-Alt-ArrowDown',
+  movePaneLeft: 'Mod-Alt-Shift-ArrowLeft', movePaneRight: 'Mod-Alt-Shift-ArrowRight', movePaneUp: 'Mod-Alt-Shift-ArrowUp', movePaneDown: 'Mod-Alt-Shift-ArrowDown',
+  moveTabLeft: 'Ctrl-Shift-PageUp', moveTabRight: 'Ctrl-Shift-PageDown',
+} as const;
+
+/** The sides a pane may have another on, each with its keys (1117). */
+export const PANE_SIDES = [
+  { side: 'left', go: TAB_KEYS.paneLeft, move: TAB_KEYS.movePaneLeft },
+  { side: 'right', go: TAB_KEYS.paneRight, move: TAB_KEYS.movePaneRight },
+  { side: 'up', go: TAB_KEYS.paneUp, move: TAB_KEYS.movePaneUp },
+  { side: 'down', go: TAB_KEYS.paneDown, move: TAB_KEYS.movePaneDown },
+] as const;
 
 /**
  * A tab's key by its place (0993), 9 the last: ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere, as editors have them; ⌘1–⌘9 (Ctrl+1–9)
@@ -116,13 +130,19 @@ export const TAB_KEYS = { nextTab: 'Ctrl-Tab', previousTab: 'Ctrl-Shift-Tab', ne
  */
 export const tabNumberSpec = (n: number, mac = isMac()): string => (mac ? `Ctrl-${n}` : `Alt-${n}`);
 
-/** What a key among the tabs and panes does (0993): a tab or a pane after (1) or before (-1), a tab by its place. */
-export type TabKey = { tab: -1 | 1 } | { pane: -1 | 1 } | { at: number };
+/** What a key among the tabs and panes does (0993): a tab or a pane after (1) or before (-1), a tab by its place; a pane by its side, the pane or the tab moved (1117). */
+export type TabKey = { tab: -1 | 1 } | { pane: -1 | 1 } | { at: number } | { toward: PaneSide } | { movePane: PaneSide } | { moveTab: -1 | 1 };
+type PaneSide = (typeof PANE_SIDES)[number]['side'];
 
-/** What a key press does among the tabs and panes (0993), if it is one of their keys: never with ⌘ (or Windows' key). */
+/** What a key press does among the tabs and panes (0993), if it is one of their keys: with ⌘ (Ctrl elsewhere) a pane's side alone, never with Windows' key. */
 export function tabKeyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, mac = isMac()): TabKey | null {
-  if (e.metaKey) return null;
   const k = (spec: string) => keyMatches(e, spec, false);
+  // ⌃⌥ and an arrow is a Mac's screen reader's.
+  const side = mac === e.metaKey && mac !== e.ctrlKey ? PANE_SIDES.find((s) => k(s.go) || k(s.move)) : undefined;
+  if (side) return e.shiftKey ? { movePane: side.side } : { toward: side.side };
+  if (e.metaKey) return null;
+  if (k(TAB_KEYS.moveTabLeft)) return { moveTab: -1 };
+  if (k(TAB_KEYS.moveTabRight)) return { moveTab: 1 };
   if (k(TAB_KEYS.nextTab)) return { tab: 1 };
   if (k(TAB_KEYS.previousTab)) return { tab: -1 };
   if (k(TAB_KEYS.nextPane)) return { pane: 1 };

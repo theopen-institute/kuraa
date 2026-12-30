@@ -182,23 +182,30 @@ function touchedOutside(e: PointerEvent) {
   swallowTap(e);
   emit('close', e);
 }
-/** A scroll elsewhere closes it; its own, where it is taller than its room (ArrowDown to a last item), does not. */
+/**
+ * A scroll of the person's elsewhere closes it (a wheel's or a trackpad's: a finger put down closes it by itself, and
+ * the keys are the menu's); its own, where it is taller than its room (ArrowDown to a last item), does not, nor one the
+ * page makes under it: the file list longer or shorter as files come, a document followed (1116).
+ */
+let wheeled = false;
+const wheel = () => {
+  wheeled = true;
+};
 function scrolled(e: Event) {
+  if (!wheeled) return;
   if (e.target instanceof Element && e.target.closest('.context-menu')) return;
   close();
 }
-let listening = 0;
 onMounted(() => {
-  // Scrolling closes it from the next frame: a scroll made just before it opened (the row
-  // scrolled into view as it was right-clicked) is only told of then, before this runs.
-  listening = requestAnimationFrame(() => window.addEventListener('scroll', scrolled, true));
+  window.addEventListener('wheel', wheel, { capture: true, passive: true });
+  window.addEventListener('scroll', scrolled, true);
   window.addEventListener('blur', close);
   window.addEventListener('resize', close);
   window.addEventListener('dragstart', close, true);
   window.addEventListener('pointerdown', touchedOutside, true);
 });
 onBeforeUnmount(() => {
-  cancelAnimationFrame(listening);
+  window.removeEventListener('wheel', wheel, true);
   window.removeEventListener('scroll', scrolled, true);
   window.removeEventListener('blur', close);
   window.removeEventListener('resize', close);

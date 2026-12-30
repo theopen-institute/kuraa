@@ -90,3 +90,48 @@ describe('an Office file’s custom properties (0766)', () => {
     expect(await officeFile.properties!.read(written)).toEqual({ status: 'Draft' });
   });
 });
+
+describe('an Office file’s own title, author, subject and keywords (1116)', () => {
+  const CORE = '<?xml version="1.0"?><cp:coreProperties xmlns:cp="c" xmlns:dc="d" xmlns:dcterms="t"><dc:title>Tides &amp; kelp</dc:title><dc:subject/><dc:creator>Ana Lima</dc:creator><cp:keywords>kelp, tides; shore</cp:keywords><cp:lastModifiedBy>Ben</cp:lastModifiedBy></cp:coreProperties>';
+  const OWN = '<?xml version="1.0"?><office:document-meta xmlns:office="o" xmlns:meta="m" xmlns:dc="d"><office:meta><meta:generator>LibreOffice</meta:generator><dc:title>Tides</dc:title><meta:initial-creator>Ana Lima</meta:initial-creator><dc:creator>Ben</dc:creator><meta:keyword>kelp</meta:keyword><meta:keyword>tides</meta:keyword></office:meta></office:document-meta>';
+
+  it('are read among its fields, keywords a list', () => {
+    expect(readProperties(docx({ 'docProps/core.xml': CORE }))).toEqual({ title: 'Tides & kelp', author: 'Ana Lima', keywords: ['kelp', 'tides', 'shore'] });
+    expect(readProperties(odt(OWN))).toEqual({ title: 'Tides', author: 'Ana Lima', keywords: ['kelp', 'tides'] });
+  });
+
+  it('are written where Word and LibreOffice keep them, who changed it last left as it was', () => {
+    const fields = { title: 'Shores <2>', subject: 'Coasts $& more', keywords: ['a', 'b'], status: 'Draft' };
+    const word = writeProperties(docx({ 'docProps/core.xml': CORE }), fields);
+    expect(readProperties(word)).toEqual(fields);
+    const core = strFromU8(unzipSync(word)['docProps/core.xml']!);
+    expect(core).toContain('<cp:lastModifiedBy>Ben</cp:lastModifiedBy>');
+    expect(core).not.toContain('Ana Lima');
+    expect(core.match(/<dc:title/g)).toHaveLength(1);
+    const open = writeProperties(odt(OWN), fields);
+    expect(readProperties(open)).toEqual(fields);
+    const meta = strFromU8(unzipSync(open)['meta.xml']!);
+    expect(meta).toContain('<dc:creator>Ben</dc:creator>');
+    expect(meta.match(/<meta:keyword/g)).toHaveLength(2);
+    expect(readProperties(writeProperties(word, {}))).toEqual({});
+  });
+
+  it('have their part made and named where the file had none, and only then', () => {
+    const parts = unzipSync(writeProperties(docx(), { title: 'New', author: ['Ana', 'Ben'] }));
+    expect(strFromU8(parts['[Content_Types].xml']!)).toContain('PartName="/docProps/core.xml"');
+    expect(strFromU8(parts['_rels/.rels']!)).toContain('Target="docProps/core.xml"');
+    expect(parts['docProps/custom.xml']).toBeUndefined();
+    expect(readProperties(zipSync(parts))).toEqual({ title: 'New', author: 'Ana; Ben' });
+    expect(unzipSync(writeProperties(docx(), { status: 'Draft' }))['docProps/core.xml']).toBeUndefined();
+  });
+
+  it('kept elsewhere in the file, as it says, are found there; changed alone, the file holds the same', () => {
+    const rels = RELS.replace('</Relationships>', '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="/package/core.psmdcp"/></Relationships>');
+    const file = docx({ '_rels/.rels': rels, 'package/core.psmdcp': CORE });
+    expect(readProperties(file)).toMatchObject({ title: 'Tides & kelp' });
+    const changed = writeProperties(file, { title: 'Other' });
+    expect(unzipSync(changed)['docProps/core.xml']).toBeUndefined();
+    expect(readProperties(changed)).toEqual({ title: 'Other' });
+    expect(contentParts(changed)).toEqual(contentParts(file));
+  });
+});

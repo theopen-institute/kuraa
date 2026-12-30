@@ -143,6 +143,42 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   expect(errors).toEqual([]);
 });
 
+test('an SVG file opens as its picture, its code a step away, where a search’s line opens it (1116)', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const path = `figures-${tag}/Plan.svg`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40">\n  <title>Quay${tag}</title>\n  <rect width="80" height="40"/>\n</svg>\n`;
+  write(path, svg);
+  const errors = await open(page);
+  const row = page.getByTestId(`file:${path}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.click();
+  const picture = page.getByTestId('shown-file').getByTestId('image-file-info');
+  await expect(picture).toContainText('80 × 40 · SVG');
+  await expect(page.getByTestId('editor')).toHaveCount(0);
+
+  // Its code, to be edited, and its picture again as it is now.
+  await page.keyboard.press('ControlOrMeta+Alt+s');
+  const code = page.getByTestId('editor');
+  await expect(code).toContainText(`<title>Quay${tag}</title>`);
+  await expect(picture).toHaveCount(0);
+  await code.getByText('<svg xmlns').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  const wider = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><title>Quay${tag}</title><rect width="120" height="40"/></svg>`;
+  await page.keyboard.insertText(wider);
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8').trim()).toBe(wider);
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-source').click();
+  await expect(picture).toContainText('120 × 40 · SVG');
+
+  // A line a search found is in its code: shown there.
+  await page.keyboard.press('ControlOrMeta+Shift+f');
+  await page.getByTestId('search-input').fill(`quay${tag}`);
+  await page.getByTestId(`search-file:${path}`).getByTestId('search-match').first().click();
+  await expect(code).toContainText(`<title>Quay${tag}</title>`);
+  await expect(picture).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('images dropped on a folder of the file list are asked about, added there and opened; other files added as they are', async ({ page }) => {
   const tag = Date.now().toString(36);
   const folder = `drops-${tag}`;

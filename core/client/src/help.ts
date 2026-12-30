@@ -5,7 +5,7 @@
 // its slot (0526), and the sheet changes them.
 import type { FormatEditor, HelpItem } from '@kuraa-writer/prosemirror-kit';
 import { normalKeys, type KeySlot, type SheetItem } from './commands.js';
-import { APP_KEY_DEFAULTS, APP_KEYS, TAB_KEYS, tabNumberSpec, WORKSPACE_NUMBERS, type AppKeyName } from './keys.js';
+import { APP_KEY_DEFAULTS, APP_KEYS, PANE_SIDES, TAB_KEYS, tabNumberSpec, WORKSPACE_NUMBERS, type AppKeyName } from './keys.js';
 import { APP_SLOTS, changeable, CORE_KEYLESS, editorSlot } from './shortcuts.js';
 import { S } from './strings.js';
 
@@ -74,6 +74,10 @@ export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: s
             { does: h.tabAt, keys: WORKSPACE_NUMBERS.map((n) => tabNumberSpec(n)), note: h.tabAtNote },
             { does: c.nextPane, keys: [TAB_KEYS.nextPane] },
             { does: c.previousPane, keys: [TAB_KEYS.previousPane] },
+            { does: c.goToPaneAt, keys: PANE_SIDES.map((s) => s.go) },
+            { does: c.movePaneTo, keys: PANE_SIDES.map((s) => s.move) },
+            { does: c.moveTab(-1), keys: [TAB_KEYS.moveTabLeft] },
+            { does: c.moveTab(1), keys: [TAB_KEYS.moveTabRight] },
           ]
         : []),
       keylessLine('core:add-workspace', c.addWorkspace, coreKeys),

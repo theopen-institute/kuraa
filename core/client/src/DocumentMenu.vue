@@ -35,6 +35,8 @@ const props = defineProps<{
   /** The document's type; null for a file shown as it is (0764: a PDF), whose menu has what is a file's alone. */
   type: DocumentType | null;
   status: RoomStatus | null;
+  /** Whether it can be switched to its source: a document's, or an SVG's code (1116). */
+  hasSource: boolean;
   showSource: boolean;
   /** The formatting bar over the text (0396): shown. */
   formatBar?: boolean;
@@ -128,8 +130,8 @@ const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
  */
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
-  // A file shown as it is (0764) is seen one way, by its own view: no Source, no formatting bar.
-  if (props.type && !layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
+  // A file shown as it is (0764) is seen one way, by its own view: no Source (but an SVG's code), no formatting bar.
+  if (props.hasSource) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
   // The formatting bar over the text (0396), on a computer: a touch screen has its own at the foot while typing.
   if (props.type && !layout.value && !coarse) view.push({ label: S.menu.formatBar, checked: !!props.formatBar, testid: 'toggle-format-bar', run: () => then(() => emit('toggleFormatBar')) });
   const panels: Item[] = (props.featureMenu?.panels ?? []).map((i, n) => ({ label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, checked: i.checked, ...(n ? {} : { heading: S.menu.show }), run: () => then(() => i.run()) }));

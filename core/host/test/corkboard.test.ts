@@ -62,6 +62,20 @@ describe('the corkboard', () => {
     });
   });
 
+  it('gives the cards of files and folders chosen together, wherever they are: a folder’s whole, nothing in it again (1117)', async () => {
+    const chosen = async (paths: unknown) => {
+      const r = await api('/api/features/corkboard/chosen-cards', { method: 'POST', body: JSON.stringify({ paths }) });
+      return r.status === 200 ? r.json() : r.status;
+    };
+    const arrival = { synopsis: 'They come.', label: 'Chapter', status: 'First draft', words: 4, target: 2000 };
+    expect(await chosen(['novel/a.md', 'novel/coast/beach.md', 'novel/gone.md'])).toEqual({
+      documents: { 'novel/a.md': arrival, 'novel/coast/beach.md': { synopsis: null, label: null, status: null, words: 1, target: null } },
+      folders: {},
+    });
+    expect(await chosen(['novel/coast/', 'novel/coast/beach.md', 'novel/a.md'])).toEqual({ documents: { 'novel/a.md': arrival }, folders: { 'novel/coast': { documents: 2, words: 4 } } });
+    expect(await chosen('novel/a.md')).toBe(400);
+  });
+
   it('sets a document’s header fields, committed and credited; refuses what is not a document', async () => {
     const set = (path: string, fields: object) => api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields, by: ANA }) });
     expect((await set('novel/a.md', { synopsis: 'They come by night.', status: 'Done' })).status).toBe(200);

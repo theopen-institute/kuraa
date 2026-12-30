@@ -94,6 +94,19 @@ export function isFinished(item: Pick<SetItem, 'fields' | 'file'>, properties: r
   return properties.some((p) => p.type === 'checkbox' && p.finishes && valueOf(item, p).value === true);
 }
 
+/**
+ * A date's field given another day (1117): what is written after its day (a time: `2026-12-10 14:30`) kept after the new
+ * one, so that a document moved to another day, or its day picked in a field that shows the day alone, keeps its time.
+ */
+export function onDay(raw: unknown, day: string): string {
+  const said = typeof raw === 'string' ? raw.trim() : '';
+  return DATE.test(said) ? day + said.slice(10) : day;
+}
+
+/** A value as it is written in a field that has `raw` now: a date's day as `onDay` gives it, any other as it is. */
+export const asWritten = (raw: unknown, type: PropertyType, value: Value): Value =>
+  type === 'date' && typeof value === 'string' && DATE.exec(value)?.[1] === value ? onDay(raw, value) : value;
+
 /** What a person typed into a property's field, as its value (null: nothing). */
 export function parseInput(text: string, type: PropertyType): Value {
   const t = text.trim();
@@ -267,6 +280,20 @@ export function fieldsFor(filters: readonly Filter[], properties: readonly Prope
       else fields[p.key] = was;
     }
   }
+  return fields;
+}
+
+/**
+ * The fields a new document of a set is given: what the conditions set, and the value of the column of the board it is
+ * added in (1116), over what they set of that field; none written where the document has that value by default.
+ */
+export function newFields(filters: readonly Filter[], properties: readonly Property[], title: string, column?: { key: string; value: Value }): Record<string, Value> {
+  const fields = fieldsFor(filters, properties, title);
+  const p = column && properties.find((x) => x.key === column.key);
+  if (!p || isInnate(p.key)) return fields;
+  const value = coerce(column.value, p.type);
+  if (JSON.stringify(value) === JSON.stringify(p.default)) delete fields[p.key];
+  else fields[p.key] = value;
   return fields;
 }
 

@@ -68,6 +68,12 @@ export const shellStrings = {
     previousTab: 'Previous tab',
     nextPane: 'Next pane',
     previousPane: 'Previous pane',
+    /** By direction (1117); on the shortcuts sheet, the four sides in a line. */
+    goToPane: (side: 'left' | 'right' | 'up' | 'down') => `Go to the pane ${{ left: 'on the left', right: 'on the right', up: 'above', down: 'below' }[side]}`,
+    movePane: (side: 'left' | 'right' | 'up' | 'down') => `Move this pane ${side}`,
+    moveTab: (step: -1 | 1) => `Move this tab ${step < 0 ? 'left' : 'right'}`,
+    goToPaneAt: 'Go to the pane on that side',
+    movePaneTo: 'Move this pane that way',
     /** Navigation's column (0168), whichever surface is in it (the sidebar, or another: 0424). */
     showNavigation: 'Show navigation',
     hideNavigation: 'Hide navigation',

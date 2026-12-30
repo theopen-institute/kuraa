@@ -70,7 +70,7 @@ export interface NavigationApp {
   shownFolder(): string | null;
   showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   shownFiles(): string[] | null;
-  fileMenu(path: string, at: { x: number; y: number }): void;
+  fileMenu(path: string, at: { x: number; y: number }, together?: readonly string[]): void;
   icon(file: NavigationFile): FileIcon | undefined;
 }
 
@@ -173,18 +173,19 @@ export function tabNavigation(app: NavigationApp, events: NavigationEvents): Tab
     shownFolder: () => app.shownFolder(),
     showFiles: (paths, view, o) => app.showFiles(paths, view, o),
     shownFiles: () => app.shownFiles(),
-    fileMenu: (path, at) => app.fileMenu(path, at),
+    fileMenu: (path, at, together) => app.fileMenu(path, at, together),
     icon: (file) => app.icon(file),
   };
 }
 
 /** What a folder's tab is given (0096; 0417 §1: `shell.tabs`): the folder it shows, the views it may switch to, and navigation's. */
-export function folderTab(app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null }): FolderTabFrame {
+export function folderTab(app: NavigationApp, events: NavigationEvents, shown: { folder: string; key: string; views: () => { key: string; label: string }[]; selection?: string[] | null; editorCommands: FolderTabFrame['editorCommands'] }): FolderTabFrame {
   return {
     folder: () => shown.folder,
     selection: () => shown.selection ?? null,
     viewKey: () => shown.key,
     folderViews: () => shown.views(),
+    editorCommands: (run) => shown.editorCommands(run),
     navigation: tabNavigation(app, events),
   };
 }

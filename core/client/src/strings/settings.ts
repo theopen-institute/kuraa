@@ -151,6 +151,7 @@ export const settingsStrings = {
     group: 'About the file',
     title: 'Title',
     author: 'Author',
+    subject: 'Subject',
     date: 'Date',
     status: 'Status',
     keywords: 'Keywords',

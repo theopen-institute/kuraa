@@ -16,7 +16,7 @@ import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type P
 import { declaredLanguage, detectLanguage, loadDetector, loadStemmer, scan, stemmed } from './analyze.js';
 import { parseQuery, type Query } from './query.js';
 import { PatternError, withoutPatterns } from './patterns.js';
-import { addedList, holds, needsHistory, plainFields, propertyList, shownValues, takeConditions, type AddedKey, type Facts, type PropertyList } from './properties.js';
+import { addedList, editableFields, holds, needsHistory, plainFields, propertyList, shownValues, takeConditions, type AddedKey, type Fact, type Facts, type PropertyList } from './properties.js';
 import { PROPERTIES, type PropertySource } from './contract.js';
 import { ADDED_KEY, builtIn, KINDS, type Condition, type PropertyKind } from './keys.js';
 import { described, linesOf, occurrences, READ_AT_ONCE, searchable, textOf, type FileText, type Mark, type SearchFile, type SearchResult } from './search.js';
@@ -42,7 +42,7 @@ interface Entry {
  * what is indexed, or how, changes, and what was kept at an older one is let go (`migrate`), to be made again.
  */
 export const KEPT = 'index';
-export const KEPT_FORMAT = 3;
+export const KEPT_FORMAT = 4;
 /** Kept this long after the index last changed, and as the workspace closes. */
 const KEEP_AFTER_MS = 30_000;
 
@@ -431,6 +431,11 @@ export class WorkspaceIndex {
       hits = hits.slice(from);
       skip = 0;
     }
+    /** In a list, the fields it may be changed by (1117). */
+    const editable = (f: Fact) => {
+      const fields = editableFields(f, conditions, setOf(f.path, f));
+      return fields.length ? { fields } : {};
+    };
     const files: SearchFile[] = [];
     let truncated = false;
     const page = o.list ? LIST_MAX : PAGE;
@@ -440,7 +445,7 @@ export class WorkspaceIndex {
         const path = this.paths.get(h.id)!;
         const f = fact(path);
         const values = shownValues(f, conditions, setOf(path, f));
-        files.push({ path, type: f.type, ...(this.ctx.typeOf(path)?.header?.title ? { title: f.title } : {}), live: false, lines: [], more: false, ...(values.length ? { values } : {}) });
+        files.push({ path, type: f.type, ...(this.ctx.typeOf(path)?.header?.title ? { title: f.title } : {}), live: false, lines: [], more: false, ...(values.length ? { values } : {}), ...editable(f) });
       }
       return { mode: 'words', files, truncated: hits.length > page, total, ...(conditions.length ? { conditions } : {}) };
     }
@@ -481,7 +486,7 @@ export class WorkspaceIndex {
         const { lines, more } = linesOf(got.text, marks, true, MAX_FILE_LINES, got.pages);
         const f = fact(path);
         const values = shownValues(f, conditions, setOf(path, f));
-        files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines: o.list ? [] : lines, more: !o.list && (more || !whole), ...(values.length ? { values } : {}) });
+        files.push({ path, ...described(this.ctx, path, got.text), live: got.live, lines: o.list ? [] : lines, more: !o.list && (more || !whole), ...(values.length ? { values } : {}), ...(o.list ? editable(f) : {}) });
       }
     }
     return { mode: 'words', files, truncated, total, ...(conditions.length ? { conditions } : {}), ...(reading ? { reading } : {}) };

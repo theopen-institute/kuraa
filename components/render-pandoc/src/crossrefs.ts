@@ -122,7 +122,8 @@ function prefixCaption(caption: [unknown, Block[]], said: Inline[]): void {
 
 /**
  * The tree's labels numbered and its references to them made words, as said at the top. Numbers count each kind
- * through the document, or within each chapter; a section is numbered by its place among the headings (`2.1`).
+ * through the document, or within each chapter; a section is numbered by its place among the headings that are numbered (`2.1`), one
+ * marked as not having no number (1117), as Pandoc counts them: referred to by its title.
  */
 export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions): CrossrefsDone {
   const found = new Map<string, Numbered>();
@@ -154,14 +155,21 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
     switch (b.t) {
       case 'Header': {
         const [level, attr] = b.c as [number, Attr, Inline[]];
+        const labelled = kindOf(attr[0]) === 'sec';
+        const caption = (b.c as [number, Attr, Inline[]])[2];
+        // Not counted: a preface, or a book's part, which is above its chapters (1116).
+        if (attr[1].includes('unnumbered')) {
+          if (labelled) add({ id: attr[0], kind: 'sec', number: '', sub: false, caption });
+          return [b];
+        }
         sections.length = level;
         for (let i = 0; i < level - 1; i++) sections[i] ??= 0;
         sections[level - 1] = (sections[level - 1] ?? 0) + 1;
-        if (o.byChapter && level === 1 && !attr[1].includes('unnumbered')) {
+        if (o.byChapter && level === 1) {
           chapter++;
           counts.clear();
         }
-        if (kindOf(attr[0]) === 'sec') add({ id: attr[0], kind: 'sec', number: sections.join('.'), sub: false, caption: (b.c as [number, Attr, Inline[]])[2] });
+        if (labelled) add({ id: attr[0], kind: 'sec', number: sections.join('.'), sub: false, caption });
         return [b];
       }
       case 'Figure': {
@@ -290,8 +298,8 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
               out.push({ t: 'Strong', c: [{ t: 'Str', c: `?@${x.citationId}` }] });
             } else {
               const number = n.sub ? `${n.number.slice(0, -1)} (${n.number.slice(-1)})` : n.number;
-              // A glossary's term says itself (0499).
-              const text = n.kind === 'gls'
+              // What has no number says itself: a glossary's term (0499), a section's title (1117).
+              const text = !n.number
                 ? (JSON.parse(JSON.stringify(n.caption)) as Inline[]).filter((y) => y.t !== 'Note')
                 : words(x.citationMode.t === 'SuppressAuthor' ? number : `${KINDS[n.kind]} ${number}`);
               // Typst refuses a link to a label it does not have, and the labels Pandoc gives it are not all there.

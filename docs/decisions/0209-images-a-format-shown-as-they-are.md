@@ -5,7 +5,7 @@ area: formats
 # 0209 · Images: a format shown as they are, added to a folder, opened from a document
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0297](0297-any-file-dropped-on-the-file-list.md).
+> Changed by [0297](0297-any-file-dropped-on-the-file-list.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
 <!-- /made -->
 
 **Status: built; files of any kind dropped since [0297](0297-any-file-dropped-on-the-file-list.md)** (stage 1: images shown and added; revised: added by a folder's **Add images…**, and put in a
@@ -31,7 +31,7 @@ now. The host knows it in the places 0198 says (the file list gives an image its
 from `/api/raw`, with the type and the policy they already had). An image in the file list has its icon (a picture in a
 frame) and opens on a click, in a tab, as a PDF does.
 
-**An SVG stays Text's.** `.svg` is claimed by Text (as XML) and a document type wins a file. So an SVG still opens as
+**An SVG stays Text's** (changed by [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md): it opens as its picture, its code a step away)**.** `.svg` is claimed by Text (as XML) and a document type wins a file. So an SVG still opens as
 its code, edited together and merged by lines; the image format shows one only on a host that lacks Text. Shown as a picture
 it would lose both, and nothing in the app could change it. Whether an SVG should open as its picture with its code
 one step away is left open (below).
@@ -105,7 +105,7 @@ bar). Without ⌥ the pane opens it, as before (0178). One rule for both: ⌥ pu
   good (0108's cost), so a deliberate **Save** with the dialog's "adds X" and never as it goes; no live editing
   together, a conflict over one left to the person as for any file the app does not open. Cropping for one use belongs
   in the document that shows it, as its width and place do (0130), and adds nothing to the history. Neither is built. *Settled by [0448](0448-images-cropped-the-picture-kept-whole.md).*
-- **SVGs as pictures** (above): shown, with their code one step away, or kept as Text has them.
+- **SVGs as pictures** (above): shown, with their code one step away, or kept as Text has them. *Settled by [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md): shown.*
 - **Comments on a place in an image.** A PDF's passages have them since [0202](0202-highlights-and-comments-on-pdfs.md),
   through places its view names (`FilePlaces`, `FormatViewContext.offer`). An image's view names none: its places
   would be a point or a region, the shape devices' marks have (0181). A file's own versions in History are left with

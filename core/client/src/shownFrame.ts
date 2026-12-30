@@ -27,25 +27,11 @@ const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: c
 export function useShownFrame(o: ShownFrameOptions) {
   const { api, features } = o;
   /**
-   * A file shown as it is, open, with the places its view names in it (0202): each contribution to `shown.places` of the
-   * features in use started on it, and again as the features in use change; each guarded, so one that fails keeps no
-   * other from it. Returns how to stop them all (the file closed).
+   * What can be done with a passage selected in a file shown, offered (0794): in its right-click menu on a computer, in a
+   * bar at its foot on a touch screen. `path` is what it is called in the console. Returns how to stop, and how to hide
+   * the bar.
    */
-  function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
-    const host = api.value;
-    let started: { id: string; shown: ShownParts | null; stop: (() => void) | null }[] = [];
-    /** What every feature offers for a passage selected (Highlight, Comment, Quote, Code), in the order the features are. */
-    const actionsFor = (sel: FileSelection | null): FeatureMenuItem[] => {
-      if (!sel || sel.to <= sel.from || !places.text.slice(sel.from, sel.to).trim()) return [];
-      return started.flatMap((s) => {
-        try {
-          return s.shown?.selectionActions?.(sel) ?? [];
-        } catch (e) {
-          console.error(`[kuraa] the feature ${s.id} offered nothing for a selection in ${path}`, e);
-          return [];
-        }
-      });
-    };
+  function offerActions(path: string, places: FilePlaces, layer: HTMLElement, actionsFor: (sel: FileSelection | null) => FeatureMenuItem[]): { hide(): void; stop(): void } {
     /** An action done, guarded: one that fails says so in the console. */
     const guarded = (item: FeatureMenuItem) => () => {
       try {
@@ -117,8 +103,41 @@ export function useShownFrame(o: ShownFrameOptions) {
       foot = b;
     };
 
+    const offSelection = places.onSelection(showFoot);
+    const offMenu = places.onMenu?.(openMenu) ?? (() => undefined);
+    return {
+      hide: hideFoot,
+      stop() {
+        offSelection();
+        offMenu();
+        hideFoot();
+      },
+    };
+  }
+
+  /**
+   * A file shown as it is, open, with the places its view names in it (0202): each contribution to `shown.places` of the
+   * features in use started on it, and again as the features in use change; each guarded, so one that fails keeps no
+   * other from it. Returns how to stop them all (the file closed).
+   */
+  function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
+    const host = api.value;
+    let started: { id: string; shown: ShownParts | null; stop: (() => void) | null }[] = [];
+    /** What every feature offers for a passage selected (Highlight, Comment, Quote, Code), in the order the features are. */
+    const actionsFor = (sel: FileSelection | null): FeatureMenuItem[] => {
+      if (!sel || sel.to <= sel.from || !places.text.slice(sel.from, sel.to).trim()) return [];
+      return started.flatMap((s) => {
+        try {
+          return s.shown?.selectionActions?.(sel) ?? [];
+        } catch (e) {
+          console.error(`[kuraa] the feature ${s.id} offered nothing for a selection in ${path}`, e);
+          return [];
+        }
+      });
+    };
+    const offered = offerActions(path, places, layer, actionsFor);
     const stopAll = () => {
-      hideFoot();
+      offered.hide();
       for (const s of started) {
         try {
           s.stop?.();
@@ -145,15 +164,12 @@ export function useShownFrame(o: ShownFrameOptions) {
       }
     };
     start();
-    const offSelection = places.onSelection(showFoot);
-    const offMenu = places.onMenu?.(openMenu) ?? (() => undefined);
     const unwatch = watch(() => features.value.filter((f) => contributes(f, SHOWN_PLACES)).map((f) => f.feature.id).join(' '), start);
     return () => {
-      offSelection();
-      offMenu();
+      offered.stop();
       unwatch();
       stopAll();
     };
   }
-  return { shownFile };
+  return { shownFile, offerActions };
 }

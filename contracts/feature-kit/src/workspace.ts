@@ -30,10 +30,11 @@ export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFie
 export { byView, linkerFields, linkerOf, UNLINKED, whose, type Linker } from '@kuraa-writer/kernel/linked';
 export { importOf, IMPORTED_FROM, isImportPath, type Imported } from '@kuraa-writer/kernel/imported';
 
-// The order of files (0093, 0270, 0273, 0306): folders and files as every view of them shows them.
+// The order of files (0093, 0270, 0273, 0306): folders and files as every view of them shows them; and those chosen
+// together (0150, 1117), as every view of them chooses them.
 export {
-  arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, placeName, shownName,
-  type Child, type Folder, type FolderTexts, type OrderedFile, type Orders,
+  arranged, buildTree, byShownName, chooseRows, chosenIn, draftNames, inOrder, nudgeName, placeName, shownName,
+  type Child, type ChooseMode, type Folder, type FolderTexts, type OrderedFile, type Orders,
 } from '@kuraa-writer/kernel';
 
 // The app's own files (0613 2G): the workspace's folder, files about their folder, git's placeholder, which no view shows

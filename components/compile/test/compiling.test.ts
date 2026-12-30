@@ -76,6 +76,12 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(typeof without === 'string' ? without : without.text).not.toContain('We came');
   });
 
+  it('makes its top folders parts where asked, a document outside them a chapter still (1116)', async () => {
+    const book = await compileFolder(fakeContext(files), 'novel', { parts: true, numbering: 'chapters', chapterWords: true }, 'html');
+    if (typeof book === 'string') throw new Error(book);
+    expect(book.text).toMatch(/\n# Part I\[: \]\{[^}]+\}coast \{[^}]+\}\n\n# Chapter One: Cliffs [^]*\n# Chapter Two: Boats [^]*\n# Chapter Three: Arrival /);
+  });
+
   it('asks for its documents’ comments for a Word book where asked, and for no other (0999)', async () => {
     const ctx = fakeContext(files);
     const word = await compileFolder(ctx, 'novel', { comments: true }, 'docx');

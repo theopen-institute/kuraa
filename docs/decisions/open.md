@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-232 not decided and 378 left for later, in 324 records.
+226 not decided and 368 left for later, in 318 records.
 
-- [Writing in the editor](#writing-in-the-editor): 24
-- [Formats and files](#formats-and-files): 32
+- [Writing in the editor](#writing-in-the-editor): 23
+- [Formats and files](#formats-and-files): 26
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 105
+- [The window](#the-window): 96
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -58,12 +58,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0490-peeks-over-the-page.md#not-yet)):
 
 - Peeks offered from other views (the corkboard, the outline, search) and by keys.
-
-### [0495](0495-math-typeset-in-the-editor.md) Math typeset in the editor
-
-*Later* ([Not done](0495-math-typeset-in-the-editor.md#not-done)):
-
-- A formula in the line is changed in a dialog, not in place with its formula shown as it is typed.
 
 ### [0499](0499-references-contents-and-glossary-where-written.md) References, contents, lists and a glossary where they are written
 
@@ -132,13 +126,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 ## Formats and files
 
-### [0106](0106-a-books-own-settings-and-epub.md) A book's own settings, and EPUB
-
-*Later* ([Not yet](0106-a-books-own-settings-and-epub.md#not-yet)):
-
-- A top level as real parts in a LaTeX PDF (`--top-level-division=part`).
-- Numbers written as words (Chapter One), or a chapter's number and title on separate lines.
-
 ### [0109](0109-a-documents-own-files.md) A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
 *Later* ([Not done](0109-a-documents-own-files.md#not-done)):
@@ -178,13 +165,11 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0199-word-comments-imported.md#not-yet)):
 
 - Tracked changes kept as suggestions, rather than accepted: Kuraa has no suggestions yet.
-- Comments in OpenDocument files.
 
 ### [0209](0209-images-a-format-shown-as-they-are.md) Images: a format shown as they are, added to a folder, opened from a document
 
 *Not decided* ([Not decided](0209-images-a-format-shown-as-they-are.md#not-decided)):
 
-- SVGs as pictures (above): shown, with their code one step away, or kept as Text has them.
 - Comments on a place in an image: A PDF's passages have them since 0202, through places its view names (`FilePlaces`, `FormatViewContext.offer`).
 
 ### [0213](0213-search-finds-text-in-pdfs.md) Search finds text in PDFs
@@ -194,12 +179,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Reading on a thread of its own: pdf.js reads on the host's thread; one page of a heavy PDF can hold it for a moment.
 - Scanned PDFs, whose pages are pictures: no text without recognising it (OCR).
 - Other shown types, and a PDF's text anywhere else (words counted, links to a passage).
-
-### [0215](0215-quoting-a-pdf.md) Quoting a PDF
-
-*Not decided* ([Not decided](0215-quoting-a-pdf.md#not-decided)):
-
-- Quoting from a PDF of the Library (a Zotero item's, 0185), whose item is known: its page draws the PDF itself, not as a file shown as it is, so it has no bar yet.
 
 ### [0219](0219-office-documents.md) Office documents, opened and edited by LibreOffice
 
@@ -237,10 +216,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
 
 ### [0766](0766-fields-and-settings-for-every-file.md) Fields and settings for every file
-
-*Not decided* ([Not decided](0766-fields-and-settings-for-every-file.md#not-decided)):
-
-- An Office file's built-in properties (its title, author, subject, keywords: `docProps/core.xml`, `meta.xml`'s Dublin Core) as the fields that mean the same everywhere: shown and set with its custom ones, or left to Word.
 
 *Later* ([Later](0766-fields-and-settings-for-every-file.md#later)):
 
@@ -596,14 +571,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0150-files-chosen-together.md#not-yet)):
 
-- The corkboard and outline offering selections.
 - Choosing in other navigation views, or from a search's results.
 
 ### [0154](0154-search-by-words.md) Search by words, in any language
 
 *Later* ([Not yet](0154-search-by-words.md#not-yet)):
 
-- Meaning, not words: semantic search by local embeddings (a small multilingual model).
 - A language for each paragraph: a document in two languages is stemmed in one.
 
 ### [0164](0164-a-set-only-in-its-list.md) A document set is shown only as its list
@@ -619,18 +592,10 @@ not listed. See the [index](README.md) for the records themselves.
 - A file's own times (on disk) for a document never committed.
 - A move not counted as a change (git says how alike the two are; the history's `changes` does not pass it on yet).
 
-### [0168](0168-the-sidebar-put-away.md) The sidebar put away
-
-*Later* ([Not yet](0168-the-sidebar-put-away.md#not-yet)):
-
-- Putting it away by dragging its edge, or a width of its own.
-
 ### [0178](0178-panes-and-tabs.md) Panes and tabs
 
 *Later* ([Not yet](0178-panes-and-tabs.md#not-yet)):
 
-- A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
-- Floating windows; a pane locked so the file tree's clicks never go to it.
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
 - The Source view's place, and where a document was in a past version shown in its tab.
 
@@ -679,8 +644,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0220-saved-searches.md#not-decided)):
 
-- Your own saved searches, kept in your settings (0205) rather than the workspace's.
-- Editing in the list, as a set's list does, through `documents.setHeader`.
 - Saved searches in the file list, beside the folders, as a set's folder is.
 
 ### [0232](0232-the-views-under-the-files-name.md) The sidebar's views under the files' name
@@ -749,12 +712,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0482-files-and-folders-pasted.md#not-decided)):
 
 - Paste: in a folder's menu: a page can read only text and pictures from the clipboard when asked, not files, so it would need the desktop app to read them for it.
-
-### [0489](0489-panes-of-any-shape.md) Panes of any shape, with little to see
-
-*Later* ([Not yet](0489-panes-of-any-shape.md#not-yet)):
-
-- Keys to move between panes (to the one left, right, above, below), and to move a pane by the keyboard alone, other than its menu's edges.
 
 ### [0502](0502-links-to-settings-and-documents-by-id.md) Links to Settings, and to documents by their id
 
@@ -963,12 +920,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A component drawing its own row in the list.
 - Something put off until later (Remind me tomorrow).
-
-### [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) Ten more open questions, on books, files' fields, and things done by hand
-
-*Not decided* ([Not decided](1115-ten-more-open-questions-books-fields-and-gestures.md#not-decided)):
-
-- ⌘F in the Text view before anything in it is clicked: it does nothing yet, as the cursor is in no document.
 
 ## Rendering, export and publishing
 

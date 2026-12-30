@@ -15,7 +15,8 @@ import type { CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeChunkView, Docu
 import { chunkOf, type CodeReader } from './chunks.js';
 import { defaultBlock } from './blocks.js';
 import { S } from './strings.js';
-import { documentMacros, drewWith, katexLoaded, loadKatex, typesetPart, typesetTex } from './typeset.js';
+import { AtomView } from './atoms.js';
+import { katexLoaded, loadKatex, typesetElement, typesetIn, typesetPart } from './typeset.js';
 
 /** What node views can use besides the document: its runner, when its type runs code; the blocks block renderers draw. */
 export interface NodeViewContext {
@@ -27,32 +28,12 @@ export interface NodeViewContext {
   blocks?: BlocksService | null;
   /** A block's drawing for renders is kept at the host (0196, step 12): where the document has a file there. */
   keepDrawings?: boolean;
-  /** A question for the person (an atom's source changed), as the window asks it: none, and nothing is asked. */
-  ask?: (message: string, value?: string, ok?: string) => Promise<string | null>;
   /** The looks of the format's nodes, all of them: where its typeset math is, for the definitions it makes (0495). */
   looks?: Record<string, NodeLook>;
   /** The TeX the format says a document defines outside its math (its editor module's `texDefinitions`, 0495). */
   texDefinitions?: (doc: PMNode) => string;
   /** The block that runs code in a language, where the format has one (its editor module's `chunkFor`, 0510). */
   chunkFor?: (language: string, schema: Schema) => { type: NodeType; attrs: Attrs } | null;
-}
-
-/** The math typeset in a view, with what its document defines (0495). Null: KaTeX not loaded yet. */
-function typesetIn(view: PMView, ctx: NodeViewContext, tex: string, display: boolean, self: () => void): ReturnType<typeof typesetTex> | null {
-  const k = katexLoaded();
-  if (!k) return null;
-  const { key, macros } = documentMacros(k, view.state.doc, ctx.looks ?? {}, ctx.texDefinitions);
-  const out = typesetTex(k, tex, display, macros);
-  drewWith(view, key, self);
-  return out;
-}
-
-/** Typeset HTML (KaTeX's, run untrusted) as the page's elements. */
-function typesetElement(html: string, tag: 'span' | 'div'): HTMLElement {
-  const el = document.createElement(tag);
-  el.className = 'editor-typeset';
-  el.innerHTML = html;
-  return el;
 }
 
 /** A checked drawing as elements of the page: parsed as SVG (as it was checked), not as HTML. */
@@ -1135,72 +1116,11 @@ class CodeView implements NodeView {
   }
 }
 
-/**
- * An inline atom shown as a chip (citation, inline math, raw markup); double-click to edit its source. Math typeset
- * (0495): the formula in the line, the chip only where it cannot be typeset (and why, in its tooltip).
- */
-class AtomView implements NodeView {
-  dom: HTMLElement;
-  private stop: (() => void) | null = null;
-  private gone = false;
-  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'atom' }>, ask?: NodeViewContext['ask'], private ctx: NodeViewContext = {}) {
-    this.dom = document.createElement('span');
-    this.dom.className = `editor-atom ${hint.className ?? ''}`;
-    if (hint.typeset) {
-      const again = () => this.render();
-      this.stop = typesetPart(view, again);
-      if (!katexLoaded()) void loadKatex().then(() => { if (!this.gone) again(); }, (e: unknown) => console.error('[kuraa] KaTeX could not be loaded', e));
-    }
-    this.dom.title = S.code.doubleClick;
-    this.render();
-    this.dom.addEventListener('dblclick', (e) => {
-      e.preventDefault();
-      if (!this.view.editable || !ask) return;
-      void ask(S.code.editAtom(this.node.type.name.replace(/_/g, ' ')), String(this.node.attrs[this.hint.attr] ?? ''), S.common.save).then((value) => {
-        const pos = this.getPos();
-        if (value === null || pos === undefined || this.view.isDestroyed) return;
-        this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, [this.hint.attr]: value }));
-      });
-    });
-  }
-  private render() {
-    const value = String(this.node.attrs[this.hint.attr] ?? '');
-    const source = `${this.hint.prefix ?? ''}${value}${this.hint.suffix ?? ''}`;
-    if (this.hint.typeset) {
-      const display = !!(this.hint.displayAttr && this.node.attrs[this.hint.displayAttr]);
-      const out = value.trim() ? typesetIn(this.view, this.ctx, value, display, () => this.render()) : null;
-      if (out && 'html' in out) {
-        this.dom.classList.add('editor-atom-typeset');
-        this.dom.classList.remove('editor-atom-failed');
-        this.dom.title = S.code.mathInlineTitle(value);
-        this.dom.replaceChildren(typesetElement(out.html, 'span'));
-        return;
-      }
-      this.dom.classList.remove('editor-atom-typeset');
-      this.dom.classList.toggle('editor-atom-failed', !!out && 'error' in out);
-      this.dom.title = out && 'error' in out ? S.code.mathCannot(out.error) : out && 'defines' in out ? S.code.mathDefines(out.defines.join(', ')) : S.code.doubleClick;
-    }
-    this.dom.textContent = source;
-  }
-  update(node: PMNode) {
-    if (node.type !== this.node.type) return false;
-    const same = node.attrs[this.hint.attr] === this.node.attrs[this.hint.attr] && (!this.hint.displayAttr || node.attrs[this.hint.displayAttr] === this.node.attrs[this.hint.displayAttr]);
-    this.node = node;
-    if (!same) this.render();
-    return true;
-  }
-  ignoreMutation() { return true; }
-  destroy() {
-    this.gone = true;
-    this.stop?.();
-  }
-}
-
 export function buildNodeViews(hints: Record<string, NodeLook>, ctx: NodeViewContext = {}): Record<string, NodeViewConstructor> {
   const out: Record<string, NodeViewConstructor> = {};
   for (const [name, hint] of Object.entries(hints)) {
     out[name] = (node, view, getPos) =>
-      hint.kind === 'code' ? new CodeView(node, view, getPos, hint, { ...ctx, looks: ctx.looks ?? hints }) : new AtomView(node, view, getPos, hint, ctx.ask, { ...ctx, looks: ctx.looks ?? hints });
+      hint.kind === 'code' ? new CodeView(node, view, getPos, hint, { ...ctx, looks: ctx.looks ?? hints }) : new AtomView(node, view, getPos, hint, { ...ctx, looks: ctx.looks ?? hints });
   }
   return out;
 }

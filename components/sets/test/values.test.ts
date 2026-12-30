@@ -2,7 +2,7 @@
 // default where a document has none, filters and sorts.
 import { describe, expect, it } from 'vitest';
 import { innateProperty, type Filter, type Property } from '../src/set.js';
-import { coerce, fieldsFor, filtered, guessType, holds, isFinished, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
+import { coerce, fieldsFor, filtered, guessType, holds, isFinished, newFields, parseInput, sorted, valueOf, type SetItem } from '../src/values.js';
 
 const prop = (key: string, type: Property['type'], d: Property['default'] = null): Property => ({ key, name: key, type, default: d, options: [], finishes: false });
 const DONE = prop('done', 'checkbox', false);
@@ -128,5 +128,16 @@ describe('a set’s values', () => {
     expect(fieldsFor([f('status', 'is-not', 'done'), f('points', 'lt', 3), f('note', 'not-empty'), f('title', 'contains', 'x'), f('body', 'contains', 'x'), f('file.modified', 'is', '2026-12-01'), f('status', 'is', '')], props)).toEqual({});
     // Two at odds: the first holds, the second is not written over it.
     expect(fieldsFor([f('status', 'is', 'a'), f('status', 'is', 'b')], props)).toEqual({ status: 'a' });
+  });
+
+  it('gives a new document the value of the board’s column it is added in, over a condition’s, never one it has by default (1116)', () => {
+    const f: Filter[] = [{ key: 'status', op: 'is', value: 'doing' }, { key: 'done', op: 'checked', value: null }];
+    const status = prop('status', 'select');
+    const given = (value: string | null, by = status, filters = f) => newFields(filters, [DONE, by], 'New', { key: 'status', value });
+    expect(given('later')).toEqual({ done: true, status: 'later' });
+    expect(given(null)).toEqual({ done: true });
+    expect(given('later', prop('status', 'select', 'later'))).toEqual({ done: true });
+    expect(given('doing', prop('status', 'select', 'later'), [])).toEqual({ status: 'doing' });
+    expect(newFields(f, [DONE, status], 'New')).toEqual({ done: true, status: 'doing' });
   });
 });

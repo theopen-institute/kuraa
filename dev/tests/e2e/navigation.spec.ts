@@ -380,8 +380,15 @@ test('the sidebar\'s edge (0186): dragged wider or narrower, within bounds, by t
   await drag(400);
   await expect.poll(width).toBeGreaterThan(390);
   expect(await width()).toBeLessThan(410);
-  await drag(20);
+  await drag(120);
   await expect.poll(width).toBe(180);
+  // Dragged nearly shut it is put away (1116), and comes back as wide as it was.
+  await drag(400);
+  await drag(30);
+  await expect(edge).toHaveCount(0);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Backslash' : 'Control+Backslash');
+  await expect.poll(width).toBeGreaterThan(390);
+  expect(await width()).toBeLessThan(410);
   await drag(1200);
   await expect.poll(width).toBe(640);
 

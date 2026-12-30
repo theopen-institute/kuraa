@@ -40,6 +40,8 @@ export interface PaneViewsOptions {
   shownMountOf: ShownFiles['shownMountOf'];
   docs: DocumentTabs;
   sourceIn: (group: string) => boolean;
+  /** Whether a pane shows a file of code as its picture. */
+  pictured: (group: string) => boolean;
   readOnlyIn: ReturnType<typeof usePaneAccess>['readOnlyIn'];
   accessOf: ReturnType<typeof usePaneAccess>['accessOf'];
   view: Versions['view'];
@@ -59,7 +61,7 @@ export function usePaneViews(o: PaneViewsOptions) {
   const state = useShellState();
   const { layout, api, workspace } = state;
   const { tabOf, paneOf, placeKeyOf } = state.panes;
-  const { groupIds, typeAt, mismatchAt, shownAt, shownMountOf, docs, sourceIn, readOnlyIn, accessOf, view, restoreVersion, fh, fileAt, nameOf, liveTitles, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
+  const { groupIds, typeAt, mismatchAt, shownAt, shownMountOf, docs, sourceIn, pictured, readOnlyIn, accessOf, view, restoreVersion, fh, fileAt, nameOf, liveTitles, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
   /** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
   function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
     const { commit } = seen;
@@ -115,7 +117,8 @@ export function usePaneViews(o: PaneViewsOptions) {
   const paneViews = computed(() => groupIds.value.map((id) => {
     const tab = tabOf(id);
     const p = tab?.kind === 'file' ? tab.path : null;
-    const type = typeAt(p);
+    // A file of code shown as its picture (1116: an SVG) is not a document there.
+    const type = pictured(id) ? undefined : typeAt(p);
     const shown = type ? undefined : shownAt(p);
     const pane = paneOf(id);
     return {
@@ -143,7 +146,7 @@ export function usePaneViews(o: PaneViewsOptions) {
         };
       })(),
       pane,
-      source: sourceIn(id),
+      source: sourceIn(id) && !!type && !type.lines,
       active: id === layout.value.active,
       known: !!fileAt(p),
       mismatch: mismatchAt(p),

@@ -25,8 +25,13 @@ interface FolderCompile {
     lof: boolean;
     lot: boolean;
     numbering: Numbering | null;
+    /** Its chapters' numbers in words (Chapter One), and on a line above the title, where it numbers them as chapters (1116). */
+    chapterWords: boolean;
+    chapterLine: boolean;
     /** Its figures, tables and equations numbered within each chapter (Figure 2.3), where its chapters are numbered (1115). */
     figuresByChapter: boolean;
+    /** Its top folders as parts (Part I), what is in them its chapters (1116). */
+    parts: boolean;
     separator: string | null;
     /** Its export style's id (0471), in place of the workspace's default. */
     style: string | null;

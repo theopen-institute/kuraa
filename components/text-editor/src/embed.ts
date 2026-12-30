@@ -1,4 +1,4 @@
-// The editor inside a component's view (`editor.embed` 1.1, its types in @kuraa-writer/editor/contract), a service of
+// The editor inside a component's view (`editor.embed` 1.2, its types in @kuraa-writer/editor/contract), a service of
 // the editor's page part (0423 §5, step 4): `document`, a document's live editor drawn in the component's element (0148),
 // and `text`, an editor of text that is no file (0177).
 //
@@ -79,6 +79,7 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
           };
           go(0);
         },
+        run: (feature, id) => (!gone && opened?.run(feature, id)) || false,
         destroy() {
           if (gone) return;
           gone = true;

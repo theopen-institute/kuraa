@@ -8,7 +8,8 @@
 // checked while a list asked for before it is on its way, that list answering after;
 // a set left without columns opened again, its columns not opened then (0437: only a set just made);
 // a set's columns under its documents' titles, Done checked there (0375); a set whose columns do not fit drawn as a
-// list, its values pressed for a sheet of its fields (0546).
+// list, its values pressed for a sheet of its fields (0546); a set as a board, its cards moved between the values of a
+// choice (1116); a set as a calendar, its documents moved between days (1117).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -1039,4 +1040,243 @@ test('at a phone’s width (0679): Open in offers what differs there, a sheet cl
   await expect.poll(() => readIn(`${folder}/screenshot.md`)).toContain(`![](screenshot.md.files/pasted-${date}.png)\n`);
   expect(readIn(`${folder}/screenshot.md.files/pasted-${date}.png`)).not.toBe('');
   await expect(field).toHaveValue('');
+});
+
+test('a set as a board: a column for each value of a choice, a card moved to another by dragging or the keyboard, which writes it (1116)', async ({ page }) => {
+  const folder = `board-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\nowner: Mira\n---\n\nSemi-skimmed.\n')).status).toBe(201);
+  expect((await doc(`${folder}/report.md`, '---\ntitle: Write the report\nstatus: Doing\npriority: high\n---\n\nThe quarterly one.\n')).status).toBe(201);
+  expect((await doc(`${folder}/roof.md`, '---\ntitle: Mend the roof\nstatus: Waiting\n---\n')).status).toBe(201);
+  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  writeFileSync(join(E2E.dir, folder, 'map.png'), Buffer.from(pixel, 'base64'));
+  const properties = [
+    { key: 'status', name: 'Status', type: 'select', options: ['To do', 'Doing', 'Done'] },
+    { key: 'priority', name: 'Priority', type: 'select', options: ['low', 'high'], default: 'low' },
+    { key: 'owner', name: 'Owner', type: 'text' },
+  ];
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties }) })).status).toBe(200);
+  await page.setViewportSize({ width: 1500, height: 800 });
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toBe('milk.md map.png roof.md report.md');
+
+  // Shown as a board from the toolbar's menu, a board by each choice there is, and so for everyone, in the set's file.
+  const view = page.getByTestId('set-view-as');
+  await expect(view).toHaveText('View · List');
+  await view.click();
+  await expect(page.locator('[data-testid^="set-view-as:"]')).toHaveText([/List/, /Board by Status/, /Board by Priority/]);
+  await page.getByTestId('set-view-as:board:status').click();
+  await expect(view).toHaveText('View · Board');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('views:\n  - type: board\n    group: status\n    shown: true\n  - type: list\n');
+
+  // The columns: the options, a value in use, and those without one; each with its cards.
+  const column = (value: string) => page.getByTestId(`set-board-column:${value}`);
+  const card = (name: string) => page.getByTestId(`set-board-card:${folder}/${name}`);
+  const board = () => page.locator('[data-testid^="set-board-column:"]').evaluateAll((els) => els.map((el) =>
+    `${(el as HTMLElement).dataset.testid!.slice('set-board-column:'.length)}: ${[...el.querySelectorAll<HTMLElement>('[data-path]')].map((c) => c.dataset.path!.replace(/^.*\//, '')).join(' ')}`.trim()));
+  await expect.poll(board).toEqual(['To do:', 'Doing: report.md', 'Done:', 'Waiting: roof.md', ': milk.md map.png']);
+  await expect(column('').getByRole('heading')).toHaveText('No Status');
+  // A card's other values, its column's left out; nothing written by looking.
+  await expect(card('report.md')).toContainText('high');
+  await expect(card('report.md')).not.toContainText('Doing');
+  expect(readIn(`${folder}/milk.md`)).not.toContain('status');
+
+  // Dragged to another column: its document's value.
+  await card('milk.md').dragTo(column('Doing').locator('.sets-board-head'));
+  await expect.poll(board).toEqual(['To do:', 'Doing: milk.md report.md', 'Done:', 'Waiting: roof.md', ': map.png']);
+  await expect.poll(() => withoutId(readIn(`${folder}/milk.md`))).toBe('---\ntitle: Buy milk\nowner: Mira\nstatus: Doing\n---\n\nSemi-skimmed.\n');
+  // A picture's fields are its settings' to change: it stays where it is, and is not opened beside the set.
+  await card('map.png').dragTo(column('Done').locator('.sets-board-head'));
+  await expect.poll(board).toEqual(['To do:', 'Doing: milk.md report.md', 'Done:', 'Waiting: roof.md', ': map.png']);
+  await expect(page.getByTestId(`document-crumb:${folder}`)).toHaveCount(0);
+  // Within its column, the folder's order, as in the list.
+  await card('report.md').dragTo(card('milk.md'), { targetPosition: { x: 60, y: 3 } });
+  await expect.poll(board).toEqual(['To do:', 'Doing: report.md milk.md', 'Done:', 'Waiting: roof.md', ': map.png']);
+  await expect.poll(() => readIn(`${folder}/.kuraa-order`).split('\n').filter((l) => l.endsWith('.md')).join(' ')).toBe('report.md milk.md roof.md');
+
+  // From the keyboard: the next column, the focus staying with the card; and up in its own.
+  const title = card('report.md').getByRole('button', { name: 'Write the report', exact: true });
+  await title.press('Alt+Shift+ArrowRight');
+  await expect.poll(board).toEqual(['To do:', 'Doing: milk.md', 'Done: report.md', 'Waiting: roof.md', ': map.png']);
+  await expect(title).toBeFocused();
+  await expect.poll(() => readIn(`${folder}/report.md`)).toContain('status: Done\n');
+  await page.keyboard.press('Alt+Shift+ArrowLeft');
+  await expect.poll(board).toEqual(['To do:', 'Doing: report.md milk.md', 'Done:', 'Waiting: roof.md', ': map.png']);
+  await expect(title).toBeFocused();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(board).toEqual(['To do:', 'Doing: milk.md report.md', 'Done:', 'Waiting: roof.md', ': map.png']);
+  await expect(title).toBeFocused();
+  // To the column of those without one: its field taken away.
+  await card('report.md').dragTo(column('').locator('.sets-board-head'));
+  await expect.poll(() => readIn(`${folder}/report.md`)).not.toContain('status');
+
+  // Added in a column: with its value, the field kept for the next, gone as it is left.
+  await page.getByTestId('set-board-add:Done').click();
+  await expect(column('Done').getByTestId('set-new')).toBeFocused();
+  await page.keyboard.type('Call the plumber');
+  await page.keyboard.press('Enter');
+  await expect(column('Done').getByTestId(`set-board-card:${folder}/call-the-plumber.md`)).toBeVisible();
+  expect(readIn(`${folder}/call-the-plumber.md`)).toContain('status: Done\n');
+  await expect(page.getByTestId('set-new')).toBeFocused();
+  await page.getByTestId('set-title').click();
+  await expect(page.getByTestId('set-new')).toHaveCount(0);
+
+  // A card's fields in a sheet, its column's among them: how it is moved without dragging.
+  await card('roof.md').hover();
+  await page.getByTestId(`set-board-fields:${folder}/roof.md`).click();
+  await page.getByTestId('set-fields-input:status').locator('select').selectOption('To do');
+  await expect.poll(board).toEqual(['To do: roof.md', 'Doing: milk.md', 'Done: call-the-plumber.md', ': report.md map.png']);
+  await page.keyboard.press('Escape');
+
+  // At a phone's width the board is scrolled across, never the page.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect.poll(() => page.getByTestId('set-board').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await page.getByTestId('set-view').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1500, height: 800 });
+
+  // By the other choice, whose default those without a value have: in its column, none for those without.
+  await view.click();
+  await page.getByTestId('set-view-as:board:priority').click();
+  await expect.poll(async () => (await board()).map((c) => c.split(':')[0])).toEqual(['low', 'high', '']);
+  await expect(column('low').getByTestId(`set-board-card:${folder}/milk.md`)).toBeVisible();
+  await expect(page.getByTestId('set-board-add:')).toHaveCount(0);
+  expect(readIn(`${folder}/milk.md`)).not.toContain('priority');
+
+  // A card clicked: its document. The set's list again, as it was, the board kept in its file.
+  await card('milk.md').click();
+  await expect(page.locator('h1.editor-title')).toHaveText('Buy milk');
+  await page.getByTestId(`document-crumb:${folder}`).click();
+  await view.click();
+  await page.getByTestId('set-view-as:list').click();
+  await expect(page.getByTestId('set-head')).toBeVisible();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - type: board\n    group: priority\n  - type: list\n');
+});
+
+test('a set as a calendar: each document on its day, moved to another by dragging or the keyboard, which writes it, its time kept (1117)', async ({ page }) => {
+  const folder = `calendar-${Date.now().toString(36)}`;
+  // Days of the month it is now, in the middle of it, so that each is in the month shown and none is today's neighbour month's.
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const [d9, d10, d11, d17, d18] = [9, 10, 11, 17, 18].map((d) => `${month}-${String(d).padStart(2, '0')}`) as [string, string, string, string, string];
+  const earlier = new Date(now.getFullYear(), now.getMonth() - 1, 12);
+  const dOld = `${earlier.getFullYear()}-${String(earlier.getMonth() + 1).padStart(2, '0')}-12`;
+  expect((await doc(`${folder}/rent.md`, `---\ntitle: Pay the rent\ndue: ${dOld}\n---\n`)).status).toBe(201);
+  expect((await doc(`${folder}/call.md`, `---\ntitle: Call the bank\ndue: ${d10} 14:30\n---\n`)).status).toBe(201);
+  expect((await doc(`${folder}/report.md`, `---\ntitle: Write the report\ndue: ${d10}\nstatus: Doing\n---\n\nThe quarterly one.\n`)).status).toBe(201);
+  expect((await doc(`${folder}/roof.md`, '---\ntitle: Mend the roof\n---\n')).status).toBe(201);
+  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  writeFileSync(join(E2E.dir, folder, 'map.png'), Buffer.from(pixel, 'base64'));
+  const properties = [
+    { key: 'due', name: 'Due', type: 'date' },
+    { key: 'status', name: 'Status', type: 'select', options: ['To do', 'Doing', 'Done'] },
+  ];
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties }) })).status).toBe(200);
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toContain('map.png');
+
+  // Shown as a calendar from the toolbar's menu, beside the board, and so for everyone, in the set's file.
+  const view = page.getByTestId('set-view-as');
+  await view.click();
+  await expect(page.locator('[data-testid^="set-view-as:"]')).toHaveText([/List/, /Board by Status/, /Calendar by Due/]);
+  await page.getByTestId('set-view-as:calendar:due').click();
+  await expect(view).toHaveText('View · Calendar');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('views:\n  - type: calendar\n    date: due\n    shown: true\n  - type: list\n');
+
+  // Each on its day, one with a time of day after the others; those without a date apart.
+  const day = (d: string) => page.getByTestId(`set-day:${d}`);
+  const entry = (name: string) => page.getByTestId(`set-entry:${folder}/${name}`);
+  const named = (at: Locator) => async () => (await at.locator('[data-path]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!.replace(/^.*\//, '')))).join(' ');
+  const undated = page.getByTestId('set-undated');
+  await expect.poll(named(day(d10))).toBe('report.md call.md');
+  await expect(entry('call.md')).toContainText('14:30');
+  await expect(undated.getByRole('heading')).toHaveText('No Due');
+  await expect.poll(async () => (await named(undated)()).split(' ').sort().join(' ')).toBe('map.png roof.md');
+
+  // Dragged to another day: its date, the time after it kept. One without a date onto a day; a picture stays where it is.
+  await entry('call.md').dragTo(day(d17));
+  await expect.poll(named(day(d17))).toBe('call.md');
+  await expect.poll(() => readIn(`${folder}/call.md`)).toContain(`due: ${d17} 14:30\n`);
+  await entry('roof.md').dragTo(day(d17));
+  await expect.poll(named(day(d17))).toBe('roof.md call.md');
+  await expect.poll(() => withoutId(readIn(`${folder}/roof.md`))).toBe(`---\ntitle: Mend the roof\ndue: ${d17}\n---\n`);
+  await entry('map.png').dragTo(day(d17));
+  await expect.poll(named(undated)).toBe('map.png');
+  await expect.poll(named(day(d17))).toBe('roof.md call.md');
+  await expect(page.getByTestId(`document-crumb:${folder}`)).toHaveCount(0);
+
+  // From the keyboard: the arrows from day to day, Tab into a day's documents, and one moved a day or a week.
+  await day(d9).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(day(d10)).toBeFocused();
+  const title = entry('report.md').getByRole('button', { name: 'Write the report', exact: true });
+  await title.focus();
+  await page.keyboard.press('Alt+Shift+ArrowRight');
+  await expect.poll(named(day(d11))).toBe('report.md');
+  await expect(title).toBeFocused();
+  await page.keyboard.press('Alt+Shift+ArrowDown');
+  await expect.poll(named(day(d18))).toBe('report.md');
+  await expect(title).toBeFocused();
+  await expect.poll(() => readIn(`${folder}/report.md`)).toContain(`due: ${d18}\n`);
+  await page.keyboard.press('ArrowLeft');
+  await expect(day(d17)).toBeFocused();
+
+  // Its day changed in the sheet of its fields: the time kept there too.
+  await entry('call.md').hover();
+  await page.getByTestId(`set-entry-fields:${folder}/call.md`).click();
+  const date = page.getByTestId('set-fields-input:due').locator('input');
+  await date.fill(d18);
+  await date.press('Enter');
+  await expect.poll(() => readIn(`${folder}/call.md`)).toContain(`due: ${d18} 14:30\n`);
+  await page.keyboard.press('Escape');
+  await expect.poll(named(day(d18))).toBe('report.md call.md');
+
+  // Added on a day: with that date, the field kept for the next, gone as it is left.
+  await day(d10).hover();
+  await page.getByTestId(`set-day-add:${d10}`).click();
+  await expect(day(d10).getByTestId('set-new')).toBeFocused();
+  await page.keyboard.type('Call the plumber');
+  await page.keyboard.press('Enter');
+  await expect(day(d10).getByTestId(`set-entry:${folder}/call-the-plumber.md`)).toBeVisible();
+  expect(readIn(`${folder}/call-the-plumber.md`)).toMatch(new RegExp(`due: ["']?${d10}["']?\\n`));
+  await page.getByTestId('set-title').click();
+  await expect(page.getByTestId('set-new')).toHaveCount(0);
+
+  // The month after and back to today's; a document opened from another month, that month again as it is left.
+  const label = page.getByTestId('set-calendar-label');
+  const here = await label.innerText();
+  await page.getByTestId('set-calendar-on').click();
+  await expect(label).not.toHaveText(here);
+  await page.getByTestId('set-calendar-today').click();
+  await expect(label).toHaveText(here);
+  await page.getByTestId('set-calendar-back').click();
+  const before = await label.innerText();
+  await expect.poll(named(day(dOld))).toBe('rent.md');
+  await entry('rent.md').click();
+  await expect(page.locator('h1.editor-title')).toHaveText('Pay the rent');
+  await page.getByTestId(`document-crumb:${folder}`).click();
+  await expect(label).toHaveText(before);
+  await page.getByTestId('set-calendar-today').click();
+
+  // At a phone's width: how many a day has, and the chosen day's documents under the month; nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.getByTestId('set-day-list')).toBeVisible();
+  await day(d18).click();
+  await expect.poll(named(page.getByTestId('set-day-list'))).toBe('report.md call.md');
+  await expect(day(d18).locator('.sets-day-count i')).toHaveCount(2);
+  await expect(page.getByTestId('set-day-list')).toContainText('Doing');
+  expect(await page.getByTestId('set-view').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1500, height: 1000 });
+
+  // One clicked: its document. The set's list again, the calendar kept in its file.
+  await entry('report.md').click();
+  await expect(page.locator('h1.editor-title')).toHaveText('Write the report');
+  await page.getByTestId(`document-crumb:${folder}`).click();
+  await view.click();
+  await page.getByTestId('set-view-as:list').click();
+  await expect(page.getByTestId('set-head')).toBeVisible();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - type: calendar\n    date: due\n  - type: list\n');
 });

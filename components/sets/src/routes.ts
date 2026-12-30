@@ -33,6 +33,10 @@ const DocumentSet = z.object({
     filters: z.array(z.object({ key: z.string(), op: z.enum(OPS), value: Value })),
     sort: z.object({ key: z.string(), descending: z.boolean() }).nullable(),
   }),
+  // Shown as a board (1116): unsaid by a host from before it, and where it is shown as its list.
+  board: z.string().optional(),
+  // As a calendar (1117), the same.
+  calendar: z.string().optional(),
 });
 
 /** A moment in a document's history (values.ts, Stamp). */
@@ -88,6 +92,10 @@ export const SAVE_SET = defineRoute({
       filters: z.array(z.unknown()).optional(),
       sort: z.object({ key: z.string(), descending: z.boolean().optional() }).nullable().optional(),
     }).optional(),
+    // Shown as a board by this choice (1116); null, as its list.
+    board: z.string().nullable().optional(),
+    // As a calendar by this date (1117), in the board's place; null, not.
+    calendar: z.string().nullable().optional(),
   }),
   reply: z.object({ set: DocumentSet }),
 });
@@ -106,7 +114,8 @@ export const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/g
 export type PictureType = keyof typeof PICTURE_TYPES;
 /**
  * A new document in a set, by its title (0278: its header what the list's conditions set); with a picture pasted where
- * its title is typed (0679), the picture in its text, kept beside it (its bytes in base64).
+ * its title is typed (0679), the picture in its text, kept beside it (its bytes in base64); added in a column of its
+ * board (1116) or on a day of its calendar (1117), with that column's value or that day (`field`).
  */
 export const ADD_ITEM = defineRoute({
   method: 'POST',
@@ -115,6 +124,7 @@ export const ADD_ITEM = defineRoute({
     folder: z.string(FOLDER_SAID),
     title: z.string(TITLE_SAID),
     picture: z.object({ type: z.enum(Object.keys(PICTURE_TYPES) as [PictureType, ...PictureType[]]), data: z.string() }).optional(),
+    field: z.object({ key: z.string(), value: Value }).optional(),
   }),
   reply: z.object({ path: z.string() }),
 });

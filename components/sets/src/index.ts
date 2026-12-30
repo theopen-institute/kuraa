@@ -119,7 +119,7 @@ export async function fileFieldsOf(ctx: WorkspaceContext, folder: string): Promi
   return out;
 }
 
-/** A set as a request gives it: its properties, its list and its board, each read as the file is (what will not do is passed over). */
+/** A set as a request gives it: its properties, its list and what it is shown as, each read as the file is (what will not do is passed over). */
 function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], was: DocumentSet): DocumentSet {
   const next: DocumentSet = { ...was, list: { ...was.list } };
   if (body.properties) {
@@ -144,8 +144,11 @@ function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], w
     const s = list.sort;
     next.list.sort = s?.key ? { key: s.key, descending: s.descending === true } : null;
   }
+  // One of the two at a time (1117), or neither: its list.
+  if (body.board !== undefined || body.calendar) delete next.board;
+  if (body.calendar !== undefined || body.board) delete next.calendar;
   if (body.board) next.board = body.board;
-  else if (body.board === null) delete next.board;
+  else if (body.calendar) next.calendar = body.calendar;
   return { ...next, folder };
 }
 
@@ -252,7 +255,7 @@ export const setsFeature = defineHost({
           return { folder };
         })),
         // A new document in a set, by its title: its header the title and what the list's conditions set (0278), or the
-        // column of its board it is added in (1116),
+        // column of its board (1116) or the day of its calendar (1117) it is added in,
         // so it is shown where it was added (nothing a property would only take by default is written), its file
         // named from it, as a new document's is.
         // Its extension that of most of the set's documents, by their names alone (not each read, as the list reads them).

@@ -1,5 +1,5 @@
 // A document's values as they read where they follow its title (0546, 1116): in a list drawn without columns, and on a
-// board's cards. Those empty are left out, a choice and a tag alone, others named; those from its history last.
+// board's cards and a calendar's entries (1117). Those empty are left out, a choice and a tag alone, others named; those from its history last.
 import { isInnate } from './innate.js';
 import type { Property } from './set.js';
 import { shown, valueOf, type SetItem } from './values.js';

@@ -79,6 +79,17 @@ export const S = {
   column: (value: string, x: number, files: boolean) => `${value}, ${items(x, files)}`,
   addIn: (value: string) => `New document in ${value}`,
   boardHint: (name: string) => `Drag to change ${name}, or press Alt+Shift+← or Alt+Shift+→`,
+  // The calendar (1117).
+  calendar: 'Calendar',
+  calendarBy: (name: string) => `Calendar by ${name}`,
+  today: 'Today',
+  monthBack: 'The month before',
+  monthOn: 'The month after',
+  /** A day, to a screen reader, and how many there are on it. */
+  day: (day: string, x: number, files: boolean) => (x ? `${day}, ${items(x, files)}` : day),
+  more: (x: number) => `${n(x)} more`,
+  fewer: 'Fewer',
+  calendarHint: (name: string) => `Drag to change ${name}, or press Alt+Shift and an arrow`,
   // The toolbar.
   filter: 'Filter',
   filters: (x: number) => (x ? `Filter · ${n(x)}` : 'Filter'),

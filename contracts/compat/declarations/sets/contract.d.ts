@@ -63,6 +63,8 @@ interface DocumentSet {
     list: ListView;
     /** Shown as a board (1116), by the key of the choice its columns are the values of; absent, as its list. */
     board?: string;
+    /** Shown as a calendar (1117), by the key of the date its documents are placed by; absent, not. Never with `board`. */
+    calendar?: string;
 }
 /** A header field's key as a set may name it. */
 declare const KEY: RegExp;

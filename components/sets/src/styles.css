@@ -234,6 +234,64 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-board-fields { position: absolute; top: var(--sp-6); right: var(--sp-4); padding: var(--sp-2) var(--sp-4); opacity: 0; }
 .sets-board-card:is(:hover, :focus-within) .sets-board-fields { opacity: 1; }
 @media (hover: none) { .sets-board-fields { opacity: 1; } }
+/* A set as a calendar (1117), as Khaani's observations are drawn (0604): a month's weeks, each day's documents by their
+   titles, those without a date under it. */
+.sets-calendar { display: flex; flex-direction: column; gap: var(--sp-8); }
+.sets-calendar-head { display: flex; align-items: center; gap: var(--sp-10); flex-wrap: wrap; }
+.sets-calendar-nav { display: inline-flex; gap: var(--sp-3); }
+.sets-calendar-nav button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-8); }
+.sets-month { border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.sets-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.sets-weekday { font-size: var(--fs-12); color: var(--muted); padding: var(--sp-3) var(--sp-6); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.sets-day { position: relative; min-height: 5.5em; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.sets-day-out { background: color-mix(in srgb, var(--muted) 6%, transparent); }
+.sets-day-out > .sets-day-number { color: var(--muted); }
+.sets-day-number { align-self: flex-start; padding: 0 var(--sp-3); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.sets-day-today { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.sets-day-today > .sets-day-number { color: var(--accent); font-weight: 700; }
+:is(.sets-day, .sets-undated).sets-day-over { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.sets-day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* ＋ on a day, at its corner: seen as the day is pointed at or has the focus; always where nothing hovers. */
+.sets-day-add { position: absolute; top: var(--sp-2); right: var(--sp-2); padding: var(--sp-2) var(--sp-4); opacity: 0; }
+.sets-day:is(:hover, :focus-within) > .sets-day-add { opacity: 1; }
+.sets-day .sets-new-field { padding: var(--sp-2) var(--sp-4); font-size: var(--fs-12); }
+.sets-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.sets-entry { position: relative; min-width: 0; box-sizing: border-box; border-left: 3px solid var(--accent); border-radius: var(--r-3); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); font-size: var(--fs-12); cursor: pointer; }
+.sets-entry:hover { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
+.sets-entry.sets-dragging { opacity: 0.45; }
+.sets-entry.sets-adding { opacity: 0.6; pointer-events: none; }
+.sets-entry-title { display: block; width: 100%; box-sizing: border-box; border: 0; background: none; padding: var(--sp-1) var(--sp-4); font: inherit; color: var(--text); text-align: left; cursor: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sets-entry-title:hover:not(:disabled) { background: none; }
+.sets-entry-time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: var(--sp-4); }
+.sets-entry-finished > .sets-entry-title { text-decoration: line-through; opacity: 0.5; }
+.sets-entry-fields { position: absolute; top: 0; right: 0; bottom: 0; background: inherit; opacity: 0; }
+.sets-entry:is(:hover, :focus-within) > .sets-entry-fields { opacity: 1; }
+.sets-entries-more { align-self: flex-start; padding-inline: var(--sp-4); }
+.sets-undated { display: grid; gap: var(--sp-6); padding: var(--sp-6) 0; border-radius: var(--r-8); }
+.sets-undated > .sets-entries { flex-flow: row wrap; gap: var(--sp-6); min-height: 1.6em; }
+.sets-undated .sets-entry { max-width: 100%; }
+.sets-undated .sets-entry-title { padding-right: var(--sp-20); }
+/* Narrow: how many a day has, as dots or a number; the chosen day's under the month, each with its values. */
+.sets-month-narrow .sets-weekday { padding-inline: 0; text-align: center; }
+.sets-month-narrow .sets-day { min-height: 3.6em; align-items: center; padding-top: var(--sp-6); cursor: pointer; }
+.sets-month-narrow .sets-day-number { align-self: center; }
+.sets-day.sets-day-chosen { background: var(--selected); }
+.sets-day-count { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); height: 1em; font-size: var(--fs-11); color: var(--accent); }
+.sets-day-count > i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.sets-day-list { display: grid; gap: var(--sp-6); }
+.sets-entry-full { padding: var(--sp-6) var(--sp-4); }
+.sets-entry-full > .sets-entry-title { font-size: var(--fs-13); font-weight: 500; white-space: normal; overflow-wrap: anywhere; padding-right: var(--sp-20); }
+.sets-entry-full > .sets-card-values { padding-inline: var(--sp-4); cursor: inherit; }
+.sets-entry-full > .sets-entry-fields { bottom: auto; padding: var(--sp-8); }
+/* A touch screen: ＋ a finger's size beside each day's number, its documents below it. ✎ under the month alone, as in a
+   day it would leave a title no room: there a document is moved by dragging, and its fields are its own to change. */
+@media (hover: none) {
+  .sets-day-add, .sets-entry-fields { opacity: 1; }
+  .sets-day-add { top: 0; right: 0; }
+  .sets-month:not(.sets-month-narrow) .sets-day-number { min-height: var(--sp-44); padding-top: var(--sp-10); box-sizing: border-box; }
+  .sets-day .sets-entry-fields { display: none; }
+  .sets-undated .sets-entry-title { padding-right: var(--sp-48); }
+}
 /* A document's fields, pressed in a narrow list (0546) or from a board's card (1116): in the window's popover, a sheet at the foot on a phone. */
 .sets-fields-drop { width: 22rem; }
 .sets-fields { display: grid; gap: var(--sp-8); padding: var(--sp-10) var(--sp-12) var(--sp-14); }
@@ -281,5 +339,5 @@ label.sets-page-field .sets-page-name { color: var(--text); cursor: pointer; }
    their own long press, as the client's styles give it back to what is typed in. No callout of a row's own. */
 @media (hover: none) {
   .sets-view { -webkit-user-select: none; user-select: none; }
-  .sets-row, .sets-board-card { -webkit-touch-callout: none; }
+  .sets-row, .sets-board-card, .sets-entry { -webkit-touch-callout: none; }
 }

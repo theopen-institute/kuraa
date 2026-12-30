@@ -5,9 +5,9 @@
 // within its column, or by Alt+↑/↓, arranged as the list's rows are. A click on it opens its document, ✎ shows its fields
 // in a sheet. A picture or a PDF stays in its column, its fields its settings' to change (1115). It says what is asked of
 // it; what is done is SetView's, as for the list. It scrolls sideways in itself, at any width.
-import { computed, onBeforeUnmount, onMounted, ref, watch, type Directive } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PageDrag } from '@kuraa-writer/page-kit';
-import { useArranging } from './arrange.js';
+import { useArranging, usePlaces } from './arrange.js';
 import { columnOf, takesDocuments, type BoardColumn } from './board.js';
 import type { Chip } from './chips.js';
 import SetChips from './SetChips.vue';
@@ -67,38 +67,15 @@ const shownColumns = computed(() => {
 });
 const labelOf = (value: string | null) => value ?? S.noValue(props.by.name);
 
-/** The column a card of another is over, to drop it there. */
-const over = ref<{ value: string | null } | null>(null);
-const valueAt = new WeakMap<HTMLElement, string | null>();
-const stops = new WeakMap<HTMLElement, () => void>();
-const vColumn: Directive<HTMLElement, string | null> = {
-  mounted(el, { value }) {
-    valueAt.set(el, value);
-    stops.set(el, props.drag.target(el, {
-      accepts: (d) => {
-        const path = keyIn(d);
-        return path !== null && takes(path, valueAt.get(el)!);
-      },
-      over: (where, d) => {
-        const i = d && itemOf.value.get(keyIn(d) ?? '');
-        const to = valueAt.get(el)!;
-        if (where && i && columnOf(i, props.by) !== to) over.value = { value: to };
-        else if (over.value?.value === to) over.value = null;
-      },
-      drop: (d) => {
-        const i = itemOf.value.get(keyIn(d) ?? '');
-        const to = valueAt.get(el)!;
-        if (i && columnOf(i, props.by) !== to) emit('move', i, to);
-      },
-    }));
+const { vPlace, isOver } = usePlaces(props.drag, {
+  keyIn,
+  valueOf: (path) => {
+    const i = itemOf.value.get(path);
+    return i && columnOf(i, props.by);
   },
-  updated(el, { value }) {
-    valueAt.set(el, value);
-  },
-  beforeUnmount(el) {
-    stops.get(el)?.();
-  },
-};
+  takes,
+  move: (path, value) => emit('move', itemOf.value.get(path)!, value),
+});
 const root = ref<HTMLElement>();
 let stopScroll = () => {};
 onMounted(() => (stopScroll = props.drag.scroll(root.value!)));
@@ -145,8 +122,8 @@ function onKey(e: KeyboardEvent, i: SetItem, column: BoardColumn) {
     <section
       v-for="c in shownColumns"
       :key="c.value ?? ' none'"
-      v-column="c.value"
-      :class="['sets-board-column', { 'sets-board-over': over && over.value === c.value }]"
+      v-place="c.value"
+      :class="['sets-board-column', { 'sets-board-over': isOver(c.value) }]"
       :data-testid="`set-board-column:${c.value ?? ''}`"
     >
       <header class="sets-board-head">

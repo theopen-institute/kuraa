@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Where a new document's title is typed (0787): an action, not a document, ＋ and its words, drawn as a field, so it is
-// seen as where to type (1015). At a set's top, or in a column of its board (1116), its box's events its owner's.
+// seen as where to type (1015). At a set's top, in a column of its board (1116) or on a day of its calendar (1117), its box's events its owner's.
 import { onMounted, ref } from 'vue';
 import { S } from './strings.js';
 

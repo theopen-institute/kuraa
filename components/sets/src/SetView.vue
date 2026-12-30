@@ -15,7 +15,7 @@
 // values after it as they read, pressed for a sheet of its fields. A picture or a PDF in the folder has a row too
 // (1108): its name, or the title it was given, which opens it, and the fields it was given (1115), changed in its settings.
 // A set with a choice among its properties can be shown as a board instead (1116: SetBoard.vue), the same documents, order
-// and fields in columns by that choice's values.
+// and fields in columns by that choice's values; one with a date, as a calendar (1117: SetCalendar.vue), on its days.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
@@ -23,13 +23,15 @@ import { useForHost } from '@kuraa-writer/feature-ui';
 import { openChoiceOf, openChoices } from './opens.js';
 import { arranged, columnsOf, moved, useArranging } from './arrange.js';
 import { boardColumns, boardOf, groupers } from './board.js';
+import { calendarOf, datesOf } from './calendar.js';
 import { chipsOf, innateText, type Chip } from './chips.js';
-import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
-import { filtered, isFinished, newFields, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
+import { isInnate, type DocumentSet, type Filter, type Property, type Value } from './set.js';
+import { filtered, isFinished, newFields, parseInput, shown, sorted, usedValues, valueOf, asWritten, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
 import SetBoard from './SetBoard.vue';
+import SetCalendar from './SetCalendar.vue';
 import SetChips from './SetChips.vue';
 import SetNewField from './SetNewField.vue';
 import { tableWidth } from './fit.js';
@@ -93,7 +95,7 @@ onBeforeUnmount(() => {
 
 // The set's own changes (its columns, filters, sort): shown at once, kept one at a time, a typed value a moment later.
 let saving = 0;
-let pending: Partial<{ properties: Property[]; list: Partial<DocumentSet['list']>; board: string | null }> = {};
+let pending: Partial<{ properties: Property[]; list: Partial<DocumentSet['list']>; board: string | null; calendar: string | null }> = {};
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let chain: Promise<unknown> = Promise.resolve();
 /**
@@ -109,10 +111,11 @@ function openAs(path: string, how: ReturnType<typeof openIn>) {
   nav.open(path, { in: how === 'here' && as !== 'page' ? as : how });
 }
 
-function change({ list, ...patch }: { properties?: Property[]; list?: Partial<DocumentSet['list']>; board?: string | null }, now = true) {
+function change({ list, ...patch }: { properties?: Property[]; list?: Partial<DocumentSet['list']>; board?: string | null; calendar?: string | null }, now = true) {
   const s = set.value;
   if (!s) return;
-  set.value = { ...s, ...patch, list: { ...s.list, ...list }, board: (patch.board === undefined ? s.board : patch.board) ?? undefined };
+  const as = (key: 'board' | 'calendar') => (patch[key] === undefined ? s[key] : patch[key]) ?? undefined;
+  set.value = { ...s, ...patch, list: { ...s.list, ...list }, board: as('board'), calendar: as('calendar') };
   pending = { ...pending, ...patch, list: { ...pending.list, ...list } };
   clearTimeout(saveTimer);
   if (now) flush();
@@ -228,7 +231,7 @@ function settleSoon() {
   if (byTouch) settleTimer = setTimeout(settle, SETTLE_AFTER);
   else if (!rowsEl.value?.contains(document.activeElement)) settle();
 }
-/** What the list's element, or the board's, tells of the pointer and the focus. */
+/** What the list's element, the board's or the calendar's, tells of the pointer and the focus. */
 const watched = {
   pointerdown: (e: PointerEvent) => pointerAt(e, true),
   pointermove: (e: PointerEvent) => pointerAt(e, true),
@@ -253,7 +256,7 @@ function settle() {
     }
   });
 }
-/** The rows (or the board's cards) in sight, by path: each its element and where it is. */
+/** The rows (or the board's cards, the calendar's entries) in sight, by path: each its element and where it is. */
 function rowsInSight(): Map<string, { el: HTMLElement; top: number }> {
   const at = new Map<string, { el: HTMLElement; top: number }>();
   for (const el of rowsEl.value?.querySelectorAll<HTMLElement>('[data-path]') ?? []) {
@@ -303,13 +306,17 @@ onMounted(() => {
 });
 onBeforeUnmount(() => resized?.disconnect());
 const valueText = (i: SetItem, p: Property) => (isInnate(p.key) ? innateText(i, p) : shown(cell(i, p).value));
-// The board (1116): shown where the set says and has the choice it is grouped by.
-const by = computed(() => (set.value ? boardOf(set.value) : null));
-const cardsIn = computed(() => (by.value ? boardColumns(by.value, all.value, rows.value) : []));
+// The board (1116) or the calendar (1117): shown where the set says and has the choice, or the date, it is by.
+const board = computed(() => (set.value ? boardOf(set.value) : null));
+const calendar = computed(() => (set.value ? calendarOf(set.value) : null));
+const by = computed(() => board.value ?? calendar.value);
+const cardsIn = computed(() => (board.value ? boardColumns(board.value, all.value, rows.value) : []));
+/** The width, in em, below which a month's days are too narrow for their documents' titles. */
+const MONTH = 44;
 /** Whether the person may change the folder's documents (0508), asked of the host as the set is: until it says, yes. */
 const mayChange = ref(true);
 watch(asked.answeredAt, async () => (mayChange.value = await ctx.files.mayMakeIn(folder)), { immediate: true });
-/** The view chosen from a menu: the list, or a board by each of the set's choices. */
+/** The view chosen from a menu: the list, a board by each of the set's choices, or a calendar by each of its dates. */
 const viewButton = ref<HTMLButtonElement>();
 const choosingView = ref(false);
 async function viewMenu() {
@@ -318,8 +325,9 @@ async function viewMenu() {
   if (!s || !button) return;
   const shownBy = by.value?.key ?? null;
   const items: WindowMenuItem[] = [
-    { label: S.list, checked: shownBy === null, testid: 'set-view-as:list', run: () => shownBy !== null && change({ board: null }) },
-    ...groupers(s).map((p) => ({ label: S.boardBy(p.name), checked: shownBy === p.key, testid: `set-view-as:board:${p.key}`, run: () => shownBy !== p.key && change({ board: p.key }) })),
+    { label: S.list, checked: shownBy === null, testid: 'set-view-as:list', run: () => shownBy !== null && change({ board: null, calendar: null }) },
+    ...groupers(s).map((p) => ({ label: S.boardBy(p.name), checked: shownBy === p.key, testid: `set-view-as:board:${p.key}`, run: () => shownBy !== p.key && change({ board: p.key, calendar: null }) })),
+    ...datesOf(s).map((p) => ({ label: S.calendarBy(p.name), checked: shownBy === p.key, testid: `set-view-as:calendar:${p.key}`, run: () => shownBy !== p.key && change({ board: null, calendar: p.key }) })),
   ];
   choosingView.value = true;
   await ctx.window.menu(button, items);
@@ -328,7 +336,7 @@ async function viewMenu() {
 const narrow = computed(() => !by.value && room.value !== null && room.value < tableWidth(columns.value, items.value, valueText));
 /** Drawn as a list: its first checkbox, before each title (inferred from its place, not its meaning). */
 const lead = computed(() => (narrow.value ? (columns.value.find((p): p is Property => p?.type === 'checkbox') ?? null) : null));
-/** Drawn as a list, or a board: the columns whose values follow each title, in the set's order. */
+/** Drawn as a list, a board or a calendar: the columns whose values follow each title, in the set's order. */
 const cardColumns = computed(() => columns.value.filter((p): p is Property => !!p && p !== lead.value && p !== by.value));
 const chips = computed(() => (narrow.value || by.value ? new Map(rows.value.map((i) => [i.path, chipsOf(i, cardColumns.value)])) : new Map<string, Chip[]>()));
 const chipsFor = (i: SetItem) => chips.value.get(i.path) ?? [];
@@ -404,12 +412,12 @@ function leaveField(within: HTMLElement): false {
   if (active instanceof HTMLElement && within.contains(active)) active.blur();
   return false;
 }
-/** Drawn as a list, a document's values pressed (on a board, a card's ✎): its fields in a sheet, the one pressed brought into sight. */
+/** Drawn as a list, a document's values pressed (on a board or a calendar, ✎): its fields in a sheet, the one pressed brought into sight. */
 const fieldsOf = ref<{ path: string; focus: string | null } | null>(null);
 const fieldsItem = computed(() => (fieldsOf.value ? items.value.find((x) => x.path === fieldsOf.value!.path) ?? null : null));
 const sheetColumns = computed(() => {
   const list = columns.value.filter((p): p is Property => !!p);
-  // The board's own choice too, though it is hidden from the list.
+  // The board's own choice, or the calendar's date, too, though it is hidden from the list.
   return by.value && !list.includes(by.value) ? [by.value, ...list] : list;
 });
 function showFields(i: SetItem, e: MouseEvent) {
@@ -511,9 +519,10 @@ function updateColumns(p: { properties?: Property[]; titleAt?: number; body?: bo
     if (s.list.filters.some((f) => !keys.has(f.key))) list.filters = s.list.filters.filter((f) => keys.has(f.key));
     if (s.list.sort && !keys.has(s.list.sort.key)) list.sort = null;
   }
-  // And the board, where it was grouped by one taken away.
-  const board = p.properties && s.board !== undefined && !p.properties.some((x) => x.key === s.board) ? { board: null } : {};
-  change({ ...(p.properties ? { properties: p.properties } : {}), ...board, list });
+  // And the board or the calendar, where it was by one taken away.
+  const gone = (key: string | undefined) => !!p.properties && key !== undefined && !p.properties.some((x) => x.key === key);
+  const as = { ...(gone(s.board) ? { board: null } : {}), ...(gone(s.calendar) ? { calendar: null } : {}) };
+  change({ ...(p.properties ? { properties: p.properties } : {}), ...as, list });
 }
 const sortName = computed(() => {
   const s = set.value?.list.sort;
@@ -581,7 +590,10 @@ watch(asked.error, (e) => {
   if (set.value === undefined) failed.value = ctx.explain(e).text;
   else ctx.notify(ctx.explain(e).text, 'warn');
 });
-async function setField(i: SetItem, key: string, value: unknown) {
+async function setField(i: SetItem, key: string, to: Value) {
+  // A date's day changed, its time of day kept (1117).
+  const type = properties.value.find((p) => p.key === key)?.type;
+  const value = type ? asWritten(i.fields[key], type, to) : to;
   // Sorted, the row kept where it is (0540): sorted as it was before this, its first change here.
   const was = items.value.find((x) => x.path === i.path);
   if (set.value?.list.sort && was && !held.value.has(i.path)) held.value = new Map(held.value).set(i.path, was);
@@ -675,7 +687,7 @@ const optionsOf = (p: Property) => options.value.get(p.key) ?? [];
 const newTitle = ref(unmade.get(folder) ?? '');
 unmade.delete(folder);
 const newField = ref<InstanceType<typeof SetNewField>>();
-/** The column of the board it is typed in (null: the one without a value); none, not on the board. */
+/** The column of the board it is typed in (null: the one without a value), or the day of the calendar; none, on neither. */
 const addingTo = ref<string | null>();
 /** Those typed and not yet made, in the order they were; one with a picture pasted (0679) made with it. */
 interface Adding {
@@ -701,16 +713,16 @@ function addOnLeave(e: FocusEvent) {
   forgetJustAdded();
   if (!document.hasFocus()) return;
   if (e.relatedTarget || performance.now() - pressedAt < 1000) addItem();
-  // On the board its field goes as it is left, unless something typed is still in it.
+  // On the board and the calendar its field goes as it is left, unless something typed is still in it.
   if (!newTitle.value.trim()) addingTo.value = undefined;
 }
-/** Escape in a column's field: what was typed let go of, and the field with it. */
+/** Escape in a column's or a day's field: what was typed let go of, and the field with it. */
 function closeNew() {
   if (addingTo.value === undefined) return;
   newTitle.value = '';
   addingTo.value = undefined;
 }
-/** The field's box's events, at the set's top and in a column of its board. */
+/** The field's box's events, at the set's top, in a column of its board and on a day of its calendar. */
 const newEvents = {
   onKeydown(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') toRowBelow(e);
@@ -804,7 +816,7 @@ async function add(a: Adding): Promise<string> {
     const picture = a.picture ? { type: a.picture.type as keyof typeof PICTURE_TYPES, data: await base64(a.picture) } : undefined;
     const field = by.value && a.column !== undefined ? { key: by.value.key, value: a.column } : undefined;
     const { path } = await ctx.route(ADD_ITEM, { body: { folder, title: a.title, ...(picture ? { picture } : {}), ...(field ? { field } : {}) } });
-    // As the host made it: its title and what the list's conditions and the board's column set; the rest of what it is, the host's word to come.
+    // As the host made it: its title and what the list's conditions and the board's column, or the calendar's day, set; the rest of what it is, the host's word to come.
     const s = set.value;
     const item: SetItem = { path, title: a.title, fields: s ? newFields(s.list.filters, s.properties, a.title, field) : {}, body: '' };
     if (!items.value.some((x) => x.path === path)) {
@@ -949,8 +961,8 @@ function renameTitle(e: MouseEvent) {
 
     <template v-else-if="set">
       <div class="sets-tools">
-        <!-- As its list or a board (1116), once there is a choice to group a board by. -->
-        <button v-if="groupers(set).length" ref="viewButton" type="button" aria-haspopup="menu" :aria-expanded="choosingView" data-testid="set-view-as" @click="viewMenu">{{ S.view(by ? S.board : S.list) }}</button>
+        <!-- As its list, a board (1116) or a calendar (1117), once there is a choice or a date for one. -->
+        <button v-if="groupers(set).length || datesOf(set).length" ref="viewButton" type="button" aria-haspopup="menu" :aria-expanded="choosingView" data-testid="set-view-as" @click="viewMenu">{{ S.view(board ? S.board : calendar ? S.calendar : S.list) }}</button>
         <button ref="filterButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'filters'" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="toggle('filters')">{{ S.filters(set.list.filters.length) }}</button>
         <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
@@ -974,11 +986,11 @@ function renameTitle(e: MouseEvent) {
         />
       </Teleport>
 
-      <div v-if="by" ref="rowsEl" v-on="watched">
+      <div v-if="board" ref="rowsEl" v-on="watched">
         <SetBoard
-          :key="by.key"
+          :key="board.key"
           :drag="ctx.drag"
-          :by="by"
+          :by="board"
           :columns="cardsIn"
           :title="title"
           :title-of="titleOf"
@@ -989,7 +1001,7 @@ function renameTitle(e: MouseEvent) {
           :arrangeable="arrangeable"
           :adding="adding"
           :adding-to="addingTo"
-          @move="(i, value) => setField(i, by!.key, value)"
+          @move="(i, value) => setField(i, board!.key, value)"
           @arrange="arrangeRow"
           @nudge="nudge"
           @open="openRow"
@@ -1001,6 +1013,34 @@ function renameTitle(e: MouseEvent) {
             <form class="sets-new" @submit.prevent="addItem(true)"><SetNewField ref="newField" v-model="newTitle" focused v-bind="newEvents" /></form>
           </template>
         </SetBoard>
+      </div>
+      <div v-else-if="calendar" ref="rowsEl" v-on="watched">
+        <SetCalendar
+          :key="calendar.key"
+          :drag="ctx.drag"
+          :folder="folder"
+          :by="calendar"
+          :items="rows"
+          :sorted="!arrangeable"
+          :narrow="room !== null && room < MONTH"
+          :title="title"
+          :title-of="titleOf"
+          :chips-for="chipsFor"
+          :finished="finished"
+          :fresh="isFresh"
+          :may-change="mayChange"
+          :adding="adding"
+          :adding-to="addingTo"
+          @move="(i, day) => setField(i, calendar!.key, day)"
+          @open="openRow"
+          @fields="showFields"
+          @menu="(path, e) => nav.fileMenu(path, { x: e.clientX, y: e.clientY })"
+          @add="(day) => (addingTo = day)"
+        >
+          <template #new>
+            <form class="sets-new" @submit.prevent="addItem(true)"><SetNewField ref="newField" v-model="newTitle" focused v-bind="newEvents" /></form>
+          </template>
+        </SetCalendar>
       </div>
       <div
         v-else

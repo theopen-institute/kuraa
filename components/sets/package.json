@@ -8,7 +8,7 @@
     "id": "sets",
     "label": "Document sets",
     "after": "graph",
-    "description": "A folder’s documents as a list or a board with properties, filtered and sorted.",
+    "description": "A folder’s documents as a list, a board or a calendar with properties, filtered and sorted.",
     "onByDefault": true,
     "scope": "workspace",
     "category": "organising",

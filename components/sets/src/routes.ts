@@ -35,6 +35,8 @@ const DocumentSet = z.object({
   }),
   // Shown as a board (1116): unsaid by a host from before it, and where it is shown as its list.
   board: z.string().optional(),
+  // As a calendar (1117), the same.
+  calendar: z.string().optional(),
 });
 
 /** A moment in a document's history (values.ts, Stamp). */
@@ -92,6 +94,8 @@ export const SAVE_SET = defineRoute({
     }).optional(),
     // Shown as a board by this choice (1116); null, as its list.
     board: z.string().nullable().optional(),
+    // As a calendar by this date (1117), in the board's place; null, not.
+    calendar: z.string().nullable().optional(),
   }),
   reply: z.object({ set: DocumentSet }),
 });
@@ -111,7 +115,7 @@ export type PictureType = keyof typeof PICTURE_TYPES;
 /**
  * A new document in a set, by its title (0278: its header what the list's conditions set); with a picture pasted where
  * its title is typed (0679), the picture in its text, kept beside it (its bytes in base64); added in a column of its
- * board (1116), with that column's value (`field`).
+ * board (1116) or on a day of its calendar (1117), with that column's value or that day (`field`).
  */
 export const ADD_ITEM = defineRoute({
   method: 'POST',

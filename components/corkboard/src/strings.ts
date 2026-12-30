@@ -8,6 +8,12 @@ export const S = {
   top: 'Workspace',
   crumbs: 'The folders above it',
   empty: 'Nothing in this folder yet.',
+  /** Files and folders chosen together in the file tree (0150, 1117). */
+  chosenFiles: (count: number) => `${n(count)} chosen`,
+  /** All of those moved elsewhere or deleted since. */
+  gone: 'No longer here.',
+  /** A card or a row chosen with others, to a screen reader. */
+  chosen: 'Chosen',
   /** Its documents and their words; and the other files in it (0853: PDFs, pictures), which have no words to count. */
   summary: (documents: number, words: number, files = 0) =>
     [

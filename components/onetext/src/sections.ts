@@ -4,7 +4,7 @@
 // (0147) by its text, where it stands; a folder without text by a heading, its
 // documents after. Or the files and folders chosen in the file tree (0150), in
 // its order, a folder chosen with all that is in it.
-import { buildTree, shownName, type Folder, type FolderTexts, type Orders } from '@kuraa-writer/feature-kit/workspace';
+import { buildTree, chosenIn, shownName, type Folder, type FolderTexts, type Orders } from '@kuraa-writer/feature-kit/workspace';
 import type { NavigationFile } from '@kuraa-writer/page-kit';
 
 /** One part of the text: a document to write in, or a folder's heading between them. */
@@ -53,19 +53,10 @@ export function sections(files: NavigationFile[], folder: string, orders: Orders
  * folder chosen with all that is in it, as it stands in a folder's text.
  */
 export function chosenSections(files: NavigationFile[], chosen: readonly string[], orders: Orders, texts: FolderTexts, isDocument: (path: string) => boolean): Section[] {
-  const set = new Set(chosen);
-  const pick = (d: Folder): Section[] => {
-    const out: Section[] = [];
-    for (const c of d.children) {
-      if (c.file) {
-        if (set.has(c.file.path) && isDocument(c.file.path)) out.push({ kind: 'document', path: c.file.path, title: shownName(c.file), depth: 0 });
-        continue;
-      }
-      out.push(...(set.has(`${c.folder.path}/`) ? inFolder(c.folder, 0, isDocument) : pick(c.folder)));
-    }
-    return out;
-  };
-  return pick(buildTree(files, orders, texts));
+  return chosenIn(buildTree(files, orders, texts), chosen).flatMap((c): Section[] => {
+    if (c.folder) return inFolder(c.folder, 0, isDocument);
+    return isDocument(c.file.path) ? [{ kind: 'document', path: c.file.path, title: shownName(c.file), depth: 0 }] : [];
+  });
 }
 
 /** The document section after (1) or before (-1) one, folders' headings passed over; null at either end. */

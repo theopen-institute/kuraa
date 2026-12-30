@@ -37,6 +37,8 @@ describe('a folder as one text', () => {
     const chosen = (paths: string[]) => chosenSections(files, paths, () => null, texts, isDocument).map((s) => (s.kind === 'folder' ? `[${s.name}]` : s.title));
     expect(chosen(['novel/b.md', 'elsewhere.md', 'novel/a.md'])).toEqual(['Arrival', 'Boats', 'Elsewhere']);
     expect(chosen(['novel/notes/', 'novel/part/', 'novel/b.md'])).toEqual(['[notes]', 'Dunes', 'Part Two', 'Cliffs', 'Boats']);
+    // A folder's own text, chosen as the document it is (a search's results opened together, 1116).
+    expect(chosen(['novel/part/index.md', 'elsewhere.md'])).toEqual(['Part Two', 'Elsewhere']);
     // A file that is no document to write in is passed over; a folder with nothing to write in, too.
     expect(chosen(['novel/data.csv', 'novel/pictures/', 'novel/a.md'])).toEqual(['Arrival']);
   });

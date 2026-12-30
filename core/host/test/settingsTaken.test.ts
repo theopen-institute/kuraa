@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { boxMessage } from '../src/settingsKeys.js';
 import { signer } from '../src/settingsSigned.js';
-import { keepTaken, readTaken, saidMessage, settingHash, signChanged, take, type Judge } from '../src/settingsTaken.js';
+import { changedFile, keepTaken, readTaken, saidMessage, settingHash, signKept, take, type Judge } from '../src/settingsTaken.js';
 import { changeKeys, changeSealed, changeServers, changeWorkspaces, changeYou, entriesText, readEntries, readSealed, readServerEntries, readWorkspaces, readYou, type Kept } from '../src/you.js';
 
 const dirs: string[] = [];
@@ -18,6 +18,9 @@ afterEach(() => {
 
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 const WS = 'ab'.repeat(16);
+
+/** A change made and signed by one with `key`, as YouKeeper writes it over all the file has. */
+const signChanged = (before: string, after: string, key: ReturnType<typeof crypto.keyPair>) => readEntries(changedFile(before, before, after, (name, k) => signKept(name, k, key)));
 
 /** An entry written as anyone with the store may write it (a server device, its server): any value, any date, any fields. */
 function write(text: string, name: string, entry: Kept): string {

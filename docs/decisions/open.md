@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 not listed. See the [index](README.md) for the records themselves.
 
 231 not decided and 385 left for later, in 323 records.
+240 not decided and 388 left for later, in 326 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 42
@@ -18,6 +19,9 @@ not listed. See the [index](README.md) for the records themselves.
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 87
 - [Identity, keys and permissions](#identity-keys-and-permissions): 98
+- [Running code](#running-code): 6
+- [Sync, history and backups](#sync-history-and-backups): 91
+- [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 47
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
@@ -1426,6 +1430,18 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A chain no device can mend, and no base here holds, keeps the sealed repository from being collected: it grows until then.
 - What a kept pack still has, read back by Kuraa itself: libgit2 does not go on to a sound copy where the one in the pack is damaged, as git does, so it takes a step of its own.
+
+### [1110](1110-your-settings-on-random-histories.md) Your settings on random histories, and what does not hold
+
+*Not decided* ([Not decided](1110-your-settings-on-random-histories.md#not-decided)):
+
+- Each item of a list dated apart, as each of a component's settings is since 0379 (1): shortcuts, switches, formats, names of keys, what is set otherwise in a workspace.
+
+*Later* ([Later](1110-your-settings-on-random-histories.md#later)):
+
+- The keeper's taking of a store from another device (awaited, put aside, taken again, given up) played at random with stops between its steps.
+- A held change whose answer was lost, its place since set and cleared again on another device, is made once more (1 of 300, with the host's clock an hour ahead).
+- A place set twice on a page, the first taken by the host but its answer lost: the second says what was there before the first, so it is dropped where another device has changed that list since, or has its clock ahead…
 
 ## Identity, keys and permissions
 

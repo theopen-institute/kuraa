@@ -445,9 +445,23 @@ export class HubPerson {
     await Promise.all(this.allHosts().map((h) => h.peers?.lostHere(r).catch((e: Error) => this.p.log(`a device lost: ${e.message}`))));
   }
 
-  /** Every workspace's syncing started again, and your settings' store's, as this device now signs (0433: signed in again). */
+  /** Syncing being started again here (comeBack), for what reads whose keys are yours to wait for (1110); null where none is. */
+  startingAgain: Promise<void> | null = null;
+
+  /**
+   * Every workspace's syncing started again, and your settings' store's, as this device now signs (0433: signed in
+   * again). Your settings are not to be read meanwhile (youStore.ts, keysKnown); your pages told once they are.
+   */
   private async comeBack(): Promise<void> {
-    await Promise.all(this.allHosts().map((h) => h.comeBack().catch((e: Error) => this.p.log(`syncing again: ${e.message}`))));
+    const now = (this.startingAgain ?? Promise.resolve()).then(async () => {
+      await Promise.all(this.allHosts().map((h) => h.comeBack().catch((e: Error) => this.p.log(`syncing again: ${e.message}`))));
+    });
+    this.startingAgain = now;
+    await now;
+    // Asked for again meanwhile: told once that is done.
+    if (this.startingAgain !== now) return;
+    this.startingAgain = null;
+    this.p.you()?.told();
   }
 
   /**

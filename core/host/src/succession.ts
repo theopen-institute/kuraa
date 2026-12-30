@@ -18,7 +18,7 @@ import { credentialsIn, keyStorePrefix, PersonCredentials, type KeptCredential }
 import { writeAtomic } from './base/files.js';
 import { Identity, personHere } from './peers/index.js';
 import { repositoryAt } from './repositoryAt.js';
-import { readThemeFont, readThemes, saveTheme } from './your-themes.js';
+import { bringThemes } from './your-themes.js';
 import type { HostPorts } from './host-ports.js';
 import { stateDirOf } from './stateDir.js';
 
@@ -126,32 +126,15 @@ export interface CarryInto {
 
 /**
  * What is the person's own carried over from the lost identity's folder (`from`, beside its identity's file) into the
- * new one's, once: their settings, themes and credentials. What was, by count; the note says so after.
+ * new one's, once: their settings, themes and credentials. What was, by count; the note says so after. Where the new
+ * store takes nothing now, it fails, and is done again as your settings next change (1110).
  */
 export async function carryOver(from: string, folder: string, into: CarryInto, name: string): Promise<Carried> {
   const youFrom = join(from, 'you');
   // Its credentials named in the key store by its folder (0402), as its own hub named them.
   personHere(join(from, 'person.json'), keyStorePrefix(folder));
-  const settings = await into.fill(youFrom).catch((e: Error) => (into.log(`your settings from ${name}: ${e.message}`), 0));
-  let themes = 0;
-  if (into.host) {
-    const have = new Set((await readThemes(into.host.dir)).map((t) => t.id));
-    for (const t of await readThemes(youFrom)) {
-      if (have.has(t.id)) continue;
-      try {
-        const fonts: Uint8Array[] = [];
-        for (const f of t.theme.fontFiles ?? []) {
-          const bytes = await readThemeFont(youFrom, t.id, f.file);
-          if (!bytes) throw new Error(`its font ${f.file} is not there`);
-          fonts.push(bytes);
-        }
-        await saveTheme(into.host, t.id, t.theme, fonts, `Your theme ${t.id}, from ${name}`, t.draft ?? null, t.base ?? null);
-        themes++;
-      } catch (e) {
-        into.log(`your theme ${t.id} from ${name}: ${(e as Error).message}`);
-      }
-    }
-  }
+  const settings = await into.fill(youFrom);
+  const themes = into.host ? await bringThemes(into.host, youFrom, name, (m) => into.log(m)) : 0;
   let credentials = 0;
   for (const c of await credentialsIn(from)) {
     const slash = c.name.indexOf('/');

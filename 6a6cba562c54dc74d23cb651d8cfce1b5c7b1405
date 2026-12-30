@@ -1,0 +1,44 @@
+Kuraa-Release: v0.39.5
+
+Many small improvements to sets, notes, Khaani and linked sites, and fixes across the app.
+
+This version syncs with 0.39.0 to 0.39.4.
+
+## New
+
+- **A notes workspace lists your newest notes first** (1108), and Return in its search box makes a note of what you typed when nothing is found.
+- **A document set lists the pictures, PDFs and other files beside its documents** (1108). Press one to open it.
+- **＋ on a day of a Khaani project's calendar** makes an observation of that day (1108).
+- **EPUBs from a tablet or your Zotero library open in Kuraa** (1106), as their PDFs do.
+- **Add files… on a tablet and its folders** (1106), for when there's nothing to drag from.
+- **Your linked tablet folders are listed in Settings › Workspace** (1106), each with how it stands and Unlink.
+- **Drag a set's column headings to arrange them** (1106), and rename the columns Kuraa adds itself.
+- **Open in… is in the file list's menu** (1105), as well as in the open document's.
+
+## Changed
+
+- **A linked site's drafts come in only if you ask** (1108): tick *Drafts too* on its line in Settings › Workspace. Sites you've already linked keep bringing theirs.
+- **A set's documents open by their titles alone** (1108). The ↗ at the end of each row is gone.
+- **The calendar in Khaani shows a month or a week** (1108). Its List repeated what's under *By day*.
+- **On a phone, a (?) opens at the foot of the screen** (1108), clear of what it explains.
+- **Citation keys keep a name's own letters** (0946), as in *müller2020*.
+- **On a folder with a text of its own, Enter opens the text and Delete deletes the folder** (1106), once you confirm.
+- **A document stays where you were** when you switch between its text and its source (1105), or go from its preview to editing (1106).
+
+## Fixed
+
+- **Someone removed from a workspace and invited back can join again from their browser on a server** (1104).
+- **What you type after an emoji on a reMarkable page lands where you typed it** (1104).
+- **A document renamed and rewritten outside Kuraa at the same moment** keeps its comments, pictures and links (1104).
+- **If you type in a document as it opens and can no longer change it**, Kuraa now tells you those words weren't kept (1105).
+- **A workspace open with nothing being edited** does less work in the background (1104).
+
+## For people who run a server
+
+- **Servers are now released for Linux only** (1108). One running on a Mac or Windows keeps working but gets no more updates. Nobody had downloaded those versions.
+- **Error reports can be sealed to a key that only you hold** (1108), so the server can't read them. *Running a server* in the wiki says how.
+- **You can see whose each workspace is** (1106), and open the release notes beside *update available*.
+
+## Kuraa Notes
+
+- **Kuraa Notes can be added to your devices again after its device was removed** (1104).

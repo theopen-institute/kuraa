@@ -151,7 +151,7 @@ test('a document read aloud: each word marked as it is said, written in while it
   const last = (await said(page)).at(-1)!;
   expect(last).toBe('By evening the quay was quiet again and the gulls had gone.');
   expect((await said(page)).join(' ')).not.toContain('not = said');
-  // Read from the cursor, by its key (1110): the reading moved to the heading the cursor is in.
+  // Read from the cursor, by its key (1111): the reading moved to the heading the cursor is in.
   const jumped = (await marked(page)).length;
   await page.keyboard.press(`${MOD}+Alt+Shift+KeyR`);
   await expect.poll(async () => (await marked(page)).slice(jumped)).toContain('harbour');

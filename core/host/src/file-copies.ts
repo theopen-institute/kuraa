@@ -1,4 +1,4 @@
-// Files and folders of the workspace copied within it (1110: ⌘C on a row of the file list, ⌘V where the copy goes), in
+// Files and folders of the workspace copied within it (1111: ⌘C on a row of the file list, ⌘V where the copy goes), in
 // one commit. A copy is a document of its own: an id of its own (0182, given as it is made), the files kept with it
 // copied beside it (0109), and what it names among what is copied named at the copy. Its history, and what people wrote
 // beside it (their comments and highlights, 0082), stay with the original. Nothing is written over: a name taken is

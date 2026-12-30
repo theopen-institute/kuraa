@@ -513,7 +513,7 @@ describe('a private file (0687)', () => {
     expect(tree.files.find((f) => f.path === 'diary.md')?.readers).toBe('Only you');
   });
 
-  it('is what a file made in a private folder is, the folder’s own name kept off the workspace’s branch too (1110)', async () => {
+  it('is what a file made in a private folder is, the folder’s own name kept off the workspace’s branch too (1111)', async () => {
     const { h, dir, ada } = await workspace();
     expect((await api(h, '/api/folders', { method: 'POST', body: JSON.stringify({ path: 'journal', private: true }) })).status).toBe(201);
     await make(h, 'journal/monday.md', '# Monday\n');

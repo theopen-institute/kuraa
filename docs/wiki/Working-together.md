@@ -101,7 +101,7 @@ everything, which the app says the first time (until you tick **Don't show this 
 ("Only you and the owner can read this document"). The owner's file list leaves out files whose readers do not
 include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 The owner and admins have **New private folder** beside it: what is made in the folder is read by whoever made the folder
-alone ([1110](../decisions/1110-ten-more-open-questions-answered-again.md)).
+alone ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)).
 
 **Private files can be end-to-end encrypted** while the rest of the workspace is not
 ([0938](../decisions/0938-private-files-sealed-in-an-unsealed-workspace.md)), so that its servers keep and pass them on

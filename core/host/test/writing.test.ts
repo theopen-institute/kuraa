@@ -225,7 +225,7 @@ describe('writing: images and files', () => {
     expect(readFileSync(join(dir, 'chapters/Field notes/photos/Shore.png')).equals(PNG)).toBe(true);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add 5 files to chapters');
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').trim().split('\n')).toHaveLength(5);
-    // Merged into the folder there (1110): a name taken numbered, the same file kept once, nothing written over.
+    // Merged into the folder there (1111): a name taken numbered, the same file kept once, nothing written over.
     const again = (await (await addFiles('chapters', [
       { path: 'Field notes/day one.md', body: Buffer.from('# Changed\n') },
       { path: 'Field notes/day two.md', body: Buffer.from('# Day two\n') },
@@ -237,7 +237,7 @@ describe('writing: images and files', () => {
     expect(readFileSync(join(dir, 'chapters/Field notes/day one.md'), 'utf8')).toBe('# Day one\n');
   });
 
-  it('keeps a file of any kind with a document, as one of its own files (1110)', async () => {
+  it('keeps a file of any kind with a document, as one of its own files (1111)', async () => {
     const keep = (body: string) => call('/api/own-files?doc=chapters/one.md&name=Budget%202026.xlsx&by=Ada&email=ada@example.org', { method: 'POST', body });
     expect(await (await keep('PK\x03\x04 one')).json()).toEqual({ path: 'chapters/one.md.files/Budget 2026.xlsx', src: 'one.md.files/Budget%202026.xlsx' });
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add file chapters/one.md.files/Budget 2026.xlsx');
@@ -246,7 +246,7 @@ describe('writing: images and files', () => {
     expect(await (await keep('PK\x03\x04 two')).json()).toMatchObject({ path: 'chapters/one.md.files/Budget 2026 2.xlsx' });
   });
 
-  it('copies files and folders within the workspace: each a document of its own, what is kept with it too (1110)', async () => {
+  it('copies files and folders within the workspace: each a document of its own, what is kept with it too (1111)', async () => {
     mkdirSync(join(dir, 'chapters/one.md.files'));
     mkdirSync(join(dir, 'chapters/one.md.annotations'));
     writeFileSync(join(dir, 'chapters/one.md'), '---\ntitle: One\nkuraa-document-id: aaaa1111\n---\n\n![Plot](one.md.files/plot.png) and [two](two.md).\n');

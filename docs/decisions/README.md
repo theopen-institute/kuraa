@@ -131,7 +131,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) | A picture not here yet, shown on its way | done |
 | [0891](0891-a-testers-fifth-round-typing.md) | A tester's fifth round: what is typed | done; changed by [0920](0920-a-testers-sixth-round.md) |
 | [0904](0904-a-testers-fifth-round-the-editor-group.md) | A tester's fifth round: the editor group | done |
-| [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done; changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md), [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done; changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: five fixes | done |
 | [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done |
 | [1016](1016-the-ways-of-opening-one-list.md) | The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed | done; changed by [1026](1026-the-reports-of-25-december.md), [1036](1036-the-iphones-page-kept-as-its-host-starts-again.md) |
@@ -204,7 +204,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0181](0181-devices.md) | Devices: what a person carries, reached with their own pairing; reMarkable the first | done; changed by [0191](0191-outside-data-viewed-copied-or-linked.md), [0233](0233-the-devices-view-is-for-browsing.md), [0245](0245-new-majors-of-the-contracts.md), [0252](0252-a-tablets-pages-written-from-kuraa.md), [0277](0277-rmapi-js-15-on-its-rust-core.md), [0390](0390-folders-and-trash-on-a-tablet.md), [0569](0569-a-notebook-brought-in-from-devices-only.md), [1082](1082-a-list-waits-five-seconds.md), [1086](1086-connections-a-line-each.md) |
 | [0191](0191-outside-data-viewed-copied-or-linked.md) | Outside data: viewed there, copied, or linked | done; changed by [0233](0233-the-devices-view-is-for-browsing.md), [0252](0252-a-tablets-pages-written-from-kuraa.md), [0465](0465-a-tablets-folder-linked-whole.md), [0873](0873-a-site-linked-whole.md), [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) |
 | [0195](0195-the-workspaces-own-bibliography.md) | The workspace's own bibliography | done |
-| [0202](0202-highlights-and-comments-on-pdfs.md) | Highlights and comments on PDFs | done; changed by [0794](0794-a-shown-files-right-click-menu.md), [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0202](0202-highlights-and-comments-on-pdfs.md) | Highlights and comments on PDFs | done; changed by [0794](0794-a-shown-files-right-click-menu.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0214](0214-reading-pdfs.md) | Reading PDFs: where you were, and their comments in the panel | done |
 | [0216](0216-comments-exported-to-word.md) | Comments exported to Word | done; changed by [0999](0999-a-books-comments-in-word.md) |
 | [0233](0233-the-devices-view-is-for-browsing.md) | The Devices view is for browsing; copy or link from there; handwriting where it was written | done; changed by [0569](0569-a-notebook-brought-in-from-devices-only.md) |
@@ -246,7 +246,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0667](0667-library-sources-listed-with-the-library.md) | Library sources listed with the Library | done |
 | [0668](0668-a-tablets-pdf-opened-from-its-document.md) | A tablet's PDF opened from its document | done |
 | [0680](0680-comments-not-there-unseen.md) | Comments not there unseen | done |
-| [0692](0692-the-cursor-and-the-reading-apart.md) | The cursor and the reading apart | done; changed by [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0692](0692-the-cursor-and-the-reading-apart.md) | The cursor and the reading apart | done; changed by [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0693](0693-books-and-office-documents-read-aloud.md) | Books and Office documents read aloud | done; changed by [0794](0794-a-shown-files-right-click-menu.md) |
 | [0695](0695-reading-on-in-the-background.md) | Reading on in the background | done; changed by [0811](0811-cloud-voices-on-an-iphone.md) |
 | [0720](0720-files-dropped-on-a-tablets-folder.md) | PDFs and EPUBs dropped on a tablet's folder in the Devices view | done; changed by [1106](1106-small-open-items-the-easy-ones.md) |
@@ -334,7 +334,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0276](0276-the-sidebars-views-as-peers.md) | The sidebar's views as peers | done; changed by [0429](0429-yours-beside-the-workspaces.md) |
 | [0278](0278-a-sets-new-document-under-its-filters.md) | A set's new document under its filters; its columns and defaults | done; changed by [0388](0388-new-documents-at-a-sets-foot.md) |
 | [0297](0297-any-file-dropped-on-the-file-list.md) | Any file dropped on the file list is added as it is | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) |
-| [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) | Folders dropped, large files asked about, other kinds opened in their own apps | done; changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0973](0973-the-rest-of-the-audit-closed.md), [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) | Folders dropped, large files asked about, other kinds opened in their own apps | done; changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0973](0973-the-rest-of-the-audit-closed.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0302](0302-light-or-dark-chosen-fonts-the-themes.md) | Light or dark chosen in Settings › You; a document's fonts are its theme's | done; changed by [0558](0558-a-page-for-writing.md), [1028](1028-a-choice-looks-like-a-choice.md) |
 | [0304](0304-the-sidebars-settings-open-at-you.md) | The sidebar's ⚙ opens Settings at You | done; changed by [0483](0483-settings-open-at-you.md) |
 | [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done; changed by [0780](0780-a-testers-third-round-small-faults.md) |
@@ -381,7 +381,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0463](0463-workspaces-in-the-order-you-give-them.md) | Workspaces in the order you give them, beside their keys | done; changed by [0532](0532-workspace-keys-by-their-place.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) |
 | [0469](0469-files-dragged-out-to-other-apps.md) | Files dragged out of the sidebar into other apps | done |
 | [0481](0481-a-list-number-takes-its-items-look.md) | A list's number takes its item's look | done |
-| [0482](0482-files-and-folders-pasted.md) | Files and folders pasted | done; changed by [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0482](0482-files-and-folders-pasted.md) | Files and folders pasted | done; changed by [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0483](0483-settings-open-at-you.md) | Settings opens at You, however it is opened | done; changed by [0879](0879-settings-on-a-phone-a-list-then-a-section.md) |
 | [0485](0485-this-host.md) | Host: This device and Host one section | done; changed by [0503](0503-people-said-by-their-dots.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0487](0487-file-add-a-workspace.md) | File › Add a workspace…, in place of Your Workspaces and Open Folder… | done; changed by [0788](0788-a-workspace-from-a-repository.md) |
@@ -488,7 +488,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1106](1106-small-open-items-the-easy-ones.md) | Small open items: the easy ones | done |
 | [1108](1108-ten-open-questions-answered.md) | Ten open questions answered | done |
 | [1109](1109-ten-more-open-questions-answered.md) | Ten more open questions answered | in progress |
-| [1110](1110-ten-more-open-questions-answered-again.md) | Ten more open questions, on files, templates and reading | done |
+| [1111](1111-ten-more-open-questions-answered-again.md) | Ten more open questions, on files, templates and reading | done |
 
 ## Rendering, export and publishing
 
@@ -539,7 +539,7 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 | [0326](0326-run-4-a-version-for-each-kind.md) | Run 4.0: a version for each kind, the Node-only helpers apart, the Lua filters engine-r's | done; changed by [0403](0403-one-manifest-versioned-points.md), [0427](0427-run-kits-kinds-become-brokers-points.md) |
 | [0548](0548-a-device-lists-what-it-can-run.md) | Settings › Host lists only what the device can run | done |
 | [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) | What runs code never keeps a workspace shut | done |
-| [0842](0842-a-sessions-state-named-and-kept.md) | A session's state named, and kept | done; changed by [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0842](0842-a-sessions-state-named-and-kept.md) | A session's state named, and kept | done; changed by [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0978](0978-whose-device-on-a-shelf.md) | Whose device on a shelf: a clearing counts where its person may change, a run shown as by them | done |
 
 ## Sync, history and backups
@@ -811,7 +811,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
 | [0677](0677-a-device-key-of-the-week.md) | A device key of the week | done; changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md) |
 | [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [1010](1010-an-identity-retired-without-a-new-rule.md) |
-| [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0776](0776-only-you-to-read-and-no-default-row.md), [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0776](0776-only-you-to-read-and-no-default-row.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md), [0919](0919-the-reactions-in-one-place.md), [1069](1069-a-fork-is-a-workspace-of-its-own.md), [1075](1075-a-claim-joined-beside-the-copy-here.md) |
 | [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md) |
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
@@ -1070,7 +1070,7 @@ and [0586](0586-shapes.md).
 | [0162](0162-the-hosts-checks-and-small-parts-from-libraries.md) | The host's checks, and small parts, from libraries | done |
 | [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md), [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0204](0204-a-change-feed-for-every-page.md) | A change feed for every page | done; changed by [0943](0943-the-page-reconnects-as-it-comes-back.md) |
-| [0211](0211-templates.md) | Templates | in progress; changed by [1109](1109-ten-more-open-questions-answered.md), [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0211](0211-templates.md) | Templates | in progress; changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0218](0218-search-properties-from-other-components.md) | Search's properties from other components | done; changed by [0990](0990-search-by-links-and-citations.md) |
 | [0223](0223-the-shell-is-what-it-is-made-from.md) | The shell is what it is made from | done; changed by [0226](0226-what-the-audit-found-next.md), [0852](0852-a-releases-files-named-one-way.md), [1049](1049-the-signer-is-the-shells.md) |
 | [0242](0242-what-leaves-the-core-for-components.md) | What leaves the core for components | done |
@@ -1129,7 +1129,7 @@ and [0586](0586-shapes.md).
 | [0988](0988-the-catalogue-waits-for-the-budget.md) | The catalogue waits for the device's budget | done |
 | [0990](0990-search-by-links-and-citations.md) | Search by links and citations | done; changed by [1106](1106-small-open-items-the-easy-ones.md) |
 | [1001](1001-a-server-takes-components.md) | A server takes components | done |
-| [1033](1033-a-khaanis-favorites.md) | A Khaani's favorites, first in each list | done; changed by [1110](1110-ten-more-open-questions-answered-again.md) |
+| [1033](1033-a-khaanis-favorites.md) | A Khaani's favorites, first in each list | done; changed by [1111](1111-ten-more-open-questions-answered-again.md) |
 | [1034](1034-a-components-release-tested-by-its-own.md) | A component's release tested by its own tests, in the apps people have | done |
 | [1097](1097-a-service-asked-for-as-components-change.md) | A service asked for as the components in use change | done |
 
@@ -1307,7 +1307,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md), [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md), [1090](1090-settings-asked-for-as-they-open.md), [1092](1092-a-change-the-host-has-not-taken-is-kept.md) |
 | [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress; changed by [0766](0766-fields-and-settings-for-every-file.md) |
-| [0211](0211-templates.md) | Templates | in progress; changed by [1109](1109-ten-more-open-questions-answered.md), [1110](1110-ten-more-open-questions-answered-again.md) |
+| [0211](0211-templates.md) | Templates | in progress; changed by [1109](1109-ten-more-open-questions-answered.md), [1111](1111-ten-more-open-questions-answered-again.md) |
 | [0221](0221-a-host-on-phones.md) | A host on phones | in progress; changed by [0944](0944-components-released-on-their-own.md) |
 | [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
 | [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md), [0785](0785-a-voice-its-account-cannot-use.md), [0790](0790-read-aloud-marks-painted-over-the-text.md), [0810](0810-the-player-a-phone-holds.md), [0812](0812-kokoro-on-an-iphone.md), [0881](0881-kokoros-model-a-choice-for-the-device.md), [1082](1082-a-list-waits-five-seconds.md) |

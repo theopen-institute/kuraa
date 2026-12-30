@@ -28,7 +28,7 @@ export class FileMaking {
    * be new (nothing overwritten), portable, and somewhere this host's person
    * may write; an image is kept without its details (0108: its format's `clean`, 0630), and
    * one whose details could not be found, or that no format here cleans, is left out, said in `skipped`.
-   * `space`: the one a file goes into where its folder puts it in none (1110: a copy, read by those its original is).
+   * `space`: the one a file goes into where its folder puts it in none (1111: a copy, read by those its original is).
    */
   async createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     if (!files.length) return { created: [], skipped: [] };

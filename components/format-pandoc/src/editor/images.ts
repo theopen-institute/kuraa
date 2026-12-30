@@ -813,7 +813,7 @@ function imagesIn(files: FileList | null | undefined): File[] {
 }
 const isImage = (f: File) => f.type in IMAGE_TYPES || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name);
 
-/** The files pasted or dropped that are not images, where this page keeps them with a document (1110). */
+/** The files pasted or dropped that are not images, where this page keeps them with a document (1111). */
 function othersIn(ctx: EditorContext, files: FileList | null | undefined): File[] {
   return ctx.files?.uploadFile ? [...(files ?? [])].filter((f) => !isImage(f)) : [];
 }
@@ -881,7 +881,7 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
 }
 
 /**
- * Keep files that are not images with the document (1110), where they were put: each one of its own files, linked from
+ * Keep files that are not images with the document (1111), where they were put: each one of its own files, linked from
  * the text by its name, in order.
  */
 async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], pos: number): Promise<void> {

@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-231 not decided and 385 left for later, in 323 records.
-240 not decided and 388 left for later, in 326 records.
+232 not decided and 388 left for later, in 324 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 42
@@ -17,11 +16,8 @@ not listed. See the [index](README.md) for the records themselves.
 - [The window](#the-window): 106
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
-- [Sync, history and backups](#sync-history-and-backups): 87
-- [Identity, keys and permissions](#identity-keys-and-permissions): 98
-- [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 91
-- [Identity, keys and permissions](#identity-keys-and-permissions): 99
+- [Identity, keys and permissions](#identity-keys-and-permissions): 98
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 47
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
@@ -986,9 +982,9 @@ not listed. See the [index](README.md) for the records themselves.
 - Two devices that each change your shortcuts (or another setting dated whole) while apart still keep only the later one's when their settings meet: the file dates the list, not each entry.
 - What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked for, and many packs gathered at once in a single call.
 
-### [1110](1110-ten-more-open-questions-answered-again.md) Ten more open questions, on files, templates and reading
+### [1111](1111-ten-more-open-questions-answered-again.md) Ten more open questions, on files, templates and reading
 
-*Not decided* ([Not decided](1110-ten-more-open-questions-answered-again.md#not-decided)):
+*Not decided* ([Not decided](1111-ten-more-open-questions-answered-again.md#not-decided)):
 
 - A private folder for people who are not admins: It would need a rule of the policy: a folder's readers set by whoever makes it, for a folder not there yet.
 - A copy pasted in another workspace, or in the Finder: For the Finder, a row can be dragged out (0469); to another workspace, moved (0393).

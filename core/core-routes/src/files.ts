@@ -117,7 +117,7 @@ export const FILES = {
     body: wire<{ path: string; content: string; private?: true; by?: Asker | null }>(),
     reply: wire<Made>(),
   }),
-  /** A new folder (201), kept by a .gitkeep; `private` (1110): what is made in it read by its maker alone, an admin's to make. */
+  /** A new folder (201), kept by a .gitkeep; `private` (1111): what is made in it read by its maker alone, an admin's to make. */
   folder: coreRoute({ method: 'POST', path: '/api/folders', body: wire<{ path: string; private?: true; by?: Asker | null }>(), reply: wire<Made>() }),
   /**
    * A file or folder renamed or moved; for a document, `title` also gives it a new title (`to` may then equal `from`).
@@ -130,7 +130,7 @@ export const FILES = {
     reply: wire<{ from: string; to: string; commit: string | null; left?: string[] }>(),
   }),
   /**
-   * Files and folders copied into a folder ('' the top) of the workspace (1110), in one commit (201): where each copy
+   * Files and folders copied into a folder ('' the top) of the workspace (1111), in one commit (201): where each copy
    * is, a name taken there numbered. `by`: whom its commit credits.
    */
   copy: coreRoute({ method: 'POST', path: '/api/files/copy', body: wire<{ paths: string[]; folder: string; by?: Asker | null }>(), reply: wire<{ copies: { path: string; folder: boolean }[] }>() }),

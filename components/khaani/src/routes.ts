@@ -145,7 +145,7 @@ export const NEW_DOCUMENT = defineRoute({
 
 /**
  * What has been written from a document (0604: an observation's field memos, under its title), by the links naming it
- * in `from`; the project it is in, null for none; and whether it is one of its favorites (1033, for its star there: 1110).
+ * in `from`; the project it is in, null for none; and whether it is one of its favorites (1033, for its star there: 1111).
  */
 export const WRITTEN_FROM = defineRoute({
   method: 'GET',

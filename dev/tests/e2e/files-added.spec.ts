@@ -1,5 +1,5 @@
 // Files of any kind added to a folder (0297, 0301): a folder dropped on the file list is added with its files where
-// they were in it (hidden ones left out), in one commit, one of a name there already merged into it or kept beside it as asked (1110); files and folders pasted, as dropped ones are (0481), and copied within the list (1110); large files are asked about first; and a file of a kind
+// they were in it (hidden ones left out), in one commit, one of a name there already merged into it or kept beside it as asked (1111); files and folders pasted, as dropped ones are (0481), and copied within the list (1111); large files are asked about first; and a file of a kind
 // Kuraa does not show opens in a pane that is one button, to open it in the computer's own app (never clicked here:
 // it would open an app).
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -151,7 +151,7 @@ test('an empty folder dropped on the file list is added as a folder, and a dropp
   expect(errors).toEqual([]);
 });
 
-test('a dropped folder merged into one of its name there: nothing written over, a file whose name is taken numbered (1110)', async ({ page }) => {
+test('a dropped folder merged into one of its name there: nothing written over, a file whose name is taken numbered (1111)', async ({ page }) => {
   const folder = `merge-${Date.now().toString(36)}`;
   write(`${folder}/Field Notes/day one.txt`, 'as it was\n');
   write(`${folder}/Field Notes/Tables/counts.csv`, 'bird,n\n');
@@ -179,7 +179,7 @@ test('a dropped folder merged into one of its name there: nothing written over, 
   expect(errors).toEqual([]);
 });
 
-test('⌘C on a row of the file list and ⌘V on a folder make a copy there, undone with ⌘Z (1110)', async ({ page }) => {
+test('⌘C on a row of the file list and ⌘V on a folder make a copy there, undone with ⌘Z (1111)', async ({ page }) => {
   const folder = `copied-${Date.now().toString(36)}`;
   write(`${folder}/notes.md`, '---\ntitle: Notes\n---\n\nThe tide was out.\n');
   write(`${folder}/later/index.txt`, 'Later\n');
@@ -207,7 +207,7 @@ test('⌘C on a row of the file list and ⌘V on a folder make a copy there, und
   expect(errors).toEqual([]);
 });
 
-test('a file that is not a picture, pasted in a document’s text, is kept with the document and linked (1110)', async ({ page }) => {
+test('a file that is not a picture, pasted in a document’s text, is kept with the document and linked (1111)', async ({ page }) => {
   const doc = `linked-${Date.now().toString(36)}.md`;
   write(doc, '---\ntitle: Linked\n---\n\nThe budget: \n');
   const errors = await open(page);

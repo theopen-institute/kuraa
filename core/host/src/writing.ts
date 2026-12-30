@@ -135,7 +135,7 @@ export async function addImage(host: WritingHost, doc: string, name: string, giv
   return { ...(await keepOwn(host, doc, safeImageName(name, ext), bytes, 'image', by)), size: bytes.length, removed };
 }
 
-/** Keep a file of any kind as one of a document's own files (1110), as `addImage` keeps an image: under its own name. */
+/** Keep a file of any kind as one of a document's own files (1111), as `addImage` keeps an image: under its own name. */
 export async function addOwnFile(host: WritingHost, doc: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<{ path: string; src: string }> {
   const kept = folderFileName(name);
   const bytes = documentImage(kept, given) ? cleaned(host, given).bytes : await keptBy(host, kept, given);
@@ -333,7 +333,7 @@ export interface AddedFiles {
  *
  * - **A file on its own** (`Budget.xlsx`): a name taken numbered (`Budget 2.xlsx`); the same file already there under
  *   it kept once.
- * - **A file in a dropped folder** (`Notes/2026/a.md`): there, the folder made, or merged into the one there (1110),
+ * - **A file in a dropped folder** (`Notes/2026/a.md`): there, the folder made, or merged into the one there (1111),
  *   which the page asks about first; named as one on its own is, so that nothing there is written over.
  * - **An empty folder** (`folders`: a dropped folder with nothing in it, or one in a dropped folder, `Notes/drafts`):
  *   made there with a `.gitkeep`, as a new folder is, as git keeps no empty folders; one there already left out, said.
@@ -497,7 +497,7 @@ export const writingRoutes: Route[] = [
     const bytes = await readBytes(c.req, bodyLimit(c.req));
     return withStatus(201, await addImage(c.host, doc, name, bytes, by ? personOf({ name: by, email }) : null));
   }),
-  // A file of any kind pasted or dropped in a document's text (1110): one of its own.
+  // A file of any kind pasted or dropped in a document's text (1111): one of its own.
   served(WRITING.ownFile, { body: { max: MAX_FILE_BYTES } }, async (c) => {
     const { doc, name, by, email } = c.query(ImageQuery);
     const bytes = await readBytes(c.req, bodyLimit(c.req), TOO_LARGE_FILE);

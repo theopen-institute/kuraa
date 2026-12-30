@@ -205,7 +205,7 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
       await bo.getByTestId('new-menu').click({ button: 'right' });
       await bo.getByTestId('context:new-private-file').click();
     };
-    // A private folder (1110) is an admin's to make: in Ada's menu, not in his.
+    // A private folder (1111) is an admin's to make: in Ada's menu, not in his.
     await bo.getByTestId('new-menu').click({ button: 'right' });
     await expect(bo.getByTestId('context:new-private-file')).toBeVisible();
     await expect(bo.getByTestId('context:new-private-folder')).toHaveCount(0);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Under the title of an open document of a Khaani project: its star (1033, 1110), one of the project's favorites or not;
+// Under the title of an open document of a Khaani project: its star (1033, 1111), one of the project's favorites or not;
 // and for an observation (0604) the field memos written from it, each opened at a click, and ＋ Field memo, a new one
 // begun as a copy of it (its second draft: its body, under a header of the field memo's own, `from` linking back to it),
 // opened to be rewritten. Nothing for a document of no kind.

@@ -14,7 +14,7 @@
 // in its place (`shape: survey.visit`, 0591 §2): a draft there begins with what
 // that shape begins documents with. One or the other, never both.
 //
-// What a folder names is for the folders inside it too, until one names its own (1110); one whose new documents are
+// What a folder names is for the folders inside it too, until one names its own (1111); one whose new documents are
 // blank all the same says `blank: true`. A templates folder takes nothing from above it: its documents are templates.
 import { parse, stringify } from 'yaml';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
@@ -32,7 +32,7 @@ export interface TemplatesFile {
   new: string | null;
   /** The shape its new documents begin with, in place of a template (0591 §2). */
   shape?: string | null;
-  /** Its new documents blank, whatever a folder above it names (1110). */
+  /** Its new documents blank, whatever a folder above it names (1111). */
   blank?: true;
 }
 
@@ -71,7 +71,7 @@ export function writeTemplatesFile(f: TemplatesFile): string | null {
   if (f.new) data.new = f.new;
   if (shape) data.shape = shape;
   if (blank) data.blank = true;
-  return `# Templates (Kuraa, decisions 0211, 0591, 1110): templates, this folder's documents are templates; new, the one new documents in it and in the folders inside it begin with; shape, or the shape they begin with; blank, or that they are blank.\n${stringify(data)}`;
+  return `# Templates (Kuraa, decisions 0211, 0591, 1111): templates, this folder's documents are templates; new, the one new documents in it and in the folders inside it begin with; shape, or the shape they begin with; blank, or that they are blank.\n${stringify(data)}`;
 }
 
 /** The templates folder a templates file is in, if the path is one (never the top level's). */
@@ -80,7 +80,7 @@ export function templatesFolderOf(path: string): string | null {
 }
 
 /**
- * The folder whose choice a folder's new documents begin with (1110): its own, else that of the nearest folder above it
+ * The folder whose choice a folder's new documents begin with (1111): its own, else that of the nearest folder above it
  * that names a template or a shape, or says blank; null where none does. None is looked for above a templates folder.
  */
 export async function choiceFor(folder: string, fileOf: (folder: string) => TemplatesFile | undefined | Promise<TemplatesFile | undefined>): Promise<{ folder: string; file: TemplatesFile } | null> {

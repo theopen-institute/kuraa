@@ -1,4 +1,4 @@
-// A comment's text as it is shown (1110): bold, italics, code and links; everything else as typed.
+// A comment's text as it is shown (1111): bold, italics, code and links; everything else as typed.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseHTML } from 'linkedom';
 import { written } from '../src/client/written.js';

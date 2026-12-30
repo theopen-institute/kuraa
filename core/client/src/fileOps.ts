@@ -57,7 +57,7 @@ export interface FileOpsOptions {
   shared: () => boolean | undefined;
   /** This person owns the workspace (0110): New private file says nothing first, as it is theirs alone (0687). */
   youOwn: () => boolean | undefined;
-  /** This person is one of its admins: New private folder is offered (1110). */
+  /** This person is one of its admins: New private folder is offered (1111). */
   youAdmin: () => boolean | undefined;
   /** Sealed (0073, step 5): a private file is yours alone, unless the owner reads everything by the workspace's rule. */
   sealed: () => { ownerReads: boolean } | null | undefined;
@@ -196,7 +196,7 @@ export interface FileOperations {
   newFolder(inside?: string): Promise<void>;
   rename(path: string): void;
   renameInPlace(path: string, typed: string): Promise<string | null>;
-  /** Files and folders copied into a folder of the workspace (1110): where each copy is. */
+  /** Files and folders copied into a folder of the workspace (1111): where each copy is. */
   copyInto(from: string[], folder: string): Promise<string[]>;
   remove(path: string): Promise<void>;
   /** Delete a row as the file view does (its Delete key): with the others chosen with it, where it is one (0989). */
@@ -657,7 +657,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     }
   }
 
-  /** A new folder, its name asked; `private` (1110), what is made in it read by its maker alone, as New private file's is. */
+  /** A new folder, its name asked; `private` (1111), what is made in it read by its maker alone, as New private file's is. */
   async function newFolder(inside?: string, made: { private?: boolean } = {}) {
     const at = inside?.replace(/\/+$/, '');
     const base = at !== undefined ? (at ? `${at}/` : '') : folderHere();
@@ -1085,7 +1085,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   }
 
   /**
-   * Files and folders copied into a folder ('' the top) of this workspace (1110), shown there, what is open left open:
+   * Files and folders copied into a folder ('' the top) of this workspace (1111), shown there, what is open left open:
    * where each copy is; none where they could not be, once that is said. Undone together.
    */
   async function copyInto(from: string[], folder: string): Promise<string[]> {

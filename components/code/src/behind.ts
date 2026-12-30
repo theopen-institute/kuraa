@@ -19,7 +19,7 @@ import { S } from './strings.js';
 export interface ChunkAdvice {
   /**
    * A few words beside its output, saying it may be out of date (`text`), and more as its title. `quiet`: it stands as up
-   * to date, with the words beside it (run again: 1110).
+   * to date, with the words beside it (run again: 1111).
    */
   marker?: { text: string; title: string; quiet?: true };
   /** Offered beside Run: the chunks above to run first (`above`'s, by index, in order), the button's label and title. */
@@ -117,7 +117,7 @@ export function startFrom(above: readonly CodeChunkKey[], state: SessionState): 
 
 /**
  * Whether an output was made with nothing out of place but the chunk itself, or ones below it, run since those above
- * (1110: a plot edited and run again, where the state above it was not kept): its session had run the chunks above, each
+ * (1111: a plot edited and run again, where the state above it was not kept): its session had run the chunks above, each
  * as it now reads, whole and in order, then only chunks from this one down.
  */
 function ranAgain(state: CodeChunkState): boolean {

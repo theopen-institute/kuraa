@@ -459,7 +459,7 @@ const fileRoutes: Route[] = [
     if (host.peers && !(await host.peers.mayChangeHere(`${path}/.gitkeep`))) throw new NotAllowed(`You may not make ${path}`);
     const peers = host.peers;
     const keep = `${path}/.gitkeep`;
-    // Private (1110): who reads it said first, so that nothing of it, not even its name, is on the workspace's own branch.
+    // Private (1111): who reads it said first, so that nothing of it, not even its name, is on the workspace's own branch.
     if (asked.private && peers) await allowed(() => peers.permitPrivateFolder(path));
     const space = peers ? await peers.spaceForNew(keep) : null;
     const make = host.serial(async (turn) => {
@@ -495,7 +495,7 @@ const fileRoutes: Route[] = [
     return { from, to, commit, ...(left.length ? { left } : {}) };
   }),
 
-  // Files and folders copied within the workspace (1110): file-copies.ts.
+  // Files and folders copied within the workspace (1111): file-copies.ts.
   served(FILES.copy, async ({ host, body: read }) => {
     const b = await read(body({ paths: z.array(z.string().min(1)).min(1).max(1000), folder: z.string(), by: opaque }));
     return withStatus(201, { copies: await copyInto(host, b.paths, b.folder, personOf(b.by)) });

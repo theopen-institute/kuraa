@@ -6,7 +6,7 @@ changes: [0570, 0606]
 # 1033 · A Khaani's favorites, first in each list
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1110](1110-ten-more-open-questions-answered-again.md).
+> Changed by [1111](1111-ten-more-open-questions-answered-again.md).
 <!-- /made -->
 
 > Changes 0570 (what a project keeps in its folder) and 0606 (the order of the dashboard's and the pages' lists).
@@ -38,5 +38,5 @@ favorite shouldn't change the file itself."* Also the first change of Khaani to 
 
 ## Not decided
 
-- Favorites of one's own, beside the project's. *Decided against in [1110](1110-ten-more-open-questions-answered-again.md).*
-- A star in the calendar, and under an open document's title. *Done in [1110](1110-ten-more-open-questions-answered-again.md)* under the title; not in the calendar.
+- Favorites of one's own, beside the project's. *Decided against in [1111](1111-ten-more-open-questions-answered-again.md).*
+- A star in the calendar, and under an open document's title. *Done in [1111](1111-ten-more-open-questions-answered-again.md)* under the title; not in the calendar.

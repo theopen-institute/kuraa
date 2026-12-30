@@ -50,7 +50,7 @@ export function workspaceFiles(api: () => HostApi, doc: string, by: () => { name
       const r = await api().uploadImage(doc, name, file, by());
       return r.src;
     },
-    // A file of any kind pasted or dropped into it (1110): large, asked about first, as one added to a folder is (0301).
+    // A file of any kind pasted or dropped into it (1111): large, asked about first, as one added to a folder is (0301).
     async uploadFile(file, name) {
       const asked = api();
       // A folder comes as a file that cannot be read.

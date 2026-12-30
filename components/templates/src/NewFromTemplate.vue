@@ -8,7 +8,7 @@
 // templates (0591 §2), chosen as a template is.
 //
 // What is chosen is one string: `t:<path>` a template, `s:<id>` a shape, '' none (blank), `above` what the folder above
-// says (1110).
+// says (1111).
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
@@ -25,7 +25,7 @@ type ShapeOffered = { id: string; name: string };
 const templates = shallowRef<Template[] | null>(null);
 const shapes = shallowRef<ShapeOffered[]>([]);
 const chosen = ref<string | null>(null);
-/** What a folder above this one begins new documents with, there to be kept to (1110). */
+/** What a folder above this one begins new documents with, there to be kept to (1111). */
 const above = ref<{ folder: string; title: string } | null>(null);
 const asTemplate = (v: string | null) => (v?.startsWith('t:') ? v.slice(2) : null);
 const asShape = (v: string | null) => (v?.startsWith('s:') ? v.slice(2) : null);

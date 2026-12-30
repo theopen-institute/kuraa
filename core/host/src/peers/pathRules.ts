@@ -350,7 +350,7 @@ export class PathRules {
   }
 
   /**
-   * A folder about to be made, read by its maker alone (1110: New private folder): its permission, as Permissions… says
+   * A folder about to be made, read by its maker alone (1111: New private folder): its permission, as Permissions… says
    * one, so an admin's to say. Not where the name has a reading permission already, of a folder that was there: its
    * space, and the files in it, are of whoever read that.
    */

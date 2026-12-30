@@ -118,7 +118,7 @@ describe('a chunk with keys (0842)', () => {
     expect(adviseChunk(state({ chunk: { ...c, key: 'k3b', engine: 'r' }, output: { key: 'k3', from: 'k2', at: 'k2' } }))?.marker?.text).toBe('options changed since');
   });
 
-  it('says it more quietly where only it, or chunks below, had run since those above (1110)', () => {
+  it('says it more quietly where only it, or chunks below, had run since those above (1111)', () => {
     const d = { ...chunk(3, 'summary(df)'), key: 'k4' };
     const out = { key: 'k3', from: 'k2', at: null };
     const marker = (steps: CodeStep[]) => adviseChunk(state({ output: out, outputAfter: steps }))?.marker;

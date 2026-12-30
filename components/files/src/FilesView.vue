@@ -14,7 +14,7 @@
 // together in the main area (`showFiles`), as one text. A click opens a row in
 // place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192). Files and folders copied in the Finder
 // and pasted on a row are added as dropped ones are (0481); ⌘C on a row, then ⌘V where it is to go, copies it within
-// the workspace (1110). A title typed in an open document (its icon, its conflicts) draws its row alone (0834),
+// the workspace (1111). A title typed in an open document (its icon, its conflicts) draws its row alone (0834),
 // the tree built again only where the file's place in its folder changes.
 import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
 import { TreeRoot } from 'reka-ui';
@@ -563,7 +563,7 @@ function pasted(e: ClipboardEvent) {
   else droppedOutside(folder, items);
 }
 
-/** What a copy of rows is on the clipboard (1110): the workspace, and their paths, a folder's ending in `/`. */
+/** What a copy of rows is on the clipboard (1111): the workspace, and their paths, a folder's ending in `/`. */
 const COPIED = 'application/x-kuraa-files';
 const rowOf = (at: unknown) => (at instanceof Element ? at.closest<HTMLElement>('[role="treeitem"][data-path]') : null);
 const isDir = (row: HTMLElement) => row.classList.contains('files-tree-dir');

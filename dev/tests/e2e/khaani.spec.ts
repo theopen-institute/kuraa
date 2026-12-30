@@ -192,7 +192,7 @@ test('a document starred is first in each of its lists, for everyone, and is not
   await expect(page.getByTestId('khaani-journal-favorites').locator('.khaani-item-title')).toHaveText(['At the gate']);
   await expect(page.getByTestId('khaani-journal').locator('.khaani-item-title')).toHaveText(['At the gate', 'Tea at the stall']);
   if (process.env.KURAA_SHOT) await page.screenshot({ path: process.env.KURAA_SHOT });
-  // Open: its star under its title (1110), taken off there and given again.
+  // Open: its star under its title (1111), taken off there and given again.
   await page.getByTestId('khaani-journal-favorites').locator('.khaani-item-title').click();
   const under = page.getByTestId('khaani-under-title').getByTestId(`khaani-favorite:${gate}`);
   await expect(under).toHaveAttribute('aria-pressed', 'true');

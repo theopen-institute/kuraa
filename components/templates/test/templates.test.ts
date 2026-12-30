@@ -37,7 +37,7 @@ describe('a folder’s file', () => {
     expect(writeTemplatesFile({ templates: false, new: null, shape: null })).toBeNull();
   });
 
-  it('says blank: true where its new documents are blank whatever a folder above names (1110)', async () => {
+  it('says blank: true where its new documents are blank whatever a folder above names (1111)', async () => {
     expect(readTemplatesFile(writeTemplatesFile({ templates: false, new: null, blank: true })!)).toEqual({ templates: false, new: null, shape: null, blank: true });
     expect(readTemplatesFile(writeTemplatesFile({ templates: false, new: 'Templates/scene.md', blank: true })!)).toEqual({ templates: false, new: 'Templates/scene.md', shape: null });
     // The nearest folder with a choice, blank one of them; nothing from above a templates folder.

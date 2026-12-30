@@ -13,7 +13,7 @@ tooltip says why. An output that is not up to date is dimmed and says why: "code
 since", "chunks above changed since" (one added, deleted or moved, or an option such as `eval` changed), or "ran out
 of order" (its session held something else when it ran: one run after a later chunk, or one that failed).
 Where only the chunk itself or ones below it ran in between, as when you change a plot and run it again, it says "run
-again" instead and is not dimmed ([1110](../decisions/1110-ten-more-open-questions-answered-again.md)).
+again" instead and is not dimmed ([1111](../decisions/1111-ten-more-open-questions-answered-again.md)).
 Options that only change how output is shown (`echo`, `fig.width`, …) change nothing. Where the session does not hold
 what the chunks above make, the chunk offers **Rebuild above**; **Run out of date** in the menu runs every chunk from
 the first one out of date to the last.

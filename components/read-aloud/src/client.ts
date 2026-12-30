@@ -32,7 +32,7 @@ function read(view: EditorView | null): boolean {
   return true;
 }
 
-/** Read from the cursor (1110): the reading moved there, or begun there where this document is not read. */
+/** Read from the cursor (1111): the reading moved there, or begun there where this document is not read. */
 function fromCursor(view: EditorView | null): boolean {
   if (!view) return false;
   if (reader.readsIn(view)) reader.fromCursor();

@@ -5,7 +5,7 @@ area: components
 # 0211 · Templates
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1109](1109-ten-more-open-questions-answered.md) and [1110](1110-ten-more-open-questions-answered-again.md).
+> Changed by [1109](1109-ten-more-open-questions-answered.md) and [1111](1111-ten-more-open-questions-answered-again.md).
 <!-- /made -->
 
 **Status: going ahead; steps 1 and 2 built** (a templates folder, New from template…, Save as
@@ -85,7 +85,7 @@ document inside*, 0147) then begins with that template:
 - **Of the draft's own kind only**: New document makes a Markdown document, so a Markdown template
   applies; an R Markdown one named for the folder leaves its new documents blank.
 - **The folder alone**, not the folders inside it: a part's chapters may want another template than
-  the part's. *Since [1110](1110-ten-more-open-questions-answered-again.md), the folders inside it too, until one chooses for itself.*
+  the part's. *Since [1111](1111-ten-more-open-questions-answered-again.md), the folders inside it too, until one chooses for itself.*
 - **Followed**: the template renamed or moved here (or a folder it is in), the file names it there;
   deleted here, the file forgets it (and goes, if it said nothing else), each in a commit of its own,
   once, by the device that did it, as Compile follows a book's Word template (0106). A template moved
@@ -120,7 +120,7 @@ folder's template for new documents), `POST new`, `POST save`, `POST folder`, `D
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is
   in the tree's menus).
 - A template's companions (comments, its images folder) copied with it.
-- A folder's template for new documents taken by the folders inside it. *Done in [1110](1110-ten-more-open-questions-answered-again.md).*
+- A folder's template for new documents taken by the folders inside it. *Done in [1111](1111-ten-more-open-questions-answered-again.md).*
 - New document making a document of the template's kind (an R Markdown template for an R Markdown document).
 - *Template for new documents…* in ＋'s menu, which is for making: the top level's menu and ＋'s are
   one list for features today. *Known limit.*

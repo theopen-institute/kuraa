@@ -160,7 +160,7 @@ export function useNewFiles(ctx: NewFilesContext) {
    *   the app opens their kind or not (Import… is for making documents of other things); asked about first where they
    *   are large or many (FilesDialog), and sent a good many at once, each lot one commit.
    * - **A dropped folder** keeps its name where the folder has none like it; where it has, it is asked whether to merge
-   *   the two (1110: the host numbers a file whose name is taken, writing over none) or keep both, the one dropped then
+   *   the two (1111: the host numbers a file whose name is taken, writing over none) or keep both, the one dropped then
    *   numbered (`Notes 2`). Its files go under it as they were in it, and its empty folders (`emptyFolders`) made as folders, a dropped folder with
    *   nothing in it too.
    */

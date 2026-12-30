@@ -92,7 +92,7 @@ export const POINTS = Object.freeze({
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts). 2.1: one
   // file edited alone told with it (`TabNavigation.onChange`'s `file`, 0835), as shell.views 1.2. 2.2: the files on
   // their way as a workspace opens (`TabNavigation.filesComing`, 0911), as shell.views 1.3. 2.3: files and folders
-  // copied within the workspace (`TabNavigation.copyInto`, 1110), as shell.views 1.4.
+  // copied within the workspace (`TabNavigation.copyInto`, 1111), as shell.views 1.4.
   'shell.tabs': '2.3', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
   // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
   // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
@@ -103,7 +103,7 @@ export const POINTS = Object.freeze({
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429). 1.2: one file edited alone told with it
   // (`ViewNavigation.onChange`'s `file`, 0835), as shell.tabs 2.1. 1.3: the files on their way as a workspace opens
   // (`ViewNavigation.filesComing`, 0911), as shell.tabs 2.2. 1.4: files and folders copied within the workspace
-  // (`ViewNavigation.copyInto`, 1110), as shell.tabs 2.3.
+  // (`ViewNavigation.copyInto`, 1111), as shell.tabs 2.3.
   'shell.views': '1.4', // contribution point, passed on by the navigation frame (NavigationRegion.views())
   'shell.popup-menus': '1.0', // contribution point
   'shell.citing': '1.0', // contribution point, passed on by kuraa.page (provider('citing'))

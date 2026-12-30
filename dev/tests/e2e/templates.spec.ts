@@ -63,7 +63,7 @@ test('a templates folder: new documents from its templates, a document saved as 
   await dialog.getByTestId('template-create').click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => readIn(`${book}/.kuraa-templates.yml`)).toContain(`new: ${kit}/scene.md`);
-  // A folder inside it offers the same first, chosen until it chooses for itself (1110).
+  // A folder inside it offers the same first, chosen until it chooses for itself (1111).
   await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${book}/act/two.md`, content: '---\ntitle: Two\n---\n' }) });
   await page.getByTestId(`folder:${book}`).click();
   await page.getByTestId(`folder:${book}/act`).click({ button: 'right' });

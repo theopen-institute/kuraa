@@ -7,7 +7,7 @@
 // document. The same file names the template a folder's new documents begin
 // with (`new`): a draft there begins with it (`draftText`), and the name follows
 // the template when it is renamed or moved, and is forgotten when it is deleted. A folder that names none takes the
-// nearest folder's above it (1110).
+// nearest folder's above it (1111).
 // A new document's text has the template's words filled in, `{{date}}`, `{{name}}` and `{{folder}}` (./fill.ts).
 //
 // With shapes (0591): where a folder names no template, a draft there begins with what Shapes says a shape begins it
@@ -139,7 +139,7 @@ export const templatesFeature = defineHost({
 
     /**
      * What a draft begins with (0097; step 2): the template its folder names, or the nearest above it that names one
-     * (1110), as it is now, its words filled in for who
+     * (1111), as it is now, its words filled in for who
      * makes it (`by`), its title taken away; only a template of the draft's own kind (a Markdown template for a Markdown
      * document). None where no folder names one, or what it names is not a template here now.
      */
@@ -268,7 +268,7 @@ export const templatesFeature = defineHost({
             return begins === t.title ? t : { ...t, begins };
           });
           const shapes = await startable();
-          // What the folder's new documents begin with where it says nothing itself: the choice above it (1110).
+          // What the folder's new documents begin with where it says nothing itself: the choice above it (1111).
           let above: { folder: string; title: string } | null = null;
           if (query.folder && !files.get(query.folder)?.templates) {
             const chosen = await choiceFor(folderOf(folderParam(query.folder, true)), (f) => files.get(f));

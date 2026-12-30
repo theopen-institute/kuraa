@@ -107,7 +107,7 @@ export interface WorkspaceFiles {
    */
   uploadImage(file: Blob, name: string): Promise<string>;
   /**
-   * Keep a file of any kind with the document, as one of its own files (1110), a large one asked about first. Resolves
+   * Keep a file of any kind with the document, as one of its own files (1111), a large one asked about first. Resolves
    * to its path relative to the document, as a link writes it; null where the person said no; rejects with a message to
    * show. Absent on a page before it. @since kuraa.format 4.16
    */

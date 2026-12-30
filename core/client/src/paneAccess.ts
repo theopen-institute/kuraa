@@ -38,7 +38,7 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   const sharedKnown = ref(false);
   /** Whether this person owns the open workspace (0110): their New private file is theirs alone, and says nothing (0687). */
   const youOwn = ref(false);
-  /** Whether this person is an admin of the open workspace: a folder's readers are an admin's to say (0069), so New private folder theirs (1110). */
+  /** Whether this person is an admin of the open workspace: a folder's readers are an admin's to say (0069), so New private folder theirs (1111). */
   const youAdmin = ref(false);
   /** Sealed (0073): each file read by its readers alone; `ownerReads`, the owner too, by the workspace's rule (step 5). */
   const sealed = ref<{ ownerReads: boolean } | null>(null);

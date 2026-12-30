@@ -1,4 +1,4 @@
-// A comment's text as it is shown (1110): **bold**, *italics*, `code` and [links](https://…), and an address by itself;
+// A comment's text as it is shown (1111): **bold**, *italics*, `code` and [links](https://…), and an address by itself;
 // the rest, and what is kept, as typed. Made of elements, never of HTML, and a link only to the web or to mail.
 const PIECES = [
   /(?<code>`+)(?<coded>[^`]|[^`][\s\S]*?[^`])\k<code>(?!`)/,

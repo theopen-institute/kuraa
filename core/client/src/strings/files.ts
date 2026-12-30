@@ -53,7 +53,7 @@ export const filesStrings = {
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
-    /** A folder read by its maker alone (1110): its name asked, and its item in a menu. */
+    /** A folder read by its maker alone (1111): its name asked, and its item in a menu. */
     newPrivateFolder: 'New private folder',
     newPrivateFolderMenu: (where: string) => `New private folder${where}…`,
     addFilesMenu: (where: string) => `Add files${where}…`,
@@ -177,9 +177,9 @@ export const filesStrings = {
     add: (n: number) => (n === 1 ? 'Add file' : `Add ${n.toLocaleString()} files`),
     more: (n: number) => `and ${n.toLocaleString()} more`,
     unreadable: 'it could not be read. Use Import… for a folder.',
-    /** Pasted or dropped in a document's text (1110), after "Could not add Notes:". */
+    /** Pasted or dropped in a document's text (1111), after "Could not add Notes:". */
     notReadHere: 'it could not be read. Add a folder to the file list instead.',
-    /** A dropped folder's name taken by a folder there (1110): the two merged, or both kept. */
+    /** A dropped folder's name taken by a folder there (1111): the two merged, or both kept. */
     folderThere: (names: string[]) => (names.length === 1
       ? `There is a folder named ${quote(names[0]!)} here already. Merge them, or keep both? Merging replaces no files.`
       : `${names.length} of these folders are here already. Merge them, or keep both? Merging replaces no files.`),

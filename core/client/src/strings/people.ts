@@ -281,7 +281,7 @@ export const peopleStrings = {
     proposed: (words: string) => `Waiting for a reader to agree: ${words} would read it too.`,
     proposedYes: 'Let them read it',
     proposedNo: 'No',
-    /** New private file (0687) or folder (1110), the first time, for anyone but the owner: what it hides and what it does not. */
+    /** New private file (0687) or folder (1111), the first time, for anyone but the owner: what it hides and what it does not. */
     privateNotice: 'Only you will see this in your list. The owner and the servers can still read it.',
     /** Where private files are sealed in a workspace not sealed (0938): kept from the servers, not from the owner. */
     privateNoticeEncrypted: 'Only you will see this in your list. The owner can still open it. The servers can’t.',

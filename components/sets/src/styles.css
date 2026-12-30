@@ -94,7 +94,7 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-body-toggle { display: inline-flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-12); }
 
 .sets-rows { display: grid; column-gap: var(--sp-8); }
-.sets-rows > .sets-row, .sets-rows > .sets-empty { grid-column: 1 / -1; }
+.sets-rows > .sets-row { grid-column: 1 / -1; }
 .sets-row { display: grid; grid-template-columns: subgrid; align-items: center; padding: var(--sp-3) var(--sp-6); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); position: relative; }
 .sets-rows-head { font-size: var(--fs-11); font-weight: 600; color: var(--muted); border-bottom-color: var(--border); }
 /* A heading's words where its values' start: past their fields' border and padding. */
@@ -204,12 +204,37 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-card-none { color: var(--muted); font-style: italic; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sets-card-values.sets-card-read { cursor: default; }
 .sets-card-values:not(.sets-card-read):hover .sets-card-chip:not(.sets-card-choice, .sets-card-tag), .sets-card-values:focus-visible .sets-card-chip:not(.sets-card-choice, .sets-card-tag) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
-.sets-card-values:hover .sets-card-choice, .sets-card-values:hover .sets-card-tag { border-color: var(--muted); }
+.sets-card-values:not(.sets-card-read):hover :is(.sets-card-choice, .sets-card-tag) { border-color: var(--muted); }
 .sets-narrow .sets-body { grid-area: body; grid-row: auto; padding: 0; }
 .sets-row.sets-row-finished > .sets-card-values { opacity: 0.5; }
 .sets-narrow .sets-new { display: block; padding-inline: var(--sp-6); }
 .sets-narrow .sets-new-field { width: 100%; box-sizing: border-box; }
-/* A document's fields, pressed in a narrow list (0546): in the window's popover, a sheet at the foot on a phone. */
+/* A set as a board (1116): its columns side by side, scrolled across in itself, to the view's edges, never the page. */
+.sets-board { display: flex; gap: var(--sp-10); margin-inline: calc(-1 * var(--sp-20)); padding: 0 var(--sp-20) var(--sp-10); overflow-x: auto; }
+.sets-board-column { flex: 1 0 15rem; max-width: 22rem; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-6); min-height: 9rem; padding: var(--sp-8); border-radius: var(--r-8); background: color-mix(in srgb, var(--text) 4%, transparent); }
+.sets-board-column.sets-board-over { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.sets-board-head { display: flex; align-items: baseline; gap: var(--sp-6); padding-inline: var(--sp-4); min-height: 1.6em; }
+.sets-board-head h3 { margin: 0; min-width: 0; font-size: var(--fs-12); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sets-board-add { margin-left: auto; }
+.sets-board-cards { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
+.sets-board-card { position: relative; display: grid; gap: var(--sp-4); padding: var(--sp-8) var(--sp-10); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--bg); overflow-wrap: anywhere; cursor: pointer; }
+.sets-board-card:hover { border-color: var(--muted); }
+.sets-board-card.sets-dragging { opacity: 0.45; }
+.sets-board-card.sets-adding { opacity: 0.6; pointer-events: none; }
+.sets-board-card.sets-fresh { background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+/* Where a card dragged in its own column lands: a line between two cards. */
+.sets-board-card.sets-drop-before::before, .sets-board-card.sets-drop-after::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; border-radius: var(--r-2); background: var(--accent); }
+.sets-board-card.sets-drop-before::before { top: -5px; }
+.sets-board-card.sets-drop-after::after { bottom: -5px; }
+.sets-board-title { border: 0; background: none; padding: 0 var(--sp-14) 0 0; font: inherit; font-weight: 500; line-height: 1.4; color: var(--text); text-align: left; cursor: inherit; }
+.sets-board-card > .sets-card-values { grid-area: auto; cursor: inherit; }
+.sets-board-card.sets-board-finished > :is(.sets-board-title, .sets-card-values) { opacity: 0.5; }
+.sets-board-finished > .sets-board-title { text-decoration: line-through; }
+/* A card's fields: seen on hover, or as it has the focus; always where nothing hovers (a touch screen). */
+.sets-board-fields { position: absolute; top: var(--sp-6); right: var(--sp-4); padding: var(--sp-2) var(--sp-4); opacity: 0; }
+.sets-board-card:is(:hover, :focus-within) .sets-board-fields { opacity: 1; }
+@media (hover: none) { .sets-board-fields { opacity: 1; } }
+/* A document's fields, pressed in a narrow list (0546) or from a board's card (1116): in the window's popover, a sheet at the foot on a phone. */
 .sets-fields-drop { width: 22rem; }
 .sets-fields { display: grid; gap: var(--sp-8); padding: var(--sp-10) var(--sp-12) var(--sp-14); }
 .sets-fields-head { display: flex; align-items: baseline; gap: var(--sp-10); padding-bottom: var(--sp-4); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
@@ -256,5 +281,5 @@ label.sets-page-field .sets-page-name { color: var(--text); cursor: pointer; }
    their own long press, as the client's styles give it back to what is typed in. No callout of a row's own. */
 @media (hover: none) {
   .sets-view { -webkit-user-select: none; user-select: none; }
-  .sets-row { -webkit-touch-callout: none; }
+  .sets-row, .sets-board-card { -webkit-touch-callout: none; }
 }

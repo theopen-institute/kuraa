@@ -748,7 +748,14 @@ buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its 
 narrow pane), the list is no table to scroll across: each document is its title, the first checkbox column before it, and
 its values after it as they read (a choice or tags as themselves, a checkbox's name where it is checked, the others
 named, *Due 12 Dec*; empty ones left out); press the values for a sheet of all its fields, to change any
-([0546](../decisions/0546-a-set-that-does-not-fit-is-a-list.md)). The set is kept in the folder's
+([0546](../decisions/0546-a-set-that-does-not-fit-is-a-list.md)).
+
+Once a set has a choice among its columns, **View** in its toolbar shows it as a **board**: a column for each of the
+choice's values, a card in it for each document. Drag a card to another column (or press Alt+Shift+← or →) to give the
+document that value, or up and down to arrange it; **＋** at a column's head adds a document with that value, and **✎** on a card
+shows its fields ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)).
+
+The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 

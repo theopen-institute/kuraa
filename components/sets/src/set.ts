@@ -17,7 +17,10 @@
 //     - key: file.modified    a column of each document's own (0166), from its history: file.created,
 //                             file.created-by, file.modified, file.modified-by (no header field has a `.`)
 //   views:
-//     - type: list            the first list is the one shown (others are kept as written)
+//     - type: board           the documents as cards, a column for each value of a choice (1116)
+//       group: priority       the choice, by its key
+//       shown: true           the board shown, not the list (unsaid: the list; one with no choice of that key, the list)
+//     - type: list            the first list, whose text, filters and sort are the board's too (others are kept as written)
 //       body: true            each document's text below its title
 //       titleAt: 1            the title's place among the columns: after the first (0, unsaid: first)
 //       hideFinished: true    finished documents not shown (unsaid: shown, faint; 0165)
@@ -120,6 +123,8 @@ export interface DocumentSet {
   folder: string;
   properties: Property[];
   list: ListView;
+  /** Shown as a board (1116), by the key of the choice its columns are the values of; absent, as its list. */
+  board?: string;
 }
 
 /** Keys the set keeps for each document's own: never a property. */
@@ -212,6 +217,9 @@ function readList(v: unknown): ListView {
   };
 }
 
+/** Whether a view is the board, and shown in the list's place (1116). */
+const isShownBoard = (v: unknown): boolean => obj(v).type === 'board' && obj(v).shown === true;
+
 /** A place in a file two devices changed at once, both versions kept between git's marks (the kernel's mergeLines): the first of them caught. */
 const BOTH_KEPT = /^<{7}(?: .*)?\n((?:(?!\|{7}|={7}).*\n)*)(?:\|{7}.*\n(?:(?!={7}).*\n)*)?={7}\n(?:(?!>{7}).*\n)*>{7}.*(?:\n|$)/gm;
 /**
@@ -238,7 +246,8 @@ export function readSet(folder: string, text: string): DocumentSet {
   });
   const views = Array.isArray(o.views) ? o.views : [];
   const list = views.find((x) => obj(x).type === 'list' || obj(x).type === undefined);
-  return { folder, properties, list: list === undefined ? emptyList() : readList(list) };
+  const group = obj(views.find(isShownBoard)).group;
+  return { folder, properties, list: list === undefined ? emptyList() : readList(list), ...(typeof group === 'string' && KEY.test(group) ? { board: group } : {}) };
 }
 
 /** A property as the file has it: only what is not as it would be taken to be. */
@@ -274,21 +283,24 @@ const HEADER = '# Kuraa’s document set: this folder’s documents seen as one.
  * A folder's set file.
  *
  * Given the file as it is (`was`), only what changed is changed in it, as Compile's file is (0136): keys Kuraa does
- * not know, and comments outside what changed, are kept; of the views, only the first list is the set's to change,
- * every other as written, and what that list says that Kuraa does not know is kept in it.
+ * not know, and comments outside what changed, are kept; of the views, only the first list and the board are the set's
+ * to change, every other as written, and what those two say that Kuraa does not know is kept in them. The board goes
+ * before the list, whose last lines (its filters, its sort) are what is changed most: two devices, one choosing the
+ * board as the other sorts the list, change lines that do not touch, and both are kept (1116).
  */
 export function writeSet(s: DocumentSet, was?: string | null): string {
   const properties = s.properties.map(propertyBody);
   const list = listBody(s.list);
-  const fresh = () => HEADER + stringify({ properties, views: [list] });
+  const board = s.board === undefined ? null : { type: 'board', group: s.board, shown: true };
+  const fresh = () => HEADER + stringify({ properties, views: board ? [board, list] : [list] });
   if (!was) return fresh();
   const doc = parseDocument(settled(was));
   if (doc.errors.length || !isMap(doc.contents)) return fresh();
   const before = readSet(s.folder, was);
   if (JSON.stringify(before.properties.map(propertyBody)) !== JSON.stringify(properties)) doc.set('properties', doc.createNode(properties));
+  const views = doc.get('views');
+  const items = isSeq(views) ? (views.toJSON() as unknown[]) : [];
   if (JSON.stringify(listBody(before.list)) !== JSON.stringify(list)) {
-    const views = doc.get('views');
-    const items = isSeq(views) ? (views.toJSON() as unknown[]) : [];
     const at = items.findIndex((x) => obj(x).type === 'list' || obj(x).type === undefined);
     // What the list says besides ours (a name, say) stays in it.
     const known = ['type', 'body', 'titleAt', 'hideFinished', 'open', 'openAdded', 'filter', 'sort'];
@@ -296,6 +308,15 @@ export function writeSet(s: DocumentSet, was?: string | null): string {
     const next = { ...list, ...kept };
     if (at < 0) items.unshift(next);
     else items[at] = next;
+    doc.set('views', doc.createNode(items));
+  }
+  if (before.board !== s.board) {
+    // The one shown, else one there is; back to the list, it stays, not shown.
+    const shownAt = items.findIndex(isShownBoard);
+    const at = shownAt >= 0 ? shownAt : items.findIndex((x) => obj(x).type === 'board');
+    const { shown: _, ...kept } = obj(items[at]);
+    if (at < 0) items.unshift(board);
+    else items[at] = board ? { ...kept, ...board } : kept;
     doc.set('views', doc.createNode(items));
   }
   return doc.toString({ lineWidth: 0 });

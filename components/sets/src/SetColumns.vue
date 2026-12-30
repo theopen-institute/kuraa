@@ -13,7 +13,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { Calendar, ChevronLeft, ChevronRight, CircleChevronDown, Clock, GripVertical, Hash, Heading, Plus, SquareCheck, Tags, Text, Trash2, User } from 'lucide';
 import type { PageDrag } from '@kuraa-writer/page-kit';
-import { arranged, columnsOf, keyOf, moved, useColumnDrag } from './arrange.js';
+import { arranged, columnsOf, keyOf, moved, useArranging } from './arrange.js';
 import { INNATE, innateProperty, isInnate, KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type InnateKey, type Property, type PropertyType } from './set.js';
 import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from './values.js';
 import { S } from './strings.js';
@@ -86,7 +86,7 @@ function nudge(e: KeyboardEvent, key: string) {
   if (other === undefined) return;
   moveTo(key, keyOf(other), e.key === 'ArrowUp' ? 'before' : 'after');
 }
-const { vArrange, vColumns, dragging, dropClass } = useColumnDrag(props.drag, 'vertical', moveTo);
+const { vArrange, vAll, dragging, dropClass } = useArranging(props.drag, 'vertical', moveTo);
 
 // Each kind's icon (Lucide's), the title's and the history's.
 type IconNode = [tag: string, attrs: Record<string, string | number | undefined>][];
@@ -227,7 +227,7 @@ function setOptions(at: number, text: string) {
     <!-- The list. -->
     <template v-else>
       <span class="sets-columns-head">{{ S.columns }}</span>
-      <ul v-columns class="sets-column-list" :aria-label="S.columns" :title="S.arrangeColumns">
+      <ul v-all class="sets-column-list" :aria-label="S.columns" :title="S.arrangeColumns">
         <li
           v-for="p in entries"
           :key="keyOf(p)"

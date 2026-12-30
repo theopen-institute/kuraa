@@ -442,6 +442,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   recentFiles: () => recent.listed(recentKey(), path.value, (p) => fileByPath.value.has(p)),
   // A file a link names not yours to read (0960), for links to show so.
   notYours: (p) => notYours.known(p),
+  mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
   // The device's other workspaces, open, as a link may import a document of theirs (0415).
   elsewhere: () => importElsewhere.value,
   filesApi: () => filesApi.value,

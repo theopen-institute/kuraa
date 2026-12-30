@@ -29,7 +29,10 @@ changes: [0093, 0106, 0142, 0148, 0150, 0168, 0178, 0199, 0209, 0766, 1115]
    menu (⌥⌘S), as a document's. What leads to a line of it (a search's result, a conflict) opens its code there. It
    stays a file of lines: edited together, merged and searched as before. *Built.*
 6. **A document set shown as a board** ([0142](0142-document-sets.md)): a column for each value of a choice, a document
-   dragged to another column given that value.
+   dragged to another column given that value. Chosen under **View** in its toolbar, once the set has a choice, and kept
+   with the set for everyone. Documents without a value are in the default's column, or one of their own. Within a column
+   a card is arranged as a row of the list is; Alt+Shift+← and → move it from the keyboard. Filter, Sort and Open in are the
+   list's own. An older app shows such a set as its list. *Built.*
 7. **An Office file's own title, author, subject and keywords are fields** like its others
    ([0766](0766-fields-and-settings-for-every-file.md)): shown and changed in its settings, and used in sets, Search and
    the outline. They are kept where Word and LibreOffice keep them. *Built.*
@@ -48,8 +51,10 @@ changes: [0093, 0106, 0142, 0148, 0150, 0168, 0178, 0199, 0209, 0766, 1115]
 
 ## What to know
 
-- `kuraa.page.window` 1.5 (`showFiles`), `shell.tabs` 2.4 (`editorCommands`) and `editor.embed` 1.2 (`run`): each only adds. The search index is made again
+- `kuraa.page.window` 1.5 (`showFiles`), `kuraa.page.files` 1.11 (`mayMakeIn`), `shell.tabs` 2.4 (`editorCommands`) and `editor.embed` 1.2 (`run`): each only adds. The search index is made again
   once, as an Office file's own properties are read into it now.
+- On a phone the board scrolls sideways in itself; ✎ on a card changes its value without dragging. A picture or a PDF is on
+  the board but stays in its column, as its fields are its settings' to change.
 - An SVG's **History** is offered while its code is shown, not its picture.
 - An Office file's title does not take the place of its name in the file list.
 - Word makes a book's contents list from its headings, so a chapter's number on a line of its own is followed there by a

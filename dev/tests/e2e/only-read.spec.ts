@@ -1,6 +1,6 @@
 // People who only read (0508): an invite link says Only read; whoever joins by
-// it reads everything, told above each document which admin to ask; the admin
-// sees them unticked under Settings › Workspace › Permissions' Who can change
+// it reads everything, told above each document which admin to ask, and sees a
+// set's board but moves nothing in it (1116); the admin sees them unticked under Settings › Workspace › Permissions' Who can change
 // things, and ticking them lets them change it. On a local DHT.
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -39,6 +39,9 @@ test('someone invited to only read is told so, ticked by an admin to change thin
   writeFileSync(join(dirA, 'notes.md'), '---\ntitle: Field notes\n---\n\nThe tide was out.\n');
   mkdirSync(join(dirA, 'drafts'));
   writeFileSync(join(dirA, 'drafts', 'shore.md'), 'Low water.\n');
+  mkdirSync(join(dirA, 'tasks'));
+  writeFileSync(join(dirA, 'tasks', 'tide.md'), '---\ntitle: Read the tide\nstatus: Doing\n---\n');
+  writeFileSync(join(dirA, 'tasks', '.kuraa-set.yml'), 'properties:\n  - key: status\n    name: Status\n    type: select\n    options: [Doing, Done]\nviews:\n  - type: board\n    group: status\n    shown: true\n  - type: list\n');
   git(dirA, 'add', '-A');
   git(dirA, 'commit', '-q', '-m', 'Initial');
   const peers = { bootstrap: testnet.bootstrap as never };
@@ -80,6 +83,22 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     await folderMenu(ada);
     await expect(ada.getByTestId('context:new-file')).toBeVisible();
     await ada.keyboard.press('Escape');
+
+    // A set's board (1116): seen, its cards not moved, nor any added; Ada's are.
+    const board = async (page: typeof bo) => {
+      await page.keyboard.press('Escape');
+      await page.getByTestId('folder:tasks').click();
+      await expect(page.getByTestId('set-board-column:Doing').getByTestId('set-board-card:tasks/tide.md')).toBeVisible();
+    };
+    await board(ada);
+    await expect(ada.getByTestId('set-board-add:Done')).toBeVisible();
+    await board(bo);
+    await expect(bo.getByTestId('set-board-add:Done')).toHaveCount(0);
+    await expect(bo.getByTestId('set-board-fields:tasks/tide.md')).toHaveCount(0);
+    await bo.getByTestId('set-board-card:tasks/tide.md').getByRole('button').press('Alt+Shift+ArrowRight');
+    await bo.getByTestId('set-board-card:tasks/tide.md').dragTo(bo.getByTestId('set-board-column:Done'));
+    await expect(bo.getByTestId('set-board-column:Done').locator('[data-path]')).toHaveCount(0);
+    for (const page of [ada, bo]) await page.getByTestId('file:notes.md').click();
 
     // Ada: the people chosen, Bo unticked, she ticked and fixed (an admin).
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 15_000 }).toBe(2);

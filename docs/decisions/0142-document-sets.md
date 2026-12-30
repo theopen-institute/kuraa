@@ -137,5 +137,5 @@ filters of its own; a set's properties shown and edited with an open document (i
 Document settings meanwhile); a document's text edited in the list; filters of one's own, not the
 set's; any of several conditions holding (*or*); documents in folders inside the set; a column's key
 renamed through every document; a set backed by something other than a folder (SQLite).
-*Partly built in [0375](0375-a-sets-fields-under-the-title.md); left: all but a set's fields beside an open
-document.*
+*Partly built in [0375](0375-a-sets-fields-under-the-title.md) (a set's fields beside an open document) and
+[1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md) (a board); left: the rest.*

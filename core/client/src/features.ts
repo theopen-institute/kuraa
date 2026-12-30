@@ -101,6 +101,8 @@ export interface FeatureApp {
   recentFiles(): string[];
   /** Whether a file a link names is not this person's to read (0960: notYours.ts). */
   notYours?(path: string): boolean;
+  /** Whether you may make a file in a folder (0508: mayMake.ts). */
+  mayMakeIn?(folder: string): Promise<boolean>;
   /** The device's other workspaces, open (0415): null where there are none. */
   elsewhere?(): Elsewhere | null;
   openMatch(path: string, target: MatchTarget): void;
@@ -721,6 +723,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       onChange: (fn) => app.onFilesChange(fn),
       recent: () => app.recentFiles(),
       notYours: (path) => app.notYours?.(path) ?? false,
+      mayMakeIn: async (folder) => (await app.mayMakeIn?.(folder)) ?? true,
       typeOf: (path) => app.typeOf(path),
       order: (folder) => app.order(folder),
       folderText: (folder, names) => app.folderText(folder, names),

@@ -214,6 +214,8 @@ export interface FileOperations {
   fileMenu(path: string, at: { x: number; y: number }): Promise<void>;
   /** What a drag of this file or folder takes out of the page (1113): the others chosen with it too, those in a folder chosen with that folder. */
   draggedWith(path: string): string[];
+  /** A file's fields were changed in its settings (0766): what they were, as YAML, kept to undo (1113). */
+  fieldsSet(path: string, was: string | null): void;
   newMenu(at: HTMLElement, first?: WindowMenuItem[]): Promise<void>;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */
   newMenuOpen: ComputedRef<boolean>;
@@ -374,6 +376,22 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
           changedIn(here, selected());
         }
         return orderStep(said, folder, now);
+      },
+    };
+  }
+
+  /** A file's fields changed (0766, 1113), undone by writing them as they were (`was`, as YAML; null for none). */
+  function fieldsStep(path: string, was: string | null): FileStep {
+    const api = o.api();
+    const said = S.fileUndo.fields(labelOf(path));
+    return {
+      said,
+      back: async () => {
+        const here = state.scope.value;
+        const now = (await api.fields(path)).text;
+        await api.setFields(path, was, state.person());
+        changedIn(here, selected());
+        return fieldsStep(path, now);
       },
     };
   }
@@ -1326,6 +1344,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     sortByName,
     fileMenu,
     draggedWith,
+    fieldsSet: (path, was) => undoing.push(fieldsStep(path, was)),
     newMenu,
     newMenuOpen,
     undo,
@@ -1393,6 +1412,7 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     place: (from, folder, names) => now.value?.place(from, folder, names) ?? Promise.resolve(false),
     sortByName: (folder) => now.value?.sortByName(folder) ?? Promise.resolve(),
     draggedWith: (path) => now.value?.draggedWith(path) ?? [path],
+    fieldsSet: (path, was) => now.value?.fieldsSet(path, was),
     fileMenu: (path, at) => now.value?.fileMenu(path, at) ?? Promise.resolve(),
     newMenu: (at, first) => now.value?.newMenu(at, first) ?? Promise.resolve(),
     newMenuOpen: computed(() => !!now.value?.newMenuOpen.value),

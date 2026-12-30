@@ -1,6 +1,8 @@
 // A file's fields wherever it keeps them (0766): beside it in its own files' folder (a PDF's, a text file's), in it (an
 // Office file's custom properties), or in its header (a document's: its format's form, not these routes).
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { searchFeature } from '@kuraa-writer/search';
+import { setsFeature } from '@kuraa-writer/sets';
 import { standardManifests } from '@kuraa-writer/own-components';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -100,5 +102,35 @@ describe('a file’s fields (0766)', () => {
     const r = await write('report.docx', 'authors:\n  - Ada\n  - Grace\n');
     expect(r.status).toBe(400);
     expect(JSON.stringify(await r.json())).toContain('“authors” has more than one value');
+  });
+
+  it('has them in a set and Search, as they are now (1113)', async () => {
+    await running.close();
+    writeFileSync(join(dir, '.kuraa-set.yml'), 'properties:\n  - key: status\n    type: select\n    default: New\n');
+    running = await startHost({ dir, manifests: standardManifests, features: [searchFeature, setsFeature] });
+    const json = async (path: string) => (await (await api(path)).json()) as never;
+    const inSet = async () => ((await json('/api/features/sets/set?folder=')) as { files?: Record<string, unknown> }).files;
+    const found = async (q: string) => {
+      for (let i = 0; i < 400; i++) {
+        const r = (await json(`/api/features/search/search?q=${encodeURIComponent(q)}`)) as { reading?: number; files: { path: string }[] };
+        if (!r.reading) return r.files.map((f) => f.path).sort();
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error('still reading');
+    };
+    expect(await inSet()).toBeUndefined();
+    // None of the set's default, which is a document's.
+    expect(await found('status:New')).toEqual(['notes.md']);
+
+    expect((await write('smith.pdf', 'status: Read\nkeywords: [tides, kelp]\ntitle: On tides\n')).status).toBe(200);
+    expect((await write('report.docx', 'status: Read\n')).status).toBe(200);
+    expect(await inSet()).toEqual({ 'smith.pdf': { status: 'Read', keywords: ['tides', 'kelp'], title: 'On tides' }, 'report.docx': { status: 'Read' } });
+    await vi.waitFor(async () => expect(await found('status:Read')).toEqual(['report.docx', 'smith.pdf']), { timeout: 10_000, interval: 100 });
+    expect(await found('tag:kelp')).toEqual(['smith.pdf']);
+
+    expect((await write('smith.pdf', 'status: Cited\n')).status).toBe(200);
+    expect(await inSet()).toMatchObject({ 'smith.pdf': { status: 'Cited' } });
+    await vi.waitFor(async () => expect(await found('status:Read')).toEqual(['report.docx']), { timeout: 10_000, interval: 100 });
+    expect(await found('status:Cited')).toEqual(['smith.pdf']);
   });
 });

@@ -415,7 +415,13 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
             <span v-if="loaded" class="corkboard-words">{{ S.folderCounts(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) }}</span>
           </footer>
         </template>
-        <p v-else class="corkboard-muted">{{ S.file }}</p>
+        <template v-else>
+          <p class="corkboard-muted">{{ docCard(i)?.synopsis ?? S.file }}</p>
+          <footer v-if="docCard(i)?.label || docCard(i)?.status" class="corkboard-card-foot">
+            <span v-if="docCard(i)?.label" class="corkboard-label">{{ docCard(i)!.label }}</span>
+            <span v-if="docCard(i)?.status" class="corkboard-status">{{ docCard(i)!.status }}</span>
+          </footer>
+        </template>
       </li>
     </ul>
 
@@ -456,7 +462,12 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
           <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ loaded ? S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) : '' }}</span>
         </template>
         <template v-else>
-          <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ S.file }}</span>
+          <!-- What it was given (0766, 1113), changed in its settings. -->
+          <span role="cell">{{ docCard(i)?.label }}</span>
+          <span role="cell" :data-testid="`row-status:${i.path}`">{{ docCard(i)?.status }}</span>
+          <span role="cell" />
+          <span role="cell" />
+          <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ docCard(i)?.synopsis ?? S.file }}</span>
         </template>
       </div>
     </div>

@@ -685,3 +685,22 @@ test('a new document still shown beside the one worked in is not left: named aft
   await expect(page.getByTestId(`file:beside-notes-${stamp}.md`)).toContainText(`Beside notes ${stamp}`);
   expect(existsSync(join(E2E.dir, untitled))).toBe(false);
 });
+
+test('New document after… makes one right below in the folder’s order (1113)', async ({ page }) => {
+  const folder = `after-${Date.now().toString(36)}`;
+  for (const name of ['a', 'b']) {
+    expect((await fetch(`${E2E.url}/api/files`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ path: `${folder}/${name}.md`, content: `# ${name}\n` }),
+    })).status).toBe(201);
+  }
+  await openApp(page);
+  await page.getByTestId(`file:${folder}/a.md`).click({ button: 'right' });
+  await page.getByTestId('context:new-after').click();
+  await page.keyboard.type('Zebra');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId(`file:${folder}/zebra.md`)).toBeVisible();
+  const names = () => page.locator(`[role="treeitem"][data-path^="${folder}/"]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!.split('/').pop()));
+  await expect.poll(names).toEqual(['a.md', 'zebra.md', 'b.md']);
+});

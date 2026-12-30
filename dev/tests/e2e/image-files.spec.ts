@@ -125,6 +125,12 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
   const kept = join(E2E.dir, `${path}.files/fields.yml`);
   await expect.poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : null)).toBe('status: Checked\n');
+  // Undone where no text is typed, and done again (1113).
+  await row.focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => existsSync(kept)).toBe(false);
+  await page.getByTestId('notice-redo').click();
+  await expect.poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : null)).toBe('status: Checked\n');
 
   // A document opened in its place, then the image again: drawn again.
   await page.getByTestId(`file:${note}`).click();
@@ -274,4 +280,16 @@ test('an image dragged from the file list onto a document’s text with ⌥ held
   await expect(page.getByTestId('shown-file')).toHaveCount(0);
   await expect.poll(() => readFileSync(join(E2E.dir, doc), 'utf8'), { timeout: 10_000 }).toContain('The bay at night![Bay at night](<../figures/Bay at night.png>)');
   expect(errors).toEqual([]);
+});
+
+test('a picture in a document set shows the fields it was given (1113)', async ({ page }) => {
+  const folder = `shelf-${Date.now().toString(36)}`;
+  write(`${folder}/.kuraa-set.yml`, 'properties:\n  - key: status\n    name: Status\n    type: select\n    default: New\n');
+  write(`${folder}/map.png`, png(30, 20));
+  write(`${folder}/map.png.files/fields.yml`, 'status: Checked\ntitle: The bay\n');
+  write(`${folder}/note.md`, '---\ntitle: A note\n---\n\nWords.\n');
+  await open(page);
+  await page.getByTestId(`folder:${folder}`).click({ timeout: 15_000 });
+  await expect(page.getByTestId(`set-file:${folder}/map.png`)).toHaveText('The bay');
+  await expect(page.getByTestId(`set-file-field:${folder}/map.png:status`)).toHaveText('Checked');
 });

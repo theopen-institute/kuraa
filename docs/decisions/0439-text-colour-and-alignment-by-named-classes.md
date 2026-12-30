@@ -120,4 +120,6 @@ these classes, where before only backgrounds were kept, as highlights (0194). Ob
 
 ## Not now
 
-Any colour (a picker), names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
+- Any colour (a picker). *Decided against: a fixed colour does not follow the theme, so it is unreadable in light or in
+  dark ([1113](1113-ten-more-open-questions-books-fields-and-gestures.md)).*
+- Names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.

@@ -7,7 +7,7 @@
 //
 //   its routes   GET cards?folder= (./routes.ts)
 import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
-import { detailsOfText } from '@kuraa-writer/details/contract';
+import { detailsOf, detailsOfText } from '@kuraa-writer/details/contract';
 import { proseWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
 import { CARDS } from './routes.js';
 
@@ -46,10 +46,17 @@ export async function cards(ctx: WorkspaceContext, folder: string): Promise<{ do
   for (const p of all) {
     // Documents of prose (0123): those whose type says what a reader reads. Not a file kept beside a document (0124:
     // any feature's companion, a document's own files; belongsTo, 0136: documentOf knows only this feature's, and it has none).
-    const type = p.startsWith(prefix) && ctx.belongsTo(p) === null ? ctx.typeOf(p) : undefined;
-    if (!type?.prose) continue;
+    if (!p.startsWith(prefix) || ctx.belongsTo(p) !== null) continue;
+    const type = ctx.typeOf(p);
     const rest = p.slice(prefix.length);
     const slash = rest.indexOf('/');
+    if (!type?.prose) {
+      // Any other file (a PDF, a picture): the details it was given (0766, 1113), where it was.
+      const fields = slash < 0 ? await ctx.fields(p) : null;
+      const { synopsis, label, status } = detailsOf((k) => fields?.[k]);
+      if (synopsis || label || status) documents[p] = { synopsis, label, status, words: 0, target: null };
+      continue;
+    }
     const text = (await ctx.read(p)) ?? '';
     const words = proseWords(type, text) ?? 0;
     if (slash < 0) {

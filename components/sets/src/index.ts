@@ -105,6 +105,20 @@ export async function itemsOf(ctx: WorkspaceContext, folder: string, readings: R
   return items;
 }
 
+/** The fields of the files in a set's folder that are not documents (a PDF, a picture: 0766, 1113), by path: those that have any. */
+export async function fileFieldsOf(ctx: WorkspaceContext, folder: string): Promise<Record<string, SetItem['fields']>> {
+  const direct = inFolder(folder);
+  const paths = (await ctx.list()).filter((p) => direct(p) && ctx.belongsTo(p) === null && !ctx.typeOf(p));
+  const out: Record<string, SetItem['fields']> = {};
+  for (let i = 0; i < paths.length; i += AT_ONCE) {
+    await Promise.all(paths.slice(i, i + AT_ONCE).map(async (p) => {
+      const fields = await ctx.fields(p);
+      if (fields && Object.keys(fields).length) out[p] = fields;
+    }));
+  }
+  return out;
+}
+
 /** A set as a request gives it: its properties and its list, each read as the file is (what will not do is passed over). */
 function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], was: DocumentSet): DocumentSet {
   const next: DocumentSet = { ...was, list: { ...was.list } };
@@ -200,13 +214,13 @@ export const setsFeature = defineHost({
           if (text === null) return { set: null, items: [] };
           const set = readSet(folder, text);
           if (query.items === 'no') return { set, items: [] };
-          const items = await itemsOf(ctx, folder, readings);
+          const [items, files] = await Promise.all([itemsOf(ctx, folder, readings), fileFieldsOf(ctx, folder)]);
           // Their histories, only where a column shows them: the history is read for nothing else.
           if (set.properties.some((p) => isInnate(p.key))) {
             const of = await histories.of(items.map((i) => i.path));
             for (const i of items) i.history = of.get(i.path);
           }
-          return { set, items };
+          return { set, items, ...(Object.keys(files).length ? { files } : {}) };
         }),
         // A set made, with no columns (where the folder is not one yet: the folder made if it is not there), or its
         // properties and list changed (what the body names).

@@ -68,3 +68,4 @@ hand in the built app.
 - **Windows and Linux**: WebView2 and WebKitGTK have drags of their own; each needs its own way in. The service is
   not offered there, so nothing changes.
 - **Several chosen rows at once**: the tree drags one row; the service already takes several paths.
+  *Done in [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).*

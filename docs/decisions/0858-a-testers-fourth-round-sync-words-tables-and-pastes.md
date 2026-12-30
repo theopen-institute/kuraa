@@ -53,3 +53,4 @@ its machine, not its domain, was 0856.)
 ## Later
 
 - A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
+  *Done in [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).*

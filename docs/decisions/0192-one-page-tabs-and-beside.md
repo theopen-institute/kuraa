@@ -134,7 +134,8 @@ to the two-column view."*
 ## Not yet
 
 - Merging several documents chosen together at once (Merge N documents), and New document after on a document's menu.
-  *Partly built in [1112](1112-ten-more-open-questions-headings-books-and-merging.md); left: New document after.*
+  *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and
+  [1113](1113-ten-more-open-questions-books-fields-and-gestures.md).*
 - Split at the cursor offered at a place in the Text view (its keys work there), and on a right-click in the text: a
   menu of our own there would hide the system's spelling suggestions (native spell check).
 - Recent files first in Go to file before anything is typed. *Done in [0955](0955-recent-files-first-in-go-to-file.md).*

@@ -103,6 +103,7 @@ export const filesStrings = {
     arrange: (folder: string) => (folder ? `arrange ${quote(folder)}` : 'arrange the top level'),
     newFolder: (name: string) => `new folder ${quote(name)}`,
     newFile: (name: string) => `new file ${quote(name)}`,
+    fields: (name: string) => `change the fields of ${quote(name)}`,
     undone: (said: string) => `Undone: ${said}.`,
     redone: (said: string) => `Redone: ${said}.`,
     /** Several undone together, some not (1000 A15): which, and why the first failed; Undo tries them again. */

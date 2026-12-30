@@ -33,7 +33,7 @@ export interface SetItem {
   images?: number;
   /** Its history (0166), where the set shows a column from it. */
   history?: FileHistory;
-  /** Not a document but a file shown as it is (1108: a picture, a PDF): its name for its title, and no fields, nor the set's defaults. */
+  /** Not a document but a file shown as it is (1108: a picture, a PDF): its title the one it was given, else its name; the fields it was given (0766, 1113), and none of the set's defaults. */
   file?: true;
 }
 
@@ -76,7 +76,7 @@ export function coerce(raw: unknown, type: PropertyType): Value {
 
 /** A property's value for a document: its field's, else the property's default (`imputed`: taken, not written). */
 export function valueOf(item: Pick<SetItem, 'fields' | 'history' | 'file'>, p: Property): { value: Value; imputed: boolean } {
-  if (item.file) return { value: null, imputed: false };
+  if (item.file && isInnate(p.key)) return { value: null, imputed: false };
   if (isInnate(p.key)) {
     const stamp = p.key.startsWith('file.created') ? item.history?.created : item.history?.modified;
     const value = !stamp ? null : p.key.endsWith('-by') ? stamp.by.join(', ') || null : stamp.date;
@@ -85,7 +85,8 @@ export function valueOf(item: Pick<SetItem, 'fields' | 'history' | 'file'>, p: P
   if (Object.prototype.hasOwnProperty.call(item.fields, p.key) && item.fields[p.key] !== null && item.fields[p.key] !== undefined) {
     return { value: coerce(item.fields[p.key], p.type), imputed: false };
   }
-  return { value: p.default, imputed: true };
+  // A file that is not a document has the fields it was given (1113), and takes none by default.
+  return item.file ? { value: null, imputed: false } : { value: p.default, imputed: true };
 }
 
 /** Whether a document is finished (0165): a checkbox that `finishes` is checked for it, written or by default. */

@@ -19,7 +19,7 @@ import { PatternError, withoutPatterns } from './patterns.js';
 import { addedList, holds, needsHistory, plainFields, propertyList, shownValues, takeConditions, type AddedKey, type Facts, type PropertyList } from './properties.js';
 import { PROPERTIES, type PropertySource } from './contract.js';
 import { ADDED_KEY, builtIn, KINDS, type Condition, type PropertyKind } from './keys.js';
-import { described, linesOf, occurrences, READ_AT_ONCE, searchable, textOf, type Mark, type SearchFile, type SearchResult } from './search.js';
+import { described, linesOf, occurrences, READ_AT_ONCE, searchable, textOf, type FileText, type Mark, type SearchFile, type SearchResult } from './search.js';
 import { WordIndex } from './words.js';
 
 /** The files a search by words lists at a time (the best first), and the most lines of each (the best: the panel shows the first few). */
@@ -42,7 +42,7 @@ interface Entry {
  * what is indexed, or how, changes, and what was kept at an older one is let go (`migrate`), to be made again.
  */
 export const KEPT = 'index';
-export const KEPT_FORMAT = 2;
+export const KEPT_FORMAT = 3;
 /** Kept this long after the index last changed, and as the workspace closes. */
 const KEEP_AFTER_MS = 30_000;
 
@@ -56,6 +56,12 @@ interface Kept {
 const hashOf = (text: string) => createHash('sha1').update(text).digest('base64');
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]*$/, '');
 const folderOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+
+/** A file indexed by its fields alone (a picture). */
+const NO_TEXT: FileText = { text: '', live: false };
+
+/** Whether a path is the fields kept beside a file (0766): `report.pdf.files/fields.yml`. */
+const isFieldsFile = (path: string) => path.endsWith('.files/fields.yml');
 
 /** The history's commits are asked for again at most this often: a search asks at each pause in typing (0203). */
 const LOG_FOR_MS = 5000;
@@ -199,9 +205,10 @@ export class WorkspaceIndex {
     void this.serial(() => this.put(path, text)).catch((e: unknown) => this.ctx.log(`could not index ${path}: ${(e as Error).message}`));
   }
 
-  /** Files that may have changed (all of them: `everything`). */
+  /** Files that may have changed (all of them: `everything`); a file's fields beside it (0766), that file. */
   changed(paths: readonly string[], everything = false): void {
-    for (const p of paths) {
+    for (const at of paths) {
+      const p = (isFieldsFile(at) && this.ctx.belongsTo(at)) || at;
       this.stale.add(p);
       this.noText.delete(p);
       if (p === this.shownNow) this.shownChanged = true;
@@ -213,6 +220,12 @@ export class WorkspaceIndex {
     }
     // A merge, a branch switched, git run outside the app: the history may be another.
     this.log = null;
+  }
+
+  /** Files committed: those that are not documents, and their fields (1113), which no save or merge tells of. */
+  committed(paths: readonly string[]): void {
+    const told = paths.filter((p) => isFieldsFile(p) || !this.ctx.typeOf(p));
+    if (told.length) this.changed(told);
   }
 
   /** Build the index if it is not built yet. */
@@ -433,7 +446,7 @@ export class WorkspaceIndex {
     }
     for (let i = 0; i < hits.length && !truncated; i += READ_AT_ONCE) {
       const batch = hits.slice(i, i + READ_AT_ONCE).map((h) => ({ h, path: this.paths.get(h.id)! }));
-      const read = await Promise.all(batch.map(async (b) => ({ ...b, got: await textOf(this.ctx, b.path, this.rooms.has(b.path)) })));
+      const read = await Promise.all(batch.map(async (b) => ({ ...b, got: (await textOf(this.ctx, b.path, this.rooms.has(b.path))) ?? (this.hasShown(b.path) ? NO_TEXT : null) })));
       for (const { h, path, got } of read) {
         if (!got) continue;
         const marks: Mark[] = [];
@@ -581,7 +594,8 @@ export class WorkspaceIndex {
         // Still to read until it is in the index: a search meanwhile (which runs beside this once the index is built)
         // says so, and asks again, rather than taking an answer without it as whole.
         try {
-          if (got) await this.put(path, got.text, true);
+          // One with no text its format reads (a picture), by the fields it was given.
+          if (got || Object.keys((await this.ctx.fields(path)) ?? {}).length) await this.put(path, got?.text ?? '', true);
           else {
             this.drop(path);
             this.noText.add(path);
@@ -630,16 +644,18 @@ export class WorkspaceIndex {
 
   /** A file indexed with this text (if it is not already): `shown`, the text a shown file's format reads (0213). */
   private async put(path: string, text: string, shown = false): Promise<void> {
-    const hash = hashOf(text);
+    const type = this.ctx.typeOf(path);
+    // Of a file that is not a document, the fields it was given (0766, 1113): in it or beside it.
+    const given = type?.header ? null : await this.ctx.fields(path);
+    const own = given && Object.keys(given).length ? given : null;
+    const hash = hashOf(own ? `${text}\0${JSON.stringify(own)}` : text);
     const had = this.entries.get(path);
     if (had?.hash === hash && !!had.shown === shown) return;
     const lang = await this.languageOf(path, text, had?.lang ?? null, shown);
     await loadStemmer(lang);
-    const type = this.ctx.typeOf(path);
-    const titled = type?.header?.title;
-    const title = titled?.read(text) ?? '';
-    const header = type?.header ? (type.header.read(text) ?? {}) : null;
-    const facts: Facts = { fields: header && plainFields(header), words: proseWords(type, text), title: titled ? title || null : null, type: type?.id ?? null, typeLabel: type?.label ?? null };
+    const title = (type?.header ? type.header.title?.read(text) : typeof own?.title === 'string' ? own.title.trim() : null) ?? '';
+    const fields = type?.header ? (type.header.read(text) ?? {}) : own;
+    const facts: Facts = { fields: fields && plainFields(fields), ...(own ? { file: true } : {}), words: proseWords(type, text), title: title || null, type: type?.id ?? null, typeLabel: type?.label ?? null };
     const body: string[] = [];
     scan(text, lang, (term) => body.push(term));
     const head: string[] = [];
@@ -684,7 +700,7 @@ export class WorkspaceIndex {
     const type = this.ctx.typeOf(path);
     const declared = declaredLanguage(type?.header?.read(text)?.lang);
     if (declared) return declared;
-    if (!type?.prose && !shown) return null;
+    if ((!type?.prose && !shown) || !text) return null;
     if (told) return told;
     await loadDetector();
     return detectLanguage(type?.prose ? type.prose(text) : text.slice(0, SHOWN_SAMPLE));

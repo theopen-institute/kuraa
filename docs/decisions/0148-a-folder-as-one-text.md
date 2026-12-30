@@ -76,6 +76,7 @@ Its host half only names it: what it shows is navigation's, and each document is
 ## Not yet
 
 - Selecting across documents, and find and replace across them (each document finds in itself).
+  *Partly built in [1113](1113-ten-more-open-questions-books-fields-and-gestures.md); left: selecting across documents.*
 - Undo across documents: ⌘Z undoes in the document the cursor is in. *Known limit.*
 - The ⋯ menu, the word count and the panels for the document the cursor is in (they are the open
   document's; ↗ opens it on its own for them); Composition mode over the Text view.

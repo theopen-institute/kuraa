@@ -361,10 +361,9 @@ test('several cards chosen: dragged, moved by the keys and undone together, thei
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(orderOf(folder)).toBe('a.md b.md d.md c.md e.md');
   await expect(page.getByTestId(`card-open:${folder}/b.md`)).toBeFocused();
-  await expect(async () => {
-    await page.keyboard.press('ControlOrMeta+z');
-    await expect(page.getByTestId('notice')).toContainText(/Undone: arrange/, { timeout: 1000 });
-  }).toPass();
+  // (Asked for while the host may still be writing it: that one, 1118.)
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId('notice')).toContainText(/Undone: arrange/);
   await expect.poll(orderOf(folder)).toBe('b.md d.md a.md c.md e.md');
 
   // The menu of one of them is for both; of another card, for that one.

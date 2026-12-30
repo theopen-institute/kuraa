@@ -1,0 +1,86 @@
+# The desktop app built and signed while CI still runs on a release candidate (1107), so that a release need not wait for
+# its builds once CI has passed: they took most of its 20 minutes. Started as Check starts on a candidate, it builds the
+# files the release will be made of (the candidate's tip with the versions set, dev/scripts/release-tree.mjs) and
+# leaves them as artifacts named for those files. Nothing is published here, nor from here: the Release workflow
+# (release.yml), which starts once CI has passed, takes those that are of its own files, and builds what is missing.
+#
+# Another push to the candidate stops this run and starts another. A candidate of which a build fails here is released
+# all the same, if CI passes: the release builds that one again.
+#
+# It signs what has not passed its tests yet, so it is held to what a release is: only for a commit an admin of the
+# repository pushed, as only an admin may make a v* tag (the ruleset "Releases"). What runs here is main's workflow, as in
+# every workflow_run; the candidate's own code is built in the `release` environment, as a release builds it.
+name: "Release: builds ahead"
+# Each is named for the commit it builds, by which the release finds it; a run with nothing to build, otherwise.
+run-name: ${{ github.event.workflow_run.run_attempt == 1 && 'Builds ahead of' || 'Nothing to build for' }} ${{ github.event.workflow_run.head_sha }}
+
+on:
+  workflow_run:
+    workflows: ["CI: Check"]
+    types: [requested]
+    branches: ['candidate/**']
+
+permissions:
+  contents: read
+
+# A newer push of the candidate stops its builds, which no release will take; but not the release commit's, whose files
+# are being built already, nor Check run again on the same commit.
+concurrency:
+  group: release-ahead-${{ (github.event.workflow_run.run_attempt > 1 || startsWith(github.event.workflow_run.head_commit.message, 'Release v')) && github.run_id || github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  what:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.run_attempt == 1 && startsWith(github.event.workflow_run.head_branch, 'candidate/v')
+    runs-on: ubuntu-latest
+    outputs:
+      tree: ${{ steps.files.outputs.tree }}
+      patch: ${{ steps.files.outputs.patch }}
+    steps:
+      # Main, for the scripts; every branch's history and tags with it, as data.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pushed by an admin, and not released yet
+        id: may
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PUSHER: ${{ github.event.workflow_run.actor.login }}
+        run: |
+          tag=${BRANCH#candidate/}
+          no() { echo "Nothing built ahead: $1." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+          if [ -n "$(git tag --list "$tag")" ]; then no "$tag is released already"; fi
+          may=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$PUSHER/permission" --jq .permission || true)
+          if [ "$may" != admin ]; then no "the candidate was not pushed by an admin of the repository, or GitHub could not say"; fi
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+      - if: steps.may.outputs.version != ''
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.may.outputs.version != ''
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: steps.may.outputs.version != ''
+        run: pnpm install --frozen-lockfile
+      - name: The files the release will be made of
+        if: steps.may.outputs.version != ''
+        id: files
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          VERSION: ${{ steps.may.outputs.version }}
+        run: node dev/scripts/release-tree.mjs "$VERSION" "$SHA" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: what
+    if: needs.what.outputs.tree != ''
+    uses: ./.github/workflows/release-build.yml
+    # The environment's secrets reach a called workflow's jobs only so.
+    secrets: inherit
+    with:
+      commit: ${{ github.event.workflow_run.head_sha }}
+      patch: ${{ needs.what.outputs.patch }}
+      tree: ${{ needs.what.outputs.tree }}
+      targets: '["mac-arm64","mac-x64","win-x64","linux-x64","linux-arm64"]'

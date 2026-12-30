@@ -20,6 +20,7 @@ const VERSION_ONLY = resolve(import.meta.dirname, '../../../dev/scripts/version-
 const ON_CANDIDATE = resolve(import.meta.dirname, '../../../dev/scripts/on-candidate.mjs');
 const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/release-notes.mjs');
 const CI_MAIN_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/ci-main.mjs');
+const TREE_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/release-tree.mjs');
 const KITS_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/kit-versions.mjs');
 const TRANSITIONS_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/transitions.mjs');
 /** Where the packages are (0839, 0844), which kit-versions.mjs imports. */
@@ -60,6 +61,7 @@ function repository(): { dir: string; origin: string; other: string } {
   for (const f of ['notes-changed.mjs', 'release-notes-part.mjs']) cpSync(resolve(NOTES_SCRIPT, '..', f), join(dir, 'dev/scripts', f));
   cpSync(CI_MAIN_SCRIPT, join(dir, 'dev/scripts/ci-main.mjs'));
   cpSync(KITS_SCRIPT, join(dir, 'dev/scripts/kit-versions.mjs'));
+  cpSync(TREE_SCRIPT, join(dir, 'dev/scripts/release-tree.mjs'));
   cpSync(FOLDERS_SCRIPT, join(dir, 'dev/scripts/package-folders.mjs'));
   // The transitions due once the release is out, said with the notes' draft (0754).
   cpSync(TRANSITIONS_SCRIPT, join(dir, 'dev/scripts/transitions.mjs'));
@@ -146,7 +148,7 @@ describe('pnpm release', () => {
   });
 
   it('sets the kits’ versions from their tables of points since the last release, in the release commit (0403, step 7)', async () => {
-    const { dir, origin } = repository();
+    const { dir, origin, other } = repository();
     const table = (points: string) => `export const POINTS = Object.freeze({\n${points}\n} as const satisfies { readonly [id: string]: string });\n`;
     mkdirSync(join(dir, 'contracts/page-kit/src'), { recursive: true });
     mkdirSync(join(dir, 'contracts/format-kit/src'), { recursive: true });
@@ -160,12 +162,19 @@ describe('pnpm release', () => {
     // page-kit's points move a minor (since 0434 feature-kit has none); format-kit's stay.
     writeFileSync(join(dir, 'contracts/page-kit/src/points.ts'), table("  'kuraa.page': '5.1',\n  'shell.views': '1.1',"));
     const tested = commit(dir, 'Points', true);
+    // As built ahead of it, while CI runs (1107): the same files, made of the commit's by the patch.
+    const [tree, patch] = execFileSync(execPath, [join(dir, 'dev/scripts/release-tree.mjs'), '0.2.0', tested], { cwd: dir, env: ENV, encoding: 'utf8' }).trim().split('\n').map((l) => l.slice(l.indexOf('=') + 1)) as [string, string];
+    git(other, 'fetch', '-q', 'origin');
+    git(other, 'checkout', '-q', '--detach', tested);
+    execFileSync('git', ['apply', '--cached'], { cwd: other, env: ENV, input: Buffer.from(patch, 'base64') });
+    expect(git(other, 'write-tree')).toBe(tree);
     const r = await release(dir, '0.2.0');
     expect(r.said).toContain("@kuraa-writer/page-kit's 4.0.0 → 4.1.0 (kuraa.page 5.0 → 5.1, shell.views 1.0 → 1.1)");
     expect(r.status).toBe(0);
     const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
     expect(git(origin, 'diff', '--name-only', tested, released).split('\n').sort()).toEqual(['apps/tauri/package.json', 'contracts/page-kit/package.json']);
     expect((JSON.parse(git(origin, 'show', `${released}:contracts/page-kit/package.json`)) as { version: string }).version).toBe('4.1.0');
+    expect(git(origin, 'rev-parse', `${released}^{tree}`)).toBe(tree);
     // Still a commit of versions alone, which Tauri and Browsers skip.
     expect(versionOnly(join(dir, '.claude/worktrees/candidate-v0.2.0'))).toBe(0);
 

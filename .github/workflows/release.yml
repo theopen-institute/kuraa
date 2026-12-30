@@ -3,7 +3,7 @@
 # versions alone, and pushes it and its tag together to candidate/v<version>,
 # leaving out whatever main has had since (0228, 0272). It starts once the Check
 # workflow has passed on that commit, so lint, typecheck and the tests run once,
-# there, and nothing is built from a commit that failed them. Check failed (a
+# there, and nothing is published from a commit that failed them. Check failed (a
 # flaky test, say)? Re-run it: once it passes, this starts.
 #
 #   tag     the commit's version tag, if it has one (none: nothing to do), and
@@ -13,12 +13,17 @@
 #           and below them which file to download (0852)
 #           (a pre-release for a tag like v1.2.0-beta.1, which installed apps
 #           never update to)
-#   build   the desktop app (apps/tauri, decision 0140) for macOS (Apple silicon,
-#           Intel), Windows and Linux (x64, Arm), each signed, in the `release`
-#           environment, which holds the signing secrets; started once (the job
-#           fails if its hub does not come up), then added to the draft, named as
-#           apps/tauri/scripts/release-names.mjs says (0852)
-#   manifests  what the release tells installed copies: latest.json (the app's
+#   ahead   the desktop app as built while CI ran on the candidate (1107,
+#           release-ahead.yml), from the same files as the release commit's: waited
+#           for where it is still being built
+#   build   what was not built ahead, if anything, by the same workflow
+#           (release-build.yml): the desktop app (apps/tauri, decision 0140) for
+#           macOS (Apple silicon, Intel), Windows and Linux (x64, Arm), each
+#           signed, in the `release` environment, which holds the signing secrets,
+#           and started once (the job fails if its hub does not come up)
+#   manifests  the builds added to the draft, named as
+#           apps/tauri/scripts/release-names.mjs says (0852), and what the release
+#           tells installed copies: latest.json (the app's
 #           updater, with each update's signature, where the release's notes are,
 #           its page here, and the notes themselves from the tag, which the app
 #           shows: 0262)
@@ -139,7 +144,7 @@ jobs:
           ref: ${{ needs.tag.outputs.tag }}
           sparse-checkout: dev/scripts/release-notes-part.mjs
           sparse-checkout-cone-mode: false
-      # Made once, here: the three builds each add to it, rather than each making one.
+      # Made once, here: the jobs that build each add to it, rather than each making one.
       - name: A draft release for the tag
         env:
           GH_TOKEN: ${{ github.token }}
@@ -189,183 +194,81 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v}" > /dev/null
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
-  build:
-    needs: [tag, draft]
-    environment:
-      name: release
-      deployment: false
+  # The app as built while CI ran on the candidate (release-ahead.yml, 1107), from the same files as the release commit's:
+  # waited for where it is still being built, and looked for by those files' tree. What is not there (none was built, one
+  # failed, something was pushed since) is built by the next job: the builds ahead only ever save time. Only that
+  # workflow's own runs on main are looked in: an artifact's name can be given by any workflow, a pull request's too.
+  ahead:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
-      contents: write
-      deployments: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # The current macOS image (GitHub retires older ones), Apple silicon; the Intel app built on it too (1031: on
-          # GitHub's Intel Macs it took 19 minutes, everything else waiting for it), and started there under Rosetta.
-          - os: macos-latest
-            target: mac-arm64
-          - os: macos-latest
-            target: mac-x64
-          - os: windows-latest
-            target: win-x64
-          # Ubuntu 22.04: the oldest glibc the Linux builds then need (WebKitGTK 4.1 is there).
-          - os: ubuntu-22.04
-            target: linux-x64
-          - os: ubuntu-22.04-arm
-            target: linux-arm64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    name: build (${{ matrix.target }})
-    env:
-      # Where the app built looks for updates (each release's latest.json). The token that adds the builds to the
-      # draft (GH_TOKEN, which can write to the repository) is given only to the step that adds them (0136): for the
-      # whole job, pnpm install and every dependency's install script ran with it.
-      KURAA_UPDATES: github:${{ github.repository }}
-      # The key installed copies take updates signed with (its public half; the private half, a secret, signs).
-      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
-      # A release is signed, or its build fails (release-inputs.mjs, 0136). A platform to release unsigned all the
-      # same is named in the environment's variable RELEASE_UNSIGNED (win; mac; mac,win).
-      KURAA_UNSIGNED: ${{ vars.RELEASE_UNSIGNED }}
-      TAG: ${{ needs.tag.outputs.tag }}
-      # What the app is built for (apps/tauri/scripts/target.mjs): this runner's own, or a Mac's other processor.
-      KURAA_TARGET: ${{ matrix.target }}
+      contents: read
+      actions: read
+    outputs:
+      tree: ${{ steps.look.outputs.tree }}
+      run: ${{ steps.look.outputs.run }}
+      missing: ${{ steps.look.outputs.missing }}
     steps:
-      # Re-run (its jobs that failed, say): the release's deployment in progress again, as draft first made it,
-      # rather than left a failure until publish (or failed) says otherwise.
-      - name: The release's deployment, in progress again
-        if: github.run_attempt > 1
-        continue-on-error: true
-        shell: bash
+      - name: What was built ahead of it
+        id: look
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=release&ref=$TAG" --jq '.[0].id')
-          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
-          persist-credentials: false
-          ref: ${{ needs.tag.outputs.tag }}
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-      # Rust, as the runners have rustup.
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      # An Intel Mac's app, on Apple silicon: Rust's target for it, and Rosetta, to start it once (there on GitHub's Macs;
-      # installed where it is not).
-      - if: matrix.target == 'mac-x64'
-        run: |
-          rustup target add "$(node apps/tauri/scripts/target.mjs triple)"
-          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
-      # What Tauri builds against on Linux: WebKitGTK and GTK; a display and a session bus to start the app once.
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm file xvfb xauth dbus dbus-x11
-      - run: pnpm install --frozen-lockfile
-      # What it carries: the web client, our Node (0135), git; the hub and its native parts.
-      - run: pnpm --filter @kuraa-writer/tauri gather
-
-      # The Developer ID, in a keychain of the job's own, which codesign is let use without asking.
-      - name: The Developer ID certificate, in a keychain
-        if: runner.os == 'macOS'
-        env:
-          MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
-          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
-        run: |
-          set -eu
-          kc="$RUNNER_TEMP/kuraa.keychain-db"
-          pw=$(openssl rand -hex 24)
-          security create-keychain -p "$pw" "$kc"
-          security set-keychain-settings -lut 21600 "$kc"
-          security unlock-keychain -p "$pw" "$kc"
-          printf '%s' "$MAC_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$kc" -P "$MAC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/certificate.p12"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" > /dev/null
-          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)
-          if [ -z "$id" ]; then echo "::error::No Developer ID Application certificate in MAC_CERTIFICATE_P12"; exit 1; fi
-          echo "KURAA_SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
-      - name: Apple's API key, as the file notarizing reads
-        if: runner.os == 'macOS'
-        env:
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-        run: printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
-
-      # Built for release (scripts/build.mjs): on a Mac signed with the Developer ID and notarized (package-mac.mjs);
-      # each update signed for the updater with the private key.
-      - name: Build
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_API_KEY: ${{ runner.os == 'macOS' && format('{0}/apple-api-key.p8', runner.temp) || '' }}
-          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
-          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
-        run: node apps/tauri/scripts/build.mjs
-
-      # What was built is started once, with data of its own, until its hub answers (scripts/smoke.mjs, 0136): a
-      # release was published without ever having been started. Before anything is added to the draft.
-      - name: Start the app that was built
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            dbus-run-session -- xvfb-run -a node apps/tauri/scripts/smoke.mjs
-          else
-            node apps/tauri/scripts/smoke.mjs
+          targets='["mac-arm64","mac-x64","win-x64","linux-x64","linux-arm64"]'
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$SHA")
+          tree=$(jq -r .tree.sha <<<"$commit")
+          tested=$(jq -r '.parents[0].sha' <<<"$commit")
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          # The newest of its runs for the commit CI tested (each is named for the commit it builds).
+          find_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release-ahead.yml/runs?event=workflow_run&branch=main&per_page=50" \
+              | jq -c --arg t "Builds ahead of $tested" '[.workflow_runs[] | select(.display_title == $t)][0] // empty'
+          }
+          run=$(find_run || true)
+          while [ -n "$run" ] && [ "$(jq -r .status <<<"$run")" != completed ]; do
+            echo "Still being built: $(jq -r .html_url <<<"$run")"
+            sleep 20
+            run=$(find_run || true)
+          done
+          built='[]'
+          if [ -n "$run" ]; then
+            id=$(jq -r .id <<<"$run")
+            built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts?per_page=100" \
+              | jq -c --arg tree "$tree" '[.artifacts[] | select(.expired | not) | .name | capture("^built-(?<t>.+)-(?<tree>[0-9a-f]+)$") | select(.tree == $tree) | .t]' || echo '[]')
           fi
+          built=${built:-[]}
+          if [ "$built" != '[]' ]; then echo "run=$id" >> "$GITHUB_OUTPUT"; fi
+          missing=$(jq -nc --argjson all "$targets" --argjson built "$built" '$all - $built')
+          echo "missing=$missing" >> "$GITHUB_OUTPUT"
+          echo "**Built while CI ran:** $built; **built now:** $missing." | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Whether copies of the last release take this one's code alone, or the whole app and for what in the shell
-      # (shell-changes.mjs, 0223): in the run's summary, never failing the release.
-      - name: Code alone, or the whole app
-        continue-on-error: true
-        shell: bash
-        run: node apps/tauri/scripts/shell-changes.mjs ${{ matrix.target }}
+  # What was not built ahead (release-build.yml): signed in the `release` environment.
+  build:
+    needs: [tag, draft, ahead]
+    if: needs.ahead.outputs.missing != '[]'
+    uses: ./.github/workflows/release-build.yml
+    # The environment's secrets reach a called workflow's jobs only so.
+    secrets: inherit
+    with:
+      commit: ${{ github.event.workflow_run.head_sha }}
+      tree: ${{ needs.ahead.outputs.tree }}
+      targets: ${{ needs.ahead.outputs.missing }}
 
-      # The downloads, for the draft, as release-names.mjs names them; and this platform's part of latest.json
-      # (updater-manifest.mjs), for the manifests job to merge. No .sig: each update's signature is in latest.json,
-      # where the updater reads it (0852).
-      - name: What it made, gathered
-        shell: bash
-        run: |
-          set -euo pipefail
-          B=$(node apps/tauri/scripts/target.mjs)/bundle
-          mkdir -p out manifests
-          if [ "$RUNNER_OS" = macOS ]; then
-            cp "$B"/downloads/Kuraa-*.dmg "$B"/downloads/update-*.app.tar.gz out/
-            cp "$B"/downloads/latest-*.json manifests/
-          else
-            node apps/tauri/scripts/updater-manifest.mjs part
-            cp "$B"/downloads/Kuraa-* out/
-            cp "$B"/latest-*.json manifests/
-          fi
-          # Its code on its own, signed (code-package.mjs, 0145): the files for the draft, its part of latest.json.
-          cp "$B"/code/update-*.code.json "$B"/code/update-*.code.tar.br out/
-          cp "$B"/code/code-*.json manifests/
-          ls -l out manifests
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: manifest-${{ matrix.target }}
-          path: manifests/
-          if-no-files-found: error
-      - name: Add the downloads to the draft
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber out/*
-
-  # What the release says to installed copies, from every platform's part, once all are built: latest.json, which the
-  # app's updater reads.
+  # Every platform's downloads added to the draft; and what the release says to installed copies, from every platform's
+  # part, once all are built: latest.json, which the app's updater reads. (`build` is skipped where all were built ahead.)
   manifests:
-    needs: [tag, build]
+    needs: [tag, draft, ahead, build]
+    if: ${{ !cancelled() && needs.draft.result == 'success' && needs.ahead.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}
       KURAA_UPDATES: github:${{ github.repository }}
     permissions:
       contents: write
+      actions: read
       deployments: write
     steps:
       # Re-run (its jobs that failed, say): the release's deployment in progress again, as draft first made it,
@@ -388,11 +291,25 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - if: needs.ahead.outputs.run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: manifest-*
-          path: manifests
+          pattern: built-*-${{ needs.ahead.outputs.tree }}
+          path: built
           merge-multiple: true
+          run-id: ${{ needs.ahead.outputs.run }}
+          github-token: ${{ github.token }}
+      - if: needs.build.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: built-*-${{ needs.ahead.outputs.tree }}
+          path: built
+          merge-multiple: true
+      - name: All of them, each platform once
+        run: |
+          mv built/manifests manifests
+          ls -l built/out manifests
+          if [ "$(find manifests -name 'latest-*.json' | wc -l)" -ne 5 ]; then echo "::error::Not every platform was built"; exit 1; fi
       # The notes in the tag's message (0261), as the draft job takes them (without Kuraa Notes' section, 0636): for
       # latest.json, which the app shows (0262).
       - name: The release's notes, from its tag
@@ -428,7 +345,7 @@ jobs:
       - name: Add them to the draft
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber manifests/latest.json
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber built/out/* manifests/latest.json
 
   # The server's release key is used in jobs of its own (0112), with no checkout and nothing installed: no dependency's
   # code runs where the key is. One says the public key, which the build (no secret) puts in the server; another
@@ -794,8 +711,8 @@ jobs:
   # among its needs so that its release, and its appcast, are ready before Kuraa's is published, and are not what holds
   # it back.
   publish:
-    needs: [tag, draft, build, manifests, server-sign, kits, notes, notes-draft, notes-mac]
-    if: ${{ !cancelled() && needs.draft.result == 'success' && needs.build.result == 'success' && needs.manifests.result == 'success' && needs.server-sign.result == 'success' && needs.kits.result == 'success' }}
+    needs: [tag, draft, manifests, server-sign, kits, notes, notes-draft, notes-mac]
+    if: ${{ !cancelled() && needs.draft.result == 'success' && needs.manifests.result == 'success' && needs.server-sign.result == 'success' && needs.kits.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}
@@ -1198,7 +1115,7 @@ jobs:
   # Not published: a job failed, or the run was cancelled. The deployment says so (the release stays a draft). Kuraa
   # Notes' jobs are not among those: a failure of theirs leaves Kuraa's release as it is.
   failed:
-    needs: [tag, draft, build, manifests, server-key, server, server-sign, kits, publish]
+    needs: [tag, draft, ahead, build, manifests, server-key, server, server-sign, kits, publish]
     if: always() && needs.draft.outputs.deployment != '' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     env:

@@ -36,7 +36,7 @@ describe('a Khaani project’s observations on a calendar (0604)', () => {
     expect(step('week', '2026-12-29', 1)).toBe('2027-01-05');
     expect(step('month', '2026-12-29', -1)).toBe('2026-11-29');
     expect(weekOf('2026-12-10', 1)).toEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
-    expect(span('list', '2026-12-10', 1)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+    expect(span('month', '2026-12-10', 1)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
     expect(span('week', '2026-12-10', 1)).toEqual({ from: '2026-12-07', to: '2026-12-13' });
   });
 

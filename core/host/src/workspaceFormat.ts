@@ -64,7 +64,7 @@ export const WORKSPACE_KINDS: Readonly<Record<string, WorkspaceKind>> = {
   // the notes app does not read), so that nothing is written to the notes but Markdown; its notes named by their files,
   // and Search built in, as the notes app has them; a `.txt` note read as Markdown (0888), as the notes app reads it:
   // notes kept by other notes apps before are plain text, which is Markdown.
-  [NOTES]: { types: ['pandoc-markdown'], features: ['search'], parameters: { naming: 'file', search: 'built-in', reads: { '.txt': 'pandoc-markdown' } } },
+  [NOTES]: { types: ['pandoc-markdown'], features: ['search'], parameters: { naming: 'file', search: 'built-in', order: 'newest', reads: { '.txt': 'pandoc-markdown' } } },
 };
 
 /** The core's names a host writes into a workspace it may change: every one, but a kind's where the workspace is not of it. */

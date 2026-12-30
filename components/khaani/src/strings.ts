@@ -129,12 +129,15 @@ export const S = {
   // The observations' calendar (0604), on the Field page.
   calendar: 'Observations by day',
   calendarView: 'Show',
-  calendarViews: { month: 'Month', week: 'Week', list: 'List' } as Record<'month' | 'week' | 'list', string>,
+  calendarViews: { month: 'Month', week: 'Week' } as Record<'month' | 'week', string>,
   calendarToday: 'Today',
-  calendarBack: (view: 'month' | 'week' | 'list') => (view === 'week' ? 'The week before' : 'The month before'),
-  calendarOn: (view: 'month' | 'week' | 'list') => (view === 'week' ? 'The week after' : 'The month after'),
+  calendarBack: (view: 'month' | 'week') => (view === 'week' ? 'The week before' : 'The month before'),
+  calendarOn: (view: 'month' | 'week') => (view === 'week' ? 'The week after' : 'The month after'),
   calendarDay: (day: string, x: number) => `${day}: ${plural(x, 'observation', 'observations')}. Show its week`,
-  calendarNone: (when: string) => `No observations in ${when}.`,
+  /** ＋ on a day (1108): an observation made that day, its title asked. */
+  calendarAdd: (day: string) => `New observation, ${day}`,
+  calendarAddAsk: (day: string) => `Title of the observation, ${day}`,
+  calendarAddOk: 'Create',
   calendarUndated: (x: number) => `${plural(x, 'observation says', 'observations say')} no day.`,
   calendarSeeAll: 'See every observation',
   // Under an observation's title (0604): its field memos, and a new one begun as a copy of it.

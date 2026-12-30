@@ -31,8 +31,8 @@ export const POINTS = Object.freeze({
   // 1.3: a file kept beside a document that is not there says which (`NavigationFile.besideGone`, 0800). 1.4: one file
   // edited alone told with it (`onChange`'s `file`, 0835). 1.5: the files opened lately here (`recent`, 0955).
   // 1.6: a file a link names not yours to read (`notYours`, 0960). 1.7: a document opened while it is made
-  // (`openWhenMade`, 1016).
-  'kuraa.page.files': '1.7', // service point
+  // (`openWhenMade`, 1016). 1.8: when a file last changed, where the newest are listed first (`NavigationFile.modified`, 1108).
+  'kuraa.page.files': '1.8', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but
@@ -58,7 +58,8 @@ export const POINTS = Object.freeze({
   // workspaces' menu without its Settings (`workspaceMenu`'s `o.settings`, 0770). 2.6: where the open workspace has its
   // search, a view or built in (`workspace().search`, 0877, 0878). 2.7: the open workspace not all here yet, and what it
   // waits for (`ConnectionInfo.waiting`, 0868's trial). 2.8: how far it has come, a bar (`ConnectionInfo.waiting.bar`, 0927).
-  'shell.surfaces': '2.8', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
+  // 2.9: a document made by its title (`NavigationRegion.newNamed`, 1108).
+  'shell.surfaces': '2.9', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,
@@ -103,7 +104,8 @@ export const POINTS = Object.freeze({
   'shell.views': '1.3', // contribution point, passed on by the navigation frame (NavigationRegion.views())
   'shell.popup-menus': '1.0', // contribution point
   'shell.citing': '1.0', // contribution point, passed on by kuraa.page (provider('citing'))
-  'shell.search': '1.0', // contribution point, passed on by the navigation frame (NavigationRegion.search())
+  // shell.search 1.1: the field told whether anything was found (`SearchField.found`, 1108).
+  'shell.search': '1.1', // contribution point, passed on by the navigation frame (NavigationRegion.search())
   'shell.open-link': '1.0', // contribution point, passed on by kuraa.page.window (openLink()) and kuraa.page (provider('openLink'))
   'shell.folder-text': '1.0', // contribution point, passed on by kuraa.page.files (folderText())
   'shell.theme-editor': '1.3', // contribution point

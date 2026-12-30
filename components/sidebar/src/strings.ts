@@ -23,6 +23,8 @@ export const S = {
   intoTip: (name: string) => `Goes into ${name}. Click to choose another workspace.`,
   /** ‹ in the bar above Search (0190, 0276): back to the view it was opened over. */
   back: (first: string) => `Back to ${first}`,
+  /** The field built in above a notes workspace's files (1108), where Return makes a note of what is typed. */
+  searchOrMake: 'Search or create',
   /** × in the search field: what is typed cleared (0156). */
   clearSearch: 'Clear the search',
 };

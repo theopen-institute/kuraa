@@ -5,14 +5,15 @@
 // (0144), all in one grid, each column lined up; its text below. Each value is
 // the document's own field, else the set's default, its placeholder (taken, not
 // written; 0278); a value set here is written into the document's header, open
-// or not, and only then. A row's ↗ (or its text) opens the document; a new one is added at
+// or not, and only then. A row's title (or its text) opens the document; a new one is added at
 // the top by its title (0681), given what the filters set (0278). Rows are dragged to arrange them, or moved by Alt+↑/↓
 // (the folder's order, the file tree's too), while no sort is chosen; and dragged out, as the file tree's rows are
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
 // the top, under where they were typed, newest first, until the list is sorted, filtered or arranged again (0388, 0681); a row changed here
 // while it is sorted stays where it was until you are done in the list (0540, 0650). Where its columns do not fit the width it has (a phone's, a
 // narrow pane's), it is a list of documents, not a table (0546): each its title, its first checkbox before it, its
-// values after it as they read, pressed for a sheet of its fields.
+// values after it as they read, pressed for a sheet of its fields. A picture or a PDF in the folder has a row too
+// (1108): its name, which opens it, and no fields.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Directive } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
@@ -92,7 +93,7 @@ let chain: Promise<unknown> = Promise.resolve();
  * A document of the set opened by a click (0192): ⌘ a tab of its own, ⌥ beside; a plain click where the set says (0490,
  * 0541: as a page, in place of the set, in a peek over it, in a new tab or in a new pane beside).
  */
-function openRow(path: string, e: MouseEvent) {
+function openRow(path: string, e: MouseEvent | KeyboardEvent) {
   openAs(path, openIn(e));
 }
 /** A document of the set opened: here where the set says, else as asked (a tab of its own, beside). */
@@ -145,10 +146,18 @@ const untitled = (i: SetItem) => !i.title && typeof i.fields.title === 'string';
 const shownTitle = (i: SetItem) => (untitled(i) ? '' : (i.title ?? navTitle.value.get(i.path) ?? nameOf(i.path).replace(/\.[^.]+$/, '')));
 const titleOf = (i: SetItem) => shownTitle(i) || S.untitled;
 
-/** Its documents in the folder's order (those it does not name, after). */
+/**
+ * The folder's files that are not documents and are shown as they are (0198: a picture, a PDF), each a row of its name
+ * (1108): dropped on a set, they were in its folder and seen nowhere.
+ */
+const fileItems = computed(() => files.value
+  .filter((f) => f.type && f.path.startsWith(prefix) && !f.path.slice(prefix.length).includes('/') && !ctx.files.typeOf(f.path))
+  .map((f): SetItem => ({ path: f.path, title: nameOf(f.path), fields: {}, body: '', file: true })));
+const all = computed(() => [...items.value, ...fileItems.value]);
+/** Its documents and those files in the folder's order (those it does not name, after). */
 const ordered = computed(() => {
   const at = new Map(names.value.map((n, i) => [n, i]));
-  return [...items.value].sort((a, b) => (at.get(nameOf(a.path)) ?? 1e9) - (at.get(nameOf(b.path)) ?? 1e9) || a.path.localeCompare(b.path));
+  return [...all.value].sort((a, b) => (at.get(nameOf(a.path)) ?? 1e9) - (at.get(nameOf(b.path)) ?? 1e9) || a.path.localeCompare(b.path));
 });
 /**
  * The rows changed here while the list is sorted (0540), each as it was before its first change: sorted by that, so that
@@ -254,10 +263,10 @@ const columns = computed(() => (set.value ? columnsOf(set.value) : [null]).filte
 /**
  * One grid for the whole list, its rows sharing its columns (subgrid), so each column lines up from the heading down:
  * each property's as wide as its heading or its widest value (0278; a long text's no wider than 20em), the title
- * taking what is left, then ↗.
+ * taking what is left.
  */
 const width = (p: Property | null) => (!p ? 'minmax(12em, 1fr)' : p.type === 'checkbox' || isInnate(p.key) ? 'max-content' : 'fit-content(20em)');
-const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width), '26px'].join(' ') }));
+const grid = computed(() => ({ gridTemplateColumns: columns.value.map(width).join(' ') }));
 /** The title's column, as the grid counts (from 1): where a document's text starts below it, and a new one's title is typed. */
 const titleColumn = computed(() => columns.value.indexOf(null) + 1);
 
@@ -357,7 +366,7 @@ const above = computed(() => {
   return parts.slice(0, -1).map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }));
 });
 const views = computed(() => tab.folderViews());
-const summary = computed(() => S.summary(items.value.length, rows.value.length));
+const summary = computed(() => S.summary(all.value.length, rows.value.length, fileItems.value.length > 0));
 
 // The toolbar's parts (0535): Filter and Columns each drop down from its button, a popover of the window's (closed by
 // Escape, a press outside, the button again, or another opened); Sort is a menu of the fields and which way.
@@ -667,6 +676,11 @@ function enter(e: KeyboardEvent) {
   e.preventDefault();
   el.blur();
 }
+/** Enter in a title: what is typed kept; with ⌘ or Ctrl, its document opened too, as a click on it opens it. */
+function enterTitle(e: KeyboardEvent, i: SetItem) {
+  (e.target as HTMLInputElement).blur();
+  if (e.metaKey || e.ctrlKey) openAs(i.path, 'here');
+}
 function revert(e: Event, i: SetItem, key: string) {
   forgetDraft(i, key);
   (e.target as HTMLElement).blur();
@@ -814,7 +828,7 @@ async function add(a: { key: number; title: string; picture?: File }): Promise<s
 /** ↓ in the field for a new document, nothing typed in it: to the row under it, its title, to fill that row in (0681). */
 function toRowBelow(e: KeyboardEvent) {
   if (newTitle.value || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const first = rows.value[0];
+  const first = rows.value.find((i) => !i.file);
   const input = first && (e.currentTarget as HTMLElement).closest('.sets-rows')?.querySelector<HTMLInputElement>(`[data-testid="set-item-title:${CSS.escape(first.path)}"]`);
   if (!input) return;
   e.preventDefault();
@@ -931,7 +945,7 @@ function nudge(e: KeyboardEvent, i: SetItem) {
   void nav.place(i.path, folder, placeBeside(nameOf(i.path), nameOf(other.path), e.key === 'ArrowUp' ? 'before' : 'after'));
 }
 /**
- * A row's title, clicked: the document opened, where the set says (0493), as ↗ opens it. It is also the row's grip, to
+ * A row's title, clicked: the document opened, where the set says (0493). It is also the row's grip, to
  * drag it (its field takes no pointer until it is typed in, so a drag from it is the row's, not a selection of its
  * text: 0372). Typed in once ✎ or Tab has put the caret there; a click in it then is the field's.
  */
@@ -1026,7 +1040,6 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
               <button type="button" :title="S.sortHeader(p.name)" :data-testid="`set-head:${p.key}`" @click="sortBy(p.key)">{{ p.name }}{{ sortMark(p.key) }}</button>
             </span>
           </template>
-          <span role="columnheader" />
         </div>
 
         <form class="sets-row sets-new" @submit.prevent="addItem(true)">
@@ -1070,7 +1083,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         >
           <!-- As a list (0546): its first checkbox, its title (wrapping), its values as they read, its text. -->
           <template v-if="narrow">
-            <span v-if="lead" :class="['sets-card-check', { 'sets-imputed': cell(i, lead).imputed }]">
+            <span v-if="lead && !i.file" :class="['sets-card-check', { 'sets-imputed': cell(i, lead).imputed }]">
               <input
                 type="checkbox"
                 :checked="cell(i, lead).value === true"
@@ -1095,6 +1108,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
               />
               <span v-else :class="['sets-card-title-text', { 'sets-untitled': !titleText(i) }]" :data-testid="`set-card-title:${i.path}`">{{ titleText(i) || S.untitled }}</span>
               <button
+                v-if="!i.file"
                 type="button"
                 class="sets-x sets-rename"
                 :title="S.rename(titleOf(i))"
@@ -1105,7 +1119,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
               >✎</button>
             </span>
             <button
-              v-if="cardColumns.length"
+              v-if="cardColumns.length && !i.file"
               type="button"
               class="sets-card-values"
               :aria-label="S.fieldsOf(titleOf(i))"
@@ -1133,17 +1147,21 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           <template v-else>
           <template v-for="p in columns" :key="p?.key ?? ' title'">
             <span v-if="!p" role="cell" class="sets-cell sets-item-title" :title="S.open(titleOf(i))" @click="clickTitle(i, $event)">
+              <!-- A file that is not a document (1108): its name, not typed in here (Rename… in its menu). -->
+              <span v-if="i.file" class="sets-file" role="link" tabindex="0" :data-testid="`set-file:${i.path}`" @keydown.enter.prevent="openRow(i.path, $event)">{{ titleOf(i) }}</span>
               <input
+                v-else
                 :value="titleText(i)"
                 :placeholder="S.untitled"
                 :aria-label="S.title"
                 :data-testid="`set-item-title:${i.path}`"
                 @input="typed(i, 'title', ($event.target as HTMLInputElement).value)"
                 @change="saveTitle(i, ($event.target as HTMLInputElement).value)"
-                @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+                @keydown.enter.prevent="enterTitle($event, i)"
                 @keydown.esc="revert($event, i, 'title')"
               />
               <button
+                v-if="!i.file"
                 type="button"
                 class="sets-x sets-rename"
                 :title="S.rename(titleOf(i))"
@@ -1153,6 +1171,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
                 @click.stop="renameTitle($event)"
               >✎</button>
             </span>
+            <span v-else-if="i.file" role="cell" class="sets-cell" />
             <span v-else role="cell" :class="['sets-cell', { 'sets-num': p.type === 'number', 'sets-check': p.type === 'checkbox', 'sets-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
               <span
                 v-if="isInnate(p.key)"
@@ -1193,9 +1212,6 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
               >×</button>
             </span>
           </template>
-          <span role="cell" class="sets-cell">
-            <button type="button" class="sets-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="openRow(i.path, $event)">↗</button>
-          </span>
           <button
             v-if="set.list.body"
             type="button"
@@ -1208,7 +1224,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           </template>
         </div>
 
-        <p v-if="!items.length && !adding.length" class="sets-muted sets-empty">{{ S.empty }}</p>
+        <p v-if="!all.length && !adding.length" class="sets-muted sets-empty">{{ S.empty }}</p>
         <p v-else-if="!rows.length && !adding.length" class="sets-muted sets-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
 
       </div>

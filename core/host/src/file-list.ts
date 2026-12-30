@@ -39,6 +39,8 @@ export interface TreeEntry {
   besideGone?: string;
   /** The owner's (0687): a file of a space whose readers leave them out, held (0110) but kept from their list. */
   unlisted?: true;
+  /** When it last changed on this disk, in ms, where the workspace's files are ordered by that (1108). */
+  modified?: number;
 }
 
 /** What the file list remembers of a file not open in a room: its title, conflicts and why it cannot open, with when it was read. */
@@ -106,10 +108,12 @@ export class FileList {
     }
     // A link (git keeps them as they are) is listed, never opened or read.
     if (s.isSymbolicLink()) return { path, type: null, cannotOpen: 'A link to somewhere else: the app does not open links' };
+    // A workspace listing its newest first (1108; a notes workspace's): each file with when it last changed.
+    const changed = this.host.parameters().order === 'newest' ? { modified: s.mtimeMs } : {};
     const type = this.host.typeFor(path);
     // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
-    if (!type) return { path, type: shownTypeFor(this.host.shown, path)?.id ?? null };
-    const entry: TreeEntry = { path, type: type.id };
+    if (!type) return { path, type: shownTypeFor(this.host.shown, path)?.id ?? null, ...changed };
+    const entry: TreeEntry = { path, type: type.id, ...changed };
     const facts = (text: string) => ({ title: type.header?.title?.read(text) ?? null, icon: iconIn(text, type), conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
     let found: Omit<FileFacts, 'stamp'>;
     const rec = this.port.roomAt(branch, path);
@@ -133,7 +137,7 @@ export class FileList {
         this.port.facts().set(path, { stamp, ...found });
       }
     }
-    if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen };
+    if (found.cannotOpen) return { path, type: null, cannotOpen: found.cannotOpen, ...changed };
     // A workspace whose documents are named by their files (0878; a notes workspace's, 0877): a document's title is its
     // file's name, as the notes app has it, whatever its header says.
     if (type.header?.title) entry.title = this.host.parameters().naming === 'file' ? noteTitle(path) : found.title;

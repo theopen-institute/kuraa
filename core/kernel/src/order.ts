@@ -9,12 +9,14 @@ import { createdAt, untitledName } from './filenames.js';
 import { inAppFolder, KEEP_FILE } from './app-files.js';
 
 /**
- * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files).
- * @since feature-kit 5.0
+ * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files); and
+ * when it last changed, where the workspace lists its newest first (1108), else absent.
+ * @since feature-kit 5.0 (`modified`: 7.1)
  */
 export interface OrderedFile {
   path: string;
   title?: string | null;
+  modified?: number;
 }
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
@@ -33,8 +35,9 @@ export const shownName = (f: OrderedFile): string => f.title || (untitled(f) && 
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /**
- * Files in the order people read them: documents without a title first (0270), the newest made first; then by title
- * (or filename), numbers in order, ignoring case; then by path.
+ * Files in the order people read them: documents without a title first (0270), the newest made first; then, where the
+ * workspace lists its newest first (1108: each file says when it changed), the last changed; then by title (or
+ * filename), numbers in order, ignoring case; then by path.
  * @since feature-kit 5.0
  */
 export const byShownName = (a: OrderedFile, b: OrderedFile): number => {
@@ -45,6 +48,7 @@ export const byShownName = (a: OrderedFile, b: OrderedFile): number => {
     const tb = createdAt(b.path)?.getTime() ?? -Infinity;
     if (ta !== tb) return tb > ta ? 1 : -1;
   }
+  if (a.modified !== undefined && b.modified !== undefined && a.modified !== b.modified) return b.modified - a.modified;
   return byName.compare(shownName(a), shownName(b)) || a.path.localeCompare(b.path);
 };
 

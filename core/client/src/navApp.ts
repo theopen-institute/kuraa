@@ -66,6 +66,7 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     newDocumentKeys: () => APP_KEYS.newDocument,
     newDocumentIn: () => parts.newDocumentIn(),
     mayMakeHere: () => parts.mayMakeHere(),
+    newNamed: (title) => files().createNamed(title, parts.newDocumentIn()),
     hideNavigation: () => parts.setNavHidden(true),
     showNavigation: () => parts.setNavHidden(false),
     navigationHidden: () => parts.navHidden(),

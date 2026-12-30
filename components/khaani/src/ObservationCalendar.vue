@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A Khaani project's observations on a calendar, on its Field page (0604, 0606): each on the day it was
-// observed (`khaani-date`, 0598; else the day its header names), a month, a week or a list of the month at a time, a
-// click opening one. The days are worked out in ./calendar.ts; weeks begin on the language's first day (./words.ts).
+// observed (`khaani-date`, 0598; else the day its header names), a month or a week at a time, a click
+// opening one, and ＋ on a day making one observed then (1108). The days are worked out in ./calendar.ts; weeks begin on the language's first day (./words.ts).
 import { computed, ref } from 'vue';
 import { byDay, CALENDAR_VIEWS, monthGrid, span, step, weekOf, type CalendarView, type Placed } from './calendar.js';
 import type { KhaaniDocument } from './method.js';
@@ -40,9 +40,6 @@ const weekdays = computed(() => weekOf(today.value, firstDay).map((d) => said(d,
 const weeks = computed(() => monthGrid(cursor.value, firstDay));
 const week = computed(() => weekOf(cursor.value, firstDay));
 const month = computed(() => cursor.value.slice(0, 7));
-/** The list: the month's days that have observations, in order. */
-const listed = computed(() => [...placed.value.days.keys()].filter((d) => d >= shown.value.from && d <= shown.value.to).sort());
-const inSpan = computed(() => listed.value.reduce((n, d) => n + on(d).length, 0));
 
 function go(n: number) {
   today.value = dayString(new Date());
@@ -52,6 +49,12 @@ function go(n: number) {
 function showWeek(day: string) {
   cursor.value = day;
   view.value = 'week';
+}
+const fullDay = (day: string) => said(day, { weekday: 'long', day: 'numeric', month: 'long' });
+/** ＋ on a day (1108): an observation dated that day, its title asked, opened to be written. */
+async function add(day: string) {
+  const title = (await p.ctx.window.ask(S.calendarAddAsk(fullDay(day)), '', S.calendarAddOk))?.trim();
+  if (title) await p.make('observation', title, { date: day });
 }
 const entryTitle = (x: Placed<KhaaniDocument>) => [x.doc.title, x.time, x.doc.location].filter(Boolean).join(' · ');
 </script>
@@ -76,7 +79,8 @@ const entryTitle = (x: Placed<KhaaniDocument>) => [x.doc.title, x.time, x.doc.lo
       <span v-for="(w, i) in weekdays" :key="`h${i}`" class="khaani-weekday">{{ w }}</span>
       <template v-for="wk in weeks" :key="wk[0]">
         <div v-for="d in wk" :key="d" class="khaani-day" :class="{ 'khaani-day-out': d.slice(0, 7) !== month, 'khaani-day-today': d === today }" :data-day="d">
-          <button type="button" class="khaani-day-number" :aria-label="S.calendarDay(said(d, { weekday: 'long', day: 'numeric', month: 'long' }), on(d).length)" @click="showWeek(d)">{{ Number(d.slice(8)) }}</button>
+          <button type="button" class="khaani-day-number" :aria-label="S.calendarDay(fullDay(d), on(d).length)" @click="showWeek(d)">{{ Number(d.slice(8)) }}</button>
+          <button type="button" class="khaani-day-add" :title="S.calendarAdd(fullDay(d))" :aria-label="S.calendarAdd(fullDay(d))" :data-testid="`khaani-calendar-add:${d}`" @click="add(d)">＋</button>
           <button v-for="x in on(d).slice(0, IN_A_DAY)" :key="x.doc.path" type="button" class="khaani-entry" :title="entryTitle(x)" :data-testid="`khaani-calendar-entry:${x.doc.path}`" @click="p.open(x.doc.path, $event)">
             <span v-if="x.time" class="khaani-entry-time">{{ x.time }}</span>{{ x.doc.title }}
           </button>
@@ -86,29 +90,15 @@ const entryTitle = (x: Placed<KhaaniDocument>) => [x.doc.title, x.time, x.doc.lo
     </div>
 
     <!-- A week: each day's observations in full. -->
-    <div v-else-if="view === 'week'" class="khaani-week" data-testid="khaani-calendar-week">
+    <div v-else class="khaani-week" data-testid="khaani-calendar-week">
       <div v-for="d in week" :key="d" class="khaani-week-day" :class="{ 'khaani-day-today': d === today }" :data-day="d">
         <span class="khaani-weekday">{{ said(d, { weekday: 'short', day: 'numeric' }) }}</span>
+        <button type="button" class="khaani-day-add" :title="S.calendarAdd(fullDay(d))" :aria-label="S.calendarAdd(fullDay(d))" :data-testid="`khaani-calendar-add:${d}`" @click="add(d)">＋</button>
         <button v-for="x in on(d)" :key="x.doc.path" type="button" class="khaani-entry" :title="entryTitle(x)" :data-testid="`khaani-calendar-entry:${x.doc.path}`" @click="p.open(x.doc.path, $event)">
           <span v-if="x.time" class="khaani-entry-time">{{ x.time }}</span>{{ x.doc.title }}
           <span v-if="x.doc.location" class="khaani-entry-place">{{ x.doc.location }}</span>
         </button>
       </div>
-    </div>
-
-    <!-- A list: the month's days with observations, in order. -->
-    <div v-else class="khaani-calendar-list" data-testid="khaani-calendar-list">
-      <p v-if="!inSpan" class="khaani-muted">{{ S.calendarNone(label) }}</p>
-      <section v-for="d in listed" :key="d" :data-day="d">
-        <h4 :class="{ 'khaani-day-today': d === today }">{{ said(d, { weekday: 'long', day: 'numeric', month: 'long' }) }}</h4>
-        <ul>
-          <li v-for="x in on(d)" :key="x.doc.path">
-            <span class="khaani-entry-time">{{ x.time ?? '' }}</span>
-            <button type="button" class="khaani-link" :data-testid="`khaani-calendar-entry:${x.doc.path}`" @click="p.open(x.doc.path, $event)">{{ x.doc.title }}</button>
-            <span v-if="x.doc.location" class="khaani-entry-place">{{ x.doc.location }}</span>
-          </li>
-        </ul>
-      </section>
     </div>
 
     <p v-if="placed.undated.length" class="khaani-muted" data-testid="khaani-calendar-undated">

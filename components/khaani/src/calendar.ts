@@ -1,9 +1,9 @@
 // A Khaani project's observations on a calendar (0604): each on the day it says it was observed (`khaani-date`, 0598;
-// its `dated`, 0602, a time of day after the day where it says one), shown a month, a week or a list at a time. What the dashboard's calendar works out, apart from how it is drawn
+// its `dated`, 0602, a time of day after the day where it says one), shown a month or a week at a time. What the calendar works out, apart from how it is drawn
 // (./ObservationCalendar.vue), so it can be tested on its own. Days are YYYY-MM-DD, where the writer is (./words.ts).
 import { addDays, dayString, weekStart } from './words.js';
 
-export const CALENDAR_VIEWS = ['month', 'week', 'list'] as const;
+export const CALENDAR_VIEWS = ['month', 'week'] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
 
 /** An observation as the calendar places it: its day, and its time of day where it says one. */
@@ -72,7 +72,7 @@ export function monthGrid(day: string, firstDay: number): string[][] {
   return weeks;
 }
 
-/** The days a view shows, first to last: a month's (its own days alone, for the list) or a week's. */
+/** The days a view shows, first to last: a month's (its own days alone) or a week's. */
 export function span(view: CalendarView, day: string, firstDay: number): { from: string; to: string } {
   if (view === 'week') {
     const w = weekOf(day, firstDay);

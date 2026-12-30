@@ -224,6 +224,12 @@ export interface NavigationRegion {
    * offered. @since shell.surfaces 2.1
    */
   mayMakeHere?(): boolean;
+  /**
+   * A new document by its title, where `newDocument` makes it, made and opened, the cursor in its text (1108: Return in
+   * the search built in, with nothing found); one there already by that name opened instead. Whether it was: false where
+   * it could not be made, once that is said. Absent from a core before it. @since shell.surfaces 2.9
+   */
+  newNamed?(title: string): Promise<boolean>;
   /** The workspace's surfaces beside the document with an icon (`Surface.icon`), to offer as buttons. */
   panelButtons(): { feature: string; id: string; label: string; keys?: string; icon: FileIcon }[];
   /** One of `panelButtons` pressed: its surface opened, or asked again where it is open. */

@@ -8,7 +8,7 @@ import { S } from './strings.js';
 
 defineProps<{ ctx: PageContext; search: { placeholder: string; hint?: string; keys?: string } }>();
 const query = defineModel<string>({ required: true });
-const emit = defineEmits<{ escape: []; down: [e: KeyboardEvent] }>();
+const emit = defineEmits<{ escape: []; down: [e: KeyboardEvent]; enter: [] }>();
 const input = useTemplateRef<HTMLInputElement>('input');
 function clear() {
   query.value = '';
@@ -44,6 +44,7 @@ defineExpose({
       data-testid="search-input"
       @keydown.esc.prevent="emit('escape')"
       @keydown.down="emit('down', $event)"
+      @keydown.enter="$event.isComposing || emit('enter')"
     >
     <kbd v-if="search.keys && !query" aria-hidden="true">{{ ctx.keyLabel(search.keys) }}</kbd>
     <button v-if="query" type="button" class="sidebar-search-clear" :title="S.clearSearch" :aria-label="S.clearSearch" data-testid="search-clear" @click="clear">

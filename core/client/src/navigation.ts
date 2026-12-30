@@ -27,6 +27,8 @@ export interface NavigationApp {
   newDocumentIn(): string;
   /** Whether you may make a file where `newDocument` makes one (0508). */
   mayMakeHere(): boolean;
+  /** A document made by its title there and opened (1108). */
+  newNamed(title: string): Promise<boolean>;
   hideNavigation(): void;
   showNavigation(): void;
   navigationHidden(): boolean;
@@ -118,6 +120,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     newDocumentKeys: () => app.newDocumentKeys(),
     newDocumentIn: () => app.newDocumentIn(),
     mayMakeHere: () => app.mayMakeHere(),
+    newNamed: (title) => app.newNamed(title),
     search: () => app.search(),
     mountSearch: (element, field) => app.mountSearch(element, field),
     onSearchAsked: (fn) => app.onSearchAsked(fn),

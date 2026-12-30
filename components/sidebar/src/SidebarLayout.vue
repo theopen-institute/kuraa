@@ -237,6 +237,9 @@ onBeforeUnmount(stopViewAsked);
 // it. What is typed is kept while another view is shown. (`query`, the field's words, is declared with the views above:
 // whether Search is open again reads it.)
 const box = useTemplateRef<InstanceType<typeof SearchBox>>('box');
+/** The query the search last found nothing for; and the one Return was pressed on before the search had answered. */
+let nothingFor: string | null = null;
+let returned: string | null = null;
 const queryListeners = new Set<() => void>();
 const downListeners = new Set<() => void>();
 const tell = (set: Set<() => void>) => {
@@ -248,7 +251,10 @@ const tell = (set: Set<() => void>) => {
     }
   }
 };
-watch(query, () => tell(queryListeners));
+watch(query, () => {
+  returned = null;
+  tell(queryListeners);
+});
 /** Where `set` put the cursor, until the field is drawn with it. */
 let settingCaret: number | null = null;
 const field: SearchField = {
@@ -274,7 +280,26 @@ const field: SearchField = {
     });
   },
   caret: () => settingCaret ?? box.value?.caret() ?? query.value.length,
+  found: (q, any) => {
+    nothingFor = any ? null : q;
+    if (returned !== q) return;
+    returned = null;
+    if (!any) void makeTyped();
+  },
 };
+/** Whether Return in the field makes a document called what is typed (1108): built in, where one may be made. */
+const makes = computed(() => builtIn.value && mayMake.value && !!nav.newNamed);
+const boxSearch = computed(() => (makes.value ? { ...search.value!, placeholder: S.searchOrMake } : search.value!));
+/** Return in the built-in field, with nothing found: a document of that title, as the notes app's box makes a note; the field emptied for the next. */
+function enter() {
+  if (!makes.value || !query.value.trim()) return;
+  if (nothingFor === query.value) void makeTyped();
+  else returned = query.value;
+}
+async function makeTyped() {
+  const typed = query.value;
+  if (makes.value && (await nav.newNamed!(typed)) && query.value === typed) query.value = '';
+}
 // What is found, below the field: once something is typed, or, for a search that says so (0217), at once.
 const searching = computed(() => searchShown.value && (query.value.trim() !== '' || !!search.value?.empty));
 const mountResults = (el: HTMLElement) => nav.mountSearch(el, field);
@@ -460,7 +485,7 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
       </div>
       <!-- Search built in (0877, 0878): its field on its own line above the files. -->
       <div v-if="builtIn" class="sidebar-search-line" data-testid="sidebar-search-line">
-        <SearchBox ref="box" v-model="query" :ctx="ctx" :search="search!" @escape="escape" @down="down" />
+        <SearchBox ref="box" v-model="query" :ctx="ctx" :search="boxSearch" @escape="escape" @down="down" @enter="enter" />
       </div>
       <!-- Search's view (0176): below its field, while something is typed, what it finds. -->
       <div v-if="searchShown" class="sidebar-search-view" role="region" :aria-label="search!.placeholder">

@@ -168,7 +168,13 @@ describe('a hub', () => {
     running.splice(running.indexOf(second), 1);
     rmSync(join(root, 'gone'), { recursive: true, force: true });
     const third = await hub(root, first.token);
-    const list = ((await (await call(third, '/hub/api/workspaces')).json()) as { workspaces: { id: string; error?: string }[] }).workspaces;
+    // Listed as opening until it has been tried (0103).
+    const listed = async (h: RunningHub) => {
+      const all = async () => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; error?: string; opening?: boolean }[] }).workspaces;
+      await until(async () => (await all()).every((w) => !w.opening), 15_000, 'every workspace tried');
+      return all();
+    };
+    const list = await listed(third);
     expect(list).toEqual([expect.objectContaining({ id: 'gone', error: expect.stringContaining('Its folder is gone') })]);
     expect((await call(third, '/w/gone/api/tree')).status).toBe(503);
     // Its folder named to the owner alone: to a request without the access code, and to whoever is not the hub's owner
@@ -181,7 +187,7 @@ describe('a hub', () => {
     running.splice(running.indexOf(third), 1);
     const notOwner = await startHub({ root, token: first.token, owner: false, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
     running.push(notOwner);
-    const theirs = ((await (await call(notOwner, '/hub/api/workspaces')).json()) as { workspaces: { id: string; error?: string }[] }).workspaces;
+    const theirs = await listed(notOwner);
     expect(theirs).toEqual([expect.objectContaining({ id: 'gone', error: 'Its folder is gone' })]);
     expect(JSON.stringify(theirs)).not.toContain(root);
     const passed = await call(notOwner, '/w/gone/api/tree');

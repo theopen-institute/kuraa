@@ -267,7 +267,8 @@ describe('joining, and staying connected', () => {
     // The round: Bee back, and waited on until it says it is done, with no waiting of the test's own after.
     await b.host.peers!.node.resume();
     const round = await b.host.peers!.node.settle(Date.now() + 30_000);
-    expect(round).toMatchObject({ met: 1, settled: true });
+    // The whole of it said where it is not done: met late, or fetching or serving all along (metMs, busyMs).
+    expect(round, JSON.stringify(round)).toMatchObject({ met: 1, settled: true });
     // Ada's device dialled again at once, not at the first lookup of the schedule (15 s on).
     expect(round.metMs).toBeLessThan(5000);
     expect(existsSync(join(dirA, 'while-away.md'))).toBe(true);

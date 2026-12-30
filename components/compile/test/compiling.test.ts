@@ -5,7 +5,7 @@ import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { bookContents, compileFolder, optionsOf } from '../src/compiling.js';
 
-function fakeContext(files: Record<string, string>, live: Record<string, string> = {}): WorkspaceContext {
+function fakeContext(files: Record<string, string>, live: Record<string, string> = {}, templates: string[] | null = null): WorkspaceContext {
   return {
     list: async () => Object.keys(files).sort(),
     read: async (p: string) => files[p] ?? null,
@@ -14,6 +14,8 @@ function fakeContext(files: Record<string, string>, live: Record<string, string>
     belongsTo: (p: string) => (p.includes('.md.files/') ? p.slice(0, p.indexOf('.md.files/') + 3) : null),
     // No feature in use says a folder has text of its own.
     folderText: () => null,
+    // Templates in use, or not.
+    service: () => templates && { list: async () => templates },
   } as unknown as WorkspaceContext;
 }
 
@@ -43,6 +45,15 @@ describe('a folder compiled through the contract (0126)', () => {
     // Where each document with a heading begins (0182): links to it go there.
     expect(book.anchors).toEqual({ 'novel/coast/cliffs.md': 'kuraa-document-1', 'novel/b.md': 'kuraa-document-2', 'novel/a.md': 'kuraa-document-3' });
     expect(book.text).toContain('# Boats {#kuraa-document-2}');
+  });
+
+  it('leaves out a templates folder in it (0211), but compiles one asked for itself', async () => {
+    const ctx = fakeContext(files, {}, ['novel/coast']);
+    expect((await bookContents(ctx, 'novel')).map((c) => c.path)).toEqual(['novel/b.md', 'novel/a.md']);
+    const book = await compileFolder(ctx, 'novel', {}, 'html');
+    expect(typeof book === 'string' ? book : book.text).not.toContain('Cliffs');
+    const templates = await compileFolder(ctx, 'novel/coast', {}, 'html');
+    expect(typeof templates === 'string' ? templates : templates.text).toContain('# Cliffs');
   });
 
   it('leaves out what is asked, puts a Word template beside a Word book, and says why there is nothing', async () => {

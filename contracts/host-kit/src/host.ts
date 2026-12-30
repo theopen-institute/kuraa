@@ -792,6 +792,11 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
   /** The workspace's files this device holds. */
   list(): Promise<string[]>;
   /**
+   * What the workspace is called.
+   * @since kuraa.host 6.8
+   */
+  workspaceName(): string;
+  /**
    * The type of a file, as this host opens it (among the formats it has on),
    * or undefined: what it is, asked of its type rather than guessed from its
    * name (0123): whether it has words (`prose`), header fields (`header`), or

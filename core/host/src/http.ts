@@ -220,14 +220,15 @@ const workspaceRoutes: Route[] = [
   served(WORKSPACE.room, async ({ host, query }) => {
     // A new document with no file yet (draft=1, 0097): opened empty, its file made when there is first something
     // in it; only where a file could be made by this person (a name that travels, a folder they may change).
-    const asked = query(z.object({ path: given('path'), draft: z.string().optional() }));
+    const asked = query(z.object({ path: given('path'), draft: z.string().optional(), name: z.string().max(200).optional().catch(undefined), date: z.iso.date().optional().catch(undefined) }));
     const draft = asked.draft === '1';
     if (draft) {
       const path = host.relPath(asked.path);
       checkPortable(path);
       if (host.peers && !(await exists(host.resolvePath(path))) && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not make ${path}`);
     }
-    const rec = await host.room(asked.path, { draft });
+    // Who makes it and the day it is for them, for what its template fills in (0211).
+    const rec = await host.room(asked.path, { draft: draft && asked.date ? { name: asked.name ?? '', date: asked.date } : draft });
     return host.describe(rec);
   }),
 

@@ -108,8 +108,14 @@ export function makeFeatureApp(state: ShellState, parts: FeatureAppParts): Featu
     newFile: (folder) => nav().newFile(folder),
     addFiles: (folder, files, paths, emptyFolders) => nav().addFiles(folder, files, paths, emptyFolders),
     deleteFile: async (p) => {
-      await filesApi().deleteFile(p);
+      const api = filesApi();
+      const { undo } = await api.deleteFile(p);
       await state.refreshTree();
+      if (!undo) return null;
+      return async () => {
+        await api.restoreDeleted(undo);
+        await state.refreshTree();
+      };
     },
     documentShown: () => !!(path() && type() && !viewing()),
     documentPath: () => (path() && type() && !viewing() ? path() : null),

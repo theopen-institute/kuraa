@@ -99,7 +99,7 @@ describe('a page part (definePage)', () => {
       clients: () => ({ 'acme.page': page }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
       window: {} as never, openFile: () => undefined, openMatch: () => undefined, documentShown: () => false, typeOf: () => undefined,
       moveFile: async (from, to) => void done.push(`move ${from} ${to}`),
-      deleteFile: async (path) => void done.push(`delete ${path}`),
+      deleteFile: async (path) => (done.push(`delete ${path}`), null),
       newFile: async (folder) => (done.push(`new ${folder}`), `${folder}/a.md`),
       place: async (path) => (done.push(`place ${path}`), true),
     });

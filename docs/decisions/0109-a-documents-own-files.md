@@ -6,7 +6,7 @@ changes: [0108]
 # 0109 · A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) and [0960](0960-links-to-private-files.md).
+> Changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md), [0960](0960-links-to-private-files.md) and [1109](1109-ten-more-open-questions-answered.md).
 <!-- /made -->
 
 **Status: built** (the folder, its permissions and spaces, references written again on a rename or
@@ -133,7 +133,7 @@ The design was reviewed once more before it was built. What it found, and what w
 - **References in the header** (`bibliography: refs.bib`) and in code (`read.csv("data.csv")`) are not
   written again.
 - **Seeing a document's files** in the app: they are hidden, with nowhere yet to list or remove them
-  (a document's ⋯ menu could).
+  (a document's ⋯ menu could). *Done in [1109](1109-ten-more-open-questions-answered.md).*
 - **Files nothing names any more** stay in the folder (and in history); removing an image from the text
   does not remove its file, so undo brings it back whole. *Known limit.*
 - **Existing `images/` folders** are left where they are, and still shown. *Known limit.*

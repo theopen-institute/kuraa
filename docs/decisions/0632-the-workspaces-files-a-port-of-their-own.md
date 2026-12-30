@@ -4,6 +4,10 @@ area: components
 ---
 # 0632 · The workspace's files, a port of their own
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1109](1109-ten-more-open-questions-answered.md).
+<!-- /made -->
+
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.6 ("A narrow `WorkspaceFiles` port; drawings,
 > shown text, outside links, linked documents, order and held deletes on it"), by
 > [0418](0418-the-core-the-shell-and-surfaces.md)'s line between fundamentals and built-in elements (§1, §3). Begins
@@ -77,7 +81,7 @@ them in the core. Read against the code, one did:
 
 - **A component's delete undone.** Subdocuments' join (a document joined to the one before it) deletes the second
   through `files.delete`; the delete is held, but its undo is dropped, so Edit › Undo cannot put it back. Whether it
-  should, and a hook for it (`files.delete` answering its undo), is the owner's: it changes what Undo does.
+  should, and a hook for it (`files.delete` answering its undo), is the owner's: it changes what Undo does. *Settled by [1109](1109-ten-more-open-questions-answered.md).*
 
 ## Versions
 

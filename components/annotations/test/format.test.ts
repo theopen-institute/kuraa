@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INLINE_CLASS, aboutOf, authorOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, toCodePoints, writePage, type Item } from '../src/format.js';
+import { INLINE_CLASS, aboutOf, authorOf, creatorColourOf, describePages, findPassage, fromCodePoints, isInline, isPage, isPoint, mergePages, ownedBy, readPage, resolvedIn, resolvingOf, selectorsFor, sentBack, toCodePoints, writePage, type Item } from '../src/format.js';
 import { annotationsFeature } from '../src/index.js';
 
 const ME = 'a'.repeat(64);
@@ -197,5 +197,40 @@ describe('an inline comment (0133)', () => {
     expect(aboutOf(c)).toMatchObject({ kind: 'passage', exact: 'the council' });
     expect(readPage(writePage([c], ME))).toEqual([c]);
     expect(describePages(null, writePage([c], ME))).toBe('1 comment added');
+  });
+});
+
+describe('a comment’s thread resolved', () => {
+  const at = (minute: number) => `2026-12-30T10:0${minute}:00.000Z`;
+  const says = (id: string, value: string, minute: number, on = 'urn:uuid:c'): Item => ({ id, type: 'Annotation', motivation: 'moderating', created: at(minute), body: { type: 'TextualBody', value, purpose: 'moderating' }, target: on });
+  const reply = (id: string, minute: number): Item => ({ id, type: 'Annotation', motivation: 'replying', created: at(minute), body: { value: 'Well.' }, target: 'urn:uuid:c' });
+  const c = comment('urn:uuid:c', 'Which?');
+
+  it('is so by the last word on it, whoever’s, in whatever order they are read', () => {
+    const resolvedBy = (...items: Item[]) => {
+      const there = [...resolvedIn([c, ...items])];
+      expect([...resolvedIn([...items].reverse())]).toEqual(there);
+      return there;
+    };
+    expect(resolvedBy(reply('r', 1))).toEqual([]);
+    expect(resolvedBy(reply('r', 1), says('a', 'resolved', 2))).toEqual(['urn:uuid:c']);
+    // Two people at once; reopened by a third; a reply made since.
+    expect(resolvedBy(says('a', 'resolved', 2), says('b', 'resolved', 2))).toEqual(['urn:uuid:c']);
+    expect(resolvedBy(says('a', 'resolved', 2), says('b', 'resolved', 2), says('d', 'reopened', 3))).toEqual([]);
+    expect(resolvedBy(says('a', 'resolved', 2), reply('r', 3))).toEqual([]);
+    // Said at the same moment: one of them, the same on every device.
+    resolvedBy(says('a', 'resolved', 2), says('b', 'reopened', 2));
+    // Another's thread, and a word this version does not know (0268: a comment taken down), are nothing to it.
+    expect(resolvedBy(says('a', 'resolved', 2, 'urn:uuid:other'))).toEqual(['urn:uuid:other']);
+    expect(resolvingOf(says('a', 'taken down', 2))).toBeNull();
+  });
+
+  it('is said in a few words, and sent back with the comments of an import', () => {
+    const page = writePage([c, says('urn:uuid:a', 'resolved', 2)], ME);
+    expect(describePages(writePage([c], ME), page)).toBe('1 comment resolved');
+    expect(describePages(page, writePage([c, says('urn:uuid:b', 'reopened', 3)], ME))).toBe('1 comment reopened');
+    expect(describePages(page, null)).toBe('1 comment removed');
+    const back = readPage(sentBack({ person: ME, mine: page, there: null, from: 'w', document: 'p01.md' }) ?? null);
+    expect([...resolvedIn(back)]).toEqual(['urn:uuid:c']);
   });
 });

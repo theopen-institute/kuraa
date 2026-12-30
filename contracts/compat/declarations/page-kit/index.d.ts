@@ -1279,7 +1279,7 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.2";
-    readonly 'kuraa.page.files': "1.8";
+    readonly 'kuraa.page.files': "1.9";
     readonly 'kuraa.page.window': "1.4";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.9";
@@ -2175,10 +2175,12 @@ interface PageFiles {
     move(from: string, to: string): Promise<void>;
     /**
      * A file (or a folder, all in it) deleted, as navigation's Delete… does once the person says so, without asking: the
-     * feature has asked. Committed; anyone with it open is told. Rejects, saying why, where it cannot be.
+     * feature has asked. Committed; anyone with it open is told. Rejects, saying why, where it cannot be. What puts it
+     * back (since kuraa.page.files 1.9, 1109), as an undo does, rejecting where that cannot be; null where nothing of it
+     * was held. The feature undoes with it what it did with the delete (prosemirror-kit's `UNDO_WITH`).
      * @may workspace.delete
      */
-    delete(path: string): Promise<void>;
+    delete(path: string): Promise<(() => Promise<void>) | null>;
     /**
      * A new document in a folder ('' the top), opened with the cursor in its text, as navigation's ＋ makes one: its path
      * once made, or null.

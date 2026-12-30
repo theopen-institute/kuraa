@@ -13,9 +13,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { compileFeature } from '@kuraa-writer/compile';
 import { linksFeature } from '@kuraa-writer/links';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { templatesFeature } from '@kuraa-writer/templates';
+import { wordsFeature } from '@kuraa-writer/words';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from './kuraa-host.js';
 
@@ -65,13 +67,13 @@ describe('Templates', () => {
     writeFileSync(join(dir, 'novel/one.md'), '---\ntitle: One\nstatus: Draft\n---\n\nIt began at sea.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [linksFeature, templatesFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [linksFeature, compileFeature, wordsFeature, templatesFeature] });
   });
 
   const clients: HeadlessClient[] = [];
   /** A draft's room (New document, 0097), joined: what it begins with. */
-  const draft = async (path: string) => {
-    const { room } = (await (await api(`/api/rooms?path=${encodeURIComponent(path)}&draft=1`)).json()) as { room: string };
+  const draft = async (path: string, by = '') => {
+    const { room } = (await (await api(`/api/rooms?path=${encodeURIComponent(path)}&draft=1${by}`)).json()) as { room: string };
     const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ANA, schema: pandocMarkdown.schema });
     clients.push(c);
     await c.ready;
@@ -170,6 +172,49 @@ describe('Templates', () => {
     await send('POST', 'default', { folder: '', template: 'Templates/chapter.md' });
     expect(read('.kuraa-templates.yml')).toContain('new: Templates/chapter.md');
     expect(pandocMarkdown.serialize((await draft('untitled-top02.md')).read())).toContain('Opening line.');
+  });
+
+  it('fills in the date, the name and the folder as a document is made from a template, which keeps the words', async () => {
+    const LOG = '---\ntitle: Log {{date}}\nauthor: "{{name}}"\n---\n\n{{name}}, in {{folder}}, {{weather}}.\n';
+    writeFileSync(join(dir, 'Templates/log.md'), LOG);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A log');
+    await until(() => get('templates'), (r) => JSON.stringify(r.body.templates).includes('log.md'), 'the template listed');
+    // The title it begins its documents with, for the dialog.
+    const { templates } = (await (await api('/api/features/templates/templates?folder=novel&date=2026-12-30', { headers: by })).json()) as { templates: { path: string; begins?: string }[] };
+    expect(templates.filter((t) => t.begins)).toEqual([{ path: 'Templates/log.md', title: 'Log {{date}}', folder: 'Templates', begins: 'Log 2026-12-30' }]);
+    // New from template…: whoever asks, on their day.
+    expect((await send('POST', 'new', { template: 'Templates/log.md', folder: 'novel', title: 'Sea', date: '2026-12-30' })).status).toBe(200);
+    expect(read('novel/sea.md')).toMatch(/title: Sea\nauthor: "?Ana Lima"?\n[\s\S]*\nAna Lima, in novel, \{\{weather\}\}\.\n/);
+    // A draft from the folder's template, for whoever opens it: its title there to be changed, and nothing on disk while it is as it began.
+    await send('POST', 'default', { folder: 'novel', template: 'Templates/log.md' });
+    const c = await draft('novel/untitled-ef56g.md', '&name=Ana%20Lima&date=2020-01-02');
+    const begun = pandocMarkdown.serialize(c.read());
+    expect(pandocMarkdown.header!.title!.read(begun)).toBe('Log 2020-01-02');
+    expect(begun).toContain('Ana Lima, in novel, {{weather}}.');
+    c.write(pandocMarkdown.parse(begun.replace('novel,', 'novel, dry,')).doc);
+    await until(async () => existsSync(join(dir, 'novel/untitled-ef56g.md')), (there) => there, 'the file made');
+    // Typed in and taken away again at once: as it began, on whatever day.
+    const same = await draft('novel/untitled-gh78i.md', '&name=Ana%20Lima&date=2020-01-02');
+    const was = pandocMarkdown.serialize(same.read());
+    same.write(pandocMarkdown.parse(was.replace('novel,', 'novel, dry,')).doc);
+    same.write(pandocMarkdown.parse(was).doc);
+    await new Promise((r) => setTimeout(r, 600));
+    expect(existsSync(join(dir, 'novel/untitled-gh78i.md'))).toBe(false);
+    // A template made from a template keeps the words.
+    await send('POST', 'new', { template: 'Templates/log.md', folder: 'Templates/people', title: 'Talk', date: '2026-12-30' });
+    expect(read('Templates/people/talk.md')).toContain('{{name}}, in {{folder}}');
+    expect(read('Templates/log.md')).toBe(LOG);
+  });
+
+  it('leaves its templates out of the words written each day and of a book of the folder they are in', async () => {
+    const ask = async (path: string) => (await (await api(`/api/features/${path}`, { headers: by })).json()) as Record<string, unknown>;
+    // It began at sea: one.md's words alone, of all committed today.
+    const { days } = (await ask('words/days?since=2020-01-01')) as { days: { people: { net: number }[] }[] };
+    expect(days.map((d) => d.people.map((p) => p.net))).toEqual([[4]]);
+    const book = async (folder: string) => ((await ask(`compile/contents?folder=${folder}`)).items as { path: string }[]).map((i) => i.path);
+    expect(await book('')).toEqual(['novel', 'novel/one.md']);
+    expect(await book('Templates')).toEqual(['Templates/people', 'Templates/people/hero.md', 'Templates/scene.md', 'Templates/chapter.md']);
   });
 
   it('names only templates, and none again; the file kept while it says something', async () => {

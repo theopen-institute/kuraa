@@ -22,7 +22,8 @@ export const POINTS = Object.freeze({
   // 1.6 (0537): an edit may be an undo step of its own (`UNDO_STEP`).
   // 1.8 (0906): the contributions to the format's own points, handed on by the editor (`EditorContext.contributions`).
   // 1.9 (1000 M3): an editor module's commands as the app's menus list them (`menu`), the core naming none.
-  'kuraa.prosemirror': '1.9', // contribution and service point
+  // 1.10 (1109): what is undone with an edit, outside the text (`UNDO_WITH`).
+  'kuraa.prosemirror': '1.10', // contribution and service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

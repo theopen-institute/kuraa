@@ -1067,7 +1067,7 @@ export class Hub implements HubServed, HubParts {
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
-    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, away: () => this.away, device: this.deviceState, pastVersions: this.device.pastVersionsSetting, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, away: () => this.away, device: this.deviceState, pastVersions: this.device.pastVersionsSetting, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), formatOptions: (type: string) => this.device.optionsOf(type), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? this.withOptions({ engines: [], ...base.run }) : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: this.withOptions(s.run), timings: s.timings };

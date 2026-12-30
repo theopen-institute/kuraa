@@ -18,7 +18,7 @@ let asked = 0;
 export async function load(ctx: PageContext): Promise<void> {
   const n = ++asked;
   try {
-    const r = await ctx.route(TEMPLATES);
+    const r = await ctx.route(TEMPLATES, { query: {} });
     if (n !== asked) return;
     const same = r.folders.length === folders.value.length && r.folders.every((f, i) => f === folders.value[i]);
     // Templates, and the shapes offered beside them (0591 §2): the dialog is offered where there is either.

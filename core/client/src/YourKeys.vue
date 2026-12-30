@@ -27,7 +27,7 @@ import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
 import type { DeviceAsking, PersonInfo, PersonShell, ServerAccountInfo, Shell } from './shell.js';
-import { ago } from './labels.js';
+import { ago, longUnused } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import { devicesWithBrowsers, identityHolder, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
@@ -472,6 +472,10 @@ const byHereAndSeen = (a: KeyRow, b: KeyRow) => Number(b.here) - Number(a.here) 
 // The server device each browser signs in through: as your identity said with its vouch (0550), else as your settings say.
 const serversOf = computed(() => ({ ...browserServers.value, ...Object.fromEntries((me.value?.keys ?? []).filter((k) => k.within).map((k) => [k.key, k.within!])) }));
 const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, serversOf.value).sort(byHereAndSeen));
+/** Those not seen for three months (1109), but the one keeping your identity, folded under one line until it is pressed. */
+const unused = computed(() => devices.value.filter((d) => !d.here && d.key !== holderKey.value && longUnused(d.seen)));
+const unusedShown = ref(false);
+const listed = computed(() => [...devices.value.filter((d) => !unused.value.includes(d)), ...(unusedShown.value ? unused.value : [])]);
 /** What a row says beside its name: a server device's one browser by name (several are listed beneath it), and when last seen. */
 const facts = (d: DeviceRow) =>
   [d.removedBefore ? S.account.removedBefore : null, d.serverDevice ? S.account.serverDevice : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
@@ -849,7 +853,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <h4 class="account-head">{{ S.account.devices }}</h4>
           <!-- Each a line as People's (MemberRow): what is worth a glance, the whole of it opening the device's own view. -->
           <ul class="account-devices">
-            <li v-for="d in devices" :key="d.key" :class="{ here: d.here }" :data-testid="`device-row:${d.name}`">
+            <li v-for="d in listed" :key="d.key" :class="{ here: d.here, unused: unused.includes(d) }" :data-testid="`device-row:${d.name}`">
               <button type="button" class="member-row" :data-testid="`device:${d.name}`" @click="openDevice(d)">
                 <span class="account-device-name" :title="d.names.length > 1 ? d.names.join(', ') : undefined">{{ d.name }}</span>
                 <span v-if="d.here" class="device-tag">{{ S.account.thisDevice }}</span>
@@ -857,8 +861,10 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                 <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
                 <span class="member-go" aria-hidden="true">›</span>
               </button>
+              <button v-if="unused.includes(d) && removableHere(d)" type="button" :title="S.account.removeTitle(d.name)" :data-testid="`remove-unused:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
             </li>
           </ul>
+          <button v-if="unused.length" type="button" class="link" :aria-expanded="unusedShown" data-testid="unused-devices" @click="unusedShown = !unusedShown">{{ S.devices.longUnused(unused.length) }}</button>
           <!-- Add a device… (0772): a button under the list, not a row like the devices', which are things to open.
                Sign out… is beside You's name (SettingsWindow, 0772). -->
           <div class="account-device-actions menu-actions" data-testid="device-actions">
@@ -1004,6 +1010,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 .add-kind-about { display: block; margin: 2px 0 0; }
 /* Each row a MemberRow (0767), with its own padding, as Your servers' list. */
 .account-devices { list-style: none; margin: 0 0 12px; padding: 0; display: grid; }
+.account-devices .unused { display: flex; align-items: center; gap: var(--sp-8); }
 .account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }
 .account-device-remove { margin-left: auto; }

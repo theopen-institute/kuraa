@@ -148,7 +148,7 @@ export interface FeatureApp {
   newFile(folder?: string): Promise<string | null>;
   /** Files from outside added to a folder as they are, as a drop on the file list adds them (0297, 0571): their paths. */
   addFiles(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
-  deleteFile(path: string): Promise<void>;
+  deleteFile(path: string): Promise<(() => Promise<void>) | null>;
   /** A file shown by its format's view inside a contribution (`shown.view`); none where the page has none. */
   shownView?(): ShownView | null;
   /** How the open workspace syncs, as facts (0417 §6: `kuraa.sync-state`); none where not given. */

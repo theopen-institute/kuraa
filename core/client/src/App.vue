@@ -72,6 +72,7 @@ import { addBlockRenderer, blocksService, installBlockDownloads } from './blockD
 import ErrorBanner from './ErrorBanner.vue';
 import { explain, newerData } from './errors.js';
 import { loadServersYouRun } from './serversYouRun.js';
+import { ownFilesOf } from './tree.js';
 import FileActions from './FileActions.vue';
 import { useFileOps } from './fileOps.js';
 import FallbackMenu from './FallbackMenu.vue';
@@ -1844,7 +1845,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
 
     <NoticeToast :notice="shownNotice" @dismiss="dismissNotice" />
 
-    <FileActions v-if="ready" />
+    <FileActions v-if="ready" :read-only="readOnly" :registry="hostRegistry" />
     <ContextMenu v-if="coreMenu" :x="coreMenu.x" :y="coreMenu.y" :items="coreMenu.items" @close="closeCoreMenu" />
     <FilesList v-if="listingFiles && ready" :files="shownFiles" @open="select" @close="listingFiles = false" />
     <FilesList
@@ -1867,7 +1868,9 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :feature-menu="featureMenu()"
       :feature-footer="featureFooter()"
       :open-in="!!openInHow && !drafts.has(path!)"
+      :own-files="ownFilesOf(path, shellState.fileByPath.value, hostRegistry).length > 0"
       @open-in="void openInApp(path!)"
+      @files="fileOps.dialogs.ownFiles.value = path"
       @toggle-source="showSource = !showSource"
       @toggle-format-bar="formatBar.set(!formatBar.shown.value)"
       @help="toggleHelp"

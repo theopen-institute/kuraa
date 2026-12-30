@@ -9,7 +9,7 @@
 // file's right-click menu, 0794), a ＋ in the page's margin to comment on it, and a card at a mark with its thread (the
 // comment and its replies, as an inline comment's), or a highlight's maker, and Remove.
 import type { FeatureMenuItem, FileSelection, Json, PassageMark } from '@kuraa-writer/page-kit';
-import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa-writer/annotations/contract';
+import { SHOWN, SUFFIX, aboutOf, creatorColourOf, findPassage, kindOf, readPage, resolvedIn, selectorsFor, textOf, type AnnotatedFile, type ClientKind, type Item } from '@kuraa-writer/annotations/contract';
 import { composer, openCard, type Card } from './commentbox.js';
 import { threadView, type Message, type Thread, type ThreadView } from './inline.js';
 import { lineIcon } from '@kuraa-writer/annotations/contract';
@@ -19,6 +19,8 @@ import { COMMENT_ICON } from './icons.js';
 export interface ShownHelpers {
   /** A new annotation of yours: a comment or reply (with its text), or a highlight (none). */
   newItem(ctx: AnnotatedFile, me: string, motivation: 'commenting' | 'replying' | 'highlighting', value: string, target: Json): Item;
+  /** A comment's thread said by you to be resolved, or reopened: after all that is `said` in it. */
+  resolving(ctx: AnnotatedFile, me: string, id: string, resolved: boolean, said: Item[]): Item;
   /** Who made an annotation, in words, and a quiet note where it names another (0136). */
   whoMade(ctx: AnnotatedFile, a: { item: Item; person: string | null }): { name: string; title: string | undefined };
   /** When, as shown. */
@@ -51,6 +53,7 @@ const T = {
   highlightsHeading: (n: number) => `${n} ${n === 1 ? 'highlight' : 'highlights'}`,
   replies: (n: number) => `${n} ${n === 1 ? 'reply' : 'replies'}`,
   showIt: 'Show it in the PDF',
+  resolvedHeading: (n: number) => `Resolved (${n})`,
   notFound: 'No longer found in the PDF',
   none: 'No comments or highlights yet. Select text to add one.',
 };
@@ -74,6 +77,8 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   let held: Held[] = [];
   let stopped = false;
   let card: { card: Card; id: string; view?: ThreadView } | null = null;
+  /** The resolved comment opened from the panel: its mark drawn while its card is open. */
+  let reading: string | null = null;
   const drafts = new Map<string, string>();
 
   const passageOf = (item: Item): { from: number; to: number } | null => {
@@ -84,11 +89,16 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   const colourOf = (a: Held) => (a.person === me() && COLOUR.test(ctx.person().color) ? ctx.person().color : creatorColourOf(a.item)) ?? DEFAULT_COLOUR;
   const whoOf = (a: Held) => (a.person === me() ? { name: T.you, title: undefined } : h.whoMade(ctx, a));
 
+  /** The comments whose threads are resolved: not drawn, listed apart. */
+  const resolved = () => resolvedIn(held.map((a) => a.item));
+
   function draw() {
     const marks: PassageMark[] = [];
+    const done = resolved();
     for (const a of held) {
       const kind = kindOf(a.item);
       if (kind !== 'highlight' && kind !== 'comment') continue;
+      if (done.has(String(a.item.id)) && reading !== a.item.id) continue;
       const at = passageOf(a.item);
       if (!at) continue;
       const who = whoOf(a).name;
@@ -103,7 +113,10 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   const entry: ShownComments = {
     path: ctx.path,
     listeners: new Set(),
-    list: () => held.map((a) => ({ ...a, kind: kindOf(a.item), at: passageOf(a.item), who: whoOf(a).name, when: h.when(String(a.item.created ?? '')), color: colourOf(a) })),
+    list: () => {
+      const done = resolved();
+      return held.map((a) => ({ ...a, resolved: done.has(String(a.item.id)), kind: kindOf(a.item), at: passageOf(a.item), who: whoOf(a).name, when: h.when(String(a.item.created ?? '')), color: colourOf(a) }));
+    },
     open: (id) => void goTo(id),
   };
 
@@ -112,6 +125,11 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
     const a = held.find((x) => String(x.item.id) === id);
     const at = a ? passageOf(a.item) : null;
     if (!a || !at) return;
+    closeCard();
+    if (resolved().has(id)) {
+      reading = id;
+      draw();
+    }
     await places.reveal(at.from);
     if (stopped) return;
     const rect = places.markRect?.(LAYER, id) ?? ctx.layer.getBoundingClientRect();
@@ -121,7 +139,8 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
   /** A quiet button at the file's foot, saying how many comments it has: the Comments panel opened. */
   let chip: HTMLButtonElement | null = null;
   function drawChip() {
-    const n = held.filter((a) => kindOf(a.item) === 'comment').length;
+    const done = resolved();
+    const n = held.filter((a) => kindOf(a.item) === 'comment' && !done.has(String(a.item.id))).length;
     if (!chip) {
       chip = document.createElement('button');
       chip.type = 'button';
@@ -257,7 +276,7 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
         text: textOf(a.item),
       };
     };
-    return { quote: null, messages: [root, ...replies].map(message), canWrite: !!me() };
+    return { quote: null, messages: [root, ...replies].map(message), canWrite: !!me(), resolved: resolved().has(id) };
   }
 
   /** A mark clicked: its thread (a comment), or who highlighted it and Remove (yours). */
@@ -312,6 +331,12 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
         void change({ remove: mid });
         if (mid === id) closeCard();
       },
+      resolve: (on) => {
+        const mine = me();
+        if (!mine) return;
+        void change({ put: h.resolving(ctx, mine, id, on, held.map((x) => x.item)) });
+        if (on) closeCard();
+      },
       hover: () => undefined,
       leave: () => closeCard(),
     });
@@ -326,6 +351,9 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
       },
       closed: () => {
         if (card?.card === c) card = null;
+        if (reading !== id) return;
+        reading = null;
+        draw();
       },
     });
     card = { card: c, id, view };
@@ -405,6 +433,8 @@ export function shownFile(ctx: AnnotatedFile, h: ShownHelpers): ReturnType<NonNu
 /** An annotation of a PDF as the panel lists it. */
 export interface ListedAnnotation extends Held {
   kind: ReturnType<typeof kindOf>;
+  /** A comment whose thread is resolved. */
+  resolved: boolean;
   /** Where its passage is in the PDF's text; null where it is no longer found (or it has none: a reply). */
   at: { from: number; to: number } | null;
   who: string;
@@ -442,7 +472,10 @@ export function onShownComments(fn: () => void): () => void {
   return () => openListeners.delete(fn);
 }
 
-/** The panel's list for a PDF: its comments in the order of their passages, then its highlights; those no longer found last. */
+/**
+ * The panel's list for a PDF: its comments in the order of their passages, then its highlights, then the comments
+ * resolved, folded; in each, those no longer found last.
+ */
 export function mountShownComments(root: HTMLElement, e: ShownComments): () => void {
   const body = document.createElement('div');
   body.className = 'annotations-panel comments-shown-comments';
@@ -477,31 +510,45 @@ export function mountShownComments(root: HTMLElement, e: ShownComments): () => v
   /** What was drawn last: drawn again only if it changed. Any file changed in the workspace reads the annotations
    * again, and rows replaced under a click lose it. */
   let drawn: string | null = null;
+  /** Whether those resolved are unfolded: kept as it is drawn again. */
+  let unfolded = false;
   const draw = () => {
     const all = e.list();
     const replies = (id: string) => all.filter((a) => a.kind === 'reply' && (aboutOf(a.item) as { id?: string } | null)?.id === id).length;
-    const comments = all.filter((a) => a.kind === 'comment').sort(byPlace);
+    const comments = all.filter((a) => a.kind === 'comment' && !a.resolved).sort(byPlace);
+    const done = all.filter((a) => a.kind === 'comment' && a.resolved).sort(byPlace);
     const highlights = all.filter((a) => a.kind === 'highlight').sort(byPlace);
-    const now = JSON.stringify([...comments, ...highlights].map((a) => [a.item, a.at, a.who, a.when, a.color, replies(String(a.item.id))]));
+    const now = JSON.stringify([...comments, ...highlights, ...done].map((a) => [a.item, a.resolved, a.at, a.who, a.when, a.color, replies(String(a.item.id))]));
     if (now === drawn) return;
     drawn = now;
     body.replaceChildren();
-    if (!comments.length && !highlights.length) {
+    if (!comments.length && !highlights.length && !done.length) {
       const none = document.createElement('p');
       none.className = 'muted comments-shown-none';
       none.textContent = T.none;
       body.append(none);
       return;
     }
+    const listed = (a: ListedAnnotation) => row(a, replies(String(a.item.id)));
     const section = (title: string, items: ListedAnnotation[]) => {
       if (!items.length) return;
       const h = document.createElement('h4');
       h.className = 'comments-shown-heading';
       h.textContent = title;
-      body.append(h, ...items.map((a) => row(a, replies(String(a.item.id)))));
+      body.append(h, ...items.map(listed));
     };
     section(T.commentsHeading(comments.length), comments);
     section(T.highlightsHeading(highlights.length), highlights);
+    if (!done.length) return;
+    const box = document.createElement('details');
+    box.className = 'comments-lost';
+    box.dataset.testid = 'pdf-comments-resolved';
+    box.open = unfolded;
+    box.addEventListener('toggle', () => (unfolded = box.open));
+    const summary = document.createElement('summary');
+    summary.textContent = T.resolvedHeading(done.length);
+    box.append(summary, ...done.map(listed));
+    body.append(box);
   };
   draw();
   e.listeners.add(draw);

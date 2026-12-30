@@ -110,10 +110,18 @@ export const MOVED_IN = contributionPoint<MovedIn>('kuraa.moved-in', 1);
  * document, ＋), by its path, the file not made yet. Asked of the one that fills the slot (`draftText`) as its room
  * opens; null for none. The host begins the draft with that text, the fields features give a new document
  * (`NEW_DOCUMENT`) set in its header; it is still written only once something is typed in it. Never throwing (one that
- * throws or rejects is logged and taken as giving none).
+ * throws or rejects is logged and taken as giving none). `by`: who makes it, where the host was told.
  */
 export interface DraftText {
-  text(path: string): Promise<string | null> | string | null;
+  text(path: string, by?: DraftBy | null): Promise<string | null> | string | null;
+}
+/**
+ * Who makes a draft, as their page says: their name, and the day it is where they are (YYYY-MM-DD).
+ * @since kuraa.draft-text 1.1
+ */
+export interface DraftBy {
+  name: string;
+  date: string;
 }
 /** `kuraa.draft-text` 1.x, a contribution point: the text a new draft begins with. */
 export const DRAFT_TEXT = contributionPoint<DraftText>('kuraa.draft-text', 1);

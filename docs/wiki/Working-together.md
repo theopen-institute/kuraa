@@ -312,7 +312,8 @@ to the ways in for someone with an identity already, each said plainly: another 
 a server account, or someone already on this computer
 ([0854](../decisions/0854-the-welcome-in-two-parts.md)); Settings › **You** says whom you are signed in
 as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)). It
-lists **your devices** by name, with when each was last seen; **Add a device…** asks where first
+lists **your devices** by name, with when each was last seen, those not used for three months folded under one line
+with **Remove…** beside each ([1109](../decisions/1109-ten-more-open-questions-answered.md)); **Add a device…** asks where first
 ([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone, the new device shows four
 words (Sign in from another device, in its welcome or Settings › You) and you type them here, on the device holding
 your identity, which says what the device asking is called and, once you say **It’s mine** and confirm it is you

@@ -27,7 +27,7 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type DraftBy, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -113,6 +113,8 @@ export interface FeaturePort {
   history: FeatureHistory;
   /** Documents changed in their rooms here since their last commit, and by whom (0125). */
   edited(): Promise<EditedDocument[]>;
+  /** What the workspace is called. */
+  workspaceName(): string;
   /** The repository's own folder (.git), where what features keep on this device is kept (0125). */
   gitDir(): Promise<string>;
   /** Tell the clients of rooms: those of `path`, or every one. */
@@ -527,11 +529,11 @@ export class HostFeatures {
   }
 
   /** What a draft begins with (0211: its folder's template), as the feature in use that gives it says, the one chosen where several do (0417 §7); null for none. */
-  async draftText(path: string): Promise<string | null> {
+  async draftText(path: string, by: DraftBy | null = null): Promise<string | null> {
     const one = this.slotted('draftText', this.toCore(DRAFT_TEXT));
     if (!one) return null;
     try {
-      const text = (await one.value.text(path)) as unknown;
+      const text = (await one.value.text(path, by)) as unknown;
       return typeof text === 'string' ? text : null;
     } catch (e) {
       this.port.log(`${one.from}: the text the new document ${path} begins with: ${(e as Error).message}`);

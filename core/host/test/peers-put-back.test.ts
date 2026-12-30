@@ -33,7 +33,7 @@ describe('a change kept out before a removal’s cutoff had come (1039)', () => 
     const made = async (repo: Repository, on: string, path: string, text: string) => {
       const [blob] = await repo.writeBlobs([text]);
       const tree = await repo.writeTree((await repo.treeAt(on))!, new Map([[path, { mode: '100644', oid: blob! }]]));
-      return repo.writeCommit({ tree, parents: [on], message: `Add ${path}\n\nKuraa-Workspace: ${ws}\n`, author: { name: 'Bo', email: 'bo@example.org', time: Math.floor(Date.now() / 1000), zone: '+0000' }, sign: (raw) => signCommitObject(raw, boKey), gitSigns: false });
+      return repo.writeCommit({ tree, parents: [on], message: `Add ${path}\n\nKuraa-Workspace: ${ws}\n`, author: { name: 'Bo', email: 'bo@example.org', time: Math.floor(Date.now() / 1000), zone: '+0000' }, sign: (raw) => signCommitObject(raw, boKey) });
     };
     const first = await made(a.host.git, head(dirA), 'bo.md', 'Bo’s, before he was taken out.\n');
     const last = await made(a.host.git, first, 'bo-last.md', 'Bo’s last.\n');
@@ -97,7 +97,7 @@ describe('a change kept out before a removal’s cutoff had come (1039)', () => 
     const made = async (on: string, text: string) => {
       const [blob] = await a.host.git.writeBlobs([text]);
       const tree = await a.host.git.writeTree((await a.host.git.treeAt(on))!, new Map([['plan.md', { mode: '100644', oid: blob! }]]));
-      return a.host.git.writeCommit({ tree, parents: [on], message: `Change plan.md\n\nKuraa-Workspace: ${ws}\n`, author: { name: 'Bo', email: 'bo@example.org', time: Math.floor(Date.now() / 1000), zone: '+0000' }, sign: (raw) => signCommitObject(raw, boKey), gitSigns: false });
+      return a.host.git.writeCommit({ tree, parents: [on], message: `Change plan.md\n\nKuraa-Workspace: ${ws}\n`, author: { name: 'Bo', email: 'bo@example.org', time: Math.floor(Date.now() / 1000), zone: '+0000' }, sign: (raw) => signCommitObject(raw, boKey) });
     };
     const first = await made(tipOf(dirA), '# Plan\n\nFriday.\n\nBo brings the cake.\n');
     const last = await made(first, '# Plan\n\nFriday.\n\nBo brings the cake.\n\nAnd candles.\n');

@@ -6,7 +6,7 @@ changes: [0068]
 # 0111 · People, each with a view of their own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md) and [0503](0503-people-said-by-their-dots.md).
+> Changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) and [1109](1109-ten-more-open-questions-answered.md).
 <!-- /made -->
 
 **Status: built.** Changes Workspace settings' **People and computers**
@@ -104,4 +104,4 @@ person's view.
 
 ## Not yet
 
-- Folding away computers not seen for months, in a person's view.
+- Folding away computers not seen for months, in a person's view. *Done in [1109](1109-ten-more-open-questions-answered.md).*

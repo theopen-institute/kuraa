@@ -9,17 +9,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 not listed. See the [index](README.md) for the records themselves.
 
 247 not decided and 392 left for later, in 331 records.
+239 not decided and 385 left for later, in 325 records.
 
 - [Writing in the editor](#writing-in-the-editor): 29
-- [Formats and files](#formats-and-files): 44
+- [Formats and files](#formats-and-files): 42
 - [Reading and research](#reading-and-research): 92
 - [The window](#the-window): 107
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 95
 - [Identity, keys and permissions](#identity-keys-and-permissions): 101
+- [Sync, history and backups](#sync-history-and-backups): 87
+- [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 52
+- [Components and the core](#components-and-the-core): 49
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
@@ -156,7 +159,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Including other documents (Quarto's `{{< include _methods.qmd >}}`), and the other kinds of embedded file (PDF, data, video) with their own handling in the editor: later, each through `references` and the folder.
 - References in the header (`bibliography: refs.bib`) and in code (`read.csv("data.csv")`) are not written again.
-- Seeing a document's files: in the app: they are hidden, with nowhere yet to list or remove them (a document's ⋯ menu could).
 
 ### [0116](0116-importing.md) Importing Word documents and Scrivener projects
 
@@ -258,7 +260,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0765-office-documents-drawn-as-printed-in-their-own-fonts.md#not-decided)):
 
-- Whether a person may turn the fetching from Google Fonts off.
 - Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
 
 ### [0766](0766-fields-and-settings-for-every-file.md) Fields and settings for every file
@@ -295,7 +296,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided here](0133-inline-comments.md#not-decided-here)):
 
-- Turning a margin comment into an inline one or back; resolving a thread; an inline comment on the document as a whole.
+- Turning a margin comment into an inline one or back; resolving a thread (done in 1109); an inline comment on the document as a whole.
 
 ### [0177](0177-reference-libraries.md) Reference libraries
 
@@ -1162,12 +1163,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A visible push for 0391's notices (a comment on yours) while the phone sleeps, its words sealed for the phone (a notification service extension opens them on the phone; the relay and Apple see only sealed bytes).
 
-### [0464](0464-offered-from-devices-still-about.md) Your workspaces offered from the devices still about, said as a copy from them
-
-*Not decided* ([Not decided](0464-offered-from-devices-still-about.md#not-decided)):
-
-- Whether a device not heard from in a long while should be offered for removal in Settings › You.
-
 ### [0534](0534-adding-a-workspace-says-how-it-goes.md) Adding a workspace says how it goes
 
 *Not decided* ([Not decided](0534-adding-a-workspace-says-how-it-goes.md#not-decided)):
@@ -1362,10 +1357,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 ### [0968](0968-the-git-program-runs-nothing-a-repository-names.md) The git program runs nothing a repository names, and a site's token goes to that site alone
 
-*Not decided* ([Not decided](0968-the-git-program-runs-nothing-a-repository-names.md#not-decided)):
-
-- Whether a commit made where the person's own settings ask for signing should be signed by the program (`-S`).
-
 *Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
 
 - A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
@@ -1442,13 +1433,6 @@ not listed. See the [index](README.md) for the records themselves.
 - A read that fails elsewhere in the host (a version opened, a pack made for another device) putting the history in doubt too: today it is found by the next day's light check, or the pass.
 - A damaged object that no history reaches (left by a merge given up, say) is found by each pass, and each pass then checks in full, which finds nothing to mend: such objects taken out instead.
 
-### [1087](1087-a-sets-file-merged-by-its-settings.md) A set's file merged by its settings, the later choice kept
-
-*Not decided* ([Not decided](1087-a-sets-file-merged-by-its-settings.md#not-decided)):
-
-- Who merges it: the Sets component, by a merge of its own for its file, or the core, by a rule for any file of settings a component keeps in a folder.
-- What becomes of a property's options where both sides added some: both kept, or the later list whole.
-
 ### [1089](1089-only-what-is-checked-is-deleted.md) Only what is checked is deleted, and in one way
 
 *Later* ([Later](1089-only-what-is-checked-is-deleted.md#later)):
@@ -1481,12 +1465,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0110-the-owner-reads-everything.md#not-yet)):
 
 - Later models of who controls a workspace: owned by a server, several owners, federated.
-
-### [0111](0111-people-first.md) People, each with a view of their own
-
-*Later* ([Not yet](0111-people-first.md#not-yet)):
-
-- Folding away computers not seen for months, in a person's view.
 
 ### [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) You confirm it is you before your identity signs
 
@@ -1677,12 +1655,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0959-cutoffs-for-spaces-the-remover-cannot-read.md#later)):
 
 - A key revoked by its own person (`revoke-key` records, passed on by their devices with their tips): its heads cover only the spaces that device holds, as removals did.
-
-### [0960](0960-links-to-private-files.md) Links to private files: kept, shown as not available, and the base's commits naming none
-
-*Not decided* ([Not decided](0960-links-to-private-files.md#not-decided)):
-
-- Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
 
 ### [0969](0969-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
 
@@ -2003,9 +1975,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0211-templates.md#not-yet)):
 
-- Placeholders: in a template filled as a document is made from it (today's date, the person's name, the folder's name): which words to use, and whether they are kept in the text or only filled in once, is to be decided.
 - Templates of other kinds of file (a data file, a script): a template is a document with a title.
-- A templates folder left out of a whole workspace's word counts and targets, and out of Compile where a book takes in the folder that holds it (it is a folder like any other there: a document left out of a book is…
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is in the tree's menus).
 - A template's companions (comments, its images folder) copied with it.
 - A folder's template for new documents taken by the folders inside it, or New document making a document of the template's kind (an R Markdown template for an R Markdown document).
@@ -2065,12 +2035,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0629-the-persons-workspaces-a-service.md#not-decided)):
 
 - Person part or the hub's point: 0628 (notices out of the core, on `main` beside this) moved notices out as a device's feature contributing to a point the hub reads; this moves system search out as a person's part…
-
-### [0632](0632-the-workspaces-files-a-port-of-their-own.md) The workspace's files, a port of their own
-
-*Not decided* ([Not decided](0632-the-workspaces-files-a-port-of-their-own.md#not-decided)):
-
-- A component's delete undone: Subdocuments' join (a document joined to the one before it) deletes the second through `files.delete`; the delete is held, but its undo is dropped, so Edit › Undo cannot put it back.
 
 ### [0669](0669-your-component-settings-set-otherwise.md) A component's settings for you set otherwise in a workspace or on this device
 

@@ -9,7 +9,7 @@ export const S = {
   unmakeFolder: 'Stop using as templates folder',
   unmakeAsk: (name: string) => `Stop using ${q(name)} as a templates folder? Its documents stay.`,
   unmakeOk: 'Stop using',
-  madeFolder: (name: string) => `${q(name)} is a templates folder.`,
+  madeFolder: (name: string) => `${q(name)} is a templates folder. New documents fill in {{date}}, {{name}} and {{folder}}.`,
   /** A folder's menu, and the top level's: the template its new documents begin with (step 2). */
   chooseDefault: 'Template for new documents…',
   defaultHeading: (where: string | null) => (where ? `New documents in ${q(where)} begin with` : 'New documents at the top level begin with'),

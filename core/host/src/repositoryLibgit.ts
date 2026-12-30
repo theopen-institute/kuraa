@@ -169,8 +169,6 @@ export class LibgitRepository implements Repository {
   private opened: EsRepository | null = null;
   /** The object database of the repository opened, asked for once (odbOf). */
   private kept: { repo: EsRepository; odb: EsOdb } | null = null;
-  /** Whether git's commit.gpgsign was looked at, where no program signs (writeCommit). */
-  private gpgAsked = false;
   /** Whether its settings were seen to say files are as they are stored (worktreeRepo). */
   private asStored = false;
   /** Who commits are by where not said: the environment's (GIT_AUTHOR_NAME and the like), or setAuthor's. */
@@ -281,8 +279,8 @@ export class LibgitRepository implements Repository {
   }
 
   async forMerging(): Promise<Repository> {
-    // Objects, refs and history do not depend on settings or attributes; a merge asks nothing of the git program (its
-    // commit is never git's to sign: gitSigns false), so the repository for merging has none beside it.
+    // Objects, refs and history do not depend on settings or attributes; a merge asks nothing of the git program, so the
+    // repository for merging has none beside it.
     let repo = this.merging;
     if (!repo) {
       repo = new LibgitRepository(this.lg, this.dir, this.env, null);
@@ -832,20 +830,7 @@ export class LibgitRepository implements Repository {
     return { ...who, time: date?.time ?? Math.floor(now.getTime() / 1000), zone: date?.zone ?? localZone(now) };
   }
 
-  async writeCommit(o: { tree: string; parents: string[]; message: string; author?: Signature; committer?: Signature; sign?: (raw: Buffer) => Buffer | Promise<Buffer>; gitSigns?: boolean }): Promise<string> {
-    // Where git's own settings ask for signing (commit.gpgSign), by the git program, though it signs none by that
-    // setting yet (0968, *Not decided*). The person's own settings alone
-    // (0968): a repository's own, as a folder someone else made brings it, never sends a commit to the program.
-    if (!o.sign && o.gitSigns !== false && this.program && (await this.program.signs())) {
-      return this.program.writeCommit(o);
-    }
-    // Where there is none, said once (0285): the person asked git to sign, and nothing here can.
-    if (!o.sign && o.gitSigns !== false && !this.program && !this.gpgAsked) {
-      this.gpgAsked = true;
-      if ((await this.setting('commit.gpgsign'))?.toLowerCase() === 'true') {
-        console.warn(`[kuraa] ${this.dir}: commit.gpgsign is set, but GPG signing needs the git program, which this host does not use: its commits are not GPG-signed`);
-      }
-    }
+  async writeCommit(o: { tree: string; parents: string[]; message: string; author?: Signature; committer?: Signature; sign?: (raw: Buffer) => Buffer | Promise<Buffer> }): Promise<string> {
     const author = o.author ?? (await this.identity('AUTHOR'));
     const committer = o.committer ?? (await this.identity('COMMITTER'));
     const head = [`tree ${o.tree}`, ...o.parents.map((p) => `parent ${p}`), `author ${signatureLine(author)}`, `committer ${signatureLine(committer)}`];

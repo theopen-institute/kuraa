@@ -9,7 +9,7 @@
 // what went wrong. App.vue makes them (`useFileOps`) and gives them to it (`fileOps`), for navigation, the panes, the
 // keys and new files to call: those of the workspace open, none while none is.
 import { computed, effectScope, onScopeDispose, ref, shallowRef, watch, type ComputedRef, type EffectScope, type Ref, type ShallowRef } from 'vue';
-import { inAppFolder, type TypeRegistry } from '@kuraa-writer/kernel';
+import { documentOfFiles, inAppFolder, type TypeRegistry } from '@kuraa-writer/kernel';
 import type { FeatureMenuItem, OpenIn, WayToOpen, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
@@ -120,6 +120,8 @@ export interface FileDialogs {
   renaming: Ref<TreeFile | null>;
   /** Move to… (0312): what is moved, while its folder is chosen. */
   moving: ShallowRef<{ from: string[]; name: string } | null>;
+  /** Files… (1109): the document whose own files are shown. */
+  ownFiles: Ref<string | null>;
   /** The kinds of file offered, the one New file makes, the paths taken, and a path's kind. */
   typeChoices: ComputedRef<FileTypeChoice[]>;
   newType: ComputedRef<string>;
@@ -169,6 +171,7 @@ export function fileDialogs(o: FileOpsOptions): FileDialogs {
     creating: ref(null),
     renaming: ref(null),
     moving,
+    ownFiles: ref(null),
     typeChoices,
     /** The kind of document New file makes: the type that says it is (`defaultNew`), else the first offered. */
     newType: computed(() => (typeChoices.value.find((t) => t.isDefault) ?? typeChoices.value[0])?.id ?? ''),
@@ -221,7 +224,7 @@ export interface FileOperations {
  * more is said to the window: an answer that comes after is let go of, as a component's events were once it was gone.
  */
 export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellState): FileOperations {
-  const { menu, creating, renaming, moving, typeChoices, newType, paths } = d;
+  const { menu, creating, renaming, moving, ownFiles, typeChoices, newType, paths } = d;
   let live = true;
   /** One of the window's handlers, called while these are live. */
   const told = <A extends unknown[]>(f: (...a: A) => unknown) => (...a: A): void => {
@@ -296,6 +299,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     creating.value = null;
     renaming.value = null;
     moving.value = null;
+    ownFiles.value = null;
   });
 
   type Orders = Map<string, string[] | null>;
@@ -382,9 +386,11 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         const was = selected();
         const here = state.scope.value;
         await api.restoreDeleted(undo);
-        // Shown where it is again; a file opened, as it was likely open when it went.
-        if (here.isOpen()) tell.reveal(folder ? `${path}/` : path);
-        changedIn(here, was, folder ? undefined : path);
+        // Shown where it is again; a file opened, as it was likely open when it went. Not a document's own (1109), which
+        // no list shows.
+        const own = documentOfFiles(path) !== null;
+        if (here.isOpen() && !own) tell.reveal(folder ? `${path}/` : path);
+        changedIn(here, was, folder || own ? undefined : path);
         return madeStep(said, path, folder);
       },
     };
@@ -1277,6 +1283,7 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     d.creating.value = null;
     d.renaming.value = null;
     d.moving.value = null;
+    d.ownFiles.value = null;
   }
   // As the workspace's page is drawn (after it opens), as they were made by the component it drew; let go of before.
   watch(state.ready, (ready) => {

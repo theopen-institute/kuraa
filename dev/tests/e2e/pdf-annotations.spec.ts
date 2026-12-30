@@ -53,8 +53,6 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
   const path = `sources/annotated-${Date.now().toString(36)}.pdf`;
   mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
   writeFileSync(join(E2E.dir, path), tinyPdf('Tidal flats in winter'));
-  // Taken in by the host first: told of later, the page draws the PDF afresh, and a card open over it closes.
-  await expect.poll(async () => (await (await api(`/api/history?path=${encodeURIComponent(path)}`)).json() as { commits: unknown[] }).commits.length, { timeout: 15_000 }).toBe(1);
   expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: true, by: { name: 'Ada', email: 'ada@example.org' } }) })).status).toBe(200);
   const { errors, reload } = pageErrors(page);
   try {

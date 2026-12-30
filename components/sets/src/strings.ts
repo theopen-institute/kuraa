@@ -4,7 +4,8 @@ import type { InnateKey } from './innate.js';
 import type { FilterKind } from './values.js';
 
 const n = (x: number) => x.toLocaleString();
-const items = (x: number) => `${n(x)} ${x === 1 ? 'document' : 'documents'}`;
+/** How many there are: documents, or items where files that are not documents are among them. */
+const items = (x: number, files = false) => `${n(x)} ${files ? 'item' : 'document'}${x === 1 ? '' : 's'}`;
 
 export const S = {
   // In the inspector (0210).
@@ -36,7 +37,7 @@ export const S = {
   unmakeOk: 'Stop',
   made: (name: string) => `${name} is a document set.`,
   // The list.
-  summary: (all: number, shown: number) => (shown === all ? items(all) : `${n(shown)} of ${items(all)}`),
+  summary: (all: number, shown: number, files = false) => (shown === all ? items(all, files) : `${n(shown)} of ${items(all, files)}`),
   loading: 'Loading the documents…',
   tryAgain: 'Try again',
   notASet: 'This folder is no longer a document set.',

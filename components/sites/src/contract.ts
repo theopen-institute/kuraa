@@ -2,7 +2,7 @@
 // published that also holds it (a Ghost blog), as a device is where they read and write away from Kuraa (0181); Sites is
 // the broker of kinds of site, as Devices is of kinds of device (0427 §4), and a site's provider gives one kind.
 //
-// - `sites.kinds` 1.0, a contribution point: a kind of site (Ghost), contributed from a provider's person part, opened
+// - `sites.kinds` 1.1, a contribution point: a kind of site (Ghost), contributed from a provider's person part, opened
 //   with the provider's own credential (its address and key, which Sites never holds). The kind says what a site of it
 //   holds and where each thing goes in a place linked to it: its collections, each a folder (Posts, Pages), and its own
 //   files' folder (Site), and for each document its folders and name in its collection's. That layout is the kind's,
@@ -39,6 +39,8 @@ export interface SiteListed {
   place: string[];
   /** Its file's name there, without `.md` (its slug): unique in its collection. */
   name: string;
+  /** It is a draft there, seen by no reader: left out of a place linked to the site unless asked for (1.1, 1108). */
+  draft?: boolean;
 }
 
 /** A document of a site, read whole. */
@@ -143,4 +145,6 @@ export interface SiteLinkView {
   at: string | null;
   documents: number;
   waiting: number;
+  /** The site's drafts come here too (1108). */
+  drafts: boolean;
 }

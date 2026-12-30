@@ -120,6 +120,36 @@ test('an observation with no date shows none, and takes one from another field, 
   for (const p of [gate, tea, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });
 
+test('＋ on a day of the calendar makes an observation dated that day, its title asked (1108); a month or a week, no list', async ({ page }) => {
+  const run = Date.now().toString(36);
+  const folder = `khaani-day-${run}`;
+  for (const [p, content] of [[`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'], [`${folder}/aims.md`, '# Aims\n']]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content }) })).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await openComponents(page, 'workspace');
+  if (!(await page.getByTestId('feature-khaani').isChecked())) await settingsSave(page, 'feature-khaani', true, '/api/features/khaani');
+  await page.getByTestId('settings-close').click();
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('khaani-show-line:field').click();
+
+  const now = new Date();
+  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-15`;
+  await page.locator(`[data-day="${day}"]`).hover();
+  await page.getByTestId(`khaani-calendar-add:${day}`).click();
+  await page.getByTestId('ask').locator('input').fill(`At the ferry ${run}`);
+  await page.getByTestId('ask').locator('input').press('Enter');
+  await expect(page.getByTestId('editor').locator('.editor-title')).toHaveText(`At the ferry ${run}`);
+  const made = () => readdirSync(join(E2E.dir, folder), { recursive: true, encoding: 'utf8' }).filter((p) => p.endsWith('.md') && !p.endsWith('aims.md'));
+  await expect.poll(() => made().map((p) => readFileSync(join(E2E.dir, folder, p), 'utf8')).join('')).toMatch(new RegExp(`khaani-date: ['"]?${day}`));
+
+  await openComponents(page, 'workspace');
+  await settingsSave(page, 'feature-khaani', false, '/api/features/khaani');
+  await page.getByTestId('settings-close').click();
+  for (const p of [...made().map((m) => `${folder}/${m}`), `${folder}/aims.md`, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
+});
+
 test('a document starred is first in each of its lists, for everyone, and is not changed by it (1033)', async ({ page }) => {
   const run = Date.now().toString(36);
   const folder = `khaani-stars-${run}`;

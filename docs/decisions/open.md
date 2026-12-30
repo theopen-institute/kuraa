@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-256 not decided and 391 left for later, in 336 records.
+246 not decided and 389 left for later, in 330 records.
 
 - [Writing in the editor](#writing-in-the-editor): 29
-- [Formats and files](#formats-and-files): 45
-- [Reading and research](#reading-and-research): 95
-- [The window](#the-window): 112
+- [Formats and files](#formats-and-files): 44
+- [Reading and research](#reading-and-research): 92
+- [The window](#the-window): 107
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 92
+- [Sync, history and backups](#sync-history-and-backups): 91
 - [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 52
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 46
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
 ## Writing in the editor
@@ -279,12 +279,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Settings › Workspace to set it, with 0878's others (0878 step 2).
 
-### [0946](0946-file-names-in-the-titles-own-script.md) File names in the title's own script
-
-*Not decided* ([Not decided](0946-file-names-in-the-titles-own-script.md#not-decided)):
-
-- Whether citation keys should keep their script too where Pandoc can read them (`müller2020`, `толстой1869`), any-ascii then only for names with marks, or a key with none (`ref1936`) where it would go.
-
 ## Reading and research
 
 ### [0082](0082-annotations.md) Annotations: coding and comments, kept beside the documents, as a feature (proposed)
@@ -482,14 +476,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0604-observations-by-day-and-a-field-memo-copied.md#not-decided)):
 
-- Whether ＋ on a day of the calendar makes an observation dated that day.
 - Whether the calendar shows field memos too, on the day of the observation they were written from.
 
 ### [0606](0606-khaani-dashboard-pared-back.md) Khaani's dashboard pared back, a page of its own for each line
 
 *Not decided* ([Not decided](0606-khaani-dashboard-pared-back.md#not-decided)):
 
-- Whether the calendar's List view, now beside the Field page's By day, is still wanted.
 - Whether Words over time comes back somewhere (a figure that opens it, say).
 - How many of each line the dashboard shows (eight, five, five) and whether a person sets it.
 
@@ -567,7 +559,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0873-a-site-linked-whole.md#not-decided)):
 
 - Whether a document of a linked place should be read only in the editor, as its banner says, rather than written over at the next change there.
-- Whether drafts belong in a backup by default, or only on the person's word.
 - Members: whether at all, and where (step 3).
 - Images a writer embedded from any other site: whether a feature may fetch an image (and only an image) from any host, without the page's word, for a backup to be whole.
 - Several sites of one kind for one person: the credential is one per kind now.
@@ -749,12 +740,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - iOS's own menus (UIMenu) and selection bar for Kuraa's actions: for an iOS component, later.
 
-### [0372](0372-in-and-out-of-a-set-by-dragging.md) In and out of a document set by dragging
-
-*Later* ([Not yet](0372-in-and-out-of-a-set-by-dragging.md#not-yet)):
-
-- Files that are not documents (an image, a PDF) dropped onto a set: taken into its folder and shown nowhere, as before.
-
 ### [0375](0375-a-sets-fields-under-the-title.md) A set's fields under each document's title
 
 *Later* ([Not done](0375-a-sets-fields-under-the-title.md#not-done)):
@@ -818,12 +803,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0489-panes-of-any-shape.md#not-yet)):
 
 - Keys to move between panes (to the one left, right, above, below), and to move a pane by the keyboard alone, other than its menu's edges.
-
-### [0493](0493-a-sets-title-opens-its-document.md) A set's title opens its document
-
-*Later* ([Not yet](0493-a-sets-title-opens-its-document.md#not-yet)):
-
-- ↗ is now a second way to do what the title does; it is kept for now, as the one mark on the row saying it opens.
 
 ### [0502](0502-links-to-settings-and-documents-by-id.md) Links to Settings, and to documents by their id
 
@@ -934,13 +913,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
 
-### [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) A notes workspace shown as the notes app shows it
-
-*Not decided* ([Not decided](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md#not-decided)):
-
-- Whether a notes workspace's files should be listed newest first, as the notes app lists them, in place of the order by title (0270).
-- Whether Return in the built-in field, with no note found, should make a note of that title, as the notes app's box does.
-
 ### [0878](0878-workspace-parameters.md) Workspace parameters
 
 *Not decided* ([Not decided](0878-workspace-parameters.md#not-decided)):
@@ -974,10 +946,6 @@ not listed. See the [index](README.md) for the records themselves.
 - The components' `styles`, 0.37 MB of the first script, are all put on the page as it starts, a component's with it whether its views are shown or not.
 
 ### [0930](0930-fewer-words-everywhere.md) Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error
-
-*Not decided* ([Not decided](0930-fewer-words-everywhere.md#not-decided)):
-
-- Whether a (?) on a phone, where nothing is pointed at, should open as a sheet.
 
 *Later* ([Later](0930-fewer-words-everywhere.md#later)):
 
@@ -1238,7 +1206,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](0744-a-workspaces-health-in-settings-workspace.md#later)):
 
-- Health and How it is kept for everyone in the workspace, not its owner and admins alone.
 - How much each device has sent and taken while syncing: nothing counts it now.
 - The sync light warning of records growing unusually fast, as it warns of a sync failing.
 - Which files make a large history large, and a way to make it smaller (0742's Later).
@@ -2254,18 +2221,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - The same for a person's window beside the first (0479): their hub's address and code would be opened instead.
 
-### [0852](0852-a-releases-files-named-one-way.md) A release's files named one way, and only those something reads
-
-*Not decided* ([Not decided](0852-a-releases-files-named-one-way.md#not-decided)):
-
-- Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the release itself.
-
-### [0936](0936-reports-of-what-went-wrong.md) Reports of what went wrong: a device's logs sent, sealed, to a server that takes them
-
-*Not decided* ([Not decided](0936-reports-of-what-went-wrong.md#not-decided)):
-
-- Whether the key should be kept off the server, so that only the developer's computer opens reports (the server keeping sealed copies it cannot read).
-
 ### [0943](0943-the-page-reconnects-as-it-comes-back.md) The page reconnects as it comes back to the front
 
 *Later* ([Later](0943-the-page-reconnects-as-it-comes-back.md#later)):
@@ -2476,8 +2431,8 @@ not listed. See the [index](README.md) for the records themselves.
 - A table of which release speaks which protocol, and whether its floor moved, in a file a person and `serversLeftBehind` both read; the prose of `peers/link.ts:56-153` in the records.
 - `core/editor`'s contract holds points of two owners (the editor component's and the core's): with that contract's next break.
 
-### [1031](1031-a-release-sooner.md) A release sooner: the Intel app on Apple silicon, the host's tests in four, main left to its candidate
+### [1107](1107-the-app-built-while-ci-runs.md) The app built and signed while CI runs, published once it passes
 
-*Not decided* ([Not decided](1031-a-release-sooner.md#not-decided)):
+*Later* ([Later](1107-the-app-built-while-ci-runs.md#later)):
 
-- The signed builds made while CI runs, and published once it passes: It would take about 20 minutes off every release, the most of anything here: a release would take as long as the longer of its tests and its builds.
+- CI's Tauri workflow builds the same five apps unsigned, to rehearse the release.

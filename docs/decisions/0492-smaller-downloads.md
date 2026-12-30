@@ -6,7 +6,7 @@ changes: [0052, 0196]
 # 0492 · Smaller downloads: a server for each platform, no source map, Mermaid fetched
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1104](1104-small-open-items-the-host.md).
+> Changed by [1104](1104-small-open-items-the-host.md) and [1108](1108-ten-open-questions-answered.md).
 <!-- /made -->
 
 **Status: built.** Changes [0052](0052-the-server-updates-itself.md)'s one server archive for every platform, and

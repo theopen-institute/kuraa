@@ -2,7 +2,7 @@
 // line in the note; Search built in above the files, the notes holding every word typed in the files' place; ＋ asking
 // for the title and naming the file after it as typed; a name typed in a row renaming the file the same way.
 import { expect, test } from '@playwright/test';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +50,23 @@ test('a notes workspace: titles from file names, search built in, notes made and
     await page.getByTestId('search-clear').click();
     await expect(harbour).toBeVisible();
     await expect(input).toBeFocused();
+
+    // Newest first (1108): the last changed at the top, whatever its name; one edited comes up.
+    const rows = () => page.locator('.files-tree-file').evaluateAll((els) => els.map((e) => e.textContent!.trim()));
+    utimesSync(join(dir, 'Harbour plan.md'), new Date(), new Date(Date.now() - 60_000));
+    writeFileSync(join(dir, 'Kelp survey.md'), 'The kelp forest was dense and green.\n');
+    await expect.poll(rows).toEqual(['Kelp survey', 'Harbour plan']);
+
+    // Nothing found, Return makes a note of what was typed, open to be written, the field emptied (1108); of a name there is, opens it.
+    await input.fill('Eel grass');
+    await input.press('Enter');
+    await expect(page.getByTestId('tab:Eel grass.md')).toContainText('Eel grass');
+    await expect(page.getByTestId('editor')).toBeFocused();
+    await expect(input).toHaveValue('');
+    await expect.poll(() => existsSync(join(dir, 'Eel grass.md'))).toBe(true);
+    await expect.poll(rows).toEqual(['Eel grass', 'Kelp survey', 'Harbour plan']);
+    await page.keyboard.type('Along the south shore.');
+    await expect.poll(() => readFileSync(join(dir, 'Eel grass.md'), 'utf8')).toContain('Along the south shore.');
 
     // ＋: the title asked for, the file named after it as typed (/ and : made -), nothing written in it for the title.
     await page.getByTestId('new-menu').click();

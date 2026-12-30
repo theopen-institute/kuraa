@@ -5,10 +5,14 @@
 // scrolling. Reka UI's tooltip (0160): placed beside the (?), kept within the
 // window, and the button's description while shown; Escape closes it alone
 // (Settings stays open), and it stays closed while the pointer rests on the (?). Drawn where it is (not at the page's end), so it is in the
-// dialog, above it and not inert.
-import { onBeforeUnmount, ref } from 'vue';
+// dialog, above it and not inert. On a phone's width, where nothing is pointed at and a box beside it covers what it is
+// about, a sheet at the window's foot instead (1108): opened by a press, closed as a phone's other sheets are.
+import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import { TooltipContent, TooltipProvider, TooltipRoot, TooltipTrigger } from 'reka-ui';
+import ModalDialog from './ModalDialog.vue';
+import { sheetSwipe } from './sheetSwipe.js';
 import { S } from './strings.js';
+import { narrowNow, PHONE_QUERY } from './widths.js';
 
 defineProps<{
   /** Its text; or, in its place, what is put in it (the default slot). */
@@ -39,7 +43,7 @@ function hide() {
 /** The tooltip's own showing and hiding (pointing, focus), except that a click keeps it. */
 function update(open: boolean) {
   if (open) {
-    if (!dismissed) show();
+    if (!dismissed && !narrowNow(PHONE_QUERY)) show();
   } else if (!pinned.value) hide();
 }
 function show() {
@@ -50,6 +54,10 @@ function show() {
 }
 function click() {
   undismiss();
+  if (narrowNow(PHONE_QUERY)) {
+    asSheet.value = true;
+    return;
+  }
   if (pinned.value) return hide();
   pinned.value = true;
   show();
@@ -67,6 +75,17 @@ function key(e: KeyboardEvent) {
 /** A press elsewhere closes it; on the (?) itself, its click does. */
 const outside = (e: Event) => e.defaultPrevented || hide();
 onBeforeUnmount(hide);
+
+/** On a phone: shown as a sheet. */
+const asSheet = ref(false);
+const sheet = useTemplateRef<HTMLElement>('sheet');
+const grab = useTemplateRef<HTMLElement>('grab');
+watch(sheet, (el, _was, onCleanup) => {
+  if (el && grab.value) onCleanup(sheetSwipe(el, grab.value, { enabled: () => true, close: closeSheet }));
+});
+const closeSheet = () => {
+  asSheet.value = false;
+};
 </script>
 
 <template>
@@ -97,5 +116,13 @@ onBeforeUnmount(hide);
         ><slot>{{ text }}</slot></TooltipContent>
       </TooltipRoot>
     </TooltipProvider>
+    <Teleport v-if="asSheet" to="body">
+      <ModalDialog class="help-tip-sheet-over" :label="about ? S.common.aboutThis(about) : S.common.moreAbout" @escape="closeSheet" @backdrop="closeSheet">
+        <div ref="sheet" class="modal help-tip-sheet" data-testid="help-tip-sheet">
+          <button ref="grab" type="button" class="window-sheet-grab" :aria-label="S.common.close" @click="closeSheet" />
+          <div class="help-tip-sheet-text"><slot>{{ text }}</slot></div>
+        </div>
+      </ModalDialog>
+    </Teleport>
   </span>
 </template>

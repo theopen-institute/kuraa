@@ -130,6 +130,7 @@ workspace is made of.
 ## Later
 
 - Health and *How it is kept* for everyone in the workspace, not its owner and admins alone.
+  *Decided against by the owner (2026-12-30): they can do nothing about most of it.*
   *Partly built in [1084](1084-changes-not-kept-said-wherever-you-are.md); left: the rest of Health, and Statistics,
   for everyone.*
 - Removals waiting on someone's confirmation, said in Health, once the page knows who must still confirm.

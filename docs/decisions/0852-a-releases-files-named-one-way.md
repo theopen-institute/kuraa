@@ -6,7 +6,7 @@ changes: [0140, 0145, 0223]
 # 0852 · A release's files named one way, and only those something reads
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0855](0855-download-links-to-the-latest-release.md) and [0887](0887-kuraa-notes-appcast-in-kuraas-release.md).
+> Changed by [0855](0855-download-links-to-the-latest-release.md), [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) and [1108](1108-ten-open-questions-answered.md).
 <!-- /made -->
 
 **Status: built.** Ends [0140](0140-the-tauri-app-is-the-desktop-app.md)'s handover of the Electron app's copies;
@@ -68,4 +68,4 @@ Below its notes, each release's page says which file to download, for which comp
   the `update-…app.tar.gz`, the code and its manifest, a server archive and its `.sig`). *Decided against: the owner
   keeps building for Intel Macs (2026-12-16).*
 - Whether servers are worth releasing for Macs and Windows (8 of the 34 files): none has been downloaded but by the
-  release itself.
+  release itself. *Settled by the owner (2026-12-30): Linux alone, in [1108](1108-ten-open-questions-answered.md).*

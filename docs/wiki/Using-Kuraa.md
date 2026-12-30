@@ -217,8 +217,9 @@ Admin API key of a custom integration given in Settings › Connections, under *
 ([1086](../decisions/1086-connections-a-line-each.md)). **Linked sites**, in Settings › Workspace, links it to a folder of
 the open workspace instead, or, while that is still empty, to all of it
 ([1085](../decisions/1085-once-each-and-said-plainly.md)). The place then holds
-the site: its posts in *Posts*, each in the folder of the year it was published and its drafts in *Posts/Drafts*, its
-pages in *Pages*, each a document whose header carries the post's status, tags (as keywords), excerpt (as synopsis),
+the site: its posts in *Posts*, each in the folder of the year it was published, its
+pages in *Pages*, and, with **Drafts too** ticked on the link's line in Settings › Workspace, its drafts in *Posts/Drafts*
+([1108](../decisions/1108-ten-open-questions-answered.md)), each a document whose header carries the post's status, tags (as keywords), excerpt (as synopsis),
 authors and date, with its images kept beside it (Unsplash photos chosen in Ghost among them) and Ghost's own record of it (its HTML, its Lexical, every field)
 among them; and the site's details, settings, tags, staff (without their addresses), newsletters, tiers and offers in
 *Site*. Members are not read. The site decides what they say: what changes there comes in every fifteen minutes, or
@@ -716,7 +717,9 @@ sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document
 Return again, nothing typed, opens it (as a click on it would; ⌘ and ⌥ too). A picture pasted
 into **New document…** makes a document with the picture in it, called what you typed (or *Picture*). To
 change a title, click the ✎ that shows at its right as you point at it
-([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
+([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Pictures, PDFs and
+other files Kuraa shows are listed too, by their names, with no values
+([1108](../decisions/1108-ten-open-questions-answered.md)). Filter and Columns drop down from their
 buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again
 ([0535](../decisions/0535-a-sets-toolbar-drops-down.md)). Where its columns don't fit the width there is (a phone, a
 narrow pane), the list is no table to scroll across: each document is its title, the first checkbox column before it, and
@@ -766,9 +769,10 @@ folder's `.kuraa-khaani-favorites`: the document itself is not changed
 
 A line's name opens its own page. **Field**: New observation, the line's next steps, then **Observations by day**, a
 calendar of the observations, each on the day it was observed (its `khaani-date`, at its time of day where it says one):
-a **Month** (a day's first three, and *N more…*), a **Week** (each day's in full, with where it was observed) or the
-month's **List**; ‹ and › go a month or a week back or on, **Today** back to now, a day's number shows its week
-([0604](../decisions/0604-observations-by-day-and-a-field-memo-copied.md)); under it **By day**, every observation as
+a **Month** (a day's first three, and *N more…*) or a **Week** (each day's in full, with where it was observed); ‹ and ›
+go a month or a week back or on, **Today** back to now, a day's number shows its week, and **＋** on a day (on a touch
+screen, in the week) makes an observation of that day by its title
+([0604](../decisions/0604-observations-by-day-and-a-field-memo-copied.md), [1108](../decisions/1108-ten-open-questions-answered.md)); under it **By day**, every observation as
 the dashboard lists them, with where it was observed and **＋ field memo** where none is written from it. **Reading**:
 New reading response, the line's next steps, every reading response with what it reads and its literature memos (＋
 literature memo where none). **Concepts**: the line's next steps, the project's codes beside every concept map, with

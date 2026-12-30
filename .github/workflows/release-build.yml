@@ -1,0 +1,183 @@
+# The desktop app built for release, signed, for each target asked for, and started once: called by Release: Kuraa
+# (release.yml) and by Release: builds ahead (release-ahead.yml, 1107), never run alone. What it makes is left as an
+# artifact for each target, built-<target>-<tree>: `out`, the downloads, and `manifests`, the target's part of latest.json.
+#
+# What is built is a commit's files with `patch` on them (the versions a release sets, dev/scripts/release-tree.mjs), held
+# to be exactly `tree`: the name says what was built, so a release takes only what was built from its own files.
+name: "Release: the app's builds (called)"
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+      # What makes the release's files of the commit's: a git patch, base64; empty for the release commit itself.
+      patch:
+        type: string
+        default: ''
+      # What git calls those files.
+      tree:
+        type: string
+        required: true
+      # Which are built: a JSON list of mac-arm64, mac-x64, win-x64, linux-x64, linux-arm64.
+      targets:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    environment:
+      name: release
+      deployment: false
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.targets) }}
+    # The current macOS image (GitHub retires older ones), Apple silicon; the Intel app built on it too (1031: on GitHub's
+    # Intel Macs it took 19 minutes, everything else waiting for it), and started there under Rosetta. Ubuntu 22.04: the
+    # oldest glibc the Linux builds then need (WebKitGTK 4.1 is there).
+    runs-on: ${{ fromJSON('{"mac-arm64":"macos-latest","mac-x64":"macos-latest","win-x64":"windows-latest","linux-x64":"ubuntu-22.04","linux-arm64":"ubuntu-22.04-arm"}')[matrix.target] }}
+    timeout-minutes: 90
+    name: ${{ matrix.target }}
+    env:
+      # Where the app built looks for updates (each release's latest.json).
+      KURAA_UPDATES: github:${{ github.repository }}
+      # The key installed copies take updates signed with (its public half; the private half, a secret, signs).
+      TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+      # A release is signed, or its build fails (release-inputs.mjs, 0136). A platform to release unsigned all the
+      # same is named in the environment's variable RELEASE_UNSIGNED (win; mac; mac,win).
+      KURAA_UNSIGNED: ${{ vars.RELEASE_UNSIGNED }}
+      # What the app is built for (apps/tauri/scripts/target.mjs): this runner's own, or a Mac's other processor.
+      KURAA_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The job's token not left in the checkout for every step after (0136).
+          persist-credentials: false
+          ref: ${{ inputs.commit }}
+      # In git's index first, then the files from it: what git holds is compared, not a Windows checkout's line ends.
+      - name: The release's files, and no others
+        shell: bash
+        env:
+          PATCH: ${{ inputs.patch }}
+          TREE: ${{ inputs.tree }}
+        run: |
+          if [ -n "$PATCH" ]; then
+            printf '%s' "$PATCH" | base64 --decode > "$RUNNER_TEMP/release.patch"
+            git apply --cached "$RUNNER_TEMP/release.patch"
+            git checkout-index --all --force
+          fi
+          made=$(git write-tree)
+          if [ "$made" != "$TREE" ]; then echo "::error::These files are $made, not the release's, $TREE"; exit 1; fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      # Rust, as the runners have rustup.
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # An Intel Mac's app, on Apple silicon: Rust's target for it, and Rosetta, to start it once (there on GitHub's Macs;
+      # installed where it is not).
+      - if: matrix.target == 'mac-x64'
+        run: |
+          rustup target add "$(node apps/tauri/scripts/target.mjs triple)"
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
+      # What Tauri builds against on Linux: WebKitGTK and GTK; a display and a session bus to start the app once.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm file xvfb xauth dbus dbus-x11
+      - run: pnpm install --frozen-lockfile
+      # What it carries: the web client, our Node (0135), git; the hub and its native parts.
+      - run: pnpm --filter @kuraa-writer/tauri gather
+
+      # The Developer ID, in a keychain of the job's own, which codesign is let use without asking.
+      - name: The Developer ID certificate, in a keychain
+        if: runner.os == 'macOS'
+        env:
+          MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          set -eu
+          kc="$RUNNER_TEMP/kuraa.keychain-db"
+          pw=$(openssl rand -hex 24)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          printf '%s' "$MAC_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$kc" -P "$MAC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)
+          if [ -z "$id" ]; then echo "::error::No Developer ID Application certificate in MAC_CERTIFICATE_P12"; exit 1; fi
+          echo "KURAA_SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
+      - name: Apple's API key, as the file notarizing reads
+        if: runner.os == 'macOS'
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
+
+      # Built for release (scripts/build.mjs): on a Mac signed with the Developer ID and notarized (package-mac.mjs);
+      # each update signed for the updater with the private key.
+      - name: Build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ runner.os == 'macOS' && format('{0}/apple-api-key.p8', runner.temp) || '' }}
+          APPLE_API_KEY_ID: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
+        run: node apps/tauri/scripts/build.mjs
+
+      # What was built is started once, with data of its own, until its hub answers (scripts/smoke.mjs, 0136): a
+      # release was published without ever having been started. Before anything is kept of it.
+      - name: Start the app that was built
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            dbus-run-session -- xvfb-run -a node apps/tauri/scripts/smoke.mjs
+          else
+            node apps/tauri/scripts/smoke.mjs
+          fi
+
+      # Whether copies of the last release take this one's code alone, or the whole app and for what in the shell
+      # (shell-changes.mjs, 0223): in the run's summary, never failing the release.
+      - name: Code alone, or the whole app
+        continue-on-error: true
+        shell: bash
+        run: node apps/tauri/scripts/shell-changes.mjs ${{ matrix.target }}
+
+      # The downloads, for the draft, as release-names.mjs names them; and this platform's part of latest.json
+      # (updater-manifest.mjs), for the manifests job to merge. No .sig: each update's signature is in latest.json,
+      # where the updater reads it (0852).
+      - name: What it made, gathered
+        shell: bash
+        run: |
+          set -euo pipefail
+          B=$(node apps/tauri/scripts/target.mjs)/bundle
+          mkdir -p out manifests
+          if [ "$RUNNER_OS" = macOS ]; then
+            cp "$B"/downloads/Kuraa-*.dmg "$B"/downloads/update-*.app.tar.gz out/
+            cp "$B"/downloads/latest-*.json manifests/
+          else
+            node apps/tauri/scripts/updater-manifest.mjs part
+            cp "$B"/downloads/Kuraa-* out/
+            cp "$B"/latest-*.json manifests/
+          fi
+          # Its code on its own, signed (code-package.mjs, 0145): the files for the draft, its part of latest.json.
+          cp "$B"/code/update-*.code.json "$B"/code/update-*.code.tar.br out/
+          cp "$B"/code/code-*.json manifests/
+          ls -l out manifests
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: built-${{ matrix.target }}-${{ inputs.tree }}
+          path: |
+            out/
+            manifests/
+          if-no-files-found: error
+          overwrite: true
+          # The downloads are compressed already. Taken within the hour, by the release.
+          compression-level: 0
+          retention-days: 7

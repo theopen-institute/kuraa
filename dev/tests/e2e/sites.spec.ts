@@ -14,6 +14,7 @@ import { openSettings } from './settings.js';
 
 const KEY = 'good-key-1234';
 const POST = { id: 'p1', collection: 'posts', version: 'v1', place: ['2024'], name: 'first-light' };
+const DRAFT = { id: 'd1', collection: 'posts', version: 'v1', place: ['Drafts'], name: 'half-written', draft: true };
 
 /** A kind of site of the test's own, with one post: as Ghost's component gives Sites its own (0427 §4). */
 const testSite = defineHost({
@@ -41,8 +42,8 @@ const testSite = defineHost({
         account,
         onAccount: (fn) => ctx.onCredentialsChange(fn),
         open: async () => ((await account()) ? {
-          list: async () => [POST],
-          read: async () => [{ ...POST, title: 'First light', fields: {}, html: '<p>The sun rose.</p>', record: { id: 'p1' }, image: null, url: null }],
+          list: async () => [POST, DRAFT],
+          read: async (ids) => [{ ...POST, title: 'First light' }, { ...DRAFT, title: 'Half written' }].filter((d) => ids.includes(d.id)).map((d) => ({ ...d, fields: {}, html: '<p>The sun rose.</p>', record: { id: d.id }, image: null, url: null })),
           files: async () => ({ files: [{ name: 'settings.json', text: '{"title":"The Daily"}\n' }], unread: [] }),
           asset: async () => null,
         } : null),
@@ -106,6 +107,14 @@ test('a site connected, given a workspace of its own, and unlinked with its docu
     await openSettings(page);
     const linked = page.getByTestId('workspace-cards').getByTestId('topic-card-sites');
     await expect(linked.getByTestId('sites-link:')).toContainText('The whole workspace');
+    // Its drafts only once asked for (1108).
+    const draft = join(dir, 'Posts/Drafts/half-written.md');
+    await expect(linked.getByTestId('sites-drafts')).not.toBeChecked();
+    expect(existsSync(draft)).toBe(false);
+    await linked.getByTestId('sites-drafts').click();
+    await expect(linked.getByTestId('sites-drafts')).toBeChecked();
+    await linked.getByTestId('sites-keep').click();
+    await expect.poll(() => existsSync(draft), { timeout: 30_000 }).toBe(true);
     await linked.getByTestId('sites-unlink').click();
     await expect(linked.getByTestId('sites-unlink-delete')).not.toBeChecked();
     await linked.getByTestId('sites-unlink-delete').check();

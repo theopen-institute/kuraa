@@ -186,6 +186,8 @@ export function fileDialogs(o: FileOpsOptions): FileDialogs {
 /** The file actions, and what the dialogs and menus answer with. */
 export interface FileOperations {
   create(folder?: string, o?: { checked?: boolean }): Promise<string | null>;
+  /** A document made by its title in `folder` (1108), or the one of that name there opened. Whether either was. */
+  createNamed(typed: string, folder: string): Promise<boolean>;
   newFolder(inside?: string): Promise<void>;
   rename(path: string): void;
   renameInPlace(path: string, typed: string): Promise<string | null>;
@@ -204,8 +206,8 @@ export interface FileOperations {
   menuList: ComputedRef<ContextItem[]>;
   /** The menu closed (`outside`: by a press elsewhere, which was). */
   menuClosed(outside?: Event): void;
-  /** New file…'s dialog answered: the file to make. */
-  made(file: { path: string; type: string; title: string | null }): Promise<void>;
+  /** New file…'s dialog answered: the file to make. Whether it was made. */
+  made(file: { path: string; type: string; title: string | null }): Promise<boolean>;
   /** Rename…'s dialog answered. */
   renamed(change: { to: string; title?: string }): Promise<void>;
   /** Move to…'s dialog answered: the folder ('' the top), in another workspace if one is named. */
@@ -571,7 +573,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   async function newFile(folder: string) {
     if (await mayMake(folder)) creating.value = folder ? `${folder}/` : '';
   }
-  async function made(file: { path: string; type: string; title: string | null }) {
+  async function made(file: { path: string; type: string; title: string | null }): Promise<boolean> {
     creating.value = null;
     const type = o.registry().get(file.type);
     // Named or titled, it has something in it: written at once (a draft is for a document with nothing yet: 0097).
@@ -579,7 +581,32 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const titled = type?.header?.title;
     const content = file.title && titled && o.naming?.() !== 'file' ? titled.write('', file.title) : '';
     tell.reveal(file.path);
-    if (await act(() => o.api().createFile(file.path, content), file.path)) undoing.push(madeStep(S.fileUndo.newFile(file.title || nameOf(file.path)), file.path, false));
+    if (!(await act(() => o.api().createFile(file.path, content), file.path))) return false;
+    undoing.push(madeStep(S.fileUndo.newFile(file.title || nameOf(file.path)), file.path, false));
+    return true;
+  }
+
+  /**
+   * A document made by its title (1108: Return in the search built in above the files, nothing found), in `folder`:
+   * named after it as New file… names one, opened with the cursor in its text. One there by that name already (its case
+   * aside), opened instead. Whether it is open.
+   */
+  async function createNamed(typed: string, folder: string): Promise<boolean> {
+    const title = typed.replace(/\s+/g, ' ').trim();
+    const type = typeChoices.value.find((t) => t.id === newType.value);
+    if (!title || !type) return false;
+    const dir = folder ? `${folder}/` : '';
+    const path = o.naming?.() === 'file' ? dir + noteFileName(title, type.extension) : pathForTitle(title, type.extension, dir, paths.value);
+    const there = paths.value.find((p) => p.toLowerCase() === path.toLowerCase());
+    if (there) {
+      state.select(there);
+      return true;
+    }
+    const here = state.scope.value;
+    if (!(await mayMake(folder)) || !here.isOpen()) return false;
+    if (!(await made({ path, type: type.id, title }))) return false;
+    if (here.isOpen()) tell.created(path);
+    return true;
   }
 
   /** Whether New private file's notice was asked not to be shown again on this device (0687). */
@@ -1201,6 +1228,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
 
   return {
     create,
+    createNamed,
     newFolder,
     rename,
     renameInPlace,
@@ -1265,6 +1293,7 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     live: computed(() => !!now.value),
     dialogs: d,
     create: (folder, c) => now.value?.create(folder, c) ?? Promise.resolve(null),
+    createNamed: (typed, folder) => now.value?.createNamed(typed, folder) ?? Promise.resolve(false),
     newFolder: (inside) => now.value?.newFolder(inside) ?? Promise.resolve(),
     rename: (path) => now.value?.rename(path),
     renameInPlace: (path, typed) => now.value?.renameInPlace(path, typed) ?? Promise.resolve(null),
@@ -1279,7 +1308,7 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     undo: (redo) => now.value?.undo(redo) ?? false,
     menuList: computed(() => now.value?.menuList.value ?? []),
     menuClosed: (outside) => now.value?.menuClosed(outside),
-    made: (file) => now.value?.made(file) ?? Promise.resolve(),
+    made: (file) => now.value?.made(file) ?? Promise.resolve(false),
     renamed: (change) => now.value?.renamed(change) ?? Promise.resolve(),
     movedTo: (folder, workspace) => now.value?.movedTo(folder, workspace),
   };

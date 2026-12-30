@@ -170,7 +170,7 @@ describe('a notes workspace (0601 §2)', () => {
     writeFileSync(join(dir, 'Kelp survey.md'), 'The kelp forest was dense.\n');
     running = await startHost({ dir, timings: FAST, features: standardFeatures, manifests: standardManifests });
     // The workspace says it is one, and the list names each note by its file, not its header.
-    expect(((await (await api('/api/workspace')).json()) as { parameters: unknown }).parameters).toEqual({ naming: 'file', search: 'built-in', reads: { '.txt': 'pandoc-markdown' } });
+    expect(((await (await api('/api/workspace')).json()) as { parameters: unknown }).parameters).toEqual({ naming: 'file', search: 'built-in', order: 'newest', reads: { '.txt': 'pandoc-markdown' } });
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; title?: string | null }[] };
     expect(tree.files.filter((f) => f.path.endsWith('.md')).map((f) => [f.path, f.title])).toEqual([['Harbour plan.md', 'Harbour plan'], ['Kelp survey.md', 'Kelp survey']]);
     // Of the features' host halves, Search's alone; features with a page half alone (the file tree) as before.
@@ -219,17 +219,17 @@ describe('a workspace\'s parameters (0878)', () => {
     running = await startHost({ dir, timings: FAST });
     const info = () => api('/api/workspace').then((r) => r.json()) as Promise<{ name: string; parameters: unknown }>;
     const titles = () => api('/api/tree').then((r) => r.json()).then((t) => (t as { files: { path: string; title?: string | null }[] }).files.filter((f) => f.path.endsWith('.md')).map((f) => f.title));
-    expect((await info()).parameters).toEqual({ naming: 'title', search: 'view', reads: {} });
+    expect((await info()).parameters).toEqual({ naming: 'title', search: 'view', order: 'title', reads: {} });
     expect(await titles()).toEqual(['The plan']);
     await running.close();
     // Its file sets a parameter (of no kind: no name in format.json is needed for it, an older Kuraa passing it over).
     writeFileSync(join(dir, NAME_FILE), `${JSON.stringify({ name: 'Plain', parameters: { naming: 'file', other: 'ignored' } })}\n`);
     running = await startHost({ dir, timings: FAST });
-    expect((await info()).parameters).toEqual({ naming: 'file', search: 'view', reads: {} });
+    expect((await info()).parameters).toEqual({ naming: 'file', search: 'view', order: 'title', reads: {} });
     expect(await titles()).toEqual(['Harbour plan']);
     // Renamed, the file keeps what it set.
     expect((await api('/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name: 'Plainer', by: { name: 'Bo', email: 'bo@example.org' } }) })).status).toBe(200);
-    expect(await info()).toEqual(expect.objectContaining({ name: 'Plainer', parameters: { naming: 'file', search: 'view', reads: {} } }));
+    expect(await info()).toEqual(expect.objectContaining({ name: 'Plainer', parameters: { naming: 'file', search: 'view', order: 'title', reads: {} } }));
     expect(readFileSync(join(dir, NAME_FILE), 'utf8')).toBe('{"name":"Plainer","parameters":{"naming":"file"}}\n');
   });
 

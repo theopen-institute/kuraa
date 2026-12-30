@@ -162,6 +162,9 @@ watch(found.answeredAt, () => {
   searchedKey = key;
   searched.value = asking.value.q;
   failed.value = null;
+  // Said to the field (1108): nothing found only where the words typed were looked for as they are, in every file.
+  const r = result.value;
+  props.field.found?.(asking.value.q, !r || r.mode !== 'words' || !!r.files.length || !!r.problem || !!r.reading || !!r.conditions?.length);
 });
 const error = computed(() => failed.value ?? (found.error.value && asking.value.q.trim() ? props.ctx.explain(found.error.value) : null));
 const loadingMore = found.askingMore;

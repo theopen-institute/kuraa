@@ -42,6 +42,7 @@ export function parametersIn(v: unknown): ParametersSet {
   if (!set) return out;
   if (set.naming === 'title' || set.naming === 'file') out.naming = set.naming;
   if (set.search === 'view' || set.search === 'built-in') out.search = set.search;
+  if (set.order === 'title' || set.order === 'newest') out.order = set.order;
   if (set.reads && typeof set.reads === 'object' && !Array.isArray(set.reads)) {
     const reads = Object.entries(set.reads as Record<string, unknown>)
       .filter((e): e is [string, string] => READ_EXTENSION.test(e[0]) && typeof e[1] === 'string' && TYPE_ID.test(e[1]))

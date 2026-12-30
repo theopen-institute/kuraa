@@ -6,7 +6,7 @@
 // dev/scripts/kit-versions.mjs, 0403 step 7) and changes nothing else, tags it v<version>, and pushes those two alone: the
 // commit to candidate/v<version>, and the tag. The push runs the Check workflow on the release commit (Tauri and
 // Browsers skip a commit that changes versions alone: its parent passed them); once Check passes, the Release workflow
-// (.github/workflows/release.yml) builds, signs and publishes it, installed apps update to it within hours, and origin's
+// (.github/workflows/release.yml) publishes it, with the app as built while CI ran on the candidate (release-tree.mjs, 1107), installed apps update to it within hours, and origin's
 // main is brought to the release commit (0476: a released commit is on main). Main here gets the version, with any fix
 // made on the candidate, by merge-to-main in the candidate's worktree (.claude/worktrees/candidate-v<version>), as any
 // branch does.
@@ -61,13 +61,13 @@ import process from 'node:process';
 import semver from 'semver';
 import { PIN_HOW, sha256, unpinned } from '../../core/git-native/build/pins.mjs';
 import { refusal as libgit2Refusal, said as libgit2Said, standing as libgit2Standing } from '../../core/git-native/build/libgit2-security.mjs';
-import { kitVersions, rangesNotTaking, withVersion } from './kit-versions.mjs';
+import { rangesNotTaking } from './kit-versions.mjs';
 import { sayNotes } from './notes-changed.mjs';
 import { DRAFT_MARK, draftNotes } from './release-notes.mjs';
+import { APP, lastRelease, releaseTree } from './release-tree.mjs';
 import { dueAt } from './transitions.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const APP = 'apps/tauri/package.json';
 // What a release waits for on GitHub (release.yml starts once Check passes on the release commit): CI's workflows, by
 // the file each is (a run's path), so that their names on GitHub ("CI: Check") can change; said by their short names.
 const CI = { Check: 'check.yml', Tauri: 'tauri.yml', Browsers: 'browsers.yml' };
@@ -89,7 +89,6 @@ const fail = (m) => {
 };
 const short = (sha) => sha.slice(0, 8);
 const subject = (sha) => git('log', '-1', '--format=%s', sha).slice(0, 100);
-const setVersion = (text, v) => text.replace(/("version":\s*")[^"]+(")/, `$1${v}$2`);
 const sha = (ref) => (ok('rev-parse', '-q', '--verify', `${ref}^{commit}`) ? git('rev-parse', `${ref}^{commit}`) : null);
 /**
  * Why the commit would carry no libgit2 (0408), or null: whether its sources.json pins a published build of its own
@@ -134,23 +133,6 @@ const NOTES_REF = 'refs/notes/release';
 /** A note's first line, naming the release it asks for; the notes follow, after a blank line. */
 const intentHead = (t) => `Kuraa-Release: ${t}`;
 
-/** A tree: base's, with each file at its path holding its text. Made in an index of its own: no working tree is touched. */
-function treeWith(base, files) {
-  const dir = mkdtempSync(join(tmpdir(), 'kuraa-release-'));
-  try {
-    const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') };
-    run(['read-tree', base], { env });
-    for (const [path, text] of Object.entries(files)) {
-      const blob = run(['hash-object', '-w', '--stdin'], { input: text });
-      const mode = git('ls-tree', base, '--', path).split(/\s/)[0] || '100644';
-      run(['update-index', '--add', '--cacheinfo', `${mode},${blob},${path}`], { env });
-    }
-    return run(['write-tree'], { env });
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
 /** Where branch is checked out, if anywhere. */
 const checkoutOf = (branch) =>
   git('worktree', 'list', '--porcelain')
@@ -180,7 +162,7 @@ try {
   fail('could not ask origin for its main, candidates and tags (git says why, above): a release is made from them');
 }
 // The newest version tag: what the next must be above.
-const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(Boolean)[0];
+const last = lastRelease(git);
 
 // Candidate branches on origin already in its main: their fix and version are in main, so they go (the Release
 // workflow deletes a candidate's once it has published, too). release/* are what releases were pushed to before 0272.
@@ -595,7 +577,7 @@ sayNotesApp(notes);
 // The kits' versions (0403, step 7): from their tables of points, since the last release. A major waits for the
 // repository's peer ranges of the kit to take it (set on the candidate, with the kit's version, by hand).
 const readAt = (rev, path) => (ok('cat-file', '-e', `${rev}:${path}`) ? git('show', `${rev}:${path}`) : null);
-const kits = kitVersions(readAt, last ?? null, commit);
+const { tree, kits } = releaseTree(run, { commit, version, last });
 const untaken = kits.flatMap((k) => rangesNotTaking(readAt, commit, k.name, k.to).map((r) => `${k.name} ${k.to}: ${r}`));
 if (untaken.length) fail([`the kits' versions go to a new major, which these peer ranges do not take: set them (and the kit's version) on the candidate, and release that:`, ...untaken.map((u) => `  ${u}`)].join('\n'));
 // The kits' declarations and points against the last release's (0434 §7, dev/scripts/compat.ts): what breaks an old
@@ -609,7 +591,6 @@ if (last) {
   }
 }
 const kitsMoved = kits.filter((k) => k.from !== k.to);
-const kitFiles = Object.fromEntries(kitsMoved.map((k) => [k.pkg, withVersion(git('show', `${commit}:${k.pkg}`), k.to)]));
 for (const k of kitsMoved) console.log(`release: ${k.name}'s ${k.from} → ${k.to} (${k.why.join(', ')})`);
 
 // Asked for on green (0452), CI still running: everything that can be checked is, above; the notes are left on the
@@ -655,7 +636,7 @@ if (dry) {
   process.exit(0);
 }
 
-const released = git('commit-tree', treeWith(commit, { [APP]: setVersion(text, version), ...kitFiles }), '-p', commit, '-m', `Release ${tag}`);
+const released = git('commit-tree', tree, '-p', commit, '-m', `Release ${tag}`);
 // The notes in the tag's message, below its first line: where the Release workflow takes them from. Verbatim, so a
 // Markdown heading (a line that starts with #) is not taken for a comment and dropped.
 run(['tag', '-a', tag, '--cleanup=verbatim', '-F', '-', released], { input: `Kuraa ${version}\n\n${notes}\n` });

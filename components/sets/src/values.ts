@@ -33,6 +33,8 @@ export interface SetItem {
   images?: number;
   /** Its history (0166), where the set shows a column from it. */
   history?: FileHistory;
+  /** Not a document but a file shown as it is (1108: a picture, a PDF): its name for its title, and no fields, nor the set's defaults. */
+  file?: true;
 }
 
 const DATE = /^(\d{4}-\d{2}-\d{2})/;
@@ -73,7 +75,8 @@ export function coerce(raw: unknown, type: PropertyType): Value {
 }
 
 /** A property's value for a document: its field's, else the property's default (`imputed`: taken, not written). */
-export function valueOf(item: Pick<SetItem, 'fields' | 'history'>, p: Property): { value: Value; imputed: boolean } {
+export function valueOf(item: Pick<SetItem, 'fields' | 'history' | 'file'>, p: Property): { value: Value; imputed: boolean } {
+  if (item.file) return { value: null, imputed: false };
   if (isInnate(p.key)) {
     const stamp = p.key.startsWith('file.created') ? item.history?.created : item.history?.modified;
     const value = !stamp ? null : p.key.endsWith('-by') ? stamp.by.join(', ') || null : stamp.date;
@@ -86,7 +89,7 @@ export function valueOf(item: Pick<SetItem, 'fields' | 'history'>, p: Property):
 }
 
 /** Whether a document is finished (0165): a checkbox that `finishes` is checked for it, written or by default. */
-export function isFinished(item: Pick<SetItem, 'fields'>, properties: readonly Property[]): boolean {
+export function isFinished(item: Pick<SetItem, 'fields' | 'file'>, properties: readonly Property[]): boolean {
   return properties.some((p) => p.type === 'checkbox' && p.finishes && valueOf(item, p).value === true);
 }
 

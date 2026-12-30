@@ -289,7 +289,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId('set-columns')).toHaveCount(0);
 
   // A document opened from its row; the folder clicked again shows its list, not the corkboard.
-  await page.getByTestId(`set-open:${folder}/milk.md`).click();
+  await page.getByTestId(`set-row:${folder}/milk.md`).locator('.sets-item-title').click();
   await expect(page.getByTestId('set-view')).toHaveCount(0);
   // Its set's row marked as the open document is, the document not in the tree.
   await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveAttribute('aria-current', 'page');
@@ -313,7 +313,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId('set-title')).toHaveText(folder);
   await expect(page.locator('[data-testid^="set-crumb:"]')).toHaveCount(0);
   // Opened again, and the folder clicked in the tree: its list too.
-  await page.getByTestId(`set-open:${folder}/milk.md`).click();
+  await page.getByTestId(`set-row:${folder}/milk.md`).locator('.sets-item-title').click();
   await expect(page.getByTestId('set-view')).toHaveCount(0);
   await page.getByTestId(`folder:${folder}`).click();
   await expect(page.getByTestId('set-view')).toBeVisible();
@@ -385,6 +385,14 @@ test('a set’s columns arranged by their headings (0144); a file shown as it is
   await page.getByTestId(`folder:${folder}`).click();
   const heads = page.getByTestId('set-head').locator('button');
   await expect(heads).toHaveText(['Title', 'Done', 'Due']);
+  // A picture in the folder is in its list too, by its name, after its documents: no values, and pressed, it opens (1108).
+  const map = page.getByTestId(`set-file:${folder}/map.png`);
+  await expect(map).toHaveText('map.png');
+  await expect(page.locator('.sets-file')).toHaveCount(1);
+  await map.click();
+  await expect(page.getByTestId('image-file')).toBeVisible();
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(map).toBeVisible();
   await page.getByTestId('set-head:due').dragTo(page.getByTestId('set-head:title'), { targetPosition: { x: 3, y: 8 } });
   await expect(heads).toHaveText(['Due', 'Title', 'Done']);
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toMatch(/key: due[\s\S]*key: done[\s\S]*titleAt: 1/);
@@ -849,7 +857,7 @@ test('a set’s columns under its documents’ titles, changed there: Done check
 
   await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
   await page.getByTestId(`folder:${folder}`).click();
-  await page.getByTestId(`set-open:${folder}/dark.md`).click();
+  await page.getByTestId(`set-row:${folder}/dark.md`).locator('.sets-item-title').click();
   await expect(page.locator('.editor-title')).toHaveText('Dark mode');
 
   // Under the title: the columns the set puts there, as the document has them; Notes not.

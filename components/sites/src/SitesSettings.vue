@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { SiteLinkView } from './contract.js';
 import { ownWorkspace, type Site } from './ownWorkspace.js';
-import { KEEP, LINK, LINKS, SITES, UNLINK } from './routes.js';
+import { DRAFTS, KEEP, LINK, LINKS, SITES, UNLINK } from './routes.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; show?: (on: boolean) => void }>();
@@ -84,6 +84,15 @@ const keep = () => act('keep', async () => {
   links.value = (await props.ctx.route(KEEP)).links;
 });
 
+/** The site's drafts brought to a place too, or no longer (1108): said again as it is where that fails. */
+const setDrafts = (l: SiteLinkView, on: boolean) => act('drafts', async () => {
+  try {
+    await props.ctx.route(DRAFTS, { body: { path: l.path, drafts: on } });
+  } finally {
+    await load();
+  }
+});
+
 /** The link asked about, by its place, and whether its documents go with it: unticked each time. */
 const asking = ref<string | null>(null);
 const remove = ref(false);
@@ -119,6 +128,7 @@ const unlink = (l: SiteLinkView) => act('unlink', async () => {
         <ul v-if="l.why.length" class="sites-why" :class="{ warn: l.state === 'problem' }">
           <li v-for="w in l.why" :key="w">{{ w }}</li>
         </ul>
+        <label v-if="l.state !== 'elsewhere'" class="pref-check"><input :checked="l.drafts" type="checkbox" :disabled="!!busy" data-testid="sites-drafts" @change="setDrafts(l, ($event.target as HTMLInputElement).checked)"><span>{{ S.drafts }}</span></label>
         <!-- Unlinking asked first, here; its documents deleted only where ticked (1086). -->
         <div v-if="asking === l.path" class="sites-ask" role="group" :aria-label="S.unlink" data-testid="sites-unlink-ask">
           <p>{{ S.unlinkAsk(place(l.path), l.name || l.site) }}</p>

@@ -32,6 +32,8 @@ export interface TreeFile {
   besideGone?: string;
   /** The owner's (0687): a file whose readers leave them out, held (0110) but kept from their list; opened from Settings › Workspace. */
   unlisted?: true;
+  /** When it last changed on the host's disk, in ms, where the workspace's files are ordered by that (1108: `order: 'newest'`); else absent. */
+  modified?: number;
 }
 
 /** A folder with permissions of its own (0066, 0069): who reads it and who may change it, in words. */

@@ -81,7 +81,7 @@ describe('Ghost’s Admin API (0873)', () => {
     const listed = await ghostSite(ADMIN, KEY, fetch).list();
     expect(listed).toHaveLength(152);
     expect(listed[0]).toEqual({ id: 'p1', collection: 'posts', version: '2024-02-01T00:00:00.000Z', place: ['2024'], name: 'post-1' });
-    expect(listed.find((x) => x.id === 'p999')?.place).toEqual(['Drafts']);
+    expect(listed.find((x) => x.id === 'p999')).toMatchObject({ place: ['Drafts'], draft: true });
     expect(listed.find((x) => x.id === 'g1')).toMatchObject({ collection: 'pages', place: [], name: 'about' });
     // Two pages of posts and one of pages, each asking only what says where it goes and whether it changed.
     const lists = asked.filter((u) => /\/(posts|pages)\/$/.test(u.pathname));

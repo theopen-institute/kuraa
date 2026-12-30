@@ -20,9 +20,8 @@ const INNATE = 0.77;
  * than the list's, which wraps.
  */
 const TITLE = 16;
-/** The gap between two columns, ↗'s column and a row's padding. */
+/** The gap between two columns, and a row's padding. */
 const GAP = 0.62;
-const OPEN = 2;
 const ROW = 1;
 /** A date's field (its digits and the picker's mark), as wide whatever it holds. */
 const DATE = 9;
@@ -34,7 +33,7 @@ const WIDEST = 20;
  * each column as wide as its heading or its widest value as `text` gives it.
  */
 export function tableWidth(columns: (Property | null)[], items: SetItem[], text: (i: SetItem, p: Property) => string): number {
-  let width = OPEN + ROW + GAP * columns.length;
+  let width = ROW + GAP * (columns.length - 1);
   for (const p of columns) {
     if (!p) {
       width += TITLE;

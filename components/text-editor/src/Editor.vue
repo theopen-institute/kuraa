@@ -1454,7 +1454,14 @@ function command(name: string): boolean {
 watch(() => showSource.value, (s) => {
   const v = view.value;
   if (s) stopOvers();
-  else if (v && !v.isDestroyed) drawOvers(v);
+  else if (v && !v.isDestroyed) {
+    drawOvers(v);
+    // Back in the text where the source was, once it is drawn.
+    if (source && goesOn()) {
+      pendingRange = source.range();
+      void nextTick(applyRange);
+    }
+  }
 });
 
 /** Do a feature's `editor` command in this document (0091): true if it did. */
@@ -1525,8 +1532,10 @@ const openDocument: OpenDocument = markRaw({
  */
 function mayChanged(ro: boolean) {
   if (ro === readOnly.value) return;
-  readOnly.value = ro;
   const v = view.value;
+  // Heard while its room connects: the preview is drawn again as its file reads, what was typed in it let go of (1100).
+  if (ro && !v && previewDoc.value?.typed()) props.ctx.notify(S.editor.typedNotKept, 'warn', { document: true });
+  readOnly.value = ro;
   if (!v) return;
   if (!ro) loadCodemirrorSoon();
   if (featureEditors.length) return reopen();
@@ -1540,6 +1549,8 @@ function inSource(show: (s: SourceEditor) => void) {
   if (source) show(source);
   else toShowInSource = show;
 }
+/** Whether the text and its source, switched between, are what the person is in: not another pane, nor Settings. */
+const goesOn = () => frame.active() && !props.ctx.window.modalOpen();
 /** The Source view just drawn: what was asked for shown in it, else the person where they were, or the cursor in it. */
 function startInSource(s: SourceEditor, switched: boolean) {
   const opening = sourceOpening;
@@ -1548,9 +1559,10 @@ function startInSource(s: SourceEditor, switched: boolean) {
   const show = toShowInSource;
   toShowInSource = null;
   if (show) return show(s);
-  // Switched to from the text: the person goes on in it, unless it was from Settings, which they are still in.
+  // Switched to from the text: the person goes on in it where they were, unless it was from Settings, which they are still in.
   if (switched) {
-    if (frame.active() && !props.ctx.window.modalOpen()) s.focus();
+    const at = goesOn() ? openDocument.selection() : null;
+    if (at) s.showRange(at);
     return;
   }
   if (opening?.place) {

@@ -164,6 +164,13 @@ export class SourceEditor {
     this.show(from, Math.max(from, at(range.to, -1)));
   }
 
+  /** What is selected, as a range of the document's text as its format writes it (showRange's other way). */
+  range(): { from: number; to: number } {
+    const { from, to } = this.cm.state.selection.main;
+    const changes = textChanges(this.text, this.type.serialize(this.view.state.doc));
+    return { from: changes.mapPos(from, 1), to: changes.mapPos(to, -1) };
+  }
+
   /** The cursor at the start of its text, below its header, with the focus. */
   toTextStart(): void {
     const { doc, blocks } = this.parse(this.text);

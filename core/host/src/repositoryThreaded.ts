@@ -12,12 +12,11 @@
 // Or the long calls alone on a thread (KURAA_GIT_THREAD=long, the notes host's, 0601): every other call in place, and
 // the worker started for a long one and let go once idle, so that no second engine is held for calls of milliseconds,
 // and housekeeping or a pack made for another device still never holds the host's thread.
-import * as os from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { NotHere, type Quarantine, type Repository, type Served } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { LibgitRepository } from './repositoryLibgit.js';
-import { libgitWorkerData, takeEarlyWorker } from './libgitEarly.js';
+import { libgitPoolSize, libgitWorkerData, takeEarlyWorker } from './libgitEarly.js';
 import { carried, landed } from './wire.js';
 
 // —— What goes between the two sides ——
@@ -308,23 +307,6 @@ function buffers(v: unknown): unknown {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, buffers(x)]));
 }
 
-/**
- * How many workers every call is shared out among (KURAA_GIT_THREADS, else one fewer than the processors there are, at
- * most three, at least one): each a second engine with libgit2 in it, so few.
- */
-function poolSize(): number {
-  const asked = Number(process.env.KURAA_GIT_THREADS);
-  if (Number.isInteger(asked) && asked >= 1) return asked;
-  let processors = 1;
-  try {
-    // Under Bare, whichever of the two its os has.
-    processors = (os.availableParallelism as (() => number) | undefined)?.() ?? os.cpus().length;
-  } catch {
-    // Not said here: one.
-  }
-  return Math.min(3, Math.max(1, processors - 1));
-}
-
 const pool: Thread[] = [];
 /** The worker each folder's repositories are on: always the same one, so a folder's calls stay in order. */
 const placed = new Map<string, Thread>();
@@ -336,7 +318,7 @@ function threadFor(dir: string): Thread {
   const had = placed.get(dir);
   if (had) return had;
   if (!pool.length) pool.push(threads.every);
-  const size = poolSize();
+  const size = libgitPoolSize();
   while (pool.length < size) pool.push(new Thread());
   const t = pool.reduce((a, b) => ((folders.get(b) ?? 0) < (folders.get(a) ?? 0) ? b : a));
   placed.set(dir, t);

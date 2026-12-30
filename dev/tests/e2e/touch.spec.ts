@@ -808,8 +808,8 @@ test('a (?) on a phone (1108): a sheet at the window\'s foot, closed by its hand
   await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
   await page.getByTestId('show-navigation').tap();
   await page.getByTestId('sidebar-settings').tap();
-  await page.getByTestId('settings-tab-workspace').tap();
-  const tip = page.getByTestId('settings-window').getByTestId('help-tip').first();
+  await page.getByTestId('settings-tab-components').tap();
+  const tip = page.getByTestId('settings-window').getByTestId('help-tip').filter({ visible: true }).first();
   await tip.scrollIntoViewIfNeeded();
   await tip.tap();
   const sheet = page.getByTestId('help-tip-sheet');

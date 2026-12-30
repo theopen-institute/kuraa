@@ -60,7 +60,8 @@ test('a notes workspace: titles from file names, search built in, notes made and
     // Nothing found, Return makes a note of what was typed, open to be written, the field emptied (1108); of a name there is, opens it.
     await input.fill('Eel grass');
     await input.press('Enter');
-    await expect(page.getByTestId('tab:Eel grass.md')).toBeVisible();
+    await expect(page.getByTestId('tab:Eel grass.md')).toContainText('Eel grass');
+    await expect(page.getByTestId('editor')).toBeFocused();
     await expect(input).toHaveValue('');
     await expect.poll(() => existsSync(join(dir, 'Eel grass.md'))).toBe(true);
     await expect.poll(rows).toEqual(['Eel grass', 'Kelp survey', 'Harbour plan']);

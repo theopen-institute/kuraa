@@ -38,4 +38,4 @@ puts the cursor at the start of its block, with no mark, as before.
 
 ## Not decided
 
-- A PDF's match ([0213](0213-search-finds-text-in-pdfs.md)) is shown by its viewer as before.
+- A PDF's match ([0213](0213-search-finds-text-in-pdfs.md)) is shown by its viewer as before. *Known limit.*

@@ -113,5 +113,6 @@ Every kind of component is meant to be addable from elsewhere (0196); a server i
   settled). Until then, `kuraa server components`.
 - A server's other small parts as components, where there is a reason: TLS issuance (`tls.ts`), mail (`mail.ts`), the
   meeting point (`meeting.ts`). Accounts and the sign-in pages stay the core's (they share one store with the server
-  devices, 0713).
+  devices, 0713). *Known limit.*
 - A server part's contributions to what a person's server device does (none today: the two are apart by design).
+  *Known limit.*

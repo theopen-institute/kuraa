@@ -68,4 +68,4 @@ offer in Settings › You alone).
 ## Not decided
 
 - **Hiding the open workspace** leaves it in the menu until another is opened. Whether the menu should say so (a
-  greyed name, as one still opening) is not asked for.
+  greyed name, as one still opening) is not asked for. *Known limit.*

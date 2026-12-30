@@ -54,4 +54,7 @@ writing rather than a workspace's choice.
 ### Not yet
 
 - An item in the desktop app's View menu (*Hide Sidebar ⌘\\*).
+  *Done in [0424](0424-the-sidebar-a-component-its-point-the-shells.md).*
 - Putting it away by dragging its edge, or a width of its own.
+  *Partly built in [0186](0186-settings-in-the-strip-and-the-sidebars-width.md); left: putting it away by dragging
+  its edge.*

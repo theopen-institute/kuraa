@@ -87,9 +87,10 @@ say less (corrected with step 6).
 ## What is left as it was
 
 - **The policy and its records** stay readable by servers (0073, *Decided* 4): who is in the workspace, their names and
-  devices, groups and audiences. Nothing here seals them.
+  devices, groups and audiences. Nothing here seals them. *Known limit.*
 - **Members keep their copies plain** on their own devices, and sync plain among themselves, as readers of any space do.
-- **The link stays X25519** (0755, *What it does not do*).
+  *Known limit.*
+- **The link stays X25519** (0755, *What it does not do*). *Known limit.*
 
 ## Lost
 
@@ -176,6 +177,7 @@ all sealed.
   backup could not carry what the backup held of them, which was their only use. Built once a backup can hold a log's
   core as it is stored (its blocks with their tree and signature), or not at all: a restored computer fetches them
   again from the carriers, as one new to the workspace does.
+  *Settled by [0868](0868-sealed-packs-on-refs-of-their-own.md): no pack log is written any more.*
 - **The partial clones thread's refinements** (0756), for its record, not this one: places in the everyone-space's logs
   for past versions let go of; carriers never trimming a log below a device's places; and what a device let go of
   fetched back before it stops reading a space. (Which devices keep full history needs no word of its own: an asker

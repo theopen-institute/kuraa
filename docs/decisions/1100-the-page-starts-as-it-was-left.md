@@ -6,7 +6,7 @@ changes: [0653, 0741, 1096]
 # 1100 · The page starts as it was left, and is typed in before its host answers
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1103](1103-the-page-kept-before-it-is-left.md).
+> Changed by [1103](1103-the-page-kept-before-it-is-left.md) and [1105](1105-small-open-items-the-page.md).
 <!-- /made -->
 
 > Changes [0741](0741-the-workspace-shown-opened-first.md), which decided against keeping the page's last state, and what
@@ -57,7 +57,7 @@ the document's text 794 from 983, its editor 994 from 1083. The page is drawn at
   two loses it, as with 0653. It could be kept as it is typed, and merged by the next page.
 
 - A document that someone else has made read-only for this person since the page was left: what is typed before the host
-  says so is let go of, and nothing says it was.
+  says so is let go of, and nothing says it was. *Done in [1105](1105-small-open-items-the-page.md).*
 
 ## Later
 

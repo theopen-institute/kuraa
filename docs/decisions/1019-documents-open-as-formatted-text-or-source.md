@@ -5,6 +5,10 @@ changes: [0015, 0662, 1009]
 ---
 # 1019 · Documents open as formatted text, or as source
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1105](1105-small-open-items-the-page.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-24); built.**
 
 ## Where it stood
@@ -34,3 +38,4 @@ the opposite: whoever wants to write the markdown themselves had each mark of it
 ## Later
 
 - The cursor kept at the same words when a document is switched between its text and its source.
+  *Done in [1105](1105-small-open-items-the-page.md).*

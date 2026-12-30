@@ -97,10 +97,11 @@ is updated. Servers first.
 ## Not done
 
 - **A block moved and changed on the same side**, then changed on the other: not followed (its text is not the
-  same), merged as before.
+  same), merged as before. *Known limit.*
 - **A paragraph split or joined** on one side and changed on the other: the blocks do not line up, so most often a
   conflict.
 - **Conflicts the size of a paragraph**: one word both changed differently makes the whole block a conflict. A
   sentence between block and word would make them smaller; where sentences end depends on the language, so it
   wants a rule that is the same on every device.
 - **Moves and renames outside Kuraa**, of files (0222) and of folders: as before.
+  *Settled: said in [0222](0222-kuraa-makes-its-own-merges.md), and kept there.*

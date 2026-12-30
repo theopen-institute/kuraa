@@ -40,7 +40,7 @@ function twoWorkspaces() {
   const b = aHost('b');
   const api = shallowRef(a.host);
   const chosen = ref<string | null>('a');
-  const files: TreeFile[] = [{ path: 'x.md', type: null }, { path: 'y.md', type: null }, { path: 'f/z.md', type: null }];
+  const files: TreeFile[] = [{ path: 'x.md', type: null }, { path: 'y.md', type: null }, { path: 'f/z.md', type: null }, { path: 'g/w.md', type: null }];
   const refreshTree = vi.fn(async () => undefined);
   const state = testShellState({ api, chosen, refreshTree });
   const o = {
@@ -57,6 +57,7 @@ function twoWorkspaces() {
     orders: () => ({}),
     ways: () => [],
     reveals: () => false,
+    isWhole: (folder: string) => folder === 'f',
     workspaceName: () => 'A',
     elsewhere: () => undefined,
     chosen: () => null,
@@ -77,6 +78,17 @@ function twoWorkspaces() {
   };
   return { a, b, state, d, ops, open, refreshTree, stop: () => scope.stop() };
 }
+
+describe('Move to…', () => {
+  it('leaves out the sets where a folder is moved, which would show it nowhere; not where a document is (0312)', () => {
+    const w = twoWorkspaces();
+    w.d.moving.value = { from: ['g'], name: 'g' };
+    expect(w.d.notInto.value).toEqual(['f']);
+    w.d.moving.value = { from: ['x.md'], name: 'x' };
+    expect(w.d.notInto.value).toEqual([]);
+    w.stop();
+  });
+});
 
 describe('a file action answered after another workspace was chosen', () => {
   beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => undefined));

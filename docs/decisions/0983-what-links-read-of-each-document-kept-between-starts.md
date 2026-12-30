@@ -42,7 +42,7 @@ YAML and the outside links' own.
 
 - Whether a reading kept is ever checked against its text again. A change to how a document is parsed that leaves
   `READS` and its type's version as they were would leave a heading's name as it was read before, until its document
-  changes.
+  changes. *Known limit.*
 
 ## Later
 

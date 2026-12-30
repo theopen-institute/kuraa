@@ -85,7 +85,7 @@ a workspace may still have it, in its committed files. Cut once the owner's work
   service, both leave the hub; 0415's steps 4–5 are held anyway. *Done in [0629](0629-the-persons-workspaces-a-service.md).*
 - **The formatting bar's setting, ProseMirror's view typed into the shell, and the margin drawing of others (0436) in
   the session layer's plugins**: the text editor's, accepted by 0423 §5 and §7; moved when a second document surface is
-  wanted.
+  wanted. *Known limit.*
 - **Export styles' point** (0471, `kuraa.export-style`): Preview is its only user, so by 0418 §9 its point would be
   Preview's; the loader stays the core's (only the core reads data out of manifests). Left to 0471's chat, which is at
   work on it, before `kuraa.host` 6.2 is released.

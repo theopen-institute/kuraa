@@ -135,5 +135,5 @@ The design was reviewed once more before it was built. What it found, and what w
 - **Seeing a document's files** in the app: they are hidden, with nowhere yet to list or remove them
   (a document's ⋯ menu could).
 - **Files nothing names any more** stay in the folder (and in history); removing an image from the text
-  does not remove its file, so undo brings it back whole.
-- **Existing `images/` folders** are left where they are, and still shown.
+  does not remove its file, so undo brings it back whole. *Known limit.*
+- **Existing `images/` folders** are left where they are, and still shown. *Known limit.*

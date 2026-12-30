@@ -60,4 +60,4 @@ a cutoff for it; several at once count as the union of their heads.*
 - **A key revoked by its own person** (`revoke-key` records, passed on by their devices with their tips): its heads
   cover only the spaces that device holds, as removals did. Their person reads the spaces, so it is rarer.
 - **A workspace founded again** carries each cutoff's heads (genesis `cutoffs`, `dropped`) with the readers' heads of
-  the spaces folded in, and no wait: a space still waiting then is judged as before.
+  the spaces folded in, and no wait: a space still waiting then is judged as before. *Known limit.*

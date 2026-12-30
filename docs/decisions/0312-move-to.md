@@ -4,6 +4,10 @@ area: interface
 ---
 # 0312 · Move to…
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1105](1105-small-open-items-the-page.md).
+<!-- /made -->
+
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0309](0309-a-long-press-for-a-right-click.md): **Move
 to…** in a file's menu and a folder's, beside Rename. A file or a folder moved only by a drag onto a folder (0161), and
 a drag needs a mouse, or on iOS a long press held on and moved, which 0309 now gives the menu first. Move to… does what
@@ -35,7 +39,8 @@ went to opened in the tree. Into a folder arranged by hand (0093), it goes at th
 
 A whole folder (0149, a folder whose contents are one document) is offered like any other folder. A drop onto one is
 not possible in the tree, so the list may later leave those out too. Moving several files chosen at once (0150) by
-Move to… is built since: [0542](0542-several-moved-together.md).
+Move to… is built since: [0542](0542-several-moved-together.md). *Done in [1105](1105-small-open-items-the-page.md), for a folder moved in the same
+workspace.*
 
 ## Tested
 

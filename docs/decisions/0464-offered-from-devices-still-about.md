@@ -73,5 +73,5 @@ A workspace that already keeps a slugged name keeps it until the device is named
 ## Not decided
 
 - Telling an app installed again from the device it was before (the same phone): nothing both keep is known to
-  this design; two weeks, or Remove…, settle it.
+  this design; two weeks, or Remove…, settle it. *Known limit.*
 - Whether a device not heard from in a long while should be offered for removal in Settings › You.

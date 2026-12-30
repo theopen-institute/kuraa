@@ -36,3 +36,4 @@ nothing said, and four days on the marks were still in the file.
   a component keeps in a folder. The second serves the next such file too; the first is what document types do.
 - What becomes of a property's options where both sides added some: both kept, or the later list whole.
 - A device whose clock is wrong: its change may win or lose wrongly. Taken as harmless for a view; not looked into.
+  *Known limit.*

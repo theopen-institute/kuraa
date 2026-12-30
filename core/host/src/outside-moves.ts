@@ -9,6 +9,7 @@ import { basename, dirname } from 'node:path';
 import { documentOfFiles, filesFolderOf } from '@kuraa-writer/kernel';
 import { lexists, movesOnBase } from './file-moves.js';
 import { readNoFollow, renameOver, TREE_READ_MOST, unportablePath } from './base/files.js';
+import { idCarried } from './document-ids.js';
 import type { HostPorts } from './host-ports.js';
 import { movedTrailer } from './merging.js';
 import { followOrders, ordersAfterRename } from './order.js';
@@ -59,7 +60,7 @@ export function similarity(a: string, b: string): number {
 
 /** Moves made in the file browser, found and done. */
 export class OutsideMoves {
-  constructor(private readonly host: Pick<HostPorts, 'carrySpaces' | 'commitPaths' | 'commitIntoSpace' | 'dropRoomsUnder' | 'features' | 'git' | 'log' | 'peers' | 'refFor' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'spaceOf' | 'spaces' | 'textAt' | 'workspaceFiles'>) {}
+  constructor(private readonly host: Pick<HostPorts, 'carrySpaces' | 'commitPaths' | 'commitIntoSpace' | 'dropRoomsUnder' | 'features' | 'git' | 'log' | 'peers' | 'refFor' | 'requireWritable' | 'resolvePath' | 'rewriteReferences' | 'serial' | 'spaceOf' | 'spaces' | 'textAt' | 'typeFor' | 'workspaceFiles'>) {}
 
   /** A file kept beside a document (a companion's, or one of its own files): never matched alone, it goes with its document. */
   private beside(path: string): boolean {
@@ -68,7 +69,8 @@ export class OutsideMoves {
 
   /**
    * The moves among what changed: each file gone matched to the one new file that is plainly it, by its bytes (any
-   * name), else by its name and much of its text; never where two could be. Not one the person could not make in the
+   * name), else by its name and much of its text, else by the id both carry (0182: renamed and edited at once); never
+   * where two could be. Not one the person could not make in the
    * app (a file with permissions of its own, moved by someone not an admin, 0069), nor to a name another computer
    * could not keep.
    */
@@ -110,6 +112,20 @@ export class OutsideMoves {
       const was = await this.host.textAt(this.host.refFor(from), from).catch(() => null);
       const now = await this.readText(to);
       if (was !== null && now !== null && similarity(was, now) >= SIMILAR) take(from, to);
+    }
+    // By the id in its header: one gone that had it and one new that has it.
+    if (gone.length && added.length) {
+      const byId = new Map<string, { gone: string[]; added: string[] }>();
+      const carried = (path: string, text: string | null, side: 'gone' | 'added') => {
+        const id = text === null ? null : idCarried(this.host, path, text);
+        if (!id) return;
+        const both = byId.get(id) ?? { gone: [], added: [] };
+        both[side].push(path);
+        byId.set(id, both);
+      };
+      for (const p of gone) carried(p, await this.host.textAt(this.host.refFor(p), p).catch(() => null), 'gone');
+      for (const p of added) carried(p, await this.readText(p), 'added');
+      for (const { gone: [from, ...more], added: [to, ...others] } of byId.values()) if (from && to && !more.length && !others.length) take(from, to);
     }
     const out: OutsideMove[] = [];
     for (const [from, to] of pairs) {

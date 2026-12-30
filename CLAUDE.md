@@ -123,7 +123,7 @@ the index, is made from: how to write one is at the README's top, and `node dev/
 index again ([0703](docs/decisions/0703-the-decisions-index-made-from-the-records.md)). A record holds the decision and
 its steps, each marked built in a word as it is; the building itself is the commits'. What it leaves open goes under
 `## Not decided` and `## Later`, gathered in [open.md](docs/decisions/open.md); a record that settles or builds such an
-item marks it there (*Settled by …*, *Done in …*: [0704](docs/decisions/0704-what-the-records-leave-open.md)). How the app is used, run and built (its
+item marks it there (*Settled by …*, *Done in …*, *Known limit*: [0704](docs/decisions/0704-what-the-records-leave-open.md)). How the app is used, run and built (its
 features, settings, options, servers, development and releases) is in the wiki's pages,
 [docs/wiki/](docs/wiki/Home.md): a change that alters what they say updates the page it belongs on.
 Code kept only to carry older devices or older data across a change (an old form read, a key made again, a

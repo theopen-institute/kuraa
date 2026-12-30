@@ -94,6 +94,7 @@ export const recoveringHere = async (host: PersonHere): Promise<Recovering> => {
     from: { scope: host.person, recoveryJudged: keys.recoveryJudged, readPerson: keys.readPerson },
     recoverPerson: keys.recoverPerson,
     forgetRevoked: keys.forgetRevoked,
+    backupsHeld: (backups) => host.person.backupsHeld?.(backups),
     restart: async () => {
       await host.person.comeBack();
       await personChanged(host);

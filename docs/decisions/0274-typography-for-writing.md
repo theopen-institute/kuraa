@@ -360,4 +360,4 @@ on its fullest at 13 px, where the quasi-proportional faces stay nearer 64.
 ## Not decided here
 
 A PDF's or a Word file's faces. Exports keep their own styles (Typst's fonts, 0113), and whether Plex becomes one
-of them is a question of export styles, not of the editor.
+of them is a question of export styles, not of the editor. *Done in [0471](0471-export-styles.md).*

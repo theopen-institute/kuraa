@@ -106,5 +106,5 @@ like); there is no provider's HTTP API.
 - **Admins changing some settings**: none for now. For later, if an owner asks to share it.
   *Answered in the item itself: none for now.*
 - **Settings applied without a restart** (its name, seats' options): each would need its part to take a change while
-  running. For later, if restarts are missed.
+  running. For later, if restarts are missed. *Known limit.*
 - **A provider's HTTP API for mail** (Mailgun's, Postmark's) in place of SMTP: SMTP serves all of them. *Decided against: SMTP serves all of them.*

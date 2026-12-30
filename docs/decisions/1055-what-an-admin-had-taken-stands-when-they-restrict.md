@@ -66,4 +66,4 @@ said nothing.
 
 - The set pruned at a beginning.
 - A restriction made by a device that held nothing of a space (a server, a device with a part of the workspace) says
-  no line there, and work in that space is judged as before this record.
+  no line there, and work in that space is judged as before this record. *Known limit.*

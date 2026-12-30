@@ -32,6 +32,6 @@ took the update by itself is the same (Linux not looked at). An app installed wh
 
 - The apps already so: the next release differs in its shell, so they take it whole, and their signer with it. Until
   then, installing 0.38.0 from its installer over the app mends one (the same fingerprint, the program new). Nothing
-  was signed wrongly meanwhile: the signer refused.
+  was signed wrongly meanwhile: the signer refused. *Done: 0.39.0 was taken whole.*
 - Whether code should say which signer it needs and the shell refuse code it cannot answer, apart from the
   fingerprint. Not looked at.

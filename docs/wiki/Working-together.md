@@ -404,8 +404,7 @@ and the others say where it is. **Move your identity key…**, under Your identi
 choosing *Another computer or phone of yours*, it takes the four words that **Keep your identity on this
 device…** (the same link, on a device not keeping it) shows on another of yours, says what that device is called, and once you say so moves it to a key made
 there; the device it leaves goes on as one vouched
-for. An identity copied to several devices before is
-asked, on each, to be **kept only here**: the others let theirs go as they learn of it. **Sign in here
+for. **Sign in here
 as you from another device**, folded beside it, shows this device's words. A device without your identity's key says so where something needs it: that is done on the
 device holding it, as its key is never copied or pasted ([0702](../decisions/0702-one-holder-and-devices.md)); there is
 no identity line any more, and your recovery key is your backup.
@@ -427,7 +426,7 @@ person [create | recovery [saved] | recover <recovery key> [--keep <key>]... | r
 
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
 email and colour, whether your name goes in the files you export, how documents open and the features you hid are kept in a workspace of your own,
-`~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
+`~/.kuraa/you/` beside your identity, shown on no list and synced among your computers as any
 workspace is. Each setting is signed by the device of yours that changed it, so a server keeps a copy for your
 browser only as one of your devices: a change made in a browser there is signed by the server's key of yours, as on any
 device ([0702](../decisions/0702-one-holder-and-devices.md)), and each computer keeps what it took, so the server cannot hide it either

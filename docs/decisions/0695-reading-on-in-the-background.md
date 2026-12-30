@@ -103,6 +103,7 @@ The owner chose B, in Rust, for a Mac and an iPhone alike.
 - **Kokoro on an iPhone** (0254's step 5): the player takes any voice's passages, so it would read in the background
   once the phone's host has it. *Done in [0812](0812-kokoro-on-an-iphone.md).*
 - **The lock screen's progress bar**: no length is given, as a reading's is not known until it is rendered.
+  *Known limit.*
 
 ## As built
 

@@ -160,7 +160,7 @@ phone's); else by git's fetch, as before. Git's way stays: for devices on an old
   streams): a first copy of a large workspace is held whole while it is sent. To come: written as it is
   made. *Done in [0259](0259-packs-sent-as-made.md).*
 - **Negotiation** is simpler than git's: a device says the tips of its refs, not every commit it has,
-  so a commit it got from a third device may be sent again. More is sent, never less.
+  so a commit it got from a third device may be sent again. More is sent, never less. *Known limit.*
 - **A phone's housekeeping.** libgit2 does not repack: with no git program, the packs a phone keeps
   are gathered by nothing yet. To come: Kuraa's own, by libgit2's pack builder. *Done in [0256](0256-housekeeping-without-git.md).*
 

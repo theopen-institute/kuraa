@@ -83,6 +83,8 @@ is updated or quit.
   round, and each host its PDF links' keeper: two hosts on one computer keep the same links in step twice. The pause
   is shared, so they wait together; one host doing the rounds for the person would halve the requests, and is left
   for when it matters.
+  *Settled by [0581](0581-one-kuraa-keeps-a-device-in-step.md): one Kuraa on a computer keeps each, and its
+  workspaces share one listing.*
 
 ## Later: one root read a round, as meant (2026-12-10)
 

@@ -80,7 +80,7 @@ merges (0038).
 
 - Where both sides put in blocks at one place, the two sides' own come in the order of their text. Who wrote later
   would be a better order, but a merge knows only its two commits, and the same merge must come out the same on every
-  device (0222).
+  device (0222). *Known limit.*
 
 ## Later
 

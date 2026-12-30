@@ -43,4 +43,4 @@ long as it stood; the record of commits says the same with none of that.
 ## Not yet
 
 - Runs have the record, but nothing in the app offers their files yet.
-- Making an output again from the zip is by hand: unzip, open, render.
+- Making an output again from the zip is by hand: unzip, open, render. *Known limit.*

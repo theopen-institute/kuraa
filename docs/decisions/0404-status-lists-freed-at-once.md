@@ -4,6 +4,10 @@ area: sync
 ---
 # 0404 · libgit2's status lists freed at once
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1104](1104-small-open-items-the-host.md).
+<!-- /made -->
+
 Interprets [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s carried es-git: an addition to es-git.patch,
 and the host using it.
 
@@ -48,5 +52,6 @@ further: what the host needs is a list it reads once.
 ## Left
 
 - Why the host asks for status about every few seconds while nothing is edited: measured, it may be asked less.
+  *Done in [1104](1104-small-open-items-the-host.md): Sites listed the files for the page's banners.*
 - es-git's `Repository.odb()` keeps 24 bytes a call, never freed: done in [0421](0421-one-object-database-per-repository.md),
   the host asking once per repository opened. *Done in [0421](0421-one-object-database-per-repository.md).*

@@ -59,6 +59,6 @@ was built, two do not:
 
 - **Naming the X-Wing key of a device signed in before, without asking.** The device could hand the server its key with
   its word for it, and the server name it the next time its person's passkey unlocks the identity there; a protocol, a
-  store and a fetch for a handful of devices. Asking them to sign in again does it at once.
+  store and a fetch for a handful of devices. Asking them to sign in again does it at once. *Known limit.*
 - **Dropping box keys.** They still name a device (a statement's box, a lockbox's `for`, your settings' entries), and
   open what was sealed to them before inside the signer.

@@ -594,7 +594,7 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   workspace handed or joined is a key of its own, only ever added, so two at once both stay. Old entries are read, not
   carried: nothing waits for the settings key, and at no moment is what was handed not known yet. A server written by a
   computer of yours since removed stays (0673, point 6), signed again by one that had taken it (owner, 2026-12-22:
-  a server a stolen computer added stays too, until taken off your list).*
+  a server a stolen computer added stays too, until taken off your list).* *Done, in 0.37.0.*
 - Whether a removal says which space each tip is of (A1). `inSpaces` is one list for all of them, so someone who reads
   one space may wait up to an hour on a tip of another they do not read, before a removed person's work there is
   refused (since 1013's review of 22 December it waits with no end, and is not refused: a refusal resting on a commit
@@ -623,4 +623,4 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   next break.
 - run-kit as the shape of what exists: outputs are knitr's (a closed union), an environment a container runner, the
   engine handed the environment and the operator's options untyped. With a second engine or environment from
-  elsewhere.
+  elsewhere. *Known limit.*

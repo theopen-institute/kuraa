@@ -32,4 +32,4 @@ the letter begins the next line. Elsewhere in a line nothing changes, as a space
 ## Not decided
 
 - A line may show a space at its start while the cursor is just after it: the one place 0274's column holds one, and
-  the cursor beside it.
+  the cursor beside it. *Known limit.*

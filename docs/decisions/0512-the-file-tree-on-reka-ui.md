@@ -90,3 +90,4 @@ is coarse). reka-ui then sends the tree's keys to the virtualizer's own type-ahe
 `TreeList` keeps filtering them. A row out of sight is not drawn, so `focusRow` and revealing the open file scroll
 the virtualizer to its index first; a drag reaches only rows drawn, the list scrolling near its edges as now; the
 glide (0117) measures only rows in sight already; `lineOf`, `landing` and Shift ranges read the rows, not the page.
+*Known limit.*

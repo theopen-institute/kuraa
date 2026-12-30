@@ -653,4 +653,4 @@ says why, rather than guessing.
 - Writing cited entries into a `.bib` file the header names (the entry as BibLaTeX, which Zotero's API
   can give), rather than a `references.json` beside it. *Decided against: Kuraa never writes into a bibliography a header names (0195).*
 - Merging the bibliography file entry by entry, as a format's merge, should line-by-line merges of
-  two people citing at once prove not to be enough.
+  two people citing at once prove not to be enough. *Known limit.*

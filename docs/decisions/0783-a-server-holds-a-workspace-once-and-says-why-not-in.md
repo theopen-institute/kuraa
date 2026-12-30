@@ -43,4 +43,4 @@ way a second copy can come to be, and what the list says of one, whatever made t
 
 ## Not decided
 
-- Two copies of one workspace both open and in (no way known to make them now): which to keep.
+- Two copies of one workspace both open and in (no way known to make them now): which to keep. *Known limit.*

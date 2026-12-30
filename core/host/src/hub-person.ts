@@ -176,6 +176,7 @@ export class HubPerson {
     lostKey: (r) => this.lostKey(r),
     comeBack: () => this.comeBack(),
     // In every workspace here (0806, step 0): your settings' store seals with your settings key, not by spaces.
+    backupsHeld: (backups) => this.holdBackups(backups, true),
     spacesReopened: async (backups) => (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.reopenWith(backups).catch((e: Error) => {
       this.p.log(`your sealed spaces: ${e.message}`);
       return 0;
@@ -684,9 +685,6 @@ export class HubPerson {
           await people.arrived?.();
           await this.personChanged();
         },
-        // Their settings' store is kept here, and its key was deleted with their keys: taken with their backup key
-        // (Recovering.backupsHeld; the audit of 27 December).
-        backupsHeld: (pairs) => this.holdBackups(pairs, true),
       }, { line, ...(o.keep ? { keep: o.keep } : {}), undo: o.undo ?? [], as: { id: away.id, name: away.name }, besides: away.revoked.map((r) => r.key) });
     } catch (e) {
       if (e instanceof HttpError) throw e;

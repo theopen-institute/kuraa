@@ -72,5 +72,7 @@ release, on Windows first by its users (the owner chose not to wait).
 ## Not done
 
 - Windows signing (Azure Trusted Signing, through `KURAA_WINDOWS_SIGN_COMMAND`).
+  *Settled: said in [0707](0707-kuraa-under-the-agpl.md) too, and kept there.*
 - Spell suggestions on Windows and Linux in the editor's own menus; an icon (0127).
+  *Settled: the icon is made ([0141](0141-the-app-icon.md)); the suggestions are [0127](0127-a-tauri-shell.md)'s.*
 - `apps/tauri` keeps its name. *Decided against: renaming it, the choice made here.*

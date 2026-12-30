@@ -55,6 +55,7 @@ the host's default list of formats). These are the rest of the audit's §6, none
 - **Engine settings as a declared schema**: an engine or environment says its settings and Preferences draws a form.
   Today `runCode: ['r']`, `rImages` and `--r-image` are the core's, and a third-party engine cannot be turned on from
   Preferences. Worth it when a second engine exists.
+  *Done in [1000](1000-what-the-review-of-21-december-found.md) (M1).*
 - **`GET /api/companions`** (core code serving the annotations' history) as a feature route over `ctx.history`.
 - **Highlighting languages** (`languages.ts`, about 30 modes and BibTeX) through an `editor.language@1` contribution
   point. *Settled by [0336](0336-languages-loaded-as-wanted.md).*

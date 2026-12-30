@@ -52,3 +52,4 @@ Decided:
   the next time.
 - Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on
   its device could say so as it goes.
+  *Settled by [1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md): joining again makes no new copy.*

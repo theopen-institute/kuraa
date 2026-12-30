@@ -80,4 +80,5 @@ your computer's own app*). A file Kuraa cannot open at all (a link to somewhere 
 - **Folders through Add files…**: the system's dialog chooses files or folders, not both; a separate **Add folder…**
   could be offered. *Done in [0571](0571-import-adds-any-file-and-create-in-plus.md).*
 - **Opening from the file list's menu** (*Open in its app*) for kinds Kuraa does show too (a PDF in Preview). For the file open in front of you: **Open in…** in its ⋯ menu ([0527](0527-open-in-another-app.md)).
+  *Done in [1105](1105-small-open-items-the-page.md).*
 - **A dropped folder merged into one of its name** where the person means to add to it.

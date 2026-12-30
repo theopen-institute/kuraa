@@ -4,6 +4,10 @@ area: formats
 ---
 # 0460 · EPUBs: a format shown as it is, read as a book
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1105](1105-small-open-items-the-page.md).
+<!-- /made -->
+
 **Status: built (step 1: read).** An EPUB in the workspace opens in Kuraa: clicked in the file list, it is shown in
 the main area as a book, laid out a page at a time or as one scrolled column, gone through by its contents. It is
 never edited. **EPUB** is a document format of its own (`@kuraa-writer/format-epub`), listed in Settings ›
@@ -93,6 +97,8 @@ asking, yet.)
 - **Highlights and comments** on a book's passages, as on a PDF's (0202): foliate-js has an overlay for them, and
   places as EPUB CFIs, which `FilePlaces` would name. *Done in [0693](0693-books-and-office-documents-read-aloud.md).*
 - **Search within the open book** (foliate-js has one) and **reading aloud** a book (0254, foliate-js's TTS).
+  *Partly built in [0693](0693-books-and-office-documents-read-aloud.md); left: search within the open book.*
 - **The devices' and library's EPUBs** (0181, 0233), which Kuraa does not show but saves: this view could show them.
 - **Themes for the book itself** (sepia, a font of its own, line width) beyond the app's colour and a size.
 - **The app's colour followed as the theme changes** while a book is open: it is taken as the book opens.
+  *Done in [1105](1105-small-open-items-the-page.md).*

@@ -102,5 +102,5 @@ blocker (a)).
 ## Not done
 
 - Awareness in source positions (0423 step 1's "not given") still waits for a reader that wants it; the cursors stay
-  the binding's plugins'.
+  the binding's plugins'. *Known limit.*
 - The run broker's routes (`/api/runs…`) and engine settings are still the core's (0613 §4.11's other blockers).

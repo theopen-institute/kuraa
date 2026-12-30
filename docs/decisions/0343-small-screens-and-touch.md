@@ -62,8 +62,9 @@ them.
 ## Not done
 
 - A long press on a link in the text selects a word, as anywhere in the text (0342); a tap in a link already shows
-  where it goes, with Open and Edit (0316).
+  where it goes, with Open and Edit (0316). *Known limit.*
 - iOS's own menus (UIMenu) and selection bar for Kuraa's actions: for an iOS component, later.
+  *Partly built in [1017](1017-the-iphones-own-menus.md); left: iOS's selection bar.*
 
 ## Tested
 

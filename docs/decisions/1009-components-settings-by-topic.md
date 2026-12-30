@@ -21,7 +21,7 @@ Yes, with **four topics: Editor, Notifications, Connections and Running code**. 
 components' settings are now. The other six stay on their component's page. Components is then for what is installed, and
 for turning it on or off.
 
-## The question
+## What was asked
 
 Settings has two kinds of thing in it. You, Document, Workspace and Host are *whose* a setting is, and the core's alone
 (1008). Everything else is under Components, by the name of the component that brings it (1007): someone who wants fewer

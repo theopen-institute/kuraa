@@ -84,4 +84,4 @@ in git config and `kuraa-host online`: installed devices and their configuration
 - **One-way only** (pushed to, never fetched from) was weighed and not chosen: it would give up one
   person's computers meeting through it. *Decided against: it would give up one person's computers meeting through it.*
 - **A branch new to this device** is still taken as it comes, from a backup as from a device
-  (`Host.bringBranch`: no history of it here to judge against). Not changed here.
+  (`Host.bringBranch`: no history of it here to judge against). Not changed here. *Known limit.*

@@ -46,4 +46,4 @@ After: none in 710 new ones.
 ## Not decided
 
 - The message for a device that cannot follow stays, for what this does not reach: a beginning whose state its own record
-  contradicts. Not met in any history played.
+  contradicts. Not met in any history played. *Known limit.*

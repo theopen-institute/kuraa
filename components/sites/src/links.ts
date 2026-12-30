@@ -139,7 +139,8 @@ interface Here { id: string; path: string }
 /** The places of one workspace linked to a site: kept in step in its rounds (`round`), linked and undone from its routes. */
 export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | null) {
   const queue = ctx.serial();
-  let known = new Map<string, SiteLink>();
+  /** The links as last read; null until they are. */
+  let known: Map<string, SiteLink> | null = null;
   const statuses = new Map<string, Status>();
   /** The documents of each link missing from the site at the last round: taken away here only when missing two rounds running. */
   const missing = new Map<string, Set<string>>();
@@ -577,17 +578,14 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
 
   /** Each linked document here, by its link: from what was last written, where it is still there. */
   const linkedHere = async (): Promise<{ l: SiteLink; doc: Here }[]> => {
-    const links = known.size ? known : await read();
-    const kept = await readKept();
-    const seen = kept.seen;
-    const here = kept.here;
+    const { seen, here } = await readKept();
+    // By the link made here alone (0967): another declaring the same site has none of its documents. With none, the
+    // files are not listed: every page asks this every few seconds, and a listing is git's look at the whole workspace.
+    const mine = [...(known ?? await read()).values()].filter((l) => here[keyOf(l)] === l.path);
+    if (!mine.length) return [];
     const files = new Set(await ctx.list());
     const out: { l: SiteLink; doc: Here }[] = [];
-    // By the link made here alone (0967): another declaring the same site has none of its documents.
-    for (const l of links.values()) {
-      if (here[keyOf(l)] !== l.path) continue;
-      for (const [id, s] of Object.entries(seen[keyOf(l)]?.docs ?? {})) if (files.has(s.path)) out.push({ l, doc: { id, path: s.path } });
-    }
+    for (const l of mine) for (const [id, s] of Object.entries(seen[keyOf(l)]?.docs ?? {})) if (files.has(s.path)) out.push({ l, doc: { id, path: s.path } });
     return out;
   };
 

@@ -71,7 +71,7 @@ nor the formatting bar's fading off on a phone alone.
 ## Not decided
 
 - A feature's part for you on the host (`PersonContext.settings`, 0417 §4) reads your default alone: it is not of one
-  workspace, and this device's settings do not reach the host.
+  workspace, and this device's settings do not reach the host. *Known limit.*
 - Settings › You's own settings (your name, email, colour, theme…) set otherwise for a workspace: your email per
   workspace (one for work, one for yourself) is the case for it; not done here.
 - Settings set otherwise for a workspace this device does not hold are kept but not listed, as 0657's are.

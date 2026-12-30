@@ -112,4 +112,4 @@ served). Not run: the iPhone app (its page's address changed with the page that 
   would fit them.
 - A diagram's label that is CSS text (`url(https://…)` written as words) is refused with the rest; and a Mermaid of a
   later version may bring other ways to load a picture. Drawing diagrams in a frame of their own, under a policy that
-  lets no picture from the web load, would close the class whatever Mermaid adds.
+  lets no picture from the web load, would close the class whatever Mermaid adds. *Known limit.*

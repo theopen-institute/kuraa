@@ -136,6 +136,32 @@ test('a file shows at once from disk while its room connects, typed in at once (
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Read before the room is ready. Early. Typed.');
 });
 
+test('switched between its text and its source, a document stays where the person was (1019)', async ({ page }) => {
+  const path = `runs/place-${Date.now().toString(36)}.md`;
+  await create(path, `# Place\n\n${Array.from({ length: 120 }, (_, i) => `Paragraph number ${i + 1} of many.`).join('\n\n')}\n`);
+  await openApp(page);
+  await openFile(page, path);
+  const toggle = async () => {
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('toggle-source').click();
+  };
+  await page.getByTestId('editor').getByText('Paragraph number 90 of').click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await toggle();
+  await expect(page.locator('.editor-source')).toContainText('Paragraph number 90 of many.');
+  await expect(page.locator('.editor-source .cm-content')).toBeFocused();
+  await page.keyboard.type(' Here.');
+  await expect(page.locator('.editor-source')).toContainText('Paragraph number 90 of many. Here.');
+  // Further on in the source, then back: the cursor there, and in sight.
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press(KEYS.lineEnd);
+  await toggle();
+  await expect(page.getByTestId('editor').getByText('Paragraph number 92 of many.')).toBeInViewport();
+  await expect(page.getByTestId('editor')).toBeFocused();
+  await page.keyboard.type(' There.');
+  await expect(page.getByTestId('editor')).toContainText('Paragraph number 92 of many. There.');
+});
+
 test('typed in as it opened, then left before its room connected (0653): what was typed is kept', async ({ page }) => {
   const path = `runs/preview-left-${Date.now().toString(36)}.md`;
   const other = `runs/preview-other-${Date.now().toString(36)}.md`;
@@ -156,6 +182,29 @@ test('typed in as it opened, then left before its room connected (0653): what wa
   await expect(page.getByTestId('editor')).toContainText('Elsewhere');
   release();
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Typed as it opened. Kept.');
+});
+
+test('typed in as it opened, by someone who may no longer change it: said, not only let go of (1100)', async ({ page }) => {
+  const path = `runs/preview-refused-${Date.now().toString(36)}.md`;
+  await create(path, '# Refused\n\nSomeone else’s now.\n');
+  await openApp(page);
+  // The host slow to give the room, and to say who may change it.
+  let refuse = () => {};
+  const asked = new Promise<void>((r) => (refuse = r));
+  await page.route('**/api/rooms?**', () => undefined);
+  await page.route('**/api/access**', async (route) => {
+    await asked;
+    const answer = await route.fetch();
+    await route.fulfill({ json: { ...(await answer.json()), canWrite: false } });
+  });
+  await page.getByTestId(`file:${path}`).click();
+  await page.getByTestId('editor-preview-text').getByText('Someone else').click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' Typed too late.');
+  await expect(page.getByTestId('editor-preview')).toContainText('Typed too late.');
+  refuse();
+  await expect(page.getByText('You can no longer change this document, so what you just typed was not kept.')).toBeVisible();
+  await expect(page.getByTestId('editor-preview')).not.toContainText('Typed too late.');
 });
 
 test('tasks: a box to tick by a click, "- [ ] " and "[x] " typed, a new one after Enter, kept when pasted', async ({ page }) => {

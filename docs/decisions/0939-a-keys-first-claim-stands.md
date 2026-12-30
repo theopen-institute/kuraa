@@ -69,3 +69,4 @@ workspace's claims wait to be placed, by its owner's device at its next checkpoi
 
 - The owner's device writing by the chain's own word of whose its key is (`holds`), so it places its own claim
   where a second one came before any was placed.
+  *Settled by [1052](1052-a-persons-devices-are-the-persons-to-say.md): claims on keys are no longer in the log.*

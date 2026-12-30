@@ -41,6 +41,8 @@ export const S = messages('editor', {
     /** What was typed as the document opened (0653) and what its room held otherwise, where the two are merged with a conflict. */
     typedAsItOpened: 'Typed as it opened',
     inTheDocument: 'In the document',
+    /** Typed as the document opened, by someone who may no longer change it (1100). */
+    typedNotKept: 'You can no longer change this document, so what you just typed was not kept.',
   },
   /** The editor's settings for you (Settings › Editor, 1009): how what you type is taken (0274, step 4). */
   typing: {

@@ -89,4 +89,5 @@ Two kinds of change, told apart everywhere on the page:
 ## Later
 
 - **The undo list kept** past the page: it goes when the page is closed (the codebook's history keeps every change).
-- **Dragging on a touch screen**: the boxes, the selection's buttons and the ⋯ menu do all of it there.
+  *Known limit.*
+- **Dragging on a touch screen**: the boxes, the selection's buttons and the ⋯ menu do all of it there. *Known limit.*

@@ -50,5 +50,6 @@ On this Mac's workspaces, read with this and with main: the same members, owner 
   function of the records alone so every device keeps the same; what the chain places ranked first and never let go
   of; and the owner's device placing nothing past a key's share. It bounds what one key can make be kept, not how
   many keys anyone makes: those are bounded only by who may hand a device records at all.
+  *Settled by [1058](1058-what-only-fraud-asked-for-taken-out.md): the limit is gone.*
 
 Its protocol number is 0931's, one bump for the plan's steps, made in [0942](0942-a-handover-is-final.md): 32.

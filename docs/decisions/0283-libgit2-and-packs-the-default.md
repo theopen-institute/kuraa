@@ -68,3 +68,5 @@ the program beside libgit2 and without it.
   (`git-remote-kuraa`) and serving `upload-pack` to devices could go, with the code for protocols before 15. *Done in [0804](0804-git-audited.md).*
 - **A pinned libgit2** (0281): until then no build carries it, and every shipped host asks the git program alone. *Done in [0288](0288-the-desktop-app-brings-no-git-program.md).*
 - 0248's remaining gaps without a git program: credentials for online copies, GPG signing, serving `/git`, pruning.
+  *Partly built in [0257](0257-libgit2-fetches-and-pushes.md) and [0383](0383-a-phone-keeps-a-personal-backup.md);
+  left: GPG signing and serving `/git`.*

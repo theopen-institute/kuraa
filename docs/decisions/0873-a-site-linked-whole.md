@@ -143,7 +143,7 @@ kind's.
 - Whether drafts belong in a backup by default, or only on the person's word.
 - Members: whether at all, and where (step 3).
 - Images at the site's public address where Ghost Admin is on another host and redirects there: refused as a redirect
-  elsewhere, so shown from the site.
+  elsewhere, so shown from the site. *Known limit.*
 - Images a writer embedded from any other site: whether a feature may fetch an image (and only an image) from any host,
   without the page's word, for a backup to be whole.
 - Several sites of one kind for one person: the credential is one per kind now.
@@ -155,4 +155,5 @@ kind's.
 - One Kuraa on a computer keeping a site's link at a time, as 0581 does for a tablet's.
 - Sites in a server device (a browser signed in to a server).
 - A Sites view beside Devices, and linking from a folder's menu.
+  *Partly built in [1086](1086-connections-a-line-each.md); left: a Sites view, and linking from a folder's menu.*
 - A site made again from a workspace that holds it.

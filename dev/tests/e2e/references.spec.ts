@@ -585,6 +585,23 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await expect(item).toHaveCount(0);
   await expect(page.getByTestId('editor')).toBeVisible();
   await expect(page.getByTestId('tab:hall-2017.pdf · A file of your library')).toBeVisible();
+
+  // A passage of it quoted (1117), its reference known: put where the cursor was, cited into the bibliography.
+  await page.getByTestId('editor').getByText('To be a note.').click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.getByTestId('tab:hall-2017.pdf · A file of your library').click();
+  const words = page.getByTestId('file-page').getByTestId('pdf-page:1').locator('.textLayer span', { hasText: 'Hello from the PDF' }).first();
+  await words.evaluate((span) => {
+    const r = document.createRange();
+    r.setStart(span.firstChild!, 0);
+    r.setEnd(span.firstChild!, 'Hello from'.length);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(r);
+    span.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+  });
+  await words.click({ button: 'right', position: { x: 6, y: 6 } });
+  await page.getByTestId('pdf-quote').click();
+  await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8'), { timeout: 15_000 }).toMatch(/To be a note\. “Hello from” \[@\S+, p\. 1\]/);
 });
 
 test('an item read beside the Library goes along when another workspace is chosen from Into ▾, and stays in the one left; chosen from the header’s menu, it does not (0605)', async ({ page }) => {

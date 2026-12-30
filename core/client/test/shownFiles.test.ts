@@ -32,6 +32,7 @@ describe('a file shown as it is in two panes', () => {
       placeOf: () => undefined,
       keepPlace: () => undefined,
       startFeatures: () => () => undefined,
+      offerActions: () => ({ stop: () => undefined }),
     }));
     const first = shown.shownMountOf('notes.pdf', pdf, 'tab-1')(element());
     const second = shown.shownMountOf('notes.pdf', pdf, 'tab-2')(element());
@@ -54,6 +55,7 @@ describe('a file shown as it is in two panes', () => {
       placeOf: () => undefined,
       keepPlace: () => undefined,
       startFeatures: () => () => undefined,
+      offerActions: () => ({ stop: () => undefined }),
     }));
     const { pictureOf, shownAt } = shownWith({ image: {} as FormatView });
     expect(['a.svg', 'a.R', 'a.md', null].map((p) => pictureOf(p)?.id)).toEqual(['image', undefined, undefined, undefined]);

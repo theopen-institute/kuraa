@@ -507,6 +507,12 @@ export interface ShownViewOptions {
    * takes no pointer itself: what is drawn in it takes it where it says so (`pointer-events`). @since shown.view 1.1
    */
   layer?(page: ShownPageLayer): (() => void) | void;
+  /**
+   * What can be done with a passage selected in it, where its view names places (1117: a library's PDF quoted): offered
+   * where a workspace's file offers its features' (0794), in its right-click menu after Copy, and on a touch screen in a
+   * bar at the foot of the element, which is to be a containing block (`position: relative`). @since shown.view 1.4
+   */
+  selectionActions?(selection: FileSelection, places: FilePlaces): FeatureMenuItem[];
 }
 
 /** A page of a file shown, as its layer is given it (`ShownViewOptions.layer`): format-kit's `PageLayer`. @since shown.view 1.1 */

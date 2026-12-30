@@ -1202,6 +1202,7 @@ const { shownAt, pictureOf, shownMountOf, revealMatch, shownView } = useShownFil
   placeOf: (tab) => tabPlace(tab)?.shown,
   keepPlace: (tab, place) => keepPlace(tab, { shown: place }),
   startFeatures: (p, type, places, layer) => fh.shownFile(p, type, places, layer),
+  offerActions: (name, places, layer, actionsFor) => fh.offerActions(name, places, layer, actionsFor),
 });
 /** Whether a pane shows a file of code as its picture (1116: an SVG): not once switched to its code, nor a past version. */
 const pictured = (group: string) => !!pictureOf(pathOf(group)) && !sourceIn(group) && !paneLookups.paneOf(group).viewing;

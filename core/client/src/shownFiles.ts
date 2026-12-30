@@ -3,7 +3,8 @@
 // from Retrieve) brought into view in one once it offers its places.
 import type { ComputedRef } from 'vue';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
-import type { FilePlaces, FormatView } from '@kuraa-writer/format-kit';
+import type { FilePlaces, FileSelection, FormatView } from '@kuraa-writer/format-kit';
+import type { FeatureMenuItem } from '@kuraa-writer/page-kit';
 import type { ShownSource, ShownView, ShownViewOptions } from '@kuraa-writer/editor/contract';
 import type { TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';
@@ -33,6 +34,8 @@ export interface ShownFilesContext {
   keepPlace: (tab: string, place: unknown) => void;
   /** Each feature in use that acts on such a file, started on it; its stop. */
   startFeatures: (p: string, type: string, places: FilePlaces, layer: HTMLElement) => () => void;
+  /** What can be done with a passage selected in a file, offered in its menu and at its foot (shownFrame.ts); its stop. */
+  offerActions: (name: string, places: FilePlaces, layer: HTMLElement, actionsFor: (sel: FileSelection | null) => FeatureMenuItem[]) => { stop(): void };
 }
 
 export function useShownFiles(ctx: ShownFilesContext) {
@@ -180,19 +183,34 @@ export function useShownFiles(ctx: ShownFilesContext) {
       const own = document.createElement('div');
       own.className = 'shown-file-view';
       element.append(own);
+      // What the component does with a passage selected (1117), offered as a workspace's file's is.
+      const actions = o?.selectionActions?.bind(o);
+      const layer = document.createElement('div');
+      layer.className = 'shown-file-layer';
+      if (actions) element.append(layer);
+      let offered: { stop(): void } | null = null;
+      let closed = false;
       const unmount = view.mount(own, {
         path: path ?? ('name' in file ? file.name : ''),
         name: path ? ctx.nameOf(path) : 'name' in file ? file.name : '',
         file: (opts) => (path ? host.rawFile(path, opts?.signal) : Promise.resolve('bytes' in file ? file.bytes : new Blob())),
         // Its type's service in the host, for one of the workspace's; none for bytes from elsewhere.
         request: (method, route, opts) => (path ? host.formatRequest(t.id, method, route, { ...opts, by: person() }) : Promise.reject(new Error('A file from elsewhere has no service in the host.'))),
-        offer: (places) => o?.places?.(places),
+        offer: (places) => {
+          if (closed) return;
+          o?.places?.(places);
+          offered?.stop();
+          if (actions) offered = ctx.offerActions(path ?? ('name' in file ? file.name : ''), places, layer, (sel) => (sel && places.text.slice(sel.from, sel.to).trim() ? actions(sel, places) : []));
+        },
         // A layer of the component's over each page (0426 H9), where its view lays it out in pages.
         ...(o?.layer ? { layer: o.layer } : {}),
       });
       return () => {
+        closed = true;
+        offered?.stop();
         unmount();
         own.remove();
+        layer.remove();
       };
     },
   };

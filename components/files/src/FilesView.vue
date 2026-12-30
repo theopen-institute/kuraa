@@ -563,15 +563,19 @@ function droppedOutside(folder: string, items: readonly DroppedItem[]) {
 /**
  * Files and folders of the computer pasted on the tree (0481), copied in the Finder or File Explorer: taken as a drop
  * there is, into a folder's row; on a file's row, its folder; below the rows, the top. A paste of text is not the tree's.
+ * Heard from the whole page, as a copy is (below): Firefox says a paste where no text is typed at the page, or where text was last chosen,
+ * not at the row, which has the focus.
  */
 function pasted(e: ClipboardEvent) {
-  if (e.defaultPrevented || !e.clipboardData || (e.target instanceof Element && e.target.closest('input, textarea'))) return;
+  const on = (at: unknown): at is Element => at instanceof Element && !!scroller.value?.contains(at);
+  const at = on(e.target) ? e.target : document.activeElement;
+  if (e.defaultPrevented || !e.clipboardData || !on(at) || at.closest('input, textarea')) return;
   // Taken now: a pasted item says whether it is a folder only while the paste goes on, as a dropped one does.
   const items = droppedItems(e.clipboardData.items);
   const copied = e.clipboardData.getData(COPIED);
   if (!items.length && !copied) return;
   e.preventDefault();
-  const row = rowOf(e.target);
+  const row = rowOf(at);
   const path = row?.dataset.path;
   const folder = path === undefined ? '' : isDir(row!) ? path : folderOf(path);
   if (copied) pasteCopied(copied, folder);
@@ -602,9 +606,11 @@ function copying(e: ClipboardEvent) {
 }
 onMounted(() => {
   for (const type of ['beforecopy', 'copy']) document.addEventListener(type, copying as EventListener);
+  document.addEventListener('paste', pasted);
 });
 onBeforeUnmount(() => {
   for (const type of ['beforecopy', 'copy']) document.removeEventListener(type, copying as EventListener);
+  document.removeEventListener('paste', pasted);
 });
 /** Rows copied, pasted in a folder ('' the top); on the folder copied itself, or a whole folder (0149), beside it. */
 function pasteCopied(data: string, folder: string) {
@@ -941,7 +947,6 @@ if (!firstShown()) revealFolderOf(selected.value);
     ref="scroller"
     :class="['files-tree-scroll', { 'files-drop-target': over === '' }]"
     @contextmenu="contextMenu($event, '', 'top')"
-    @paste="pasted"
   >
     <!-- reka-ui's tree (0512): the rows of the folders open, one list, each at its level; the folds and the rows chosen
          are the tree's own, told to it (`expanded`, `model-value`). -->

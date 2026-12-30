@@ -1978,6 +1978,8 @@ export class Hub implements HubServed, HubParts {
       'its workspaces',
       Promise.all([...stops, this.you?.close({ quitting: o.quitting }).catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`)), this.servers?.close()]),
     );
+    // A save of the list no one waited for (a workspace renamed): written now, not over the list of a hub started after.
+    await parts.time('its list being saved', this.table.saved());
     this.log(`stopped in ${Date.now() - began} ms${o.quitting ? ', quitting' : ''}${parts.said()}`);
     // Forgotten once closed, not before: its server stopped first, no request reaches them, and each says its own steps.
     this.table.clearHosts();

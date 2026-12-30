@@ -470,7 +470,11 @@ describe('a hub', () => {
     await once(there, 'connect');
     let gone = false;
     there.once('close', () => (gone = true));
-    there.write('GET /hub/api/workspaces HTTP/1.1\r\nHost: 127.0.0.1\r\n');
+    // In the middle of asking something, the hub having begun to read it (it says to go on): a connection with nothing
+    // asked on it yet is an idle one, which goes with the listening.
+    const asks = JSON.stringify({ kind: 'new', name: 'Thesis' });
+    there.write(`POST /hub/api/workspaces HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer ${h.token}\r\nContent-Type: application/json\r\nContent-Length: ${asks.length}\r\nExpect: 100-continue\r\n\r\n`);
+    expect(String((await once(there, 'data'))[0])).toContain('100 Continue');
     await h.hub.suspend();
     await until(async () => (await asked()) === 'refused', 2000, 'no one listening');
     // A round in the background has no page to answer.
@@ -496,8 +500,8 @@ describe('a hub', () => {
     await until(async () => (await asked()) === 200, 5000, 'listening after it all');
     // The one connected before goes on where it was, and is answered.
     expect(gone).toBe(false);
-    there.write(`Authorization: Bearer ${h.token}\r\n\r\n`);
-    expect(String((await once(there, 'data'))[0])).toContain('200 OK');
+    there.write(asks);
+    expect(String((await once(there, 'data'))[0])).toContain('201 Created');
     there.destroy();
   }, 30_000);
 
@@ -517,6 +521,21 @@ describe('a hub', () => {
     await h.hub.opened();
     const after = ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { opening?: boolean }[] }).workspaces;
     expect(after.some((w) => w.opening)).toBe(false);
+  });
+
+  it('writes nothing to its list once it is closed, a save of it asked for just before being waited for', async () => {
+    const h = await hub();
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+    const { registry, table } = h.hub as unknown as { registry: string; table: { save(): Promise<void> } };
+    // As a workspace saying its name does, waited for by no one: enough of them to outlast the rest of the closing.
+    let written = 0;
+    for (let i = 0; i < 200; i++) void table.save().then(() => written++);
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+    expect(written).toBe(200);
+    rmSync(registry);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(existsSync(registry)).toBe(false);
   });
 
   it('opens first, as it starts again, the workspace whose file list a page asked for as its own', async () => {

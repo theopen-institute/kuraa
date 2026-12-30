@@ -152,6 +152,11 @@ export class WorkspaceTable {
     return next;
   }
 
+  /** Once every save asked for so far is written (or could not be): the hub closing waits for it, as nothing is written after. */
+  saved(): Promise<void> {
+    return this.saving;
+  }
+
   private async saveNow(registry: string): Promise<void> {
     await mkdir(dirname(registry), { recursive: true });
     // Its own temporary file, on the disk for sure before it takes the list's place, so the computer going off then

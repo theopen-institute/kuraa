@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetLast, isLast, keepLast, lastOr, lastText, onOtherwise, saidSame, type LeftDocument } from '../src/lastAnswers.js';
+import { forgetLast, isLast, keepLast, lastOr, lastText, onAnswered, onOtherwise, saidSame, type LeftDocument } from '../src/lastAnswers.js';
 
 const browser = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => browser.get(k) ?? null, setItem: (k: string, v: string) => void browser.set(k, v), removeItem: (k: string) => void browser.delete(k) });
@@ -66,6 +66,26 @@ describe('the page started from what it last had (1100)', () => {
     const never = () => new Promise<unknown>(() => {});
     expect(await lastOr(of('my runs/a.md'), never)).toEqual({ canWrite: true });
     for (const p of ['b.md', 'c.md']) expect(await Promise.race([lastOr(of(p), never), Promise.resolve('waited')])).toBe('waited');
+  });
+
+  it('says there is something to keep only where the host answers otherwise than was kept, or before', async () => {
+    await left({ files: ['a.md'] });
+    const answered = vi.fn();
+    onAnswered(answered);
+    await saidSame(await lastOr<object>(TREE, async () => ({ files: ['a.md'] })));
+    await lastOr(TREE, async () => ({ files: ['a.md'] }));
+    expect(answered).not.toHaveBeenCalled();
+    await lastOr(TREE, async () => ({ files: ['b.md'] }));
+    expect(answered).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an answer it began from until the host has answered it: a page kept meanwhile has it still', async () => {
+    await left({ files: ['a.md'] });
+    const never = () => new Promise<unknown>(() => {});
+    await lastOr(TREE, never);
+    keepLast(HERE, []);
+    forgetLast();
+    expect(await lastOr(TREE, never)).toEqual({ files: ['a.md'] });
   });
 
   it('keeps nothing of a host elsewhere, nor of another workspace, nor more than there is room for', async () => {

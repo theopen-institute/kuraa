@@ -11,6 +11,8 @@ const PAGE_STEPS: readonly (readonly [string, string])[] = [
   ['painted', 'first painted'],
   ['scripts', 'its code run'],
   ['mounted', 'drawn'],
+  // It had answers kept by the page before (1100): it began from them, not from its host's.
+  ['kept', 'begun as it was left'],
   ['files', 'the files shown'],
   ['text', 'the document’s text shown'],
   ['editor', 'the editor ready'],

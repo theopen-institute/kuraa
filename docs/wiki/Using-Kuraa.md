@@ -108,7 +108,8 @@ in, the bar over it, as soon as its text shows, even while it is still connectin
 page starts with the files and the documents as you left them, and a Markdown document can be typed in before Kuraa has
 finished starting; if it was changed elsewhere meanwhile, what you typed is merged with that, and where both changed
 the same words both are kept, side by side, for you to choose
-([decision 1100](../decisions/1100-the-page-starts-as-it-was-left.md)). Lists numbered by letters
+([decision 1100](../decisions/1100-the-page-starts-as-it-was-left.md)), also where the app was swiped away
+([decision 1103](../decisions/1103-the-page-kept-before-it-is-left.md)). Lists numbered by letters
 or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their
 numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved so that Pandoc reads it as one too
 ([decision 0522](../decisions/0522-lettered-lists-as-pandoc-reads-them.md)).

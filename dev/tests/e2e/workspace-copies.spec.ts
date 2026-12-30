@@ -107,8 +107,12 @@ test('a claim’s link opened by someone who has a copy: joined beside it, both 
     contexts.push(context);
     const ada = await context.newPage();
     await ada.goto(`${a.url}/?token=${a.token}&name=Ada`);
-    await ada.getByTestId('workspace-switcher').click();
-    await ada.getByTestId('workspace-add').click();
+    // Word of Bo's claim may come as the menu opens, its banner moving the page, which closes the menu: opened again.
+    const add = ada.getByTestId('workspace-add');
+    await expect(async () => {
+      if (!(await add.isVisible())) await ada.getByTestId('workspace-switcher').click();
+      await add.click({ timeout: 2_000 });
+    }).toPass();
     await ada.getByTestId('add-workspace-join').click();
     await ada.getByTestId('add-workspace-invitation').fill(claim.link);
     await ada.getByTestId('add-workspace-submit').click();

@@ -17,6 +17,7 @@ import { arranged, columnsOf, keyOf, moved, useColumnDrag } from './arrange.js';
 import { INNATE, innateProperty, isInnate, KEY, keyFor, nameFor, OWN_KEYS, PROPERTY_TYPES, type DocumentSet, type InnateKey, type Property, type PropertyType } from './set.js';
 import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from './values.js';
 import { S } from './strings.js';
+import { vTyped } from './typed.js';
 
 const props = defineProps<{ set: DocumentSet; items: readonly SetItem[]; drag: PageDrag }>();
 const emit = defineEmits<{ update: [patch: { properties?: Property[]; titleAt?: number; body?: boolean }] }>();
@@ -152,7 +153,7 @@ function setOptions(at: number, text: string) {
       <div class="sets-column-settings" :data-testid="`set-column-settings:${editing.key}`">
         <label class="sets-setting">
           <span>{{ S.settingName }}</span>
-          <input :value="editing.name" :title="S.columnKey(editing.key)" :data-testid="`set-column-name:${editing.key}`" @change="rename(editing, $event.target as HTMLInputElement)" />
+          <input v-typed="editing.name" :title="S.columnKey(editing.key)" :data-testid="`set-column-name:${editing.key}`" @change="rename(editing, $event.target as HTMLInputElement)" />
         </label>
         <p v-if="isInnate(editing.key)" class="sets-help">{{ S.innateHelp }}</p>
         <template v-else>
@@ -169,10 +170,10 @@ function setOptions(at: number, text: string) {
               <option value="true">{{ S.checked }}</option>
               <option value="false">{{ S.unchecked }}</option>
             </select>
-            <input v-else-if="editing.type === 'date'" type="date" :value="defaultText(editing)" :data-testid="`set-column-default:${editing.key}`" @change="setDefault(indexOf(editing), ($event.target as HTMLInputElement).value)" />
+            <input v-else-if="editing.type === 'date'" type="date" v-typed="defaultText(editing)" :data-testid="`set-column-default:${editing.key}`" @change="setDefault(indexOf(editing), ($event.target as HTMLInputElement).value)" />
             <input
               v-else
-              :value="defaultText(editing)"
+              v-typed="defaultText(editing)"
               :inputmode="editing.type === 'number' ? 'decimal' : undefined"
               :list="editing.type === 'select' ? `set-column-options-${editing.key}` : undefined"
               :placeholder="S.noDefault"
@@ -183,7 +184,7 @@ function setOptions(at: number, text: string) {
           </label>
           <label v-if="editing.type === 'select'" class="sets-setting">
             <span>{{ S.columnChoices }}</span>
-            <input :value="optionsText(editing)" :placeholder="S.columnChoicesHint" :data-testid="`set-column-options:${editing.key}`" @change="setOptions(indexOf(editing), ($event.target as HTMLInputElement).value)" />
+            <input v-typed="optionsText(editing)" :placeholder="S.columnChoicesHint" :data-testid="`set-column-options:${editing.key}`" @change="setOptions(indexOf(editing), ($event.target as HTMLInputElement).value)" />
           </label>
           <label v-if="editing.type === 'checkbox'" class="sets-setting-check" :title="S.finishesHelp">
             <input type="checkbox" :checked="editing.finishes" :data-testid="`set-column-finishes:${editing.key}`" @change="setFinishes(indexOf(editing), ($event.target as HTMLInputElement).checked)" />

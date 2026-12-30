@@ -412,8 +412,8 @@ test('the page starts where its document was left, before its host answers (1106
     const top = () => page.locator('.editor-scroll:not(.editor-preview)').evaluate((el) => el.scrollTop);
     const left = await top();
     expect(left).toBeGreaterThan(500);
-    // Kept a moment after it was scrolled.
-    await expect.poll(() => page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith('kuraa:tab-places'))?.[1] ?? '')).toContain('"scroll"');
+    // Kept a moment after it was scrolled (this place, not the one it was opened at, kept before).
+    await expect.poll(() => page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith('kuraa:tab-places'))?.[1] ?? '')).toContain(`"scroll":${left}`);
     let release = () => {};
     const held = new Promise<void>((r) => (release = r));
     await page.route(/\/api\//, async (route) => {

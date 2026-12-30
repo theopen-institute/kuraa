@@ -321,6 +321,24 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.locator('[data-testid^="set-view:"]')).toHaveCount(0);
 });
 
+test('a column’s name being typed as the list changes stays as typed, and is kept on Enter', async ({ page }) => {
+  const folder = `typed-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await fromMenu(page, page.getByTestId(`folder:${folder}`), 'context:make-set');
+  await page.getByTestId('set-column-new-name').fill('Done');
+  await page.getByTestId('set-column-add').click();
+  const name = page.getByTestId('set-column-name:done');
+  await name.fill('Finished');
+  // A document made elsewhere: the list answers again, and is drawn again, before the name is kept.
+  expect((await doc(`${folder}/bread.md`, '---\ntitle: Buy bread\n---\n\nBrown.\n')).status).toBe(201);
+  await expect.poll(rowsIn(page)).toContain('bread.md');
+  await expect(name).toHaveValue('Finished');
+  await name.press('Enter');
+  await expect(page.getByTestId('set-head:done')).toHaveText('Finished');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    name: Finished\n');
+});
+
 test('a box checked while a list asked for before it is on its way: the list, answering after, does not uncheck it', async ({ page }) => {
   const folder = `race-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n\nSemi-skimmed.\n')).status).toBe(201);

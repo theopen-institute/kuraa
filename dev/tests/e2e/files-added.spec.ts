@@ -1,10 +1,10 @@
 // Files of any kind added to a folder (0297, 0301): a folder dropped on the file list is added with its files where
-// they were in it (hidden ones left out), in one commit; files and folders pasted, as dropped ones are (0481); large files are asked about first; and a file of a kind
+// they were in it (hidden ones left out), in one commit, one of a name there already merged into it or kept beside it as asked (1110); files and folders pasted, as dropped ones are (0481), and copied within the list (1110); large files are asked about first; and a file of a kind
 // Kuraa does not show opens in a pane that is one button, to open it in the computer's own app (never clicked here:
 // it would open an app).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,6 +108,7 @@ test('a folder dropped on the file list is added with its files where they were,
     ] },
     { name: 'list.txt', text: 'one\n' },
   ]);
+  await page.getByTestId('ask').getByRole('button', { name: 'Keep both' }).click();
 
   const into = `${folder}/Field notes 2`;
   await expect(page.getByTestId(`file:${into}/day one.md`)).toBeVisible();
@@ -143,9 +144,82 @@ test('an empty folder dropped on the file list is added as a folder, and a dropp
 
   // A folder with a file and an empty folder in it: both kept, the name taken numbered.
   await drop(row, [{ folder: 'Ideas', in: [{ name: 'one.txt', text: 'one\n' }, { folder: 'later', in: [] }] }]);
+  await page.getByTestId('ask').getByRole('button', { name: 'Keep both' }).click();
   await expect(page.getByTestId(`folder:${folder}/Ideas 2`)).toBeVisible();
   await expect.poll(() => existsSync(join(E2E.dir, folder, 'Ideas 2/later/.gitkeep'))).toBe(true);
   expect(readFileSync(join(E2E.dir, folder, 'Ideas 2/one.txt'), 'utf8')).toBe('one\n');
+  expect(errors).toEqual([]);
+});
+
+test('a dropped folder merged into one of its name there: nothing written over, a file whose name is taken numbered (1110)', async ({ page }) => {
+  const folder = `merge-${Date.now().toString(36)}`;
+  write(`${folder}/Field Notes/day one.txt`, 'as it was\n');
+  write(`${folder}/Field Notes/Tables/counts.csv`, 'bird,n\n');
+  const errors = await open(page);
+  const row = page.getByTestId(`folder:${folder}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  const dropped = [{ folder: 'Field notes', in: [
+    { name: 'day one.txt', text: 'another\n' },
+    { name: 'day two.txt', text: 'the second\n' },
+    { folder: 'tables', in: [{ name: 'counts.csv', text: 'bird,n\n' }, { name: 'more.csv', text: 'x\n' }] },
+  ] }];
+  // Cancelled: nothing.
+  await drop(row, dropped);
+  await page.getByTestId('ask').getByRole('button', { name: 'Cancel' }).click();
+  await drop(row, dropped);
+  await expect(page.getByTestId('ask')).toContainText('folder named “Field notes” here already');
+  await page.getByTestId('ask').getByRole('button', { name: 'Merge' }).click();
+  await expect(page.getByTestId(`file:${folder}/Field Notes/day two.txt`)).toBeVisible();
+  const read = (p: string) => readFileSync(join(E2E.dir, folder, 'Field Notes', p), 'utf8');
+  expect(read('day one.txt')).toBe('as it was\n');
+  expect(read('day one 2.txt')).toBe('another\n');
+  // Into the folder there, by its own capitals; the same file kept once.
+  expect(readdirSync(join(E2E.dir, folder, 'Field Notes/Tables')).sort()).toEqual(['counts.csv', 'more.csv']);
+  expect(readdirSync(join(E2E.dir, folder))).toEqual(['Field Notes']);
+  expect(errors).toEqual([]);
+});
+
+test('⌘C on a row of the file list and ⌘V on a folder make a copy there, undone with ⌘Z (1110)', async ({ page }) => {
+  const folder = `copied-${Date.now().toString(36)}`;
+  write(`${folder}/notes.md`, '---\ntitle: Notes\n---\n\nThe tide was out.\n');
+  write(`${folder}/later/index.txt`, 'Later\n');
+  const errors = await open(page);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect(page.getByTestId(`file:${folder}/notes.md`)).toBeVisible({ timeout: 15_000 });
+  const focus = (path: string) => page.locator(`[role="treeitem"][data-path="${path}"]`).focus();
+  await focus(`${folder}/notes.md`);
+  await page.keyboard.press('ControlOrMeta+c');
+  await focus(`${folder}/later`);
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(page.getByTestId(`file:${folder}/later/notes.md`)).toBeVisible();
+  // On the row copied itself: beside it, its title numbered.
+  await focus(`${folder}/notes.md`);
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(page.getByTestId(`file:${folder}/notes-2.md`)).toContainText('Notes 2');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByTestId(`file:${folder}/notes-2.md`)).toHaveCount(0);
+  expect(existsSync(join(E2E.dir, folder, 'later/notes.md'))).toBe(true);
+  // A folder on its own row: beside it too, not inside itself.
+  await focus(`${folder}/later`);
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(page.getByTestId(`folder:${folder}/later-2`)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a file that is not a picture, pasted in a document’s text, is kept with the document and linked (1110)', async ({ page }) => {
+  const doc = `linked-${Date.now().toString(36)}.md`;
+  write(doc, '---\ntitle: Linked\n---\n\nThe budget: \n');
+  const errors = await open(page);
+  await page.getByTestId(`file:${doc}`).click({ timeout: 15_000 });
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('The budget:');
+  await editor.locator('p', { hasText: 'The budget:' }).click();
+  await page.keyboard.press('End');
+  await give(page, [{ name: 'Budget 2026.csv', text: 'item,cost\n' }], { paste: true });
+  await expect(editor.locator('a', { hasText: 'Budget 2026.csv' })).toBeVisible();
+  await expect.poll(() => readFileSync(join(E2E.dir, doc), 'utf8')).toContain(`[Budget 2026.csv](${doc}.files/Budget%202026.csv)`);
+  expect(readFileSync(join(E2E.dir, `${doc}.files/Budget 2026.csv`), 'utf8')).toBe('item,cost\n');
   expect(errors).toEqual([]);
 });
 

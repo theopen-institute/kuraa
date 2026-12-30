@@ -118,6 +118,19 @@ describe('a chunk with keys (0842)', () => {
     expect(adviseChunk(state({ chunk: { ...c, key: 'k3b', engine: 'r' }, output: { key: 'k3', from: 'k2', at: 'k2' } }))?.marker?.text).toBe('options changed since');
   });
 
+  it('says it more quietly where only it, or chunks below, had run since those above (1110)', () => {
+    const d = { ...chunk(3, 'summary(df)'), key: 'k4' };
+    const out = { key: 'k3', from: 'k2', at: null };
+    const marker = (steps: CodeStep[]) => adviseChunk(state({ output: out, outputAfter: steps }))?.marker;
+    for (const since of [[c], [c, c], [d], [c, d]]) expect(marker([step(a), step(b), ...since.map((x) => step(x))])).toMatchObject({ text: 'run again', quiet: true });
+    // One above run again after it, those above in another order, or one of them in part.
+    expect(marker([step(a), step(b), step(c), step(b)])?.text).toBe('ran out of order');
+    expect(marker([step(b), step(a), step(c)])?.text).toBe('ran out of order');
+    expect(marker([step(a), { ...step(b), complete: false }, step(c)])?.text).toBe('ran out of order');
+    const run = { id: 'r', chunk: { label: null, index: 2, codeHash: c.codeHash }, state: 'done' as const, outputs: [], by: { name: 'Ada', color: '#000' }, queuedAt: '', finishedAt: null, ms: null };
+    expect(standing({ last: run, stale: false }, marker([step(a), step(b), step(c)]))).toMatchObject({ is: 'fresh', title: expect.stringContaining('Run again.') });
+  });
+
   it('rebuilds from the nearest state above that the session holds or keeps, and offers nothing where it holds the one above', () => {
     expect(adviseChunk(state({ state: { at: 'k2', kept: [], keeps: false } }))).toBeNull();
     // The session went on to chunk 3 and the data changed: from the state kept after the libraries.

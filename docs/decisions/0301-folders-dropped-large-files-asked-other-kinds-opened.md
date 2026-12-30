@@ -5,7 +5,7 @@ area: interface
 # 0301 · Folders dropped, large files asked about, other kinds opened in their own apps
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md) and [0973](0973-the-rest-of-the-audit-closed.md).
+> Changed by [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0973](0973-the-rest-of-the-audit-closed.md) and [1110](1110-ten-more-open-questions-answered-again.md).
 <!-- /made -->
 
 **Status: built.** Settles what [0297](0297-any-file-dropped-on-the-file-list.md) left open. The feature contract is
@@ -81,4 +81,4 @@ your computer's own app*). A file Kuraa cannot open at all (a link to somewhere 
   could be offered. *Done in [0571](0571-import-adds-any-file-and-create-in-plus.md).*
 - **Opening from the file list's menu** (*Open in its app*) for kinds Kuraa does show too (a PDF in Preview). For the file open in front of you: **Open in…** in its ⋯ menu ([0527](0527-open-in-another-app.md)).
   *Done in [1105](1105-small-open-items-the-page.md).*
-- **A dropped folder merged into one of its name** where the person means to add to it.
+- **A dropped folder merged into one of its name** where the person means to add to it. *Done in [1110](1110-ten-more-open-questions-answered-again.md).*

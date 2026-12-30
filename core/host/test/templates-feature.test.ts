@@ -166,6 +166,16 @@ describe('Templates', () => {
     c.write(pandocMarkdown.parse(pandocMarkdown.header!.title!.write(begun, 'Harbour')).doc);
     await until(async () => (existsSync(join(dir, 'novel/untitled-ab12c.md')) ? read('novel/untitled-ab12c.md') : ''), (t) => t.includes('title: Harbour'), 'the file made');
     expect(read('novel/untitled-ab12c.md')).toContain('## Where');
+    // A folder inside it begins with it too, until it says blank for itself, and again once it says nothing (1110).
+    const inner = async (name: string) => pandocMarkdown.serialize((await draft(`novel/act one/untitled-${name}.md`)).read());
+    expect(await inner('in001')).toContain('## Where');
+    expect((await get('templates?folder=novel/act%20one')).body.above).toEqual({ folder: 'novel', title: 'Scene' });
+    await send('POST', 'default', { folder: 'novel/act one', template: null, blank: true });
+    expect(read('novel/act one/.kuraa-templates.yml')).toContain('blank: true');
+    expect(await inner('in002')).not.toContain('## Where');
+    await send('POST', 'default', { folder: 'novel/act one', template: null });
+    expect(existsSync(join(dir, 'novel/act one/.kuraa-templates.yml'))).toBe(false);
+    expect(await inner('in003')).toContain('## Where');
     // Another folder's draft, and the top level's, are blank, until the top level names one.
     expect(pandocMarkdown.serialize((await draft('elsewhere/untitled-zz999.md')).read())).not.toContain('## Where');
     expect(pandocMarkdown.serialize((await draft('untitled-top01.md')).read())).not.toContain('Opening line');

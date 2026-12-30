@@ -516,7 +516,8 @@ export const khaaniFeature = defineHost({
             .filter((r) => r.path !== path && isKind(r.fields[KIND_FIELD]) && strings(r.fields.from).some(names))
             .map((r) => ({ path: r.path, title: r.title, kind: r.fields[KIND_FIELD] as Kind }))
             .sort((a, b) => a.title.localeCompare(b.title));
-          return { folder, written };
+          const favorite = readFavorites(await ctx.read(favoritesFileOf(folder))).has(folder ? path.slice(folder.length + 1) : path);
+          return { folder, favorite, written };
         }),
         route(PROJECT_CODE, ({ body, person }) => one(async () => {
           const folder = folderParam(body.folder);

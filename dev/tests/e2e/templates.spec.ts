@@ -63,6 +63,16 @@ test('a templates folder: new documents from its templates, a document saved as 
   await dialog.getByTestId('template-create').click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => readIn(`${book}/.kuraa-templates.yml`)).toContain(`new: ${kit}/scene.md`);
+  // A folder inside it offers the same first, chosen until it chooses for itself (1110).
+  await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${book}/act/two.md`, content: '---\ntitle: Two\n---\n' }) });
+  await page.getByTestId(`folder:${book}`).click();
+  await page.getByTestId(`folder:${book}/act`).click({ button: 'right' });
+  await page.getByTestId('context:template-for-new').click();
+  await expect(dialog.getByTestId('template:above')).toBeChecked();
+  await expect(dialog).toContainText(`As in ‘${book}’: Scene`);
+  await dialog.getByTestId('template:blank').check();
+  await dialog.getByTestId('template-create').click();
+  await expect.poll(() => readIn(`${book}/act/.kuraa-templates.yml`)).toContain('blank: true');
   await page.getByTestId(`folder:${book}`).click();
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   const title = page.getByTestId('editor').locator('h1.editor-title');

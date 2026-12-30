@@ -13,6 +13,9 @@
 // `.kuraa-templates.yml` at the top, which says only that. Or it names a shape
 // in its place (`shape: survey.visit`, 0591 §2): a draft there begins with what
 // that shape begins documents with. One or the other, never both.
+//
+// What a folder names is for the folders inside it too, until one names its own (1110); one whose new documents are
+// blank all the same says `blank: true`. A templates folder takes nothing from above it: its documents are templates.
 import { parse, stringify } from 'yaml';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { fillDocument, fillIn, type Fills } from './fill.js';
@@ -29,6 +32,8 @@ export interface TemplatesFile {
   new: string | null;
   /** The shape its new documents begin with, in place of a template (0591 §2). */
   shape?: string | null;
+  /** Its new documents blank, whatever a folder above it names (1110). */
+  blank?: true;
 }
 
 /** A folder's file ('' the top level, which may name a template for new documents but is never a templates folder). */
@@ -48,7 +53,7 @@ export function readTemplatesFile(text: string): TemplatesFile {
       const named = typeof d.new === 'string' && d.new.trim() ? d.new.trim() : null;
       // A template named wins where a file says both, as written by hand.
       const shape = !named && typeof d.shape === 'string' && d.shape.trim() ? d.shape.trim() : null;
-      return { templates: d.templates === true, new: named, shape };
+      return { templates: d.templates === true, new: named, shape, ...(!named && !shape && d.blank === true ? { blank: true } : {}) };
     }
   } catch {
     // Says nothing.
@@ -59,17 +64,31 @@ export function readTemplatesFile(text: string): TemplatesFile {
 /** A folder's file's text, or null where it says nothing (the file then taken away). */
 export function writeTemplatesFile(f: TemplatesFile): string | null {
   const shape = f.new ? null : (f.shape ?? null);
-  if (!f.templates && !f.new && !shape) return null;
+  const blank = !f.new && !shape && !!f.blank;
+  if (!f.templates && !f.new && !shape && !blank) return null;
   const data: Record<string, unknown> = {};
   if (f.templates) data.templates = true;
   if (f.new) data.new = f.new;
   if (shape) data.shape = shape;
-  return `# Templates (Kuraa, decisions 0211, 0591): templates, this folder's documents are templates; new, the one its new documents begin with; shape, or the shape they begin with.\n${stringify(data)}`;
+  if (blank) data.blank = true;
+  return `# Templates (Kuraa, decisions 0211, 0591, 1110): templates, this folder's documents are templates; new, the one new documents in it and in the folders inside it begin with; shape, or the shape they begin with; blank, or that they are blank.\n${stringify(data)}`;
 }
 
 /** The templates folder a templates file is in, if the path is one (never the top level's). */
 export function templatesFolderOf(path: string): string | null {
   return nameOf(path) === TEMPLATES_FILE && path.includes('/') ? folderOf(path) : null;
+}
+
+/**
+ * The folder whose choice a folder's new documents begin with (1110): its own, else that of the nearest folder above it
+ * that names a template or a shape, or says blank; null where none does. None is looked for above a templates folder.
+ */
+export async function choiceFor(folder: string, fileOf: (folder: string) => TemplatesFile | undefined | Promise<TemplatesFile | undefined>): Promise<{ folder: string; file: TemplatesFile } | null> {
+  for (let at = folder; ; at = folderOf(at)) {
+    const file = await fileOf(at);
+    if (file && (file.new || file.shape || file.blank)) return { folder: at, file };
+    if (!at || file?.templates) return null;
+  }
 }
 
 type Filled = Pick<DocumentType, 'header' | 'schema' | 'parse' | 'serialize'>;

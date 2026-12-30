@@ -205,6 +205,14 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
       await bo.getByTestId('new-menu').click({ button: 'right' });
       await bo.getByTestId('context:new-private-file').click();
     };
+    // A private folder (1110) is an admin's to make: in Ada's menu, not in his.
+    await bo.getByTestId('new-menu').click({ button: 'right' });
+    await expect(bo.getByTestId('context:new-private-file')).toBeVisible();
+    await expect(bo.getByTestId('context:new-private-folder')).toHaveCount(0);
+    await bo.keyboard.press('Escape');
+    await ada.getByTestId('new-menu').click({ button: 'right' });
+    await expect(ada.getByTestId('context:new-private-folder')).toBeVisible();
+    await ada.keyboard.press('Escape');
     await newPrivate();
     const ask = bo.getByTestId('ask');
     await expect(ask).toContainText('The owner and the servers can still read it.');

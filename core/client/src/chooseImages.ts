@@ -29,6 +29,9 @@ export function chooseImages(images: ImageToAdd[], types: readonly ShownType[], 
   });
 }
 
+/** Files added come to this much: asked about first (0301). */
+export const ASK_BYTES = 10 * 1024 * 1024;
+
 /** The dialog before large files, or many, are added to a folder (FilesDialog.vue, 0301): whether to add them. */
 export function confirmFiles(files: { path: string; size: number }[], storage?: () => Promise<number | null>): Promise<boolean> {
   return new Promise((resolve) => {

@@ -1,11 +1,13 @@
 // The workspace's files as a document's editor module reaches them
 // (format-kit's WorkspaceFiles; a page part's `ctx.files.of`, 0423 §4): its bibliography's text, its images, images
-// pasted or dropped into it, and who made a commit. Everything goes through the
+// and other files pasted or dropped into it, and who made a commit. Everything goes through the
 // host, with the token in a header, never in an address: images are fetched and
 // shown from addresses made for this page (object URLs), let go when it closes.
 import type { DocumentFiles } from '@kuraa-writer/page-kit';
 import { ApiError, type HostApi } from './api.js';
+import { ASK_BYTES, confirmFiles } from './chooseImages.js';
 import { onFilesChanged } from './filesChanged.js';
+import { S } from './strings.js';
 
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif', 'image/bmp']);
 
@@ -47,6 +49,16 @@ export function workspaceFiles(api: () => HostApi, doc: string, by: () => { name
     async uploadImage(file, name) {
       const r = await api().uploadImage(doc, name, file, by());
       return r.src;
+    },
+    // A file of any kind pasted or dropped into it (1110): large, asked about first, as one added to a folder is (0301).
+    async uploadFile(file, name) {
+      const asked = api();
+      // A folder comes as a file that cannot be read.
+      const bytes = await file.arrayBuffer().catch(() => {
+        throw new Error(S.addFiles.notReadHere);
+      });
+      if (bytes.byteLength >= ASK_BYTES && !(await confirmFiles([{ path: name, size: bytes.byteLength }], () => asked.storage().then((r) => r.history, () => null)))) return null;
+      return (await asked.addOwnFile(doc, name, new Blob([bytes]), by())).src;
     },
     commit(hash) {
       let c = commits.get(hash);

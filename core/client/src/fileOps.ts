@@ -57,6 +57,8 @@ export interface FileOpsOptions {
   shared: () => boolean | undefined;
   /** This person owns the workspace (0110): New private file says nothing first, as it is theirs alone (0687). */
   youOwn: () => boolean | undefined;
+  /** This person is one of its admins: New private folder is offered (1110). */
+  youAdmin: () => boolean | undefined;
   /** Sealed (0073, step 5): a private file is yours alone, unless the owner reads everything by the workspace's rule. */
   sealed: () => { ownerReads: boolean } | null | undefined;
   /** Not sealed, but its private files are (0938): New private file says the servers can't read it. */
@@ -194,6 +196,8 @@ export interface FileOperations {
   newFolder(inside?: string): Promise<void>;
   rename(path: string): void;
   renameInPlace(path: string, typed: string): Promise<string | null>;
+  /** Files and folders copied into a folder of the workspace (1110): where each copy is. */
+  copyInto(from: string[], folder: string): Promise<string[]>;
   remove(path: string): Promise<void>;
   /** Delete a row as the file view does (its Delete key): with the others chosen with it, where it is one (0989). */
   removeChosen(path: string): Promise<void>;
@@ -615,25 +619,32 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     return true;
   }
 
-  /** Whether New private file's notice was asked not to be shown again on this device (0687). */
+  /** Whether New private file's (and folder's) notice was asked not to be shown again on this device (0687). */
   const PRIVATE_NOTICE_SEEN = 'kuraa.privateFileNoticeSeen';
 
   /**
+   * What is private said before it is made (0687): anyone but the owner is told, until they ask not to be, that the owner
+   * can still open it, and whether the servers can (0938). Sealed (0073, step 5), nothing is said where it is theirs
+   * alone: only where the owner reads everything by its rule. Whether to go on.
+   */
+  async function toldOfPrivate(): Promise<boolean> {
+    const store = browserStorage().local;
+    const sealed = o.sealed();
+    if (o.youOwn() || (sealed && !sealed.ownerReads) || store.get(PRIVATE_NOTICE_SEEN) === '1') return true;
+    const said = await askConfirmChecked(sealed ? S.readers.privateNoticeOwnerReads : o.privateSealed() ? S.readers.privateNoticeEncrypted : S.readers.privateNotice, S.readers.privateCreate, S.readers.privateDontShow);
+    if (said.yes && said.checked) store.set(PRIVATE_NOTICE_SEEN, '1');
+    return said.yes;
+  }
+
+  /**
    * New private file (0687): a document of the default kind, in `folder`, made at once into a space its maker alone
-   * reads (the host's `private`), so nothing of it, not even its name, reaches the others. Anyone but the owner is told
-   * first, until they ask not to be, that the owner can still open it, and whether the servers can (0938); who reads it is said beside it after, as always.
-   * Sealed (0073, step 5), nothing is said where it is theirs alone: only where the owner reads everything by its rule.
+   * reads (the host's `private`), so nothing of it, not even its name, reaches the others. Who reads it is said beside it
+   * after, as always.
    */
   async function newPrivate(folder: string) {
     const here = state.scope.value;
     if (!(await mayMake(folder))) return;
-    const store = browserStorage().local;
-    const sealed = o.sealed();
-    if (!o.youOwn() && (!sealed || sealed.ownerReads) && store.get(PRIVATE_NOTICE_SEEN) !== '1') {
-      const said = await askConfirmChecked(sealed ? S.readers.privateNoticeOwnerReads : o.privateSealed() ? S.readers.privateNoticeEncrypted : S.readers.privateNotice, S.readers.privateCreate, S.readers.privateDontShow);
-      if (!said.yes) return;
-      if (said.checked) store.set(PRIVATE_NOTICE_SEEN, '1');
-    }
+    if (!(await toldOfPrivate())) return;
     const type = typeChoices.value.find((t) => t.id === newType.value);
     // Made in the workspace it was asked in, where it is still the one open once you have answered (1000 C1).
     if (!type || !here.isOpen()) return;
@@ -646,16 +657,18 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     }
   }
 
-  async function newFolder(inside?: string) {
+  /** A new folder, its name asked; `private` (1110), what is made in it read by its maker alone, as New private file's is. */
+  async function newFolder(inside?: string, made: { private?: boolean } = {}) {
     const at = inside?.replace(/\/+$/, '');
     const base = at !== undefined ? (at ? `${at}/` : '') : folderHere();
     const here = state.scope.value;
     if (!(await mayMake(base.replace(/\/+$/, '')))) return;
-    const path = (await askText(S.tree.newFolder, `${base}new-folder`, S.common.create))?.trim().replace(/\/+$/, '');
+    if (made.private && !(await toldOfPrivate())) return;
+    const path = (await askText(made.private ? S.tree.newPrivateFolder : S.tree.newFolder, `${base}new-folder`, S.common.create))?.trim().replace(/\/+$/, '');
     // Answered where it was asked only (1000 R6): not made in another workspace chosen meanwhile.
     if (!path || !here.isOpen()) return;
     tell.reveal(`${path}/`);
-    if (await act(() => o.api().createFolder(path), selected())) undoing.push(madeStep(S.fileUndo.newFolder(nameOf(path)), path, true));
+    if (await act(() => o.api().createFolder(path, made), selected())) undoing.push(madeStep(S.fileUndo.newFolder(nameOf(path)), path, true));
   }
 
   // Renaming: a document's title and filename together; any other file's name (or path).
@@ -1071,6 +1084,28 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     return true;
   }
 
+  /**
+   * Files and folders copied into a folder ('' the top) of this workspace (1110), shown there, what is open left open:
+   * where each copy is; none where they could not be, once that is said. Undone together.
+   */
+  async function copyInto(from: string[], folder: string): Promise<string[]> {
+    folder = folder.replace(/\/+$/, '');
+    const here = state.scope.value;
+    if (!from.length || !(await mayMake(folder)) || !here.isOpen()) return [];
+    try {
+      const { copies } = await o.api().copyFiles(from, folder);
+      if (!here.isOpen()) return [];
+      const steps = copies.map((c) => madeStep(S.fileUndo.copy(nameOf(c.path)), c.path, c.folder));
+      changed(selected());
+      for (const c of copies) tell.reveal(c.folder ? `${c.path}/` : c.path);
+      undoing.push(steps.length === 1 ? steps[0]! : together(S.fileUndo.copySeveral, steps));
+      return copies.map((c) => c.path);
+    } catch (e) {
+      if (here.isOpen()) tell.error(e);
+      return [];
+    }
+  }
+
   /** A file, a folder or the workspace ('') shown in this computer's file manager (0768). */
   function reveal(path: string) {
     o.api().reveal(path).catch((e: unknown) => tell.error(e));
@@ -1126,6 +1161,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         // Read by you alone (0687), where others share the workspace.
         ...(o.shared() ? [{ label: S.tree.newPrivateMenu(where), run: () => void newPrivate(folder), testid: 'context:new-private-file' }] : []),
         { label: S.tree.newFolderMenu(where), run: () => void newFolder(folder), testid: 'context:new-folder' },
+        ...(o.shared() && o.youAdmin() ? [{ label: S.tree.newPrivateFolderMenu(where), run: () => void newFolder(folder, { private: true }), testid: 'context:new-private-folder' }] : []),
         // Files of their own (0209, 0297), as a drop on the folder adds them: where no component's item does it (0571).
         ...(addsFiles ? [] : [{ label: S.tree.addFilesMenu(where), run: () => tell.addFiles(folder), testid: 'context:add-files' }]),
       ] : []),
@@ -1238,6 +1274,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     newFolder,
     rename,
     renameInPlace,
+    copyInto,
     remove,
     removeChosen,
     move,
@@ -1304,6 +1341,7 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     newFolder: (inside) => now.value?.newFolder(inside) ?? Promise.resolve(),
     rename: (path) => now.value?.rename(path),
     renameInPlace: (path, typed) => now.value?.renameInPlace(path, typed) ?? Promise.resolve(null),
+    copyInto: (from, folder) => now.value?.copyInto(from, folder) ?? Promise.resolve([]),
     remove: (path) => now.value?.remove(path) ?? Promise.resolve(),
     removeChosen: (path) => now.value?.removeChosen(path) ?? Promise.resolve(),
     move: (from, folder) => now.value?.move(from, folder) ?? Promise.resolve(false),

@@ -14,6 +14,7 @@ export const S = {
   follow: 'Back to the reading',
   /** The reading moved to where the person put the cursor (0692): in the player, and beside a selection. */
   fromCursor: 'Read from the cursor',
+  fromCursorHelp: 'Read aloud from the cursor, wherever the reading is.',
   fromHere: 'Read from here',
   starting: 'Starting…',
   /** The providers of the voices that name none of their own, as the voice list groups them. */

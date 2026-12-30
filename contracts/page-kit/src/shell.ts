@@ -255,6 +255,12 @@ export interface TabNavigation {
    * paths once added (none: cancelled, or none could be).
    */
   addFiles(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
+  /**
+   * Copy files and folders of the workspace (1110; a folder's path ending in `/`) into a folder ('' the top level): each
+   * a file of its own, a name taken there numbered. Their paths there (none: they could not be, the core having said
+   * why). Since shell.views 1.4 and shell.tabs 2.3: absent from a core before them.
+   */
+  copyInto?(paths: string[], folder: string): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /**

@@ -5,6 +5,10 @@ changes: [0011, 0024, 0320]
 ---
 # 0842 · A session's state named, and kept
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1110](1110-ten-more-open-questions-answered-again.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-16).** Asked whether chunks could say which are clean and which need running
 again, and whether the state after an expensive chunk (the libraries) could be kept while the chunks below change
 often, the owner was given the three steps below and said: *"yes, write the record and build all three steps"*.
@@ -108,7 +112,7 @@ Kept states live as long as their session: Restart, a stop after an hour idle, o
 
 - Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget.
 - Whether "ran out of order" should be quieter where the only runs since were of the chunk itself or below it (editing
-  a plot and running it again, where the state above it was not kept): exact now, it may be too loud.
+  a plot and running it again, where the state above it was not kept): exact now, it may be too loud. *Done in [1110](1110-ten-more-open-questions-answered-again.md).*
 
 ## Later
 

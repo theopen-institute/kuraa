@@ -35,6 +35,7 @@ import { pageStartLine } from './startTimeline.js';
 import { personRoutes } from './person-routes.js';
 import { gitBackend } from './git-http.js';
 import { exists } from './base/files.js';
+import { copyInto } from './file-copies.js';
 import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
 import { nothingWritten } from './nothing-written.js';
 import { renderRoutes } from './render-routes.js';
@@ -447,7 +448,7 @@ const fileRoutes: Route[] = [
   // A folder. git keeps no empty folders, so it gets a .gitkeep (which clients
   // hide) and is committed, so collaborators and other clones have it too.
   served(FILES.folder, async ({ host, body: read }) => {
-    const asked = await read(PathIn.extend({ by: opaque }));
+    const asked = await read(PathIn.extend({ private: z.boolean().optional().catch(undefined), by: opaque }));
     const path = host.relPath(asked.path).replace(/\/+$/, '');
     const by = creditFor(personOf(asked.by));
     if (!path) throw new HttpError(400, 'Missing path');
@@ -456,13 +457,21 @@ const fileRoutes: Route[] = [
     if (await exists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
     // Not this person's to make (1000 R1): what is committed, its .gitkeep, judged as the gate will.
     if (host.peers && !(await host.peers.mayChangeHere(`${path}/.gitkeep`))) throw new NotAllowed(`You may not make ${path}`);
-    const space = host.peers ? await host.peers.spaceForNew(`${path}/.gitkeep`) : null;
-    const commit = await host.serial(async (turn) => {
+    const peers = host.peers;
+    const keep = `${path}/.gitkeep`;
+    // Private (1110): who reads it said first, so that nothing of it, not even its name, is on the workspace's own branch.
+    if (asked.private && peers) await allowed(() => peers.permitPrivateFolder(path));
+    const space = peers ? await peers.spaceForNew(keep) : null;
+    const make = host.serial(async (turn) => {
       await host.requireWritable();
       if (lexists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
-      const keep = `${path}/.gitkeep`;
       // Made and committed, or not left there (0136).
       return host.makeFiles(turn, [{ path: keep, abs: join(abs, '.gitkeep'), data: '' }], () => (space ? host.commitIntoSpace(turn, space, [keep], `Create folder ${path}`, by) : host.commitPaths(turn, [keep], `Create folder ${path}`, by)));
+    });
+    const commit = await make.catch(async (e: unknown) => {
+      // Not made: a folder of that name made later is not private unsaid.
+      if (asked.private && peers) await peers.setPermissions(`${path}/`, { read: null }).catch(() => undefined);
+      throw e;
     });
     await host.placeNew([path]);
     return withStatus(201, { path, commit });
@@ -484,6 +493,12 @@ const fileRoutes: Route[] = [
     // git's author for this device alone.
     const { commit, left } = await renameFile(host, from, to, { ...(b.title !== undefined ? { title: b.title } : {}), by: creditFor(personOf(b.by)) });
     return { from, to, commit, ...(left.length ? { left } : {}) };
+  }),
+
+  // Files and folders copied within the workspace (1110): file-copies.ts.
+  served(FILES.copy, async ({ host, body: read }) => {
+    const b = await read(body({ paths: z.array(z.string().min(1)).min(1).max(1000), folder: z.string(), by: opaque }));
+    return withStatus(201, { copies: await copyInto(host, b.paths, b.folder, personOf(b.by)) });
   }),
 
   served(FILES.delete, async ({ host, query }) => {

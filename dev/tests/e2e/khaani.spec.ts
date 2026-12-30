@@ -192,6 +192,15 @@ test('a document starred is first in each of its lists, for everyone, and is not
   await expect(page.getByTestId('khaani-journal-favorites').locator('.khaani-item-title')).toHaveText(['At the gate']);
   await expect(page.getByTestId('khaani-journal').locator('.khaani-item-title')).toHaveText(['At the gate', 'Tea at the stall']);
   if (process.env.KURAA_SHOT) await page.screenshot({ path: process.env.KURAA_SHOT });
+  // Open: its star under its title (1110), taken off there and given again.
+  await page.getByTestId('khaani-journal-favorites').locator('.khaani-item-title').click();
+  const under = page.getByTestId('khaani-under-title').getByTestId(`khaani-favorite:${gate}`);
+  await expect(under).toHaveAttribute('aria-pressed', 'true');
+  await under.click();
+  await expect(under).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => text(`${folder}/.kuraa-khaani-favorites`)).toContain('No such file');
+  await under.click();
+  await expect.poll(() => text(`${folder}/.kuraa-khaani-favorites`)).toBe('Observations/gate.md\n');
   expect(await text(gate)).toBe(before);
 
   for (const p of [gate, tea, `${folder}/.kuraa-khaani-favorites`, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });

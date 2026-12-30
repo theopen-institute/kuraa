@@ -6,7 +6,7 @@ changes: [0641]
 # 0905 · The cursor at the end on opening; folders a drag opened, shut again
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md) and [1006](1006-the-iphones-reports-of-21-december.md).
+> Changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md) and [1110](1110-ten-more-open-questions-answered-again.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-18), from a tester's fifth round (0904's undecided item, and a report on
@@ -41,7 +41,7 @@ git repository, its updates applied only when you approve them, the screens for 
   was. In fact, since 0379 the folders closed in the file tree are kept with your settings and follow you to your
   other devices. Where the host does not keep your settings (the web app in a browser, 0205), they stay in that
   browser, which is likely what the tester saw. Whether to keep 0379, or make the folds each device's own, is put to
-  the owner again.
+  the owner again. *Settled by [1110](1110-ten-more-open-questions-answered-again.md)*: 0379 is kept.
 
 ## Later
 

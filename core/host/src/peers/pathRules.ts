@@ -350,6 +350,18 @@ export class PathRules {
   }
 
   /**
+   * A folder about to be made, read by its maker alone (1110: New private folder): its permission, as Permissions… says
+   * one, so an admin's to say. Not where the name has a reading permission already, of a folder that was there: its
+   * space, and the files in it, are of whoever read that.
+   */
+  async permitPrivateFolder(folder: string): Promise<void> {
+    const { policy, me } = await this.node.policy();
+    if (!policy.founded || !me) throw new NotAllowed('A private folder is for a workspace shared with other people, once it has a policy');
+    if (policy.permAt(`${folder}/`)?.perm.read) throw new HttpError(409, `Who reads ${folder} is already set, from a folder of that name before: choose another name`);
+    await this.setPermissions(`${folder}/`, { read: [me] });
+  }
+
+  /**
    * The files of spaces whose audience does not hold this person (0687): the owner's (and a server's), who hold every
    * space (0110) but see in their file list only what is theirs to read by its audience. Anyone else holds none.
    */

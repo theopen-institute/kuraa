@@ -4,6 +4,10 @@ area: interface
 ---
 # 0482 · Files and folders pasted
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1110](1110-ten-more-open-questions-answered-again.md).
+<!-- /made -->
+
 **Status: built.** Asked for by the owner (2026-12-07): *"You should be able to copy and paste whole documents or
 folders into kuraa."* Follows [0297](0297-any-file-dropped-on-the-file-list.md) and
 [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) (files and folders dropped on the file list) and
@@ -44,7 +48,7 @@ a paste, and takes only a paste that carries files, so pasted text goes where it
 
 - **Copy within the app**: ⌘C on a row of the file list, then ⌘V on a folder, to make a copy of a document or folder
   in the workspace (or another workspace); and ⌘C on a row putting the file on the computer's clipboard, for the
-  Finder, as 0469's drag out does.
-- **A file pasted in a document's text** (not a picture) added beside the document and linked from the text.
+  Finder, as 0469's drag out does. *Done in [1110](1110-ten-more-open-questions-answered-again.md)* within a workspace; the rest is left open there.
+- **A file pasted in a document's text** (not a picture) added beside the document and linked from the text. *Done in [1110](1110-ten-more-open-questions-answered-again.md).*
 - **Paste** in a folder's menu: a page can read only text and pictures from the clipboard when asked, not files, so
   it would need the desktop app to read them for it.

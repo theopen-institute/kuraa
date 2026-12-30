@@ -809,7 +809,13 @@ const uploadsKey = new PluginKey<DecorationSet>('image-uploads');
 
 /** The images among files pasted or dropped. */
 function imagesIn(files: FileList | null | undefined): File[] {
-  return [...(files ?? [])].filter((f) => f.type in IMAGE_TYPES || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name));
+  return [...(files ?? [])].filter(isImage);
+}
+const isImage = (f: File) => f.type in IMAGE_TYPES || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name);
+
+/** The files pasted or dropped that are not images, where this page keeps them with a document (1110). */
+function othersIn(ctx: EditorContext, files: FileList | null | undefined): File[] {
+  return ctx.files?.uploadFile ? [...(files ?? [])].filter((f) => !isImage(f)) : [];
 }
 
 /** Whether a file has a name of its own (one pasted from a screenshot has none, or the browser's `image.png`). */
@@ -872,6 +878,34 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
     }
   }
   done();
+}
+
+/**
+ * Keep files that are not images with the document (1110), where they were put: each one of its own files, linked from
+ * the text by its name, in order.
+ */
+async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], pos: number): Promise<void> {
+  const keep = ctx.files?.uploadFile;
+  const link = view.state.schema.marks.link;
+  if (!keep || !link) return;
+  const id = {};
+  view.dispatch(view.state.tr.setMeta(uploadsKey, { add: { id, pos, says: 'Adding file…' } }));
+  let put = 0;
+  for (const file of files) {
+    try {
+      const src = await keep(file, file.name);
+      if (view.isDestroyed) return;
+      const at = placeOf(view, id);
+      if (at === null) return;
+      if (src === null) continue;
+      const { schema, tr } = view.state;
+      const linked = schema.text(file.name, [link.create({ href: src })]);
+      view.dispatch(tr.replaceWith(at, at, put++ ? [schema.text(' '), linked] : linked).setMeta(UNDO_STEP, true));
+    } catch (e) {
+      ctx.ui.notify?.(`Could not add ${file.name}: ${(e as Error).message}`, 'warn');
+    }
+  }
+  if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(uploadsKey, { remove: { id } }));
 }
 
 /** A file of the workspace a document shows as an image, by its name (an SVG too, though it opens as text: 0209). */
@@ -954,12 +988,12 @@ export function imagePlugins(ctx: EditorContext): Plugin[] {
         init: () => DecorationSet.empty,
         apply(tr, set) {
           set = set.map(tr.mapping, tr.doc);
-          const meta = tr.getMeta(uploadsKey) as { add?: { id: object; pos: number; quiet?: boolean }; remove?: { id: object } } | undefined;
+          const meta = tr.getMeta(uploadsKey) as { add?: { id: object; pos: number; quiet?: boolean; says?: string }; remove?: { id: object } } | undefined;
           if (meta?.add) {
             const widget = document.createElement('span');
             widget.className = 'format-pandoc-image-uploading';
             // Quiet while a copied image is only looked for in the workspace: found at once, as a rule.
-            if (!meta.add.quiet) widget.textContent = 'Adding image…';
+            if (!meta.add.quiet) widget.textContent = meta.add.says ?? 'Adding image…';
             // Its side: images put at its place go before it, so the next goes after them.
             set = set.add(tr.doc, [Decoration.widget(meta.add.pos, widget, { id: meta.add.id, side: 1 })]);
           }
@@ -972,9 +1006,11 @@ export function imagePlugins(ctx: EditorContext): Plugin[] {
         handlePaste(view, event) {
           const files = imagesIn(event.clipboardData?.files);
           const copied = copiedImage(event.clipboardData?.getData('text/html') ?? '');
-          if ((!files.length && !copied) || !view.editable) return false;
-          // In code, a copied image is its Markdown, as text.
-          if (copied && view.state.selection.$from.parent.type.spec.code) return false;
+          // Copied from an app as text too (a cell, a passage): that is what is pasted.
+          const others = event.clipboardData?.getData('text/html') ? [] : othersIn(ctx, event.clipboardData?.files);
+          if ((!files.length && !copied && !others.length) || !view.editable) return false;
+          // In code, a copied image is its Markdown, as text; and a file has no link.
+          if ((copied || !files.length) && view.state.selection.$from.parent.type.spec.code) return false;
           event.preventDefault();
           const { from, to } = view.state.selection;
           if (from !== to) view.dispatch(view.state.tr.deleteSelection());
@@ -982,15 +1018,18 @@ export function imagePlugins(ctx: EditorContext): Plugin[] {
             void pasteCopied(view, ctx, copied.image, copied.picture, files, view.state.selection.from);
             return true;
           }
-          void addImages(view, ctx, files, view.state.selection.from);
+          if (files.length) void addImages(view, ctx, files, view.state.selection.from);
+          if (others.length) void linkFiles(view, ctx, others, view.state.selection.from);
           return true;
         },
         handleDrop(view, event) {
           const files = imagesIn(event.dataTransfer?.files);
-          if (!files.length || !view.editable) return false;
+          const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
+          const others = view.state.doc.resolve(at).parent.type.spec.code ? [] : othersIn(ctx, event.dataTransfer?.files);
+          if ((!files.length && !others.length) || !view.editable) return false;
           event.preventDefault();
-          const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          void addImages(view, ctx, files, at ? at.pos : view.state.selection.from);
+          if (files.length) void addImages(view, ctx, files, at);
+          if (others.length) void linkFiles(view, ctx, others, at);
           return true;
         },
       },

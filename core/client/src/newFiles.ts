@@ -3,7 +3,8 @@
 // folder's Add files…, added as files of their own (0209, 0297).
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
-import { chooseImages, confirmFiles } from './chooseImages.js';
+import { askChoice } from './ask.js';
+import { ASK_BYTES, chooseImages, confirmFiles } from './chooseImages.js';
 import { fileOf } from './webPlatform.js';
 import type { Shell } from './shell.js';
 import { useShellState } from './shellState.js';
@@ -23,8 +24,7 @@ const MADE = scopeKind('the new documents made here', () => ({
 
 /** The most a file added to a folder may be (0297), as the host has it: said here before it is sent. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
-/** Files added as they are come to this much, or this many: asked about first (0301, FilesDialog). */
-const ASK_BYTES = 10 * 1024 * 1024;
+/** Files added as they are come to this many (or to ASK_BYTES): asked about first (0301, FilesDialog). */
 const ASK_FILES = 100;
 /** The most files one drop adds (a folder's of thousands is more likely a mistake, or one for Import…). */
 const MAX_FILES = 2000;
@@ -159,8 +159,9 @@ export function useNewFiles(ctx: NewFilesContext) {
    * - **Any other file, and a dropped folder's images**, are added as they are (images cleaned by the host), whether
    *   the app opens their kind or not (Import… is for making documents of other things); asked about first where they
    *   are large or many (FilesDialog), and sent a good many at once, each lot one commit.
-   * - **A dropped folder** keeps its name where the folder has none like it, else is numbered (`Notes 2`), its files
-   *   under it as they were in it, and its empty folders (`emptyFolders`) made as folders, a dropped folder with
+   * - **A dropped folder** keeps its name where the folder has none like it; where it has, it is asked whether to merge
+   *   the two (1110: the host numbers a file whose name is taken, writing over none) or keep both, the one dropped then
+   *   numbered (`Notes 2`). Its files go under it as they were in it, and its empty folders (`emptyFolders`) made as folders, a dropped folder with
    *   nothing in it too.
    */
   async function addFiles(folder: string, dropped: File[], paths?: string[], emptyFolders: string[] = []): Promise<string[]> {
@@ -176,11 +177,37 @@ export function useNewFiles(ctx: NewFilesContext) {
     const under = folder ? `${folder}/` : '';
     const there = new Set(files.value.filter((f) => f.path.startsWith(under)).map((f) => f.path.slice(under.length).split('/')[0]!.toLowerCase()));
     const tops = new Map<string, string>();
+    /** The folders there now, by their paths in lowercase: one merged into keeps its own capitals. */
+    const known = new Map<string, string>();
+    for (const f of files.value) {
+      if (!f.path.startsWith(under)) continue;
+      const p = f.path.slice(under.length);
+      for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) known.set(p.slice(0, i).toLowerCase(), p.slice(0, i));
+    }
     // A file's path names its folder first, where it has one; an empty folder's path is all folder.
     const ofFolders = [...items.filter((x) => x.path.includes('/')), ...empties];
+    const topOf = (p: string) => p.split('/')[0]!;
+    const clash: string[] = [];
+    for (const top of new Set(ofFolders.map((x) => topOf(x.path)))) {
+      const into = known.get(top.toLowerCase());
+      if (into && (!ctx.mayMakeIn || (await ctx.mayMakeIn(`${under}${into}`)))) clash.push(top);
+    }
+    const answer = clash.length ? await askChoice(S.addFiles.folderThere(clash), S.addFiles.keepBoth, S.addFiles.merge) : 'ok';
+    if (!answer || asked !== api.value) return [];
+    const merged = new Set(answer === 'other' ? clash : []);
+    /** A folder's path under the folders there, each as it is named there. */
+    const asThere = (p: string) => p.split('/').reduce((at, name) => {
+      const next = at ? `${at}/${name}` : name;
+      return known.get(next.toLowerCase()) ?? next;
+    }, '');
     for (const x of ofFolders) {
-      const cut = x.path.includes('/') ? x.path.indexOf('/') : x.path.length;
-      const top = x.path.slice(0, cut);
+      const top = topOf(x.path);
+      const cut = top.length;
+      if (merged.has(top)) {
+        const at = 'file' in x ? x.path.lastIndexOf('/') : x.path.length;
+        x.path = asThere(x.path.slice(0, at)) + x.path.slice(at);
+        continue;
+      }
       if (!tops.has(top)) {
         const join = !top.includes(' ') && top.includes('-') ? '-' : ' ';
         let name = top;
@@ -228,7 +255,7 @@ export function useNewFiles(ctx: NewFilesContext) {
     };
     progressed(0);
     // Sent a lot at a time: one commit each. The empty folders go with the first (on their own, where no file is sent).
-    const folders = empties.map((x) => x.path);
+    const folders = empties.map((x) => x.path).filter((p) => !known.has(p.toLowerCase()));
     for (let at = 0; at < asIs.length || folders.length;) {
       const lot: { i: number; path: string; file: Blob }[] = [];
       let size = 0;

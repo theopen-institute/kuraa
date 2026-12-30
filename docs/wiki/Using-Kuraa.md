@@ -99,6 +99,7 @@ the text selected (**Comment**, **Inline**, **Code**, **Read from here**), and i
 for the browser's own menu. With text selected, a ＋ bubble in the margin beside it comments on it too (⌥⌘M). On a
 touch screen what can be done with a selection is in the bar at the foot, and there is no ＋ bubble
 ([decision 0791](../decisions/0791-the-texts-right-click-menu.md), [decision 0987](../decisions/0987-codes-on-a-phone-as-comments-are.md)).
+A comment can have *italics*, **bold**, `code` and links, typed as in Markdown.
 **Resolve**, on a comment's thread, puts it away for everyone: gone from the text and the margin, and kept in the
 Comments panel under *Resolved*, with **Reopen**. A reply reopens it too. Whoever may comment may do either.
 A code is shown in the right margin by its name, beside its passage. On a phone, where the margin has no room for a
@@ -236,7 +237,8 @@ not shown in the file list, renamed, moved and deleted with it, references follo
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
 **Files…**, in the document's ⋯ menu where it keeps any, lists them: open one by its name, or **Remove** it, with **Undo**
-beside ([1109](../decisions/1109-ten-more-open-questions-answered.md)).
+beside ([1109](../decisions/1109-ten-more-open-questions-answered.md)). A file of any other kind (a PDF, a spreadsheet) pasted
+or dropped in the text is kept there too, and linked where you put it ([1110](../decisions/1110-ten-more-open-questions-answered-again.md)).
 A picture added any other way (dropped onto a folder, imported, or in a Notion export, a Scrivener project or a Word
 file) is kept the same way, known by what it is whatever its name: a PNG, JPEG, GIF, WebP or SVG, and a phone's HEIC or
 AVIF photo, without where it was taken, the camera or when. A TIFF (a scan, a camera's raw file), whose details cannot
@@ -492,7 +494,7 @@ paragraphs faded, as you choose in Settings › Components › Composition mode
 **Read Aloud** (⌥⌘R, or the document's ⋯ menu) reads the document from the cursor, the sentence being said
 shaded and each word marked as it is said; again pauses. You can write while it reads: a click puts the cursor, and
 the voice goes on where it was. **⌥-click** (Alt-click) on a word moves the reading there, the cursor staying where it
-is; once you have put the cursor away from the reading, the player offers **Read from the cursor**, and a selection
+is; once you have put the cursor away from the reading, the player offers **Read from the cursor** (⌥⇧⌘R), and a selection
 **Read from here** (on a phone, hold a word). Writing away from the reading stops the page following it; **Back to the
 reading** brings it back ([0692](../decisions/0692-the-cursor-and-the-reading-apart.md)). The player at the foot of the
 page steps a sentence back or forward and sets the speed and the voice. The desktop app
@@ -579,7 +581,8 @@ and those in folders inside it, are templates (a pages icon marks it; it is kept
 made with the template's text and its label, status and keywords. **Save as template** on a document's menu copies it
 into the templates folder, making a `Templates` folder where there is none. **Template for new documents…** on a folder's menu
 chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
-to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)).
+to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)). The folders inside it begin new
+documents with it too, until one of them chooses another, or **A blank document**, for itself ([1110](../decisions/1110-ten-more-open-questions-answered-again.md)).
 
 A template fills in three words, once, as a document is made from it: `{{date}}` (the day, as 2026-12-30), `{{name}}` (your
 name) and `{{folder}}` (the folder the document goes in, or the workspace at the top level). Type them in its text, its
@@ -772,7 +775,7 @@ of no kind yet, and the project's own steps (kinds copied from an import's field
 folded at the foot under **To tidy**, there only when there is something
 ([0606](../decisions/0606-khaani-dashboard-pared-back.md)).
 
-The star beside a document's title makes it a favorite, first in each list it is in (observations by day have theirs
+The star beside a document's title, in a list or under the title of the one open, makes it a favorite, first in each list it is in (observations by day have theirs
 under **Favorites**, above the days). Favorites are the project's, the same for everyone in the workspace, kept in its
 folder's `.kuraa-khaani-favorites`: the document itself is not changed
 ([1033](../decisions/1033-a-khaanis-favorites.md)).
@@ -1031,9 +1034,12 @@ PDF in Preview, a document in another editor), choose **Open in…** from its �
 that open it, the usual one first (on Windows, the system's own *Open with*); on an iPhone or iPad, the system's Open
 In… sheet. The other app gets the file as it is, with what you just typed in it
 ([decision 0527](../decisions/0527-open-in-another-app.md)). The other way, files or folders dropped on a
-folder are added to it as they are, a folder with everything in it; or copy them in the Finder (File Explorer) and
+folder are added to it as they are, a folder with everything in it (where one of its name is there, you are asked whether to
+merge the two, which replaces no files, or keep both, [decision 1110](../decisions/1110-ten-more-open-questions-answered-again.md)); or copy them in the Finder (File Explorer) and
 paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
-add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for
+add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). ⌘C on a file or
+folder of the list and ⌘V on another make a copy there, with the files kept with it but not its comments or its history
+([decision 1110](../decisions/1110-ten-more-open-questions-answered-again.md)). Right-click a file for
 **Document settings…** (any file's: its fields and, shared, its permissions), **Rename…** and **Delete**, or a folder
 for a new file or folder in it, **Rename…** (everything in it goes with it) and, shared, **Permissions…**. On a computer whose Kuraa keeps the workspace itself (not a server reached in a browser), **Show in Finder** (**Show in File Explorer** on Windows) on a file's, a folder's or the list's own menu shows where it is on the computer, chosen in its folder ([decision 0768](../decisions/0768-show-in-finder.md)). A file renamed or moved there is taken in as a move, as **Rename…** and **Move to…** make one, where Kuraa can tell it is the same file (the same contents, or the same name and much the same text): a document's comments, codings and pictures go with it, and links to it follow ([decision 0800](../decisions/0800-a-move-made-in-the-file-browser.md)). Where it cannot tell (a document renamed and edited at once, or deleted), what was kept beside it stays where it was, its name greyed, its tip saying *Kept beside report.md, which is no longer here*. A file deleted there is deleted for everyone, as **Delete** does, one open in Kuraa at the time too. No edit goes with it: edits not yet saved bring the file back, and Kuraa says so; edits saved but not yet in its history are kept beside it, as *name.unsaved.md*, which opens in its place. Many deleted at once (more than ten, or half the workspace) are asked first, in case it was a mistake (another program clearing the folder, say): a bar over the page says how many, and they stay on everyone else's devices until you choose **Delete for everyone** or **Put them back**; if they come back by themselves, nothing has changed. Files deleted a few at a time count together over ten minutes, so a program clearing the folder slowly is asked about all the same; and a file iCloud Drive keeps in the cloud alone to make room on the disk (its placeholder in its place) is not taken for deleted ([decision 0832](../decisions/0832-no-step-taken-on-a-guess.md)). And while the workspace's folder is not there (its disk taken away), nothing is saved into it or taken from it as deleted: your edits are kept, the saving bar says why, and it goes on once the folder is back ([decision 0821](../decisions/0821-deletions-made-outside-asked.md)). Files another device deletes are put in the Trash on this computer (or, where there is none, kept by Kuraa for 30 days), in a folder named for the workspace, never removed outright; when many go at once, a bar says who deleted them and where they are, with **Put them back for everyone**, which brings back those you may change as they were before, on every device ([decisions 0822](../decisions/0822-deletions-from-other-devices-put-away.md), [0824](../decisions/0824-put-back-for-everyone.md)). Edits Kuraa kept for a document renamed or deleted in another program while Kuraa was closed are written beside where it was, as *name.unsaved.md*, the next time it starts; a new document's become its file ([decision 0823](../decisions/0823-what-is-kept-found-again.md)). So are those for a document renamed or deleted in Kuraa before it was opened again: beside its new name, or where it was ([decision 0832](../decisions/0832-no-step-taken-on-a-guess.md)). Two files whose names differ only in capitals or in how an accented letter is written (*Chapter.md* and *chapter.md*), made on two devices, are both kept: the later beside the first, named as a conflict's copy is, since a Mac's or Windows' disk takes the two names for one. And a file kept out of history on this computer (one its git ignores), at a name another device's work brings, is put in the Trash first, never written over (the same decision). The list works from the keyboard as a tree: arrows move and open folders,
 typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu

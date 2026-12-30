@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { inTemplates } from '../src/contract.js';
 import { fillDocument, type Fills } from '../src/fill.js';
-import { draftFrom, followRename, fromTemplate, goneWith, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile } from '../src/templates.js';
+import { choiceFor, draftFrom, followRename, fromTemplate, goneWith, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile } from '../src/templates.js';
 
 describe('a folder’s file', () => {
   it('is in its folder, the top level’s at the top; only a folder’s makes a templates folder', () => {
@@ -35,6 +35,15 @@ describe('a folder’s file', () => {
     expect(readTemplatesFile(writeTemplatesFile({ templates: true, new: 'Templates/scene.md', shape: 'survey.visit' })!)).toEqual({ templates: true, new: 'Templates/scene.md', shape: null });
     expect(readTemplatesFile('new: Templates/scene.md\nshape: survey.visit\n')).toEqual({ templates: false, new: 'Templates/scene.md', shape: null });
     expect(writeTemplatesFile({ templates: false, new: null, shape: null })).toBeNull();
+  });
+
+  it('says blank: true where its new documents are blank whatever a folder above names (1110)', async () => {
+    expect(readTemplatesFile(writeTemplatesFile({ templates: false, new: null, blank: true })!)).toEqual({ templates: false, new: null, shape: null, blank: true });
+    expect(readTemplatesFile(writeTemplatesFile({ templates: false, new: 'Templates/scene.md', blank: true })!)).toEqual({ templates: false, new: 'Templates/scene.md', shape: null });
+    // The nearest folder with a choice, blank one of them; nothing from above a templates folder.
+    const files = new Map([['', { templates: false, new: 'T/top.md' }], ['novel', { templates: false, new: 'T/scene.md' }], ['novel/notes', { templates: false, new: null, blank: true as const }], ['T', { templates: true, new: null }]]);
+    const from = async (folder: string) => (await choiceFor(folder, (f) => files.get(f)))?.folder ?? null;
+    expect(await Promise.all(['', 'other/deep', 'novel', 'novel/act one', 'novel/notes/old', 'T', 'T/people'].map(from))).toEqual(['', '', 'novel', 'novel', 'novel/notes', null, null]);
   });
 
   it('says nothing where it is empty, does not parse, or says something else', () => {

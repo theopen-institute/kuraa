@@ -374,6 +374,7 @@ jobs:
   # server is released for (Linux alone since 1108: static, on musl, for any distribution), carried beside its native parts (build-server.mjs).
   signer:
     needs: [tag]
+    if: needs.tag.outputs.tag != ''
     strategy:
       fail-fast: true
       matrix:

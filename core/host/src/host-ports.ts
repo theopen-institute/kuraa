@@ -4,6 +4,7 @@
 import type { WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { DocumentType, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
 import type { Budget, Notice, PersonChoices } from '@kuraa-writer/feature-kit';
+import type { DraftBy } from '@kuraa-writer/host-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import type { FileHandle } from 'node:fs/promises';
@@ -276,7 +277,7 @@ export interface HostCommits {
 
 /** Rooms open here. */
 export interface HostRooms {
-  room(path: string, o?: { draft?: boolean }): Promise<RoomRecord>;
+  room(path: string, o?: { draft?: DraftBy | boolean }): Promise<RoomRecord>;
   roomView(name: string): RoomView | undefined;
   seedOpenRooms(only?: RoomRecord): Promise<void>;
   dropRoom(turn: Turn, path: string, to?: string | null): Promise<void>;

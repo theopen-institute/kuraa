@@ -1,12 +1,20 @@
 // How long ago a time was (0433), in the language the page shows (0269), by the platform's own words (0497).
 import { afterEach, describe, expect, it } from 'vitest';
 import { useLanguage } from '@kuraa-writer/language-kit';
-import { ago } from '../src/labels.js';
+import { ago, longUnused } from '../src/labels.js';
 
 const at = Date.UTC(2026, 11, 8, 12);
 const before = (minutes: number) => at - minutes * 60_000;
 
 afterEach(() => useLanguage(null));
+
+describe('longUnused (1109)', () => {
+  it('is a device last seen over three months ago, not one never seen', () => {
+    expect(longUnused(before(100 * 24 * 60), at)).toBe(true);
+    expect(longUnused(before(80 * 24 * 60), at)).toBe(false);
+    expect(longUnused(null, at)).toBe(false);
+  });
+});
 
 describe('ago', () => {
   it('says it in English by default, in the unit that suits it', () => {

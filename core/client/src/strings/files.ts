@@ -102,6 +102,15 @@ export const filesStrings = {
     notUndone: (said: string[], why: string) => `Not undone: ${said.join(', ')}. ${why}`,
   }, 'fileUndo'),
 
+  /** A document's own files (0109, 1109), from its ⋯ menu. */
+  ownFiles: messages('core', {
+    menu: 'Files…',
+    title: (name: string) => `Files in ${quote(name)}`,
+    open: 'Open',
+    remove: (name: string) => `Remove ${name}`,
+    none: 'No files.',
+  }, 'ownFiles'),
+
   newFile: messages('core', {
     title: 'New file',
     type: 'File type',

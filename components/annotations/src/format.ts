@@ -102,15 +102,15 @@ export const SENT_FROM = 'kuraa:sentFrom';
 
 /**
  * A person's annotations on a document imported from another workspace, as they go back to the document there (0415,
- * step 3): their comments, replies and highlights (codings stay: their codes are the workspace's codebook's), each with
- * its id, named as the document there, and marked as sent from `from`; those sent from it before and gone from `mine`
- * taken away; the rest of their file there as it was. Undefined: nothing to change, or a file that is no page as it
- * stands (0136), left as it is.
+ * step 3): their comments, replies and highlights, and what they resolved (codings stay: their codes are the workspace's
+ * codebook's), each with its id, named as the document there, and marked as sent from `from`; those sent from it before
+ * and gone from `mine` taken away; the rest of their file there as it was. Undefined: nothing to change, or a file that
+ * is no page as it stands (0136), left as it is.
  */
 export function sentBack(o: { person: string; mine: string | null; there: string | null; from: string; document: string }): string | null | undefined {
   if (!isPage(o.mine) || !isPage(o.there)) return undefined;
   const items = new Map(readPage(o.there).map((i) => [String(i.id), i]));
-  const going = readPage(o.mine).filter((i) => ['comment', 'reply', 'highlight'].includes(kindOf(i)));
+  const going = readPage(o.mine).filter((i) => ['comment', 'reply', 'highlight'].includes(kindOf(i)) || resolvingOf(i));
   const ids = new Set(going.map((i) => String(i.id)));
   for (const [id, i] of [...items]) if (i[SENT_FROM] === o.from && !ids.has(id)) items.delete(id);
   for (const i of going) {
@@ -341,6 +341,36 @@ export function isInline(item: Item): boolean {
   return c === INLINE_CLASS || (Array.isArray(c) && c.includes(INLINE_CLASS));
 }
 
+/**
+ * What an annotation says of a comment's thread: resolved (folded away for everyone, and kept), or reopened; null where
+ * it says neither. It is its maker's own, on the comment as a reply is, so whoever may comment may say it, in their own
+ * file. `moderating` is the W3C model's motivation, its text which of the two.
+ * @since annotations.kinds 1.2
+ */
+export function resolvingOf(item: Item): { id: string; resolved: boolean } | null {
+  if (item.motivation !== 'moderating') return null;
+  const about = aboutOf(item);
+  const says = textOf(item);
+  return about?.kind === 'annotation' && (says === 'resolved' || says === 'reopened') ? { id: about.id, resolved: says === 'resolved' } : null;
+}
+
+/**
+ * The comments (their ids) whose threads are resolved, from everyone's annotations: those whose last word is that they
+ * are, so a reply made since opens one again, and two people resolving one at once is one resolved.
+ * @since annotations.kinds 1.2
+ */
+export function resolvedIn(items: Iterable<Item>): Set<string> {
+  const last = new Map<string, { at: string; resolved: boolean }>();
+  for (const item of items) {
+    const about = item.motivation === 'replying' || resolvingOf(item) ? aboutOf(item) : null;
+    if (about?.kind !== 'annotation') continue;
+    // Said at the same moment: the same one last on every device.
+    const at = `${String(item.created ?? '')} ${String(item.id)}`;
+    if (at > (last.get(about.id)?.at ?? '')) last.set(about.id, { at, resolved: !!resolvingOf(item)?.resolved });
+  }
+  return new Set([...last].flatMap(([id, l]) => (l.resolved ? [id] : [])));
+}
+
 /** The code a coding names (its body's source, purpose classifying); null if it names none. */
 export function codeOf(item: Item): string | null {
   const bodies = Array.isArray(item.body) ? item.body : [item.body];
@@ -403,12 +433,16 @@ export function describePages(before: string | null, after: string | null): stri
   const was = new Map(readPage(before).map((i) => [String(i.id), i]));
   const now = new Map(readPage(after).map((i) => [String(i.id), i]));
   const count = { comment: [0, 0, 0], reply: [0, 0, 0], coding: [0, 0, 0], highlight: [0, 0, 0], other: [0, 0, 0] } as Record<'comment' | 'reply' | 'coding' | 'highlight' | 'other', number[]>;
+  const said = { resolved: 0, reopened: 0 };
   for (const [id, i] of now) {
     const w = was.get(id);
-    if (!w) count[kindOf(i)]![0]!++;
+    const r = resolvingOf(i);
+    if (r) {
+      if (!w) said[r.resolved ? 'resolved' : 'reopened']++;
+    } else if (!w) count[kindOf(i)]![0]!++;
     else if (JSON.stringify(canonical(w, true)) !== JSON.stringify(canonical(i, true))) count[kindOf(i)]![2]!++;
   }
-  for (const [id, i] of was) if (!now.has(id)) count[kindOf(i)]![1]!++;
+  for (const [id, i] of was) if (!now.has(id) && !resolvingOf(i)) count[kindOf(i)]![1]!++;
   const words = { comment: ['comment', 'comments'], reply: ['reply', 'replies'], coding: ['coding', 'codings'], highlight: ['highlight', 'highlights'], other: ['annotation', 'annotations'] } as const;
   const parts: string[] = [];
   for (const k of ['coding', 'comment', 'highlight', 'reply', 'other'] as const) {
@@ -418,5 +452,6 @@ export function describePages(before: string | null, after: string | null): stri
     say(changed!, 'changed');
     say(removed!, 'removed');
   }
+  for (const what of ['resolved', 'reopened'] as const) if (said[what]) parts.push(`${said[what]} ${words.comment[said[what] === 1 ? 0 : 1]} ${what}`);
   return parts.length ? parts.join(', ') : null;
 }

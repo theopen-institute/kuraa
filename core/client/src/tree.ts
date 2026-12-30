@@ -1,5 +1,16 @@
-// The kinds of file offered for a new file or a file's kind (FileActions.vue, RenameDialog.vue).
-import type { TypeRegistry } from '@kuraa-writer/kernel';
+// The kinds of file offered for a new file or a file's kind (FileActions.vue, RenameDialog.vue), and a document's own files.
+import { documentOfFiles, fieldsFileOf, type TypeRegistry } from '@kuraa-writer/kernel';
+import type { TreeFile } from './api.js';
+
+/**
+ * The files kept with a document (0109) that its writer put there, by name (1109): not its fields' file, nor the documents
+ * a component keeps there (the Inspector's notes), which are shown where they are written.
+ */
+export function ownFilesOf(doc: string, files: ReadonlyMap<string, TreeFile>, registry: TypeRegistry): TreeFile[] {
+  return [...files.values()]
+    .filter((f) => f.of === doc && documentOfFiles(f.path) === doc && f.path !== fieldsFileOf(doc) && !registry.resolve(f.path)?.header?.title)
+    .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+}
 
 export interface FileTypeChoice {
   id: string;

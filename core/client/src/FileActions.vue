@@ -1,18 +1,24 @@
 <script setup lang="ts">
-// The dialogs and the menus of what can be done to the workspace's files (0087): New file…, Rename…, Move to…, and the
+// The dialogs and the menus of what can be done to the workspace's files (0087): New file…, Rename…, Move to…, a
+// document's own files (1109), and the
 // menus for a file, a folder or the top level, and ＋, drawn from the state the window's file actions give them
 // (fileOps.ts, through the window's shared state, 0635), which do what is chosen in them.
+import type { TypeRegistry } from '@kuraa-writer/kernel';
 import { useShellState } from './shellState.js';
 import NewFileDialog from './NewFileDialog.vue';
 import RenameDialog from './RenameDialog.vue';
 import MoveDialog from './MoveDialog.vue';
+import OwnFilesDialog from './OwnFilesDialog.vue';
 import ContextMenu from './ContextMenu.vue';
+import { ownFilesOf } from './tree.js';
 
-const ops = useShellState().fileOps();
-const { menu, creating, renaming, moving, typeChoices, newType, paths, typeOf, folders, notInto, foldersIn, elsewhere, workspaceName, namedByFile } = ops.dialogs;
+defineProps<{ readOnly: boolean; registry: TypeRegistry }>();
+const state = useShellState();
+const ops = state.fileOps();
+const { menu, creating, renaming, moving, ownFiles, typeChoices, newType, paths, typeOf, folders, notInto, foldersIn, elsewhere, workspaceName, namedByFile } = ops.dialogs;
 const { menuList, menuClosed, made, renamed, movedTo } = ops;
 /** A dialog let go of, nothing done. */
-const cancel = (dialog: 'creating' | 'renaming' | 'moving') => (ops.dialogs[dialog].value = null);
+const cancel = (dialog: 'creating' | 'renaming' | 'moving' | 'ownFiles') => (ops.dialogs[dialog].value = null);
 </script>
 
 <template>
@@ -51,5 +57,16 @@ const cancel = (dialog: 'creating' | 'renaming' | 'moving') => (ops.dialogs[dial
     :folders-in="elsewhere ? foldersIn : undefined"
     @chosen="movedTo"
     @cancel="cancel('moving')"
+  />
+  <OwnFilesDialog
+    v-if="ownFiles"
+    :path="ownFiles"
+    :name="state.fileByPath.value.get(ownFiles)?.title || ownFiles"
+    :files="ownFilesOf(ownFiles, state.fileByPath.value, registry)"
+    :may-remove="!readOnly"
+    :remove="ops.remove"
+    :undo="ops.undo"
+    @open="(p) => { cancel('ownFiles'); state.select(p); }"
+    @close="cancel('ownFiles')"
   />
 </template>

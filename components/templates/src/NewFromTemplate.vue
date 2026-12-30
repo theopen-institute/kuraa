@@ -8,9 +8,10 @@
 // templates (0591 §2), chosen as a template is.
 //
 // What is chosen is one string: `t:<path>` a template, `s:<id>` a shape, '' none.
-import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
+import { today } from './fill.js';
 import { DEFAULT, NEW, TEMPLATES } from './routes.js';
 import { into, load, mode } from './store.js';
 import { S } from './strings.js';
@@ -18,7 +19,7 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
 
-type Template = { path: string; title: string; folder: string };
+type Template = { path: string; title: string; folder: string; begins?: string };
 type ShapeOffered = { id: string; name: string };
 const templates = shallowRef<Template[] | null>(null);
 const shapes = shallowRef<ShapeOffered[]>([]);
@@ -32,6 +33,11 @@ const error = ref<string | null>(null);
 const busy = ref(false);
 const titleInput = ref<HTMLInputElement | null>(null);
 const folder = into.value;
+/** The title the chosen template begins with (`Journal {{date}}`, filled in), kept to until another is typed. */
+let given = '';
+watch(chosen, (v) => {
+  if (title.value === given) title.value = given = templates.value?.find((t) => t.path === asTemplate(v))?.begins ?? '';
+});
 /** Choosing the folder's template for new documents, not making one: '' is none. */
 const asDefault = mode.value === 'default';
 
@@ -52,7 +58,7 @@ const path = computed(() => (chosen.value && title.value.trim()
 
 onMounted(async () => {
   try {
-    const r = await ctx.route(TEMPLATES);
+    const r = await ctx.route(TEMPLATES, { query: { folder, date: today() } });
     templates.value = r.templates;
     shapes.value = r.shapes;
     const first = r.templates[0] ? `t:${r.templates[0].path}` : r.shapes[0] ? `s:${r.shapes[0].id}` : null;
@@ -109,7 +115,7 @@ async function create() {
   try {
     const template = asTemplate(chosen.value);
     const shape = asShape(chosen.value);
-    const r = await ctx.route(NEW, { body: { ...(shape ? { shape } : { template: template ?? '' }), folder, title: clean } });
+    const r = await ctx.route(NEW, { body: { ...(shape ? { shape } : { template: template ?? '' }), folder, title: clean, date: today() } });
     ctx.files.changed();
     void load(ctx);
     props.surface.hold(false);

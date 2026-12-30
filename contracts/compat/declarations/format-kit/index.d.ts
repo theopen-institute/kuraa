@@ -783,7 +783,7 @@ declare function versionParts(version: PointVersion): {
 
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.14";
+    readonly 'kuraa.format': "4.15";
     readonly 'kuraa.block': "1.2";
 }>;
 /**

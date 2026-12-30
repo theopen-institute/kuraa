@@ -315,6 +315,24 @@ export const DELIBERATE_EDIT = 'kuraa:deliberate-edit';
  */
 export const UNDO_STEP = 'kuraa:undo-step';
 
+/**
+ * Transactions for an edit made with something outside the text (a document joined to this one: its text added here, its
+ * file deleted) carry this meta, an `UndoneWith`: an undo step of their own, as those with `UNDO_STEP` are, and what was
+ * done beside them is undone and done again with them.
+ * @since kuraa.prosemirror 1.10
+ */
+export const UNDO_WITH = 'kuraa:undo-with';
+
+/**
+ * What is undone with an edit (`UNDO_WITH`), and done again with it: each called once the text's own is, and saying
+ * itself what fails.
+ * @since kuraa.prosemirror 1.10
+ */
+export interface UndoneWith {
+  undo(): void;
+  redo(): void;
+}
+
 /** A format's page half, its editor module ProseMirror's. */
 export interface EditorFormat extends Format {
   editor?: FormatEditor;

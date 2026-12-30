@@ -15,7 +15,7 @@ import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { S } from './strings.js';
 import { personShellFor } from './hostPerson.js';
 import type { PersonShell } from './shell.js';
-import { ago, time } from './labels.js';
+import { ago, longUnused, time } from './labels.js';
 import { usePeers } from './polling.js';
 import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -41,6 +41,10 @@ const i = computed<Info | null>(() => (info.value?.enabled ? info.value : null))
 /** The one this view is of, as the workspace has them now; none once they are out. */
 const m = computed<Member | null>(() => (i.value ? members(i.value).find((x) => x.kind === props.who.kind && x.id === props.who.id) ?? null : null));
 const devices = computed<Device[]>(() => (i.value && m.value ? memberDevices(i.value, m.value) : []));
+/** Those not seen for three months (1109) are folded under one line, until it is pressed. */
+const unused = computed(() => devices.value.filter((d) => !d.online && !d.through.length && longUnused(d.lastSeen)));
+const unusedShown = ref(false);
+const listed = computed(() => [...devices.value.filter((d) => !unused.value.includes(d)), ...(unusedShown.value ? unused.value : [])]);
 const you = computed(() => !!m.value && (m.value.kind === 'person' ? m.value.p.you : m.value.s.you));
 /** Where those who change it are chosen (0508), and this person is not one: they only read. */
 const onlyReads = computed(() => m.value?.kind === 'person' && m.value.p.role === 'member' && i.value?.people?.changers === 'chosen' && !m.value.p.changes);
@@ -239,7 +243,7 @@ async function rename(current: string) {
           <span class="device-state">{{ S.devices.thisComputer }}</span>
         </li>
         <!-- One row each (0900): what it can do in the row's tooltip, how it is and Remove… on the row's right. -->
-        <li v-for="d in devices" :key="d.key" :title="offersOf(d) || undefined" :data-testid="`device:${d.name}`">
+        <li v-for="d in listed" :key="d.key" :title="offersOf(d) || undefined" :data-testid="`device:${d.name}`">
           <span :class="['device-dot', { online: d.online, through: !d.online && d.through.length }]" aria-hidden="true" />
           <span class="device-who" :title="onServer(d) ? S.devices.onServerTitle(onServer(d)!, you) : undefined">{{ deviceName(d, you) }}</span>
           <span v-if="d.release" class="device-tag" :title="S.devices.releaseTitle(d.release)" :data-testid="`release:${d.name}`">{{ d.release }}</span>
@@ -254,6 +258,7 @@ async function rename(current: string) {
         </li>
         <li v-if="!devices.length && !you" class="muted">{{ S.people.noComputers }}</li>
       </ul>
+      <button v-if="unused.length" type="button" class="link" :aria-expanded="unusedShown" data-testid="unused-devices" @click="unusedShown = !unusedShown">{{ S.devices.longUnused(unused.length) }}</button>
       <p v-if="note" class="menu-facts" role="status" data-testid="device-note">{{ note }}</p>
       <RemoveDeviceDialog v-if="removingOwn" :name="removingOwn.name" :seen="removingOwn.lastSeen ?? null" :remove="removeOwn" :device-key="removingOwn.key" :person="ownPerson" @cancel="removingOwn = null" @removed="ownRemoved" />
 

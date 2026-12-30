@@ -14,6 +14,9 @@ describe('a document’s comments as they are sent', () => {
       { owner: ADA, item: { id: 'urn:uuid:3', motivation: 'replying', created: '2026-01-03', creator: { name: 'Ada' }, body: { value: 'Yes.' }, target: 'urn:uuid:2' } },
       { owner: ADA, item: { id: 'urn:uuid:4', motivation: 'highlighting', created: '2026-01-04', target: quote('dawn', 30) } },
       { owner: BO, item: { id: 'urn:uuid:5', motivation: 'commenting', created: '2026-01-05', creator: { name: 'Bo' }, body: { value: 'Overall.' }, target: '../a.md' } },
+      // Resolved: not sent.
+      { owner: ADA, item: { id: 'urn:uuid:7', motivation: 'commenting', created: '2026-01-07', body: { value: 'Done.' }, target: quote('dusk', 40) } },
+      { owner: BO, item: { id: 'urn:uuid:8', motivation: 'moderating', created: '2026-01-08', body: { value: 'resolved' }, target: 'urn:uuid:7' } },
       { owner: BO, item: { id: 'urn:uuid:6', motivation: 'classifying', created: '2026-01-06', target: quote('sea', 4) } },
     ];
     expect(threadsOf(items as never, { [ADA]: 'Ada Lovelace', [BO]: 'Bo' })).toEqual([

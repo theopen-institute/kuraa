@@ -2,6 +2,7 @@
 // open or kept warm, else read and parsed apart from the host's queue and taken only if nothing changed meanwhile;
 // with edits kept from before the host last stopped, and a new document's beginning.
 import type { DocumentType } from '@kuraa-writer/kernel';
+import type { DraftBy } from '@kuraa-writer/host-kit';
 import type { Relay } from '@kuraa-writer/session/server';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 import { HttpError } from './base/errors.js';
@@ -39,7 +40,7 @@ export class RoomOpening {
    * ever). Only edits kept from before, whose file changed since, need the
    * queue, to merge that change in.
    */
-  async room(path: string, o: { draft?: boolean } = {}): Promise<RoomRecord> {
+  async room(path: string, o: { draft?: DraftBy | boolean } = {}): Promise<RoomRecord> {
     // A new document in a copy still waiting for its history (0846): none, as what were typed in it would be kept and
     // written into the workspace once its history came (the trial of 0868: a stray note on a phone that joined).
     if (o.draft && (await this.host.readGitState()).awaiting) throw new HttpError(409, AWAITING_HISTORY);
@@ -52,7 +53,7 @@ export class RoomOpening {
     if (!rec) {
       let opening = this.opening.get(rel);
       if (!opening) {
-        opening = this.openApart(rel, !!o.draft).finally(() => this.opening.delete(rel));
+        opening = this.openApart(rel, o.draft).finally(() => this.opening.delete(rel));
         this.opening.set(rel, opening);
       }
       rec = await opening;
@@ -83,7 +84,7 @@ export class RoomOpening {
     rec.keptOpen();
   }
 
-  private async openApart(path: string, draft = false): Promise<RoomRecord> {
+  private async openApart(path: string, draft: DraftBy | boolean = false): Promise<RoomRecord> {
     const st = await this.host.readGitState();
     const prep = st.branch ? await this.prepareRecord(path, st.branch, draft).catch(() => null) : null;
     if (prep && !prep.needsOutsideCheck) {
@@ -102,7 +103,7 @@ export class RoomOpening {
     return this.host.serial((turn) => this.ensureRecord(turn, path, draft));
   }
 
-  async ensureRecord(turn: Turn, path: string, draft = false): Promise<RoomRecord> {
+  async ensureRecord(turn: Turn, path: string, draft: DraftBy | boolean = false): Promise<RoomRecord> {
     const st = await this.host.readGitState();
     // No branch to save to (an earlier version is checked out, or a rebase is under way): nothing new opens.
     if (!st.branch) throw new HttpError(409, pausedBecause(st)!);
@@ -130,7 +131,7 @@ export class RoomOpening {
    * to it not yet written when the host last stopped, if any (for the same type
    * version). Only reads: safe apart from the queue.
    */
-  private async prepareRecord(path: string, branch: string, draft = false): Promise<PreparedRecord> {
+  private async prepareRecord(path: string, branch: string, draft: DraftBy | boolean = false): Promise<PreparedRecord> {
     const key = recordKey(branch, path);
     const type = this.host.typeFor(path);
     if (!type) throw new HttpError(415, `No document type for ${path}`);
@@ -146,12 +147,13 @@ export class RoomOpening {
       // typed in it: in its first version, and never changed under the cursor while its title is typed. Nothing is
       // written until something is. Its header (and a template's text), then, for a header alone, what an empty
       // document has (an empty paragraph, where the cursor goes from the title).
-      const begun = kept ? null : await this.draftText(path, type);
+      const given = kept ? null : (await this.host.features.draftText(path, typeof draft === 'object' ? draft : null)) ?? '';
+      const begun = given === null ? null : await this.draftText(path, type, given);
       const begunDoc = begun ? type.parse(begun.text).doc : null;
       const start = begunDoc ? (begun!.body ? begunDoc : begunDoc.copy(begunDoc.content.append(empty.doc.content))) : null;
       return {
         key, path, branch, type, text: '', previous: empty, state: kept ? encodeDoc(type.parse(kept.pending).doc) : start ? encodeDoc(start) : null,
-        baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true,
+        baseCommit: head, lastHash: blobId(''), dirty: !!kept, needsOutsideCheck: false, keptCompanions: null, draft: true, begun: given,
       };
     }
     const text = await this.host.readPathText(path);
@@ -173,7 +175,7 @@ export class RoomOpening {
   private installRecord(p: PreparedRecord): RoomRecord {
     // (Spaces are read for the branch checked out: a room for another is held to nothing here.)
     const openedIn = p.branch === this.port.onBranch() ? this.host.spaces?.spaceOf(p.path) ?? null : null;
-    const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state, dirty: p.dirty, needsOutsideCheck: p.needsOutsideCheck, keptCompanions: p.keptCompanions, draft: p.draft }, this.host.workspace, openedIn);
+    const rec = newRecord({ key: p.key, path: p.path, branch: p.branch, type: p.type, baseCommit: p.baseCommit, previous: p.previous, lastHash: p.lastHash, state: p.state, dirty: p.dirty, needsOutsideCheck: p.needsOutsideCheck, keptCompanions: p.keptCompanions, draft: p.draft, begun: p.begun }, this.host.workspace, openedIn);
     this.port.rooms().add(rec);
     return rec;
   }
@@ -191,12 +193,11 @@ export class RoomOpening {
   }
 
   /**
-   * What a draft (0097) begins with: the text a feature gives it (0211: its folder's template), with a header of the
+   * What a draft (0097) begins with: the text a feature gives it (`given`; 0211: its folder's template), with a header of the
    * fields a new document is given (0182: its id, the core's, and the features'); or nothing. It is the start of a document being made in Kuraa, whose
    * title goes into that header as it is typed. `body`: whether it has text of its own besides the header.
    */
-  private async draftText(path: string, type: DocumentType): Promise<{ text: string; body: boolean } | null> {
-    const given = (await this.host.features.draftText(path)) ?? '';
+  private async draftText(path: string, type: DocumentType, given: string): Promise<{ text: string; body: boolean } | null> {
     const body = given.trim() !== '' && this.hasBody(type, given);
     if (!type.header) return given ? { text: given, body } : null;
     const fields = await this.host.documentIds.newDocumentFields(path, given);

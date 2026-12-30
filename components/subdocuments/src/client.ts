@@ -18,6 +18,7 @@
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { contribute, definePage, SHELL_FOLDER_TEXT, SHELL_MENUS_2, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
+import { UNDO_WITH, type UndoneWith } from '@kuraa-writer/prosemirror-kit';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { ROWS } from '@kuraa-writer/files/contract';
@@ -143,11 +144,30 @@ async function split(ctx: PageContext, path: string, type: DocumentType, view: E
   ctx.notify(cut ? S.splitDone(title) : S.splitChanged(title), cut ? 'info' : 'warn');
 }
 
+/** A file deleted with an edit: put back as the edit is undone, deleted again as it is done again, each after the last. */
+async function deletedWith(ctx: PageContext, path: string): Promise<UndoneWith> {
+  let back = await ctx.files.delete(path);
+  let last = Promise.resolve();
+  const then = (what: () => Promise<void>) => {
+    last = last.then(what).catch((e: unknown) => warn(ctx, e));
+  };
+  return {
+    undo: () => then(async () => {
+      await back?.();
+      back = null;
+    }),
+    redo: () => then(async () => {
+      back = await ctx.files.delete(path);
+    }),
+  };
+}
+
 /**
  * Merge with next document: the document after this one in its folder added at
  * its end, under its title as a heading (unless it begins with it), its
  * footnotes relabelled where this one has the same; then it is deleted (its
- * history stays). Asked first.
+ * history stays). Asked first. One Undo there takes the text out and puts the
+ * document back (1109).
  */
 async function mergeNext(ctx: PageContext, path: string, type: DocumentType, view: EditorView, expected?: string): Promise<void> {
   try {
@@ -170,9 +190,11 @@ async function mergeNext(ctx: PageContext, path: string, type: DocumentType, vie
     const made = begins ? null : type.semantics?.make?.heading?.(1, next.title);
     const heading = made ? [made] : [];
     // Deleted first: if it cannot be, nothing is added here.
-    await ctx.files.delete(next.path);
-    const tr = view.state.tr.insert(view.state.doc.content.size, [...heading, ...blocks]);
+    const deleted = await deletedWith(ctx, next.path);
+    const tr = view.state.tr.insert(view.state.doc.content.size, [...heading, ...blocks]).setMeta(UNDO_WITH, deleted);
     view.dispatch(tr.scrollIntoView());
+    // Undo is the text's: the cursor there, not where the menu or the seam was.
+    view.focus();
     ctx.notify(S.mergeDone(next.title));
   } catch (e) {
     warn(ctx, e);

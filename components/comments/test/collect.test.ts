@@ -160,6 +160,23 @@ describe('who a comment is shown as by (0136)', () => {
   });
 });
 
+describe('a comment’s thread resolved', () => {
+  const resolved = (value: string, created: string): Json => ({ item: { id: 'r', type: 'Annotation', motivation: 'moderating', created, body: { type: 'TextualBody', value, purpose: 'moderating' }, target: 'urn:uuid:a' } });
+
+  it('is gone from the text and the margin, whoever resolved it, until it is reopened', () => {
+    const r = room({ 'urn:uuid:a': comment('urn:uuid:a', 1, 4), 'urn:uuid:b': comment('urn:uuid:b', 6, 9) });
+    r.state.others = () => ({ bo: { r: resolved('resolved', '2026-01-02T00:00:00Z') } });
+    const { editor, plugin, decorations } = open(r.state);
+    const state = EditorState.create({ schema, doc: docOf('First one'), plugins: [plugin] });
+    expect(decorations(state).find().map((d) => d.from)).toEqual([6]);
+    expect(editor.margin!(viewOf(state)).map((m) => m.key)).toEqual(['urn:uuid:b']);
+    plugin.spec.view!(viewOf(state));
+    r.entries = { ...r.entries, mine: resolved('reopened', '2026-01-03T00:00:00Z') };
+    r.change();
+    expect(editor.margin!(viewOf(state)).map((m) => m.key)).toEqual(['urn:uuid:a', 'urn:uuid:b']);
+  });
+});
+
 describe('what the feature draws in the text', () => {
   it('is nothing where it fails, said once: the editor is not stopped by it (0136)', () => {
     const r = room({ a: comment('a', 1, 4) });

@@ -3,7 +3,7 @@
 // dropped on the file list from the computer are asked about (0108) and added to
 // the folder they were dropped on, the first opened, as are those chosen by a
 // folder's Import… (0571; Add files… before it), other files added as they are (0297); a document's own
-// image opens from its bar; one dragged
+// image opens from its bar, and is listed by its Files… (1109); one dragged
 // from the file list onto a document's text with ⌥ held is shown there.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -192,6 +192,21 @@ test('a document’s own image opens from its bar in a tab, to be seen whole', a
   await expect(view.locator('.format-image-title')).toHaveCount(0);
   // Still the document's: not listed on its own.
   await expect(page.getByTestId(`file:pictured-${tag}/report.md.files/chart.png`)).toHaveCount(0);
+
+  // The document's Files… lists it (1109), opens it, and takes it away, Undo beside putting it back.
+  await page.getByTestId(`file:${doc}`).click();
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-own-files').click();
+  const kept = page.getByTestId('own-files');
+  await expect(kept.locator('li')).toHaveText([/^chart\.png/]);
+  await kept.getByTestId('own-file-remove').click();
+  await expect(kept.getByText('No files.')).toBeVisible();
+  await expect.poll(() => existsSync(join(E2E.dir, `pictured-${tag}/report.md.files/chart.png`))).toBe(false);
+  await kept.getByTestId('own-file-undo').click();
+  await expect.poll(() => existsSync(join(E2E.dir, `pictured-${tag}/report.md.files/chart.png`))).toBe(true);
+  await kept.getByTestId('own-file:chart.png').getByRole('button', { name: 'chart.png', exact: true }).click();
+  await expect(kept).toHaveCount(0);
+  await expect(view.getByTestId('image-file-info')).toContainText('64 × 48 · PNG');
   expect(errors).toEqual([]);
 });
 

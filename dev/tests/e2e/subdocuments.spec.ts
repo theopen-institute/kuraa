@@ -152,4 +152,14 @@ test('Split at cursor (its keys) makes what follows a new document after this on
   await expect(editor).toContainText('More of it.');
   await expect.poll(() => on(`${folder}/the-second.md`)).toBe(false);
   await expect.poll(() => readIn(`${folder}/long.md`), { timeout: 15_000 }).toMatch(/# The second\n\nMore of it\./);
+
+  // One Undo takes the text out again and puts the document back, in its place; Redo joins them again (1109).
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(editor).not.toContainText('More of it.');
+  await expect.poll(() => on(`${folder}/the-second.md`)).toBe(true);
+  expect(readIn(`${folder}/the-second.md`)).toContain('More of it.');
+  await expect.poll(() => readIn(`${folder}/.kuraa-order`).split('\n').filter((l) => l && !l.startsWith('#')).join(' ')).toBe('long.md the-second.md zz.md');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(editor).toContainText('More of it.');
+  await expect.poll(() => on(`${folder}/the-second.md`)).toBe(false);
 });

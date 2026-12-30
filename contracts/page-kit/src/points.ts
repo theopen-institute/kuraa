@@ -32,7 +32,8 @@ export const POINTS = Object.freeze({
   // edited alone told with it (`onChange`'s `file`, 0835). 1.5: the files opened lately here (`recent`, 0955).
   // 1.6: a file a link names not yours to read (`notYours`, 0960). 1.7: a document opened while it is made
   // (`openWhenMade`, 1016). 1.8: when a file last changed, where the newest are listed first (`NavigationFile.modified`, 1108).
-  'kuraa.page.files': '1.8', // service point
+  // 1.9: a delete answers what puts it back (`delete`, 1109).
+  'kuraa.page.files': '1.9', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but

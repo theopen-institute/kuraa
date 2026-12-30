@@ -544,6 +544,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit
+      '@kuraa-writer/templates':
+        specifier: workspace:*
+        version: link:../templates
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1937,6 +1940,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../../contracts/prosemirror-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -2205,6 +2211,9 @@ importers:
       '@kuraa-writer/prosemirror-kit':
         specifier: workspace:*
         version: link:../../contracts/prosemirror-kit
+      '@kuraa-writer/templates':
+        specifier: workspace:*
+        version: link:../templates
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13

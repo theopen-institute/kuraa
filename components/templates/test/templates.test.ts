@@ -4,7 +4,9 @@
 // the template named for new documents following a rename and a deletion.
 import { describe, expect, it } from 'vitest';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile } from '../src/contract.js';
+import { inTemplates } from '../src/contract.js';
+import { fillDocument, type Fills } from '../src/fill.js';
+import { draftFrom, followRename, fromTemplate, goneWith, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile } from '../src/templates.js';
 
 describe('a folder’s file', () => {
   it('is in its folder, the top level’s at the top; only a folder’s makes a templates folder', () => {
@@ -55,28 +57,60 @@ describe('a templates folder', () => {
   });
 });
 
+const FILLS: Fills = { date: '2026-12-30', name: 'Ana Lima', folder: 'Coast' };
+
 describe('a document from a template', () => {
   const TEMPLATE = '---\ntitle: Character\nlabel: Person\nstatus: To do\nkeywords: [cast]\n---\n\n## Wants\n\n## Fears\n';
 
   it('is the template’s text with the title given, its other fields kept', () => {
-    const made = fromTemplate(pandocMarkdown, TEMPLATE, 'Ana Lima');
+    const made = fromTemplate(pandocMarkdown, TEMPLATE, 'Ana Lima', FILLS);
     expect(pandocMarkdown.header!.title!.read(made)).toBe('Ana Lima');
     expect(pandocMarkdown.header!.read(made)).toMatchObject({ label: 'Person', status: 'To do', keywords: ['cast'] });
     expect(made).toContain('## Wants\n\n## Fears');
   });
 
   it('is given a header where the template has none', () => {
-    const made = fromTemplate(pandocMarkdown, 'Just the text.\n', 'Arrival');
+    const made = fromTemplate(pandocMarkdown, 'Just the text.\n', 'Arrival', FILLS);
     expect(pandocMarkdown.header!.title!.read(made)).toBe('Arrival');
     expect(made).toContain('Just the text.');
   });
 
   it('begins a draft with no title, for the person to type it', () => {
-    const begun = draftFrom(pandocMarkdown, TEMPLATE);
+    const begun = draftFrom(pandocMarkdown, TEMPLATE, FILLS);
     expect(pandocMarkdown.header!.title!.read(begun)).toBeNull();
     expect(pandocMarkdown.header!.read(begun)).toEqual({ label: 'Person', status: 'To do', keywords: ['cast'] });
     expect(begun).toContain('## Wants\n\n## Fears');
-    expect(draftFrom(pandocMarkdown, 'Only text.\n')).toContain('Only text.');
+    expect(draftFrom(pandocMarkdown, 'Only text.\n', FILLS)).toContain('Only text.');
+  });
+});
+
+describe('the words a template fills in', () => {
+  const fill = (text: string, fills = FILLS) => fillDocument(pandocMarkdown, text, fills);
+
+  it('are the date, the name and the folder, anywhere in what it says, the rest as it was', () => {
+    expect(fill('# {{date}}\n\nBy **{{name}}**, in {{folder}}: {{weather}}.\n\n* a list\n\n| Who |\n|---|\n| {{name}} |\n'))
+      .toBe('# 2026-12-30\n\nBy **Ana Lima**, in Coast: {{weather}}.\n\n* a list\n\n| Who |\n|---|\n| Ana Lima |\n');
+    // A template typed in the editor: its file has the words as typed.
+    const { schema } = pandocMarkdown;
+    expect(fill(pandocMarkdown.serialize(schema.node('doc', null, [schema.node('paragraph', null, [schema.text('On {{date}}')])])))).toContain('On 2026-12-30');
+  });
+
+  it('are left where they are not known, and in code, whose braces are its own', () => {
+    const text = 'By {{name}}, `{{name}}`.\n\n```r\ngroup_by({{name}})\n```\n\n{{< meta date >}}\n';
+    expect(fill(text)).toBe(text.replace('{{name}}', 'Ana Lima'));
+    expect(fill(text, { ...FILLS, name: '' })).toBe(text);
+  });
+
+  it('are written as text is: escaped in Markdown, quoted in a header', () => {
+    const made = fill('---\ntitle: "{{folder}}"\nauthor: ["{{name}}"]\ndate: {{date}}\nstatus: To do # mine\n---\n\n{{folder}} by {{name}}\n', { ...FILLS, name: 'Ana "A": Lima', folder: 'Drafts *old*' });
+    expect(pandocMarkdown.header!.read(made)).toEqual({ title: 'Drafts *old*', author: ['Ana "A": Lima'], date: '2026-12-30', status: 'To do' });
+    expect(made).toContain('status: To do # mine');
+    expect(pandocMarkdown.parse(pandocMarkdown.header!.body(made)).doc.textContent).toBe('Drafts *old* by Ana "A": Lima');
+  });
+
+  it('name a new document where they are in the template’s title', () => {
+    expect(pandocMarkdown.header!.title!.read(draftFrom(pandocMarkdown, '---\ntitle: Journal {{date}}\n---\n\nToday.\n', FILLS))).toBe('Journal 2026-12-30');
+    expect(pandocMarkdown.header!.title!.read(draftFrom(pandocMarkdown, '---\ntitle: Journal {{date}}\n---\n\nToday.\n', { ...FILLS, date: '' }))).toBeNull();
   });
 });
 

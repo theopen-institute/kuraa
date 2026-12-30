@@ -90,7 +90,7 @@ export async function commitFiles(repo: Repository, stage: Stager, o: CommitFile
   const commit = await repo.writeCommit({
     tree, parents, message: o.message,
     ...(o.author ? { author: o.author } : {}), ...(o.committer ? { committer: o.committer } : {}),
-    ...(o.sign ? { sign: o.sign } : {}), ...(o.gitSigns !== undefined ? { gitSigns: o.gitSigns } : {}),
+    ...(o.sign ? { sign: o.sign } : {}),
   });
   if (o.ref) await repo.setRef(o.ref, commit, { ...(o.expect !== undefined ? { expect: o.expect } : {}), reason: o.reason ?? `commit: ${o.message.split('\n')[0]}` });
   return { commit, tree };

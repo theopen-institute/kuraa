@@ -5,6 +5,10 @@ changes: [0109, 0222, 0938]
 ---
 # 0960 · Links to private files: kept, shown as not available, and the base's commits naming none
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1109](1109-ten-more-open-questions-answered.md).
+<!-- /made -->
+
 > Builds the item [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) left for later: *commit messages on the
 > workspace's own branch naming a path in a space*. Changes [0109](0109-a-documents-own-files.md), whose references
 > follow a move, and [0222](0222-kuraa-makes-its-own-merges.md), whose moves are said in the commit, where what moved is in a
@@ -51,4 +55,4 @@ reached those it was kept from. A link names a file only because someone who rea
 
 - **Whether a link's words should say less.** A link to a private file keeps the words its writer gave it, in a document
   everyone reads, and for a link by path its path: the owner's choice (1). Whether the app should offer to word one
-  vaguer as it is made, or warn, is not looked at.
+  vaguer as it is made, or warn, is not looked at. *Decided against by [1109](1109-ten-more-open-questions-answered.md): the words are the writer's.*

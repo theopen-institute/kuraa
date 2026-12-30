@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.9";
+    readonly 'kuraa.prosemirror': "1.10";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -324,6 +324,22 @@ declare const DELIBERATE_EDIT = "kuraa:deliberate-edit";
  * @since kuraa.prosemirror 1.6
  */
 declare const UNDO_STEP = "kuraa:undo-step";
+/**
+ * Transactions for an edit made with something outside the text (a document joined to this one: its text added here, its
+ * file deleted) carry this meta, an `UndoneWith`: an undo step of their own, as those with `UNDO_STEP` are, and what was
+ * done beside them is undone and done again with them.
+ * @since kuraa.prosemirror 1.10
+ */
+declare const UNDO_WITH = "kuraa:undo-with";
+/**
+ * What is undone with an edit (`UNDO_WITH`), and done again with it: each called once the text's own is, and saying
+ * itself what fails.
+ * @since kuraa.prosemirror 1.10
+ */
+interface UndoneWith {
+    undo(): void;
+    redo(): void;
+}
 /** A format's page half, its editor module ProseMirror's. */
 interface EditorFormat extends Format {
     editor?: FormatEditor;
@@ -376,5 +392,5 @@ interface RoomPresence {
     onTold(listener: () => void): () => void;
 }
 
-export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, UNDO_STEP, defineFormat };
-export type { ContributionToken, EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatContribution, FormatEditor, FormatMenuCommand, HelpItem, IconNode, NodeLook, ProseMirrorRoom, RoomPresence };
+export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, UNDO_STEP, UNDO_WITH, defineFormat };
+export type { ContributionToken, EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatContribution, FormatEditor, FormatMenuCommand, HelpItem, IconNode, NodeLook, ProseMirrorRoom, RoomPresence, UndoneWith };

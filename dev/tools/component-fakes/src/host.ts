@@ -165,6 +165,8 @@ export interface FakeHostOptions extends FakeBaseOptions {
   bytes?: { [path: string]: Uint8Array };
   /** Documents open in rooms here, as their rooms have them now (`live`). */
   live?: { [path: string]: string };
+  /** What the workspace is called: Workspace where unsaid. */
+  workspaceName?: string;
   /** The export styles the host's components bring (0471, step 4): none where unsaid. */
   exportStyles?: BroughtExportStyle[];
   /**
@@ -360,6 +362,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       if (changes.length) commit(changes.map((c) => c.path), w?.message ?? 'Change headers', w?.by);
     },
     list: async () => [...files.keys()],
+    workspaceName: () => o.workspaceName ?? 'Workspace',
     typeOf: (path) => o.typeOf?.(path),
     convert: async (name, bytes, c) => {
       check('workspace.create', `converts ${name} to add it`);

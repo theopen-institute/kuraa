@@ -275,6 +275,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       });
     },
     list: () => port.list(),
+    workspaceName: () => port.workspaceName(),
     typeOf: (path) => port.typeFor(path),
     belongsTo: (path) => features.documentOf(path) ?? documentOfFiles(path),
     history: port.history,

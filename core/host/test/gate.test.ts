@@ -453,7 +453,7 @@ describe('the gate, step 4', () => {
     // and past its cutoff, is taken where it holds the file as the plain merge does; one that holds anything else
     // there is judged as its signer's, and refused. A device that cannot make the merge again takes no such word.
     const remade: GateContext = { ...ctx, remake: async (x, y) => run(dir, 'rev-parse', `${(await mergeCommits(git, x, y, { typeFor })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
-    const by = (tree: string) => git.writeCommit({ tree, parents: [merged.commit], message: `Put back free.md\n\nKuraa-Restored: ${first} free.md\nKuraa-Workspace: ${WS}\n`, sign: (raw) => signCommitObject(raw, bo.key), gitSigns: false });
+    const by = (tree: string) => git.writeCommit({ tree, parents: [merged.commit], message: `Put back free.md\n\nKuraa-Restored: ${first} free.md\nKuraa-Workspace: ${WS}\n`, sign: (raw) => signCommitObject(raw, bo.key) });
     const honest = await by((await git.treeAt(brought!))!);
     expect((await gate(git, tip, honest, remade)).refused).toEqual([]);
     expect((await gate(git, tip, honest, ctx)).refused.map((x) => x.path)).toEqual(['free.md']);
@@ -853,7 +853,7 @@ describe('the gate, step 4', () => {
       const plain = (await mergeCommits(r.git, adas, side, { typeFor: (path, head) => registry.resolve(path, head), signature: h.host.mergeSignature })).commit;
       const [blob] = await r.git.writeBlobs(['# Field notes\n\nThe tide was out.\n\nBo’s line.\n']);
       const tree = await r.git.writeTree((await r.git.treeAt(plain))!, new Map([['notes.md', { mode: '100644', oid: blob! }]]));
-      const merge = await r.git.writeCommit({ tree, parents: [adas, side], message: `Merge\n\nKuraa-Merge: ${mergeTrailerValue(h.host.mergeSignature)}\n`, sign: (raw) => signCommitObject(raw, bo.key), gitSigns: false });
+      const merge = await r.git.writeCommit({ tree, parents: [adas, side], message: `Merge\n\nKuraa-Merge: ${mergeTrailerValue(h.host.mergeSignature)}\n`, sign: (raw) => signCommitObject(raw, bo.key) });
       // Refused as Bo's change, and the gate says the side that holds Ada's, to bring in first.
       expect(await gate(r.git, thirds, merge, ctx)).toMatchObject({ refused: [{ commit: merge, path: 'notes.md', by: 'Bo' }], beneath: [adas] });
       const onThird = await h.host.merge(thirds, merge);

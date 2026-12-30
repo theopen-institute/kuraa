@@ -573,7 +573,7 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
   // device makes the same one), no ref moved (its caller moves its branch).
   const made = await git.commitFiles({
     base: merged.from, parents: [c1, c2], changes: [...merged.edits].map(([path, entry]) => ({ path, entry })),
-    message: `${lines.join('\n')}\n`, author: by, committer: by, gitSigns: false, always: true,
+    message: `${lines.join('\n')}\n`, author: by, committer: by, always: true,
   });
   return { commit: made!.commit, kind: 'merge', conflicts, copies };
 }

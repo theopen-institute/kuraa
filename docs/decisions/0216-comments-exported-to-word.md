@@ -5,7 +5,7 @@ area: research
 # 0216 · Comments exported to Word
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0999](0999-a-books-comments-in-word.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+> Changed by [0999](0999-a-books-comments-in-word.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
 <!-- /made -->
 
 **Status: built.** The Comments panel has **Export to Word with comments**. It renders the document

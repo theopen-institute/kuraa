@@ -5,7 +5,7 @@ area: interface
 # 0220 · Saved searches
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
+> Changed by [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
 <!-- /made -->
 
 **Status: built.** Step 5 of [0203](0203-search-by-properties.md), the last of its steps. A search can be saved

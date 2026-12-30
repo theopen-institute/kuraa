@@ -5,7 +5,7 @@ area: interface
 # 0413 · A document's icon
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1105](1105-small-open-items-the-page.md).
+> Changed by [1105](1105-small-open-items-the-page.md) and [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
 <!-- /made -->
 
 > Extends [0023](0023-file-icons.md) (file icons), [0055](0055-title-in-the-page.md) (the title in the

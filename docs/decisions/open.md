@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-223 not decided and 361 left for later, in 315 records.
+223 not decided and 359 left for later, in 315 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
 - [Reading and research](#reading-and-research): 85
-- [The window](#the-window): 92
+- [The window](#the-window): 90
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -552,7 +552,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0149-a-set-is-one-row.md#not-yet)):
 
 - A set's documents reached in the tree some other way (searching finds them; the list opens them).
-- Folders inside a set (not in its list, 0142) are now out of sight in the tree too: reached by moving them out, or Stop being a document set….
 
 ### [0150](0150-files-chosen-together.md) Files chosen together, as one text
 
@@ -623,7 +622,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Comments, footnotes and past versions (snapshots) as sections of the inspector: they are still the side panel's and the history's.
 - A floating inspector in composition mode.
-- Renaming the Label and Status fields themselves ("POV" for Label), and labels' colours chosen by hand.
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
 
 ### [0232](0232-the-views-under-the-files-name.md) The sidebar's views under the files' name

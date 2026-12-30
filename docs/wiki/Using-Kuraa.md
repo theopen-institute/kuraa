@@ -552,7 +552,8 @@ book's total, and a target for the book ([0094](../decisions/0094-word-counts-an
 The **inspector** (**Inspector** in the ⋯ menu, or ⌥⇧⌘I) is a column beside the document that stays open as
 documents are opened, and after a reload, until it is closed. Its sections come from components: a
 **synopsis**, **label**, **status** and **keywords** (tags, each in its colour), kept in the document's header
-(`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; the
+(`synopsis`, `label`, `status`, `keywords`), a label's colour by the document in the file tree; Label and Status called
+what you like and a label's or keyword's colour chosen in Settings › Components › Document details ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)); the
 workspace's own **fields** (a checkbox, text, number, date, choice or tags, set in Settings › Components ›
 Document details, a default shown faint until set); a set's columns, for a document in a set; its **words**
 and target; **notes**, a document of their own kept with it (`chapter.md.files/notes.md`), edited there by
@@ -610,6 +611,7 @@ next, ↑ from a title back into the one before, and ↗ opens one on its own ([
 Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
 or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)), or as cards or rows by **Corkboard** and **Outline** above it ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). **Open together**,
 above what a search finds and on a saved search's list, shows the documents found so too ([1116](../decisions/1116-ten-more-open-questions-pictures-boards-and-chapters.md)).
+One of them dragged takes them all ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)).
 The menu of a row chosen with others acts on all of them: **Move N items to…**
 ([0542](../decisions/0542-several-moved-together.md)) and **Delete N items**, as the Delete key does; asked first where a
 folder is among them or they are more than ten, and undone together
@@ -666,14 +668,17 @@ screen: draw its top down to close it ([1016](../decisions/1016-the-ways-of-open
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
 where a document is; its icon opens and closes it, as does a double click on its row ([0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)) (the folders above it head the view: click one, or the workspace, to show it). Both show what is in the folder, in the file
-tree's order, as index cards (each document's title, synopsis, label, status and words) or as rows
-(the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
+tree's order, as index cards (each document's title, synopsis, label, status, keywords and words) or as rows
+(the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status, keywords or target in a row,
 and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
 press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). Choose several as in the file tree (⇧⌘-click, Shift+Ctrl-click elsewhere, for one more or one less, Shift-click for a range, Escape for none) to arrange, move or delete them together ([1117](../decisions/1117-ten-more-open-questions-choosing-searching-and-moving.md)). A folder's card names the first few things
 in it, in the tree's order, and how many more there are ([0908](../decisions/0908-a-folders-card-names-what-is-in-it.md)); it opens that folder; a click on a document's card, anywhere but its synopsis, opens the document
 ([0096](../decisions/0096-corkboard-and-outline.md), [1022](../decisions/1022-a-testers-reports-of-23-december.md)). Files or folders dropped on it from the computer are added to the
 folder, as a drop on its row in the file tree adds them; and the line beside its name counts its documents, their words
 and its other files (PDFs, pictures) ([0853](../decisions/0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md)).
+
+In the outline, **Columns** chooses what each row shows (the workspace's own fields too), and a heading pressed sorts by
+it, up, then down, then back to the folder's own order ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)).
 
 ## The graph
 
@@ -719,7 +724,7 @@ document set**, or choose **Create document set…** on ＋'s menu for a new one
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
-without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
+without it. The folders in it are above the rows, each opened by a press ([1118](../decisions/1118-ten-more-open-questions-colours-columns-and-marks.md)). A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
 whose default is unchecked). A default is shown faint and never written; a value is written into the document's
 header only when someone sets it in the list (× clears it, back to the default). **Columns** lists them:
 drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn its switch off to hide it from the list

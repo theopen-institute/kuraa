@@ -5,6 +5,10 @@ changes: [0216]
 ---
 # 0999 · A book's comments in Word
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).
+<!-- /made -->
+
 > Builds what [0216](0216-comments-exported-to-word.md) left for later: a compiled book's documents' comments, each on its
 > document's words. A book is a folder compiled into one ([0093](0093-order-and-compile-over-folders.md), Export a book).
 

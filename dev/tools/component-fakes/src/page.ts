@@ -53,6 +53,8 @@ export interface FakePageOptions {
   recent?: string[];
   /** Files links name that are not yours to read (0960); none by default. */
   notYours?: string[];
+  /** Whether the person only reads the workspace, and may make nothing in it (0508); not by default. */
+  onlyReads?: boolean;
   /**
    * Services its manifest names, by name (null: none here now): the core's (`kuraa.formats`: fakeFormats; `kuraa.blocks`:
    * fakeBlocks; `kuraa.code`: fakeCode), the editor's, other features'. Its own (under its id) its part offers, once
@@ -338,6 +340,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       elsewhere: () => o.elsewhere ?? null,
       recent: () => [...(o.recent ?? [])],
       notYours: (path) => (o.notYours ?? []).includes(path),
+      mayMakeIn: async () => !o.onlyReads,
       open: (path, at, w) => void rec.opened.push({ path, ...(at ? { at } : {}), ...(w?.in ? { in: w.in } : {}) }),
       openWhenMade: (_title, made, w) => void made.then((path) => rec.opened.push({ path, ...(w?.in ? { in: w.in } : {}) }), () => undefined),
       openMatch: (path, target) => void rec.opened.push({ path, match: target as unknown as Json }),

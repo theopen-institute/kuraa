@@ -105,6 +105,8 @@ export interface FeatureHostOptions {
   recentFiles?(): string[];
   /** Whether a file a link names is not this person's to read (0960: notYours.ts). */
   notYours?(path: string): boolean;
+  /** Whether you may make a file in a folder (0508: mayMake.ts). */
+  mayMakeIn?(folder: string): Promise<boolean>;
   /** The device's other workspaces, open, as a link may import a document of theirs (0415); null where there are none. */
   elsewhere?(): Elsewhere | null;
   moveFile(from: string, to: string): Promise<void>;
@@ -227,6 +229,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     files: () => o.files?.() ?? [],
     recentFiles: () => o.recentFiles?.() ?? [],
     notYours: (p) => o.notYours?.(p) ?? false,
+    mayMakeIn: async (folder) => (await o.mayMakeIn?.(folder)) ?? true,
     elsewhere: () => o.elsewhere?.() ?? null,
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
     host: coreHost,

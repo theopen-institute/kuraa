@@ -106,6 +106,14 @@ export interface PageFiles {
    * @since kuraa.page.files 1.6
    */
   notYours(path: string): boolean;
+  /**
+   * Whether the person may make a file in a folder ('' the top), and so change what is in it but for a file with a
+   * permission of its own (1116): not someone who only reads the workspace (0508), nor in a folder whose permission
+   * names others. As the host says; true where the workspace has no rules, or it does not answer. What it gives is for
+   * what is offered: the host refuses what may not be changed.
+   * @since kuraa.page.files 1.11
+   */
+  mayMakeIn(folder: string): Promise<boolean>;
   /** A file opened, at a range of its text (offsets in its text) if given; where `in` says (0192), else here. */
   open(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
   /**

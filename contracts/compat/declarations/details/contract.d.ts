@@ -10,6 +10,8 @@ interface Details {
 }
 /** The statuses offered where the workspace names none: a draft's usual stages. */
 declare const DEFAULT_STATUSES: string[];
+/** A document's details from its header's fields. */
+declare function detailsOf(fields: (key: string) => unknown): Details;
 /** A document's details from its file's text, as its type reads its header (none where it has none, or it cannot be read). */
 declare function detailsOfText(type: DocumentType | undefined, source: string): Details;
 declare function labelColour(label: string): string;
@@ -38,5 +40,5 @@ interface DetailsFields {
 /** `details.fields` 1.x, a service point on the page: `ctx.service(DETAILS_FIELDS)`, null while Document details is not in use. */
 declare const DETAILS_FIELDS: _kuraa_writer_feature_kit.ServicePoint<DetailsFields>;
 
-export { DEFAULT_STATUSES, DETAILS_FIELDS, detailsOfText, labelColour };
+export { DEFAULT_STATUSES, DETAILS_FIELDS, detailsOf, detailsOfText, labelColour };
 export type { Details, DetailsFields };

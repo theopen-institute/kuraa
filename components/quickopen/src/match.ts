@@ -16,7 +16,7 @@ interface Candidate {
 
 export interface Listed {
   path: string;
-  /** A document's title, else the file's name. */
+  /** A document's title, or one given another file, else the file's name. */
   shown: string;
   /** The characters of `shown` matched, by index. */
   shownAt: number[];
@@ -36,7 +36,7 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
  * 0955), then the rest by what they are shown as. At most MAX_LISTED.
  */
 export function find(files: readonly NavigationFile[], query: string, recent: readonly string[] = []): Listed[] {
-  const all: Candidate[] = files.map((f) => ({ path: f.path, title: f.title?.trim() || null, name: nameOf(f.path), icon: f.icon }));
+  const all: Candidate[] = files.map((f) => ({ path: f.path, title: (f.title || f.called)?.trim() || null, name: nameOf(f.path), icon: f.icon }));
   const q = query.trim();
   if (!q) {
     const listed = (c: Candidate): Listed => ({ path: c.path, shown: c.title ?? c.name, shownAt: [], where: c.path, whereAt: [], icon: c.icon });
@@ -81,6 +81,26 @@ export function findCommands(commands: readonly PaletteCommand[], query: string)
   const doable = commands.filter((c) => !c.disabled);
   if (!q) return doable.map((command) => ({ command, shownAt: [] }));
   return fuzzysort.go(q, doable, { keys: ['label', 'group'], threshold: 0 }).map((r) => ({ command: r.obj, shownAt: [...(r[0]?.indexes ?? [])] }));
+}
+
+/** A heading of the open document: its depth, its words, and where it starts. */
+export interface Heading {
+  level: number;
+  text: string;
+  pos: number;
+}
+
+/** A heading listed, and the letters matched. */
+export interface ListedHeading {
+  heading: Heading;
+  shownAt: number[];
+}
+
+/** The headings the query (after `#`) matches, best first; without a query, all of them, as they come in the document. */
+export function findHeadings(headings: readonly Heading[], query: string): ListedHeading[] {
+  const q = query.trim();
+  if (!q) return headings.map((heading) => ({ heading, shownAt: [] }));
+  return fuzzysort.go(q, headings, { key: 'text', threshold: 0 }).map((r) => ({ heading: r.obj, shownAt: [...r.indexes] }));
 }
 
 /** A text in parts, each matched or not. */

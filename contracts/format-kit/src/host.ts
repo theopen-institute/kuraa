@@ -65,6 +65,12 @@ export interface FormatServiceContext {
    * @may workspace.edit
    */
   write(path: string, bytes: Uint8Array, o: { message: string; by?: { name: string; email: string } | null }): Promise<void>;
+  /**
+   * Its component's options (its manifest's `options`), as the device's owner set them on its page in Settings ›
+   * Components, its defaults where they set none: read as each is needed, as they may change meanwhile.
+   * @since kuraa.format 4.15
+   */
+  options(): Readonly<Record<string, unknown>>;
   log(message: string): void;
 }
 

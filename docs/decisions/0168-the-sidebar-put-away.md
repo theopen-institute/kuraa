@@ -5,7 +5,7 @@ area: interface
 # 0168 · The sidebar put away
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0180](0180-the-sidebar-put-away-to-its-strip.md) and [0294](0294-the-page-at-a-phones-width.md).
+> Changed by [0180](0180-the-sidebar-put-away-to-its-strip.md), [0294](0294-the-page-at-a-phones-width.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
 <!-- /made -->
 
 **Status: built; revised by [0180](0180-the-sidebar-put-away-to-its-strip.md)** (put away, the sidebar is its strip of icons, faint; the two buttons below are gone). The sidebar can be put away for a quieter page, and brought back, by keys or
@@ -56,5 +56,4 @@ writing rather than a workspace's choice.
 - An item in the desktop app's View menu (*Hide Sidebar ⌘\\*).
   *Done in [0424](0424-the-sidebar-a-component-its-point-the-shells.md).*
 - Putting it away by dragging its edge, or a width of its own.
-  *Partly built in [0186](0186-settings-in-the-strip-and-the-sidebars-width.md); left: putting it away by dragging
-  its edge.*
+  *Done in [0186](0186-settings-in-the-strip-and-the-sidebars-width.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).*

@@ -6,7 +6,8 @@
 import { readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { extname, join, posix, relative, sep } from 'node:path';
 import type { ConvertedComment, ConvertRequest, ConvertResult, RendererContext } from '@kuraa-writer/run-kit';
-import { docxHasComments, keepComments, takeComments } from './comments.js';
+import { docxHasComments, keepComments, takeComments, threadsIn } from './comments.js';
+import { markOdtComments, odtCommentDivs } from './odt-comments.js';
 import { editorTables } from './import-tables.js';
 import type { Programs } from './programs.js';
 
@@ -46,7 +47,9 @@ export async function convertToMarkdown(ctx: RendererContext, req: ConvertReques
   await Promise.all([mkdir(work, { recursive: true }), mkdir(out, { recursive: true })]);
   await writeFile(log, '');
   const bytes = await readFile(req.input);
-  await writeFile(join(work, `in${ext}`), bytes);
+  // An OpenDocument text's comments, where they are asked for, marked in it before pandoc reads it (1116).
+  const marked = req.comments === true && reader === 'odt' ? markOdtComments(bytes) : null;
+  await writeFile(join(work, `in${ext}`), marked?.bytes ?? bytes);
   const run = (args: string[]) => programs.pandoc(args, { scratch: ctx.scratch, log, timeLimitMs: ctx.timeLimitMs, signal: ctx.signal });
   const failed = async (r: Awaited<ReturnType<typeof run>>): Promise<ConvertResult | null> => {
     const said = (await readFile(log, 'utf8').catch(() => '')).trim().slice(-MAX_LOG);
@@ -67,7 +70,8 @@ export async function convertToMarkdown(ctx: RendererContext, req: ConvertReques
   const no = await failed(await run(reading));
   if (no) return no;
   const doc = JSON.parse(await readFile(join(work, 'doc.json'), 'utf8')) as { blocks: { t: string; c?: unknown }[] };
-  const found = withComments ? keepComments(doc) : null;
+  if (marked) odtCommentDivs(doc);
+  const found = withComments ? keepComments(doc, threadsIn(bytes)) : marked?.comments ?? null;
   doc.blocks = editorTables(doc.blocks);
   await writeFile(join(work, 'doc.json'), JSON.stringify(doc));
   const not = await failed(await run(['/work/doc.json', '-f', 'json', '-t', 'markdown', '--standalone', '--wrap=none', '-o', '/out/out.md']));

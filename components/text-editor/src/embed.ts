@@ -1,4 +1,4 @@
-// The editor inside a component's view (`editor.embed` 1.0, its types in @kuraa-writer/editor/contract), a service of
+// The editor inside a component's view (`editor.embed` 1.2, its types in @kuraa-writer/editor/contract), a service of
 // the editor's page part (0423 §5, step 4): `document`, a document's live editor drawn in the component's element (0148),
 // and `text`, an editor of text that is no file (0177).
 //
@@ -26,6 +26,8 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
       const type = ctx.service(KURAA_ROOMS).opens(path) ? ctx.files.typeOf(path) : undefined;
       if (!type) throw new Error(S.editor.cannotEmbed(path));
       let opened: OpenDocument | null = null;
+      let said: (open: boolean) => void = () => undefined;
+      const open = new Promise<boolean>((resolve) => (said = resolve));
       const frame: DocumentTabFrame = {
         path,
         type,
@@ -45,12 +47,13 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
         foot: () => element.closest<HTMLElement>('.pane-body'),
       };
       // Its file gone elsewhere (renamed, moved, deleted) is the component's to act on.
-      const app = createApp(Editor, { ctx, frame, embedded: true, onGone: (to: string | null) => o?.onGone?.(to), class: { 'editor-compact': !!o?.compact } });
+      const app = createApp(Editor, { ctx, frame, embedded: true, onGone: (to: string | null) => o?.onGone?.(to), onOpened: (open: boolean) => said(open), together: o?.together, class: { 'editor-compact': !!o?.compact } });
       app.mount(element);
       let gone = false;
       const view = (): PMView | null => (gone ? null : (opened?.view() ?? null));
       return {
         view,
+        opened: open,
         focus(at = 'start') {
           const go = (tries: number) => {
             if (gone) return;
@@ -76,9 +79,11 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
           };
           go(0);
         },
+        run: (feature, id) => (!gone && opened?.run(feature, id)) || false,
         destroy() {
           if (gone) return;
           gone = true;
+          said(false);
           app.unmount();
         },
       };

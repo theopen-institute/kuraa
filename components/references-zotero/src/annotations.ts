@@ -80,9 +80,14 @@ export function annotationOf(it: { key?: unknown; version?: unknown; data?: Reco
   const d = it.data ?? {};
   if (d.itemType !== 'annotation' || typeof it.key !== 'string' || typeof it.version !== 'number') return null;
   let page = 0;
+  const lies: Pick<PdfAnnotation, 'rects' | 'paths' | 'width'> = {};
   try {
-    const p = JSON.parse(String(d.annotationPosition ?? '{}')) as { pageIndex?: unknown };
+    const p = JSON.parse(String(d.annotationPosition ?? '{}')) as { pageIndex?: unknown; rects?: unknown; paths?: unknown; width?: unknown };
     if (typeof p.pageIndex === 'number') page = p.pageIndex;
+    const numbers = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+    if (Array.isArray(p.rects)) lies.rects = p.rects.filter((r): r is [number, number, number, number] => numbers(r) && r.length === 4);
+    if (Array.isArray(p.paths)) lies.paths = p.paths.filter(numbers);
+    if (typeof p.width === 'number') lies.width = p.width;
   } catch {
     // A place Zotero wrote that is not JSON: its page left at the first.
   }
@@ -93,5 +98,6 @@ export function annotationOf(it: { key?: unknown; version?: unknown; data?: Reco
     colour: typeof d.annotationColor === 'string' ? d.annotationColor : '',
     comment: typeof d.annotationComment === 'string' ? d.annotationComment : '',
     ...(typeof d.annotationText === 'string' ? { text: d.annotationText } : {}),
+    ...lies,
   };
 }

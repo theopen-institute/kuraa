@@ -5,7 +5,7 @@ import type { KhaaniDocument } from './method.js';
 import type { ProjectView } from './project.js';
 import { S } from './strings.js';
 
-defineProps<{ p: ProjectView; d: KhaaniDocument }>();
+defineProps<{ p: Pick<ProjectView, 'setFavorite'>; d: Pick<KhaaniDocument, 'path' | 'favorite'> }>();
 </script>
 
 <template>

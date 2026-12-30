@@ -9,6 +9,7 @@ export const KEYS = {
 
 export const S = {
   title: 'Search',
+  open: 'Open',
   matchCase: 'Match case',
   matchCaseHint: 'Find the text exactly as typed, even inside words',
   hint: 'Finds files with every word. Use "quotes" for a phrase, /slashes/ for a regular expression, and properties to narrow: words:>2000, tag:harbour, due:<2026-12, modified:7d, by:ada, in:chapters, -label:red.',
@@ -81,7 +82,10 @@ export const S = {
   /** Saved searches (0220): the workspace's, under a name; one shown as a list. */
   saved: 'Saved searches',
   save: 'Save…',
-  saveHint: 'Save this search for everyone in the workspace',
+  saveHint: 'Keep this search under a name',
+  /** Saved for you alone (1117), not for everyone in the workspace; and how one is marked in the list. */
+  onlyMe: 'Only for me',
+  own: 'yours',
   saveName: 'Name',
   saveAs: 'Save',
   cancel: 'Cancel',
@@ -97,7 +101,14 @@ export const S = {
   listFound: (n: number, more: boolean) => (more ? `The first ${count(n, 'file', 'files')} found.` : n === 1 ? '1 file found.' : `${count(n, 'file', 'files')} found.`),
   listNothing: 'Nothing found.',
   refresh: 'Refresh',
+  /** What is found, its documents shown together in the main area, as those chosen in the file list are (1116). */
+  together: 'Open together',
+  togetherOff: 'Turn on One text in Settings → Components to open documents together.',
   topLevel: 'top level',
+  /** A value in the list, pressed to change it (1117). */
+  change: (column: string, title: string) => `Change ${column} of “${title}”`,
+  notChanged: (title: string, why: string) => `Could not change “${title}”. ${why}`,
+  noValue: '—',
   sortBy: (column: string) => `Sort by ${column}`,
   details: 'Details',
   /** The group it is listed under on the Markdown and shortcuts sheet: the client's own, to sit with Find and the Outline. */

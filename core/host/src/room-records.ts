@@ -26,6 +26,7 @@ export type RecordInit = Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | '
   needsOutsideCheck?: boolean;
   keptCompanions?: Record<string, string | null> | null;
   draft?: boolean;
+  begun?: string | null;
 };
 
 /**
@@ -197,6 +198,8 @@ export class RoomRecord {
   companions = new Set<string>();
   #keptCompanions: Record<string, string | null> | null;
   #draft: boolean | undefined;
+  /** What a draft's text began with, as a feature gave it (0211: its folder's template, filled in): null where not known (edits kept from before a restart). */
+  readonly begun: string | null;
   #madeInSpace: string | null | undefined;
   #openedIn: string | null;
   #gone: boolean | undefined;
@@ -246,6 +249,7 @@ export class RoomRecord {
     this.#needsOutsideCheck = init.needsOutsideCheck ?? false;
     this.#keptCompanions = init.keptCompanions ?? null;
     this.#draft = init.draft;
+    this.begun = init.begun ?? null;
     this.#bases = init.baseCommit ? [init.baseCommit] : [];
     this.#openedIn = openedIn;
     this.#room = roomName(workspace, this);
@@ -559,6 +563,7 @@ export class RoomRecord {
 /** What a new room starts from, read apart from the queue (Host.prepareRecord). */
 export interface PreparedRecord extends Pick<RoomRecord, 'key' | 'path' | 'branch' | 'type' | 'previous' | 'state' | 'baseCommit' | 'lastHash' | 'dirty' | 'needsOutsideCheck' | 'keptCompanions'> {
   draft?: boolean;
+  begun?: string | null;
   /** The file's text as read. */
   text: string;
 }

@@ -160,6 +160,74 @@ test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the 
   await expect.poll(shown).toEqual([`${folder}/b.md`, `${folder}/c.md`]);
 });
 
+test('found and replaced in all the documents shown, by one bar, those far down given their editors as they are gone to (1115)', async ({ page }) => {
+  const folder = `found-${Date.now().toString(36)}`;
+  const filler = 'Words and more words. '.repeat(900);
+  expect((await doc(`${folder}/a.md`, 'Arrival', `A heron here.\n\n${filler}`)).status).toBe(201);
+  // Enough between them that those after are not near the screen while no editor is made: each is its title's height then.
+  for (let i = 10; i < 22; i++) expect((await doc(`${folder}/b${i}.md`, `Boats ${i}`, filler)).status).toBe(201);
+  expect((await doc(`${folder}/c.md`, 'Cliffs', `Two herons there.\n\n${filler}`)).status).toBe(201);
+  expect((await doc(`${folder}/d.md`, 'Dunes', 'One heron more.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('cork-view:onetext:text').click();
+  const at = (name: string) => page.getByTestId(`one-text:${folder}/${name}.md`);
+  await expect(at('a').locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  // Before anything in it is clicked (1116): ⌘F opens the bar all the same.
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(page.getByTestId('find-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('find-bar')).toHaveCount(0);
+  await at('a').getByText('A heron here.').click();
+  await page.keyboard.press(KEYS.lineStart);
+  await page.keyboard.press('ControlOrMeta+f');
+  await page.getByTestId('find-input').fill('heron');
+  // Counted over them all, the ones far down by their text: no editor is made for them.
+  const count = page.getByTestId('find-count');
+  await expect(count).toHaveText('1 of 3');
+  await expect(at('c').locator('.ProseMirror')).toHaveCount(0);
+
+  // On into the next document with one, its editor made, the match in sight and the bar still there; and round.
+  const active = page.locator('.ProseMirror-active-search-match');
+  await page.keyboard.press('Enter');
+  await expect(count).toHaveText('2 of 3');
+  // Still, once the documents before it are drawn, each far taller than its title.
+  await expect(at('b21').locator('.ProseMirror')).toContainText('Words');
+  await expect(at('c').locator('.ProseMirror-active-search-match')).toBeInViewport();
+  await expect(active).toHaveCount(1);
+  await expect(page.getByTestId('find-bar')).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(count).toHaveText('3 of 3');
+  await expect(at('d').locator('.ProseMirror-active-search-match')).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(count).toHaveText('1 of 3');
+  await expect(at('a').locator('.ProseMirror-active-search-match')).toBeInViewport();
+
+  // ⌘F in another of them: the same bar, found on from there.
+  await page.keyboard.press('Shift+Enter');
+  await expect(count).toHaveText('3 of 3');
+  await at('d').getByText('One heron more.').click();
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(page.getByTestId('find-bar')).toHaveCount(1);
+  await expect(page.getByTestId('find-input')).toBeFocused();
+
+  // All replaced, asked first; each document's own undo takes its own back, and no other's.
+  await page.getByTestId('find-toggle-replace').click();
+  await page.getByTestId('replace-input').fill('gull');
+  await page.getByTestId('replace-all').click();
+  await expect(page.getByTestId('ask')).toContainText('Replace 3 matches in 3 documents?');
+  await page.getByTestId('ask').getByRole('button', { name: 'Replace all' }).click();
+  await expect(count).toHaveText('None');
+  await expect.poll(() => ['a', 'c', 'd'].map((n) => /[a-z]+ gulls? [a-z]+/i.exec(readIn(`${folder}/${n}.md`))?.[0]), { timeout: 15_000 }).toEqual(['A gull here', 'Two gulls there', 'One gull more']);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('find-bar')).toHaveCount(0);
+  await at('d').getByText('One gull more.').click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(at('d')).toContainText('One heron more.');
+  await expect.poll(() => readIn(`${folder}/d.md`), { timeout: 15_000 }).toContain('One heron more.');
+  expect(readIn(`${folder}/c.md`)).toContain('Two gulls there.');
+});
+
 test('a seam between two documents: Join makes them one, the one below added to the one above (0192)', async ({ page }) => {
   // Join is Documents in documents' (subdocuments), off by default (0371): on for this test, off again after it.
   const turn = async (on: boolean) =>

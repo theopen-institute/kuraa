@@ -9,11 +9,12 @@ import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-wri
 import { watchComments } from './notices.js';
 import { documentComments } from './sent.js';
 import { RECENT } from './routes.js';
-import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPassage, kindOf, readPage, textForFinding, textOf, type Item } from '@kuraa-writer/annotations/contract';
+import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPassage, kindOf, readPage, resolvedIn, resolvingOf, textForFinding, textOf, type Item } from '@kuraa-writer/annotations/contract';
 
 /**
  * What a search can be narrowed by of a document's comments (Search's point, 0218): `comments`, how many comments are on
- * it (threads, not replies). Everyone's this device holds, read when asked; a file with none has none.
+ * it (threads, not replies; those resolved left out). Everyone's this device holds, read when asked; a file with none
+ * has none.
  */
 function properties(ctx: WorkspaceContext): PropertySource {
   return {
@@ -21,7 +22,9 @@ function properties(ctx: WorkspaceContext): PropertySource {
     async values(paths) {
       const out: PropertyValues = {};
       for (const [doc, pages] of await annotationsOf(ctx, paths)) {
-        const n = pages.flat().filter((item) => kindOf(item) === 'comment').length;
+        const items = pages.flat();
+        const resolved = resolvedIn(items);
+        const n = items.filter((item) => kindOf(item) === 'comment' && !resolved.has(String(item.id))).length;
         if (n) out[doc] = { comments: n };
       }
       return out;
@@ -29,8 +32,12 @@ function properties(ctx: WorkspaceContext): PropertySource {
   };
 }
 
-/** On a file shown as it is: highlights, comments and replies; a reply answers a comment, the others are on a passage. */
+/**
+ * On a file shown as it is: highlights, comments and replies, and a comment said to be resolved; a reply answers a
+ * comment, the others are on a passage.
+ */
 function takes(item: Item): string | null | undefined {
+  if (resolvingOf(item)) return null;
   const kind = kindOf(item);
   if (kind !== 'highlight' && kind !== 'comment' && kind !== 'reply') return undefined;
   const about = aboutOf(item);

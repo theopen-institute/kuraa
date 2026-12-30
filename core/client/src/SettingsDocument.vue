@@ -22,11 +22,13 @@ import type { FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-w
 import { FIELDS_WORDS, mountHeaderForm, type FieldsSpec, type HeaderFormWords } from '@kuraa-writer/feature-ui/header-form';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
+import { useShellState } from './shellState.js';
 import { askConfirm, askText } from './ask.js';
 import type { FileFieldsInfo, HostApi, PeopleInfo, PermissionsInfo } from './api.js';
 import { changersInFact, permissionNamer } from './permissionNames.js';
 
 type Header = { type: DocumentType; version: number; hidden?: string[] };
+const state = useShellState();
 const props = defineProps<{
   path: string | null;
   /** The open document's header, to edit, if its format draws a form for one: its type, and the form. */
@@ -130,6 +132,8 @@ const fieldsListeners = new Set<() => void>();
 async function readFields(path: string) {
   const info = await props.api.fields(path).catch(() => null);
   if (path !== props.path) return;
+  // As they were, but for the line's end the host writes: nothing to draw again.
+  if (info && fields.value && (info.text ?? '').trimEnd() === (fieldsText ?? '').trimEnd()) return;
   fieldsText = info?.text ?? null;
   fields.value = info;
   for (const fn of [...fieldsListeners]) fn();
@@ -138,6 +142,10 @@ watch(() => props.path, (path) => {
   fields.value = null;
   if (path) void readFields(path);
 }, { immediate: true });
+// Changed from elsewhere, or undone (1115): read again as the file list says files changed.
+watch(state.files, () => {
+  if (props.path && fields.value && fields.value.place !== 'header') void readFields(props.path);
+});
 
 /** What the form says of a type's header (1008): as the type words it, and where it does not, as of any file's fields. */
 function wordsOf(words: HeaderWords = {}): HeaderFormWords {
@@ -148,9 +156,9 @@ function wordsOf(words: HeaderWords = {}): HeaderFormWords {
 /** The fields the form offers: those that mean the same everywhere (0207), as the place can keep them. */
 function fieldsSpec(place: FileFieldsInfo['place']): FieldsSpec {
   const group = S.fields.group;
-  const f = (key: 'title' | 'author' | 'date' | 'status' | 'keywords' | 'abstract', kind: HeaderField['kind']): HeaderField => ({ key, kind, group, label: S.fields[key] });
-  // An Office file keeps one value a field, and its own title and author apart from these (Word's File › Properties).
-  if (place === 'properties') return { fields: [f('status', 'text'), f('date', 'date')] };
+  const f = (key: 'title' | 'author' | 'subject' | 'date' | 'status' | 'keywords' | 'abstract', kind: HeaderField['kind']): HeaderField => ({ key, kind, group, label: S.fields[key] });
+  // An Office file keeps one value a field, but for its keywords; the first four are its own (Word's File › Properties, 1116).
+  if (place === 'properties') return { fields: [f('title', 'text'), f('author', 'text'), f('subject', 'text'), f('keywords', 'list'), f('status', 'text'), f('date', 'date')] };
   return { fields: [f('title', 'text'), f('author', 'list'), f('date', 'date'), f('status', 'text'), f('keywords', 'list'), f('abstract', 'paragraph')] };
 }
 
@@ -170,8 +178,10 @@ watch([fieldsMount, () => props.path, () => fields.value?.place] as const, ([el,
     header: () => ({
       text: () => fieldsText,
       write: async (text) => {
+        const was = fieldsText;
         await props.api.setFields(path, text, props.person ?? null);
         fieldsText = text;
+        state.fileOps().fieldsSet(path, was);
       },
     }),
     onChange: (fn) => {

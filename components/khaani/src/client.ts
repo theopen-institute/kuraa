@@ -1,8 +1,8 @@
 // Kuraa Khaani's page part (0570): a project's folder marked in the file tree and shown, when clicked, as its dashboard
 // (a folder view offered for projects, and the only one for them: no corkboard, outline or text); a folder made a project, or an
 // ordinary folder again, from its menu, or a new one made from the top level's (＋'s: Create Kuraa Khaani…, 0571); a project's documents coded with its codes alone (step 2: `coding.scopes`, the
-// codes under its code); links to its concept maps made codes when asked (0589: `coding.links`); under an observation's title, its
-// field memos and a new one copied from it (0604: `editor.underTitle`). Each a contribution to its point (0417 §3).
+// codes under its code); links to its concept maps made codes when asked (0589: `coding.links`); under a document's title, its
+// star (1033), and an observation's field memos and a new one copied from it (0604: `editor.underTitle`). Each a contribution to its point (0417 §3).
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's and Graph's contracts, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
@@ -11,13 +11,13 @@ import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SETTINGS
 import { CODE_LINKS, CODE_SCOPES } from '@kuraa-writer/coding/contract';
 import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import { GRAPH_GROUPS } from '@kuraa-writer/graph/contract';
-import FieldMemoLine from './FieldMemoLine.vue';
 import { KIND, KIND_COLOUR, KIND_FIELD, KINDS } from './method.js';
 import { CODES_PAGE, forgetNames, KIND_PAGE, LINE_PAGE } from './project.js';
 import { UNMAKE_PROJECT } from './routes.js';
 import { forget, linkedCode, load, makeProject, mapsChanged, onMapsChange, projectCodes, projectKnown, projectOf, projects } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+import UnderTitle from './UnderTitle.vue';
 
 // Loaded when first shown, not as the app starts (0910).
 const Dashboard = defineAsyncComponent(() => import('./Dashboard.vue'));
@@ -64,12 +64,12 @@ export const khaaniPage = definePage('khaani', (ctx) => {
         label: S.graphGroups,
         groups: KINDS.map((k) => ({ query: `[${KIND_FIELD}:${k}]`, color: KIND_COLOUR[k], label: KIND[k].many })),
       }),
-      // Under an observation's title (0604): its field memos, and a new one begun as its copy. Whether it is one is
-      // known once drawn (its header); any other document's line takes no room.
+      // Under a document's title: its star (1033), and an observation's field memos, with a new one begun as its copy
+      // (0604). Whether it is of a kind is known once drawn (its header); any other document's line takes no room.
       contribute(EDITOR_UNDER_TITLE, {
-        id: 'field-memos',
+        id: 'under-title',
         shows: (path) => !!ctx.files.typeOf(path)?.header,
-        mount: (element, document) => drawn(FieldMemoLine, { ctx, document }, element),
+        mount: (element, document) => drawn(UnderTitle, { ctx, document }, element),
       }),
       // A line of work's own page, and a kind's (the dashboard's headings and its "N more…"): `showPage(id, { folder, line | kind, title })`.
       contribute(SHELL_TABS_2, { shows: 'page', id: LINE_PAGE, label: S.linePage, mount: (element, tab) => drawn(LinePage, { ctx, tab }, element) }),

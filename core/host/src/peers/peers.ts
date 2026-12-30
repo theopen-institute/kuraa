@@ -1095,6 +1095,10 @@ export class Peers {
     return this.paths.privateSpace();
   }
 
+  permitPrivateFolder(folder: string): Promise<void> {
+    return this.paths.permitPrivateFolder(folder);
+  }
+
   notListed(paths: readonly string[]): Promise<Set<string>> {
     return this.paths.notListed(paths);
   }

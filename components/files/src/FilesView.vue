@@ -13,13 +13,14 @@
 // time, Shift-click a range, Shift+↑/↓ from the keyboard; two or more are shown
 // together in the main area (`showFiles`), as one text. A click opens a row in
 // place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192). Files and folders copied in the Finder
-// and pasted on a row are added as dropped ones are (0481). A title typed in an open document (its icon, its
-// conflicts) draws its row alone (0834), the tree built again only where the file's place in its folder changes.
+// and pasted on a row are added as dropped ones are (0481); ⌘C on a row, then ⌘V where it is to go, copies it within
+// the workspace (1111). A title typed in an open document (its icon, its conflicts) draws its row alone (0834),
+// the tree built again only where the file's place in its folder changes.
 import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowReactive, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
 import { TreeRoot } from 'reka-ui';
 import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type FileMark, type NavigationFile, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
-import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
-import { afterLastRow, afterSections, choose, folderOf, lineOf, openFolders, placeKept, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
+import { buildTree, chooseRows, nudgeName, placeName, type ChooseMode } from '@kuraa-writer/feature-kit/workspace';
+import { afterLastRow, afterSections, folderOf, lineOf, openFolders, placeKept, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, folderSeen, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeRow from './TreeRow.vue';
@@ -111,7 +112,7 @@ function showChosen(open?: () => void) {
   } else nav.open(only);
 }
 function chooseRow(key: string, mode: ChooseMode, open?: () => void) {
-  const next = choose(allRows(), [...chosen.value], anchor, key, mode, openRow());
+  const next = chooseRows(allRows(), [...chosen.value], anchor, key, mode, openRow());
   anchor = next.anchor;
   chosen.value = new Set(next.chosen);
   showChosen(open);
@@ -552,11 +553,55 @@ function pasted(e: ClipboardEvent) {
   if (e.defaultPrevented || !e.clipboardData || (e.target instanceof Element && e.target.closest('input, textarea'))) return;
   // Taken now: a pasted item says whether it is a folder only while the paste goes on, as a dropped one does.
   const items = droppedItems(e.clipboardData.items);
-  if (!items.length) return;
+  const copied = e.clipboardData.getData(COPIED);
+  if (!items.length && !copied) return;
   e.preventDefault();
-  const row = e.target instanceof Element ? e.target.closest<HTMLElement>('[role="treeitem"][data-path]') : null;
+  const row = rowOf(e.target);
   const path = row?.dataset.path;
-  droppedOutside(path === undefined ? '' : row!.classList.contains('files-tree-dir') ? path : folderOf(path), items);
+  const folder = path === undefined ? '' : isDir(row!) ? path : folderOf(path);
+  if (copied) pasteCopied(copied, folder);
+  else droppedOutside(folder, items);
+}
+
+/** What a copy of rows is on the clipboard (1111): the workspace, and their paths, a folder's ending in `/`. */
+const COPIED = 'application/x-kuraa-files';
+const rowOf = (at: unknown) => (at instanceof Element ? at.closest<HTMLElement>('[role="treeitem"][data-path]') : null);
+const isDir = (row: HTMLElement) => row.classList.contains('files-tree-dir');
+/**
+ * ⌘C on a row, not on text chosen in it or in its field: the row, or all those chosen with it (0150). Heard from the
+ * whole page, as a browser says a copy of no text at the row, or at the page. `beforecopy`, asked first where nothing
+ * is chosen (WebKit, Chrome): said yes to, or no copy is made.
+ */
+function copying(e: ClipboardEvent) {
+  const row = rowOf(document.activeElement);
+  if (e.defaultPrevented || !nav.copyInto || !row || row !== document.activeElement || !scroller.value?.contains(row)) return;
+  if (!(getSelection()?.isCollapsed ?? true)) return;
+  e.preventDefault();
+  if (e.type !== 'copy' || !e.clipboardData) return;
+  const key = keyOf(row.dataset.path!, isDir(row));
+  const paths = chosen.value.has(key) ? [...chosen.value] : [key];
+  e.clipboardData.setData(COPIED, JSON.stringify({ workspace: nav.workspaceId(), paths }));
+  // In text, their names.
+  const called = (f: NavigationFile | undefined, p: string) => f?.title || f?.called || p.replace(/\/$/, '').split('/').pop()!;
+  e.clipboardData.setData('text/plain', paths.map((p) => called(files.value.find((f) => f.path === p), p)).join('\n'));
+}
+onMounted(() => {
+  for (const type of ['beforecopy', 'copy']) document.addEventListener(type, copying as EventListener);
+});
+onBeforeUnmount(() => {
+  for (const type of ['beforecopy', 'copy']) document.removeEventListener(type, copying as EventListener);
+});
+/** Rows copied, pasted in a folder ('' the top); on the folder copied itself, or a whole folder (0149), beside it. */
+function pasteCopied(data: string, folder: string) {
+  let was: { workspace?: string; paths: string[] };
+  try {
+    was = JSON.parse(data) as typeof was;
+  } catch {
+    return;
+  }
+  if (was.workspace !== nav.workspaceId()) return ctx.notify(S.copiedElsewhere, 'warn');
+  const beside = was.paths.includes(`${folder}/`) || (isWhole(folder) && was.paths.some((p) => p.endsWith('/')));
+  void nav.copyInto?.(was.paths, beside ? folderOf(folder) : folder);
 }
 onBeforeUnmount(() => stopDrag());
 

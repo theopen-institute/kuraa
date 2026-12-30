@@ -53,6 +53,8 @@ export interface FakePageOptions {
   recent?: string[];
   /** Files links name that are not yours to read (0960); none by default. */
   notYours?: string[];
+  /** Whether the person only reads the workspace, and may make nothing in it (0508); not by default. */
+  onlyReads?: boolean;
   /**
    * Services its manifest names, by name (null: none here now): the core's (`kuraa.formats`: fakeFormats; `kuraa.blocks`:
    * fakeBlocks; `kuraa.code`: fakeCode), the editor's, other features'. Its own (under its id) its part offers, once
@@ -113,7 +115,7 @@ export interface FakePageContext extends PageContext, FakeDrags {
   /** The surfaces it opened and closed. */
   readonly surfaces: { did: 'open' | 'close'; id: string; arg?: Json }[];
   /** What it showed in the main area or in Settings. */
-  readonly shown: ({ folder: string; view?: string } | { page: string; arg: Json } | { settings: SettingsPlace })[];
+  readonly shown: ({ folder: string; view?: string } | { files: string[]; view?: string } | { page: string; arg: Json } | { settings: SettingsPlace })[];
   readonly moments: Moment[];
   /** Its `files.changed()` and `files.marksChanged()`, in order. */
   readonly changes: ('files' | 'marks')[];
@@ -338,6 +340,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       elsewhere: () => o.elsewhere ?? null,
       recent: () => [...(o.recent ?? [])],
       notYours: (path) => (o.notYours ?? []).includes(path),
+      mayMakeIn: async () => !o.onlyReads,
       open: (path, at, w) => void rec.opened.push({ path, ...(at ? { at } : {}), ...(w?.in ? { in: w.in } : {}) }),
       openWhenMade: (_title, made, w) => void made.then((path) => rec.opened.push({ path, ...(w?.in ? { in: w.in } : {}) }), () => undefined),
       openMatch: (path, target) => void rec.opened.push({ path, match: target as unknown as Json }),
@@ -345,7 +348,9 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
         files = files.map((f) => (under(f.path, from) ? { ...f, path: to + f.path.slice(from.length) } : f));
       }),
       delete: gated('workspace.delete', 'deletes a file', (path: string) => {
-        files = files.filter((f) => !under(f.path, path));
+        const gone = files.filter((f) => under(f.path, path));
+        files = files.filter((f) => !gone.includes(f));
+        return async () => void (files = [...files, ...gone]);
       }),
       create: gated('workspace.create', 'makes a document', (folder = '') => {
         const at = (n: number) => `${folder ? `${folder}/` : ''}Untitled${n ? ` ${n + 1}` : ''}.md`;
@@ -405,6 +410,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       open: (surfaceId, arg) => void rec.surfaces.push({ did: 'open', id: surfaceId, ...(arg === undefined ? {} : { arg }) }),
       close: (surfaceId) => void rec.surfaces.push({ did: 'close', id: surfaceId }),
       showFolder: (folder, view) => (rec.shown.push({ folder, ...(view ? { view } : {}) }), true),
+      showFiles: (paths, view) => (rec.shown.push({ files: [...paths], ...(view ? { view } : {}) }), true),
       showPage: (page, arg) => (rec.shown.push((shownPage = { page, arg })), true),
       shownPage: () => shownPage,
       waysToOpen: () => (['here', 'tab', 'beside', 'side-peek', 'center-peek'] as const).map((w) => ({ in: w, name: w, menu: w, also: [] })),

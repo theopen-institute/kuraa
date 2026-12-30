@@ -12,6 +12,10 @@ export const time = (iso: string | null) => {
   return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
 
+const THREE_MONTHS = 90 * 24 * 3600_000;
+/** Whether a device was last seen over three months ago (1109): the lists of devices fold such ones away. Never seen, not known. */
+export const longUnused = (seen: number | null | undefined, now = Date.now()): boolean => !!seen && now - seen > THREE_MONTHS;
+
 /** A size people read: '54 MB' (never less than 1 MB, for something to download). */
 export const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6)).toLocaleString()} MB`;
 

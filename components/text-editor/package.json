@@ -29,17 +29,17 @@
     },
     "uses": {
       "kuraa.format": "4.10",
-      "kuraa.rooms": "2.0",
+      "kuraa.rooms": "2.2",
       "kuraa.formats": "2.1",
       "kuraa.blocks": "1.2",
       "code.runner": "1.0",
       "platform.spelling": "1.0"
     },
     "provides": {
-      "editor.plugins": "1.3",
+      "editor.plugins": "1.4",
       "editor.overTitle": "1.1",
       "editor.underTitle": "1.0",
-      "editor.embed": "1.0"
+      "editor.embed": "1.2"
     },
     "may": [
       "workspace.live",

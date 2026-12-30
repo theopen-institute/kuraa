@@ -7,9 +7,9 @@
 // starts first does, and the other reads it as that one keeps it (0582), until it can take it. `pnpm dev` only ever
 // reads it (`readOnly`): its branch's code changes nothing your other computers take.
 import { HeldWrites, WriteCounter } from './selfWrites.js';
-import { readThemeFont, readThemes, removeTheme, saveTheme, type YourTheme } from './your-themes.js';
+import { bringThemes, readThemeFont, readThemes, removeTheme, saveTheme, type YourTheme } from './your-themes.js';
 import { unwatchFile, watchFile } from 'node:fs';
-import { mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { randomBytes } from './base/crypto.js';
 import { createTextType } from '@kuraa-writer/text-type';
@@ -27,10 +27,10 @@ import { startHost, type KeptHost } from './host-start.js';
 import type { Turn } from './base/serial.js';
 import { keyId, readSealKey, sealKeys } from './sealing.js';
 import type { YouStep } from '@kuraa-writer/core-routes';
-import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, lastSet, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, stepYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, fillYou, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, stepYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
-import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, takenFile, type Judge } from './settingsTaken.js';
+import { allSignedMessage, allSinceOf, changedFile, keepTaken, readTaken, signKept, storeAllSince, take, takenFile, takenText, type Judge } from './settingsTaken.js';
 import { signHex, type SigningKey } from './signer.js';
 import { carrySettings } from './carries/index.js';
 import type { SettingsStore } from './carries/carry.js';
@@ -119,6 +119,8 @@ export interface YouKeeperOptions {
     cut?: () => Promise<Set<string>>;
     /** The keys a recovery on this computer let go of, a while after it (0830: settingsTaken.ts, Judge.leftBehind). */
     leftBehind?: () => Promise<Set<string>>;
+    /** Syncing being started again on this device (signed in again), while whose keys are yours is not known here (1110). */
+    startingAgain?: () => Promise<void> | null;
   };
 }
 
@@ -155,6 +157,9 @@ export class YouKeeper {
   private running: KeptHost | null = null;
   /** A store is still to be taken from another device of yours (Taking), as far as this process has seen. */
   private awaited = false;
+  /** Filling in what was put aside (fillIn), one run at a time; and those whose failure was said in the log. */
+  private filling: Promise<void> | null = null;
+  private readonly unfilled = new Set<string>();
   /** How to let go of the lock beside the store, while this process holds it. */
   private locked: (() => Promise<void>) | null = null;
   private closed = false;
@@ -219,6 +224,8 @@ export class YouKeeper {
 
   /** After the store's refs moved (a change here, or a merge of another computer's): said, if the file changed. */
   private async refsMoved(): Promise<void> {
+    // What was put aside and could not be filled in yet: a copy's history may be here now.
+    void this.fillIn();
     const text = await this.fileText();
     if (text === this.lastText) return;
     this.lastText = text;
@@ -248,9 +255,7 @@ export class YouKeeper {
         return [now, ...(await sealKeys(this.o.keys.file)).filter((k) => !k.equals(now))];
       },
       set: async (settings, message) => {
-        const fn = (before: string) => withLater(before, settings);
-        if (this.o.serverDevice) await this.changeOnServerDevice(r, fn, message);
-        else await this.write(r, fn, message);
+        await this.write(r, (before) => withLater(before, settings), message, { overFile: true });
       },
     };
   }
@@ -378,6 +383,26 @@ export class YouKeeper {
     return 'none';
   }
 
+  /**
+   * Whether whose keys are yours is known here (1110). It is read of the workspaces' syncing, your settings' store's
+   * first: while that starts again, only this computer's own is, and your settings would be read, and changed, without
+   * what your other devices set in them.
+   */
+  private get keysHere(): boolean {
+    return !this.o.said || (!this.o.said.startingAgain?.() && (!this.running || !!this.running.host.peers));
+  }
+
+  /** Waits until they are (keysHere), outside the store's turn, which syncing may need as it starts; refused as not open yet where it takes long. */
+  private async keysKnown(ms = OPENING_MOST_MS): Promise<void> {
+    const again = this.o.said?.startingAgain?.();
+    if (again) {
+      let timer: NodeJS.Timeout | undefined;
+      await Promise.race([again.catch(() => undefined), new Promise((r) => (timer = setTimeout(r, ms)))]);
+      clearTimeout(timer);
+    }
+    if (!this.keysHere) throw new HttpError(503, NOT_OPEN);
+  }
+
   /** Read here, not kept (0582): every change refused, the keeper's to make. */
   get readOnly(): boolean {
     return !this.running && !!this.reading;
@@ -392,7 +417,8 @@ export class YouKeeper {
   /** Open it, if there is a person to keep it for and no other process here keeps it; again now and then until then. */
   start(): Promise<void> {
     this.retry ??= setInterval(() => {
-      if (!this.running && !this.joining) void this.open().catch((e: Error) => this.o.log(`your settings: ${e.message}`));
+      if (this.running) void this.fillIn();
+      else if (!this.joining) void this.open().catch((e: Error) => this.o.log(`your settings: ${e.message}`));
     }, this.o.retryMs ?? 60_000);
     this.retry.unref?.();
     return this.open();
@@ -440,11 +466,14 @@ export class YouKeeper {
     // Kept by another process here, or never by this one (pnpm dev): read as that one keeps it (0582).
     if (this.o.readOnly || !(await this.lock())) return this.readNow(person);
     this.stopReading();
-    // A store of another identity (this computer's was replaced): put aside, its settings filled into the new one.
-    let aside: string | null = null;
+    // A store of another identity (this computer's was replaced): put aside, what it had filled into the new one.
     if (isThereFollowing(join(this.o.dir, '.git'))) {
       const owner = (await repositoryAt(this.o.dir).setting(OWNER_KEY)) ?? '';
-      if (owner && owner !== person.id) aside = await this.putAside();
+      if (owner && owner !== person.id) {
+        const aside = this.asideNow();
+        await this.toFill(aside);
+        await rename(this.o.dir, aside);
+      }
     }
     const peers = this.o.peers();
     await mkdir(this.o.dir, { recursive: true });
@@ -467,7 +496,7 @@ export class YouKeeper {
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
     // Opened (again): pages told that they were not open yet (whenOpened), or had none here, ask again.
     this.o.changed?.();
-    if (aside) await this.fillFrom(aside);
+    await this.fillIn();
     this.carry();
   }
 
@@ -517,11 +546,67 @@ export class YouKeeper {
     await release();
   }
 
-  /** Move the store aside (`you.replaced-<time>`), for its settings to fill the next one's; where it went. */
+  /** Where the store goes, put aside now. */
+  private asideNow(): string {
+    return `${this.o.dir}.replaced-${Date.now()}`;
+  }
+
+  /** Move the store aside (`you.replaced-<time>`), for what it had to fill the next one; where it went. */
   private async putAside(): Promise<string> {
-    const aside = `${this.o.dir}.replaced-${Date.now()}`;
+    const aside = this.asideNow();
     await rename(this.o.dir, aside);
     return aside;
+  }
+
+  /**
+   * The stores put aside whose settings, themes and backups are still to be filled into the one here, by their folders
+   * (`you.filling.json`, 1110): kept until each is, as a copy still waiting for its history takes nothing (0846), and
+   * Kuraa may stop first.
+   */
+  private get fillingFile(): string {
+    return `${this.o.dir}.filling.json`;
+  }
+
+  private async stillToFill(): Promise<string[]> {
+    const text = await readIfThere(this.fillingFile);
+    try {
+      const v = text === null ? [] : (JSON.parse(text) as unknown);
+      return Array.isArray(v) ? v.filter((d): d is string => typeof d === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async toFill(aside: string): Promise<void> {
+    await writePrivate(this.fillingFile, JSON.stringify([...new Set([...(await this.stillToFill()), aside])]));
+  }
+
+  /**
+   * What was put aside filled into the store open here (fillingFile), as it opens, as it changes and now and then, until
+   * it is. The folders themselves stay.
+   */
+  private fillIn(): Promise<void> {
+    return (this.filling ??= (async () => {
+      for (const aside of await this.stillToFill()) {
+        const r = this.running;
+        if (!r || this.closed) return;
+        try {
+          if (isThereFollowing(aside)) {
+            await r.host.requireWritable();
+            await this.fillFrom(aside, { backups: true });
+            await bringThemes(r.host, aside, 'the settings put aside here', (m) => this.o.log(m));
+          }
+        } catch (e) {
+          if (!this.unfilled.has(aside)) this.o.log(`your settings: what was here is not filled in yet: ${(e as Error).message}`);
+          this.unfilled.add(aside);
+          continue;
+        }
+        const left = (await this.stillToFill()).filter((d) => d !== aside);
+        if (left.length) await writePrivate(this.fillingFile, JSON.stringify(left));
+        else await rm(this.fillingFile, { force: true });
+        this.o.changed?.();
+      }
+    })().catch((e: Error) => this.o.log(`your settings: ${e.message}`)).finally(() => (this.filling = null)));
   }
 
   /**
@@ -535,7 +620,9 @@ export class YouKeeper {
     const opened = this.made && (await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => 'not read'));
     const kept = opened ? await this.putAside() : null;
     if (!opened) await rm(this.o.dir, { recursive: true, force: true });
-    return t.aside && isThereFollowing(t.aside) ? t.aside : kept;
+    const was = t.aside && isThereFollowing(t.aside) ? t.aside : kept;
+    if (kept && kept !== was) await this.toFill(kept);
+    return was;
   }
 
   /** The store that was here before one was awaited, in its place again. */
@@ -545,16 +632,17 @@ export class YouKeeper {
   }
 
   /**
-   * What another store had (one put aside, or a lost identity's, 0752), filled into this one where it has nothing yet;
-   * as set when the last of it was, so that what was changed since, and comes later, is the later word (1093). How many
-   * settings it had to give.
+   * What another store had (one put aside, or a lost identity's, 0752), filled into this one where it has nothing yet
+   * (fillYou); as set when the last of it was, so that what was changed since, and comes later, is the later word (1093).
+   * How many settings it had to give. Refused where the store takes nothing now: to be asked again. `backups`: your
+   * backups there too.
    */
-  async fillFrom(aside: string): Promise<number> {
-    // eslint-disable-next-line kuraa/read-not-absent -- nothing filled; aside or source kept
-    const before = await readFile(join(aside, YOU_FILE), 'utf8').catch(() => '');
-    const kept = readYou(before);
-    if (Object.keys(kept).length) await this.change(kept, { fill: true, at: lastSet(before) }).catch((e: Error) => this.o.log(`your settings: could not keep what was here: ${e.message}`));
-    return Object.keys(kept).length;
+  async fillFrom(aside: string, o: { backups?: boolean } = {}): Promise<number> {
+    const r = this.running;
+    if (!r) throw this.notKept();
+    const had = (await readIfThere(join(aside, YOU_FILE))) ?? '';
+    await this.write(r, (file) => fillYou(file, had, o), 'Fill in your settings', { fill: true });
+    return Object.keys(readYou(had)).length;
   }
 
   /** Your settings, or null where this host does not keep them. */
@@ -572,60 +660,41 @@ export class YouKeeper {
     if (!r) throw this.notKept();
     const at = Math.min(o.at ?? Infinity, Date.now());
     const changed = (before: string) => (Array.isArray(change) ? stepYou(before, change, at, o.at !== undefined) : changeYou(before, change, at, { fill: o.fill === true }));
-    if (this.o.serverDevice) return readYou((await this.changeOnServerDevice(r, changed, 'Change your settings', o.fill === true)).text);
-    await this.write(r, changed, 'Change your settings');
+    await this.write(r, changed, 'Change your settings', { fill: o.fill === true });
     return readYou((await this.judged()).text);
   }
 
   /**
-   * A change written into your store and committed at once, where it changes anything: on a computer of yours, each
-   * setting it changes signed by this computer (0673). Whether it changed anything.
+   * A change written into your store and committed at once, where it changes anything: worked out in the store's turn, so
+   * that two at once both stand, over what this device takes of the store and so shows (1110), and each setting it
+   * changes signed by this computer (0673); on a server device, those a page of its person's may ask for by its own key,
+   * a device of yours too (0702). `overFile`: over all the file has, taken here or not, for what is only added where the
+   * file has none as late (what was put aside filled in, a carry). Whether it changed anything.
    */
-  private async write(r: KeptHost, fn: (before: string) => string, message: string, byItself?: string): Promise<boolean> {
-    const signing = this.o.said && !this.o.serverDevice ? await this.o.said.signing() : null;
+  private async write(r: KeptHost, fn: (before: string) => string, message: string, o: { byItself?: string; overFile?: boolean; fill?: boolean } = {}): Promise<boolean> {
+    await this.keysKnown();
     return r.host.serial(async (turn) => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await this.textToChange(file);
-      let after = fn(before);
+      const before = await this.textToChange(join(this.o.dir, YOU_FILE));
+      const signed = !!this.o.serverDevice && !!readSettingsAllSigned(before);
+      // Nothing filled in on a server device where your computers sign every setting: theirs are the ones.
+      if (o.fill && signed) return false;
+      const s = this.o.serverDevice ? null : await this.saying();
+      const over = s && !o.overFile && !o.fill ? takenText(before, await this.tookHere(), s.judge) : before;
+      const change = fn(over);
+      const own = this.o.serverDevice && change !== over ? await this.o.serverDevice.signing?.() : null;
+      if (signed && !own && change !== over) this.o.log('your settings: changed here unsigned, as this server device has no key to sign with: your computers will not take it');
+      const after = changedFile(before, over, change, (name, k) => (s ? signedHere(name, k, s) : own && settingKind(name) === 'said' ? signKept(name, k, own) : k));
       if (after === before) return false;
-      if (byItself) this.byItself.count(byItself);
-      if (signing) after = entriesText(signChanged(before, after, signing));
+      if (o.byItself) this.byItself.count(o.byItself);
       await this.commitFile(r, turn, after, message);
       return true;
     });
   }
 
-  /**
-   * On a server device (0673): a change a page of its person's asks for, each setting it changes signed by the server device's own key, a
-   * device of yours (0702), as a computer of yours signs. Nothing filled in where your computers sign every setting
-   * (`fill`, as the page opens: theirs are the ones). The store's text now, and whether it changed.
-   */
-  private async changeOnServerDevice(r: KeptHost, fn: (before: string) => string, message: string, fill = false): Promise<{ text: string; moved: boolean }> {
-    const file = join(this.o.dir, YOU_FILE);
-    const before = await this.textToChange(file);
-    const signs = !!readSettingsAllSigned(before);
-    if (signs && fill) return { text: before, moved: false };
-    const changed = changedSaid(before, fn(before));
-    if (!Object.keys(changed).length) return { text: before, moved: false };
-    // Signed by this server device's own key, a device of yours (0702): taken by your computers as any of theirs is.
-    const signing = await this.o.serverDevice?.signing?.();
-    if (signs && !signing) this.o.log('your settings: changed here unsigned, as this server device has no key to sign with: your computers will not take it');
-    const signed = signing ? Object.fromEntries(Object.entries(changed).map(([name, k]) => [name, signKept(name, k, signing)])) : changed;
-    return r.host.serial(async (turn) => {
-      const now = await this.textToChange(file);
-      const e = readEntries(now);
-      // Each where it is still the later: one changed meanwhile, later, stays.
-      let moved = false;
-      for (const [name, k] of Object.entries(signed)) {
-        if (e[name] && e[name].at >= k.at) continue;
-        e[name] = k;
-        moved = true;
-      }
-      if (!moved) return { text: now, moved };
-      const after = entriesText(e);
-      await this.commitFile(r, turn, after, message);
-      return { text: after, moved };
-    });
+  /** What this computer kept of the store as it took it (settings-taken.json); none without your identity here. */
+  private async tookHere(): Promise<Record<string, Kept>> {
+    const owner = this.o.said ? (await this.person())?.id : undefined;
+    return owner ? readTaken(owner, this.o.said!.person) : {};
   }
 
   /** Who signs here and whose keys are yours (0661, 0673), and how this computer signs; null where nothing is said here. */
@@ -635,6 +704,8 @@ export class YouKeeper {
     const signing = await o.signing();
     const said = { me: signing.publicKey.toString('hex'), mine: await o.mine() };
     const judge = { ...said, gone: (await o.cut?.()) ?? null, leftBehind: (await o.leftBehind?.()) ?? null };
+    // Started again while they were read: what was read may be this computer's key alone.
+    if (!this.keysHere) throw new HttpError(503, NOT_OPEN);
     return { said, judge, sign: signer(signing), signing };
   }
 
@@ -644,10 +715,9 @@ export class YouKeeper {
    */
   private async judged(): Promise<{ text: string }> {
     const kept = await readIfThere(join(this.o.dir, YOU_FILE)).then((t) => t ?? '');
+    await this.keysKnown();
     const s = await this.saying();
-    if (!s) return { text: kept };
-    const owner = (await this.person())?.id;
-    return { text: entriesText(take(kept, owner ? await readTaken(owner, this.o.said!.person) : {}, s.judge).entries) };
+    return { text: s ? entriesText(take(kept, await this.tookHere(), s.judge).entries) : kept };
   }
 
   /**
@@ -664,8 +734,7 @@ export class YouKeeper {
   async changeSealed(change: Parameters<typeof changeSealed>[1]): Promise<void> {
     const r = this.running;
     if (!r || this.o.serverDevice) throw this.notKept();
-    const sign = (await this.saying())?.sign;
-    await this.write(r, (before) => changeSealed(before, change, Date.now(), sign), 'Change which credentials your computers share');
+    await this.write(r, (before) => changeSealed(before, change, Date.now()), 'Change which credentials your computers share');
     this.o.changed?.();
   }
 
@@ -680,7 +749,7 @@ export class YouKeeper {
     const r = this.running;
     if (!r) throw this.notKept();
     // On a server device, what it says of the workspaces it holds (0583), as it is: taken by your computers as a server device's word (0673).
-    await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of', 'workspaces');
+    await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of', { byItself: 'workspaces' });
   }
 
   /**
@@ -779,16 +848,7 @@ export class YouKeeper {
   async changeServersBy(fn: (servers: Record<string, SealedEntry>) => Record<string, ServerWrite>): Promise<void> {
     const r = this.running;
     if (!r || this.o.serverDevice) throw this.notKept();
-    const sign = (await this.saying())?.sign;
-    await r.host.serial(async (turn) => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await this.textToChange(file);
-      const change = fn(readServerEntries((await this.judged()).text));
-      if (!Object.keys(change).length) return;
-      const after = changeServers(before, change, Date.now(), sign);
-      if (after === before) return;
-      await this.commitFile(r, turn, after, 'Change which servers your computers know of');
-    });
+    await this.write(r, (before) => changeServers(before, fn(readServerEntries(before)), Date.now()), 'Change which servers your computers know of');
   }
 
   /** Your personal backups (0422), every workspace's; null where this host does not keep your settings. */
@@ -833,9 +893,7 @@ export class YouKeeper {
   async changeBackups(change: readonly BackupChange[], message = 'Change your backups'): Promise<void> {
     const r = this.running;
     if (!r) throw this.notKept();
-    const fn = (before: string) => changeBackups(before, change, Date.now());
-    const changed = this.o.serverDevice ? (await this.changeOnServerDevice(r, fn, message)).moved : await this.write(r, fn, message);
-    if (changed) this.o.changed?.();
+    if (await this.write(r, (before) => changeBackups(before, change, Date.now()), message)) this.o.changed?.();
   }
 
   /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */
@@ -979,9 +1037,10 @@ export class YouKeeper {
     // this one: signed by a key no other device counts, it stayed for good, and the devices read different settings
     // (the audit of 24 December). What the store put aside had is filled in below.
     if (this.o.said) await rm(takenFile(this.o.said.person), { force: true });
+    if (aside) await this.toFill(aside);
     await this.openNow(node);
     if (!this.running) return;
-    if (aside && isThereFollowing(aside)) await this.fillFrom(aside);
+    await this.fillIn();
     await rm(this.takingFile, { force: true });
     this.awaited = false;
     this.failed = 0;
@@ -1002,6 +1061,7 @@ export class YouKeeper {
   private async shut(o?: CloseOptions): Promise<void> {
     this.unwatch?.();
     this.unwatch = null;
+    await this.filling;
     await this.running?.close(o).catch(() => undefined);
     this.running = null;
   }

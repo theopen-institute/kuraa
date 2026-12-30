@@ -3,7 +3,7 @@
 // dropped on the file list from the computer are asked about (0108) and added to
 // the folder they were dropped on, the first opened, as are those chosen by a
 // folder's Import… (0571; Add files… before it), other files added as they are (0297); a document's own
-// image opens from its bar; one dragged
+// image opens from its bar, and is listed by its Files… (1109); one dragged
 // from the file list onto a document's text with ⌥ held is shown there.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -125,6 +125,12 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
   const kept = join(E2E.dir, `${path}.files/fields.yml`);
   await expect.poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : null)).toBe('status: Checked\n');
+  // Undone where no text is typed, and done again (1115).
+  await row.focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => existsSync(kept)).toBe(false);
+  await page.getByTestId('notice-redo').click();
+  await expect.poll(() => (existsSync(kept) ? readFileSync(kept, 'utf8') : null)).toBe('status: Checked\n');
 
   // A document opened in its place, then the image again: drawn again.
   await page.getByTestId(`file:${note}`).click();
@@ -134,6 +140,42 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(page.getByTestId('shown-file').getByTestId('image-file-info')).toContainText('3000 × 200');
 
   expect(readFileSync(join(E2E.dir, path)).equals(bytes)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('an SVG file opens as its picture, its code a step away, where a search’s line opens it (1116)', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const path = `figures-${tag}/Plan.svg`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40">\n  <title>Quay${tag}</title>\n  <rect width="80" height="40"/>\n</svg>\n`;
+  write(path, svg);
+  const errors = await open(page);
+  const row = page.getByTestId(`file:${path}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.click();
+  const picture = page.getByTestId('shown-file').getByTestId('image-file-info');
+  await expect(picture).toContainText('80 × 40 · SVG');
+  await expect(page.getByTestId('editor')).toHaveCount(0);
+
+  // Its code, to be edited, and its picture again as it is now.
+  await page.keyboard.press('ControlOrMeta+Alt+s');
+  const code = page.getByTestId('editor');
+  await expect(code).toContainText(`<title>Quay${tag}</title>`);
+  await expect(picture).toHaveCount(0);
+  await code.getByText('<svg xmlns').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  const wider = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><title>Quay${tag}</title><rect width="120" height="40"/></svg>`;
+  await page.keyboard.insertText(wider);
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8').trim()).toBe(wider);
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('toggle-source').click();
+  await expect(picture).toContainText('120 × 40 · SVG');
+
+  // A line a search found is in its code: shown there.
+  await page.keyboard.press('ControlOrMeta+Shift+f');
+  await page.getByTestId('search-input').fill(`quay${tag}`);
+  await page.getByTestId(`search-file:${path}`).getByTestId('search-match').first().click();
+  await expect(code).toContainText(`<title>Quay${tag}</title>`);
+  await expect(picture).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -192,6 +234,21 @@ test('a document’s own image opens from its bar in a tab, to be seen whole', a
   await expect(view.locator('.format-image-title')).toHaveCount(0);
   // Still the document's: not listed on its own.
   await expect(page.getByTestId(`file:pictured-${tag}/report.md.files/chart.png`)).toHaveCount(0);
+
+  // The document's Files… lists it (1109), opens it, and takes it away, Undo beside putting it back.
+  await page.getByTestId(`file:${doc}`).click();
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-own-files').click();
+  const kept = page.getByTestId('own-files');
+  await expect(kept.locator('li')).toHaveText([/^chart\.png/]);
+  await kept.getByTestId('own-file-remove').click();
+  await expect(kept.getByText('No files.')).toBeVisible();
+  await expect.poll(() => existsSync(join(E2E.dir, `pictured-${tag}/report.md.files/chart.png`))).toBe(false);
+  await kept.getByTestId('own-file-undo').click();
+  await expect.poll(() => existsSync(join(E2E.dir, `pictured-${tag}/report.md.files/chart.png`))).toBe(true);
+  await kept.getByTestId('own-file:chart.png').getByRole('button', { name: 'chart.png', exact: true }).click();
+  await expect(kept).toHaveCount(0);
+  await expect(view.getByTestId('image-file-info')).toContainText('64 × 48 · PNG');
   expect(errors).toEqual([]);
 });
 
@@ -259,4 +316,16 @@ test('an image dragged from the file list onto a document’s text with ⌥ held
   await expect(page.getByTestId('shown-file')).toHaveCount(0);
   await expect.poll(() => readFileSync(join(E2E.dir, doc), 'utf8'), { timeout: 10_000 }).toContain('The bay at night![Bay at night](<../figures/Bay at night.png>)');
   expect(errors).toEqual([]);
+});
+
+test('a picture in a document set shows the fields it was given (1115)', async ({ page }) => {
+  const folder = `shelf-${Date.now().toString(36)}`;
+  write(`${folder}/.kuraa-set.yml`, 'properties:\n  - key: status\n    name: Status\n    type: select\n    default: New\n');
+  write(`${folder}/map.png`, png(30, 20));
+  write(`${folder}/map.png.files/fields.yml`, 'status: Checked\ntitle: The bay\n');
+  write(`${folder}/note.md`, '---\ntitle: A note\n---\n\nWords.\n');
+  await open(page);
+  await page.getByTestId(`folder:${folder}`).click({ timeout: 15_000 });
+  await expect(page.getByTestId(`set-file:${folder}/map.png`)).toHaveText('The bay');
+  await expect(page.getByTestId(`set-file-field:${folder}/map.png:status`)).toHaveText('Checked');
 });

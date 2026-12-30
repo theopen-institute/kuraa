@@ -36,13 +36,13 @@ export function keyedPage(o: { tabKeys?: boolean; workspaces?: string[]; editors
       shell: () => ({}) as never, helpOpen, settingsOpen, pageAlone, navigationDrawn: () => true, navHidden: ref(false), setNavHidden: (h) => did.push(`nav ${h}`),
       updateWaiting: ref(null), showReleaseNotes: say('notes'), openSettings: say('settings'), toggleHelp: say('help'), newDocument: say('new'),
       splitPane: (side) => did.push(`split ${side}`), goTab: (dir) => did.push(`go ${dir}`), tabKeys: o.tabKeys ?? true,
-      stepTab: (s) => did.push(`tab ${s}`), showTabAt: (n) => did.push(`tab at ${n}`), stepPane: (s) => did.push(`pane ${s}`),
+      stepTab: (s) => did.push(`tab ${s}`), showTabAt: (n) => did.push(`tab at ${n}`), stepPane: (s) => did.push(`pane ${s}`), goToPane: (s) => did.push(`pane ${s}`), movePane: (s) => did.push(`pane moved ${s}`), moveTab: (s) => did.push(`tab moved ${s}`),
       commandKey: component, commandsTyped: () => typed.value,
     } as AppKeysContext);
     useWorkspaceKeys({ inBrowser: false, settingsOpen: () => settingsOpen.value, open: (id) => did.push(`open ${id}`), yours });
     useAppCommands({
       activeTab: () => null, stillThere: () => true, newDocumentKeys: () => undefined, canAddWorkspace: () => false, tabKeys: () => true, workspaces: () => [],
-      navigationDrawn: () => false, navHidden: ref(false), type: () => ({ id: 'md' }), viewing: () => null, document: () => null, showSource: ref(false), formatBar: ref(true),
+      navigationDrawn: () => false, navHidden: ref(false), type: () => ({ id: 'md' }), hasSource: () => true, viewing: () => null, document: () => null, showSource: ref(false), formatBar: ref(true),
       setFormatBar: (shown: boolean) => did.push(`bar ${shown}`), readOnly: () => false, conflicts: () => 0, formatMenu: () => [], coreKeys: (id: string) => shortcuts.keysOf(id), editorKeys: (k: string) => k,
       featureCommands: () => [],
     } as unknown as AppCommandsContext);

@@ -268,8 +268,8 @@ export class HostApi {
   publish(path: string, update?: string) { return this.call(ACCESS.publish, { body: { path, ...(update ? { update } : {}) } }); }
   /** Take a page away, for good. */
   unpublish(path: string, id: string) { return this.call(ACCESS.unpublish, { query: { path, id } }); }
-  /** A document's room; with `draft`, one with no file yet may open, empty (0097). */
-  room(path: string, draft = false) { return this.call(WORKSPACE.room, { query: { path, ...(draft ? { draft: '1' as const } : {}) } }); }
+  /** A document's room; with `draft`, one with no file yet may open, empty (0097) or as its folder's template begins it for whoever makes it, today (0211). */
+  room(path: string, draft: { name: string; date: string } | null = null) { return this.call(WORKSPACE.room, { query: { path, ...(draft ? { draft: '1' as const, ...draft } : {}) } }); }
   /**
    * A file's text; refused (404) where there is no such file. Asked `if-any`, so a file not there (often: a bibliography
    * not made yet) is said as nothing there (204), not as a failure in the page's console; an older host's 404 is as before.
@@ -312,6 +312,10 @@ export class HostApi {
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
     return this.call(WRITING.image, { query: { doc, name, by: by.name, email: by.email }, body: image });
   }
+  /** Keep a file of any kind with a document, as one of its own (1111); its path, and its address relative to the document. */
+  addOwnFile(doc: string, name: string, file: Blob, by: { name: string; email: string }) {
+    return this.call(WRITING.ownFile, { query: { doc, name, by: by.name, email: by.email }, body: file });
+  }
   /** Keep an image in a folder ('' the top) as a file of its own (0209); its path, and whether the same image was there already. */
   addFolderImage(folder: string, name: string, image: Blob, by: { name: string; email: string }) {
     return this.call(WRITING.folderImage, { query: { folder, name, by: by.name, email: by.email }, body: image });
@@ -347,12 +351,15 @@ export class HostApi {
   storage() { return this.call(HISTORY.storage); }
   /** Who made a commit, and when (ISO). */
   commitInfo(hash: string) { return this.call(HISTORY.commit, { params: { hash } }); }
-  createFolder(path: string) { return this.call(FILES.folder, { body: { path, by: credited() } }); }
+  /** A new folder; `private` (1111): what is made in it read by its maker alone, as a private file is. */
+  createFolder(path: string, o: { private?: boolean } = {}) { return this.call(FILES.folder, { body: { path, ...(o.private ? { private: true as const } : {}), by: credited() } }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
   appendToFile(path: string, text: string, by: Asker | null = credited()) { return this.call(FILES.append, { body: { path, text, by } }); }
   /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
   createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.call(FILES.create, { body: { path, content, ...(o.private ? { private: true as const } : {}), by: credited() } }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
+  /** Files and folders copied into a folder ('' the top) of the workspace (1111): where each copy is. */
+  copyFiles(paths: string[], folder: string) { return this.call(FILES.copy, { body: { paths, folder, by: credited() } }); }
   renameFile(from: string, to: string, title?: string) { return this.call(FILES.move, { body: { from, to, title, by: credited() } }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
   deleteFile(path: string) { return this.call(FILES.delete, { query: { path, ...creditedQuery() } }); }
@@ -560,7 +567,7 @@ export class HostApi {
    * Render a document (or join its render under way); a failure to start comes back as a failed state. `author`: the
    * name its file gives as its author where the document names none (0458); none, none given.
    */
-  async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[], author?: string | null): Promise<RenderState> {
+  async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[] | 'everyone' | 'mine', author?: string | null): Promise<RenderState> {
     try {
       return await this.call(RENDERS.render, { body: { path, format, by, ...(compile !== undefined ? { compile } : {}), ...(comments?.length ? { comments } : {}), ...(author ? { author } : {}) } });
     } catch (e) {

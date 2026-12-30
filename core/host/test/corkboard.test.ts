@@ -46,6 +46,13 @@ describe('the corkboard', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it('gives a file that is no document the details it was given (0766, 1115)', async () => {
+    const card = async () => ((await (await api('/api/features/corkboard/cards?folder=novel')).json()) as { documents: Record<string, unknown> }).documents['novel/map.png'];
+    expect(await card()).toBeUndefined();
+    expect((await api('/api/fields', { method: 'POST', body: JSON.stringify({ path: 'novel/map.png', text: 'status: Checked\nlabel: Place\n', by: ANA }) })).status).toBe(200);
+    expect(await card()).toEqual({ synopsis: null, label: 'Place', status: 'Checked', keywords: [], words: 0, target: null, fields: {} });
+  });
+
   it('gives a folder’s cards: documents with their details, words and targets; folders with theirs, all through them', async () => {
     const r = await api(`/api/features/corkboard/cards?folder=${encodeURIComponent('novel')}`);
     expect(r.status).toBe(200);
@@ -57,6 +64,21 @@ describe('the corkboard', () => {
     writeFileSync(join(dir, 'novel/b.md'), '---\nkeywords: [sea, night]\nseen: 2026-12-30\ndrafted: true\n---\n\nBoats.\n');
     const own = (await (await api('/api/features/corkboard/cards?folder=novel&fields=seen,drafted,pov')).json()) as { documents: { [path: string]: object } };
     expect(own.documents['novel/b.md']).toEqual({ synopsis: null, label: null, status: null, keywords: ['sea', 'night'], words: 1, target: null, fields: { seen: expect.stringMatching(/^2026-12-30/) as string, drafted: true } });
+  });
+
+  it('gives the cards of files and folders chosen together, wherever they are: a folder’s whole, nothing in it again (1117)', async () => {
+    const chosen = async (paths: unknown, fields?: string[]) => {
+      const r = await api('/api/features/corkboard/chosen-cards', { method: 'POST', body: JSON.stringify({ paths, fields }) });
+      return r.status === 200 ? r.json() : r.status;
+    };
+    const arrival = { synopsis: 'They come.', label: 'Chapter', status: 'First draft', keywords: [], words: 4, target: 2000, fields: {} };
+    expect(await chosen(['novel/a.md', 'novel/coast/beach.md', 'novel/gone.md'])).toEqual({
+      documents: { 'novel/a.md': arrival, 'novel/coast/beach.md': { synopsis: null, label: null, status: null, keywords: [], words: 1, target: null, fields: {} } },
+      folders: {},
+    });
+    expect(await chosen(['novel/coast/', 'novel/coast/beach.md', 'novel/a.md'])).toEqual({ documents: { 'novel/a.md': arrival }, folders: { 'novel/coast': { documents: 2, words: 4 } } });
+    expect(await chosen(['novel/a.md'], ['title', 'pov'])).toEqual({ documents: { 'novel/a.md': { ...arrival, fields: { title: 'Arrival' } } }, folders: {} });
+    expect(await chosen('novel/a.md')).toBe(400);
   });
 
   it('sets a document’s header fields, committed and credited; refuses what is not a document', async () => {

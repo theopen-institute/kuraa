@@ -2,6 +2,7 @@
 // changed changed, comments and unknown keys kept.
 import { describe, expect, it } from 'vitest';
 import { emptySet, keyFor, nameFor, readSet, setFolder, writeSet, type DocumentSet } from '../src/set.js';
+import { mergeLines } from '@kuraa-writer/feature-kit/workspace';
 import { openChoiceOf, openChoices } from '../src/opens.js';
 import type { WayToOpen } from '@kuraa-writer/page-kit';
 
@@ -231,6 +232,69 @@ describe('a set’s file', () => {
     const text = writeSet(s);
     expect(text).toContain('  - key: file.modified\n    name: Changed\n  - key: file.created-by\n');
     expect(readSet('x', text)).toEqual(s);
+  });
+
+  it('is shown as a board only where its file says so, and its list is kept beside it (1116)', () => {
+    const s: DocumentSet = { ...emptySet('todo'), properties: [{ key: 'status', name: 'Status', type: 'select', default: null, options: ['To do', 'Done'], finishes: false }], board: 'status' };
+    const text = writeSet(s);
+    expect(text).toContain('views:\n  - type: board\n    group: status\n    shown: true\n  - type: list\n');
+    expect(readSet('todo', text)).toEqual(s);
+    // Back to the list: the board stays, not shown, with what Kuraa does not know in it; shown again, it is that one.
+    const mine = text.replace('group: status\n', 'group: status\n    colours: true\n');
+    const listed = writeSet({ ...s, board: undefined }, mine);
+    expect(listed).toContain('  - type: board\n    group: status\n    colours: true\n  - type: list\n');
+    expect(readSet('todo', listed).board).toBeUndefined();
+    expect(writeSet({ ...s, board: 'stage' }, listed)).toContain('  - type: board\n    group: stage\n    colours: true\n    shown: true\n  - type: list\n');
+    // A board written by hand, not said to be shown, or without a key it could be grouped by: the list.
+    expect(readSet('x', 'views: [{ type: board, group: stage }, { type: list }]').board).toBeUndefined();
+    expect(readSet('x', 'views: [{ type: board, shown: true }]').board).toBeUndefined();
+    // The list changed as the board is shown: the board as it was.
+    expect(readSet('todo', writeSet({ ...s, list: { ...s.list, body: false } }, text))).toEqual({ ...s, list: { ...s.list, body: false } });
+    // A file with no views yet.
+    expect(writeSet(s, 'properties:\n  - key: status\n    name: Status\n    type: select\n    options:\n      - To do\n      - Done\n')).toContain('views:\n  - type: board\n    group: status\n    shown: true\n');
+  });
+
+  it('keeps both of a board chosen on one device and a sort or a column chosen on another (1116)', () => {
+    const status = { key: 'status', name: 'Status', type: 'select' as const, default: null, options: [], finishes: false };
+    const s: DocumentSet = { ...emptySet('todo'), properties: [status] };
+    const base = writeSet(s);
+    const board = writeSet({ ...s, board: 'status' }, base);
+    const list = writeSet({ ...s, properties: [status, { ...status, key: 'stage', name: 'Stage' }], list: { ...s.list, body: false, filters: [{ key: 'status', op: 'is', value: 'Done' }], sort: { key: 'title', descending: false } } }, base);
+    const { text, conflicts } = mergeLines(base, board, list, [{ by: 'Ada' }, { by: 'Bo' }]);
+    expect(conflicts).toBe(0);
+    expect(readSet('todo', text)).toEqual({ ...readSet('todo', list), board: 'status' });
+  });
+
+  it('is shown as a calendar by a date where its file says so, one view at a time, each kept beside the list (1117)', () => {
+    const due = { key: 'due', name: 'Due', type: 'date' as const, default: null, options: [], finishes: false };
+    const s: DocumentSet = { ...emptySet('todo'), properties: [due], calendar: 'due' };
+    const text = writeSet(s);
+    expect(text).toContain('views:\n  - type: calendar\n    date: due\n    shown: true\n  - type: list\n');
+    expect(readSet('todo', text)).toEqual(s);
+    // The board instead: the calendar stays, not shown, with what Kuraa does not know in it; and the other way.
+    const boarded = writeSet({ ...s, calendar: undefined, board: 'status' }, text.replace('date: due\n', 'date: due\n    weeks: true\n'));
+    expect(boarded).toContain('views:\n  - type: board\n    group: status\n    shown: true\n  - type: calendar\n    date: due\n    weeks: true\n  - type: list\n');
+    expect(readSet('todo', boarded)).toEqual({ ...s, calendar: undefined, board: 'status' });
+    const back = writeSet({ ...s, calendar: 'start' }, boarded);
+    expect(back).toContain('  - type: board\n    group: status\n  - type: calendar\n    date: start\n    weeks: true\n    shown: true\n  - type: list\n');
+    // The list: both kept, neither shown.
+    expect(writeSet({ ...s, calendar: undefined }, back)).not.toContain('shown: true');
+    // Two said to be shown (an older app chose the board): the first; and once one is chosen, that one alone.
+    const both = 'views:\n  - type: board\n    group: status\n    shown: true\n  - type: calendar\n    date: due\n    shown: true\n  - type: list\n';
+    expect(readSet('x', both)).toMatchObject({ board: 'status' });
+    expect(readSet('x', both).calendar).toBeUndefined();
+    expect(writeSet({ ...readSet('x', both), board: undefined }, both)).not.toContain('shown: true');
+    expect(readSet('x', 'views: [{ type: calendar, shown: true }]').calendar).toBeUndefined();
+  });
+
+  it('keeps both of a calendar chosen on one device and a sort chosen on another (1117)', () => {
+    const due = { key: 'due', name: 'Due', type: 'date' as const, default: null, options: [], finishes: false };
+    const s: DocumentSet = { ...emptySet('todo'), properties: [due] };
+    const base = writeSet(s);
+    const list = writeSet({ ...s, list: { ...s.list, sort: { key: 'due', descending: true } } }, base);
+    const { text, conflicts } = mergeLines(base, writeSet({ ...s, calendar: 'due' }, base), list, [{ by: 'Ada' }, { by: 'Bo' }]);
+    expect(conflicts).toBe(0);
+    expect(readSet('todo', text)).toEqual({ ...readSet('todo', list), calendar: 'due' });
   });
 
   it('makes keys from names', () => {

@@ -6,7 +6,7 @@ changes: [0207, 0646, 0764]
 # 0766 · Fields and settings for every file
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md).
+> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md), [1115](1115-ten-more-open-questions-books-fields-and-gestures.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
 <!-- /made -->
 
 **Status: built.** Every file has Document settings: its fields, wherever it keeps them, and in a shared workspace its
@@ -77,12 +77,15 @@ properties.
 
 - **An Office file's built-in properties** (its title, author, subject, keywords: `docProps/core.xml`, `meta.xml`'s
   Dublin Core) as the fields that mean the same everywhere: shown and set with its custom ones, or left to Word.
+  *Settled by [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md): shown and set with them.*
 
 ## Later
 
 - **Fields of a file without a header read by what reads a document's**: the workspace's index (sets' columns, a
   status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept and shown,
-  not yet listed there.
+  not yet listed there. *Partly built in [1115](1115-ten-more-open-questions-books-fields-and-gestures.md); left: a link to a
+  PDF by its id.*
 - **A PDF's or an image's title from its fields**, shown in the file list in place of its file's name, as a document's
-  is.
+  is. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
 - **Undo for a file's fields** set from Document settings, as a header's change is undone in its document (0063).
+  *Done in [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).*

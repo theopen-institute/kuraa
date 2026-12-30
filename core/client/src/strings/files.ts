@@ -48,11 +48,16 @@ export const filesStrings = {
     newFile: 'New file',
     referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} still ${paths.length === 1 ? 'links' : 'link'} to the old place.`,
     newFileMenu: (where: string) => `New file${where}…`,
+    /** On a document (1115): one made right after it in its folder. */
+    newAfter: 'New document after…',
     /** A document read by its maker alone (0687), made at once. */
     newPrivateMenu: (where: string) => `New private file${where}`,
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,
+    /** A folder read by its maker alone (1111): its name asked, and its item in a menu. */
+    newPrivateFolder: 'New private folder',
+    newPrivateFolderMenu: (where: string) => `New private folder${where}…`,
     addFilesMenu: (where: string) => `Add files${where}…`,
     /** Moved into a folder chosen from a list (0312): as a drag does, for a finger or the keyboard. */
     moveTo: 'Move to…',
@@ -93,14 +98,26 @@ export const filesStrings = {
     /** Several chosen together deleted at once (0989): the note, and the step. */
     deletedSeveral: (n: number) => `Deleted ${count(n, 'item', 'items')}.`,
     deleteSeveral: (n: number) => `delete ${count(n, 'item', 'items')}`,
+    copy: (name: string) => `copy ${quote(name)}`,
+    copySeveral: (n: number) => `copy ${count(n, 'item', 'items')}`,
     arrange: (folder: string) => (folder ? `arrange ${quote(folder)}` : 'arrange the top level'),
     newFolder: (name: string) => `new folder ${quote(name)}`,
     newFile: (name: string) => `new file ${quote(name)}`,
+    fields: (name: string) => `change the fields of ${quote(name)}`,
     undone: (said: string) => `Undone: ${said}.`,
     redone: (said: string) => `Redone: ${said}.`,
     /** Several undone together, some not (1000 A15): which, and why the first failed; Undo tries them again. */
     notUndone: (said: string[], why: string) => `Not undone: ${said.join(', ')}. ${why}`,
   }, 'fileUndo'),
+
+  /** A document's own files (0109, 1109), from its ⋯ menu. */
+  ownFiles: messages('core', {
+    menu: 'Files…',
+    title: (name: string) => `Files in ${quote(name)}`,
+    open: 'Open',
+    remove: (name: string) => `Remove ${name}`,
+    none: 'No files.',
+  }, 'ownFiles'),
 
   newFile: messages('core', {
     title: 'New file',
@@ -163,6 +180,14 @@ export const filesStrings = {
     add: (n: number) => (n === 1 ? 'Add file' : `Add ${n.toLocaleString()} files`),
     more: (n: number) => `and ${n.toLocaleString()} more`,
     unreadable: 'it could not be read. Use Import… for a folder.',
+    /** Pasted or dropped in a document's text (1111), after "Could not add Notes:". */
+    notReadHere: 'it could not be read. Add a folder to the file list instead.',
+    /** A dropped folder's name taken by a folder there (1111): the two merged, or both kept. */
+    folderThere: (names: string[]) => (names.length === 1
+      ? `There is a folder named ${quote(names[0]!)} here already. Merge them, or keep both? Merging replaces no files.`
+      : `${names.length} of these folders are here already. Merge them, or keep both? Merging replaces no files.`),
+    merge: 'Merge',
+    keepBoth: 'Keep both',
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
     /** Many files being added (0853): how far it has come, and then that it is done. */
     adding: (done: number, of: number) => (done ? `Adding files: ${done.toLocaleString()} of ${of.toLocaleString()}…` : `Adding ${of.toLocaleString()} files…`),

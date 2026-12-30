@@ -4,6 +4,10 @@ area: formats
 ---
 # 0765 · Office documents drawn as printed, in their own fonts
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1109](1109-ten-more-open-questions-answered.md).
+<!-- /made -->
+
 > Adds to [0219](0219-office-documents.md) (office documents drawn and edited by LibreOffice) and
 > [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) (Word files drawn as typed).
 
@@ -54,5 +58,5 @@ for LibreOffice's next start, as does one too large to carry.
 ## Not decided
 
 - Whether a person may turn the fetching from Google Fonts off. Not asked for; it would be a setting of the office
-  documents component's own.
+  documents component's own. *Settled by [1109](1109-ten-more-open-questions-answered.md).*
 - Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.

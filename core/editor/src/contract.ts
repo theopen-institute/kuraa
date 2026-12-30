@@ -3,9 +3,10 @@
 // of its own, text-editor (0423), and its points are declared here, apart from it, so that a component contributes to
 // them without depending on that component (0418 §3). Types and tokens only: no code of the editor's.
 //
-//   editor.plugins 1.3     what a component does in each open document: plugins, at-cursor, the margin, what it does
+//   editor.plugins 1.4     what a component does in each open document: plugins, at-cursor, the margin, what it does
 //                          with the selection (the text's right-click menu, 0791), its editor commands (1.1: isRemote;
-//                          1.2: a margin mark's testid; 1.3: the margin told whether its pane is narrow)
+//                          1.2: a margin mark's testid; 1.3: the margin told whether its pane is narrow; 1.4: the documents
+//                          shown as one text with it)
 //   editor.overTitle 1.1   a part of the band over a document's title, and what it offers in the row above it (1.1:
 //                          several offers, and those that change nothing, 0530)
 //   editor.underTitle 1.0  a part of the line under a document's title
@@ -14,7 +15,8 @@
 //
 // And two services, which a page part asks for by its token (`ctx.service(EDITOR_EMBED)`, 0468, its manifest naming it):
 //
-//   editor.embed 1.0       an editor of the core's inside a contribution: a document's, live, or text that is no file
+//   editor.embed 1.2       an editor of the core's inside a contribution: a document's, live, or text that is no file
+//                          (1.1: one of several shown as one text, and when it is open)
 //   shown.view 1.1         a file shown as it is, by its format's view: a workspace's, or bytes from elsewhere; a
 //                          layer of the component's over each of its pages (1.1, 0426 H9)
 //
@@ -43,10 +45,13 @@ import type { EditorView } from 'prosemirror-view';
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 export const POINTS = Object.freeze({
-  'editor.plugins': '1.3', // contribution point
+  // editor.plugins 1.4 (1115): the documents shown as one text with it (`EditorDocument.together`).
+  'editor.plugins': '1.4', // contribution point
   'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
-  'editor.embed': '1.0', // service point
+  // editor.embed 1.1 (1115): the documents a view shows as one text (`EmbedOptions.together`), and when an editor is open
+  // (`EmbeddedEditor.opened`). 1.2 (1116): an editor's command done in it (`EmbeddedEditor.run`).
+  'editor.embed': '1.2', // service point
 } as const);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -142,6 +147,32 @@ export interface EditorDocument {
    * for a past version, where nothing is edited. @since editor.plugins 1.1
    */
   isRemote?(tr: Transaction): boolean;
+  /**
+   * The documents shown as one text with this one, itself among them (0148: the Text view's), the same object for each
+   * of them: what a component does over them all (find's bar, 1115). Absent for a document shown on its own.
+   * @since editor.plugins 1.4
+   */
+  together?: DocumentsTogether;
+}
+
+/**
+ * Documents shown one after another as one text by a component's view (0148), each in an editor of its own, made as it
+ * is read: given with each editor (`EmbedOptions.together`), and by it to what works in it (`EditorDocument.together`).
+ * Since editor.embed 1.1 and editor.plugins 1.4.
+ */
+export interface DocumentsTogether {
+  /** Their paths, in the order shown, those with no editor yet among them. */
+  paths(): string[];
+  /**
+   * A document's editor made, where it has none yet: whether it is open (`EmbeddedEditor.opened`). False where it is
+   * not among them, or could not be opened.
+   */
+  open(path: string): Promise<boolean>;
+  /**
+   * The view's element for what goes over an editor's top right, in place of each editor's own: at the top of what the
+   * view shows, however far it is scrolled, so that what is over one document stays as another is gone to.
+   */
+  over(): HTMLElement | null;
 }
 
 /**
@@ -387,6 +418,8 @@ export interface EmbedOptions {
   onGone?(to: string | null): void;
   /** Smaller, with no page margins and no title line (0210: a document's notes, in a narrow column). */
   compact?: boolean;
+  /** The documents the view shows as one text, this one among them (1115): one object for them all. @since editor.embed 1.1 */
+  together?: DocumentsTogether;
 }
 
 /** What an editor of text that is not a file is given (`editor.embed`'s `text`, 0177). @since editor.embed 1.0 */
@@ -421,6 +454,14 @@ export interface EmbeddedEditor {
   view(): EditorView | null;
   /** The cursor put in it: at its start (its title, where it shows one) or its end. Once it is open, if it is not yet. */
   focus(at?: 'start' | 'end'): void;
+  /**
+   * Resolves once it is open and who may change it is known (its view's `editable`): true; false where it could not be
+   * opened, or was taken down before (1115).
+   * @since editor.embed 1.1
+   */
+  readonly opened: Promise<boolean>;
+  /** An editor's command (a feature's, by its ids) done in it, as its keys do: whether it could be. @since editor.embed 1.2 */
+  run(feature: string, id: string): boolean;
   /** Taken down: its room left, its element emptied. */
   destroy(): void;
 }
@@ -466,6 +507,12 @@ export interface ShownViewOptions {
    * takes no pointer itself: what is drawn in it takes it where it says so (`pointer-events`). @since shown.view 1.1
    */
   layer?(page: ShownPageLayer): (() => void) | void;
+  /**
+   * What can be done with a passage selected in it, where its view names places (1117: a library's PDF quoted): offered
+   * where a workspace's file offers its features' (0794), in its right-click menu after Copy, and on a touch screen in a
+   * bar at the foot of the element, which is to be a containing block (`position: relative`). @since shown.view 1.4
+   */
+  selectionActions?(selection: FileSelection, places: FilePlaces): FeatureMenuItem[];
 }
 
 /** A page of a file shown, as its layer is given it (`ShownViewOptions.layer`): format-kit's `PageLayer`. @since shown.view 1.1 */

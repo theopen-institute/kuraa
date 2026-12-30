@@ -95,6 +95,8 @@ export const peopleStrings = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'Connected through another device in the workspace.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
+    /** Those not seen for three months (1109), folded in a list of devices. */
+    longUnused: (n: number) => `Not used for months (${n})`,
     /** Whether it has this computer's latest work (0551): connected, as it says its branch; else when it last had. */
     synced: 'synced',
     syncedTitle: 'It has all your work from this computer.',
@@ -279,12 +281,12 @@ export const peopleStrings = {
     proposed: (words: string) => `Waiting for a reader to agree: ${words} would read it too.`,
     proposedYes: 'Let them read it',
     proposedNo: 'No',
-    /** New private file (0687), the first time, for anyone but the owner: what it hides and what it does not. */
-    privateNotice: 'Only you will see this file in your list. The owner and the servers can still read it.',
+    /** New private file (0687) or folder (1111), the first time, for anyone but the owner: what it hides and what it does not. */
+    privateNotice: 'Only you will see this in your list. The owner and the servers can still read it.',
     /** Where private files are sealed in a workspace not sealed (0938): kept from the servers, not from the owner. */
-    privateNoticeEncrypted: 'Only you will see this file in your list. The owner can still open it. The servers can’t.',
+    privateNoticeEncrypted: 'Only you will see this in your list. The owner can still open it. The servers can’t.',
     /** Sealed, where the owner reads everything by the workspace's rule (0073, step 5). */
-    privateNoticeOwnerReads: 'Only you will see this file in your list. The owner can still open it.',
+    privateNoticeOwnerReads: 'Only you will see this in your list. The owner can still open it.',
     privateCreate: 'Create',
     privateDontShow: 'Don’t show this again on this device',
     locked: 'Only whoever set this, or the owner, can change who reads it.',

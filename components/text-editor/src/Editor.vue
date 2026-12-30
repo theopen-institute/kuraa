@@ -54,10 +54,11 @@ import UnderTitle from './UnderTitle.vue';
 import OverTitle from './OverTitle.vue';
 import { marginLayout } from './margin.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
-import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type FeatureAtCursor, type MarginItem, type MarginRoom } from '@kuraa-writer/editor/contract';
+import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type DocumentsTogether, type FeatureAtCursor, type MarginItem, type MarginRoom } from '@kuraa-writer/editor/contract';
 import { CODE_RUNNER, lateRunner } from '@kuraa-writer/code/contract';
 import { readOnlyGuard } from './readOnly.js';
 import { blackClipboard } from './clipboard.js';
+import { atomKeys } from './atoms.js';
 import { escapeUntaken } from './escape.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
 import { formatBarFades, formatBarShown } from './barFade.js';
@@ -83,6 +84,10 @@ const props = defineProps<{
   embedded?: boolean;
   /** Told where its file went (renamed, moved: its path; deleted: null), inside a component's view (`EmbedOptions.onGone`). */
   onGone?: (to: string | null) => void;
+  /** Told once it is open and who may change it is known (true), or that it could not be opened, inside a component's view (`EmbeddedEditor.opened`). */
+  onOpened?: (open: boolean) => void;
+  /** The documents the component's view shows as one text, this one among them (`EmbedOptions.together`, 1115). */
+  together?: DocumentsTogether;
 }>();
 /** The questions its format's editor module asks, as its part's window asks them (0423 step 4: no modal of the client's). */
 const questions = questionsOf(props.ctx.window);
@@ -724,6 +729,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       openLink: (href) => ctx.window.openLink(href, path),
       format: commands,
       isRemote: pm.isRemote,
+      together: props.together,
     });
     featureEditors = opened.editors;
     featuresHere.value = featureEditors.filter((f) => f.state).map((f) => f.id).join(' ');
@@ -746,7 +752,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const headerBlock = type.header?.block;
     const plugins = layout
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
+      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, atomKeys(), historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     // Where the line being written sits on the screen (caretPlace.ts, 0558): out of the bottom quarter, and kept where it is as the text is laid out anew.
@@ -760,7 +766,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !readOnly.value,
-      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service(KURAA_BLOCKS), keepDrawings: !draft, ask: ctx.window.ask }, rows),
+      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service(KURAA_BLOCKS), keepDrawings: !draft }, rows),
       // A document that may not be changed takes the focus (a reader comments on a passage of it, 0082): only then is a
       // selection in it the view's, and what features offer beside it shown.
       attributes: () => ({
@@ -885,6 +891,10 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
     revealAsked = false;
     frame.opened(openDocument);
+    // Not where it was opened again meanwhile, as who may change it was said: said then.
+    if (props.onOpened) void live.mayChangeSaid.then(() => {
+      if (!cancelled) props.onOpened?.(true);
+    });
     // First opened with nothing of the kind, and no place to go back to: the cursor at the end of its text, the page
     // shown from its top (or as the preview was scrolled) all the same (0641, 0905), the engine's own scroll to the caret undone, then and a frame on.
     if (first && !back && !typingAt && !revealAsked && !showSource.value && mayTakeFocus(focusAsOpening)) {
@@ -913,6 +923,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       error.value = err;
       loading.value = false;
       preview.value = null;
+      props.onOpened?.(false);
     }
   });
 
@@ -1200,10 +1211,14 @@ const scroller = useTemplateRef<HTMLDivElement>('scroller');
 const overs = useTemplateRef<HTMLDivElement>('overs');
 /** How to stop the layer over this editor, while it is drawn. */
 let overStops: (() => void)[] = [];
-/** The layer for the surfaces that go over an editor (0417 §2: find's bar, opened by its id over this one): over the rich view only. */
+/**
+ * The layer for the surfaces that go over an editor (0417 §2: find's bar, opened by its id over this one): over the rich
+ * view only; for one of several shown as one text, over them all (1115).
+ */
 function drawOvers(v: EditorView) {
   stopOvers();
-  if (overs.value) overStops.push(props.ctx.window.overEditor(overs.value, v));
+  const at = props.together?.over() ?? overs.value;
+  if (at) overStops.push(props.ctx.window.overEditor(at, v));
 }
 function stopOvers() {
   for (const s of overStops.splice(0)) s();
@@ -1412,7 +1427,7 @@ function menuItems(feature: string, entries: FeatureMenuEntry[]): FeatureMenuIte
 }
 
 /** The text's right-click menu's words (0791), in the language shown now. */
-const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, paste: S.menu.paste, noSuggestions: S.menu.noSuggestions, learn: S.menu.learn, changeBack: S.menu.changeBack });
+const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, copyImage: S.menu.copyImage, paste: S.menu.paste, noSuggestions: S.menu.noSuggestions, learn: S.menu.learn, changeBack: S.menu.changeBack });
 /**
  * The text's right-click menu (0791), at a point of the page, for the selection as it now is: the spelling of the word
  * there (the device's spell checker, where the page can ask it), Cut, Copy and Paste, what features offer with the

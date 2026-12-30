@@ -49,6 +49,9 @@ const FORMAT = 'format:';
 /** The workspaces' commands (0909: `core:workspace:<id>`), in Go beneath Back and Forward, a line between. */
 const WORKSPACE = 'core:workspace:';
 
+/** The panes and tabs gone to and moved by direction (1117): by their keys and Go to file's list, not ten lines more in View. */
+const BY_DIRECTION = /^core:(pane|move-pane|move-tab):/;
+
 /** The order of the menus Kuraa's items are in: the app's own where it has them, else Kuraa's own, before Window. */
 const ORDER = ['app', 'file', 'edit', 'view', 'go', 'document', 'tools', 'window', 'help'];
 const LABELS: { readonly [id: string]: string } = { go: S.go, document: S.document, tools: S.tools };
@@ -79,6 +82,8 @@ export function menusOf(commands: PaletteCommand[]): MenuBarMenu[] {
     const item: MenuBarItem = { id: c.id, label: c.label, ...(keys ? { keys } : {}), ...(c.disabled ? { disabled: true } : {}) };
     if (c.id.startsWith(WORKSPACE)) {
       workspaces.push(item);
+    } else if (BY_DIRECTION.test(c.id)) {
+      continue;
     } else if (c.id.startsWith('core:') || c.id.startsWith(FORMAT)) {
       const menu = PLACE[c.id] ?? 'document';
       menus.set(menu, [...(menus.get(menu) ?? []), item]);

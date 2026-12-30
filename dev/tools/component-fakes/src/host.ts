@@ -165,6 +165,8 @@ export interface FakeHostOptions extends FakeBaseOptions {
   bytes?: { [path: string]: Uint8Array };
   /** Documents open in rooms here, as their rooms have them now (`live`). */
   live?: { [path: string]: string };
+  /** What the workspace is called: Workspace where unsaid. */
+  workspaceName?: string;
   /** The export styles the host's components bring (0471, step 4): none where unsaid. */
   exportStyles?: BroughtExportStyle[];
   /**
@@ -188,6 +190,8 @@ export interface FakeHostOptions extends FakeBaseOptions {
   /** What the components in use contribute to its own points, by the point's id. */
   contributions?: { [point: string]: Contributed<unknown>[] };
   shownText?: { [path: string]: ShownText };
+  /** The fields of files that are not documents, by path. */
+  fileFields?: { [path: string]: { [field: string]: Json } };
   history?: FeatureHistory;
   edited?: EditedDocument[];
   deviceData?: DeviceDataShelf | null;
@@ -300,6 +304,12 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       },
     },
     shownText: async (path) => o.shownText?.[path] ?? null,
+    fields: async (path) => {
+      const text = files.get(path);
+      if (text === undefined) return null;
+      const header = o.typeOf?.(path)?.header;
+      return header && typeof text === 'string' ? ((header.read(text) ?? {}) as { [field: string]: Json }) : (o.fileFields?.[path] ?? {});
+    },
     write: async (path, text, w) => {
       check(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${path}` : `writes ${path}`);
       const before = files.get(path) ?? null;
@@ -360,6 +370,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       if (changes.length) commit(changes.map((c) => c.path), w?.message ?? 'Change headers', w?.by);
     },
     list: async () => [...files.keys()],
+    workspaceName: () => o.workspaceName ?? 'Workspace',
     typeOf: (path) => o.typeOf?.(path),
     convert: async (name, bytes, c) => {
       check('workspace.create', `converts ${name} to add it`);

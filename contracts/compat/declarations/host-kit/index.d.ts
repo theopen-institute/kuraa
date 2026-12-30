@@ -80,10 +80,22 @@ interface SentComment {
     text: string;
     /** A highlight kept, with nothing written: only its passage highlighted, no box. */
     highlightOnly?: boolean;
+    /** Its replies, in order; `date`, when each was made (`@since kuraa.run.renderers 1.4`). */
     replies: {
         by: string;
         text: string;
+        date?: string;
     }[];
+    /**
+     * When it was made, ISO 8601.
+     * @since kuraa.run.renderers 1.4
+     */
+    date?: string;
+    /**
+     * Its thread is resolved: sent to what can mark it so (Word), and not to what cannot.
+     * @since kuraa.run.renderers 1.4
+     */
+    resolved?: boolean;
     /**
      * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
      * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins
@@ -479,7 +491,7 @@ interface ShownType {
  * false), by name.
  */
 interface ShownProperties {
-    /** Where they are kept, in a phrase for people: 'in the file, as its custom properties'. */
+    /** Where they are kept, in a phrase for people: 'in the file, as its properties'. */
     where: string;
     /** The fields in one of its files' bytes ({} for none); null where the bytes are not a file it reads. Never throws. */
     read(bytes: Uint8Array): Promise<Record<string, unknown> | null>;
@@ -1636,12 +1648,18 @@ type ConvertedFile = {
         name: string;
         bytes: Uint8Array;
     }[];
-    /** The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`). */
+    /**
+     * The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`); a reply naming the
+     * comment its thread begins with (`replyTo`), and that one saying whether the thread is resolved (both
+     * `@since kuraa.host 6.9`).
+     */
     comments?: {
         id: string;
         body: string;
         author: string | null;
         date: string | null;
+        replyTo?: string;
+        resolved?: boolean;
     }[];
 } | {
     ok: false;
@@ -1765,7 +1783,8 @@ interface NewFile {
     /**
      * The workspace file it is a copy of, where it is one (0604: a field memo begun as its observation): said in its
      * commit, so that what reads the history (the words written) counts it against that file, not as all new. A file
-     * that is not in the workspace is refused. @since kuraa.host 6.3
+     * that is not in the workspace is refused. Read by whoever reads that one, unless its folder says who (1112).
+     * @since kuraa.host 6.3
      */
     copiedFrom?: string;
 }
@@ -1977,6 +1996,15 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      */
     shownText(path: string): Promise<ShownText | null>;
     /**
+     * A file's fields wherever it keeps them (0766): a document's in its header (as its open room has it), an Office
+     * file's in the file, any other's (a PDF's, a picture's) beside it. `{}` where it has none; null where there is no
+     * such file here, or they cannot be read.
+     * @since kuraa.host 6.10
+     */
+    fields(path: string): Promise<{
+        [field: string]: Json;
+    } | null>;
+    /**
      * Write one of its own files (this host's person's own file beside a
      * document that exists, or one it declared), whole, or remove it (null):
      * checked against who may change it, committed (credited to `by`), kept in
@@ -2052,6 +2080,11 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
     }): Promise<void>;
     /** The workspace's files this device holds. */
     list(): Promise<string[]>;
+    /**
+     * What the workspace is called.
+     * @since kuraa.host 6.8
+     */
+    workspaceName(): string;
     /**
      * The type of a file, as this host opens it (among the formats it has on),
      * or undefined: what it is, asked of its type rather than guessed from its
@@ -2360,10 +2393,11 @@ interface CompiledFolder {
     /**
      * Its documents' comments asked for (0999: a Word book with comments): the core puts each document's in, as the
      * features in use give them (`DOCUMENT_COMMENTS`), each on its words in that document's part of the book (by its
-     * anchor), where what renders it puts comments into the format.
+     * anchor), where what renders it puts comments into the format. True: everyone's; `mine` (1.2): only those of the
+     * person whose device this is.
      * @since kuraa.compile-folder 1.1
      */
-    comments?: boolean;
+    comments?: boolean | 'mine';
 }
 /** What a render is of, for links in it to be resolved (0182). */
 interface RenderOf {
@@ -2447,10 +2481,18 @@ declare const MOVED_IN: _kuraa_writer_feature_kit.ContributionPoint<MovedIn>;
  * document, ＋), by its path, the file not made yet. Asked of the one that fills the slot (`draftText`) as its room
  * opens; null for none. The host begins the draft with that text, the fields features give a new document
  * (`NEW_DOCUMENT`) set in its header; it is still written only once something is typed in it. Never throwing (one that
- * throws or rejects is logged and taken as giving none).
+ * throws or rejects is logged and taken as giving none). `by`: who makes it, where the host was told.
  */
 interface DraftText {
-    text(path: string): Promise<string | null> | string | null;
+    text(path: string, by?: DraftBy | null): Promise<string | null> | string | null;
+}
+/**
+ * Who makes a draft, as their page says: their name, and the day it is where they are (YYYY-MM-DD).
+ * @since kuraa.draft-text 1.1
+ */
+interface DraftBy {
+    name: string;
+    date: string;
 }
 /** `kuraa.draft-text` 1.x, a contribution point: the text a new draft begins with. */
 declare const DRAFT_TEXT: _kuraa_writer_feature_kit.ContributionPoint<DraftText>;
@@ -2469,16 +2511,16 @@ declare const RENDER_LINKS: _kuraa_writer_feature_kit.ContributionPoint<RenderLi
  * render), everyone's this device holds: each comment or highlight with something written, on its passage or the
  * whole document, with its replies, by whose own file it is in, by the name the workspace knows them by (`names`, by
  * identity ID; else the name written in it). By document, for the documents asked for; none for one with none. Asked
- * of every feature in use, in turn: what each gives is put in.
+ * of every feature in use, in turn: what each gives is put in. `of` (1.1): only this person's, by identity ID.
  */
 interface DocumentComments {
     comments(paths: readonly string[], names: {
         readonly [person: string]: string;
-    }): Promise<{
+    }, of?: string): Promise<{
         [path: string]: SentComment[];
     }>;
 }
-/** `kuraa.document-comments` 1.x, a contribution point: documents' comments, for a book's render (0999). */
+/** `kuraa.document-comments` 1.x, a contribution point: documents' comments, for a book's render (0999) or a document's (1118). */
 declare const DOCUMENT_COMMENTS: _kuraa_writer_feature_kit.ContributionPoint<DocumentComments>;
 /**
  * `kuraa.outside-links` 1.x, a contribution point: its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
@@ -2871,7 +2913,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.7";
+    readonly 'kuraa.host': "6.10";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";
@@ -2884,13 +2926,13 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.rendered': "1.0";
     readonly 'kuraa.document-types': "1.0";
     readonly 'kuraa.workspaces': "1.0";
-    readonly 'kuraa.compile-folder': "1.1";
+    readonly 'kuraa.compile-folder': "1.2";
     readonly 'kuraa.new-document': "1.0";
     readonly 'kuraa.send-back': "1.0";
     readonly 'kuraa.moved-in': "1.0";
-    readonly 'kuraa.draft-text': "1.0";
+    readonly 'kuraa.draft-text': "1.1";
     readonly 'kuraa.render-links': "1.0";
-    readonly 'kuraa.document-comments': "1.0";
+    readonly 'kuraa.document-comments': "1.1";
     readonly 'kuraa.outside-links': "1.0";
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
@@ -2912,4 +2954,4 @@ declare const SERVED: Readonly<{
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
 export { COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, GIT_SITES, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVER_REQUEST_KIND, SERVER_WHO, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route, serverRequest, serverRoute };
-export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftBy, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

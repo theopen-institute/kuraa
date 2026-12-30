@@ -411,13 +411,21 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
   color: var(--muted); opacity: 0.9; user-select: none; pointer-events: none;
 }
 
-/* An inline atom shown as a chip (a citation, inline math, raw markup: nodeviews.ts' AtomView), double-clicked to edit. */
+/* An inline atom shown as a chip (a citation, inline math, raw markup: atoms.ts), its source changed in a field in its place (1117). */
 .editor-atom { font: 0.85em var(--mono); font-variation-settings: var(--mono-axes); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
 /* Math typeset (0495): a formula in the line, in the text's colour, the chip only where it cannot be typeset (in the
    deleted colour, why in its tooltip); a block's formula where its drawing would be, its TeX above it while edited. */
 .editor-atom.editor-atom-typeset { font: inherit; background: none; padding: 0 0.05em; border-radius: var(--r-4); }
 .editor-atom.editor-atom-typeset:hover, .ProseMirror-selectednode > .editor-atom.editor-atom-typeset, .editor-atom.editor-atom-typeset.ProseMirror-selectednode { background: var(--accent-soft); }
 .editor-atom.editor-atom-failed { color: var(--tok-deleted); }
+.editor-atom.editor-atom-editing { position: relative; display: inline-block; max-width: 100%; }
+.editor-atom-field { font: inherit; color: inherit; background: none; border: 0; padding: 0; max-width: 100%; field-sizing: content; }
+.editor-atom-field:focus { outline: none; }
+.editor-atom.editor-atom-editing:focus-within { outline: 1px solid var(--accent); }
+/* The formula as it is typed, or why it cannot be typeset, below its field and over the text. */
+.editor-atom-drawn { position: absolute; z-index: 3; top: calc(100% + 3px); left: 0; width: max-content; max-width: min(28rem, 80vw); overflow-x: auto; padding: var(--sp-4) var(--sp-8); font: inherit; font-size: var(--fs-16); background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-5); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); }
+.editor-atom-drawn[hidden] { display: none; }
+.editor-atom-drawn.editor-atom-why { font-size: var(--fs-12); color: var(--tok-deleted); white-space: normal; }
 .editor-typeset .katex { font-size: 1.1em; }
 .editor-typeset .katex-display { margin: 0; }
 span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }

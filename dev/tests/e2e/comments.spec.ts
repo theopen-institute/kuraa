@@ -2,7 +2,7 @@
 // turned on for the workspace, a passage selected and commented on in a box beside it, the comment kept
 // in the commenter's own file beside the document (a W3C AnnotationPage), never in the document; its
 // thread opened from its bubble, replied to and edited there; the panel; a comment on the whole document;
-// the workspace's newest; comments turned off and on again on their own; taken away again.
+// the workspace's newest; a thread resolved and reopened; comments turned off and on again on their own; taken away again.
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -289,6 +289,74 @@ test('comments: a reply box open in the panel leaves the focus where the person 
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
 });
 
+// A thread resolved: gone from the text, the margin and the panel's list, kept folded in the panel, from which it is
+// read and reopened; so too one in the text, and one that someone else began (Ben, whose file is not touched).
+test('comments: a thread resolved is folded away for everyone, and reopened', async ({ page }) => {
+  const path = `comments-resolved-${Date.now().toString(36)}.md`;
+  const BEN = 'b'.repeat(64);
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'After the flood, I never trusted the council.\n\nNobody came for us.\n' }) })).status).toBe(201);
+  const folder = join(E2E.dir, `${path}.annotations`);
+  mkdirSync(folder, { recursive: true });
+  const bens = `${JSON.stringify({ '@context': 'http://www.w3.org/ns/anno.jsonld', id: `@${BEN}.jsonld`, type: 'AnnotationPage', items: [
+    { id: 'urn:uuid:bbbbbbbb-0000-4000-8000-000000000002', type: 'Annotation', motivation: 'commenting', created: '2026-11-01T10:00:00.000Z', modified: '2026-11-01T10:00:00.000Z', creator: { id: `urn:kuraa:person:${BEN}`, type: 'Person', name: 'Ben' }, body: { type: 'TextualBody', value: 'Which council?', format: 'text/markdown', purpose: 'commenting' }, target: { source: `../${path}`, selector: [{ type: 'TextQuoteSelector', exact: 'the council' }] } },
+  ] }, null, 2)}\n`;
+  writeFileSync(join(folder, `@${BEN}.jsonld`), bens);
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await annotationsOn(page, true);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+  const said = () => annotations(path).filter((a) => a.motivation === 'moderating').map((a) => a.body.value);
+
+  // Ben's, from the card its bubble opens: closed, and nothing of it left in the text or the margin.
+  await page.getByTestId('feature-mark').click();
+  await page.getByTestId('comment-thread').getByTestId('thread-resolve').click();
+  await expect(page.getByTestId('comment-thread')).toHaveCount(0);
+  await expect(page.getByTestId('feature-mark')).toHaveCount(0);
+  await expect(editor.locator('.comments-commented')).toHaveCount(0);
+  await expect.poll(said).toEqual(['resolved']);
+  expect(readFileSync(join(folder, `@${BEN}.jsonld`), 'utf8')).toBe(bens);
+
+  // In the panel, folded; unfolded, read and reopened.
+  await editor.locator('p', { hasText: 'Nobody' }).click();
+  await page.keyboard.press(`${mod}+Alt+k`);
+  const panel = page.getByTestId('feature-panel-comments-surface:comments');
+  const resolved = panel.getByTestId('annotations-resolved');
+  await expect(resolved.locator('summary')).toHaveText('Resolved (1)');
+  await expect(resolved.getByTestId('annotations-thread')).toBeHidden();
+  await resolved.locator('summary').click();
+  await expect(resolved.getByTestId('annotations-thread')).toContainText('Which council?');
+  await resolved.getByTestId('annotations-resolve').click();
+  await expect(resolved).toHaveCount(0);
+  await expect(page.getByTestId('feature-mark')).toHaveCount(1);
+  // One word of yours on it, the last.
+  await expect.poll(said).toEqual(['reopened']);
+
+  // Resolved in the panel, then answered there: open again.
+  await panel.getByTestId('annotations-resolve').click();
+  await expect(page.getByTestId('feature-mark')).toHaveCount(0);
+  await resolved.getByTestId('annotations-reply-button').click();
+  await resolved.getByTestId('annotations-text-reply').fill('The old one.');
+  await resolved.getByTestId('annotations-save').click();
+  await expect(resolved).toHaveCount(0);
+  await expect(page.getByTestId('feature-mark')).toHaveCount(1);
+
+  // One in the text: its thread gone from it, and there again once reopened.
+  await editor.locator('p', { hasText: 'Nobody' }).click();
+  await page.keyboard.press(`${mod}+Alt+Shift+m`);
+  await page.keyboard.type('Who is us?');
+  await page.keyboard.press('Enter');
+  await editor.getByTestId('inline-thread').getByTestId('inline-resolve').click();
+  await expect(editor.getByTestId('inline-thread')).toHaveCount(0);
+  await resolved.getByTestId('annotations-resolve').click();
+  await expect(editor.getByTestId('inline-thread')).toContainText('Who is us?');
+
+  await annotationsOn(page, false);
+  await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});
+
 // Who a comment is by is whose own file it is in (0136): the name written inside it is the writer's app's to fill,
 // and is shown only where nobody by the file's ID is known (here, a workspace not synced: Ben).
 test('comments: shown as by whose own file they are in, not by the name they give', async ({ page }) => {
@@ -368,6 +436,9 @@ test('comments exported to Word (0216): the document as Word, each comment Word�
   await editor.locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
   const panel = page.getByTestId('feature-panel-comments-surface:comments');
+  // Resolved: folded in the panel, and marked so in Word.
+  await panel.getByTestId('annotations-resolve').click();
+  await expect(panel.getByTestId('annotations-resolved')).toBeVisible();
   const saving = page.waitForEvent('download', { timeout: 60_000 });
   await panel.getByTestId('annotations-export-word').click();
   const download = await saving;
@@ -379,7 +450,18 @@ test('comments exported to Word (0216): the document as Word, each comment Word�
   await download.saveAs(join(dir, 'in.docx'));
   const back = await pandocRenderer.convert!({ scratch: dir, workspace: dir, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} } as never, { input: join(dir, 'in.docx'), comments: true });
   expect(back.markdown).toContain('⟦c:0⟧The sea came in at dawn.⟦/c:0⟧');
-  expect(back.comments).toEqual([expect.objectContaining({ author: 'Ada', body: 'Which dawn?' })]);
+  expect(back.comments).toEqual([expect.objectContaining({ author: 'Ada', body: 'Which dawn?', resolved: true })]);
+  // The same from Export (1118), whose chosen there: yours are Ada's own; none, as before.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-export').click();
+  const dialog = page.getByTestId('preview-panel');
+  await expect(dialog.getByTestId('export-comments')).toHaveValue('none');
+  await dialog.getByTestId('export-comments').selectOption('mine');
+  const again = page.waitForEvent('download', { timeout: 60_000 });
+  await dialog.getByTestId('save-docx').click();
+  await again;
+  await expect(dialog.getByTestId('render-status')).toContainText('With 1 comment.');
+  await dialog.getByTestId('preview-close').click();
   // The document itself as it was.
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe('# Tides\n\nThe sea came in at dawn.\n\nNobody watched.\n');
 

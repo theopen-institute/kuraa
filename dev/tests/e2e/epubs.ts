@@ -65,6 +65,37 @@ export function simpleBook(title: string, chapters: [title: string, body: string
   ]);
 }
 
+/**
+ * A book written as books are found: a chapter of XHTML 1.1 with HTML's entities, anchors closed in themselves, a table,
+ * a verse kept line by line and what is hidden; one that is not well formed, read as HTML; a picture that is a chapter;
+ * one whose file is missing; a type written in capitals; and notes apart from its reading order. Its package names its
+ * parts with a prefix, one of them in a folder of its own with a space in its name. `word` is in the last but one.
+ */
+export function foundBook(word: string): Buffer {
+  const chapters: [id: string, href: string, type: string, name: string | null, text: string][] = [
+    ['one', 'Text/one.xhtml', 'application/xhtml+xml', 'OEBPS/Text/one.xhtml', `<?xml version="1.0" encoding="utf-8"?>\r\n<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">\r
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title><style type="text/css">p { margin: 0 }</style></head><body>
+<h1><a id="c1"/>I.&nbsp;The   Shore</h1><!-- not said --><p>Caf&eacute;s &amp; boats&mdash;the <i>caf\u00e9</i><br/>by the sea, \u{1f30a}\r\nwide.</p>
+<pre>first line\r\n  second line</pre><p hidden="hidden">Hidden.</p><p style="display:none">Nor this.</p>
+<table><tr><td>A</td><td>B</td></tr></table><p><![CDATA[1 < 2]]> and on</p></body></html>`],
+    ['two', 'Text/two.xhtml', 'Application/XHTML+XML; charset=utf-8', 'OEBPS/Text/two.xhtml', '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Two</title></head><body><p>Not well&nbsp;formed<br>a line on & more<p>Another<ul><li>One<li>Two</ul></body></html>'],
+    ['map', 'map.svg', 'image/svg+xml', 'OEBPS/map.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><title>A map</title><text x="0" y="20">North</text></svg>'],
+    ['gone', 'gone.xhtml', 'application/xhtml+xml', null, ''],
+    ['five', 'Text%20apart/five.xhtml', 'application/xhtml+xml', 'OEBPS/Text apart/five.xhtml', xhtml('Five', `<h1>V</h1><p>Long after, the ${word} came back to the caf\u00e9.</p>`)],
+    ['notes', 'notes.xhtml', 'application/xhtml+xml', 'OEBPS/notes.xhtml', xhtml('Notes', '<p>A note apart.</p>')],
+  ];
+  return zip([
+    ['mimetype', 'application/epub+zip'],
+    ['META-INF/container.xml', '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'],
+    ['OEBPS/content.opf', `<?xml version="1.0" encoding="utf-8"?>
+<opf:package xmlns:opf="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id"><opf:metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="id">urn:uuid:5b0c4a0e-0460-4f00-9e00-000000000461</dc:identifier><dc:title>Found</dc:title><dc:language>en</dc:language><opf:meta name="cover" content="none"/></opf:metadata>
+<opf:manifest>${chapters.map(([id, href, type]) => `<opf:item id="${id}" href="${href}" media-type="${type}"/>`).join('')}</opf:manifest>
+<opf:spine>${chapters.map(([id]) => `<opf:itemref idref="${id}"${id === 'notes' ? ' linear="no"' : ''}/>`).join('')}<opf:itemref idref="nowhere"/></opf:spine></opf:package>`],
+    ...chapters.flatMap(([, , , name, text]): [string, string][] => (name ? [[name, text]] : [])),
+  ]);
+}
+
 /** The frame a chapter is drawn in whose text has `words`. */
 export async function chapterWith(page: Page, words: string): Promise<Frame | undefined> {
   for (const f of page.frames()) {

@@ -11,7 +11,7 @@
 import type { Spelling } from '@kuraa-writer/format-kit';
 import type { WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { Node as PMNode } from 'prosemirror-model';
-import { TextSelection } from 'prosemirror-state';
+import { NodeSelection, TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { changeBack, correctionAt } from './replacedWords.js';
 
@@ -19,6 +19,8 @@ import { changeBack, correctionAt } from './replacedWords.js';
 export interface TextMenuWords {
   cut: string;
   copy: string;
+  /** Copy, with an image selected. */
+  copyImage: string;
   paste: string;
   noSuggestions: string;
   learn: string;
@@ -194,7 +196,7 @@ export function clipboardItems(view: EditorView, words: TextMenuWords, refused: 
   };
   return [
     ...(editable ? [{ label: words.cut, edit: 'cut' as const, keys: 'Mod-x', testid: 'text-menu:cut', disabled: !selected, run: byPage('cut') }] : []),
-    { label: words.copy, edit: 'copy' as const, keys: 'Mod-c', testid: 'text-menu:copy', disabled: !selected, run: byPage('copy') },
+    { label: view.state.selection instanceof NodeSelection && view.state.selection.node.type.name === 'image' ? words.copyImage : words.copy, edit: 'copy' as const, keys: 'Mod-c', testid: 'text-menu:copy', disabled: !selected, run: byPage('copy') },
     ...(editable
       ? [{ label: words.paste, edit: 'paste' as const, keys: 'Mod-v', testid: 'text-menu:paste', run: () => void pasteFromClipboard(view).then((ok) => ok || refused('paste')) }]
       : []),

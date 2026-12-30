@@ -5,7 +5,7 @@ import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { bookContents, compileFolder, optionsOf } from '../src/compiling.js';
 
-function fakeContext(files: Record<string, string>, live: Record<string, string> = {}): WorkspaceContext {
+function fakeContext(files: Record<string, string>, live: Record<string, string> = {}, templates: string[] | null = null): WorkspaceContext {
   return {
     list: async () => Object.keys(files).sort(),
     read: async (p: string) => files[p] ?? null,
@@ -14,6 +14,8 @@ function fakeContext(files: Record<string, string>, live: Record<string, string>
     belongsTo: (p: string) => (p.includes('.md.files/') ? p.slice(0, p.indexOf('.md.files/') + 3) : null),
     // No feature in use says a folder has text of its own.
     folderText: () => null,
+    // Templates in use, or not.
+    service: () => templates && { list: async () => templates },
   } as unknown as WorkspaceContext;
 }
 
@@ -45,6 +47,15 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(book.text).toContain('# Boats {#kuraa-document-2}');
   });
 
+  it('leaves out a templates folder in it (0211), but compiles one asked for itself', async () => {
+    const ctx = fakeContext(files, {}, ['novel/coast']);
+    expect((await bookContents(ctx, 'novel')).map((c) => c.path)).toEqual(['novel/b.md', 'novel/a.md']);
+    const book = await compileFolder(ctx, 'novel', {}, 'html');
+    expect(typeof book === 'string' ? book : book.text).not.toContain('Cliffs');
+    const templates = await compileFolder(ctx, 'novel/coast', {}, 'html');
+    expect(typeof templates === 'string' ? templates : templates.text).toContain('# Cliffs');
+  });
+
   it('leaves out what is asked, puts a Word template beside a Word book, and says why there is nothing', async () => {
     const ctx = fakeContext(files);
     const book = await compileFolder(ctx, 'novel', { exclude: ['novel/coast', 'novel/b.md'], referenceDoc: 'novel/house.docx' }, 'docx');
@@ -56,13 +67,29 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(await compileFolder(ctx, 'novel', { exclude: ['novel'] }, 'html')).toMatch(/no documents to compile that are not left out/);
   });
 
+  it('puts the documents that are front matter first, wherever they are, in the tree’s order, and a folder of nothing else gives no heading (1115)', async () => {
+    const book = await compileFolder(fakeContext(files), 'novel', { frontMatter: ['novel/a.md', 'novel/coast/cliffs.md'] }, 'html');
+    if (typeof book === 'string') throw new Error(book);
+    expect(book.text).toBe('---\ntitle: "novel"\n---\n\n::: {#kuraa-document-1 .kuraa-front-matter}\nHigh.\n:::\n\n::: {#kuraa-document-2 .kuraa-front-matter}\nWe came.\n:::\n\n# Boats {#kuraa-document-3}\n\nThe boats.\n');
+    expect(book.anchors).toEqual({ 'novel/coast/cliffs.md': 'kuraa-document-1', 'novel/a.md': 'kuraa-document-2', 'novel/b.md': 'kuraa-document-3' });
+    const without = await compileFolder(fakeContext(files), 'novel', { frontMatter: ['novel/a.md'], exclude: ['novel/a.md'] }, 'html');
+    expect(typeof without === 'string' ? without : without.text).not.toContain('We came');
+  });
+
+  it('makes its top folders parts where asked, a document outside them a chapter still (1116)', async () => {
+    const book = await compileFolder(fakeContext(files), 'novel', { parts: true, numbering: 'chapters', chapterWords: true }, 'html');
+    if (typeof book === 'string') throw new Error(book);
+    expect(book.text).toMatch(/\n# Part I\[: \]\{[^}]+\}coast \{[^}]+\}\n\n# Chapter One: Cliffs [^]*\n# Chapter Two: Boats [^]*\n# Chapter Three: Arrival /);
+  });
+
   it('asks for its documents’ comments for a Word book where asked, and for no other (0999)', async () => {
     const ctx = fakeContext(files);
-    const word = await compileFolder(ctx, 'novel', { comments: true }, 'docx');
-    const html = await compileFolder(ctx, 'novel', { comments: true }, 'html');
+    const word = await compileFolder(ctx, 'novel', { comments: 'everyone' }, 'docx');
+    const html = await compileFolder(ctx, 'novel', { comments: 'mine' }, 'html');
     const plain = await compileFolder(ctx, 'novel', {}, 'docx');
     if (typeof word === 'string' || typeof html === 'string' || typeof plain === 'string') throw new Error('not compiled');
     expect(word.comments).toBe(true);
+    expect(((await compileFolder(ctx, 'novel', { comments: 'mine' }, 'docx')) as typeof word).comments).toBe('mine');
     expect(html.comments).toBeUndefined();
     expect(plain.comments).toBeUndefined();
   });

@@ -49,6 +49,8 @@ test('[[ links to a document by its id, shown as its title as it is now, followe
   await page.keyboard.type(` [[Storm ${stamp}`);
   const picker = page.getByTestId('link-picker');
   await expect(picker.getByTestId(`link-option:${folder}/storm.md`)).toBeVisible();
+  // Its icon beside it, its type's as it has none of its own (1118).
+  await expect(picker.getByTestId(`link-option:${folder}/storm.md`).locator('.links-option-icon svg')).toBeVisible();
   await page.keyboard.press('Enter');
   const links = page.getByTestId('editor').getByTestId('doc-link');
   await expect(links.first()).toHaveText(`Storm ${stamp}`);

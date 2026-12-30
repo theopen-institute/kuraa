@@ -13,6 +13,7 @@ import { browserStorage } from '@kuraa-writer/page-kit';
 import { composer } from './commentbox.js';
 import { lineIcon } from '@kuraa-writer/annotations/contract';
 import { COMMENT_ICON } from './icons.js';
+import { written } from './written.js';
 
 export interface Message {
   id: string;
@@ -37,6 +38,8 @@ export interface Thread {
   messages: Message[];
   /** Whether you may write here (your annotations are kept here). */
   canWrite: boolean;
+  /** Resolved: read from the panel, and offered to be reopened. */
+  resolved?: boolean;
 }
 
 export interface ThreadOptions {
@@ -50,6 +53,8 @@ export interface ThreadOptions {
   send(text: string): void;
   edit(id: string, text: string): void;
   remove(id: string): void;
+  /** Resolve the thread, or reopen it. */
+  resolve(resolved: boolean): void;
   /** One being begun, given up. */
   cancel?(): void;
   /** Whether it is one being begun (no message yet): so for the id 'new', unless said. */
@@ -208,7 +213,7 @@ export function threadView(o: ThreadOptions): ThreadView {
     root.classList.toggle('comments-inline-folded', folded);
     root.setAttribute('aria-label', begun ? (o.newTitle ?? 'A new inline comment') : `A discussion of ${t.messages.length} ${t.messages.length === 1 ? 'message' : 'messages'}`);
 
-    // Its head: what it is, who is in it, and folding it away.
+    // Its head: what it is, who is in it, resolving it, and folding it away.
     const head = make('div', 'comments-inline-head');
     head.append(lineIcon(COMMENT_ICON, 'comments-inline-icon'));
     if (begun) head.append(make('span', 'comments-inline-title', o.newTitle ?? 'New inline comment'));
@@ -223,6 +228,7 @@ export function threadView(o: ThreadOptions): ThreadView {
       }
       head.append(faces);
       if (folded) head.append(make('span', 'comments-inline-who', people.map((m) => m.who).join(', ')));
+      if (t.canWrite) head.append(link(t.resolved ? 'Reopen' : 'Resolve', () => o.resolve(!t.resolved), 'inline-resolve', 'comments-card-link comments-inline-resolve'));
       const fold = link(folded ? 'Show' : 'Fold', () => {
         const ids = loadFolded();
         if (ids.has(o.id)) ids.delete(o.id);
@@ -281,7 +287,11 @@ export function threadView(o: ThreadOptions): ThreadView {
             draw();
           },
         }));
-      } else body.append(make('div', 'comments-inline-text', m.text));
+      } else {
+        const text = make('div', 'comments-inline-text');
+        text.append(...written(m.text));
+        body.append(text);
+      }
       row.append(face, body);
       list.append(row);
     }

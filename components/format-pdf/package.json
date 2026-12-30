@@ -15,7 +15,7 @@
       "formats": ["pdf"]
     },
     "requires": {
-      "kuraa.format": "4.11"
+      "kuraa.format": "4.17"
     },
     "uses": {
       "shown.view": "1.3"

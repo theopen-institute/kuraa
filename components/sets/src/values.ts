@@ -33,7 +33,7 @@ export interface SetItem {
   images?: number;
   /** Its history (0166), where the set shows a column from it. */
   history?: FileHistory;
-  /** Not a document but a file shown as it is (1108: a picture, a PDF): its name for its title, and no fields, nor the set's defaults. */
+  /** Not a document but a file shown as it is (1108: a picture, a PDF): its title the one it was given, else its name; the fields it was given (0766, 1115), and none of the set's defaults. */
   file?: true;
 }
 
@@ -76,7 +76,7 @@ export function coerce(raw: unknown, type: PropertyType): Value {
 
 /** A property's value for a document: its field's, else the property's default (`imputed`: taken, not written). */
 export function valueOf(item: Pick<SetItem, 'fields' | 'history' | 'file'>, p: Property): { value: Value; imputed: boolean } {
-  if (item.file) return { value: null, imputed: false };
+  if (item.file && isInnate(p.key)) return { value: null, imputed: false };
   if (isInnate(p.key)) {
     const stamp = p.key.startsWith('file.created') ? item.history?.created : item.history?.modified;
     const value = !stamp ? null : p.key.endsWith('-by') ? stamp.by.join(', ') || null : stamp.date;
@@ -85,13 +85,27 @@ export function valueOf(item: Pick<SetItem, 'fields' | 'history' | 'file'>, p: P
   if (Object.prototype.hasOwnProperty.call(item.fields, p.key) && item.fields[p.key] !== null && item.fields[p.key] !== undefined) {
     return { value: coerce(item.fields[p.key], p.type), imputed: false };
   }
-  return { value: p.default, imputed: true };
+  // A file that is not a document has the fields it was given (1115), and takes none by default.
+  return item.file ? { value: null, imputed: false } : { value: p.default, imputed: true };
 }
 
 /** Whether a document is finished (0165): a checkbox that `finishes` is checked for it, written or by default. */
 export function isFinished(item: Pick<SetItem, 'fields' | 'file'>, properties: readonly Property[]): boolean {
   return properties.some((p) => p.type === 'checkbox' && p.finishes && valueOf(item, p).value === true);
 }
+
+/**
+ * A date's field given another day (1117): what is written after its day (a time: `2026-12-10 14:30`) kept after the new
+ * one, so that a document moved to another day, or its day picked in a field that shows the day alone, keeps its time.
+ */
+export function onDay(raw: unknown, day: string): string {
+  const said = typeof raw === 'string' ? raw.trim() : '';
+  return DATE.test(said) ? day + said.slice(10) : day;
+}
+
+/** A value as it is written in a field that has `raw` now: a date's day as `onDay` gives it, any other as it is. */
+export const asWritten = (raw: unknown, type: PropertyType, value: Value): Value =>
+  type === 'date' && typeof value === 'string' && DATE.exec(value)?.[1] === value ? onDay(raw, value) : value;
 
 /** What a person typed into a property's field, as its value (null: nothing). */
 export function parseInput(text: string, type: PropertyType): Value {
@@ -266,6 +280,20 @@ export function fieldsFor(filters: readonly Filter[], properties: readonly Prope
       else fields[p.key] = was;
     }
   }
+  return fields;
+}
+
+/**
+ * The fields a new document of a set is given: what the conditions set, and the value of the column of the board it is
+ * added in (1116), over what they set of that field; none written where the document has that value by default.
+ */
+export function newFields(filters: readonly Filter[], properties: readonly Property[], title: string, column?: { key: string; value: Value }): Record<string, Value> {
+  const fields = fieldsFor(filters, properties, title);
+  const p = column && properties.find((x) => x.key === column.key);
+  if (!p || isInnate(p.key)) return fields;
+  const value = coerce(column.value, p.type);
+  if (JSON.stringify(value) === JSON.stringify(p.default)) delete fields[p.key];
+  else fields[p.key] = value;
   return fields;
 }
 

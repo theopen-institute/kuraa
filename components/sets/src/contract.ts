@@ -8,6 +8,6 @@
 // the same kinds of field as a set's properties, read and made the same way.
 export { KEY, keyFor, nameFor, PROPERTY_TYPES, readProperty, readSet, setFolder, SET_FILE, type DocumentSet, type Property, type PropertyType, type Sort, type Value } from './set.js';
 // And a list by its columns, as the outline of a folder is too (1118): sorted by one, by its headings.
-export { coerce, dayOf, nextSort, shown, sorted, valueOf, type FileHistory, type SetItem, type Stamp } from './values.js';
+export { asWritten, coerce, dayOf, nextSort, shown, sorted, valueOf, type FileHistory, type SetItem, type Stamp } from './values.js';
 // A document's first and last change, and who made them, from the history (0166): Search's `created:`, `modified:`, `by:`.
 export { historiesFrom, withEdited } from './history.js';

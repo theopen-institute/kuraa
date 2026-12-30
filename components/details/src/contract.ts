@@ -5,7 +5,7 @@
 import { servicePoint } from '@kuraa-writer/feature-kit';
 import type { Property } from '@kuraa-writer/sets/contract';
 
-export { DEFAULT_STATUSES, detailsOfText, labelColour, type Details } from './details.js';
+export { DEFAULT_STATUSES, detailsOf, detailsOfText, labelColour, type Details } from './details.js';
 
 /**
  * What the workspace says of its documents' details (1118): what its fields are called, its statuses, its colours. Each

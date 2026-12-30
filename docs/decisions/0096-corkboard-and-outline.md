@@ -5,7 +5,7 @@ area: interface
 # 0096 · The corkboard and the outline
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0540](0540-a-changed-row-stays-put.md), [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0908](0908-a-folders-card-names-what-is-in-it.md) and [1022](1022-a-testers-reports-of-23-december.md).
+> Changed by [0540](0540-a-changed-row-stays-put.md), [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0908](0908-a-folders-card-names-what-is-in-it.md), [1022](1022-a-testers-reports-of-23-december.md) and [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md).
 <!-- /made -->
 
 **Status: built.** A component, `@kuraa/corkboard` (on by default), and two things the core gives
@@ -70,4 +70,5 @@ arrive, and they ask again.
 Several cards chosen and moved at once; cards in a freeform arrangement; the outline's columns
 chosen, sorted, or widened; a document's own target and words beside its sections (an outline of its
 headings); the view following its folder when the folder is renamed.
-*Partly built in [0178](0178-panes-and-tabs.md); left: all but the view following its folder.*
+*Partly built in [0178](0178-panes-and-tabs.md) and [1117](1117-ten-more-open-questions-choosing-searching-and-moving.md); left: cards in a freeform
+arrangement; the outline's columns; a document's own target and words beside its sections.*

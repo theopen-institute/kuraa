@@ -32,4 +32,4 @@ changes: [0157, 0192]
 
 ## Later
 
-- Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
+- Going to a heading inside a document (`#` then the heading), as 0157 leaves it. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*

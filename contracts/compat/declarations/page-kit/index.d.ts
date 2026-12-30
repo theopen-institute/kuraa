@@ -87,10 +87,22 @@ interface SentComment {
     text: string;
     /** A highlight kept, with nothing written: only its passage highlighted, no box. */
     highlightOnly?: boolean;
+    /** Its replies, in order; `date`, when each was made (`@since kuraa.run.renderers 1.4`). */
     replies: {
         by: string;
         text: string;
+        date?: string;
     }[];
+    /**
+     * When it was made, ISO 8601.
+     * @since kuraa.run.renderers 1.4
+     */
+    date?: string;
+    /**
+     * Its thread is resolved: sent to what can mark it so (Word), and not to what cannot.
+     * @since kuraa.run.renderers 1.4
+     */
+    resolved?: boolean;
     /**
      * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
      * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins
@@ -1047,10 +1059,11 @@ interface RenderService {
      * is joined into one document by the feature that compiles folders (0093,
      * 0126: its COMPILE_FOLDER), as `compile` asks: what that holds
      * is that feature's to say. A document's Word render may put in comments, as
-     * Word's own, each on the words it quotes (0216: `o.comments`).
+     * Word's own, each on the words it quotes (0216: `o.comments`): those given, or those the workspace holds on it,
+     * everyone's or only yours (1118, @since kuraa.renders 1.2).
      */
     render(path: string, format: RenderFormat, compile?: Json, o?: {
-        comments?: SentComment[];
+        comments?: SentComment[] | 'everyone' | 'mine';
     }): Promise<RenderState>;
     /** A document's latest output in a format. */
     output(path: string, format: RenderFormat): Promise<Blob>;
@@ -1279,33 +1292,33 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.2";
-    readonly 'kuraa.page.files': "1.8";
-    readonly 'kuraa.page.window': "1.4";
+    readonly 'kuraa.page.files': "1.11";
+    readonly 'kuraa.page.window': "1.5";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.9";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.3";
+    readonly 'shown.view': "1.5";
     readonly 'kuraa.file-marks': "1.1";
-    readonly 'shell.menus': "2.2";
+    readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
-    readonly 'shell.tabs': "2.2";
+    readonly 'shell.tabs': "2.5";
     readonly 'shell.document-surface': "1.1";
-    readonly 'shell.views': "1.3";
+    readonly 'shell.views': "1.5";
     readonly 'shell.popup-menus': "1.0";
     readonly 'shell.citing': "1.0";
-    readonly 'shell.search': "1.1";
+    readonly 'shell.search': "1.2";
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
     readonly 'kuraa.documents': "1.1";
-    readonly 'kuraa.renders': "1.1";
+    readonly 'kuraa.renders': "1.2";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "2.0";
     readonly 'kuraa.running': "1.0";
     readonly 'kuraa.publications': "1.0";
     readonly 'kuraa.sync-state': "1.4";
-    readonly 'kuraa.rooms': "2.1";
+    readonly 'kuraa.rooms': "2.2";
     readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";
     readonly 'kuraa.backups': "1.1";
@@ -1466,6 +1479,12 @@ interface NavigationFile {
     type: string | null;
     /** A document's title (null: it has none yet); absent for other files. */
     title?: string | null;
+    /**
+     * A file that is no document (a PDF, a picture): the title given it in Document settings, which it is shown by, as a
+     * document is by its own. Absent where none was.
+     * @since kuraa.page.files 1.10
+     */
+    called?: string;
     /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. */
     icon?: string;
     /** Conflicts a merge kept in it, to choose between: absent if none. */
@@ -1640,6 +1659,12 @@ interface SearchField {
      * @since shell.search 1.1
      */
     found?(query: string, any: boolean): void;
+    /**
+     * The open workspace's id, as navigation has it (`TabNavigation.workspaceId`): what the search keeps for this workspace
+     * among its settings for you is kept by it (1117). The field is navigation's: one may not give it.
+     * @since shell.search 1.2
+     */
+    workspaceId?(): string | undefined;
 }
 
 /**
@@ -2149,6 +2174,14 @@ interface PageFiles {
      * @since kuraa.page.files 1.6
      */
     notYours(path: string): boolean;
+    /**
+     * Whether the person may make a file in a folder ('' the top), and so change what is in it but for a file with a
+     * permission of its own (1116): not someone who only reads the workspace (0508), nor in a folder whose permission
+     * names others. As the host says; true where the workspace has no rules, or it does not answer. What it gives is for
+     * what is offered: the host refuses what may not be changed.
+     * @since kuraa.page.files 1.11
+     */
+    mayMakeIn(folder: string): Promise<boolean>;
     /** A file opened, at a range of its text (offsets in its text) if given; where `in` says (0192), else here. */
     open(path: string, at?: {
         from: number;
@@ -2175,10 +2208,12 @@ interface PageFiles {
     move(from: string, to: string): Promise<void>;
     /**
      * A file (or a folder, all in it) deleted, as navigation's Delete… does once the person says so, without asking: the
-     * feature has asked. Committed; anyone with it open is told. Rejects, saying why, where it cannot be.
+     * feature has asked. Committed; anyone with it open is told. Rejects, saying why, where it cannot be. What puts it
+     * back (since kuraa.page.files 1.9, 1109), as an undo does, rejecting where that cannot be; null where nothing of it
+     * was held. The feature undoes with it what it did with the delete (prosemirror-kit's `UNDO_WITH`).
      * @may workspace.delete
      */
-    delete(path: string): Promise<void>;
+    delete(path: string): Promise<(() => Promise<void>) | null>;
     /**
      * A new document in a folder ('' the top), opened with the cursor in its text, as navigation's ＋ makes one: its path
      * once made, or null.
@@ -2437,6 +2472,15 @@ interface PageDrag {
 interface PageWindow extends FeatureWindow {
     /** A folder ('' the top level) shown in the main area, in a folder view (0142): whether it was. */
     showFolder(folder: string, view?: string, o?: {
+        in?: OpenIn;
+    }): boolean;
+    /**
+     * Several files shown together in the main area (0150), as those chosen in the file list are: in a folder view that
+     * offers selections (`view` as `feature:view`, else the one last shown for a selection, else the first). Whether they
+     * were: false where no component gives one.
+     * @since kuraa.page.window 1.5
+     */
+    showFiles(paths: string[], view?: string, o?: {
         in?: OpenIn;
     }): boolean;
     /** One of its pages shown in the main area, in a document's place, with what it is to show (0179): whether it was. */
@@ -2822,8 +2866,12 @@ interface ShellMenus {
     help?: HelpItem[];
     /** Entries for the open document's ⋯ menu, in its group, made as the menu opens. */
     documentMenu?(document: DocumentMenuContext): FeatureMenuEntry[];
-    /** Entries for a file's right-click menu, or a folder's (its path ending in `/`). */
-    fileMenu?(path: string): FeatureMenuEntry[];
+    /**
+     * Entries for a file's right-click menu, or a folder's (its path ending in `/`). `together`: on a row chosen with
+     * others (0150), all of them, in the tree's order; an entry about one file alone is then not for them. An app before
+     * shell.menus 2.3 does not say it.
+     */
+    fileMenu?(path: string, together?: readonly string[]): FeatureMenuEntry[];
 }
 /** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
 declare const SHELL_MENUS_2: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;
@@ -2962,6 +3010,12 @@ interface TabNavigation {
      * paths once added (none: cancelled, or none could be).
      */
     addFiles(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
+    /**
+     * Copy files and folders of the workspace (1111; a folder's path ending in `/`) into a folder ('' the top level): each
+     * a file of its own, a name taken there numbered. Their paths there (none: they could not be, the core having said
+     * why). Since shell.views 1.4 and shell.tabs 2.3: absent from a core before them.
+     */
+    copyInto?(paths: string[], folder: string): Promise<string[]>;
     /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
     rename(path: string): void;
     /**
@@ -2991,11 +3045,16 @@ interface TabNavigation {
     sortByName(folder: string): void;
     /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */
     marks(path: string): FileMark[];
-    /** The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. */
+    /**
+     * The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. What it does to
+     * several, it does to those `together` names, `path` among them (a view whose own cards or rows are chosen, 1117), or
+     * to `path` alone where it names fewer than two; where it is not given, to those chosen in navigation with `path`
+     * (`shownFiles`). `together` since shell.views 1.5 and shell.tabs 2.5: a core before them passes it over.
+     */
     fileMenu(path: string, at: {
         x: number;
         y: number;
-    }): void;
+    }, together?: readonly string[]): void;
     /**
      * Show a folder ('' the top level) in the main area, in a folder view
      * (0096: `feature:view`, as `'corkboard:outline'`; none: the one last
@@ -3035,6 +3094,11 @@ interface FolderTabFrame {
     }[];
     /** This view's own key (`feature:view`). */
     viewKey(): string;
+    /**
+     * Said by a view that has editors in it (documents as one text): an editor's command (find's ⌘F) done in the one
+     * worked in last, or its first, for when the focus is in none; whether it could be. @since shell.tabs 2.4
+     */
+    editorCommands(run: (feature: string, id: string) => boolean): void;
     readonly navigation: TabNavigation;
 }
 /** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 2.0 */
@@ -3526,6 +3590,12 @@ interface Room {
     mayChange(): boolean;
     /** Be told as that changes. Returns how to stop. */
     onMayChange(fn: (may: boolean) => void): () => void;
+    /**
+     * Resolves once the host has said whether the person may change it, or could not be asked: `mayChange` is what holds
+     * from then on, no longer what is shown until it is known. For what changes a document just opened (1115).
+     * @since kuraa.rooms 2.2
+     */
+    readonly mayChangeSaid: Promise<void>;
     /** The file as it is on disk (the preview while the room connects, the Source view's base); '' for a draft. */
     fileText(): Promise<string>;
     /** Each person's companion file of this document with this suffix (0082), as their own files hold them. */

@@ -32,7 +32,8 @@ const literal = (s: string) => `(${s.replace(/[\\()]/g, (c) => `\\${c}`)})`;
 /** A line of a page made a link: to an address outside the PDF (`uri`), or to another of its pages (`toPage`, from 1). */
 export interface PdfLink { page: number; line: number; uri?: string; toPage?: number }
 
-export function pagesPdf(pages: string[][], o: { size?: number; width?: number; height?: number; links?: PdfLink[] } = {}): Uint8Array {
+/** `outline`: its own bookmarks, in order, all at one level. */
+export function pagesPdf(pages: string[][], o: { size?: number; width?: number; height?: number; links?: PdfLink[]; outline?: { title: string; toPage: number }[] } = {}): Uint8Array {
   const size = o.size ?? 12;
   const width = o.width ?? 400;
   const height = o.height ?? Math.max(200, 60 + Math.max(1, ...pages.map((p) => p.length)) * size * 1.5);
@@ -59,6 +60,14 @@ export function pagesPdf(pages: string[][], o: { size?: number; width?: number; 
     objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
   });
   objects.push(...annots);
+  if (o.outline?.length) {
+    const root = objects.length + 1;
+    const item = (i: number) => `${root + 1 + i} 0 R`;
+    const last = o.outline.length - 1;
+    objects[0] = `<< /Type /Catalog /Pages 2 0 R /Outlines ${root} 0 R >>`;
+    objects.push(`<< /Type /Outlines /First ${item(0)} /Last ${item(last)} /Count ${last + 1} >>`);
+    o.outline.forEach((b, i) => objects.push(`<< /Title ${literal(b.title)} /Parent ${root} 0 R${i ? ` /Prev ${item(i - 1)}` : ''}${i < last ? ` /Next ${item(i + 1)}` : ''} /Dest [${pageRef(b.toPage)} /Fit] >>`));
+  }
   objects[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
   let out = '%PDF-1.4\n';
   const at: number[] = [];

@@ -14,6 +14,8 @@ export interface TreeFile {
   path: string;
   type: string | null;
   title?: string | null;
+  /** A file that is no document (a PDF, a picture): the title given it in its fields beside it (0766), where one was (1112). */
+  called?: string;
   /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name), where it has one. */
   icon?: string;
   /** Conflicts a merge kept in it, to choose between: absent if none. */
@@ -117,8 +119,8 @@ export const FILES = {
     body: wire<{ path: string; content: string; private?: true; by?: Asker | null }>(),
     reply: wire<Made>(),
   }),
-  /** A new folder (201), kept by a .gitkeep. */
-  folder: coreRoute({ method: 'POST', path: '/api/folders', body: wire<{ path: string; by?: Asker | null }>(), reply: wire<Made>() }),
+  /** A new folder (201), kept by a .gitkeep; `private` (1111): what is made in it read by its maker alone, an admin's to make. */
+  folder: coreRoute({ method: 'POST', path: '/api/folders', body: wire<{ path: string; private?: true; by?: Asker | null }>(), reply: wire<Made>() }),
   /**
    * A file or folder renamed or moved; for a document, `title` also gives it a new title (`to` may then equal `from`).
    * `by`: whom its commit credits (0902), as every change made in the app is; without it, only git's author for this device.
@@ -129,6 +131,11 @@ export const FILES = {
     body: wire<{ from: string; to: string; title?: string | undefined; by?: Asker | null }>(),
     reply: wire<{ from: string; to: string; commit: string | null; left?: string[] }>(),
   }),
+  /**
+   * Files and folders copied into a folder ('' the top) of the workspace (1111), in one commit (201): where each copy
+   * is, a name taken there numbered. `by`: whom its commit credits.
+   */
+  copy: coreRoute({ method: 'POST', path: '/api/files/copy', body: wire<{ paths: string[]; folder: string; by?: Asker | null }>(), reply: wire<{ copies: { path: string; folder: boolean }[] }>() }),
   /**
    * A file or folder deleted; `unwritten`, a document only if nothing is written in it (0682). `by` and `email`: whom
    * its commit credits (0902), in the query, as a delete has no body.

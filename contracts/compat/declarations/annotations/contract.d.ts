@@ -55,10 +55,10 @@ declare function writePage(items: Item[], person: string): string | null;
 declare const SENT_FROM = "kuraa:sentFrom";
 /**
  * A person's annotations on a document imported from another workspace, as they go back to the document there (0415,
- * step 3): their comments, replies and highlights (codings stay: their codes are the workspace's codebook's), each with
- * its id, named as the document there, and marked as sent from `from`; those sent from it before and gone from `mine`
- * taken away; the rest of their file there as it was. Undefined: nothing to change, or a file that is no page as it
- * stands (0136), left as it is.
+ * step 3): their comments, replies and highlights, and what they resolved (codings stay: their codes are the workspace's
+ * codebook's), each with its id, named as the document there, and marked as sent from `from`; those sent from it before
+ * and gone from `mine` taken away; the rest of their file there as it was. Undefined: nothing to change, or a file that
+ * is no page as it stands (0136), left as it is.
  */
 declare function sentBack(o: {
     person: string;
@@ -122,6 +122,22 @@ declare function shownText(item: Item): string;
 declare const INLINE_CLASS = "inline-comment";
 /** Whether a comment is an inline one: its thread shown in the text. */
 declare function isInline(item: Item): boolean;
+/**
+ * What an annotation says of a comment's thread: resolved (folded away for everyone, and kept), or reopened; null where
+ * it says neither. It is its maker's own, on the comment as a reply is, so whoever may comment may say it, in their own
+ * file. `moderating` is the W3C model's motivation, its text which of the two.
+ * @since annotations.kinds 1.2
+ */
+declare function resolvingOf(item: Item): {
+    id: string;
+    resolved: boolean;
+} | null;
+/**
+ * The comments (their ids) whose threads are resolved, from everyone's annotations: those whose last word is that they
+ * are, so a reply made since opens one again, and two people resolving one at once is one resolved.
+ * @since annotations.kinds 1.2
+ */
+declare function resolvedIn(items: Iterable<Item>): Set<string>;
 /** The code a coding names (its body's source, purpose classifying); null if it names none. */
 declare function codeOf(item: Item): string | null;
 /** What an annotation says: its textual body's text. */
@@ -174,6 +190,11 @@ interface Shown {
     to: number | null;
     /** About a passage no longer found. */
     lost: boolean;
+    /**
+     * A comment whose thread is resolved (`resolvedIn`), by everyone's annotations, whoever's are shown.
+     * @since annotations.kinds 1.2
+     */
+    resolved: boolean;
 }
 /** Whose annotations are shown: the reader's choice (0082), kept in this browser. */
 type Whose = 'everyone' | 'mine';
@@ -381,5 +402,5 @@ declare function lineIcon(path: string, cls: string): SVGElement;
 /** An action under the title: its icon (a line drawing, paths in a 16×16 box), and its label, said in full to a screen reader and as its tooltip. */
 declare function topAction(icon: string, label: string, full: string, testid: string, run: () => void): HTMLElement;
 
-export { CONTEXT, EXTENSION, HOST_KINDS, INLINE_CLASS, KINDS, SENT_FROM, SHOWN, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, authorIn, authorOf, button, codeOf, creator, creatorColourOf, creatorOf, describePages, el, findPassage, fromCodePoints, imageOf, isInline, isPage, isPoint, kindOf, lineIcon, mergePages, namesOf, ownedBy, readPage, screenAt, select, selectorsFor, sentBack, shownText, textForFinding, textOf, toCodePoints, topAction, viewLink, when, whoMade, writePage };
+export { CONTEXT, EXTENSION, HOST_KINDS, INLINE_CLASS, KINDS, SENT_FROM, SHOWN, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, authorIn, authorOf, button, codeOf, creator, creatorColourOf, creatorOf, describePages, el, findPassage, fromCodePoints, imageOf, isInline, isPage, isPoint, kindOf, lineIcon, mergePages, namesOf, ownedBy, readPage, resolvedIn, resolvingOf, screenAt, select, selectorsFor, sentBack, shownText, textForFinding, textOf, toCodePoints, topAction, viewLink, when, whoMade, writePage };
 export type { About, AnnotatedDocument, AnnotatedFile, ClientKind, HostKind, Item, KindEditor, Names, PeopleContext, RoomAnnotation, ScreenBox, Shown, Store, TextPosition, TextQuote, TopPart, ViewLinkDocument, Whose };

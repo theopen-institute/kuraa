@@ -410,8 +410,12 @@ export type ConvertedFile =
       ok: true;
       markdown: string;
       media: { name: string; bytes: Uint8Array }[];
-      /** The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`). */
-      comments?: { id: string; body: string; author: string | null; date: string | null }[];
+      /**
+       * The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`); a reply naming the
+       * comment its thread begins with (`replyTo`), and that one saying whether the thread is resolved (both
+       * `@since kuraa.host 6.9`).
+       */
+      comments?: { id: string; body: string; author: string | null; date: string | null; replyTo?: string; resolved?: boolean }[];
     }
   | { ok: false; message: string };
 
@@ -523,7 +527,8 @@ export interface NewFile {
   /**
    * The workspace file it is a copy of, where it is one (0604: a field memo begun as its observation): said in its
    * commit, so that what reads the history (the words written) counts it against that file, not as all new. A file
-   * that is not in the workspace is refused. @since kuraa.host 6.3
+   * that is not in the workspace is refused. Read by whoever reads that one, unless its folder says who (1112).
+   * @since kuraa.host 6.3
    */
   copiedFrom?: string;
 }
@@ -738,6 +743,13 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    */
   shownText(path: string): Promise<ShownText | null>;
   /**
+   * A file's fields wherever it keeps them (0766): a document's in its header (as its open room has it), an Office
+   * file's in the file, any other's (a PDF's, a picture's) beside it. `{}` where it has none; null where there is no
+   * such file here, or they cannot be read.
+   * @since kuraa.host 6.10
+   */
+  fields(path: string): Promise<{ [field: string]: Json } | null>;
+  /**
    * Write one of its own files (this host's person's own file beside a
    * document that exists, or one it declared), whole, or remove it (null):
    * checked against who may change it, committed (credited to `by`), kept in
@@ -791,6 +803,11 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
   setHeaders(changes: { path: string; fields: { [field: string]: Json } }[], o?: { message?: string; by?: Person | null }): Promise<void>;
   /** The workspace's files this device holds. */
   list(): Promise<string[]>;
+  /**
+   * What the workspace is called.
+   * @since kuraa.host 6.8
+   */
+  workspaceName(): string;
   /**
    * The type of a file, as this host opens it (among the formats it has on),
    * or undefined: what it is, asked of its type rather than guessed from its

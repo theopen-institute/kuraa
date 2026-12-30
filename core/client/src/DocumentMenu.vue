@@ -5,7 +5,7 @@
 // give it (the Outline, the comments, Details), each ticked while open; what
 // components add to do with it (each in a group of its own: composition mode,
 // Export…, the code session's: 0082, 0092; Publish…: 0328); Save version; and the way to its
-// settings (Settings › Document, where its permissions are too: 0646), Open in… another app (0527) and the Markdown
+// settings (Settings › Document, where its permissions are too: 0646), Files… it keeps with it (1109), Open in… another app (0527) and the Markdown
 // and shortcuts sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
 // to someone who may not change it); below them, its words and when it was last saved. A file shown as it is (0764: a
 // PDF, an office document) has the same menu with what is a file's: Open in…, its settings (0766), the shortcuts, Delete…. What is done at a
@@ -35,6 +35,8 @@ const props = defineProps<{
   /** The document's type; null for a file shown as it is (0764: a PDF), whose menu has what is a file's alone. */
   type: DocumentType | null;
   status: RoomStatus | null;
+  /** Whether it can be switched to its source: a document's, or an SVG's code (1116). */
+  hasSource: boolean;
   showSource: boolean;
   /** The formatting bar over the text (0396): shown. */
   formatBar?: boolean;
@@ -46,6 +48,8 @@ const props = defineProps<{
   featureMenu?: { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] };
   /** The device can hand the file to another app (0527: openIn.ts): Open in… is offered. */
   openIn?: boolean;
+  /** It keeps files of its own (0109): Files… is offered. */
+  ownFiles?: boolean;
   /** Lines features add to the foot, above whether it is saved (0094: its word count). */
   featureFooter?: { text: string; testid?: string; title?: string; run?(): void }[];
 }>();
@@ -57,6 +61,8 @@ const emit = defineEmits<{
   help: [];
   /** Open the file in another app (0527). */
   openIn: [];
+  /** The files it keeps with it (1109). */
+  files: [];
   /** Delete the document, once the person says so (0374). */
   remove: [];
   close: [];
@@ -124,8 +130,8 @@ const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
  */
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
-  // A file shown as it is (0764) is seen one way, by its own view: no Source, no formatting bar.
-  if (props.type && !layout.value) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
+  // A file shown as it is (0764) is seen one way, by its own view: no Source (but an SVG's code), no formatting bar.
+  if (props.hasSource) view.push({ label: S.menu.source, checked: props.showSource, testid: 'toggle-source', run: () => then(() => emit('toggleSource')) });
   // The formatting bar over the text (0396), on a computer: a touch screen has its own at the foot while typing.
   if (props.type && !layout.value && !coarse) view.push({ label: S.menu.formatBar, checked: !!props.formatBar, testid: 'toggle-format-bar', run: () => then(() => emit('toggleFormatBar')) });
   const panels: Item[] = (props.featureMenu?.panels ?? []).map((i, n) => ({ label: i.label, keys: i.keys, testid: i.testid, title: i.title, disabled: i.disabled, checked: i.checked, ...(n ? {} : { heading: S.menu.show }), run: () => then(() => i.run()) }));
@@ -138,6 +144,7 @@ const groups = computed<Item[][]>(() => {
   const told = features.filter((g) => g.some((i) => i.note !== undefined));
   const own: Item[] = [
     ...(props.openIn ? [{ label: S.openIn.menu, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
+    ...(props.ownFiles ? [{ label: S.ownFiles.menu, testid: 'menu-own-files', run: () => then(() => emit('files')) }] : []),
     // Every file's settings (0766): a shown file's fields and permissions too.
     { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
     { label: S.menu.help, keys: APP_KEYS.help, testid: 'menu-help', run: () => then(() => emit('help')) },

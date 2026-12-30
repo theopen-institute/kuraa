@@ -4,9 +4,9 @@
 // folders), or kept whole. A part's heading is its document's title; the
 // headings below it move up a level, as a document's own headings go below its
 // title (0093). What comes before the first heading is a document of its own.
-// A Word document's comments (0199) go with the document their words are in,
+// A Word or OpenDocument text's comments (0199, 1116) go with the document their words are in,
 // as comments on those words; one on a heading a document is titled by, on
-// the whole document.
+// the whole document; its replies, and whether its thread is resolved, with it.
 import { parse } from 'yaml';
 import type { ImportedComment, PlannedDocument, PlannedFolder } from './plan.js';
 import { quoteAt } from './quote.js';
@@ -52,19 +52,45 @@ const MARKS = /⟦(\/?)c:([^⟧\s]+)⟧/g;
 /** The comments a text's marks begin. */
 const startsIn = (s: string) => [...s.matchAll(MARKS)].filter((m) => !m[1]).map((m) => m[2]!);
 
-/** A comment the host's convert found in a Word document (0199). */
+/** A comment the host's convert found in a Word document (0199), or an OpenDocument one (1116). */
 export interface WordComment {
   id: string;
   body: string;
   author: string | null;
   date: string | null;
+  /** The comment it answers, by its id, where it is a reply. */
+  replyTo?: string;
+  /** Its thread is resolved. */
+  resolved?: boolean;
+  /** The program it was written in: 'Word' where unsaid. */
+  source?: string;
 }
+
+/** A comment that begins a thread, with its replies. */
+interface Thread extends WordComment {
+  replies: WordComment[];
+}
+
+/** The comments by what they answer: those that begin a thread, each with its replies; one that answers none here begins its own. */
+function threadsOf(comments: readonly WordComment[]): Thread[] {
+  const begins = (c: WordComment) => c.replyTo === undefined || c.replyTo === c.id;
+  const threads = new Map(comments.filter(begins).map((c) => [c.id, { ...c, replies: [] as WordComment[] }]));
+  for (const c of comments) if (!begins(c)) threads.get(c.replyTo!)?.replies.push(c);
+  return comments.flatMap((c) => (begins(c) ? [threads.get(c.id)!] : threads.has(c.replyTo!) ? [] : [{ ...c, replies: [] }]));
+}
+
+/** A thread as a comment to make, on the words it quotes or (null) the whole document. */
+const imported = (c: Thread, quote: ImportedComment['quote']): ImportedComment => ({
+  body: c.body, author: c.author, date: c.date, quote, source: c.source ?? 'Word',
+  ...(c.replies.length ? { replies: c.replies.map(({ body, author, date }) => ({ body, author, date })) } : {}),
+  ...(c.resolved ? { resolved: true } : {}),
+});
 
 /**
  * A document's text without its comments' marks, and the comments they began: each quoting the words between its
  * marks, or on the whole document where it has none (on no words, or ending elsewhere).
  */
-export function anchorComments(text: string, comments: ReadonlyMap<string, WordComment>): { text: string; comments: ImportedComment[]; found: Set<string> } {
+export function anchorComments(text: string, comments: ReadonlyMap<string, Thread>): { text: string; comments: ImportedComment[]; found: Set<string> } {
   const starts = new Map<string, number>();
   const ends = new Map<string, number>();
   let out = '';
@@ -82,7 +108,7 @@ export function anchorComments(text: string, comments: ReadonlyMap<string, WordC
     if (!c) continue;
     const to = ends.get(id);
     found.add(id);
-    made.push({ body: c.body, author: c.author, date: c.date, quote: to !== undefined && to >= from ? quoteAt(out, from, to) : null, source: 'Word' });
+    made.push(imported(c, to !== undefined && to >= from ? quoteAt(out, from, to) : null));
   }
   return { text: out, comments: made, found };
 }
@@ -233,19 +259,19 @@ export function planWord(markdown: string, name: string, split: Split, media: { 
 /** Each document given the comments whose marks are in it (its text without them); any found nowhere, the first's, on the whole of it. */
 function withComments(documents: PlannedDocument[], comments: readonly WordComment[], onWhole: Map<PlannedDocument, string[]>): void {
   if (!comments.length) return;
-  const byId = new Map(comments.map((c) => [c.id, c]));
+  const threads = threadsOf(comments);
+  const byId = new Map(threads.map((c) => [c.id, c]));
   const placed = new Set<string>();
-  const whole = (c: WordComment): ImportedComment => ({ body: c.body, author: c.author, date: c.date, quote: null, source: 'Word' });
   for (const d of documents) {
     const r = anchorComments(d.body, byId);
     d.body = r.text;
     // A comment's start is in one place only: a heading (taken out of its words) or a text.
     const onIt = (onWhole.get(d) ?? []).filter((id) => byId.has(id) && !placed.has(id));
     for (const id of [...onIt, ...r.found]) placed.add(id);
-    const mine = [...onIt.map((id) => whole(byId.get(id)!)), ...r.comments];
+    const mine = [...onIt.map((id) => imported(byId.get(id)!, null)), ...r.comments];
     if (mine.length) d.comments = [...(d.comments ?? []), ...mine];
   }
-  const nowhere = comments.filter((c) => !placed.has(c.id));
+  const nowhere = threads.filter((c) => !placed.has(c.id));
   const first = documents[0];
-  if (first && nowhere.length) first.comments = [...nowhere.map(whole), ...(first.comments ?? [])];
+  if (first && nowhere.length) first.comments = [...nowhere.map((c) => imported(c, null)), ...(first.comments ?? [])];
 }

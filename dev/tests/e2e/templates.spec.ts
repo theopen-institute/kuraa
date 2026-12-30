@@ -63,6 +63,16 @@ test('a templates folder: new documents from its templates, a document saved as 
   await dialog.getByTestId('template-create').click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => readIn(`${book}/.kuraa-templates.yml`)).toContain(`new: ${kit}/scene.md`);
+  // A folder inside it offers the same first, chosen until it chooses for itself (1111).
+  await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${book}/act/two.md`, content: '---\ntitle: Two\n---\n' }) });
+  await page.getByTestId(`folder:${book}`).click();
+  await page.getByTestId(`folder:${book}/act`).click({ button: 'right' });
+  await page.getByTestId('context:template-for-new').click();
+  await expect(dialog.getByTestId('template:above')).toBeChecked();
+  await expect(dialog).toContainText(`As in ‘${book}’: Scene`);
+  await dialog.getByTestId('template:blank').check();
+  await dialog.getByTestId('template-create').click();
+  await expect.poll(() => readIn(`${book}/act/.kuraa-templates.yml`)).toContain('blank: true');
   await page.getByTestId(`folder:${book}`).click();
   await page.getByRole('button', { name: 'New document', exact: true }).click();
   const title = page.getByTestId('editor').locator('h1.editor-title');
@@ -85,6 +95,48 @@ test('a templates folder: new documents from its templates, a document saved as 
   await expect(page.getByTestId(`mark:templates:${kit}`)).toHaveCount(0);
   await expect.poll(() => existsSync(join(E2E.dir, `${kit}/.kuraa-templates.yml`))).toBe(false);
   expect(existsSync(join(E2E.dir, `${kit}/scene.md`))).toBe(true);
+});
+
+// The words a template fills in: typed in the template's editor, they reach its file as typed, and a document made from
+// it has the day, the writer and the folder in their place; so has a draft in a folder whose template it is.
+test('a template fills in the date, the name and the folder', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const kit = `fills-${id}`;
+  const book = `log-${id}`;
+  expect((await doc(`${kit}/.kuraa-templates.yml`, 'templates: true\n')).status).toBe(201);
+  expect((await doc(`${kit}/log.md`, '---\ntitle: Log {{date}}\n---\n\nWritten\n')).status).toBe(201);
+  expect((await doc(`${book}/one.md`, '---\ntitle: One\n---\n\nIt began at sea.\n')).status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const day = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+  await page.getByTestId(`folder:${kit}`).click();
+  await page.getByTestId(`file:${kit}/log.md`).click();
+  await page.getByTestId('editor').getByText('Written').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' {{date}} by {{name}} in {{folder}}');
+  await expect.poll(() => readIn(`${kit}/log.md`)).toContain('Written {{date}} by {{name}} in {{folder}}\n');
+
+  await page.getByTestId(`folder:${book}`).click({ button: 'right' });
+  await page.getByTestId('context:new-from-template').click();
+  const dialog = page.getByTestId('new-from-template');
+  await dialog.getByTestId(`template:${kit}/log.md`).check();
+  // Its title begins as the template's, filled in.
+  await expect(dialog.getByTestId('template-title')).toHaveValue(`Log ${day}`);
+  await dialog.getByTestId('template-create').click();
+  await expect(dialog).toHaveCount(0);
+  const made = `${book}/log-${day}.md`;
+  await expect.poll(() => readIn(made)).toContain(`Written ${day} by Writer in ${book}\n`);
+  expect(readIn(made)).toContain(`title: Log ${day}`);
+
+  await page.getByTestId(`folder:${book}`).click({ button: 'right' });
+  await page.getByTestId('context:template-for-new').click();
+  await dialog.getByTestId(`template:${kit}/log.md`).check();
+  await dialog.getByTestId('template-create').click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByTestId(`folder:${book}`).click();
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  await expect(page.getByTestId('editor')).toContainText(`Written ${day} by Writer in ${book}`);
+  await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText(`Log ${day}`);
 });
 
 // Templates and shapes joined (0591): a shape applying to a folder begins New document there; a shape of the

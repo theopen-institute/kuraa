@@ -13,7 +13,7 @@ import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { isInnate } from './innate.js';
 import { SET } from './routes.js';
 import type { DocumentSet, Property, Value } from './set.js';
-import { coerce, valueOf } from './values.js';
+import { coerce, valueOf, asWritten } from './values.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; document: TitleDocument; folder: string }>();
@@ -62,7 +62,7 @@ const value = (p: Property): { value: Value; imputed: boolean } => valueOf({ fie
 function setValue(p: Property, v: Value) {
   const header = doc.header();
   if (!header) return;
-  header.set({ [p.key]: Array.isArray(v) && !v.length ? null : v });
+  header.set({ [p.key]: Array.isArray(v) && !v.length ? null : asWritten(header.get(p.key), p.type, v) });
   read();
 }
 

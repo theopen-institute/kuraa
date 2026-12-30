@@ -9,7 +9,8 @@
 // replaces a match is inserted as typed. What is code is its type's to say (0428 §3: `semantics.code`), where it says.
 import type { Node } from 'prosemirror-model';
 import { type Command, type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from 'prosemirror-state';
-import { findNext, findPrev, getMatchHighlights, getSearchState, search, SearchQuery, setSearchState } from 'prosemirror-search';
+import { UNDO_STEP } from '@kuraa-writer/prosemirror-kit';
+import { findNextNoWrap, findPrevNoWrap, getMatchHighlights, search, SearchQuery, setSearchState } from 'prosemirror-search';
 import type { EditorView } from 'prosemirror-view';
 
 export interface Match { from: number; to: number }
@@ -55,6 +56,13 @@ export function findMatches(state: EditorState): Match[] {
   return getMatchHighlights(state).find().map((d) => ({ from: d.from, to: d.to })).sort((a, b) => a.from - b.from);
 }
 
+/** Every match of a query, in order, whether or not it is the one marked. */
+export function matchesOf(state: EditorState, q: SearchQuery): Match[] {
+  const out: Match[] = [];
+  for (let m = q.findNext(state); m; m = q.findNext(state, m.to)) out.push({ from: m.from, to: m.to });
+  return out;
+}
+
 /** How many matches, and which is selected (1-based; 0 if none is). */
 export function findCount(state: EditorState): { total: number; current: number } {
   const matches = findMatches(state);
@@ -88,6 +96,16 @@ export function setQuery(view: EditorView, text: string, caseSensitive: boolean,
   if (at) reveal(view);
 }
 
+/** Mark a query's matches, the selection left where it is. */
+export function mark(view: EditorView, q: SearchQuery): void {
+  view.dispatch(setSearchState(view.state.tr, q));
+}
+
+/** Let go of the selected match, as one in another document is gone to: the cursor put before it. */
+export function letGo(view: EditorView): void {
+  if (findCount(view.state).current) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.selection.from)));
+}
+
 /** What scrolls `el`: the nearest thing around it that does; the window's own, where nothing does. */
 function scroller(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
@@ -115,12 +133,43 @@ export function reveal(view: EditorView): void {
   if (r.top < top || r.bottom > bottom) el.scrollIntoView({ block: 'center', inline: 'nearest' });
 }
 
-const run = (view: EditorView, command: Command) => command(view.state, view.dispatch, view);
+/**
+ * The selected match kept in sight as the page is laid out anew around it (the editors of the documents before it, made
+ * as they come near: 1115), until the person scrolls or presses somewhere, or it is stopped.
+ */
+export function keepInSight(view: EditorView): () => void {
+  const box = typeof ResizeObserver === 'function' ? scroller(view.dom) : null;
+  const text = box?.firstElementChild;
+  if (!box || !text) return () => undefined;
+  const theirs = ['wheel', 'touchmove', 'pointerdown'];
+  const resized = new ResizeObserver(() => {
+    if (!view.isDestroyed) reveal(view);
+  });
+  const stop = () => {
+    resized.disconnect();
+    for (const e of theirs) box.removeEventListener(e, stop);
+  };
+  resized.observe(text);
+  for (const e of theirs) box.addEventListener(e, stop, { passive: true });
+  return stop;
+}
 
-/** Go to the next (or previous) match, selecting it and bringing it into sight. */
-export function step(view: EditorView, dir: 1 | -1): void {
-  run(view, dir > 0 ? findNext : findPrev);
+/** Go to the next (or previous) match after the selection, selecting it and bringing it into sight: whether there is one before the document's end. */
+export function step(view: EditorView, dir: 1 | -1): boolean {
+  const go: Command = dir > 0 ? findNextNoWrap : findPrevNoWrap;
+  if (!go(view.state, view.dispatch, view)) return false;
   reveal(view);
+  return true;
+}
+
+/** Go to the document's first match, or its last: whether it has one. */
+export function goToEnd(view: EditorView, end: 'first' | 'last'): boolean {
+  const matches = findMatches(view.state);
+  const m = end === 'first' ? matches[0] : matches.at(-1);
+  if (!m) return false;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, m.from, m.to)));
+  reveal(view);
+  return true;
 }
 
 /** Put `replacement` in place of a match, as typed (the library's own replacing reads `$` as a group's, and loses one at the start). */
@@ -129,28 +178,22 @@ function put(tr: Transaction, m: Match, replacement: string): void {
   else tr.delete(m.from, m.to);
 }
 
-/** Replace the selected match (going to the nearest first, if none is), then go to the next; nothing in a document that may not be changed. */
-export function replaceOne(view: EditorView, replacement: string): void {
-  if (!view.editable) return;
-  const { state } = view;
-  const q = getSearchState(state)?.query;
-  const { from, to } = state.selection;
-  const on = findMatches(state).find((m) => m.from === from && m.to === to);
-  if (!q?.valid) return;
-  if (!on) return step(view, 1);
-  const tr = state.tr;
+/** Replace the selected match, the cursor left after it: whether one was selected, in a document that may be changed. */
+export function replaceOne(view: EditorView, replacement: string): boolean {
+  if (!view.editable) return false;
+  const { from, to } = view.state.selection;
+  const on = findMatches(view.state).find((m) => m.from === from && m.to === to);
+  if (!on) return false;
+  const { tr } = view.state;
   put(tr, on, replacement);
-  const then = state.apply(tr);
-  const next = q.findNext(then, tr.mapping.map(on.to)) ?? q.findNext(then, 0);
-  if (next) tr.setSelection(TextSelection.create(tr.doc, next.from, next.to));
-  view.dispatch(tr);
-  reveal(view);
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(on.to))));
+  return true;
 }
 
-/** Replace every match, in one edit; nothing in a document that may not be changed. */
-export function replaceAll(view: EditorView, replacement: string): void {
+/** Replace every match, in one edit and one step of undo; nothing in a document that may not be changed. */
+export function replaceAll(view: EditorView, q: SearchQuery, replacement: string): void {
   if (!view.editable) return;
-  const tr = view.state.tr;
-  for (const m of findMatches(view.state).reverse()) put(tr, m, replacement);
-  if (tr.docChanged) view.dispatch(tr.scrollIntoView());
+  const { tr } = view.state;
+  for (const m of matchesOf(view.state, q).reverse()) put(tr, m, replacement);
+  if (tr.docChanged) view.dispatch(tr.setMeta(UNDO_STEP, true).scrollIntoView());
 }

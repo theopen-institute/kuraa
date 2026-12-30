@@ -15,7 +15,7 @@ import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext, type
 import { filesFolderOf, pathForTitle, relativeTarget } from '@kuraa-writer/feature-kit/workspace';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
-import { fieldsFor, type SetItem } from './values.js';
+import { newFields, type SetItem } from './values.js';
 import { readerStart, readsStart, shorten, type Start } from './reading.js';
 import { ADD_ITEM, PICTURE_TYPES, SAVE_SET, SET, SETS, UNSET } from './routes.js';
 
@@ -105,7 +105,21 @@ export async function itemsOf(ctx: WorkspaceContext, folder: string, readings: R
   return items;
 }
 
-/** A set as a request gives it: its properties and its list, each read as the file is (what will not do is passed over). */
+/** The fields of the files in a set's folder that are not documents (a PDF, a picture: 0766, 1115), by path: those that have any. */
+export async function fileFieldsOf(ctx: WorkspaceContext, folder: string): Promise<Record<string, SetItem['fields']>> {
+  const direct = inFolder(folder);
+  const paths = (await ctx.list()).filter((p) => direct(p) && ctx.belongsTo(p) === null && !ctx.typeOf(p));
+  const out: Record<string, SetItem['fields']> = {};
+  for (let i = 0; i < paths.length; i += AT_ONCE) {
+    await Promise.all(paths.slice(i, i + AT_ONCE).map(async (p) => {
+      const fields = await ctx.fields(p);
+      if (fields && Object.keys(fields).length) out[p] = fields;
+    }));
+  }
+  return out;
+}
+
+/** A set as a request gives it: its properties, its list and what it is shown as, each read as the file is (what will not do is passed over). */
 function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], was: DocumentSet): DocumentSet {
   const next: DocumentSet = { ...was, list: { ...was.list } };
   if (body.properties) {
@@ -130,6 +144,11 @@ function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], w
     const s = list.sort;
     next.list.sort = s?.key ? { key: s.key, descending: s.descending === true } : null;
   }
+  // One of the two at a time (1117), or neither: its list.
+  if (body.board !== undefined || body.calendar) delete next.board;
+  if (body.calendar !== undefined || body.board) delete next.calendar;
+  if (body.board) next.board = body.board;
+  else if (body.calendar) next.calendar = body.calendar;
   return { ...next, folder };
 }
 
@@ -200,13 +219,13 @@ export const setsFeature = defineHost({
           if (text === null) return { set: null, items: [] };
           const set = readSet(folder, text);
           if (query.items === 'no') return { set, items: [] };
-          const items = await itemsOf(ctx, folder, readings);
+          const [items, files] = await Promise.all([itemsOf(ctx, folder, readings), fileFieldsOf(ctx, folder)]);
           // Their histories, only where a column shows them: the history is read for nothing else.
           if (set.properties.some((p) => isInnate(p.key))) {
             const of = await histories.of(items.map((i) => i.path));
             for (const i of items) i.history = of.get(i.path);
           }
-          return { set, items };
+          return { set, items, ...(Object.keys(files).length ? { files } : {}) };
         }),
         // A set made, with no columns (where the folder is not one yet: the folder made if it is not there), or its
         // properties and list changed (what the body names).
@@ -235,7 +254,8 @@ export const setsFeature = defineHost({
           ctx.tell({ changed: true });
           return { folder };
         })),
-        // A new document in a set, by its title: its header the title and what the list's conditions set (0278),
+        // A new document in a set, by its title: its header the title and what the list's conditions set (0278), or the
+        // column of its board (1116) or the day of its calendar (1117) it is added in,
         // so it is shown where it was added (nothing a property would only take by default is written), its file
         // named from it, as a new document's is.
         // Its extension that of most of the set's documents, by their names alone (not each read, as the list reads them).
@@ -256,7 +276,7 @@ export const setsFeature = defineHost({
           const type = ctx.typeOf(path);
           if (!type?.header) throw routeError('bad-request', `This kind of document can’t be made here (${path.slice(path.lastIndexOf('.'))})`);
           const set = readSet(folder, text);
-          const fields = fieldsFor(set.list.filters, set.properties, title);
+          const fields = newFields(set.list.filters, set.properties, title, body.field);
           // A picture pasted (0679): kept beside it as one pasted into its text is, and shown in its text (Markdown's).
           const picture = body.picture ? { path: `${filesFolderOf(path)}/pasted-${new Date().toISOString().slice(0, 10)}.${PICTURE_TYPES[body.picture.type]}`, bytes: fromBase64(body.picture.data) } : null;
           if (picture && !/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'Pictures go only in Markdown documents');

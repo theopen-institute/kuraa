@@ -116,6 +116,7 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     newFile: (folder) => files().create(folder),
     newFolder: (parent) => void files().newFolder(parent),
     addFiles: (folder, dropped, paths, emptyFolders) => parts.addFiles(folder, dropped, paths, emptyFolders),
+    copyInto: (paths, folder) => files().copyInto(paths.filter((p) => !draft(p)), folder),
     // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
     rename: (p) => (draft(p) ? undefined : files().rename(p)),
     renameInPlace: async (p, name) => (draft(p) ? null : files().renameInPlace(p, name)),
@@ -125,7 +126,7 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     place: (p, folder, names) => (draft(p) ? Promise.resolve(false) : state.movedAtOnce(p, folder, names, () => files().place(p, folder, names))),
     sortByName: (folder) => void files().sortByName(folder),
     marks: (p) => fh.fileMarks(p),
-    fileMenu: (p, at) => (draft(p) ? undefined : files().fileMenu(p, at)),
+    fileMenu: (p, at, together) => (draft(p) ? undefined : files().fileMenu(p, at, together?.filter((x) => !draft(x)))),
     icon: (f) => parts.icon(f),
     // At a phone's width (0294) the drawer goes once a folder's view is shown, as for a file: the one already shown too,
     // where nothing else would close it (it closes as what is shown changes). Not where none is (the tree opens the

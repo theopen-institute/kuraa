@@ -39,8 +39,8 @@ const PAGE_ONLY = new Set([
   '@kuraa-writer/editor/contract',
   ...['files', 'inspector', 'library', 'onetext', 'code', 'coding', 'graph'].map((c) => `@kuraa-writer/${c}/contract`),
 ]);
-/** The host's alone: Search's point, on the host (0218); the brokers' points their providers' person parts give to (0427: References' sources, read aloud's voices). */
-const HOST_ONLY = new Set(['@kuraa-writer/read-aloud/contract', '@kuraa-writer/references/contract', '@kuraa-writer/search/contract']);
+/** The host's alone: Search's point, on the host (0218); the brokers' points their providers' person parts give to (0427: References' sources, read aloud's voices); which folders are templates folders (0211). */
+const HOST_ONLY = new Set(['@kuraa-writer/read-aloud/contract', '@kuraa-writer/references/contract', '@kuraa-writer/search/contract', '@kuraa-writer/templates/contract']);
 
 describe('the table of what is shared', () => {
   it("names each kit's published modules, and no other", () => {

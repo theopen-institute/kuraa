@@ -19,12 +19,12 @@
       "features": ["corkboard"]
     },
     "requires": {
-      "kuraa.host": "6.0",
+      "kuraa.host": "6.10",
       "kuraa.drag": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.1",
       "kuraa.page.window": "1.0",
-      "shell.tabs": "2.0"
+      "shell.tabs": "2.5"
     },
     "uses": {
       "details.fields": "1.0",

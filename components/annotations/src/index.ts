@@ -11,7 +11,7 @@ import { createTextType } from '@kuraa-writer/text-type';
 import { mergeLines } from '@kuraa-writer/feature-kit/workspace';
 import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, OWN_NAME, route, SEND_BACK, type Json } from '@kuraa-writer/host-kit';
-import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, selectorsFor, sentBack, writePage, type Item } from './format.js';
+import { EXTENSION, SUFFIX, aboutOf, describePages, findPassage, isPage, isPoint, mergePages, ownedBy, readPage, resolvingOf, selectorsFor, sentBack, writePage, type Item } from './format.js';
 import { HOST_KINDS } from './host-kinds.js';
 import { SHOWN } from './routes.js';
 
@@ -106,6 +106,9 @@ export const annotationsFeature = defineHost({
           const was = await ctx.read(file);
           if (was !== null && !isPage(was)) throw routeError('conflict', `${file} can’t be read as annotations. Mend it first.`);
           const items = new Map(readPage(was).map((i) => [String(i.id), i]));
+          // What you said of a comment being resolved goes with the comment, or as you say it again.
+          const saidOf = remove ?? (put && resolvingOf(put as Item)?.id);
+          if (saidOf) for (const [id, i] of items) if (resolvingOf(i)?.id === saidOf) items.delete(id);
           if (remove !== undefined) items.delete(remove);
           else if (put) {
             const item = put as Item;

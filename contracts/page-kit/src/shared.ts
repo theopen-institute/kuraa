@@ -124,6 +124,12 @@ export interface NavigationFile {
   type: string | null;
   /** A document's title (null: it has none yet); absent for other files. */
   title?: string | null;
+  /**
+   * A file that is no document (a PDF, a picture): the title given it in Document settings, which it is shown by, as a
+   * document is by its own. Absent where none was.
+   * @since kuraa.page.files 1.10
+   */
+  called?: string;
   /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. */
   icon?: string;
   /** Conflicts a merge kept in it, to choose between: absent if none. */
@@ -294,4 +300,10 @@ export interface SearchField {
    * @since shell.search 1.1
    */
   found?(query: string, any: boolean): void;
+  /**
+   * The open workspace's id, as navigation has it (`TabNavigation.workspaceId`): what the search keeps for this workspace
+   * among its settings for you is kept by it (1117). The field is navigation's: one may not give it.
+   * @since shell.search 1.2
+   */
+  workspaceId?(): string | undefined;
 }

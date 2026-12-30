@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysInARow, spokenDay, weekStart, writtenBetween, type ProjectWordsDay } from '../src/words.js';
+import { daysInARow, spokenDay, writtenBetween, type ProjectWordsDay } from '../src/words.js';
 
 const days: ProjectWordsDay[] = [
   { date: '2026-12-01', net: 500, added: 500 },
@@ -10,19 +10,6 @@ const days: ProjectWordsDay[] = [
 ];
 
 describe('a Khaani project’s words', () => {
-  it('counts days across months and years', () => {
-    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
-    expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
-  });
-
-  it('starts the week on the language’s first day', () => {
-    // 2026-12-09 is a Wednesday.
-    expect(weekStart('2026-12-09', 1)).toBe('2026-12-07');
-    expect(weekStart('2026-12-09', 7)).toBe('2026-12-06');
-    expect(weekStart('2026-12-07', 1)).toBe('2026-12-07');
-    expect(weekStart('2026-12-06', 1)).toBe('2026-11-30');
-  });
-
   it('adds up the words written today and this week', () => {
     expect(writtenBetween(days, '2026-12-09', '2026-12-09')).toBe(30);
     expect(writtenBetween(days, '2026-12-07')).toBe(340);

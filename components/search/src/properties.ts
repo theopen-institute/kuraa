@@ -4,7 +4,7 @@
 // the set takes its fields to be (a property's type, its default where the document has none: @kuraa-writer/sets' contract).
 //
 // Pure functions: what a query's conditions are, and whether a file's facts hold to them. Nothing here reads files.
-import { coerce, dayOf, valueOf, type FileHistory, type Property, type Value } from '@kuraa-writer/sets/contract';
+import { coerce, dayOf, valueOf, type FileHistory, type Property, type PropertyType, type Value } from '@kuraa-writer/sets/contract';
 import type { Json } from '@kuraa-writer/host-kit';
 import { KURAA_FIELD_PREFIX } from '@kuraa-writer/feature-kit/workspace';
 import { fold } from './analyze.js';
@@ -15,8 +15,10 @@ export { BUILT_IN, HEADER_PREFIX, HISTORY, type BuiltIn, type Comparison, type C
 
 /** What Search keeps of a file to search it by its properties, as it indexes it. */
 export interface Facts {
-  /** Its header's fields (null: its type has no header), each as YAML has it, made plain data. */
+  /** Its fields (null: a file with none that is not a document), each as YAML has it, made plain data. */
   fields: { [key: string]: Json } | null;
+  /** Not a document (a PDF, a picture): its fields are kept in it or beside it (0766, 1115), and it takes none of a set's defaults. */
+  file?: true;
   /** Its words, as its type counts them (null: a type without prose). */
   words: number | null;
   /** A document's title (null: none). */
@@ -139,7 +141,7 @@ export function valueFor(f: Fact, key: string, set: readonly Property[] | null):
 
 function propertyValue(f: Fact, key: string, set: readonly Property[] | null): unknown {
   const p = set?.find((x) => x.key === key) ?? set?.find((x) => x.key.toLowerCase() === key.toLowerCase());
-  if (p && f.fields) return valueOf({ fields: f.fields }, p).value;
+  if (p && f.fields) return valueOf({ fields: f.fields, ...(f.file ? { file: true } : {}) }, p).value;
   return fieldOf(f.fields, key);
 }
 
@@ -278,6 +280,63 @@ export function shownValues(f: Fact, conditions: readonly Condition[], set: read
     out.push({ key: c.key, value: c.key === 'created' || c.key === 'modified' ? (dayOf(v) ?? plain(v as Value)) : plain(v as Value) });
   }
   return out;
+}
+
+/** A document's field a condition is on, as a saved search's list changes it (1117). */
+export interface EditableField {
+  /** The condition's key: its column. */
+  key: string;
+  /** The header's own name for it. */
+  field: string;
+  value: Value;
+  /** Taken from its set's default, not written in the document. */
+  imputed?: true;
+  /** What its set says it is; without one, its value says. */
+  kind?: PropertyType;
+  /** A choice's options. */
+  options?: string[];
+}
+
+/**
+ * The fields a document's conditions are on that can be changed where they are listed (1117), those it has no value for
+ * too, and those a condition is on the other way round (`-status:done`, `has:due`). Not what is no field of its header:
+ * what Search counts or reads from the history, another component's property, a file's that is no document; nor a tag
+ * where both keywords and tags have some, as which one would be meant cannot be told.
+ */
+export function editableFields(f: Fact, conditions: readonly Condition[], set: readonly Property[] | null): EditableField[] {
+  if (!f.fields || f.file) return [];
+  const out: EditableField[] = [];
+  for (const c of conditions) {
+    const key = c.key === 'has' ? c.value : c.key;
+    if (!key || c.from || out.some((x) => x.key === key)) continue;
+    const field = headerField(f, key, set);
+    if (!field) continue;
+    const had = fieldOf(f.fields, field) ?? null;
+    const declared = set?.find((x) => x.key === field);
+    // A date with a time of day is changed as it is written, so that its time is not lost with its day.
+    const p = declared?.type === 'date' && typeof had === 'string' && had.trim() !== dayOf(had) ? undefined : declared;
+    const { value, imputed } = p ? valueOf({ fields: f.fields }, p) : { value: (Array.isArray(had) ? had.map(String) : had) as Value, imputed: false };
+    out.push({ key, field, value, ...(imputed ? { imputed: true } : {}), ...(p ? { kind: p.type } : field !== key && key === 'tag' ? { kind: 'tags' } : {}), ...(p?.options.length ? { options: p.options } : {}) });
+  }
+  return out;
+}
+
+/** The name in a document's header of the field a condition's key is on, or null where it is on none. */
+function headerField(f: Fact, key: string, set: readonly Property[] | null): string | null {
+  const named = builtIn(key);
+  const has = (k: string) => !isEmpty(propertyValue(f, k, set));
+  if (named === 'tag') {
+    const used = TAG_FIELDS.filter(has);
+    if (used.length > 1) return null;
+    return used[0] ?? TAG_FIELDS.find((k) => set?.some((p) => p.key === k)) ?? TAG_FIELDS[0]!;
+  }
+  if (named) return null;
+  const field = key.startsWith(HEADER_PREFIX) ? key.slice(HEADER_PREFIX.length) : key;
+  if (field.toLowerCase().startsWith(KURAA_FIELD_PREFIX)) return null;
+  const same = (k: string) => k.toLowerCase() === field.toLowerCase();
+  const own = Object.keys(f.fields ?? {});
+  // As its value is read (`propertyValue`): its set's name for it first.
+  return set?.find((p) => p.key === field)?.key ?? set?.find((p) => same(p.key))?.key ?? (own.includes(field) ? field : own.find(same)) ?? field;
 }
 
 const plain = (v: Value): string => (Array.isArray(v) ? v.join(', ') : typeof v === 'number' ? v.toLocaleString('en') : String(v));

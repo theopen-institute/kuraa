@@ -66,7 +66,8 @@
 .khaani-star path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .khaani-star[aria-pressed='true'] { opacity: 1; color: var(--khaani-hue, var(--accent)); }
 .khaani-star[aria-pressed='true'] path { fill: currentColor; }
-.khaani-item-head:hover > .khaani-star, tr:hover .khaani-star, .khaani-star:focus-visible { opacity: 1; }
+.khaani-item-head:hover > .khaani-star, tr:hover .khaani-star, .khaani-memos > .khaani-star, .khaani-star:focus-visible { opacity: 1; }
+.khaani-memos > .khaani-star { margin-left: calc(-1 * var(--sp-3)); }
 .khaani-star:hover { background: var(--hover, var(--selected)); }
 @media (hover: none) { .khaani-star { opacity: 1; } }
 .khaani-table .khaani-card-title { padding-right: var(--sp-4); }

@@ -92,6 +92,9 @@ describe('annotations on a PDF kept at Zotero (0251)', () => {
       [keyFor(sequence.from), 'highlight', 0, '#5fb236', '', 'described the same sequence:'],
       [keyFor(underline.from), 'ink', 0, '#000000', '', undefined],
     ]);
+    // Where each lies, to be drawn over its page (1118).
+    expect(listed.map((a) => a.rects ?? null)).toEqual([drawn(sequence).rects, null]);
+    expect([listed[1]!.paths, listed[1]!.width]).toEqual([drawn(underline).paths, drawn(underline).width]);
   });
 
   it('makes nothing twice: written again from anywhere, each is there already, at its version', async () => {

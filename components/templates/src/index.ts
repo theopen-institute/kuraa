@@ -6,7 +6,9 @@
 // template (its text as it is now, with the title given), and a template from a
 // document. The same file names the template a folder's new documents begin
 // with (`new`): a draft there begins with it (`draftText`), and the name follows
-// the template when it is renamed or moved, and is forgotten when it is deleted.
+// the template when it is renamed or moved, and is forgotten when it is deleted. A folder that names none takes the
+// nearest folder's above it (1111).
+// A new document's text has the template's words filled in, `{{date}}`, `{{name}}` and `{{folder}}` (./fill.ts).
 //
 // With shapes (0591): where a folder names no template, a draft there begins with what Shapes says a shape begins it
 // with (a shape the folder names, `shape:`, or one applying to the draft by where it is); the workspace's shapes that
@@ -15,22 +17,27 @@
 //
 //   its routes   (./routes.ts)
 //                GET templates                                the templates folders, their templates in order, each folder's for new documents; the shapes offered
-//                POST new {template|shape, folder, title}     a new document from a template or a shape, in a folder
+//                POST new {template|shape, folder, title, date}  a new document from a template or a shape, in a folder
 //                POST folder {folder}                         a folder made a templates folder
 //                DELETE folder?folder=                        an ordinary folder again (its documents stay)
-//                POST default {folder, template|shape|null}   what a folder's new documents begin with ('' the top level), or nothing
+//                POST default {folder, template|shape|null}   what a folder's new documents begin with ('' the top level), or nothing (then as the folder above, or blank)
 //                POST save {path}                             a document copied into a templates folder (one made if none)
+//   it offers    templates.folders 1.0: the templates folders, for what counts or gathers the workspace's writing (Word
+//                counts, Export)
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
-import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext, type Person } from '@kuraa-writer/host-kit';
+import { offer, routeError } from '@kuraa-writer/feature-kit';
+import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type DraftBy, type WorkspaceContext, type Person } from '@kuraa-writer/host-kit';
 import { inOrder } from '@kuraa-writer/feature-kit/workspace';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { SET_ASIDE, SHAPES_SERVICE } from '@kuraa-writer/shapes/contract';
-import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
+import { inTemplates, TEMPLATES_FOLDERS } from './contract.js';
+import { fillIn, type Fills } from './fill.js';
 import { DEFAULT, MAKE_FOLDER, NEW, SAVE, TEMPLATES, UNMAKE_FOLDER } from './routes.js';
 import { S } from './strings.js';
+import { choiceFor, draftFrom, followRename, fromTemplate, goneWith, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './templates.js';
 
-export { TEMPLATES_FILE, draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
+export { inTemplates, TEMPLATES_FOLDERS, type TemplatesFolders } from './contract.js';
+export { TEMPLATES_FILE, draftFrom, followRename, fromTemplate, goneWith, readTemplatesFile, settingsFolderOf, templatesFileOf, templatesFolderOf, writeTemplatesFile, type TemplatesFile } from './templates.js';
 
 /** A template, as its list gives it: its path, its title, and the folder it is directly in. */
 export interface Template {
@@ -117,19 +124,35 @@ export const templatesFeature = defineHost({
     }
 
     /**
-     * What a draft begins with (0097; step 2): the template its folder names, as it is now, its title taken away; only
-     * a template of the draft's own kind (a Markdown template for a Markdown document). None where the folder names
-     * none, or what it names is not a template here now.
+     * What the words in a template are filled in with for a new document in a folder ('' the top level): the folder by
+     * its shown name (its own text's title, 0147), the workspace's at the top level. A new template keeps the words.
      */
-    async function draftText(path: string): Promise<string | null> {
-      const file = readTemplatesFile((await ctx.read(templatesFileOf(folderOf(path)))) ?? '');
-      const named = file.new;
-      // No template named: a shape's beginning, the one the folder names or one applying to the draft where it is (0591 §1).
-      if (!named) return starter(path, file.shape ?? undefined);
+    async function fillsFor(folder: string, by: { name?: string; date?: string } | null, paths: readonly string[]): Promise<Fills> {
+      if (inTemplates(`${folder}/`, await templatesFolders(ctx, paths)) !== null) return { date: '', name: '', folder: '' };
+      const known = { date: by?.date ?? '', name: by?.name ?? '' };
+      if (!folder) return { ...known, folder: ctx.workspaceName() };
+      const own = ctx.folderText(folder, paths.filter((p) => folderOf(p) === folder).map(nameOf));
+      const text = own === null ? null : await textNow(ctx, `${folder}/${own}`);
+      const title = text === null ? null : ctx.typeOf(`${folder}/${own}`)?.header?.title?.read(text);
+      return { ...known, folder: title || nameOf(folder) };
+    }
+
+    /**
+     * What a draft begins with (0097; step 2): the template its folder names, or the nearest above it that names one
+     * (1111), as it is now, its words filled in for who
+     * makes it (`by`), its title taken away; only a template of the draft's own kind (a Markdown template for a Markdown
+     * document). None where no folder names one, or what it names is not a template here now.
+     */
+    async function draftText(path: string, by: DraftBy | null = null): Promise<string | null> {
+      const file = (await choiceFor(folderOf(path), async (f) => readTemplatesFile((await ctx.read(templatesFileOf(f))) ?? '')))?.file;
+      const named = file?.new;
+      // No template named: a shape's beginning, the one named or one applying to the draft where it is (0591 §1).
+      if (!named) return starter(path, file?.shape ?? undefined);
       const type = ctx.typeOf(path);
-      if (!type || ctx.typeOf(named)?.id !== type.id || !(await isTemplate(named, await ctx.list()))) return null;
+      const paths = await ctx.list();
+      if (!type || ctx.typeOf(named)?.id !== type.id || !(await isTemplate(named, paths))) return null;
       const text = await textNow(ctx, named);
-      return text === null ? null : draftFrom(type, text);
+      return text === null ? null : draftFrom(type, text, await fillsFor(folderOf(path), by, paths));
     }
 
     /** What Shapes says a new document at `path` begins with (of `shape`, or one applying there), where it is in use. */
@@ -189,7 +212,7 @@ export const templatesFeature = defineHost({
     }
 
     /** A new document from a template (or a shape), in a folder, with a title: its path. */
-    async function fromOne(body: { template?: string; shape?: string; folder?: string; title: string }, by: Person | null): Promise<{ path: string }> {
+    async function fromOne(body: { template?: string; shape?: string; folder?: string; title: string; date?: string }, by: Person | null): Promise<{ path: string }> {
       const folder = folderParam(body.folder ?? '', true);
       const title = body.title.replace(/\s+/g, ' ').trim();
       if (!title) throw routeError('bad-request', S.needsTitle);
@@ -202,7 +225,7 @@ export const templatesFeature = defineHost({
       const text = await textNow(ctx, template);
       if (text === null) throw routeError('not-found', S.notTemplate(template));
       const path = pathForTitle(title, extensionOf(template), folder ? `${folder}/` : '', paths);
-      const { created } = await ctx.create([{ path, text: fromTemplate(type, text, title) }], { message: `New ${path} from template ${template}`, by });
+      const { created } = await ctx.create([{ path, text: fromTemplate(type, text, title, await fillsFor(folder, { name: by?.name, date: body.date }, paths)) }], { message: `New ${path} from template ${template}`, by });
       if (!created.includes(path)) throw routeError('conflict', `${path} was not made`);
       return { path };
     }
@@ -232,13 +255,28 @@ export const templatesFeature = defineHost({
 
     return {
       routes: [
-        route(TEMPLATES, async () => {
+        route(TEMPLATES, async ({ query, person }) => {
           const paths = await ctx.list();
           const files = await templatesFiles(ctx, paths);
           const folders = await templatesFolders(ctx, paths);
           const defaults = Object.fromEntries([...files].flatMap(([f, t]) => (t.new ? [[f, t.new]] : [])));
           const shapeDefaults = Object.fromEntries([...files].flatMap(([f, t]) => (t.shape ? [[f, t.shape]] : [])));
-          return { folders, templates: await templatesIn(ctx, folders, paths), defaults, shapes: await startable(), shapeDefaults };
+          // For a new document in a folder: the title a template begins it with, where the template's has words to fill in.
+          const fills = query.folder === undefined ? null : await fillsFor(folderParam(query.folder, true), { name: person?.name, date: query.date }, paths);
+          const templates = (await templatesIn(ctx, folders, paths)).map((t) => {
+            const begins = fills ? fillIn(t.title, fills) : t.title;
+            return begins === t.title ? t : { ...t, begins };
+          });
+          const shapes = await startable();
+          // What the folder's new documents begin with where it says nothing itself: the choice above it (1111).
+          let above: { folder: string; title: string } | null = null;
+          if (query.folder && !files.get(query.folder)?.templates) {
+            const chosen = await choiceFor(folderOf(folderParam(query.folder, true)), (f) => files.get(f));
+            const title = chosen && (templates.find((t) => t.path === chosen.file.new)?.title ?? shapes.find((s) => s.id === chosen.file.shape)?.name);
+            if (chosen && title) above = { folder: chosen.folder, title };
+          }
+          const blanks = [...files].filter(([, t]) => t.blank).map(([f]) => f);
+          return { folders, templates, defaults, shapes, shapeDefaults, blanks, above };
         }),
         route(NEW, ({ body, person }) => fromOne(body, person)),
         route(SAVE, ({ body, person }) => save(body.path, person)),
@@ -264,15 +302,17 @@ export const templatesFeature = defineHost({
           const paths = await ctx.list();
           if (template !== null && !(await isTemplate(template, paths))) throw routeError('bad-request', S.notTemplate(template));
           if (shape !== null && !(await startable()).some((s) => s.id === shape)) throw routeError('bad-request', S.notShape(shape));
-          const was = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null, shape: null };
-          if (was.new !== template || (was.shape ?? null) !== shape) {
+          const blank = template === null && shape === null && !!body.blank;
+          const { blank: wasBlank, ...was } = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null, shape: null };
+          if (was.new !== template || (was.shape ?? null) !== shape || !!wasBlank !== blank) {
             const where = folder || 'the top level';
-            const message = template ? `New documents in ${where} from template ${template}` : shape ? `New documents in ${where} of shape ${shape}` : `New documents in ${where} blank`;
-            await saveFile(folder, { ...was, new: template, shape }, message, person);
+            const message = template ? `New documents in ${where} from template ${template}` : shape ? `New documents in ${where} of shape ${shape}` : blank ? `New documents in ${where} blank` : `New documents in ${where} as in the folder above`;
+            await saveFile(folder, { ...was, new: template, shape, ...(blank ? { blank } : {}) }, message, person);
           }
           return { folder, template, shape };
         }),
       ],
+      services: [offer(TEMPLATES_FOLDERS, { list: () => templatesFolders(ctx) })],
       contributes: [
         contribute(DRAFT_TEXT, { text: draftText }),
         // Its templates folders set aside from the documents of their shapes (0591 §3): still checked where open.

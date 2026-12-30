@@ -20,8 +20,10 @@ export const POINTS = Object.freeze({
   // `readBytes` (0471). 6.3: `NewFile.copiedFrom`, `FileChange.copiedFrom` (0604). 6.4: `otherWorkspaces.ownFiles` (0798).
   // 6.5: a route's reply streamed, its handler giving chunks as it makes them (`streamOf`, 0907). 6.6: whose a device on
   // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978). 6.7: the history's log bounded, the
-  // newest at most (`FeatureHistory.log`'s `max`, 1000 K10).
-  'kuraa.host': '6.7', // service point
+  // newest at most (`FeatureHistory.log`'s `max`, 1000 K10). 6.8: the workspace's name (`workspaceName`).
+  // 6.9: a converted file's comments' replies, and whether a thread is resolved (`ConvertedFile`). 6.10: a file's fields
+  // wherever it keeps them (`fields`, 1115).
+  'kuraa.host': '6.10', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
@@ -59,14 +61,16 @@ export const POINTS = Object.freeze({
   // search).
   'kuraa.workspaces': '1.0', // service point
   // The core's own points on the host (0417 §5): what the core asks of the features in use, contributed to as any point is.
-  // kuraa.compile-folder 1.1: a book's documents' comments asked for (CompiledFolder.comments, 0999).
-  'kuraa.compile-folder': '1.1', // contribution point
+  // kuraa.compile-folder 1.1: a book's documents' comments asked for (CompiledFolder.comments, 0999). 1.2: only yours (1118).
+  'kuraa.compile-folder': '1.2', // contribution point
   'kuraa.new-document': '1.0', // contribution point
   'kuraa.send-back': '1.0', // contribution point
   'kuraa.moved-in': '1.0', // contribution point
-  'kuraa.draft-text': '1.0', // contribution point
+  // kuraa.draft-text 1.1: who makes the draft, and the day it is for them (DraftBy).
+  'kuraa.draft-text': '1.1', // contribution point
   'kuraa.render-links': '1.0', // contribution point
-  'kuraa.document-comments': '1.0', // contribution point
+  // kuraa.document-comments 1.1: only one person's (`of`, 1118).
+  'kuraa.document-comments': '1.1', // contribution point
   'kuraa.outside-links': '1.0', // contribution point
   'kuraa.folder-text': '1.0', // contribution point, passed on by kuraa.host (folderText())
   'kuraa.commit-line': '1.0', // contribution point

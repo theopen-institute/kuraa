@@ -16,6 +16,7 @@ function workspace(files: Record<string, string>) {
       return files[p] ?? null;
     },
     shownText: async () => null,
+    fields: async () => ({}),
     typeOf: () => undefined,
     log: () => undefined,
     kept: (k: string) => ({

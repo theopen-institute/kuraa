@@ -9,8 +9,9 @@
 // file found with its values for them. A PDF's lines (0213) are said by their page; PDFs still being read are counted.
 // Suggestions (0217): above what is found, the keys a word being typed may be, or after a key's colon the values in
 // use; while nothing is typed, what a search can be narrowed by. One taken is put in the field (its `set`), the cursor
-// after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, first,
-// each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name. Patterns
+// after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, and your own after them (1117), first,
+// each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name. Its documents may be opened together
+// (1116), as one text. Patterns
 // between slashes (0593: /sea(s|side)\b/) are regular expressions, found as phrases are; one that is not is said in the
 // summary. What is found is kept live (0593): searched again as Search's host part tells that files or open documents
 // changed, what is shown staying until the new answer comes.
@@ -20,7 +21,7 @@ import { useForHost, useForHostPages } from '@kuraa-writer/feature-ui';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import type { PropertyList } from './properties.js';
 import { nameOf, narrowBy, suggest, type Suggestion } from './suggest.js';
-import { sameName, sameQuery, type SavedSearch } from './saved.js';
+import { ownSaved, sameName, sameQuery, withOwn, type SavedSearch } from './saved.js';
 import { S } from './strings.js';
 import { PROPERTIES, SAVE_SEARCH, SEARCH, SEARCHES } from './routes.js';
 
@@ -60,7 +61,30 @@ function take(sg: Suggestion) {
  * failed), none offered: searching is as it was.
  */
 const savedAsked = useForHost<SavedSearch[]>(['search', 'saved'], async () => (await props.ctx.route(SEARCHES)).searches);
-const saved = computed(() => savedAsked.value.value ?? []);
+/**
+ * And your own (1117), in Search's settings for you, kept by the workspace: offered where the field says which one is
+ * open.
+ */
+const workspace = props.field.workspaceId?.();
+const own = ref(workspace === undefined ? [] : ownSaved(props.ctx.you.get(), workspace));
+const stopYou = props.ctx.you.onChanged((settings) => {
+  if (workspace !== undefined) own.value = ownSaved(settings, workspace);
+});
+/** Keep one of your own (its query null: let go of). */
+function setOwn(name: string, query: string | null) {
+  props.ctx.you.set(withOwn(props.ctx.you.get(), workspace!, name, query));
+  own.value = ownSaved(props.ctx.you.get(), workspace!);
+}
+/** Whether you may change the workspace's: without it, a search is saved for you alone. */
+const mayShare = ref(true);
+void props.ctx.files.mayMakeIn('').then((may) => (mayShare.value = may));
+interface Kept extends SavedSearch {
+  own: boolean;
+}
+const saved = computed<Kept[]>(() => [
+  ...(savedAsked.value.value ?? []).map((s) => ({ ...s, own: false })),
+  ...own.value.map((s) => ({ ...s, own: true })),
+]);
 const stopMessage = props.ctx.onMessage((m) => {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return;
   if ((m as { searches?: unknown }).searches) void savedAsked.load();
@@ -74,10 +98,14 @@ const savedNow = computed(() => saved.value.find((s) => sameQuery(s.query, query
 /** The name being typed for what is typed, while it is being saved; null while it is not. */
 const naming = ref<string | null>(null);
 const nameInput = ref<HTMLInputElement | null>(null);
+/** Whether it is saved for you alone, not for the workspace (1117). */
+const onlyMe = ref(false);
+const forMe = computed(() => workspace !== undefined && (onlyMe.value || !mayShare.value));
 /** A saved search the name typed would replace. */
-const replacing = computed(() => (naming.value?.trim() ? (saved.value.find((s) => sameName(s.name, naming.value!.trim()))?.name ?? null) : null));
+const replacing = computed(() => (naming.value?.trim() ? (saved.value.find((s) => s.own === forMe.value && sameName(s.name, naming.value!.trim()))?.name ?? null) : null));
 function startSaving() {
   naming.value = query.value.trim().slice(0, 60);
+  onlyMe.value = false;
   void nextTick(() => {
     nameInput.value?.focus();
     nameInput.value?.select();
@@ -87,14 +115,16 @@ async function save() {
   const name = naming.value?.trim();
   if (!name) return;
   try {
-    savedAsked.set((await props.ctx.route(SAVE_SEARCH, { body: { save: { name, query: query.value.trim() } } })).searches);
+    if (forMe.value) setOwn(name, query.value.trim());
+    else savedAsked.set((await props.ctx.route(SAVE_SEARCH, { body: { save: { name, query: query.value.trim() } } })).searches);
     naming.value = null;
     failed.value = null;
   } catch (e) {
     failed.value = props.ctx.explain(e);
   }
 }
-async function removeSaved(s: SavedSearch) {
+async function removeSaved(s: Kept) {
+  if (s.own) return setOwn(s.name, null);
   try {
     savedAsked.set((await props.ctx.route(SAVE_SEARCH, { body: { remove: s.name } })).searches);
   } catch (e) {
@@ -196,6 +226,7 @@ onBeforeUnmount(() => {
   stopQuery();
   stopDown();
   stopMessage();
+  stopYou();
   clearTimeout(timer);
 });
 
@@ -210,18 +241,20 @@ const canSave = computed(() => !!query.value.trim() && !caseSensitive.value && w
 const more = () => found.more();
 const matchCount = computed(() => result.value?.files.reduce((n, f) => n + f.lines.reduce((m, l) => m + l.marks.length, 0), 0) ?? 0);
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+/** A document's title, or the one given a file that is none (1115). */
+const titled = (f: { title?: string | null; called?: string }) => f.title ?? f.called ?? null;
 /**
  * The files' titles as the page lists them, by path, for a file whose title the search's own index lacks (0877: a note's
  * is its file's name, which the host lists and no header holds). Told of one file edited alone (0835), that one alone.
  */
-const listedTitles = shallowRef(new Map(props.ctx.files.list().map((f) => [f.path, f.title ?? null])));
+const listedTitles = shallowRef(new Map(props.ctx.files.list().map((f) => [f.path, titled(f)])));
 const stopListed = props.ctx.files.onChange((file) => {
   if (file) {
-    if (listedTitles.value.get(file.path) === (file.title ?? null)) return;
+    if (listedTitles.value.get(file.path) === titled(file)) return;
     const next = new Map(listedTitles.value);
-    next.set(file.path, file.title ?? null);
+    next.set(file.path, titled(file));
     listedTitles.value = next;
-  } else listedTitles.value = new Map(props.ctx.files.list().map((f) => [f.path, f.title ?? null]));
+  } else listedTitles.value = new Map(props.ctx.files.list().map((f) => [f.path, titled(f)]));
 });
 onBeforeUnmount(stopListed);
 /** What a file found is called: its title as indexed, else as listed, else its name. */
@@ -240,8 +273,30 @@ function parts(l: SearchLine): { text: string; found: boolean }[] {
   if (at < l.text.length) out.push({ text: l.text.slice(at), found: false });
   return out;
 }
+/**
+ * The documents found, shown together (1116), as those chosen in the file list are: offered for two or more. By words,
+ * every one found is asked for, as a saved search's list is, where only the first are listed here.
+ */
+const isDocument = (f: SearchFile) => !!props.ctx.files.typeOf(f.path)?.prose;
+const mayOpenTogether = computed(() => (result.value?.files.filter(isDocument).length ?? 0) > 1);
+async function openTogether(e: MouseEvent) {
+  const how = { in: openIn(e) };
+  try {
+    const all = words.value && result.value?.truncated ? await props.ctx.route(SEARCH, { query: { q: searched.value, list: '1' } }) : result.value;
+    const paths = (all?.files ?? []).filter(isDocument).map((f) => f.path);
+    if (!props.ctx.window.showFiles(paths, undefined, how)) props.ctx.notify(S.togetherOff, 'warn');
+  } catch (err) {
+    failed.value = props.ctx.explain(err);
+  }
+}
 const openLine = (path: string, l: SearchLine) => props.ctx.files.openMatch(path, { line: l.line, at: l.at, query: l.found, caseSensitive: true });
 const openFile = (path: string, e?: MouseEvent) => props.ctx.files.open(path, undefined, { in: e ? openIn(e) : 'here' });
+/** A result's menu (1115): the ways of opening it that fit the window now (1016: a tab, beside, a peek over the page). */
+function menuOf(path: string, e: MouseEvent) {
+  e.preventDefault();
+  const { window: win, files } = props.ctx;
+  void win.menu({ x: e.clientX, y: e.clientY }, win.waysToOpen().map((w) => ({ label: w.in === 'here' ? S.open : w.menu, testid: `search-open-${w.in}`, run: () => files.open(path, undefined, { in: w.in }) })));
+}
 
 /** ↓ and ↑ from the field and between results. */
 function move(e: KeyboardEvent, by: 1 | -1) {
@@ -260,10 +315,10 @@ function move(e: KeyboardEvent, by: 1 | -1) {
     <section v-if="savedShown.length" class="search-suggest search-saved" :aria-label="S.saved" data-testid="search-saved">
       <h3 class="muted">{{ S.saved }}</h3>
       <ul>
-        <li v-for="s in savedShown" :key="s.name" class="search-saved-item" :data-testid="`search-saved:${s.name}`">
-          <button type="button" class="search-saved-run" :title="s.query" data-testid="search-saved-run" @click="runSaved(s)"><span class="search-saved-name">{{ s.name }}</span> <span class="muted search-suggest-label search-suggest-key">{{ s.query }}</span></button>
+        <li v-for="s in savedShown" :key="`${s.own}:${s.name}`" class="search-saved-item" :data-testid="`${s.own ? 'search-own' : 'search-saved'}:${s.name}`">
+          <button type="button" class="search-saved-run" :title="s.query" data-testid="search-saved-run" @click="runSaved(s)"><span class="search-saved-name">{{ s.name }}</span> <span v-if="s.own" class="muted search-saved-own">{{ S.own }}</span> <span class="muted search-suggest-label search-suggest-key">{{ s.query }}</span></button>
           <button type="button" class="search-saved-action" :title="S.showListHint" :aria-label="S.showList" data-testid="search-saved-list" @click="showList(s, $event)">▤</button>
-          <button type="button" class="search-saved-action" :title="S.removeHint(s.name)" :aria-label="S.removeHint(s.name)" data-testid="search-saved-remove" @click="removeSaved(s)">×</button>
+          <button v-if="s.own || mayShare" type="button" class="search-saved-action" :title="S.removeHint(s.name)" :aria-label="S.removeHint(s.name)" data-testid="search-saved-remove" @click="removeSaved(s)">×</button>
         </li>
       </ul>
     </section>
@@ -291,6 +346,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       <p v-else class="search-summary">{{ S.searching }}</p>
       <p v-if="result?.reading" class="search-summary search-reading" data-testid="search-reading">{{ S.reading(result.reading) }}</p>
       <span class="search-bar-tools">
+        <button v-if="mayOpenTogether" type="button" class="search-save" data-testid="search-together" @click="openTogether">{{ S.together }}</button>
         <template v-if="canSave">
           <span v-if="savedNow" class="search-saved-as" data-testid="search-saved-as">{{ S.savedAs(savedNow.name) }}</span>
           <button v-else-if="naming === null" type="button" class="search-save" :title="S.saveHint" data-testid="search-save" @click="startSaving">{{ S.save }}</button>
@@ -302,6 +358,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       <input ref="nameInput" v-model="naming" :aria-label="S.saveName" :placeholder="S.saveName" data-testid="search-save-name" @keydown.escape.stop.prevent="naming = null" @keydown.down.stop @keydown.up.stop>
       <button type="submit" :disabled="!naming.trim()" data-testid="search-save-ok">{{ S.saveAs }}</button>
       <button type="button" @click="naming = null">{{ S.cancel }}</button>
+      <label v-if="workspace !== undefined" class="search-save-mine"><input type="checkbox" :checked="forMe" :disabled="!mayShare" data-testid="search-save-mine" @change="onlyMe = ($event.target as HTMLInputElement).checked"> {{ S.onlyMe }}</label>
       <p v-if="replacing" class="search-save-note muted" data-testid="search-save-replaces">{{ S.replaces(replacing) }}</p>
     </form>
     <p v-if="conditions.length && query.trim()" class="search-where" data-testid="search-where">
@@ -316,7 +373,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       </details>
     </div>
     <ol v-if="result && query.trim()" class="search-results" data-testid="search-results">
-      <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`">
+      <li v-for="f in result.files" :key="f.path" class="search-file" :data-testid="`search-file:${f.path}`" @contextmenu="menuOf(f.path, $event)">
         <button type="button" class="search-file-name" :title="f.path" data-testid="search-file-open" @click="openFile(f.path, $event)">
           <span class="search-file-title">{{ titleOf(f) }}</span>
           <span v-if="f.title || f.path.includes('/')" class="muted search-file-path">{{ f.path }}</span>

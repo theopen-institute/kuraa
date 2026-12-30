@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A device's component's options (1000 M1: an engine's images), on its page in Settings › Components, under This
+// A device's component's options (1000 M1: an engine's images; 1109: a format's), on its page in Settings › Components, under This
 // computer: its owner's alone, drawn from what its manifest says of each (a word, a number, true or false, one of a few,
 // a list of words one per line), each kept as it is changed (0947); one given where Kuraa started shown, not changed
 // here. What each is for behind a (?), where its manifest says. Drawn only: hostSettings.ts keeps them.
@@ -52,7 +52,7 @@ const target = (e: Event) => e.target as HTMLInputElement;
   <div class="component-options" :data-testid="`component-options-${id}`">
     <div v-for="(o, name) in options" :key="name" class="component-option" :data-testid="`component-option-${id}.${name}`">
       <label v-if="o.type === 'boolean'" class="pref-check">
-        <input type="checkbox" :checked="shown(name) === true" :disabled="name in given" @change="change(name, target($event).checked)">
+        <input type="checkbox" :checked="(shown(name) ?? o.default) === true" :disabled="name in given" @change="change(name, target($event).checked)">
         {{ o.title ?? name }}<HelpTip v-if="o.description" :text="o.description" :about="o.title ?? name" />
       </label>
       <label v-else class="field">

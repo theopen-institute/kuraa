@@ -52,7 +52,7 @@ const tip = (f: TreeFile, marks: FileMark[]) => {
   if (f.cannotOpen) return `${f.path}: ${f.cannotOpen}${said}`;
   if (!f.type) return S.noType(f.path) + said;
   if (untitled(f)) return S.untitled(f.path) + said;
-  return (f.title ? `${f.title}\n${f.path}` : f.path) + said;
+  return (f.title || f.called ? `${f.title || f.called}\n${f.path}` : f.path) + said;
 };
 /** What a file row is called to a screen reader: its name, its marks, and its conflicts if it has any. */
 const fileLabel = (f: TreeFile, marks: FileMark[]) => [shownName(f), ...marks.map((m) => m.label), ...(f.notSynced ? [S.notSynced] : []), ...(f.conflicts ? [S.conflicts(f.conflicts)] : [])].join(', ');

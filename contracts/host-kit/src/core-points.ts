@@ -24,10 +24,11 @@ export interface CompiledFolder {
   /**
    * Its documents' comments asked for (0999: a Word book with comments): the core puts each document's in, as the
    * features in use give them (`DOCUMENT_COMMENTS`), each on its words in that document's part of the book (by its
-   * anchor), where what renders it puts comments into the format.
+   * anchor), where what renders it puts comments into the format. True: everyone's; `mine` (1.2): only those of the
+   * person whose device this is.
    * @since kuraa.compile-folder 1.1
    */
-  comments?: boolean;
+  comments?: boolean | 'mine';
 }
 
 /** What a render is of, for links in it to be resolved (0182). */
@@ -110,10 +111,18 @@ export const MOVED_IN = contributionPoint<MovedIn>('kuraa.moved-in', 1);
  * document, ＋), by its path, the file not made yet. Asked of the one that fills the slot (`draftText`) as its room
  * opens; null for none. The host begins the draft with that text, the fields features give a new document
  * (`NEW_DOCUMENT`) set in its header; it is still written only once something is typed in it. Never throwing (one that
- * throws or rejects is logged and taken as giving none).
+ * throws or rejects is logged and taken as giving none). `by`: who makes it, where the host was told.
  */
 export interface DraftText {
-  text(path: string): Promise<string | null> | string | null;
+  text(path: string, by?: DraftBy | null): Promise<string | null> | string | null;
+}
+/**
+ * Who makes a draft, as their page says: their name, and the day it is where they are (YYYY-MM-DD).
+ * @since kuraa.draft-text 1.1
+ */
+export interface DraftBy {
+  name: string;
+  date: string;
 }
 /** `kuraa.draft-text` 1.x, a contribution point: the text a new draft begins with. */
 export const DRAFT_TEXT = contributionPoint<DraftText>('kuraa.draft-text', 1);
@@ -134,12 +143,12 @@ export const RENDER_LINKS = contributionPoint<RenderLinks>('kuraa.render-links',
  * render), everyone's this device holds: each comment or highlight with something written, on its passage or the
  * whole document, with its replies, by whose own file it is in, by the name the workspace knows them by (`names`, by
  * identity ID; else the name written in it). By document, for the documents asked for; none for one with none. Asked
- * of every feature in use, in turn: what each gives is put in.
+ * of every feature in use, in turn: what each gives is put in. `of` (1.1): only this person's, by identity ID.
  */
 export interface DocumentComments {
-  comments(paths: readonly string[], names: { readonly [person: string]: string }): Promise<{ [path: string]: SentComment[] }>;
+  comments(paths: readonly string[], names: { readonly [person: string]: string }, of?: string): Promise<{ [path: string]: SentComment[] }>;
 }
-/** `kuraa.document-comments` 1.x, a contribution point: documents' comments, for a book's render (0999). */
+/** `kuraa.document-comments` 1.x, a contribution point: documents' comments, for a book's render (0999) or a document's (1118). */
 export const DOCUMENT_COMMENTS = contributionPoint<DocumentComments>('kuraa.document-comments', 1);
 
 /**

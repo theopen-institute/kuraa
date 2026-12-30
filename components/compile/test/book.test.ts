@@ -2,7 +2,7 @@
 // those left out skipped, how deep each is its heading's level; joined under
 // the book's title.
 import { describe, expect, it } from 'vitest';
-import { anchored, bookItems, chapters, documentsInOrder, headingsDown, joinBook, separatorBlock, withoutHeader, type BookPart } from '../src/book.js';
+import { anchored, bookItems, chapters, documentsInOrder, headingsDown, inWords, joinBook, NUMBER_LINE, PART, roman, separatorBlock, withoutHeader, type BookPart } from '../src/book.js';
 
 describe('a folder’s book', () => {
   const entries = [
@@ -88,6 +88,14 @@ describe('a book joined', () => {
     expect(joinBook({ title: 'B', numbering: 'chapters' }, parts)).toContain('# Chapter 1: Arrival {#kuraa-document-1}\n');
   });
 
+  it('keeps a title marked unnumbered so with its anchor, in the same braces, as Pandoc reads the last alone (1115)', () => {
+    const book = joinBook({ title: 'B', numbering: 'chapters' }, [
+      { kind: 'document', level: 1, title: 'Preface {-}', text: 'Before.\n', anchor: 'kuraa-document-1' },
+      { kind: 'document', level: 1, title: 'Arrival', text: 'We came.\n', anchor: 'kuraa-document-2' },
+    ]);
+    expect(book).toContain('# Preface {#kuraa-document-1 -}\n\nBefore.\n\n# Chapter 1: Arrival {#kuraa-document-2}\n');
+  });
+
   it('anchors a document with no heading of its own where it begins, and a folder’s own text at its folder’s heading (0182)', () => {
     expect(anchored('Untitled words.\n\n# Its own\n', 'a')).toBe('[]{#a}Untitled words.\n\n# Its own\n');
     expect(anchored('## Its own\n\nWords.\n', 'a')).toBe('## Its own {#a}\n\nWords.\n');
@@ -101,6 +109,14 @@ describe('a book joined', () => {
       { kind: 'document', level: 2, title: null, text: 'Untitled.\n', anchor: 'kuraa-document-2' },
     ]);
     expect(book).toContain('# Part One {#kuraa-document-1}\n\nIt began.\n\n[]{#kuraa-document-2}Untitled.\n');
+  });
+
+  it('makes its top folders parts where asked, what is in them a level up; not one with no heading, nor a folder in a part (1116)', () => {
+    const entries = ['a.md', 'one/b.md', 'one/deep/c.md', 'plain/two/d.md', 'plain/e.md'].map((path) => ({ path, title: path, book: true }));
+    const items = bookItems('', entries, new Map([['', ['a.md', 'one', 'plain']], ['plain', ['two', 'e.md']]]), [], ['plain'], undefined, true);
+    expect(items.map((i) => `${i.level} ${i.path}${i.kind === 'folder' && i.part ? ' part' : ''}`)).toEqual([
+      '1 a.md', '1 one part', '1 one/deep', '2 one/deep/c.md', '1 one/b.md', '1 plain/two part', '1 plain/two/d.md', '1 plain/e.md',
+    ]);
   });
 
   it('keeps headings at ###### at most', () => {
@@ -136,6 +152,49 @@ describe('a book’s own settings (0106)', () => {
     expect(separatorBlock('---')).toBe('* * *');
     expect(separatorBlock('#')).toBe('::: {.scene-break custom-style="Scene break" style="text-align: center"}\n\\#\n:::');
     expect(separatorBlock('~ * ~')).toContain('\n\\~ \\* \\~\n');
+  });
+
+  it('puts its front matter before all else, each without its title, its headings below any chapter’s, and never a chapter (1115)', () => {
+    const book = joinBook({ title: 'B', numbering: 'chapters', separator: '#' }, [
+      { kind: 'document', level: 1, title: 'Dedication', text: '---\ntitle: Dedication\n---\n\n# Dedication\n\nFor M.\n', anchor: 'kuraa-document-1', front: true },
+      { kind: 'document', level: 2, title: null, text: '# Its own\n\nAll alike.\n', front: true },
+      ...scenes,
+    ]);
+    expect(book).toBe('---\ntitle: "B"\n---\n\n::: {#kuraa-document-1 .kuraa-front-matter}\nFor M.\n:::\n\n::: {.kuraa-front-matter}\n## Its own\n\nAll alike.\n:::\n\n'
+      + `# Chapter 1: Arrival\n\nThe boat.\n\n${separatorBlock('#')}\n\nThe quay.\n\n# Chapter 2: Departure\n\nThe tide.\n`);
+  });
+
+  it('asks for its figures by chapter only where its chapters are numbered (1115)', () => {
+    expect(joinBook({ title: 'B', numbering: 'chapters', figuresByChapter: true }, scenes)).toContain('\ncrossref:\n  chapters: true\n');
+    expect(joinBook({ title: 'B', numbering: 'sections', figuresByChapter: true }, scenes)).toContain('\ncrossref:\n  chapters: true\n');
+    expect(joinBook({ title: 'B', figuresByChapter: true }, scenes)).not.toContain('crossref');
+  });
+
+  it('writes its chapters’ numbers in words and on a line of their own (1116)', () => {
+    expect(chapters('# A\n# B {-}\n# C', { words: true })).toBe('# Chapter One: A\n# B {-}\n# Chapter Two: C');
+    expect(chapters('# A', { line: true })).toBe(`# Chapter 1[: ]{.${NUMBER_LINE}}A`);
+    expect(joinBook({ title: 'B', numbering: 'chapters', chapterWords: true, chapterLine: true }, scenes)).toContain(`# Chapter Two[: ]{.${NUMBER_LINE}}Departure\n`);
+    // Only where it numbers its chapters.
+    expect(joinBook({ title: 'B', numbering: 'sections', chapterWords: true, chapterLine: true }, scenes)).toContain('\n# Departure\n');
+    expect([1, 12, 20, 21, 99, 100, 105, 321, 1000].map(inWords)).toEqual(['One', 'Twelve', 'Twenty', 'Twenty-One', 'Ninety-Nine', 'One Hundred', 'One Hundred Five', 'Three Hundred Twenty-One', '1000']);
+  });
+
+  it('heads its parts apart from its chapters, which are numbered on through them (1116)', () => {
+    const book = joinBook({ title: 'B', numbering: 'chapters' }, [
+      { kind: 'document', level: 1, title: 'Prologue', text: 'Before.\n' },
+      { kind: 'folder', level: 1, name: 'The Shore', part: true, anchor: 'kuraa-document-1' },
+      { kind: 'document', level: 1, title: null, text: 'Of the shore.\n' },
+      { kind: 'document', level: 1, title: 'Arrival', text: '# The boat\n' },
+      { kind: 'folder', level: 1, name: 'Interlude {-}', part: true },
+      { kind: 'folder', level: 1, name: 'The Sea', part: true },
+      { kind: 'document', level: 1, title: 'Departure', text: 'We left.\n' },
+    ]);
+    expect(book).toBe('---\ntitle: "B"\n---\n\n# Chapter 1: Prologue\n\nBefore.\n\n'
+      + `# Part I[: ]{.${NUMBER_LINE}}The Shore {#kuraa-document-1 .${PART} .unnumbered}\n\nOf the shore.\n\n# Chapter 2: Arrival\n\n## The boat\n\n`
+      + `# Interlude {.${PART} .unnumbered -}\n\n# Part II[: ]{.${NUMBER_LINE}}The Sea {.${PART} .unnumbered}\n\n# Chapter 3: Departure\n\nWe left.\n`);
+    // As render-pandoc's parts.ts looks for them.
+    expect([PART, NUMBER_LINE]).toEqual(['kuraa-part', 'kuraa-number-line']);
+    expect([1, 4, 9, 14, 40].map(roman)).toEqual(['I', 'IV', 'IX', 'XIV', 'XL']);
   });
 
   it('numbers its top-level headings as chapters, outside code, but those marked unnumbered', () => {

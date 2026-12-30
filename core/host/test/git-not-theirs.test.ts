@@ -180,23 +180,6 @@ describe.skipIf(process.platform === 'win32')('a repository’s own settings run
     await fetched({ ...theirs, GIT_CONFIG_GLOBAL: global });
     expect(proxied.length).toBeGreaterThan(0);
   });
-
-  it('signs by the person’s own settings alone: a repository’s commit.gpgSign sends no commit to the program', async () => {
-    const { dir } = repository();
-    const w = witness();
-    git(dir, 'config', 'commit.gpgsign', 'true');
-    git(dir, 'config', 'gpg.program', w.program('gpg'));
-    expect(await GitProgram.at(dir, QUIET).signs()).toBe(false);
-    const global = join(temp('kuraa-home-'), 'gitconfig');
-    writeFileSync(global, '[commit]\n\tgpgsign\n');
-    expect(await GitProgram.at(dir, { ...QUIET, GIT_CONFIG_GLOBAL: global }).signs()).toBe(true);
-    // A commit made by the program where the person's settings ask for one: the repository's signer never run.
-    const program = GitProgram.at(dir, { ...QUIET, GIT_CONFIG_GLOBAL: global });
-    const tree = git(dir, 'rev-parse', 'HEAD^{tree}');
-    const who = { name: 'A', email: 'a@example.org', time: 1_700_000_000, zone: '+0000' };
-    await program.writeCommit({ tree, parents: [], message: 'Signed?\n', author: who, committer: who }).catch(() => null);
-    expect(w.ran()).toEqual([]);
-  });
 });
 
 describe.skipIf(process.platform === 'win32')('a site’s token goes to that site alone (0968, I-1)', () => {

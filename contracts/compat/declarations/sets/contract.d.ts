@@ -61,6 +61,10 @@ interface DocumentSet {
     folder: string;
     properties: Property[];
     list: ListView;
+    /** Shown as a board (1116), by the key of the choice its columns are the values of; absent, as its list. */
+    board?: string;
+    /** Shown as a calendar (1117), by the key of the date its documents are placed by; absent, not. Never with `board`. */
+    calendar?: string;
 }
 /** A header field's key as a set may name it. */
 declare const KEY: RegExp;
@@ -102,7 +106,7 @@ interface SetItem {
     images?: number;
     /** Its history (0166), where the set shows a column from it. */
     history?: FileHistory;
-    /** Not a document but a file shown as it is (1108: a picture, a PDF): its name for its title, and no fields, nor the set's defaults. */
+    /** Not a document but a file shown as it is (1108: a picture, a PDF): its title the one it was given, else its name; the fields it was given (0766, 1115), and none of the set's defaults. */
     file?: true;
 }
 /** A field's value (as YAML has it) as a property of this type takes it; null where it is not one. */
@@ -112,6 +116,8 @@ declare function valueOf(item: Pick<SetItem, 'fields' | 'history' | 'file'>, p: 
     value: Value;
     imputed: boolean;
 };
+/** A value as it is written in a field that has `raw` now: a date's day as `onDay` gives it, any other as it is. */
+declare const asWritten: (raw: unknown, type: PropertyType, value: Value) => Value;
 /** A value as a field shows it. */
 declare function shown(v: Value): string;
 /**
@@ -137,5 +143,5 @@ declare function historiesFrom(paths: readonly string[], log: readonly HistoryCo
 /** What is open and not committed yet, over what the history says: changed now, by those changing it; made now where it was not there. */
 declare function withEdited(histories: Map<string, FileHistory>, edited: readonly EditedDocument[], now?: Date): Map<string, FileHistory>;
 
-export { KEY, PROPERTY_TYPES, SET_FILE, coerce, dayOf, historiesFrom, keyFor, nameFor, nextSort, readProperty, readSet, setFolder, shown, sorted, valueOf, withEdited };
+export { KEY, PROPERTY_TYPES, SET_FILE, asWritten, coerce, dayOf, historiesFrom, keyFor, nameFor, nextSort, readProperty, readSet, setFolder, shown, sorted, valueOf, withEdited };
 export type { DocumentSet, FileHistory, Property, PropertyType, SetItem, Sort, Stamp, Value };

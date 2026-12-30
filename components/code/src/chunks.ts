@@ -92,7 +92,7 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
     output.hidden = !last && !error;
     output.classList.toggle('code-chunk-pending', !!pending);
     const marker = advice?.marker;
-    output.classList.toggle('code-chunk-out-of-date', stale || !!marker);
+    output.classList.toggle('code-chunk-out-of-date', stale || (!!marker && !marker.quiet));
     if (!last) {
       output.replaceChildren(...failed);
       shown = null;
@@ -101,7 +101,7 @@ export function drawChunk(chunk: CodeChunkView, keyLabel: (keys: string) => stri
     const meta = el('div', 'code-chunk-meta');
     meta.append(el('span', undefined, describeRun(last)));
     if (stale) meta.append(Object.assign(el('span', 'code-chunk-stale', S.run.codeChanged), { title: S.run.codeChangedTitle }));
-    else if (marker) meta.append(Object.assign(el('span', 'code-chunk-stale code-chunk-upstream', marker.text), { title: marker.title }));
+    else if (marker) meta.append(Object.assign(el('span', marker.quiet ? 'code-chunk-again' : 'code-chunk-stale code-chunk-upstream', marker.text), { title: marker.title }));
     meta.append(button('×', S.run.clear, () => chunk.clear(), 'clear'));
     if (shown?.id !== last.id) {
       const body = el('div', 'code-chunk-outputs');

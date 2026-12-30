@@ -56,6 +56,16 @@ export interface ImportedComment {
   quote: { exact: string; prefix: string; suffix: string } | null;
   /** What it was written in, said with it where its author is someone else (`— Ada, in Word`): 'Scrivener' where unsaid. */
   source?: string;
+  /**
+   * Its replies, in order, each made as a reply to it.
+   * @since import.plans 1.1
+   */
+  replies?: { body: string; author: string | null; date: string | null }[];
+  /**
+   * Its thread is resolved.
+   * @since import.plans 1.1
+   */
+  resolved?: boolean;
 }
 
 export interface PlannedFile {

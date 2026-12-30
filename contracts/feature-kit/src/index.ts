@@ -34,6 +34,8 @@ export * from './budget.js';
 export * from './notices.js';
 export * from './routes.js';
 export * from './slots.js';
+/** Days on a calendar (1117): days, weeks and months, worked out alike by all that show or count them. */
+export * from './days.js';
 /** Whether a person's feature is on for you (1000 R7): the page's and the host's one reading of your choices. */
 export * from './onForYou.js';
 /** How a point's version is read and served (0403): each kit's own table of its points says their versions (0434). */

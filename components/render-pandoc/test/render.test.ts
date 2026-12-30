@@ -13,6 +13,8 @@ import { inflateSync } from 'node:zlib';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { pandocRenderer, pandocWasm, sealGlue, typstParts } from '../src/index.js';
 import { codeOf } from '../src/typst.js';
+import { FRONT_MATTER } from '../src/front-matter.js';
+import { NUMBER_LINE, PART } from '../src/parts.js';
 import { localJobs, type LocalJobs } from './local-jobs.js';
 
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -332,10 +334,10 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
   });
 
   // 0501: figures, tables, equations, sections and theorems numbered, as the editor numbers them, and referred to.
-  const NUMBERED = '---\nlof: true\nlot: true\n---\n\n# Results {#sec-results}\n\n![A pixel](art/pixel.png){#fig-pixel}\n\n'
+  const NUMBERED = '---\nlof: true\nlot: true\n---\n\n# Preface {- #sec-preface}\n\n# Results {#sec-results}\n\n![A pixel](art/pixel.png){#fig-pixel}\n\n'
     + '| a | b |\n|---|---|\n| 1 | 2 |\n\n: Counts {#tbl-counts}\n\n$$\nE = mc^2\n$$ {#eq-energy}\n\n'
     + '::: {#thm-line}\n## Line\nA line is straight.\n:::\n\n'
-    + 'See @fig-pixel, [@tbl-counts], @eq-energy, @sec-results and @thm-line; also @fig-missing.\n';
+    + 'See @fig-pixel, [@tbl-counts], @eq-energy, @sec-results, @sec-preface and @thm-line; also @fig-missing.\n';
 
   it('numbers what is labelled and refers to it in HTML: captions, an equation’s number, a theorem, lists, links', async () => {
     const html = await render(doc(NUMBERED), 'html');
@@ -350,6 +352,8 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(page).toContain('<a href="#tbl-counts">Table 1</a>');
     expect(page).toContain('<a href="#eq-energy">Equation 1</a>');
     expect(page).toContain('<a href="#sec-results">Section 1</a>');
+    // Marked as not numbered: not counted, and said by its title (1117).
+    expect(page).toContain('<a href="#sec-preface">Preface</a>');
     expect(page).toContain('<a href="#thm-line">Theorem 1</a>');
     expect(page).toContain('<strong>?@fig-missing</strong>');
     expect(page).toMatch(/List of Figures[\s\S]*Figure 1: A pixel[\s\S]*List of Tables[\s\S]*Table 1: Counts/);
@@ -371,6 +375,103 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(pdf.ok).toBe(true);
     expect(pdf.message).toMatch(/^Rendered to PDF\. Nothing in the document is labelled #fig-missing/);
     expect(readFileSync(pdf.file!).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('numbers within each chapter where the header asks (1115): one not numbered goes on from the chapter before, and before the first none is named', async () => {
+    const page = readFileSync((await render(doc('---\nlof: true\ncrossref:\n  chapters: true\n---\n\n# Preface {-}\n\n![Before](art/pixel.png){#fig-before}\n\n'
+      + '# Arrival\n\n![Quay](art/pixel.png){#fig-quay}\n\n## The boat\n\n![Boat](art/pixel.png){#fig-boat}\n\n'
+      + '# Departure\n\n::: {#fig-both}\n![One](art/pixel.png){#fig-one}\n\n![Two](art/pixel.png){#fig-two}\n\nBoth\n:::\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n: Counts {#tbl-counts}\n\n$$\nE = mc^2\n$$ {#eq-energy}\n\n'
+      + '# Afterword {-}\n\n![After](art/pixel.png){#fig-after}\n\nSee @fig-boat, @fig-two, @tbl-counts and @eq-energy.\n'), 'html')).file!, 'utf8').replace(/\s+/g, ' ');
+    expect([...page.matchAll(/<strong>(Figure|Table) ([\d.]+):<\/strong> (\w+)/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`)).toEqual([
+      'Figure 1 Before', 'Figure 1.1 Quay', 'Figure 1.2 Boat', 'Figure 2.1 Both', 'Table 2.1 Counts', 'Figure 2.2 After',
+    ]);
+    expect(page).toContain('See <a href="#fig-boat">Figure 1.2</a>, <a href="#fig-two">Figure 2.1 (b)</a>, <a href="#tbl-counts">Table 2.1</a> and <a href="#eq-energy">Equation 2.1</a>.');
+    expect(page).toMatch(/List of Figures[\s\S]*Figure 1\.2: Boat[\s\S]*Figure 2\.1: Both/);
+    expect(page).toContain('(2.1)');
+  });
+
+  // 1115: a book's front matter, as Compile joins it.
+  const FRONT = `---\ntitle: The Coast\ntoc: true\nlof: true\n---\n\n::: {#d1 .${FRONT_MATTER}}\n::: text-center\nFor M.^[Her note.]\n:::\n:::\n\n::: {#d2 .${FRONT_MATTER}}\n## Aside\n\nAll alike.\n:::\n\n`
+    + 'It began.\n\n# Arrival\n\n![Quay](art/pixel.png){#fig-quay}\n\nSee [whose](#d1).\n';
+  /** Each of these in the text, in this order. */
+  const inOrder = (text: string, ...parts: string[]) => {
+    const at = parts.map((p) => text.indexOf(p));
+    expect(at.every((x, i) => x >= 0 && (!i || x > at[i - 1]!)), JSON.stringify(Object.fromEntries(parts.map((p, i) => [p, at[i]])))).toBe(true);
+  };
+
+  it('puts a book’s front matter between its title and its contents, none of it in them, in HTML and EPUB (1115)', async () => {
+    const page = readFileSync((await render(doc(FRONT), 'html')).file!, 'utf8');
+    inOrder(page, '<h1 class="title">', 'For M.', 'All alike.', '<nav id="TOC"', 'List of Figures', 'It began.');
+    expect(/<nav id="TOC"[\s\S]*?<\/nav>/.exec(page)![0]).not.toContain('Aside');
+    expect(page).not.toContain('kuraa-contents');
+    const epub = (await render(doc(FRONT.replace('lof: true\n', '')), 'epub')).file!;
+    expect(entries(epub)[0]).toBe('mimetype');
+    const spine = [...unzip(epub, 'EPUB/content.opf').matchAll(/<itemref idref="([^"]+)"/g)].map((m) => m[1]);
+    expect(spine).toEqual(['title_page_xhtml', 'ch001_xhtml', 'ch002_xhtml', 'nav', 'ch003_xhtml', 'ch004_xhtml']);
+    const dedication = unzip(epub, 'EPUB/text/ch001.xhtml');
+    expect(dedication).toContain('<body epub:type="frontmatter">');
+    expect(dedication).toContain('Her note.');
+    expect(dedication).not.toContain('<h1');
+    // What begins the text with no heading is a chapter of its own, by the book's title, as where nothing is before it.
+    expect(unzip(epub, 'EPUB/text/ch003.xhtml')).toMatch(/<h1 class="unnumbered">The Coast<\/h1>\s*<p>It began\./);
+    const nav = unzip(epub, 'EPUB/nav.xhtml');
+    expect(nav).toContain('Arrival');
+    expect(nav).not.toContain('Aside');
+  });
+
+  it('puts a book’s front matter on pages of its own in Word and in a PDF, its notes kept (1115)', async () => {
+    const word = (await render(doc(FRONT), 'docx')).file!;
+    const body = unzip(word, 'word/document.xml');
+    inOrder(body, 'The Coast', '<w:br w:type="page" />', 'For M.', 'All alike.', 'w:val="Table of Contents"', 'List of Figures', 'It began.');
+    expect(body.match(/<w:br w:type="page" \/>/g)).toHaveLength(3);
+    expect(body).not.toContain('kuraa-contents');
+    // One list of figures: not pandoc's own too, which it gives Word where a header says `lof`.
+    expect(body).not.toContain('w:docPartGallery w:val="List of Figures"');
+    expect(unzip(word, 'word/footnotes.xml')).toContain('Her note.');
+    if (!typstParts()) return;
+    expect(await render(doc(FRONT), 'pdf')).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    inOrder(typ, '#show: doc => conf(', '#pagebreak()', 'For M.', 'All alike.', '#outline(\n  title: auto', 'List of Figures', 'It began.');
+    expect(typ).toContain('#heading(level: 2, outlined: false, numbering: none)[Aside]');
+  });
+
+  // 1116: a book's parts, and its headings' numbers on a line of their own, as Compile joins it.
+  const BOOK = '---\ntitle: The Coast\ntoc: true\ncrossref:\n  chapters: true\n---\n\n'
+    + `# Part I[: ]{.${NUMBER_LINE}}The Shore {#p1 .${PART} .unnumbered}\n\nOf the shore.\n\n# Chapter One[: ]{.${NUMBER_LINE}}Arrival {#sec-arrival}\n\n![Quay](art/pixel.png){#fig-quay}\n\n`
+    + `# Part II[: ]{.${NUMBER_LINE}}The Sea {.${PART} .unnumbered}\n\n# Chapter Two[: ]{.${NUMBER_LINE}}Departure {#sec-departure}\n\n![Tide](art/pixel.png){#fig-tide}\n\nSee [the shore](#p1), @sec-departure and @fig-tide.\n`;
+
+  it('puts a book’s parts above its chapters, counted apart, and a number on its line in the heading, not in the contents, in HTML and EPUB (1116)', async () => {
+    const page = readFileSync((await render(doc(BOOK), 'html')).file!, 'utf8').replace(/\s+/g, ' ');
+    const contents = /<nav id="TOC"[\s\S]*?<\/nav>/.exec(page)![0].replace(/<[^>]*>/g, '');
+    inOrder(contents, 'Part I: The Shore', 'Chapter One: Arrival', 'Part II: The Sea', 'Chapter Two: Departure');
+    expect(page).toMatch(/<div style="break-before:page"><\/div> <h1 class="kuraa-part unnumbered text-center" style="[^"]*text-align:center" id="p1">Part I<br \/>The Shore<\/h1> <p>Of the shore\.<\/p> <div style="break-before:page"><\/div> <h1 id="sec-arrival">Chapter One<br \/>Arrival<\/h1>/);
+    expect(page).toContain('<strong>Figure 2.1:</strong> Tide');
+    expect(page).toContain('<a href="#sec-departure">Section 2</a> and <a href="#fig-tide">Figure 2.1</a>');
+    // Every heading numbered: a part is not, and the chapters go on through it.
+    const numbered = readFileSync((await render(doc(BOOK.replace('toc: true', 'number-sections: true')), 'html')).file!, 'utf8').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+    inOrder(numbered, ' Part IThe Shore', '1 Chapter OneArrival', ' Part IIThe Sea', '2 Chapter TwoDeparture');
+    const epub = (await render(doc(BOOK), 'epub')).file!;
+    expect(entries(epub)[0]).toBe('mimetype');
+    expect(unzip(epub, 'EPUB/nav.xhtml').replace(/<[^>]*>/g, '')).toMatch(/Part I: The Shore\s*Chapter One: Arrival\s*Part II: The Sea\s*Chapter Two: Departure/);
+    // On a page of its own, with its own words, which are not centred with it.
+    const part = unzip(epub, 'EPUB/text/ch001.xhtml');
+    expect(part).toMatch(/<section [^>]*epub:type="part">\s*<h1 [^>]*text-align:center">Part I<br \/>The Shore<\/h1>\s*<p>Of the shore\.<\/p>\s*<\/section>/);
+    expect(unzip(epub, 'EPUB/text/ch002.xhtml')).toContain('Chapter One<br />Arrival</h1>');
+  });
+
+  it('puts a book’s parts on pages of their own in Word and in a PDF, and a number on its line (1116)', async () => {
+    const begins = (xml: string) => [...xml.matchAll(/<w:p>(?:(?!<w:p>)[\s\S])*?<w:pageBreakBefore \/>(<w:spacing w:before="3600" \/><w:jc w:val="center" \/>)?(?:(?!<w:p>)[\s\S])*?<\/w:p>/g)].map((m) => `${m[1] ? 'part ' : ''}${m[0].replace(/<w:br \/>/g, '/').replace(/<[^>]*>/g, '')}`);
+    const body = unzip((await render(doc(BOOK), 'docx')).file!, 'word/document.xml');
+    expect(begins(body)).toEqual(['part Part I /The Shore', 'Chapter One /Arrival', 'part Part II /The Sea', 'Chapter Two /Departure']);
+    expect(body).not.toContain('<!--kuraa');
+    // After front matter and no contents, one page's end, not two with an empty page between.
+    const front = unzip((await render(doc(BOOK.replace('toc: true\n', '').replace('---\n\n#', `---\n\n::: {.${FRONT_MATTER}}\nFor M.\n:::\n\n#`)), 'docx')).file!, 'word/document.xml');
+    expect(front.match(/<w:br w:type="page" \/>/g)).toHaveLength(1);
+    expect(begins(front)[0]).toBe('part Part I /The Shore');
+    if (!typstParts()) return;
+    expect(await render(doc(BOOK), 'pdf')).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    inOrder(typ, '#show outline:', '#outline(', '#pagebreak(weak: true)\n#v(30%)', '<p1>', 'Of the shore.\n\n#pagebreak(weak: true)\n= Chapter One#[#text[:]<kuraa-number-line>] Arrival');
   });
 
   // 0498: callouts, theorems' names, proofs and epigraphs, as the editor draws them.
@@ -493,7 +594,8 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
     expect(typ).toContain('#text(fill: rgb("#c0352f"))[red words];');
     expect(typ).toMatch(/#highlight\(fill: rgb\("#faefc2"\)\)\[#strong\[marked\]\];/);
-    expect(typ).toMatch(/#align\(center\)\[\s*Centred words\.\s*\]/);
+    // In a block of the line's width: pandoc's for the div is as wide as its words (1115).
+    expect(typ).toMatch(/#block\(width: 100%\)\[#align\(center\)\[\s*Centred words\.\s*\]\]/);
     expect(typ).toMatch(/#align\(right\)\[\s*= Right/);
   });
 

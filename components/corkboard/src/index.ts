@@ -5,11 +5,11 @@
 // its words and its target; a folder's documents and words, all through it.
 // It tells its client halves when a document there is saved, or files move.
 //
-//   its routes   GET cards?folder=&fields= (./routes.ts)
+//   its routes   GET cards?folder=&fields=, and POST chosen-cards for the files and folders chosen together (./routes.ts)
 import { defineHost, route, type Json, type WorkspaceContext } from '@kuraa-writer/host-kit';
-import { detailsOfText } from '@kuraa-writer/details/contract';
+import { detailsOf, detailsOfText } from '@kuraa-writer/details/contract';
 import { proseWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
-import { CARDS } from './routes.js';
+import { CARDS, CHOSEN_CARDS } from './routes.js';
 
 /** A document's card: its details, words and target; and the fields of its header that were asked for, as YAML has them. */
 export interface DocumentCard {
@@ -29,9 +29,34 @@ export interface FolderCard {
   synopsis?: string | null;
 }
 
-/** What a folder's cards show ('' the top level): its documents', with these fields of their headers, and its folders'. */
-export async function cards(ctx: WorkspaceContext, folder: string, fields: readonly string[] = []): Promise<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }> {
+/** The card a file is shown by: its own (its path), or that of the folder it is in (its path, ending in `/`); null for none. */
+type CardOf = (path: string) => string | null;
+
+/** In a folder shown ('' the top level): each file directly in it its own, any other the folder's there that it is in. */
+function inFolder(folder: string): CardOf {
   const prefix = folder ? `${folder}/` : '';
+  return (p) => {
+    if (!p.startsWith(prefix)) return null;
+    const slash = p.indexOf('/', prefix.length);
+    return slash < 0 ? p : p.slice(0, slash + 1);
+  };
+}
+
+/** Of those chosen together (1117; a folder's path ending in `/`): the outermost folder chosen that it is in, else its own if it is chosen. */
+function ofChosen(chosen: readonly string[]): CardOf {
+  const set = new Set(chosen);
+  return (p) => {
+    for (let slash = p.indexOf('/'); slash >= 0; slash = p.indexOf('/', slash + 1)) if (set.has(p.slice(0, slash + 1))) return p.slice(0, slash + 1);
+    return set.has(p) ? p : null;
+  };
+}
+
+/** Of a file's fields, those asked for that it has a value for, made plain data. */
+const asked = (fields: { readonly [key: string]: unknown }, keys: readonly string[]) =>
+  JSON.parse(JSON.stringify(Object.fromEntries(keys.filter((k) => Object.hasOwn(fields, k) && fields[k] !== null && fields[k] !== undefined).map((k) => [k, fields[k]])))) as DocumentCard['fields'];
+
+/** What cards show: the documents', with these fields of their headers, and the folders'. */
+async function cards(ctx: WorkspaceContext, cardOf: CardOf, keys: readonly string[] = []): Promise<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }> {
   const documents: Record<string, DocumentCard> = {};
   const folders: Record<string, FolderCard> = {};
   const all = await ctx.list();
@@ -48,19 +73,23 @@ export async function cards(ctx: WorkspaceContext, folder: string, fields: reado
   for (const p of all) {
     // Documents of prose (0123): those whose type says what a reader reads. Not a file kept beside a document (0124:
     // any feature's companion, a document's own files; belongsTo, 0136: documentOf knows only this feature's, and it has none).
-    const type = p.startsWith(prefix) && ctx.belongsTo(p) === null ? ctx.typeOf(p) : undefined;
-    if (!type?.prose) continue;
-    const rest = p.slice(prefix.length);
-    const slash = rest.indexOf('/');
+    const card = cardOf(p);
+    if (card === null || ctx.belongsTo(p) !== null) continue;
+    const type = ctx.typeOf(p);
+    if (!type?.prose) {
+      // Any other file (a PDF, a picture): the details it was given (0766, 1115), where it was.
+      const fields = card === p ? await ctx.fields(p) : null;
+      if (fields && Object.keys(fields).length) documents[p] = { ...detailsOf((k) => fields[k]), words: 0, target: null, fields: asked(fields, keys) };
+      continue;
+    }
     const text = (await ctx.read(p)) ?? '';
     const words = proseWords(type, text) ?? 0;
-    if (slash < 0) {
+    if (card === p) {
       const d = detailsOfText(type, text);
       const header = type.header?.read(text) ?? {};
-      const own = Object.fromEntries(fields.filter((k) => Object.hasOwn(header, k) && header[k] !== null && header[k] !== undefined).map((k) => [k, header[k]]));
-      documents[p] = { ...d, words, target: targetOf(header['target-words']), fields: JSON.parse(JSON.stringify(own)) as DocumentCard['fields'] };
+      documents[p] = { ...d, words, target: targetOf(header['target-words']), fields: asked(header, keys) };
     } else {
-      const sub = prefix + rest.slice(0, slash);
+      const sub = card.slice(0, -1);
       const f = folders[sub] ?? { documents: 0, words: 0 };
       f.documents++;
       f.words += words;
@@ -78,7 +107,10 @@ export const corkboardFeature = defineHost({
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     return {
-      routes: [route(CARDS, ({ query }) => cards(ctx, (query.folder ?? '').replace(/^\/+|\/+$/g, ''), (query.fields ?? '').split(',').filter(Boolean)))],
+      routes: [
+        route(CARDS, ({ query }) => cards(ctx, inFolder((query.folder ?? '').replace(/^\/+|\/+$/g, '')), (query.fields ?? '').split(',').filter(Boolean))),
+        route(CHOSEN_CARDS, ({ body }) => cards(ctx, ofChosen(body.paths), body.fields)),
+      ],
       close: () => stops.forEach((s) => s()),
     };
   },

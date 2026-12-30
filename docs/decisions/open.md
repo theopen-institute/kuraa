@@ -8,16 +8,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-246 not decided and 389 left for later, in 330 records.
+223 not decided and 361 left for later, in 315 records.
 
-- [Writing in the editor](#writing-in-the-editor): 29
-- [Formats and files](#formats-and-files): 44
-- [Reading and research](#reading-and-research): 92
-- [The window](#the-window): 107
+- [Writing in the editor](#writing-in-the-editor): 23
+- [Formats and files](#formats-and-files): 26
+- [Reading and research](#reading-and-research): 85
+- [The window](#the-window): 92
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
-- [Running code](#running-code): 6
+- [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
-- [Identity, keys and permissions](#identity-keys-and-permissions): 101
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
 - [Components and the core](#components-and-the-core): 52
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
@@ -43,8 +43,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0147-documents-in-documents.md#not-yet)):
 
 - Comments following a split (0146's `subdocuments.split`, its step 3).
-- A document's images in its own folder (`report.md.files/`) copied to the new document's when split: its text still points to the old document's.
-- Renaming a folder's text's title renaming the folder too (Rename… on its row renames the folder alone; the title is typed in the page); Delete on its row; Enter on its row opening its text.
 - Merging several chosen documents at once (the tree chooses one at a time), or with a folder after.
 - A Scrivener project's documents with documents in them imported as folders with text (0116 makes their text the folder's first, untitled document).
 - The top level's own text; a document set's (0142) folder text left out of its list.
@@ -53,20 +51,13 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not now](0439-text-colour-and-alignment-by-named-classes.md#not-now)):
 
-- Any colour (a picker), names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
+- Names by purpose, sizes or fonts for a passage, Notion's block colours, a key for either menu.
 
 ### [0490](0490-peeks-over-the-page.md) Peeks over the page: a side peek and a centre peek
 
 *Later* ([Not yet](0490-peeks-over-the-page.md#not-yet)):
 
-- A peek's width dragged, as Notion's side peek can be.
 - Peeks offered from other views (the corkboard, the outline, search) and by keys.
-
-### [0495](0495-math-typeset-in-the-editor.md) Math typeset in the editor
-
-*Later* ([Not done](0495-math-typeset-in-the-editor.md#not-done)):
-
-- A formula in the line is changed in a dialog, not in place with its formula shown as it is typed.
 
 ### [0499](0499-references-contents-and-glossary-where-written.md) References, contents, lists and a glossary where they are written
 
@@ -78,7 +69,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not done](0501-numbered-figures-tables-and-equations.md#not-done)):
 
-- Numbers per chapter in a book (Figure 2.3): a book is numbered through, as one document.
 - Quarto's prefixes for other kinds (`lst-` listings, `sol-`, `rem-`), and its options (`crossref:` titles, `fig-prefix`).
 
 ### [0510](0510-a-blocks-kind-cued.md) A block's kind cued
@@ -120,12 +110,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Whether a rename in a folder kept by name should arrange the folder (above).
 
-### [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) The cursor at the end on opening; folders a drag opened, shut again
-
-*Not decided* ([Not decided](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#not-decided)):
-
-- Folders' open state for each device: The owner chose to keep it for each device, on being told that it already was.
-
 ### [0987](0987-codes-on-a-phone-as-comments-are.md) Codes on a phone as comments are, and a selection that leaves the margin alone
 
 *Not decided* ([Not decided](0987-codes-on-a-phone-as-comments-are.md#not-decided)):
@@ -142,21 +126,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 ## Formats and files
 
-### [0106](0106-a-books-own-settings-and-epub.md) A book's own settings, and EPUB
-
-*Later* ([Not yet](0106-a-books-own-settings-and-epub.md#not-yet)):
-
-- Front matter other than the title page, such as a dedication or an epigraph kept apart from the chapters.
-- A top level as real parts in a LaTeX PDF (`--top-level-division=part`).
-- Numbers written as words (Chapter One), or a chapter's number and title on separate lines.
-
 ### [0109](0109-a-documents-own-files.md) A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
 *Later* ([Not done](0109-a-documents-own-files.md#not-done)):
 
 - Including other documents (Quarto's `{{< include _methods.qmd >}}`), and the other kinds of embedded file (PDF, data, video) with their own handling in the editor: later, each through `references` and the folder.
 - References in the header (`bibliography: refs.bib`) and in code (`read.csv("data.csv")`) are not written again.
-- Seeing a document's files: in the app: they are hidden, with nowhere yet to list or remove them (a document's ⋯ menu could).
 
 ### [0116](0116-importing.md) Importing Word documents and Scrivener projects
 
@@ -189,16 +164,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0199-word-comments-imported.md#not-yet)):
 
-- Replies in a comment's thread, which come as comments of their own on the same words.
-- A comment marked resolved in Word, which comes as any other.
 - Tracked changes kept as suggestions, rather than accepted: Kuraa has no suggestions yet.
-- Comments in OpenDocument files.
 
 ### [0209](0209-images-a-format-shown-as-they-are.md) Images: a format shown as they are, added to a folder, opened from a document
 
 *Not decided* ([Not decided](0209-images-a-format-shown-as-they-are.md#not-decided)):
 
-- SVGs as pictures (above): shown, with their code one step away, or kept as Text has them.
 - Comments on a place in an image: A PDF's passages have them since 0202, through places its view names (`FilePlaces`, `FormatViewContext.offer`).
 
 ### [0213](0213-search-finds-text-in-pdfs.md) Search finds text in PDFs
@@ -209,12 +180,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Scanned PDFs, whose pages are pictures: no text without recognising it (OCR).
 - Other shown types, and a PDF's text anywhere else (words counted, links to a passage).
 
-### [0215](0215-quoting-a-pdf.md) Quoting a PDF
-
-*Not decided* ([Not decided](0215-quoting-a-pdf.md#not-decided)):
-
-- Quoting from a PDF of the Library (a Zotero item's, 0185), whose item is known: its page draws the PDF itself, not as a file shown as it is, so it has no bar yet.
-
 ### [0219](0219-office-documents.md) Office documents, opened and edited by LibreOffice
 
 *Not decided* ([Not decided](0219-office-documents.md#not-decided)):
@@ -224,26 +189,16 @@ not listed. See the [index](README.md) for the records themselves.
 - The engine in the page, and choosing where it runs.
 - An office document's own versions in History.
 
-### [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) PDFs shown by pdf.js's own viewer
-
-*Later* ([Left](0357-pdfs-shown-by-pdf-js-s-own-viewer.md#left)):
-
-- The outline (a PDF's bookmarks) and thumbnails: pdf.js has both; not asked for.
-
 ### [0460](0460-epubs-a-format-shown-as-it-is.md) EPUBs: a format shown as it is, read as a book
 
 *Not decided* ([Not decided](0460-epubs-a-format-shown-as-it-is.md#not-decided)):
 
-- Search in books: a shown type may give its text (`ShownType.text`, 0213), read on the host.
-- Search within the open book (foliate-js has one) and reading aloud a book (0254, foliate-js's TTS).
 - Themes for the book itself (sepia, a font of its own, line width) beyond the app's colour and a size.
 
 ### [0543](0543-an-image-copied.md) An image copied
 
 *Not decided* ([Not decided](0543-an-image-copied.md#not-decided)):
 
-- Text and images copied together: a selection of text holding images still gives the editor's HTML, the images by the document's addresses, pasted into another folder pointing at nothing.
-- Copy image: on the image's bar or a right-click menu.
 - Dragging an image out: of the text to another app (0469 drags workspace files from the file list).
 - Tried in a browser's tests only (Chromium, WebKit, Firefox, the clipboard stood in for), not yet in the desktop app against other apps.
 - Whether the desktop app's Edit › Copy clicked with the pointer counts as the person's gesture for WebKit's Clipboard API as ⌘C does: if it does not, it puts the HTML and Markdown on the clipboard, not the picture.
@@ -258,20 +213,13 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0765-office-documents-drawn-as-printed-in-their-own-fonts.md#not-decided)):
 
-- Whether a person may turn the fetching from Google Fonts off.
 - Fonts embedded in a Word file itself (`w:embedRegular`) are LibreOffice's to read, as it does; not tried here.
 
 ### [0766](0766-fields-and-settings-for-every-file.md) Fields and settings for every file
 
-*Not decided* ([Not decided](0766-fields-and-settings-for-every-file.md#not-decided)):
-
-- An Office file's built-in properties (its title, author, subject, keywords: `docProps/core.xml`, `meta.xml`'s Dublin Core) as the fields that mean the same everywhere: shown and set with its custom ones, or left to Word.
-
 *Later* ([Later](0766-fields-and-settings-for-every-file.md#later)):
 
 - Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
-- A PDF's or an image's title from its fields, shown in the file list in place of its file's name, as a document's is.
-- Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
 
 ### [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) A notes workspace's .txt notes read as Markdown
 
@@ -295,7 +243,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided here](0133-inline-comments.md#not-decided-here)):
 
-- Turning a margin comment into an inline one or back; resolving a thread; an inline comment on the document as a whole.
+- Turning a margin comment into an inline one or back; resolving a thread (done in 1109); an inline comment on the document as a whole.
 
 ### [0177](0177-reference-libraries.md) Reference libraries
 
@@ -310,7 +258,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0179-an-item-whole-in-the-main-area.md#not-decided)):
 
-- Zotero's annotations on a PDF (its highlights and notes, items of their own): not shown over it.
 - Snapshots (web pages kept as HTML): saved, not shown, as anything else not a PDF or an image.
 - A page for a note on its own (not an item's): such notes are read in the sidebar as before.
 
@@ -340,7 +287,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0202-highlights-and-comments-on-pdfs.md#not-decided)):
 
-- Comments' Markdown: shown as typed, as the inline thread shows it.
 - PDFs with no text (scans): nothing to select.
 
 ### [0214](0214-reading-pdfs.md) Reading PDFs: where you were, and their comments in the panel
@@ -349,14 +295,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Where you were in a PDF on another device: As a document's place, it is kept in this browser only.
 - A PDF's comments in Recent comments' order, and replying from the panel: The panel lists; the thread, opened from it, is where to reply.
-
-### [0216](0216-comments-exported-to-word.md) Comments exported to Word
-
-*Later* ([Not yet](0216-comments-exported-to-word.md#not-yet)):
-
-- Word's own threads (replies under the comment they answer), which pandoc does not write.
-- Resolved comments marked resolved; comments' dates.
-- An option in Export for it, beside the panel's button.
 
 ### [0233](0233-the-devices-view-is-for-browsing.md) The Devices view is for browsing; copy or link from there; handwriting where it was written
 
@@ -505,7 +443,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0692-the-cursor-and-the-reading-apart.md#not-decided)):
 
 - One touch to move the reading on a phone, for those who mostly listen: say, a tap moving the reading while the keyboard is down and the cursor while it is up.
-- A key for Read from the cursor: None yet: the player's button and ⌥-click.
 
 ### [0695](0695-reading-on-in-the-background.md) Reading on in the background
 
@@ -587,12 +524,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
 
-### [0999](0999-a-books-comments-in-word.md) A book's comments in Word
-
-*Later* ([Later](0999-a-books-comments-in-word.md#later)):
-
-- A book's comments by one person only (Only yours).
-
 ## The window
 
 ### [0096](0096-corkboard-and-outline.md) The corkboard and the outline
@@ -627,21 +558,13 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0150-files-chosen-together.md#not-yet)):
 
-- The corkboard and outline offering selections.
 - Choosing in other navigation views, or from a search's results.
 
 ### [0154](0154-search-by-words.md) Search by words, in any language
 
 *Later* ([Not yet](0154-search-by-words.md#not-yet)):
 
-- Meaning, not words: semantic search by local embeddings (a small multilingual model).
 - A language for each paragraph: a document in two languages is stemmed in one.
-
-### [0157](0157-quick-open.md) Quick open: a file by a few letters of its title
-
-*Later* ([Not yet](0157-quick-open.md#not-yet)):
-
-- Going to a heading: inside a document (`#` then the heading).
 
 ### [0164](0164-a-set-only-in-its-list.md) A document set is shown only as its list
 
@@ -656,18 +579,10 @@ not listed. See the [index](README.md) for the records themselves.
 - A file's own times (on disk) for a document never committed.
 - A move not counted as a change (git says how alike the two are; the history's `changes` does not pass it on yet).
 
-### [0168](0168-the-sidebar-put-away.md) The sidebar put away
-
-*Later* ([Not yet](0168-the-sidebar-put-away.md#not-yet)):
-
-- Putting it away by dragging its edge, or a width of its own.
-
 ### [0178](0178-panes-and-tabs.md) Panes and tabs
 
 *Later* ([Not yet](0178-panes-and-tabs.md#not-yet)):
 
-- A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
-- Floating windows; a pane locked so the file tree's clicks never go to it.
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
 - The Source view's place, and where a document was in a past version shown in its tab.
 
@@ -681,13 +596,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([What is not decided here](0186-settings-in-the-strip-and-the-sidebars-width.md#what-is-not-decided-here)):
 
-- Whether the width should be kept per workspace, or with your settings so it follows you to other devices.
+- Whether the strip should take other things that are the window's rather than a view's (the panels' buttons in the header, say).
 
 ### [0192](0192-one-page-tabs-and-beside.md) One page, tabs by ⌘, two side by side, and each command where it belongs
 
 *Later* ([Not yet](0192-one-page-tabs-and-beside.md#not-yet)):
 
-- Merging several documents chosen together at once (Merge N documents), and New document after on a document's menu.
 - Split at the cursor offered at a place in the Text view (its keys work there), and on a right-click in the text: a menu of our own there would hide the system's spelling suggestions (native spell check).
 
 ### [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) Settings: the host's, the workspace's and yours, overridden on a device
@@ -711,28 +625,12 @@ not listed. See the [index](README.md) for the records themselves.
 - A floating inspector in composition mode.
 - Renaming the Label and Status fields themselves ("POV" for Label), and labels' colours chosen by hand.
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
-- Bookmarks dragged in from the file tree; a bookmark to a heading.
-- The inspector's width changed by dragging its edge.
-
-### [0220](0220-saved-searches.md) Saved searches
-
-*Not decided* ([Not decided](0220-saved-searches.md#not-decided)):
-
-- Your own saved searches, kept in your settings (0205) rather than the workspace's.
-- Editing in the list, as a set's list does, through `documents.setHeader`.
-- Saved searches in the file list, beside the folders, as a set's folder is.
 
 ### [0232](0232-the-views-under-the-files-name.md) The sidebar's views under the files' name
 
 *Not decided* ([What is not decided here](0232-the-views-under-the-files-name.md#what-is-not-decided-here)):
 
 - Whether the menu should show each view's icon and keys.
-
-### [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) Folders dropped, large files asked about, other kinds opened in their own apps
-
-*Not decided* ([Not decided](0301-folders-dropped-large-files-asked-other-kinds-opened.md#not-decided)):
-
-- A dropped folder merged into one of its name: where the person means to add to it.
 
 ### [0343](0343-small-screens-and-touch.md) Small screens and touch: menus, tabs, a page that never scrolls sideways
 
@@ -765,7 +663,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not done](0413-a-documents-icon.md#not-done)):
 
 - An uploaded picture as an icon (Notion's Custom): asked about and left out for now.
-- The icon elsewhere a document is named: the links picker.
 - Emoji searched in the app's language (emoji-picker-element-data has 28 languages; English alone is bundled), and Lucide's tags (not in the `lucide` package) for finding an icon by meaning.
 - Icons for folders without text, and for files that are not documents.
 
@@ -782,7 +679,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A browser (a seat, a server's page): Chromium's `DownloadURL` drag takes a file from an address, but the host's file routes need its token in a header, which a download cannot send; and Safari and Firefox have…
 - Windows and Linux: WebView2 and WebKitGTK have drags of their own; each needs its own way in.
-- Several chosen rows at once: the tree drags one row; the service already takes several paths.
 
 ### [0481](0481-a-list-number-takes-its-items-look.md) A list's number takes its item's look
 
@@ -794,15 +690,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([Not decided](0482-files-and-folders-pasted.md#not-decided)):
 
-- Copy within the app: ⌘C on a row of the file list, then ⌘V on a folder, to make a copy of a document or folder in the workspace (or another workspace); and ⌘C on a row putting the file on the computer's clipboard,…
-- A file pasted in a document's text (not a picture) added beside the document and linked from the text.
 - Paste: in a folder's menu: a page can read only text and pictures from the clipboard when asked, not files, so it would need the desktop app to read them for it.
-
-### [0489](0489-panes-of-any-shape.md) Panes of any shape, with little to see
-
-*Later* ([Not yet](0489-panes-of-any-shape.md#not-yet)):
-
-- Keys to move between panes (to the one left, right, above, below), and to move a pane by the keyboard alone, other than its menu's edges.
 
 ### [0502](0502-links-to-settings-and-documents-by-id.md) Links to Settings, and to documents by their id
 
@@ -907,12 +795,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Tried on an iPhone: the gap gone, the caret where it is left, the folders closed from the start.
 
-### [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) A tester's fourth round: syncing's words, a table's columns, pastes and folders
-
-*Later* ([Later](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md#later)):
-
-- A column's width dragged at its edge, as well as by the menu: the same dashes, set by a handle.
-
 ### [0878](0878-workspace-parameters.md) Workspace parameters
 
 *Not decided* ([Not decided](0878-workspace-parameters.md#not-decided)):
@@ -951,12 +833,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 - The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
 - The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or dropped, not moved.
-
-### [0955](0955-recent-files-first-in-go-to-file.md) Recent files first in Go to file
-
-*Later* ([Later](0955-recent-files-first-in-go-to-file.md#later)):
-
-- Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
 
 ### [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
 
@@ -999,6 +875,26 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Two devices that each change your shortcuts (or another setting dated whole) while apart still keep only the later one's when their settings meet: the file dates the list, not each entry.
 - What the audit found that costs time and loses nothing: a look at every loose object each time housekeeping is asked for, and many packs gathered at once in a single call.
+
+### [1111](1111-ten-more-open-questions-answered-again.md) Ten more open questions, on files, templates and reading
+
+*Not decided* ([Not decided](1111-ten-more-open-questions-answered-again.md#not-decided)):
+
+- A private folder for people who are not admins: It would need a rule of the policy: a folder's readers set by whoever makes it, for a folder not there yet.
+- A copy pasted in another workspace, or in the Finder: For the Finder, a row can be dragged out (0469); to another workspace, moved (0393).
+
+### [1112](1112-ten-more-open-questions-headings-books-and-merging.md) Ten more open questions, on headings, books, Word's comments and merging
+
+*Not decided* ([Not decided](1112-ten-more-open-questions-headings-books-and-merging.md#not-decided)):
+
+- Pictures left behind: A split or a merge undone leaves the copies it made, and a split leaves the first document the pictures only the second uses.
+
+### [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) Notifications shown: a mark, its list, and one bar
+
+*Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
+
+- A component drawing its own row in the list.
+- Something put off until later (Remind me tomorrow).
 
 ## Rendering, export and publishing
 
@@ -1053,7 +949,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0842-a-sessions-state-named-and-kept.md#not-decided)):
 
 - Whether a chunk's own option should keep or not keep its state (knitr's `cache = TRUE` is close), beside the budget.
-- Whether "ran out of order" should be quieter where the only runs since were of the chunk itself or below it (editing a plot and running it again, where the state above it was not kept): exact now, it may be too loud.
 
 *Later* ([Later](0842-a-sessions-state-named-and-kept.md#later)):
 
@@ -1161,12 +1056,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([D · Later, on top of B: notifications by push](0400-waking-a-phone-to-sync.md#d--later-on-top-of-b-notifications-by-push)):
 
 - A visible push for 0391's notices (a comment on yours) while the phone sleeps, its words sealed for the phone (a notification service extension opens them on the phone; the relay and Apple see only sealed bytes).
-
-### [0464](0464-offered-from-devices-still-about.md) Your workspaces offered from the devices still about, said as a copy from them
-
-*Not decided* ([Not decided](0464-offered-from-devices-still-about.md#not-decided)):
-
-- Whether a device not heard from in a long while should be offered for removal in Settings › You.
 
 ### [0534](0534-adding-a-workspace-says-how-it-goes.md) Adding a workspace says how it goes
 
@@ -1362,10 +1251,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 ### [0968](0968-the-git-program-runs-nothing-a-repository-names.md) The git program runs nothing a repository names, and a site's token goes to that site alone
 
-*Not decided* ([Not decided](0968-the-git-program-runs-nothing-a-repository-names.md#not-decided)):
-
-- Whether a commit made where the person's own settings ask for signing should be signed by the program (`-S`).
-
 *Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
 
 - A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
@@ -1442,19 +1327,24 @@ not listed. See the [index](README.md) for the records themselves.
 - A read that fails elsewhere in the host (a version opened, a pack made for another device) putting the history in doubt too: today it is found by the next day's light check, or the pass.
 - A damaged object that no history reaches (left by a merge given up, say) is found by each pass, and each pass then checks in full, which finds nothing to mend: such objects taken out instead.
 
-### [1087](1087-a-sets-file-merged-by-its-settings.md) A set's file merged by its settings, the later choice kept
-
-*Not decided* ([Not decided](1087-a-sets-file-merged-by-its-settings.md#not-decided)):
-
-- Who merges it: the Sets component, by a merge of its own for its file, or the core, by a rule for any file of settings a component keeps in a folder.
-- What becomes of a property's options where both sides added some: both kept, or the later list whole.
-
 ### [1089](1089-only-what-is-checked-is-deleted.md) Only what is checked is deleted, and in one way
 
 *Later* ([Later](1089-only-what-is-checked-is-deleted.md#later)):
 
 - A chain no device can mend, and no base here holds, keeps the sealed repository from being collected: it grows until then.
 - What a kept pack still has, read back by Kuraa itself: libgit2 does not go on to a sound copy where the one in the pack is damaged, as git does, so it takes a step of its own.
+
+### [1110](1110-your-settings-on-random-histories.md) Your settings on random histories, and what does not hold
+
+*Not decided* ([Not decided](1110-your-settings-on-random-histories.md#not-decided)):
+
+- Each item of a list dated apart, as each of a component's settings is since 0379 (1): shortcuts, switches, formats, names of keys, what is set otherwise in a workspace.
+
+*Later* ([Later](1110-your-settings-on-random-histories.md#later)):
+
+- The keeper's taking of a store from another device (awaited, put aside, taken again, given up) played at random with stops between its steps.
+- A held change whose answer was lost, its place since set and cleared again on another device, is made once more (1 of 300, with the host's clock an hour ahead).
+- A place set twice on a page, the first taken by the host but its answer lost: the second says what was there before the first, so it is dropped where another device has changed that list since, or has its clock ahead…
 
 ## Identity, keys and permissions
 
@@ -1469,12 +1359,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0110-the-owner-reads-everything.md#not-yet)):
 
 - Later models of who controls a workspace: owned by a server, several owners, federated.
-
-### [0111](0111-people-first.md) People, each with a view of their own
-
-*Later* ([Not yet](0111-people-first.md#not-yet)):
-
-- Folding away computers not seen for months, in a person's view.
 
 ### [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) You confirm it is you before your identity signs
 
@@ -1497,7 +1381,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0687-new-private-file.md#not-decided)):
 
 - Search, links and graph views may still find the owner's not-listed files: only the file list (and what is chosen from it, as quick open) leaves them out.
-- A New private folder: a folder's Permissions… may now leave its maker alone, but ＋ offers no such item.
 
 ### [0689](0689-continuity-carried-further.md) Continuity carried further
 
@@ -1665,12 +1548,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0959-cutoffs-for-spaces-the-remover-cannot-read.md#later)):
 
 - A key revoked by its own person (`revoke-key` records, passed on by their devices with their tips): its heads cover only the spaces that device holds, as removals did.
-
-### [0960](0960-links-to-private-files.md) Links to private files: kept, shown as not available, and the base's commits naming none
-
-*Not decided* ([Not decided](0960-links-to-private-files.md#not-decided)):
-
-- Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
 
 ### [0969](0969-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
 
@@ -1858,7 +1735,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](1084-changes-not-kept-said-wherever-you-are.md#later)):
 
-- Seen on one of your devices, seen on them all: each browser keeps what it has shown.
 - Kuraa Notes says nothing of them.
 
 ## Hosts, hubs and servers
@@ -1991,12 +1867,10 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0211-templates.md#not-yet)):
 
-- Placeholders: in a template filled as a document is made from it (today's date, the person's name, the folder's name): which words to use, and whether they are kept in the text or only filled in once, is to be decided.
 - Templates of other kinds of file (a data file, a script): a template is a document with a title.
-- A templates folder left out of a whole workspace's word counts and targets, and out of Compile where a book takes in the folder that holds it (it is a folder like any other there: a document left out of a book is…
 - New from template from the document's ⋯ menu or a command with keys (0192: what makes documents is in the tree's menus).
 - A template's companions (comments, its images folder) copied with it.
-- A folder's template for new documents taken by the folders inside it, or New document making a document of the template's kind (an R Markdown template for an R Markdown document).
+- New document making a document of the template's kind (an R Markdown template for an R Markdown document).
 
 ### [0403](0403-one-manifest-versioned-points.md) A component said by its manifest alone; everything it meets a point with a version
 
@@ -2053,12 +1927,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Not decided* ([Not decided](0629-the-persons-workspaces-a-service.md#not-decided)):
 
 - Person part or the hub's point: 0628 (notices out of the core, on `main` beside this) moved notices out as a device's feature contributing to a point the hub reads; this moves system search out as a person's part…
-
-### [0632](0632-the-workspaces-files-a-port-of-their-own.md) The workspace's files, a port of their own
-
-*Not decided* ([Not decided](0632-the-workspaces-files-a-port-of-their-own.md#not-decided)):
-
-- A component's delete undone: Subdocuments' join (a document joined to the one before it) deletes the second through `files.delete`; the delete is held, but its undo is dropped, so Edit › Undo cannot put it back.
 
 ### [0669](0669-your-component-settings-set-otherwise.md) A component's settings for you set otherwise in a workspace or on this device
 
@@ -2142,12 +2010,18 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A server's components' settings on that server's page in the app, for its owner alone (Not decided's second item, settled).
 
-### [1033](1033-a-khaanis-favorites.md) A Khaani's favorites, first in each list
+### [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) Notifications: kept by the core, said by a component, reaching a phone that sleeps
 
-*Not decided* ([Not decided](1033-a-khaanis-favorites.md#not-decided)):
+*Not decided* ([Not decided](1113-notifications-kept-by-the-core-said-by-a-component.md#not-decided)):
 
-- Favorites of one's own, beside the project's.
-- A star in the calendar, and under an open document's title.
+- §8's step B, the words sealed in the push, with Apple's filtering entitlement asked for then: only if step A's plain words prove too little in use.
+
+*Later* ([Later](1113-notifications-kept-by-the-core-said-by-a-component.md#later)):
+
+- Android, through FCM or UnifiedPush, once there is an Android app.
+- Web Push, for a browser with no tab open.
+- A digest, by mail or otherwise, as another way to tell.
+- A widget reading the shelf's list.
 
 ## The desktop and phone apps
 

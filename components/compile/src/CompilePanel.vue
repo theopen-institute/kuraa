@@ -9,13 +9,15 @@
 // heading, as Compile keeps them (each folder's .kuraa-compile.yml). The
 // book's own settings (0106: subtitle, author, a table of contents, numbering,
 // a separator, a Word template, a cover; whether a folder's documents' titles
-// are headings) are kept as each is changed.
+// are headings; 1115: figures numbered by chapter, a document as front matter;
+// 1116: how a chapter's number is written, its top folders as parts) are kept
+// as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa-writer/feature-kit';
 import { KURAA_RENDERS, type PageContext, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import type { BookContent, CompileRequest } from './compiling.js';
-import { excludedBy, excludedPaths, FORMATS, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
-import { CONTENTS, FILES, HEADING, INCLUDE, SETTINGS, TARGET, TITLES, type CompileSettings } from './routes.js';
+import { excludedBy, excludedPaths, FORMATS, frontMatterPaths, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
+import { CONTENTS, FILES, FRONT, HEADING, INCLUDE, SETTINGS, TARGET, TITLES, type CompileSettings } from './routes.js';
 import { known, load, settingsOf, target } from './store.js';
 import { S } from './strings.js';
 import type { DeviceView } from '@kuraa-writer/devices/contract';
@@ -42,17 +44,28 @@ async function loadContents() {
   }
 }
 
+/** Its top folders as parts (1116). */
+const parts = ref(false);
+
 /** Each row of the outline: in the book or not (and why not), its heading's level (none for a folder with no heading). */
 const outline = computed(() => {
   const noHeading = new Set(noHeadingPaths(known.value));
   const noTitles = new Set(noTitlesPaths(known.value));
+  const frontMatter = new Set(frontMatterPaths(known.value));
+  /** The folders that are parts (1116): each comes before what is in it, which is a level up. */
+  const partPaths: string[] = [];
   return contents.value.map((c) => {
     const by = excludedBy(known.value, c.path);
     // Each folder above it with no heading takes a level away.
     const above = [...noHeading].filter((f) => c.path.startsWith(`${f}/`)).length;
-    // A document whose folder gives its documents no titles has no heading of its own (0106).
-    const headed = c.kind === 'document' ? !noTitles.has(c.path.includes('/') ? c.path.slice(0, c.path.lastIndexOf('/')) : '') : !noHeading.has(c.path);
-    return { ...c, included: !by, byParent: !!by && by !== c.path, headed, titles: c.kind === 'folder' && !noTitles.has(c.path), level: c.depth - above };
+    const front = frontMatter.has(c.path);
+    // A document whose folder gives its documents no titles has no heading of its own (0106), nor has front matter (1115).
+    const headed = c.kind === 'document' ? !front && !noTitles.has(c.path.includes('/') ? c.path.slice(0, c.path.lastIndexOf('/')) : '') : !noHeading.has(c.path);
+    const inPart = partPaths.some((f) => c.path.startsWith(`${f}/`));
+    const level = c.depth - above - (inPart ? 1 : 0);
+    const part = parts.value && c.kind === 'folder' && headed && !inPart && level === 1;
+    if (part) partPaths.push(c.path);
+    return { ...c, included: !by, byParent: !!by && by !== c.path, headed, front, part, titles: c.kind === 'folder' && !noTitles.has(c.path), level };
   });
 });
 
@@ -86,6 +99,16 @@ async function setTitles(path: string, titles: boolean) {
   await load(ctx);
 }
 
+/** A document front matter, or not (1115). */
+async function setFront(path: string, front: boolean) {
+  try {
+    await ctx.route(FRONT, { body: { path, front } });
+  } catch (e) {
+    error.value = ctx.explain(e).text;
+  }
+  await load(ctx);
+}
+
 // Asked for again (Compile… once more): the outline as the files are now.
 const stopAsk = props.surface.onShown(() => {
   void loadContents();
@@ -113,13 +136,16 @@ const toc = ref(false);
 const lof = ref(false);
 const lot = ref(false);
 const numbering = ref<Numbering | 'none'>('none');
+const chapterWords = ref(false);
+const chapterLine = ref(false);
+const figuresByChapter = ref(false);
 const separator = ref('');
 const referenceDoc = ref('');
 const cover = ref('');
 /** The book's export style (0471): '' the workspace's default, `none`, or a style's id. */
 const style = ref('');
-/** A Word book with its documents' comments (0999): asked each time, not kept for the folder. */
-const withComments = ref(false);
+/** A Word book with its documents' comments (0999), everyone's or only yours (1118): asked each time, not kept for the folder. */
+const comments = ref<'none' | 'everyone' | 'mine'>('none');
 /** Whether the documents directly in the folder compiled have their titles as headings. */
 const topTitles = computed(() => (folder.value === null ? true : settingsOf(folder.value)?.titles ?? true));
 /**
@@ -213,6 +239,10 @@ function fill(all: boolean) {
   if (free('lof')) lof.value = s?.lof ?? false;
   if (free('lot')) lot.value = s?.lot ?? false;
   if (free('numbering')) numbering.value = s?.numbering ?? 'none';
+  if (free('chapterWords')) chapterWords.value = s?.chapterWords ?? false;
+  if (free('chapterLine')) chapterLine.value = s?.chapterLine ?? false;
+  if (free('figuresByChapter')) figuresByChapter.value = s?.figuresByChapter ?? false;
+  if (free('parts')) parts.value = s?.parts ?? false;
   if (!edited.separator) separator.value = s?.separator ?? '';
   if (free('referenceDoc')) referenceDoc.value = s?.referenceDoc ?? '';
   if (free('cover')) cover.value = s?.cover ?? '';
@@ -294,10 +324,12 @@ async function compile() {
   }
   try {
     const under = (x: string) => !f || x === f || x.startsWith(`${f}/`);
+    const frontMatter = frontMatterPaths(known.value).filter(under);
     const request: CompileRequest = {
       exclude: leftOut.value,
       noHeading: noHeadingPaths(known.value).filter((x) => x !== f && under(x)),
       noTitles: noTitlesPaths(known.value).filter(under),
+      ...(frontMatter.length ? { frontMatter } : {}),
       title: t,
       ...(subtitle.value.trim() ? { subtitle: subtitle.value.trim() } : {}),
       ...(author.value.trim() ? { author: author.value.trim() } : {}),
@@ -305,11 +337,15 @@ async function compile() {
       ...(lof.value ? { lof: true } : {}),
       ...(lot.value ? { lot: true } : {}),
       ...(numbering.value !== 'none' ? { numbering: numbering.value } : {}),
+      ...(numbering.value === 'chapters' && chapterWords.value ? { chapterWords: true } : {}),
+      ...(numbering.value === 'chapters' && chapterLine.value ? { chapterLine: true } : {}),
+      ...(numbering.value !== 'none' && figuresByChapter.value ? { figuresByChapter: true } : {}),
+      ...(parts.value ? { parts: true } : {}),
       ...(separator.value.trim() ? { separator: separator.value.trim() } : {}),
       ...(style.value ? { style: style.value } : {}),
       ...(referenceDoc.value ? { referenceDoc: referenceDoc.value } : {}),
       ...(cover.value ? { cover: cover.value } : {}),
-      ...(format.value === 'docx' && withComments.value ? { comments: true } : {}),
+      ...(format.value === 'docx' && comments.value !== 'none' ? { comments: comments.value } : {}),
     };
     const compiled = format.value;
     state.value = await ctx.service(KURAA_RENDERS).render(p, compiled, request as unknown as Json);
@@ -400,9 +436,11 @@ onBeforeUnmount(() => {
               <option v-for="t in withKept(choices.templates, referenceDoc)" :key="t" :value="t">{{ t }}</option>
             </select>
           </label>
-          <label v-if="format === 'docx'" class="compile-check" :title="S.commentsTitle">
-            <input v-model="withComments" type="checkbox" :disabled="busy" data-testid="compile-comments" />
-            {{ S.comments }}
+          <label v-if="format === 'docx'" class="compile-field" :title="S.commentsTitle">
+            <span>{{ S.comments }}</span>
+            <select v-model="comments" :disabled="busy" data-testid="compile-comments">
+              <option v-for="(name, w) in S.whoseComments" :key="w" :value="w">{{ name }}</option>
+            </select>
           </label>
           <label v-if="format === 'epub'" class="compile-field">
             <span>{{ S.cover }}</span>
@@ -428,6 +466,20 @@ onBeforeUnmount(() => {
             <select v-model="numbering" data-testid="compile-numbering" :disabled="busy" @change="keep({ numbering: numbering === 'none' ? null : numbering })">
               <option v-for="n in NUMBERING_CHOICES" :key="n" :value="n">{{ S.numberings[n] }}</option>
             </select>
+          </label>
+          <template v-if="numbering === 'chapters'">
+            <label class="compile-check" :title="S.chapterWordsTitle">
+              <input v-model="chapterWords" type="checkbox" :disabled="busy" data-testid="compile-chapter-words" @change="keep({ chapterWords })" />
+              {{ S.chapterWords }}
+            </label>
+            <label class="compile-check" :title="S.chapterLineTitle">
+              <input v-model="chapterLine" type="checkbox" :disabled="busy" data-testid="compile-chapter-line" @change="keep({ chapterLine })" />
+              {{ S.chapterLine }}
+            </label>
+          </template>
+          <label v-if="numbering !== 'none'" class="compile-check" :title="S.figuresByChapterTitle">
+            <input v-model="figuresByChapter" type="checkbox" :disabled="busy" data-testid="compile-figures-by-chapter" @change="keep({ figuresByChapter })" />
+            {{ S.figuresByChapter }}
           </label>
           <label class="compile-field" :title="S.separatorTitle">
             <span>{{ S.separator }}</span>
@@ -462,7 +514,8 @@ onBeforeUnmount(() => {
                 :data-testid="`compile-include:${r.path}`"
                 @change="setIncluded(r.path, ($event.target as HTMLInputElement).checked)"
               />
-              <span class="compile-level" :title="r.headed ? S.levelTitle(Math.min(6, r.level)) : S.noHeadingTitle">{{ r.headed ? '#'.repeat(Math.min(6, Math.max(1, r.level))) : '–' }}</span>
+              <span v-if="r.part" class="compile-level" :title="S.partTitle">{{ S.part }}</span>
+              <span v-else class="compile-level" :title="r.headed ? S.levelTitle(Math.min(6, r.level)) : S.noHeadingTitle">{{ r.headed ? '#'.repeat(Math.min(6, Math.max(1, r.level))) : '–' }}</span>
               <span class="compile-name">{{ r.title }}</span>
               <span v-if="r.words !== undefined" class="compile-words" :data-testid="`compile-words:${r.path}`">{{ r.words.toLocaleString() }}</span>
               <label v-if="r.kind === 'folder'" class="compile-heading" :title="S.headingTitle">
@@ -483,11 +536,24 @@ onBeforeUnmount(() => {
                   @change="setTitles(r.path, ($event.target as HTMLInputElement).checked)"
                 />{{ S.titles }}
               </label>
+              <label v-if="r.kind === 'document'" class="compile-heading" :title="S.frontMatterTitle">
+                <input
+                  type="checkbox"
+                  :checked="r.front"
+                  :disabled="busy || !r.included"
+                  :data-testid="`compile-front:${r.path}`"
+                  @change="setFront(r.path, ($event.target as HTMLInputElement).checked)"
+                />{{ S.frontMatter }}
+              </label>
             </li>
           </ul>
           <label v-if="outline.some((r) => r.kind === 'document' && r.depth === 1)" class="compile-check" :title="S.titlesTitle">
             <input type="checkbox" :checked="topTitles" :disabled="busy" data-testid="compile-top-titles" @change="setTitles(folder ?? '', ($event.target as HTMLInputElement).checked)" />
             {{ S.topTitles }}
+          </label>
+          <label v-if="outline.some((r) => r.kind === 'folder')" class="compile-check" :title="S.partsTitle">
+            <input v-model="parts" type="checkbox" :disabled="busy" data-testid="compile-parts" @change="keep({ parts })" />
+            {{ S.parts }}
           </label>
         </div>
       </div>

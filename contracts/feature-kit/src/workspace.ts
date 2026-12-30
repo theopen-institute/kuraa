@@ -13,7 +13,7 @@
 // result is told in (MergeResult, MergeSide) are the main entry's, as they were.
 
 // Names and paths: a title's filename, a document's own files, a path written in a document (0109, 0270).
-export { filesFolderOf, folderName, isOwnFileName, pathForTitle, relativeTarget, slugify, untitledName, workspacePath } from '@kuraa-writer/kernel';
+export { filesFolderOf, folderName, isOwnFileName, pathForTitle, relativeTarget, rewriteReferences, slugify, untitledName, workspacePath } from '@kuraa-writer/kernel';
 
 // The workspace's bibliography (0195), whose path `/host` and `/client` give (`WORKSPACE_BIBLIOGRAPHY`): what it held
 // before it was one (a library chosen, 0177) read as no bibliography yet, by the core's renders and the Library alike.
@@ -30,10 +30,11 @@ export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFie
 export { byView, linkerFields, linkerOf, UNLINKED, whose, type Linker } from '@kuraa-writer/kernel/linked';
 export { importOf, IMPORTED_FROM, isImportPath, type Imported } from '@kuraa-writer/kernel/imported';
 
-// The order of files (0093, 0270, 0273, 0306): folders and files as every view of them shows them.
+// The order of files (0093, 0270, 0273, 0306): folders and files as every view of them shows them; and those chosen
+// together (0150, 1117), as every view of them chooses them.
 export {
-  arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, placeName, shownName,
-  type Child, type Folder, type FolderTexts, type OrderedFile, type Orders,
+  arranged, buildTree, byShownName, chooseRows, chosenIn, draftNames, inOrder, nudgeName, placeName, shownName,
+  type Child, type ChooseMode, type Folder, type FolderTexts, type OrderedFile, type Orders,
 } from '@kuraa-writer/kernel';
 
 // The app's own files (0613 2G): the workspace's folder, files about their folder, git's placeholder, which no view shows

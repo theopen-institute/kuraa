@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyCompile, afterDelete, afterRename, compileFolder, excludedBy, noHeadingPaths, noTitlesPaths, readCompile, styleIdOf, styleName, withIncluded, writeCompile, type FolderCompile } from '../src/settings.js';
+import { emptyCompile, afterDelete, afterRename, compileFolder, excludedBy, frontMatterPaths, noHeadingPaths, noTitlesPaths, readCompile, styleIdOf, styleName, withFrontMatter, withIncluded, writeCompile, type FolderCompile } from '../src/settings.js';
 
 const folder = (f: string, more: Partial<FolderCompile> = {}): FolderCompile => ({ ...emptyCompile(f), ...more });
 
@@ -61,6 +61,25 @@ describe('a book’s own settings (0106)', () => {
     const bad = readCompile('', 'numbering: roman\nreference-doc: notes.md\ncover-image: ../cover.png\ntoc: yes\nsubtitle: 1984\nstyle: ../My Style\n');
     expect([bad.numbering, bad.referenceDoc, bad.cover, bad.toc, bad.subtitle, bad.style]).toEqual([null, null, null, false, '1984', null]);
     expect(noTitlesPaths([c, folder('', { titles: false }), folder('other')])).toEqual(['novel', '']);
+  });
+
+  it('says whether its figures are numbered by chapter, and which documents are front matter, followed as they are renamed, moved and deleted (1115)', () => {
+    const c = readCompile('novel', 'numbering: chapters\nfigures-by-chapter: true\nfront-matter:\n  - dedication.md\n  - a/b.md\n');
+    expect(c).toEqual(folder('novel', { numbering: 'chapters', figuresByChapter: true, frontMatter: ['dedication.md'] }));
+    expect(readCompile('novel', writeCompile(c)!)).toEqual(c);
+    expect(frontMatterPaths([c, folder('', { frontMatter: ['epigraph.md'] })])).toEqual(['novel/dedication.md', 'epigraph.md']);
+    expect(withFrontMatter(c, 'dedication.md', false).frontMatter).toEqual([]);
+    const byFolder = new Map([['novel', folder('novel', { frontMatter: ['dedication.md'], exclude: ['dedication.md', 'notes.md'] })]]);
+    expect(afterRename(byFolder, 'novel/dedication.md', 'novel/for-m.md')).toEqual([folder('novel', { frontMatter: ['for-m.md'], exclude: ['for-m.md', 'notes.md'] })]);
+    expect(afterRename(byFolder, 'novel/dedication.md', 'dedication.md')).toEqual([folder('novel', { exclude: ['notes.md'] }), folder('', { frontMatter: ['dedication.md'], exclude: ['dedication.md'] })]);
+    expect(afterDelete(byFolder, 'novel/dedication.md')).toEqual([folder('novel', { exclude: ['notes.md'] })]);
+  });
+
+  it('says how its chapters’ numbers are written, and whether its top folders are parts (1116)', () => {
+    const c = readCompile('novel', 'numbering: chapters\nchapter-words: true\nchapter-line: true\nparts: true\n');
+    expect(c).toEqual(folder('novel', { numbering: 'chapters', chapterWords: true, chapterLine: true, parts: true }));
+    expect(readCompile('novel', writeCompile(c)!)).toEqual(c);
+    expect(writeCompile({ ...c, parts: false }, 'parts: true\nmine: 1\nnumbering: chapters\nchapter-words: true\nchapter-line: true\n')).toBe('mine: 1\nnumbering: chapters\nchapter-words: true\nchapter-line: true\n');
   });
 
   it('follows a template or cover renamed or moved, or the folder it is in; forgets it when deleted', () => {

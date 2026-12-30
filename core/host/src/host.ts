@@ -11,8 +11,8 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { documentOfFiles } from '@kuraa-writer/kernel/references';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
-import type { Budget, Notice, PersonChoices, PointsServed } from '@kuraa-writer/feature-kit';
-import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
+import type { Budget, FeatureSettings, Notice, PersonChoices, PointsServed } from '@kuraa-writer/feature-kit';
+import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type DraftBy, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
 import { blobId } from './git.js';
@@ -65,6 +65,7 @@ import { gitHistory } from './history.js';
 import type { TreeWatcher } from './watch.js';
 import { FormatServices, formatServicesMay } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
+import { fieldsOf, type FieldsKept } from './file-fields.js';
 import { ShownTexts } from './shown-text.js';
 import { Committer, creditFor, type OnBase } from './committer.js';
 import { Syncing } from './syncing.js';
@@ -223,6 +224,8 @@ export interface HostOptions extends PortOptions {
    * what runs code (0427 §6) is read only from those on. Absent (no hub to switch them), every one given is on (0874).
    */
   deviceFeatureOn?: (id: string) => boolean;
+  /** A format's options, by its type's id, as the hub's settings say them now (1109). Absent (no hub to set them): none. */
+  formatOptions?: (type: string) => FeatureSettings;
   /**
    * The manifests of the components that bring them (0403: Kuraa's own as @kuraa-writer/own-components gives them,
    * `standardManifests`; those named or in the Components folder as they are loaded): what each feature requires, uses,
@@ -419,6 +422,8 @@ export class Host implements HostPorts, HostServed {
     return went;
   }
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
+  /** Fields read of files that are not documents (1115). */
+  private readonly fieldsKept: FieldsKept = new Map();
   readonly shownTexts = new ShownTexts({ dir: async () => inState(stateDirIn(await this.git.gitDir()), 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
   private readonly factsCache = new Map<string, FileFacts>();
@@ -722,7 +727,7 @@ export class Host implements HostPorts, HostServed {
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
     // format's own service (0428 §6): those given with the types, and those of the formats components bring.
     // Each doing only what its component's manifest says it may (1000 K4).
-    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []), formatServicesMay(this.options.manifests));
+    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []), formatServicesMay(this.options.manifests), this.options.formatOptions);
     this.backing.start();
     await this.startRunner(providers, run);
     await this.startRenders();
@@ -1149,7 +1154,7 @@ export class Host implements HostPorts, HostServed {
   // for a while (dropMs), so opening its file again is at once.
 
   /** The current room for a file, creating it if need be (room-opening.ts). */
-  room(path: string, o: { draft?: boolean } = {}): Promise<RoomRecord> {
+  room(path: string, o: { draft?: DraftBy | boolean } = {}): Promise<RoomRecord> {
     return this.desk.opener.room(path, o);
   }
 
@@ -2012,7 +2017,7 @@ export class Host implements HostPorts, HostServed {
     return this.making.replaceFolder(folder, files, o);
   }
 
-  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     return this.making.createFiles(files, o);
   }
 
@@ -2108,6 +2113,21 @@ export class Host implements HostPorts, HostServed {
     return commit && (await this.git.objectAt(commit, path)) ? commit : null;
   }
 
+  /** Documents' comments as the features in use give them (0999), by the names people go by here: everyone's, or this device's person's (1118). */
+  private async heldComments(paths: string[], whose: 'everyone' | 'mine'): Promise<Map<string, SentComment[]>> {
+    const me = whose === 'mine' ? this.features.person() : null;
+    // Nobody here to have written any.
+    if (whose === 'mine' && !me) return new Map();
+    const people = (await this.peers?.node.identity.people().catch(() => null)) ?? [];
+    return this.features.documentComments(paths, Object.fromEntries(people.map((p) => [p.key, p.name])), me ?? undefined);
+  }
+
+  /** A document's comments, to put into its Word render (1118): those just written too. */
+  async commentsOf(path: string, whose: 'everyone' | 'mine'): Promise<SentComment[]> {
+    await this.writeForRender(path);
+    return (await this.heldComments([path], whose)).get(path) ?? [];
+  }
+
   /**
    * A folder compiled (0093: '' the top level), to render: joined by the
    * feature on that compiles folders (0126: @kuraa-writer/compile), its folders and
@@ -2142,8 +2162,7 @@ export class Host implements HostPorts, HostServed {
     let comments: { comments: SentComment[]; parts: string[] } | null = null;
     if (book.comments && book.anchors) {
       const anchors = Object.entries(book.anchors);
-      const people = (await this.peers?.node.identity.people().catch(() => null)) ?? [];
-      const got = await this.features.documentComments(anchors.map(([p]) => p), Object.fromEntries(people.map((p) => [p.key, p.name])));
+      const got = await this.heldComments(anchors.map(([p]) => p), book.comments === 'mine' ? 'mine' : 'everyone');
       comments = { comments: anchors.flatMap(([p, within]) => (got.get(p) ?? []).map((c) => ({ ...c, within }))), parts: anchors.map(([, a]) => a) };
     }
     return { text: book.text, resources: [...new Set(resources)], files, ...(book.anchors ? { anchors: book.anchors } : {}), ...(comments ?? {}) };
@@ -2227,7 +2246,8 @@ export class Host implements HostPorts, HostServed {
         return folder === null ? null : keptAs(keptFile(folder, join('features', feature), 'what a feature keeps', name, this.dir));
       },
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
-      create: (files, o) => this.createFiles(files, o),
+      // A copy goes to whoever reads what it is copied from, where its folder has no readers of its own (0687).
+      create: (files, o) => this.createFiles(files.map((f) => (f.copiedFrom === undefined ? f : { ...f, space: this.spaceOf(this.relPath(f.copiedFrom)) })), o),
       replaceFolder: (folder, files, o) => this.replaceFolder(folder, files, o),
       setHeader: (turn, path, fields) => this.setHeader(turn, path, fields),
       renameFile: async (from, to, o) => (await renameFile(this, from, to, { ...(o.title !== undefined ? { title: o.title } : {}), ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
@@ -2261,11 +2281,13 @@ export class Host implements HostPorts, HostServed {
       typeFor: (p) => this.typeFor(p),
       history: gitHistory(this.git),
       edited: () => this.editedDocuments(),
+      workspaceName: () => this.name,
       gitDir: () => this.git.gitDir(),
       liveText: (p) => this.liveTextOf(p),
       exportStyles: () => this.options.exportStyles ?? [],
       ...(this.options.otherStyles ? { otherStyles: this.options.otherStyles } : {}),
       shownText: (p) => this.shownText(p),
+      fileFields: (p) => fieldsOf(this, p, this.fieldsKept),
       isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
       // About a document: the pages with it open, through its rooms. About none: every page, through the change feed
       // (0305), a document open or not (a set's list, the corkboard, nothing at all); the rooms only where there is no

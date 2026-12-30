@@ -13,7 +13,7 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { browserStorage, type Json } from '@kuraa-writer/page-kit';
 import type { EditorParts, MarginRoom, OverTitleDocument, ShownParts } from '@kuraa-writer/editor/contract';
-import { SUFFIX, aboutOf, findPassage, isPoint, kindOf, readPage, type About } from '../format.js';
+import { SUFFIX, aboutOf, findPassage, isPoint, kindOf, readPage, resolvedIn, type About } from '../format.js';
 import { KINDS, type AnnotatedDocument, type AnnotatedFile, type KindEditor, type RoomAnnotation, type Shown, type Store, type TopPart, type Whose } from '../kinds.js';
 import { el } from '../kit/dom.js';
 import { namesOf } from '../kit/people.js';
@@ -56,7 +56,7 @@ function unshown(store: Base, doc: Node, inUse: ReadonlySet<string>): HTMLElemen
   if (!off.length) return null;
   const shown = collect(store, doc);
   const lines = off.flatMap((t) => {
-    const n = shown.filter((s) => s.kind === t.kind).length;
+    const n = shown.filter((s) => s.kind === t.kind && !s.resolved).length;
     return n ? [{ t, n, text: `${n} ${n === 1 ? t.one : t.many} not shown. ${t.label} is off in this workspace.` }] : [];
   });
   const text = lines.map((l) => l.text).join(' ');
@@ -101,7 +101,7 @@ function collect(store: Base, doc: Node): readonly Shown[] {
         // Anchored at a passage: about it, as the text has it now (a new one names its passage only once its file is written).
         const named = aboutOf(e.item);
         const about: About | null = found && named?.kind !== 'passage' ? { kind: 'passage', exact: doc.textBetween(from!, to!, ' '), prefix: '', suffix: '', start: null, end: null } : named;
-        out.push({ id, person, mine, item: e.item, kind: kindOf(e.item), about, from: found ? from : null, to: found ? to : null, lost: about?.kind === 'passage' && !found });
+        out.push({ id, person, mine, item: e.item, kind: kindOf(e.item), about, from: found ? from : null, to: found ? to : null, lost: about?.kind === 'passage' && !found, resolved: false });
       }
     };
     live.add(state.me);
@@ -123,13 +123,15 @@ function collect(store: Base, doc: Node): readonly Shown[] {
           const at = about?.kind === 'passage' ? findPassage(text, about) : null;
           const point = at !== null && isPoint(about);
           const from = at ? map.toDoc(at.from, point ? -1 : 1) : null;
-          shown.push({ id: String(item.id), person: f.person, mine: state?.me === f.person, item, kind: kindOf(item), about, from, to: at ? (point ? from : map.toDoc(at.to, -1)) : null, lost: about?.kind === 'passage' && !at });
+          shown.push({ id: String(item.id), person: f.person, mine: state?.me === f.person, item, kind: kindOf(item), about, from, to: at ? (point ? from : map.toDoc(at.to, -1)) : null, lost: about?.kind === 'passage' && !at, resolved: false });
         }
       }
     }
     store.cached = { doc, shown };
   }
   const all = [...out, ...store.cached.shown.filter((s) => !live.has(s.person))];
+  const resolved = resolvedIn(all.map((s) => s.item));
+  for (const s of all) s.resolved = resolved.has(s.id);
   const shown = whose === 'mine' ? all.filter((s) => s.mine) : all;
   store.all = { doc, whose, shown };
   return shown;

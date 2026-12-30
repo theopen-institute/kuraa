@@ -4,6 +4,10 @@ area: formats
 ---
 # 0199 · A Word document's comments imported
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).
+<!-- /made -->
+
 **Status: built.** Importing a Word document ([0116](0116-importing.md)) now keeps its comments. Each
 becomes a Kuraa comment ([0082](0082-annotations.md)) on the words it was on, in the document those
 words went to, as Scrivener's comments already did. Until now the text came and the comments were
@@ -70,6 +74,7 @@ Scrivener's comments (`quote.ts`).
 ### Not yet
 
 - Replies in a comment's thread, which come as comments of their own on the same words.
-- A comment marked resolved in Word, which comes as any other.
+  *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
+- A comment marked resolved in Word, which comes as any other. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
 - Tracked changes kept as suggestions, rather than accepted: Kuraa has no suggestions yet.
-- Comments in OpenDocument files.
+- Comments in OpenDocument files. *Done in [1116](1116-ten-more-open-questions-pictures-boards-and-chapters.md).*

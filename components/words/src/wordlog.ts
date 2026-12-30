@@ -22,8 +22,14 @@
 // their own, so only the days asked for are read, and only a day that gained a
 // commit is written again (0136: all of them, ever, were one value, read whole
 // and written whole at every new commit, though seven days are asked for).
+//
+// Templates (0211) are not counted: a change to a file in a templates folder, where that file is now, adds nothing. A
+// document moved into one takes nothing away, and one moved out counts only what changed in it. Which folders those are
+// is asked as a commit is counted, and what is kept of the commits before stays, so no day already counted changes when
+// a folder becomes a templates folder.
 import { wordChange } from '@kuraa-writer/feature-kit/workspace';
 import type { CommitPerson, WorkspaceContext, FileAt, HistoryCommit, Json } from '@kuraa-writer/host-kit';
+import { inTemplates, TEMPLATES_FOLDERS } from '@kuraa-writer/templates/contract';
 
 /**
  * What it keeps its counts under: a day's, under `commits-YYYY-MM-DD`. 4: by day (0136); 3: kept in the feature's
@@ -76,6 +82,12 @@ export class WordLog {
     return type?.prose ? (text) => type.prose!(text) : null;
   }
 
+  /** Whether a file is a template now, where Templates is in use. */
+  private async templates(): Promise<(path: string) => boolean> {
+    const folders = (await this.ctx.service(TEMPLATES_FOLDERS)?.list()) ?? [];
+    return (path) => inTemplates(path, folders) !== null;
+  }
+
   /** What is kept of a day's commits. */
   private async load(day: string): Promise<DayCache> {
     let kept = this.cache.get(day);
@@ -104,10 +116,11 @@ export class WordLog {
     const todo = commits.filter((c) => !(c.id in days.get(c.date)!));
     if (!todo.length) return counted();
     const changes = await this.ctx.history.changes(todo.map((c) => c.id));
+    const template = await this.templates();
     // Every version needed, asked at once.
     const asks: FileAt[] = [];
     const plan = todo.map((c) => {
-      const files = (changes[c.id] ?? []).map((f) => ({ ...f, proseBefore: f.from ? this.proseOf(f.from) : null, proseAfter: f.to ? this.proseOf(f.to) : null })).filter((f) => f.proseBefore || f.proseAfter);
+      const files = (changes[c.id] ?? []).filter((f) => !template((f.to ?? f.from)!)).map((f) => ({ ...f, proseBefore: f.from ? this.proseOf(f.from) : null, proseAfter: f.to ? this.proseOf(f.to) : null })).filter((f) => f.proseBefore || f.proseAfter);
       // A side whose type has no prose (renamed from a text file, say) counts as nothing there.
       return files.map((f) => ({
         before: f.from && f.proseBefore ? asks.push({ commit: c.id, path: f.from, before: true }) - 1 : -1,
@@ -153,8 +166,9 @@ export class WordLog {
       .filter((c) => c.date >= since);
     const counted: CommitWords[] = await this.count(commits);
     const today = dayOf();
+    const template = await this.templates();
     for (const e of await this.ctx.edited()) {
-      const prose = this.proseOf(e.path);
+      const prose = template(e.path) ? null : this.proseOf(e.path);
       if (!prose) continue;
       const w = wordChange(e.before === null ? null : prose(e.before), prose(e.after));
       if ((w.net || w.added) && today >= since) counted.push({ date: today, people: e.people, ...w });

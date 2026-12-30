@@ -107,6 +107,12 @@ export interface WorkspaceFiles {
    */
   uploadImage(file: Blob, name: string): Promise<string>;
   /**
+   * Keep a file of any kind with the document, as one of its own files (1111), a large one asked about first. Resolves
+   * to its path relative to the document, as a link writes it; null where the person said no; rejects with a message to
+   * show. Absent on a page before it. @since kuraa.format 4.16
+   */
+  uploadFile?(file: Blob, name: string): Promise<string | null>;
+  /**
    * Told as the workspace's files change, as the host's feed says (0204): what shows a file that was not there looks
    * again (0882: an image on its way from another device). What it returns stops the telling. Absent on a page before it.
    * @since kuraa.format 4.12
@@ -324,6 +330,11 @@ export interface PageLayer {
    * page's units from its top left; null where nothing on this page is selected.
    */
   selection(): { text: string; rects: { x: number; y: number; w: number; h: number }[] } | null;
+  /**
+   * A point of the page's own space (a PDF's: points, y upwards from wherever its box begins, before the page is turned),
+   * as an annotation made elsewhere names its place, in `size`'s units from the page's top left. @since kuraa.format 4.17
+   */
+  place?(x: number, y: number): [number, number];
 }
 
 /**

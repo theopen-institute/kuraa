@@ -20,7 +20,7 @@
     },
     "requires": {
       "kuraa.host": "6.0",
-      "annotations.kinds": "1.0",
+      "annotations.kinds": "1.2",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
@@ -31,7 +31,7 @@
     },
     "uses": {
       "kuraa.format": "4.11",
-      "kuraa.document-comments": "1.0",
+      "kuraa.document-comments": "1.1",
       "search.properties": "1.0",
       "devices.devices": "1.0",
       "kuraa.renders": "1.0",
@@ -58,5 +58,8 @@
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "linkedom": "^0.18.15"
   }
 }

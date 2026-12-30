@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
-import { namedOutput } from '../src/author.js';
+import { finishedOutput } from '../src/author.js';
 
 describe('what R made, named', () => {
   let scratch: string;
@@ -19,7 +19,7 @@ describe('what R made, named', () => {
   const NAME = 'Ada $& <L>';
   const named = async (format: string, bytes: Uint8Array | string) => {
     writeFileSync(join(scratch, 'out', `document.${format}`), bytes);
-    const output = await namedOutput(scratch, `out/document.${format}`, format, NAME);
+    const output = await finishedOutput(scratch, `out/document.${format}`, format, { author: NAME });
     return { output, bytes: new Uint8Array(readFileSync(join(scratch, output))) };
   };
   const core = (creator: string) => zipSync({ 'docProps/core.xml': strToU8(`<cp:coreProperties xmlns:dc="d">${creator}</cp:coreProperties>`) });
@@ -51,11 +51,11 @@ describe('what R made, named', () => {
     const secret = join(scratch, 'secret.html');
     writeFileSync(secret, '<head></head>SECRET');
     symlinkSync(secret, join(scratch, 'out', 'document.html'));
-    expect(await namedOutput(scratch, 'out/document.html', 'html', NAME)).toBe('out/document.html');
+    expect(await finishedOutput(scratch, 'out/document.html', 'html', { author: NAME })).toBe('out/document.html');
     mkdirSync(join(scratch, 'elsewhere'));
     writeFileSync(join(scratch, 'elsewhere', 'document.html'), '<head></head>SECRET');
     symlinkSync(join(scratch, 'elsewhere'), join(scratch, 'linked'));
-    expect(await namedOutput(scratch, 'linked/document.html', 'html', NAME)).toBe('linked/document.html');
-    expect(readdirSync(scratch).filter((f) => f.startsWith('named-'))).toEqual([]);
+    expect(await finishedOutput(scratch, 'linked/document.html', 'html', { author: NAME })).toBe('linked/document.html');
+    expect(readdirSync(scratch).filter((f) => f.startsWith('finished-'))).toEqual([]);
   });
 });

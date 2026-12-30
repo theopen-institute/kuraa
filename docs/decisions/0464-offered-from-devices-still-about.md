@@ -6,7 +6,7 @@ changes: [0332, 0376]
 # 0464 · Your workspaces offered from the devices still about, said as a copy from them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0496](0496-yours-offered-by-name.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) and [1088](1088-settings-written-as-something-changes.md).
+> Changed by [0496](0496-yours-offered-by-name.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [1088](1088-settings-written-as-something-changes.md) and [1109](1109-ten-more-open-questions-answered.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built.** It changes
@@ -74,4 +74,4 @@ A workspace that already keeps a slugged name keeps it until the device is named
 
 - Telling an app installed again from the device it was before (the same phone): nothing both keep is known to
   this design; two weeks, or Remove…, settle it. *Known limit.*
-- Whether a device not heard from in a long while should be offered for removal in Settings › You.
+- Whether a device not heard from in a long while should be offered for removal in Settings › You. *Settled by [1109](1109-ten-more-open-questions-answered.md).*

@@ -2,8 +2,9 @@
 // members it touches (Pick<HostPorts, …>), and none of them imports host.ts, so they are no longer one type cycle with
 // it. Host implements HostPorts (host.ts): what each member does is said there, where it is built.
 import type { WorkspaceParameters } from '@kuraa-writer/core-routes';
-import type { DocumentType, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
+import type { DocumentType, SentComment, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
 import type { Budget, Notice, PersonChoices } from '@kuraa-writer/feature-kit';
+import type { DraftBy } from '@kuraa-writer/host-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import type { FileHandle } from 'node:fs/promises';
@@ -276,7 +277,7 @@ export interface HostCommits {
 
 /** Rooms open here. */
 export interface HostRooms {
-  room(path: string, o?: { draft?: boolean }): Promise<RoomRecord>;
+  room(path: string, o?: { draft?: DraftBy | boolean }): Promise<RoomRecord>;
   roomView(name: string): RoomView | undefined;
   seedOpenRooms(only?: RoomRecord): Promise<void>;
   dropRoom(turn: Turn, path: string, to?: string | null): Promise<void>;
@@ -298,9 +299,10 @@ export interface HostFiles {
   rewriteReferences(turn: Turn, moves: readonly (readonly [string, string])[], mayChange?: (path: string) => Promise<boolean>): Promise<{ changed: string[]; left: string[] }>;
   replaceOwnFiles(turn: Turn, doc: string, files: { name: string; data: Uint8Array }[]): Promise<string[]>;
   replaceFolder(folder: string, files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
-  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
+  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string; space?: string | null }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   placeNew(paths: readonly string[]): Promise<void>;
   madeFromZip(made: MadeFrom, name: string): Promise<Buffer>;
+  commentsOf(path: string, whose: 'everyone' | 'mine'): Promise<SentComment[]>;
   makeFiles<T>(turn: Turn, files: { path: string; abs: string; data: string | Uint8Array }[], commit: (committed: (paths: string[]) => void) => Promise<T>): Promise<T>;
   readonly deleted: DeletedFiles;
   readonly workspaceFiles: WorkspaceFiles;

@@ -7,10 +7,12 @@
 // file. Both list the workspace's shapes that begin documents by name after the
 // templates (0591 §2), chosen as a template is.
 //
-// What is chosen is one string: `t:<path>` a template, `s:<id>` a shape, '' none.
-import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
+// What is chosen is one string: `t:<path>` a template, `s:<id>` a shape, '' none (blank), `above` what the folder above
+// says (1111).
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
+import { today } from './fill.js';
 import { DEFAULT, NEW, TEMPLATES } from './routes.js';
 import { into, load, mode } from './store.js';
 import { S } from './strings.js';
@@ -18,11 +20,13 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
 
-type Template = { path: string; title: string; folder: string };
+type Template = { path: string; title: string; folder: string; begins?: string };
 type ShapeOffered = { id: string; name: string };
 const templates = shallowRef<Template[] | null>(null);
 const shapes = shallowRef<ShapeOffered[]>([]);
 const chosen = ref<string | null>(null);
+/** What a folder above this one begins new documents with, there to be kept to (1111). */
+const above = ref<{ folder: string; title: string } | null>(null);
 const asTemplate = (v: string | null) => (v?.startsWith('t:') ? v.slice(2) : null);
 const asShape = (v: string | null) => (v?.startsWith('s:') ? v.slice(2) : null);
 /** Whether there is anything to choose: a template or a shape. */
@@ -32,10 +36,16 @@ const error = ref<string | null>(null);
 const busy = ref(false);
 const titleInput = ref<HTMLInputElement | null>(null);
 const folder = into.value;
+/** The title the chosen template begins with (`Journal {{date}}`, filled in), kept to until another is typed. */
+let given = '';
+watch(chosen, (v) => {
+  if (title.value === given) title.value = given = templates.value?.find((t) => t.path === asTemplate(v))?.begins ?? '';
+});
 /** Choosing the folder's template for new documents, not making one: '' is none. */
 const asDefault = mode.value === 'default';
 
-const where = folder ? folder.slice(folder.lastIndexOf('/') + 1) : null;
+const nameOf = (dir: string) => (dir ? dir.slice(dir.lastIndexOf('/') + 1) : null);
+const where = nameOf(folder);
 /** The templates by the folder they are in, as the list gives them. */
 const groups = computed(() => {
   const out = new Map<string, Template[]>();
@@ -52,11 +62,12 @@ const path = computed(() => (chosen.value && title.value.trim()
 
 onMounted(async () => {
   try {
-    const r = await ctx.route(TEMPLATES);
+    const r = await ctx.route(TEMPLATES, { query: { folder, date: today() } });
     templates.value = r.templates;
     shapes.value = r.shapes;
+    above.value = r.above;
     const first = r.templates[0] ? `t:${r.templates[0].path}` : r.shapes[0] ? `s:${r.shapes[0].id}` : null;
-    const named = r.defaults[folder] ? `t:${r.defaults[folder]}` : r.shapeDefaults[folder] ? `s:${r.shapeDefaults[folder]}` : '';
+    const named = r.defaults[folder] ? `t:${r.defaults[folder]}` : r.shapeDefaults[folder] ? `s:${r.shapeDefaults[folder]}` : r.above && !r.blanks.includes(folder) ? 'above' : '';
     chosen.value = asDefault ? named : first;
     if (asDefault) return;
     // The title typed first: the first template is chosen already.
@@ -75,8 +86,8 @@ async function setDefault() {
   try {
     const template = asTemplate(chosen.value);
     const shape = asShape(chosen.value);
-    await ctx.route(DEFAULT, { body: { folder, template, shape } });
-    const title = template ? templates.value?.find((t) => t.path === template)?.title ?? template : shape ? shapes.value.find((x) => x.id === shape)?.name ?? shape : null;
+    await ctx.route(DEFAULT, { body: { folder, template, shape, blank: chosen.value === '' && !!above.value } });
+    const title = chosen.value === 'above' ? above.value!.title : template ? templates.value?.find((t) => t.path === template)?.title ?? template : shape ? shapes.value.find((x) => x.id === shape)?.name ?? shape : null;
     ctx.notify(title ? S.defaultSet(title, where) : S.defaultCleared(where));
     void load(ctx);
     props.surface.hold(false);
@@ -109,7 +120,7 @@ async function create() {
   try {
     const template = asTemplate(chosen.value);
     const shape = asShape(chosen.value);
-    const r = await ctx.route(NEW, { body: { ...(shape ? { shape } : { template: template ?? '' }), folder, title: clean } });
+    const r = await ctx.route(NEW, { body: { ...(shape ? { shape } : { template: template ?? '' }), folder, title: clean, date: today() } });
     ctx.files.changed();
     void load(ctx);
     props.surface.hold(false);
@@ -132,6 +143,10 @@ async function create() {
     <template v-else>
       <fieldset class="templates-list">
         <legend>{{ S.chooseTemplate }}</legend>
+        <label v-if="asDefault && above" class="templates-choice">
+          <input v-model="chosen" type="radio" name="template" value="above" data-testid="template:above" @change="error = null">
+          <span>{{ S.asAbove(nameOf(above.folder), above.title) }}</span>
+        </label>
         <label v-if="asDefault" class="templates-choice">
           <input v-model="chosen" type="radio" name="template" value="" data-testid="template:blank" @change="error = null">
           <span>{{ S.blank }}</span>

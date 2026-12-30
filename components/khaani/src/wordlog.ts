@@ -7,9 +7,10 @@
 // document typed in since its last save) is added for today. Everyone's words: the project's, not a person's.
 //
 // A commit never changes, so what each wrote in a folder is kept (the feature's store, on this device), counted once.
+import { dayString } from '@kuraa-writer/feature-kit';
 import { proseWords, wordChange } from '@kuraa-writer/feature-kit/workspace';
 import type { FileAt, FileChange, Json, WorkspaceContext } from '@kuraa-writer/host-kit';
-import { dayString, type ProjectWordsDay } from './words.js';
+import type { ProjectWordsDay } from './words.js';
 
 /** What a commit wrote in a folder: its day, net and added; 0 for one that changed no document of prose there. */
 type Counted = [date: string, net: number, added: number] | 0;

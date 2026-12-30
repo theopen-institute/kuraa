@@ -21,7 +21,7 @@
 import { route, routeError, RouteError, WORKSPACE_BIBLIOGRAPHY, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { REFERENCE_LIBRARIES, type CslItem, type OpenedLibrary, type ReferenceItem, type ReferenceLibraries } from '@kuraa-writer/references/contract';
 import { citedEntry, citedFrom, entriesText, readEntries, summary, withItem } from './cite.js';
-import { CITE, CITED, COLLECTIONS, FILE, ITEM, ITEMS, NOTE, NOTES, SEARCH, UPDATE_CITED } from './routes.js';
+import { ANNOTATIONS, CITE, CITED, COLLECTIONS, FILE, ITEM, ITEMS, NOTE, NOTES, SEARCH, UPDATE_CITED } from './routes.js';
 
 /** What is said where nobody's libraries can be reached here. */
 export const NOT_HERE = 'Libraries open only on the computer running Kuraa, while it is not open to the network.';
@@ -294,6 +294,19 @@ export function referenceRoutes(ctx: WorkspaceContext, a: LibraryAccess): PartRo
       })();
       // Shown as the page shows it; else only saved, by its name.
       return { data, type: shown ? f.type : 'application/octet-stream', ...(shown ? {} : { download: true, ...(f.name ? { name: f.name } : {}) }), ...(f.size !== null ? { size: f.size } : {}) };
+    }),
+
+    // What is marked on one of them at its library, as it is there now (1118).
+    route(ANNOTATIONS, async ({ query }) => {
+      const { libs } = await personal();
+      const found = await findItem(libs, query.item);
+      // Only one of that item's own files.
+      if (!found?.item.files?.some((f) => f.key === query.key && f.kind === 'stored')) throw routeError('not-found', 'That item has no such file kept at its library.');
+      try {
+        return { annotations: (await found.l.library.annotations?.(query.key) ?? []).map(({ version: _version, text: _text, ...a }) => a) };
+      } catch (e) {
+        throw routeError('unavailable', (e as Error).message);
+      }
     }),
 
     route(CITED, async () => {

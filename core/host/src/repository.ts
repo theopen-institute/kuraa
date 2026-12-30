@@ -146,8 +146,6 @@ export interface CommitFiles {
   committer?: Signature;
   /** Given the commit's object, gives it back signed: written once, signed (never stored unsigned). */
   sign?: (raw: Buffer) => Buffer | Promise<Buffer>;
-  /** False: never signed by git's own settings (commit.gpgSign). */
-  gitSigns?: boolean;
   /** The ref moved to it, only where it is `expect` (null: not there; left out: whatever it is); none where left out. */
   ref?: string;
   expect?: string | null;
@@ -304,8 +302,6 @@ export interface Repository {
     author?: Signature;
     committer?: Signature;
     sign?: (raw: Buffer) => Buffer | Promise<Buffer>;
-    /** False: never signed by git's own settings (commit.gpgSign), whoever's they are. */
-    gitSigns?: boolean;
   }): Promise<string>;
   /** A commit's object stored as it is (made and signed elsewhere): its id. */
   writeRawCommit(raw: Buffer): Promise<string>;

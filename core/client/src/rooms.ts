@@ -97,6 +97,9 @@ interface CoreRoom extends Room {
   retoken(): void;
 }
 
+/** A day as a document has it: 2026-12-30. */
+const isoDay = (d: Date) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+
 /**
  * A room as a page part is given it (1000 K5): its members as `kuraa.rooms` says them, a view of the core's own and not
  * that object, so that what is the shell's (`status`, `retoken`, `reconnect`) is out of its reach. A view of
@@ -113,6 +116,7 @@ export function roomView(room: Room): Room {
     onWord: (word, fn) => room.onWord(word, fn),
     mayChange: () => room.mayChange(),
     onMayChange: (fn) => room.onMayChange(fn),
+    mayChangeSaid: room.mayChangeSaid,
     fileText: () => room.fileText(),
     companions: (suffix) => room.companions(suffix),
     onReplaced: (fn) => room.onReplaced(fn),
@@ -238,9 +242,11 @@ export function useRooms(ctx: RoomsContext) {
       }
     };
 
+    // Who makes a new document, and their day: what its folder's template fills in (0211).
+    const by = draft ? { name: user().name, date: isoDay(new Date()) } : null;
     const ready = (async () => {
       if (!type) throw new Error(S.editor.cannotEmbed(path));
-      const info = await api.room(path, draft);
+      const info = await api.room(path, by);
       if (closed) return;
       update({ room: info, lastFlushAt: info.lastFlushAt, lastCommitAt: info.lastCommitAt, lastCommit: info.lastCommit });
       const c = connectRoom({
@@ -261,7 +267,7 @@ export function useRooms(ctx: RoomsContext) {
           // so. Said as a code refused only once the host says it is still this room, or refuses the code itself:
           // until then connecting, not the banner for a code refused, which flashed as the client moved (0188).
           update({ connection: 'connecting' });
-          void api.room(path, draft).then((now) => {
+          void api.room(path, by).then((now) => {
             if (closed) return;
             if (now.room !== info.room) void replaced(null);
             else update({ connection: 'unauthorized' });
@@ -302,6 +308,8 @@ export function useRooms(ctx: RoomsContext) {
       tell(told.may, now);
     };
     let stopMay = () => {};
+    /** The host has said it, or could not be asked. */
+    let maySaid = Promise.resolve();
     if (holder !== null) {
       may = ctx.paneMayChange(holder, path) ?? true;
       stopMay = watch(() => ctx.paneMayChange(holder, path), (now) => {
@@ -327,7 +335,7 @@ export function useRooms(ctx: RoomsContext) {
           askAgain();
         }, state.savingBattery() ? 60_000 : 10_000);
       };
-      void ask();
+      maySaid = ask();
       askAgain();
       stopMay = () => clearTimeout(timer);
     }
@@ -369,6 +377,7 @@ export function useRooms(ctx: RoomsContext) {
         told.may.add(fn);
         return () => void told.may.delete(fn);
       },
+      mayChangeSaid: maySaid,
       // As it was left, where the page starts on it (1100): what is typed in it is merged into the room, whatever that
       // holds. Only of a format with a merge of its own, which keeps both where both changed the same words; another's
       // is waited for, as what was typed would be let go of there.

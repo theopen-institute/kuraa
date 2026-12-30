@@ -4,9 +4,10 @@
 //
 // - fetching from and pushing to remotes with the person's own credential helpers and SSH settings (`fetch`, `push`);
 // - serving git itself by git's protocol (`serveHttp`, http-backend);
-// - tidying the repository as git does after a fetch (`tidy`, gc --auto);
-// - commits where the person's git settings ask for signing (`commit.gpgSign`: `writeCommit`), though git's
-//   `commit-tree` signs none by that setting (0968, *Not decided*).
+// - tidying the repository as git does after a fetch (`tidy`, gc --auto).
+//
+// Not commits, nor their signing: Kuraa signs its own, and none by git's settings (`commit.gpgSign`), whose signer may
+// wait for a passphrase with the saving behind it (1109).
 //
 // The rest of a repository is libgit2's: the program as a whole repository is the tests' measure of libgit2
 // (core/host/test/programRepository.ts), not the host's.
@@ -14,7 +15,7 @@ import { devNull } from 'node:os';
 import { join } from 'node:path';
 import { Git, killGroup } from './git.js';
 import { packsIn } from './housekeeping.js';
-import type { NetworkOptions, NetworkResult, Served, Signature, SiteLogin } from './repository.js';
+import type { NetworkOptions, NetworkResult, Served, SiteLogin } from './repository.js';
 import { hostsAsked } from './sites.js';
 
 /**
@@ -35,9 +36,6 @@ const LOGIN_HELPER = `!f() { ${[
  * process was started with (`GIT_CONFIG_PARAMETERS`, by whoever started it); not the repository's.
  */
 const THEIRS = new Set(['system', 'global', 'command']);
-
-/** git's words for true, as `--type=bool` reads them (a setting with no value is true). */
-const TRUE = /^(true|yes|on|1|)$/i;
 
 /**
  * What says where a request over HTTPS goes, what goes with it, and whether the site is who it says (0968), each with
@@ -106,39 +104,6 @@ export class GitProgram {
       (THEIRS.has(parts[i]!) ? out.theirs : out.repositorys).push(nl < 0 ? [entry, ''] : [entry.slice(0, nl), entry.slice(nl + 1)]);
     }
     return out;
-  }
-
-  /** Whether the person's own settings ask for their commits to be signed (`commit.gpgSign`; 0968: never the repository's). */
-  async signs(): Promise<boolean> {
-    const last = (await this.personal('^commit\\.gpgsign$')).at(-1);
-    return !!last && TRUE.test(last[1].trim());
-  }
-
-  /**
-   * The programs that sign, as the person's own settings name them, else git's own (0968): never those a repository
-   * names. Its key, where the person's settings have none, the repository's still (a key is not a program).
-   */
-  private async signers(): Promise<string[]> {
-    const theirs = new Map((await this.personal('^gpg\\.')).map(([k, v]) => [k.toLowerCase(), v]));
-    const openpgp = theirs.get('gpg.openpgp.program') ?? theirs.get('gpg.program') ?? 'gpg';
-    return [
-      '-c', `gpg.program=${openpgp}`, '-c', `gpg.openpgp.program=${openpgp}`,
-      '-c', `gpg.x509.program=${theirs.get('gpg.x509.program') ?? 'gpgsm'}`,
-      '-c', `gpg.ssh.program=${theirs.get('gpg.ssh.program') ?? 'ssh-keygen'}`,
-      // Empty: none, so no key is found by a program where the person's settings name none.
-      '-c', `gpg.ssh.defaultKeyCommand=${theirs.get('gpg.ssh.defaultkeycommand') ?? ''}`,
-    ];
-  }
-
-  /** A commit as git makes it with its own settings. Not signed by `commit.gpgSign`, which `commit-tree` does not read (0968). */
-  async writeCommit(o: { tree: string; parents: string[]; message: string; author?: Signature; committer?: Signature }): Promise<string> {
-    const who = (s: Signature | undefined, role: 'AUTHOR' | 'COMMITTER'): Record<string, string> => (s ? {
-      [`GIT_${role}_NAME`]: s.name, [`GIT_${role}_EMAIL`]: s.email, [`GIT_${role}_DATE`]: `@${s.time} ${s.zone}`,
-    } : {});
-    return this.git.out([...(await this.signers()), 'commit-tree', o.tree, ...o.parents.flatMap((p) => ['-p', p]), '-F', '-'], {
-      input: o.message,
-      env: { ...who(o.author, 'AUTHOR'), ...who(o.committer, 'COMMITTER') },
-    });
   }
 
   // —— Other computers ——

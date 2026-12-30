@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Schema, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { codeIn, findCount, findMatches, findPlugin, placeOf, putBack, replaceAll, replaceOne, setQuery, step } from '../src/find.js';
+import { codeIn, findCount, findMatches, findPlugin, placeOf, putBack, query, replaceAll, replaceOne, setQuery, step } from '../src/find.js';
 
 const schema = new Schema({
   nodes: {
@@ -62,14 +62,15 @@ describe('find', () => {
     expect(findMatches(view.state)).toEqual([{ from: 1, to: 5 }]);
   });
 
-  it('selects the match at the cursor as it is typed, and goes round from it', () => {
+  it('selects the match at the cursor as it is typed, and goes from it to the document’s ends', () => {
     const view = viewOf(doc('one tide', 'two tide', 'three tide'));
     setQuery(view, 'tide', false);
     expect(findCount(view.state)).toEqual({ total: 3, current: 1 });
-    step(view, 1);
+    expect(step(view, -1)).toBe(false);
+    expect(step(view, 1)).toBe(true);
     expect(findCount(view.state)).toEqual({ total: 3, current: 2 });
-    step(view, -1);
-    step(view, -1);
+    expect(step(view, 1)).toBe(true);
+    expect(step(view, 1)).toBe(false);
     expect(findCount(view.state)).toEqual({ total: 3, current: 3 });
     expect(selected(view)).toBe('tide');
   });
@@ -89,13 +90,15 @@ describe('find', () => {
     expect(view.state.selection.empty).toBe(true);
   });
 
-  it('replaces the selected match then goes to the next, or all, as typed', () => {
+  it('replaces the selected match, or all, as typed', () => {
     const view = viewOf(doc('İyi Tide, tide', 'tide'));
     setQuery(view, 'tide', false);
-    replaceOne(view, '$1 sea\\n');
+    expect(replaceOne(view, '$1 sea\\n')).toBe(true);
     expect(view.state.doc.child(0).textContent).toBe('İyi $1 sea\\n, tide');
-    expect(findCount(view.state)).toEqual({ total: 2, current: 1 });
-    replaceAll(view, 'sea');
+    expect(findCount(view.state)).toEqual({ total: 2, current: 0 });
+    // None selected now: nothing replaced.
+    expect(replaceOne(view, 'sea')).toBe(false);
+    replaceAll(view, query('tide', false), 'sea');
     expect(view.state.doc.textContent).toBe('İyi $1 sea\\n, seasea');
     expect(findMatches(view.state)).toEqual([]);
   });
@@ -103,8 +106,8 @@ describe('find', () => {
   it('replaces nothing in a document that may not be changed (0066)', () => {
     const view = viewOf(doc('one tide', 'two tide'), false);
     setQuery(view, 'tide', false);
-    replaceOne(view, 'sea');
-    replaceAll(view, 'sea');
+    expect(replaceOne(view, 'sea')).toBe(false);
+    replaceAll(view, query('tide', false), 'sea');
     expect(view.state.doc.textContent).toBe('one tidetwo tide');
   });
 });

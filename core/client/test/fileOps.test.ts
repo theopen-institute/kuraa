@@ -30,7 +30,10 @@ function aHost(id: string) {
     deleteFile: (p: string) => (calls.push(`delete ${p}`), answer({ undo: `undo-${p}` })),
     restoreDeleted: (u: string) => (calls.push(`restore ${u}`), answer({})),
     renameFile: (from: string, to: string) => (calls.push(`move ${from} ${to}`), answer({})),
-    setOrder: (folder: string) => (calls.push(`order ${folder}`), answer({})),
+    setOrder: (folder: string, names: string[]) => (calls.push(`order ${folder}${names.length ? `: ${names.join(' ')}` : ''}`), answer({})),
+    createFile: (p: string) => (calls.push(`make ${p}`), answer({})),
+    fields: (p: string) => (calls.push(`fields ${p}`), answer({ text: 'status: Read' })),
+    setFields: (p: string, text: string | null) => (calls.push(`set ${p} ${text}`), answer({})),
   } as unknown as HostApi;
   return { host, calls, hold: () => (holding = true), answerOne: () => held.shift()?.({ undo: 'held' }) };
 }
@@ -40,6 +43,7 @@ function twoWorkspaces() {
   const b = aHost('b');
   const api = shallowRef(a.host);
   const chosen = ref<string | null>('a');
+  const chosenRows = ref<string[] | null>(null);
   const files: TreeFile[] = [{ path: 'x.md', type: null }, { path: 'y.md', type: null }, { path: 'f/z.md', type: null }, { path: 'g/w.md', type: null }];
   const refreshTree = vi.fn(async () => undefined);
   const state = testShellState({ api, chosen, refreshTree });
@@ -49,9 +53,10 @@ function twoWorkspaces() {
     listed: () => files,
     fileOf: (p: string) => files.find((f) => f.path === p),
     shown: () => [],
-    registry: () => ({ resolve: () => null }) as unknown as TypeRegistry,
+    registry: () => ({ resolve: () => null, get: () => undefined }) as unknown as TypeRegistry,
     shared: () => false,
     youOwn: () => true,
+    youAdmin: () => true,
     sealed: () => null,
     privateSealed: () => false,
     orders: () => ({}),
@@ -60,7 +65,7 @@ function twoWorkspaces() {
     isWhole: (folder: string) => folder === 'f',
     workspaceName: () => 'A',
     elsewhere: () => undefined,
-    chosen: () => null,
+    chosen: () => chosenRows.value,
     documentSettings: () => undefined,
     created: () => undefined,
     draft: () => undefined,
@@ -76,7 +81,7 @@ function twoWorkspaces() {
     api.value = id === 'a' ? a.host : b.host;
     await nextTick();
   };
-  return { a, b, state, d, ops, open, refreshTree, stop: () => scope.stop() };
+  return { a, b, state, d, ops, open, files, chosenRows, refreshTree, stop: () => scope.stop() };
 }
 
 describe('Move to…', () => {
@@ -144,4 +149,77 @@ describe('a file action answered after another workspace was chosen', () => {
     await vi.waitFor(() => expect(w.a.calls).toEqual(['delete x.md', 'restore undo-x.md']));
     w.stop();
   });
+});
+
+describe('New document after… (1115)', () => {
+  const after = async (w: ReturnType<typeof twoWorkspaces>, path: string) => {
+    await w.ops.fileMenu(path, { x: 0, y: 0 });
+    w.ops.menuList.value.find((i) => i.testid === 'context:new-after')!.run?.();
+    await vi.waitFor(() => expect(w.d.creating.value).not.toBeNull());
+  };
+
+  it('makes one right after it in its folder, undone together', async () => {
+    const w = twoWorkspaces();
+    w.files.splice(0, w.files.length, { path: 'f/a.md', type: 'markdown' }, { path: 'f/b.md', type: 'markdown' });
+    await after(w, 'f/a.md');
+    expect(w.d.creating.value).toBe('f/');
+    expect(await w.ops.made({ path: 'f/new.md', type: 'markdown', title: null })).toBe(true);
+    expect(w.a.calls).toEqual(['make f/new.md', 'order f: a.md new.md b.md']);
+    expect(w.ops.undo()).toBe(true);
+    await vi.waitFor(() => expect(w.a.calls.slice(2)).toEqual(['delete f/new.md']));
+    w.stop();
+  });
+
+  it('is at the end after the last, and nowhere in particular where New file… is asked for next', async () => {
+    const w = twoWorkspaces();
+    w.files.splice(0, w.files.length, { path: 'a.md', type: 'markdown' }, { path: 'b.md', type: 'markdown' });
+    await after(w, 'b.md');
+    w.d.creating.value = null;
+    await w.ops.fileMenu('', { x: 0, y: 0 });
+    w.ops.menuList.value.find((i) => i.testid === 'context:new-file')!.run?.();
+    await vi.waitFor(() => expect(w.d.creating.value).toBe(''));
+    await w.ops.made({ path: 'c.md', type: 'markdown', title: null });
+    expect(w.a.calls).toEqual(['make c.md']);
+    await after(w, 'b.md');
+    await w.ops.made({ path: 'd.md', type: 'markdown', title: null });
+    expect(w.a.calls.slice(1)).toEqual(['make d.md', 'order : a.md b.md d.md']);
+    w.stop();
+  });
+});
+
+it('a view’s own rows chosen: its menu is for those it names, whatever navigation has chosen, and for the one alone where it names none (1117)', async () => {
+  const w = twoWorkspaces();
+  w.files.splice(0, w.files.length, { path: 'x.md', type: 'markdown' }, { path: 'y.md', type: 'markdown' }, { path: 'z.md', type: 'markdown' });
+  const label = async (together?: string[]) => {
+    await w.ops.fileMenu('x.md', { x: 0, y: 0 }, together);
+    return w.ops.menuList.value.find((i) => i.testid === 'context:delete')!.label;
+  };
+  const alone = await label();
+  expect(await label(['x.md', 'y.md', 'z.md'])).toContain('3');
+  w.chosenRows.value = ['x.md', 'y.md'];
+  expect(await label()).toContain('2');
+  expect(await label([])).toBe(alone);
+  expect(await label(['y.md', 'z.md'])).toBe(alone);
+  w.stop();
+});
+
+it('a drag takes the rows chosen with the one dragged, and none in a folder chosen twice (1115)', () => {
+  const w = twoWorkspaces();
+  expect(w.ops.draggedWith('x.md')).toEqual(['x.md']);
+  w.chosenRows.value = ['f/', 'f/z.md', 'x.md'];
+  expect(w.ops.draggedWith('x.md')).toEqual(['f', 'x.md']);
+  expect(w.ops.draggedWith('f')).toEqual(['f', 'x.md']);
+  expect(w.ops.draggedWith('y.md')).toEqual(['y.md']);
+  w.stop();
+});
+
+it('a file’s fields changed are undone, and done again (1115)', async () => {
+  const w = twoWorkspaces();
+  w.ops.fieldsSet('x.pdf', null);
+  expect(w.ops.undo()).toBe(true);
+  await vi.waitFor(() => expect(w.a.calls).toEqual(['fields x.pdf', 'set x.pdf null']));
+  await vi.waitFor(() => expect(w.state.notice.value?.text).toContain('fields of “x.pdf”'));
+  expect(w.ops.undo(true)).toBe(true);
+  await vi.waitFor(() => expect(w.a.calls.slice(2)).toEqual(['fields x.pdf', 'set x.pdf status: Read']));
+  w.stop();
 });

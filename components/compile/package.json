@@ -28,11 +28,12 @@
     },
     "uses": {
       "kuraa.commit-line": "1.0",
-      "kuraa.compile-folder": "1.1",
+      "kuraa.compile-folder": "1.2",
       "kuraa.file-marks": "1.0",
       "kuraa.renders": "1.0",
       "devices.devices": "1.0",
-      "platform.save": "1.0"
+      "platform.save": "1.0",
+      "templates.folders": "1.0"
     },
     "may": ["workspace.edit", "workspace.delete"]
   },
@@ -63,6 +64,7 @@
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/templates": "workspace:*",
     "vue": "^3.5.45",
     "yaml": "^2.9.1",
     "zod": "4.6.7"

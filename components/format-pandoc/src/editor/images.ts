@@ -11,13 +11,14 @@ import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import { UNDO_STEP, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
-import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-state';
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Command } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from 'prosemirror-view';
 import { InputRule } from 'prosemirror-inputrules';
 import { safeUrl } from '../schema.js';
 import { attrValue, cssLength, described, formatAttrs, imageAlign, imageCrop, imageRotation, MIN_CROP_LEFT, parseAttrs, turnedCrop, withAttr, withImageAlign, withImageCrop, withImageRotation, type ImageAlign, type ImageCrop } from '../attributes.js';
 import { relativeTarget, workspacePath } from './paths.js';
-import { asShown, copiedImage, fingerprint, pictureFile, type CopiedImage } from './imageCopy.js';
+import type { CopiedImage } from '../copiedImage.js';
+import { asShown, copiedAlong, copiedImage, fingerprint, pictureFile, sayImage } from './imageCopy.js';
 
 /** What can be added, by type: the image types every browser shows, and SVG (only ever shown as an image). */
 export const IMAGE_TYPES: Record<string, string> = Object.fromEntries(Object.entries(IMAGE_MIME).map(([ext, mime]) => [mime, ext]));
@@ -257,6 +258,17 @@ class ImageView implements NodeView {
       if (this.controls.some((c) => c.contains(e.target as Node))) return;
       e.preventDefault();
       this.describe();
+    });
+    // A right-click on it (0791), as on the text: it is selected, and the text's menu is for it. Not on a touch screen,
+    // nor with ⇧, which gives the browser's own.
+    this.dom.addEventListener('contextmenu', (e) => {
+      const pos = this.getPos();
+      if (!ctx.ui.textMenu || e.shiftKey || (e as PointerEvent).pointerType === 'touch' || pos === undefined) return;
+      e.preventDefault();
+      const { state } = view;
+      if (!(state.selection instanceof NodeSelection && state.selection.from === pos)) view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+      view.focus();
+      ctx.ui.textMenu({ x: e.clientX, y: e.clientY }, []);
     });
     if (view.editable) this.addControls();
     this.render();
@@ -809,7 +821,13 @@ const uploadsKey = new PluginKey<DecorationSet>('image-uploads');
 
 /** The images among files pasted or dropped. */
 function imagesIn(files: FileList | null | undefined): File[] {
-  return [...(files ?? [])].filter((f) => f.type in IMAGE_TYPES || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name));
+  return [...(files ?? [])].filter(isImage);
+}
+const isImage = (f: File) => f.type in IMAGE_TYPES || /\.(png|jpe?g|gif|webp|svg)$/i.test(f.name);
+
+/** The files pasted or dropped that are not images, where this page keeps them with a document (1111). */
+function othersIn(ctx: EditorContext, files: FileList | null | undefined): File[] {
+  return ctx.files?.uploadFile ? [...(files ?? [])].filter((f) => !isImage(f)) : [];
 }
 
 /** Whether a file has a name of its own (one pasted from a screenshot has none, or the browser's `image.png`). */
@@ -874,6 +892,34 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
   done();
 }
 
+/**
+ * Keep files that are not images with the document (1111), where they were put: each one of its own files, linked from
+ * the text by its name, in order.
+ */
+async function linkFiles(view: EditorView, ctx: EditorContext, files: File[], pos: number): Promise<void> {
+  const keep = ctx.files?.uploadFile;
+  const link = view.state.schema.marks.link;
+  if (!keep || !link) return;
+  const id = {};
+  view.dispatch(view.state.tr.setMeta(uploadsKey, { add: { id, pos, says: 'Adding file…' } }));
+  let put = 0;
+  for (const file of files) {
+    try {
+      const src = await keep(file, file.name);
+      if (view.isDestroyed) return;
+      const at = placeOf(view, id);
+      if (at === null) return;
+      if (src === null) continue;
+      const { schema, tr } = view.state;
+      const linked = schema.text(file.name, [link.create({ href: src })]);
+      view.dispatch(tr.replaceWith(at, at, put++ ? [schema.text(' '), linked] : linked).setMeta(UNDO_STEP, true));
+    } catch (e) {
+      ctx.ui.notify?.(`Could not add ${file.name}: ${(e as Error).message}`, 'warn');
+    }
+  }
+  if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(uploadsKey, { remove: { id } }));
+}
+
 /** A file of the workspace a document shows as an image, by its name (an SVG too, though it opens as text: 0209). */
 const IMAGE_FILE = /[^/]\.(png|jpe?g|gif|webp|svg|avif)$/i;
 
@@ -898,6 +944,56 @@ export function insertFile(docPath: string | undefined) {
   };
 }
 
+/** Whether a file copied is this workspace's, by its bytes (by its being there, where they were not told: the copy's own event alone). */
+async function hereToo(ctx: EditorContext, file: string, print: string | null): Promise<boolean> {
+  const files = ctx.files!;
+  try {
+    // A page of kuraa.format 4.2 or older: by its being there.
+    if (!files.imageFile) return !!(await files.imageUrl(file));
+    const blob = await files.imageFile(file);
+    return !!blob && (!print || fingerprint(new Uint8Array(await blob.arrayBuffer())) === print);
+  } catch {
+    return false;
+  }
+}
+
+/** A picture to add, named as the file it was copied from. */
+function namedAs(picture: File, file: string): File {
+  const stem = file.slice(file.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '') || 'image';
+  return new File([picture], `${stem}.${IMAGE_TYPES[picture.type] ?? 'png'}`, { type: picture.type });
+}
+
+/**
+ * Paste a passage Kuraa copied with images in it (0543): each image the same file where this workspace has it, named
+ * from this document; else its picture, as it was shown, added here. Then the passage is pasted as any other is.
+ */
+async function pasteAlong(view: EditorView, ctx: EditorContext, { body, images }: NonNullable<ReturnType<typeof copiedAlong>>): Promise<void> {
+  const id = {};
+  const from = view.state.selection.from;
+  view.dispatch(view.state.tr.setMeta(uploadsKey, { add: { id, pos: from, quiet: true } }));
+  const missing: string[] = [];
+  const added = new Map<string, string>();
+  for (const { img, image, picture } of images) {
+    const file = image.file;
+    if (!file) sayImage(img, image);
+    else if (await hereToo(ctx, file, image.print)) sayImage(img, { ...image, src: relativeTarget(ctx.path!, file) });
+    else {
+      const given = picture ? pictureFile(picture, 'image') : null;
+      const src = given && (added.get(picture!) ?? (await ctx.files!.uploadImage(namedAs(given, file), namedAs(given, file).name).catch(() => null)));
+      if (src) added.set(picture!, src);
+      else missing.push(file);
+      sayImage(img, src ? { ...image, src, attrs: asShown(image.attrs) } : image);
+    }
+    if (view.isDestroyed) return;
+  }
+  const at = placeOf(view, id);
+  let tr = view.state.tr.setMeta(uploadsKey, { remove: { id } });
+  if (at !== null) tr = tr.setSelection(TextSelection.near(tr.doc.resolve(at)));
+  view.dispatch(tr);
+  if (at !== null) view.pasteHTML(body.innerHTML);
+  if (missing.length) ctx.ui.notify?.(`${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not in this workspace.`, 'warn');
+}
+
 /**
  * Paste an image Kuraa copied (0543): the same file again where this workspace has it, placed and described as it was;
  * else its picture, as it was shown, added as any image pasted is (asked how, 0108), described and sized as it was.
@@ -915,13 +1011,7 @@ async function pasteCopied(view: EditorView, ctx: EditorContext, image: CopiedIm
   const file = image.file;
   const id = {};
   view.dispatch(view.state.tr.setMeta(uploadsKey, { add: { id, pos, quiet: true } }));
-  // This workspace's file, by its bytes (by its being there, where they were not told: the copy's own event alone).
-  const files$ = ctx.files!;
-  const same = await (files$.imageFile
-    ? files$.imageFile(file).then(async (blob) => !!blob && (!image.print || fingerprint(new Uint8Array(await blob.arrayBuffer())) === image.print))
-    // A page of kuraa.format 4.2 or older: by its being there.
-    : files$.imageUrl(file).then((url) => !!url))
-    .catch(() => false);
+  const same = await hereToo(ctx, file, image.print);
   if (view.isDestroyed) return;
   const at = placeOf(view, id);
   view.dispatch(view.state.tr.setMeta(uploadsKey, { remove: { id } }));
@@ -930,13 +1020,12 @@ async function pasteCopied(view: EditorView, ctx: EditorContext, image: CopiedIm
     view.dispatch(view.state.tr.insert(at, node(relativeTarget(docPath, file))).setMeta(UNDO_STEP, true).scrollIntoView());
     return;
   }
-  const stem = file.slice(file.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '') || 'image';
-  const given = files[0] ?? (picture ? pictureFile(picture, `${stem}.png`) : null);
+  const given = files[0] ?? (picture ? pictureFile(picture, 'image') : null);
   if (!given) {
     ctx.ui.notify?.(`${file} is not in this workspace.`, 'warn');
     return;
   }
-  const named = new File([given], `${stem}.${IMAGE_TYPES[given.type] ?? 'png'}`, { type: given.type });
+  const named = namedAs(given, file);
   await addImages(view, ctx, [named], at, { alt: image.alt, title: image.title, attrs: asShown(image.attrs) });
 }
 
@@ -954,12 +1043,12 @@ export function imagePlugins(ctx: EditorContext): Plugin[] {
         init: () => DecorationSet.empty,
         apply(tr, set) {
           set = set.map(tr.mapping, tr.doc);
-          const meta = tr.getMeta(uploadsKey) as { add?: { id: object; pos: number; quiet?: boolean }; remove?: { id: object } } | undefined;
+          const meta = tr.getMeta(uploadsKey) as { add?: { id: object; pos: number; quiet?: boolean; says?: string }; remove?: { id: object } } | undefined;
           if (meta?.add) {
             const widget = document.createElement('span');
             widget.className = 'format-pandoc-image-uploading';
             // Quiet while a copied image is only looked for in the workspace: found at once, as a rule.
-            if (!meta.add.quiet) widget.textContent = 'Adding image…';
+            if (!meta.add.quiet) widget.textContent = meta.add.says ?? 'Adding image…';
             // Its side: images put at its place go before it, so the next goes after them.
             set = set.add(tr.doc, [Decoration.widget(meta.add.pos, widget, { id: meta.add.id, side: 1 })]);
           }
@@ -971,10 +1060,19 @@ export function imagePlugins(ctx: EditorContext): Plugin[] {
         decorations: (state) => uploadsKey.getState(state),
         handlePaste(view, event) {
           const files = imagesIn(event.clipboardData?.files);
+          const along = copiedAlong(event.clipboardData?.getData('text/html') ?? '');
+          if (along && view.editable && !view.state.selection.$from.parent.type.spec.code) {
+            event.preventDefault();
+            if (!view.state.selection.empty) view.dispatch(view.state.tr.deleteSelection());
+            void pasteAlong(view, ctx, along);
+            return true;
+          }
           const copied = copiedImage(event.clipboardData?.getData('text/html') ?? '');
-          if ((!files.length && !copied) || !view.editable) return false;
-          // In code, a copied image is its Markdown, as text.
-          if (copied && view.state.selection.$from.parent.type.spec.code) return false;
+          // Copied from an app as text too (a cell, a passage): that is what is pasted.
+          const others = event.clipboardData?.getData('text/html') ? [] : othersIn(ctx, event.clipboardData?.files);
+          if ((!files.length && !copied && !others.length) || !view.editable) return false;
+          // In code, a copied image is its Markdown, as text; and a file has no link.
+          if ((copied || !files.length) && view.state.selection.$from.parent.type.spec.code) return false;
           event.preventDefault();
           const { from, to } = view.state.selection;
           if (from !== to) view.dispatch(view.state.tr.deleteSelection());
@@ -982,15 +1080,18 @@ export function imagePlugins(ctx: EditorContext): Plugin[] {
             void pasteCopied(view, ctx, copied.image, copied.picture, files, view.state.selection.from);
             return true;
           }
-          void addImages(view, ctx, files, view.state.selection.from);
+          if (files.length) void addImages(view, ctx, files, view.state.selection.from);
+          if (others.length) void linkFiles(view, ctx, others, view.state.selection.from);
           return true;
         },
         handleDrop(view, event) {
           const files = imagesIn(event.dataTransfer?.files);
-          if (!files.length || !view.editable) return false;
+          const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
+          const others = view.state.doc.resolve(at).parent.type.spec.code ? [] : othersIn(ctx, event.dataTransfer?.files);
+          if ((!files.length && !others.length) || !view.editable) return false;
           event.preventDefault();
-          const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          void addImages(view, ctx, files, at ? at.pos : view.state.selection.from);
+          if (files.length) void addImages(view, ctx, files, at);
+          if (others.length) void linkFiles(view, ctx, others, at);
           return true;
         },
       },

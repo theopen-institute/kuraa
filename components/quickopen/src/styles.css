@@ -16,6 +16,8 @@
 .quickopen-where { font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quickopen-list mark { background: none; color: inherit; font-weight: 700; }
 .quickopen-empty { margin: 0; padding: var(--sp-4) var(--sp-16) var(--sp-16); font-size: var(--fs-13); }
+/* The document's headings (0157): each indented by its depth. */
+.quickopen-headings li { grid-template-columns: minmax(0, 1fr); }
 /* The commands (0192): the name, whose it is, its keys at the right. */
 .quickopen-commands li { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; }
 .quickopen-keys { font: inherit; font-size: var(--fs-12); white-space: nowrap; }

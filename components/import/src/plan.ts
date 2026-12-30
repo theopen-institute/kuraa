@@ -32,22 +32,39 @@ export function isoDate(s: string | null): string | null {
   return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
 
-/** A comment as an annotation of the importer's (0082), saying what it came from (Scrivener, Word: 0199). */
-function commentItem(c: ImportedComment, docName: string, by: Importer, now: string): Item {
-  const when = isoDate(c.date) ?? now;
+/**
+ * A comment as annotations of the importer's (0082), saying what it came from (Scrivener, Word: 0199): itself, its
+ * replies, and, where its thread is resolved, that it is.
+ */
+function commentItems(c: ImportedComment, docName: string, by: Importer, now: string): Item[] {
   const source = c.source ?? 'Scrivener';
-  const value = c.author && c.author !== by.name ? `${c.body}\n\n— ${c.author}, in ${source}` : c.body;
-  return {
-    id: `urn:uuid:${globalThis.crypto.randomUUID()}`,
-    type: 'Annotation',
-    motivation: 'commenting',
-    created: when,
-    modified: when,
-    creator: { id: `urn:kuraa:person:${by.id}`, type: 'Person', name: by.name },
-    body: { type: 'TextualBody', value, format: 'text/markdown', purpose: 'commenting' },
-    target: c.quote ? { source: `../${docName}`, selector: [{ type: 'TextQuoteSelector', exact: c.quote.exact, prefix: c.quote.prefix, suffix: c.quote.suffix }] } : `../${docName}`,
-    generator: { type: 'Software', name: source },
+  let last = Number.NaN;
+  let latest = -Infinity;
+  /** `at`: when it was made; one of the same second as the one before it (Word says no less), or of no time, just after that. */
+  const item = (motivation: 'commenting' | 'replying' | 'moderating', value: string, at: number, target: Item['target']): Item => {
+    if (Number.isNaN(at) || Math.floor(at / 1000) === Math.floor(last / 1000)) at = Number.isNaN(last) ? Date.parse(now) : last + 1;
+    last = at;
+    latest = Math.max(latest, at);
+    const when = new Date(at).toISOString();
+    return {
+      id: `urn:uuid:${globalThis.crypto.randomUUID()}`,
+      type: 'Annotation',
+      motivation,
+      created: when,
+      modified: when,
+      creator: { id: `urn:kuraa:person:${by.id}`, type: 'Person', name: by.name },
+      body: { type: 'TextualBody', value, format: 'text/markdown', purpose: motivation },
+      target,
+      generator: { type: 'Software', name: source },
+    };
   };
+  const written = (w: { body: string; author: string | null }) => (w.author && w.author !== by.name ? `${w.body}\n\n— ${w.author}, in ${source}` : w.body);
+  const made = (w: { date: string | null }) => Date.parse(isoDate(w.date) ?? '');
+  const comment = item('commenting', written(c), made(c), c.quote ? { source: `../${docName}`, selector: [{ type: 'TextQuoteSelector', exact: c.quote.exact, prefix: c.quote.prefix, suffix: c.quote.suffix }] } : `../${docName}`);
+  const id = String(comment.id);
+  const replies = (c.replies ?? []).map((r) => item('replying', written(r), made(r), id));
+  // The last word said in a thread is the one that holds.
+  return [comment, ...replies, ...(c.resolved ? [item('moderating', 'resolved', latest + 1, id)] : [])];
 }
 
 /** The header fields a plan writes itself, never taken from a document's other fields. */
@@ -132,7 +149,7 @@ export function writePlan(root: PlannedFolder, into: string, taken: string[], by
     // Its comments: the importer's own file of annotations beside it.
     if (item.comments?.length) {
       if (by) {
-        const page = writePage(item.comments.map((c) => commentItem(c, name, by, now)), by.id);
+        const page = writePage(item.comments.flatMap((c) => commentItems(c, name, by, now)), by.id);
         if (page) out.files.push({ path: `${file}${SUFFIX}/@${by.id}${EXTENSION}`, text: page });
         out.comments += item.comments.length;
       } else out.commentsLeft += item.comments.length;

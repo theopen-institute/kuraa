@@ -41,6 +41,8 @@ export const WRITING = {
   raw: coreRoute({ method: 'GET', path: '/api/raw', query: wire<{ path: string }>(), reply: BYTES }),
   /** An image kept beside a document (201), its bytes the body. */
   image: coreRoute({ method: 'POST', path: '/api/images', query: wire<{ doc: string; name: string } & AddedBy>(), body: BYTES, reply: wire<AddedImage>() }),
+  /** A file of any kind kept with a document, as one of its own (0109, 1111; 201), its bytes the body. */
+  ownFile: coreRoute({ method: 'POST', path: '/api/own-files', query: wire<{ doc: string; name: string } & AddedBy>(), body: BYTES, reply: wire<{ path: string; src: string }>() }),
   /** An image kept in a folder ('' the top) as a file of its own (201; 200 where it was there already). */
   folderImage: coreRoute({ method: 'POST', path: '/api/folder-images', query: wire<{ folder: string; name: string } & AddedBy>(), body: BYTES, reply: wire<AddedFolderImage>() }),
   /**

@@ -108,8 +108,12 @@ export interface ShellMenus {
   help?: HelpItem[];
   /** Entries for the open document's ⋯ menu, in its group, made as the menu opens. */
   documentMenu?(document: DocumentMenuContext): FeatureMenuEntry[];
-  /** Entries for a file's right-click menu, or a folder's (its path ending in `/`). */
-  fileMenu?(path: string): FeatureMenuEntry[];
+  /**
+   * Entries for a file's right-click menu, or a folder's (its path ending in `/`). `together`: on a row chosen with
+   * others (0150), all of them, in the tree's order; an entry about one file alone is then not for them. An app before
+   * shell.menus 2.3 does not say it.
+   */
+  fileMenu?(path: string, together?: readonly string[]): FeatureMenuEntry[];
 }
 
 /** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
@@ -255,6 +259,12 @@ export interface TabNavigation {
    * paths once added (none: cancelled, or none could be).
    */
   addFiles(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
+  /**
+   * Copy files and folders of the workspace (1111; a folder's path ending in `/`) into a folder ('' the top level): each
+   * a file of its own, a name taken there numbered. Their paths there (none: they could not be, the core having said
+   * why). Since shell.views 1.4 and shell.tabs 2.3: absent from a core before them.
+   */
+  copyInto?(paths: string[], folder: string): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /**
@@ -284,8 +294,13 @@ export interface TabNavigation {
   sortByName(folder: string): void;
   /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */
   marks(path: string): FileMark[];
-  /** The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. */
-  fileMenu(path: string, at: { x: number; y: number }): void;
+  /**
+   * The core's menu for a file, a folder (`path` ending in `/`) or the top level (''), at a point. What it does to
+   * several, it does to those `together` names, `path` among them (a view whose own cards or rows are chosen, 1117), or
+   * to `path` alone where it names fewer than two; where it is not given, to those chosen in navigation with `path`
+   * (`shownFiles`). `together` since shell.views 1.5 and shell.tabs 2.5: a core before them passes it over.
+   */
+  fileMenu(path: string, at: { x: number; y: number }, together?: readonly string[]): void;
   /**
    * Show a folder ('' the top level) in the main area, in a folder view
    * (0096: `feature:view`, as `'corkboard:outline'`; none: the one last
@@ -319,6 +334,11 @@ export interface FolderTabFrame {
   folderViews(): { key: string; label: string }[];
   /** This view's own key (`feature:view`). */
   viewKey(): string;
+  /**
+   * Said by a view that has editors in it (documents as one text): an editor's command (find's ⌘F) done in the one
+   * worked in last, or its first, for when the focus is in none; whether it could be. @since shell.tabs 2.4
+   */
+  editorCommands(run: (feature: string, id: string) => boolean): void;
   readonly navigation: TabNavigation;
 }
 

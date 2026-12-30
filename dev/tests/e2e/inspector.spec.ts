@@ -27,7 +27,7 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
   const a = `${folder}/a.md`;
   const b = `${folder}/b.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: a, content: '---\ntitle: Arrival\n---\n\nThey come by sea.\n' }) })).status).toBe(201);
-  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: b, content: '---\ntitle: Boats\n---\n\nSmall ones.\n' }) })).status).toBe(201);
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: b, content: '---\ntitle: Boats\nicon: anchor\n---\n\nSmall ones.\n\n## The old quay\n\nStone.\n' }) })).status).toBe(201);
   // The workspace's own fields (Settings › Components › Document details): a choice, and a checkbox unchecked by default.
   expect((await detailsSettings({
     fields: [
@@ -74,7 +74,13 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveCount(0);
     await page.getByTestId(`file:${b}`).dragTo(page.getByTestId('bookmarks'));
     await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×']);
-    await page.getByTestId('bookmarks').getByTestId('bookmark').locator('.links-bookmarks-open').click();
+    // A heading in it, after a # (1118): kept by its id and the heading's, and opened there.
+    // Named by its path, as other specs' documents may have its title.
+    await page.getByTestId('bookmarks-add').fill(`${b}#quay`);
+    await page.getByTestId(`bookmarks-option:${b}#the-old-quay`).click();
+    await expect(page.getByTestId('bookmarks').getByTestId('bookmark')).toHaveText(['Boats×', 'Boats › The old quay×']);
+    await expect.poll(() => readIn(a), { timeout: 10_000 }).toMatch(/kuraa-bookmarks:\n {2}- doc:[a-z0-9]{8}\n {2}- doc:[a-z0-9]{8}#the-old-quay\n/);
+    await page.getByTestId('bookmarks').getByTestId('bookmark').nth(1).locator('.links-bookmarks-open').click();
     await expect(page.getByTestId('editor').first()).toContainText('Small ones.');
     // Open as another document is: its own details now.
     await expect(inspector).toBeVisible();

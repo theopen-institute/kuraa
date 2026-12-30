@@ -7,7 +7,9 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
 import { SHOWN_VIEW } from '@kuraa-writer/editor/contract';
-import { EPUB, isEpub, isImage, sizeOf } from './files.js';
+import { EPUB, isEpub, isImage, isPdf, sizeOf } from './files.js';
+import { marksOver } from './marks.js';
+import { quoteFrom } from './quote.js';
 import { S } from './strings.js';
 import type { ReferenceService } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
@@ -60,7 +62,14 @@ watch([shown, viewBox], ([s, box]) => {
   unmountView = null;
   if (!s || !box || !viewer) return;
   try {
-    unmountView = viewer.mount(box, { bytes: s.blob, name: file.title, mediaType: isEpub(file) ? EPUB : 'application/pdf' });
+    unmountView = viewer.mount(box, { bytes: s.blob, name: file.title, mediaType: isEpub(file) ? EPUB : 'application/pdf' }, {
+      // A passage of its PDF quoted (1117), as from a PDF of the workspace (0215).
+      ...(isPdf(file) && arg.item ? {
+        selectionActions: (sel, places) => quoteFrom(props.ctx, arg.item!, places)(sel),
+        // What is marked on it at its library, over it (1118).
+        ...(arg.key ? { layer: marksOver(props.ctx, arg.item, arg.key) } : {}),
+      } : {}),
+    });
   } catch (e) {
     failed.value = e instanceof Error ? e.message : String(e);
   }

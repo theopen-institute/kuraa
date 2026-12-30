@@ -69,6 +69,27 @@ export const S = {
   saveFailed: (why: string) => `Not saved: ${why}`,
   dragHint: 'Drag to arrange, or press Alt+↑ or Alt+↓',
   sortedHint: 'Sorted. Choose Sort › Folder order to arrange by hand.',
+  // The board (1116).
+  view: (choice: string) => `View · ${choice}`,
+  board: 'Board',
+  boardBy: (name: string) => `Board by ${name}`,
+  /** The column of the documents without a value. */
+  noValue: (name: string) => `No ${name}`,
+  /** A column, to a screen reader: its value (which field's), and how many there are in it. */
+  column: (value: string, x: number, files: boolean) => `${value}, ${items(x, files)}`,
+  addIn: (value: string) => `New document in ${value}`,
+  boardHint: (name: string) => `Drag to change ${name}, or press Alt+Shift+← or Alt+Shift+→`,
+  // The calendar (1117).
+  calendar: 'Calendar',
+  calendarBy: (name: string) => `Calendar by ${name}`,
+  today: 'Today',
+  monthBack: 'The month before',
+  monthOn: 'The month after',
+  /** A day, to a screen reader, and how many there are on it. */
+  day: (day: string, x: number, files: boolean) => (x ? `${day}, ${items(x, files)}` : day),
+  more: (x: number) => `${n(x)} more`,
+  fewer: 'Fewer',
+  calendarHint: (name: string) => `Drag to change ${name}, or press Alt+Shift and an arrow`,
   // The toolbar.
   filter: 'Filter',
   filters: (x: number) => (x ? `Filter · ${n(x)}` : 'Filter'),

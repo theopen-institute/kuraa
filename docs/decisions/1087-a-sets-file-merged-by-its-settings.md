@@ -5,8 +5,13 @@ changes: [0142, 0247, 1026]
 ---
 # 1087 · A set's file merged by its settings, the later choice kept
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1109](1109-ten-more-open-questions-answered.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-29), not built.** To go with the next change of `MERGE_VERSION`, not alone:
-devices on two versions could merge the same commits differently, so between them only one makes merges (0038).
+devices on two versions could merge the same commits differently, so between them only one makes merges (0038). Who
+merges it, and what becomes of a column's options, answered since, by [1109](1109-ten-more-open-questions-answered.md).
 
 ## What happened
 
@@ -29,11 +34,15 @@ nothing said, and four days on the marks were still in the file.
    first in the order of their text, so every device makes the merge alike.
 4. **Where a side's file cannot be read as YAML**, it is merged by its lines, as now. One with marks from before is read
    as 1026 reads it, which stays.
+5. **The Sets component merges its own file** (1109), as a document type merges its documents: what a setting is, and
+   which list holds a property's options, is the component's to know. The merge's version is said with the types' (`mergeSignature`).
+6. **Options both sides added to a column are both kept** (1109): those both have in the order both keep, then one
+   side's, then the other's, the later change's last. One taken away on a side, and left as it was on the other, goes.
 
 ## Not decided
 
 - Who merges it: the Sets component, by a merge of its own for its file, or the core, by a rule for any file of settings
-  a component keeps in a folder. The second serves the next such file too; the first is what document types do.
-- What becomes of a property's options where both sides added some: both kept, or the later list whole.
+  a component keeps in a folder. The second serves the next such file too; the first is what document types do. *Settled by [1109](1109-ten-more-open-questions-answered.md): Sets.*
+- What becomes of a property's options where both sides added some: both kept, or the later list whole. *Settled by [1109](1109-ten-more-open-questions-answered.md): both kept.*
 - A device whose clock is wrong: its change may win or lose wrongly. Taken as harmless for a view; not looked into.
   *Known limit.*

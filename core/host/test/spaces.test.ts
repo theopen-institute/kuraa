@@ -12,6 +12,8 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import { marksFeature } from '@kuraa-writer/feature-example';
+import { subdocumentsFeature } from '@kuraa-writer/subdocuments';
+import { standardManifests } from '@kuraa-writer/own-components';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import type { Spaces } from '../src/spaces.js';
@@ -54,7 +56,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
 }
 
 /** Ada's workspace, on her one device: plans/ read by her and Bo alone (a space of its own). */
-async function workspace(features: HostFeature[] = [], timings: NonNullable<Parameters<typeof startHost>[0]['timings']> = FAST): Promise<{ h: RunningHost; dir: string; ada: Person; bo: Person; again: (meanwhile: () => void) => Promise<RunningHost>; start: () => Promise<RunningHost> }> {
+async function workspace(features: HostFeature[] = [], timings: NonNullable<Parameters<typeof startHost>[0]['timings']> = FAST, manifests?: Parameters<typeof startHost>[0]['manifests']): Promise<{ h: RunningHost; dir: string; ada: Person; bo: Person; again: (meanwhile: () => void) => Promise<RunningHost>; start: () => Promise<RunningHost> }> {
   const people = temp('people');
   const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
   const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
@@ -67,7 +69,7 @@ async function workspace(features: HostFeature[] = [], timings: NonNullable<Para
   git(dir, 'commit', '-q', '-m', 'Initial');
   const signing = crypto.keyPair();
   const start = async () => {
-    const h = await startHost({ dir, features, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person: ada, unsealed: true } });
+    const h = await startHost({ dir, features, timings, ...(manifests ? { manifests } : {}), peers: { bootstrap: testnet.bootstrap as never, signing, person: ada, unsealed: true } });
     hosts.push(h);
     return h;
   };
@@ -511,6 +513,38 @@ describe('a private file (0687)', () => {
     // Its maker's list has it, said to be theirs alone.
     const tree = (await (await api(h, '/api/tree')).json()) as { files: { path: string; readers?: string }[] };
     expect(tree.files.find((f) => f.path === 'diary.md')?.readers).toBe('Only you');
+  });
+
+  it('split, makes a document its maker alone reads too (1112)', async () => {
+    const { h, dir } = await workspace([subdocumentsFeature], FAST, standardManifests);
+    const by = { name: 'Ada', email: 'ada@example.org', color: '#336699' };
+    expect((await api(h, '/api/features/subdocuments', { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status).toBe(200);
+    expect((await api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.md', content: '---\ntitle: Diary\n---\n\nMonday.\n\nTuesday.\n', private: true }) })).status).toBe(201);
+    const split = await api(h, '/api/features/subdocuments/split', { method: 'POST', body: JSON.stringify({ path: 'diary.md', title: 'Tuesday', text: '---\ntitle: Tuesday\n---\n\nTuesday.\n' }) });
+    expect(await split.json()).toMatchObject({ path: 'tuesday.md' });
+    expect(h.host.spaceOf('tuesday.md')).toBe(h.host.spaceOf('diary.md'));
+    expect(git(dir, 'log', '--format=%H', 'main', '--', 'tuesday.md')).toBe('');
+  });
+
+  it('is what a file made in a private folder is, the folder’s own name kept off the workspace’s branch too (1111)', async () => {
+    const { h, dir, ada } = await workspace();
+    expect((await api(h, '/api/folders', { method: 'POST', body: JSON.stringify({ path: 'journal', private: true }) })).status).toBe(201);
+    await make(h, 'journal/monday.md', '# Monday\n');
+    const space = h.host.spaceOf('journal/monday.md');
+    expect(space).not.toBeNull();
+    expect(h.host.spaceOf('journal/.gitkeep')).toBe(space);
+    expect((await h.host.peers!.node.policy()).policy.spaces.get(space!)?.audience).toEqual([ada.id]);
+    expect(git(dir, 'log', '--format=%H', 'main', '--', 'journal')).toBe('');
+    // A name whose reading was set for a folder there before: refused, that folder's space left as it is.
+    const again = await api(h, '/api/folders', { method: 'POST', body: JSON.stringify({ path: 'plans', private: true }) });
+    expect(again.status).toBe(409);
+    expect((await h.host.peers!.permissions('plans/')).own?.read).toHaveLength(2);
+    // A copy of what is in it is read by her alone too, wherever it is made; and none goes where others read.
+    const copy = (folder: string) => api(h, '/api/files/copy', { method: 'POST', body: JSON.stringify({ paths: ['journal/monday.md'], folder }) });
+    expect((await copy('')).status).toBe(201);
+    expect(h.host.spaceOf('monday.md')).toBe(space);
+    expect(git(dir, 'log', '--format=%H', 'main', '--', 'monday.md')).toBe('');
+    expect((await copy('plans')).status).toBe(409);
   });
 
   it('its edits kept as the host stopped, the file then deleted while no host ran, go into its space, never onto the workspace’s own branch (0823)', async () => {

@@ -37,6 +37,7 @@ export const filesClient = definePage('files', (ctx) => ({
       help: [
         { group: S.helpGroup, does: h.move, keys: ['ArrowUp', 'ArrowDown'] },
         { group: S.helpGroup, does: h.folder, keys: ['ArrowRight', 'ArrowLeft'] },
+        { group: S.helpGroup, does: h.copy, keys: ['Mod-c', 'Mod-v'] },
         { group: S.helpGroup, does: h.open, keys: ['Enter'] },
         { group: S.helpGroup, does: h.rename, keys: ['F2'] },
         { group: S.helpGroup, does: h.remove, keys: ['Delete'] },

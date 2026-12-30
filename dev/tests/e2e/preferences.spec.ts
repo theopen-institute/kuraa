@@ -149,6 +149,13 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await images.fill('docker.io/rocker/r-ver:4.4.2');
     await images.blur();
     await expect.poll(() => (JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as Record<string, unknown>).componentOptions).toEqual({ 'engine-r': { images: ['docker.io/rocker/r-ver:4.4.2'] } });
+    // A format's (1109), on its own page: Office's fonts from Google, on until its owner turns it off.
+    await page.getByTestId('settings-tab-components').click();
+    await switches.getByTestId('open-component-office').click();
+    const fonts = page.getByTestId('component-option-office.googleFonts').getByRole('checkbox');
+    await expect(fonts).toBeChecked();
+    await fonts.uncheck();
+    await expect.poll(() => (JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as { componentOptions: Record<string, unknown> }).componentOptions.office).toEqual({ googleFonts: false });
     await page.keyboard.press('Escape');
     await expect(prefs).toHaveCount(0);
   } finally {

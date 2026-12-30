@@ -50,6 +50,9 @@ const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 /** The folder view last shown for files chosen together, in this browser (0150). */
 const LAST_SELECTION_VIEW = 'kuraa:selection-view';
 
+/** An editor's command done, by its feature and id: whether it could be. */
+export type EditorCommandRun = (feature: string, id: string) => boolean;
+
 export function useFolderViews(ctx: FolderViewsContext) {
   const { layout, panes } = useShellState();
   const { tabOf } = panes;
@@ -137,8 +140,8 @@ export function useFolderViews(ctx: FolderViewsContext) {
   }
   /**
    * The folder views offered for files chosen together (0150), by what their components do (0585's categories, in their
-   * order; one that says none last), so writing's (One text) is the first, before organising's (the graph, 0572), and
-   * not by the components' names.
+   * order; one that says none last), so writing's (One text) is the first, before organising's (the corkboard and the
+   * outline, 1117; the graph, 0572), and not by the components' names.
    */
   const selectionViews = () => {
     const rank = (v: (typeof fh.folderViews.value)[number]) => {
@@ -223,24 +226,39 @@ export function useFolderViews(ctx: FolderViewsContext) {
   });
   /** A pane's folder view (0178), drawn anew only for another folder, view or component (its contribution, as a page's): made once for each and kept. */
   const folderMounts = new Map<string, { entry: unknown; mount: (el: HTMLElement) => () => void }>();
+  /** What each folder view drawn does an editor's commands with, where it has editors in it (1116). */
+  const folderEditors = new Map<string, EditorCommandRun>();
+  const mountId = (t: Extract<L.TabTarget, { kind: 'folder' }>) => `${t.view}|${t.folder}|${t.paths?.join('\n') ?? ''}`;
+  /** The active pane's folder view's; null where it shows no folder, or one without editors. */
+  function folderEditor(): EditorCommandRun | null {
+    const t = tabOf(layout.value.active);
+    return (t?.kind === 'folder' && folderEditors.get(mountId(t))) || null;
+  }
   function folderMountOf(t: L.Tab | null): ((el: HTMLElement) => () => void) | null {
     if (t?.kind !== 'folder') return null;
     const entry = fh.folderViews.value.find((v) => v.key === t.view);
     if (!entry) return null;
     const { folder, view: key, paths } = t;
-    const id = `${key}|${folder}|${paths?.join('\n') ?? ''}`;
+    const id = mountId(t);
     const had = cachedMount(folderMounts, id);
     if (had && had.entry === entry.view) return had.mount;
-    const mount = (el: HTMLElement) => entry.view.mount(el, folderTab(navApp, navEvents, {
-      folder,
-      key,
-      // Files chosen together (0150): the views that offer selections; else the folder's.
-      views: () => (paths ? selectionViews() : offeredViews(folder)).map((v) => ({ key: v.key, label: v.view.label })),
-      selection: paths ?? null,
-    }));
+    const mount = (el: HTMLElement) => {
+      const unmount = entry.view.mount(el, folderTab(navApp, navEvents, {
+        folder,
+        key,
+        // Files chosen together (0150): the views that offer selections; else the folder's.
+        views: () => (paths ? selectionViews() : offeredViews(folder)).map((v) => ({ key: v.key, label: v.view.label })),
+        selection: paths ?? null,
+        editorCommands: (run) => void folderEditors.set(id, run),
+      }));
+      return () => {
+        folderEditors.delete(id);
+        unmount();
+      };
+    };
     keepMount(folderMounts, id, { entry: entry.view, mount });
     return mount;
   }
 
-  return { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf };
+  return { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf, folderEditor };
 }

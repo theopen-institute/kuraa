@@ -17,8 +17,11 @@ import { S } from './strings.js';
 
 /** What is said with a chunk (chunks.ts draws it). */
 export interface ChunkAdvice {
-  /** A few words beside its output, saying it may be out of date (`text`), and more as its title. */
-  marker?: { text: string; title: string };
+  /**
+   * A few words beside its output, saying it may be out of date (`text`), and more as its title. `quiet`: it stands as up
+   * to date, with the words beside it (run again: 1111).
+   */
+  marker?: { text: string; title: string; quiet?: true };
   /** Offered beside Run: the chunks above to run first (`above`'s, by index, in order), the button's label and title. */
   runFirst?: { label: string; title: string; chunks: number[] };
 }
@@ -113,6 +116,18 @@ export function startFrom(above: readonly CodeChunkKey[], state: SessionState): 
 }
 
 /**
+ * Whether an output was made with nothing out of place but the chunk itself, or ones below it, run since those above
+ * (1111: a plot edited and run again, where the state above it was not kept): its session had run the chunks above, each
+ * as it now reads, whole and in order, then only chunks from this one down.
+ */
+function ranAgain(state: CodeChunkState): boolean {
+  const { above, chunk, outputAfter: steps } = state;
+  if (!steps || steps.length <= above.length) return false;
+  return above.every((c, i) => isStepOf(c, steps[i]!) && steps[i]!.codeHash === c.codeHash && steps[i]!.complete)
+    && steps.slice(above.length).every((s) => s.index >= chunk.index && !above.some((c) => isStepOf(c, s)));
+}
+
+/**
  * Why an output made with keys (0842) is not up to date, in a few words and a title; null where it is (its own code
  * changed is the core's to say: `stale`). First of: a chunk above changed (0024's words, from its steps); the chunks
  * above changed otherwise (one deleted, an option); its own options changed; it ran out of order.
@@ -124,7 +139,7 @@ function keyedMarker(state: CodeChunkState, out: NonNullable<CodeChunkState['out
     return { text: S.behind.aboveChanged, title: S.behind.aboveChangedTitle };
   }
   if (state.chunk.key !== undefined && out.key !== state.chunk.key) return { text: S.behind.optionsChanged, title: S.behind.optionsChangedTitle };
-  if (out.at !== out.from) return { text: S.behind.outOfOrder, title: S.behind.outOfOrderTitle };
+  if (out.at !== out.from) return ranAgain(state) ? { text: S.behind.ranAgain, title: S.behind.ranAgainTitle, quiet: true } : { text: S.behind.outOfOrder, title: S.behind.outOfOrderTitle };
   return null;
 }
 
@@ -197,6 +212,7 @@ export function standing(run: Pick<CodeChunkRun, 'last' | 'stale'>, marker: Chun
   if (stale) return { is: 'old', title: S.standing.old(S.run.codeChangedTitle) };
   if (last.chunk.partial) return { is: 'old', title: S.standing.old(S.standing.partial) };
   if (last.state !== 'done') return { is: 'old', title: S.standing.old(S.standing.failed) };
+  if (marker?.quiet) return { is: 'fresh', title: S.standing.again(marker.title) };
   if (marker) return { is: 'old', title: S.standing.old(marker.title) };
   return { is: 'fresh', title: S.standing.fresh };
 }

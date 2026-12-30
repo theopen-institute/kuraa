@@ -12,7 +12,7 @@ import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { isInnate } from './innate.js';
 import { SET } from './routes.js';
 import type { DocumentSet, Property, Value } from './set.js';
-import { coerce, shown, usedValues, valueOf, type SetItem } from './values.js';
+import { coerce, shown, usedValues, valueOf, asWritten, type SetItem } from './values.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; here: InspectorHere; folder: string }>();
@@ -70,7 +70,7 @@ const innateValue = (p: Property) => shown(item.value ? valueOf(item.value, p).v
 function setValue(p: Property, v: Value) {
   const header = here.path() === path ? here.header() : null;
   if (!header) return;
-  header.set({ [p.key]: Array.isArray(v) && !v.length ? null : v });
+  header.set({ [p.key]: Array.isArray(v) && !v.length ? null : asWritten(header.get(p.key), p.type, v) });
   read();
 }
 const suggestions = (p: Property) => (p.type === 'tags' || p.type === 'text' ? usedValues(items.value, p.key, p.type, p.options) : undefined);

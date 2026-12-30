@@ -87,6 +87,6 @@ not one the page shows (a PDF, an image, plain text), only a download, by its na
 
 ## Not decided
 
-- Zotero's annotations on a PDF (its highlights and notes, items of their own): not shown over it.
+- Zotero's annotations on a PDF (its highlights and notes, items of their own): not shown over it. *Done in [1118](1118-ten-more-open-questions-colours-columns-and-marks.md).*
 - Snapshots (web pages kept as HTML): saved, not shown, as anything else not a PDF or an image.
 - A page for a note on its own (not an item's): such notes are read in the sidebar as before.

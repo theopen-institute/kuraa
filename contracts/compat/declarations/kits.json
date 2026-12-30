@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.7",
+      "kuraa.host": "6.10",
       "kuraa.host.person": "1.1",
       "kuraa.server": "1.0",
       "server.web": "1.1",
@@ -18,13 +18,13 @@
       "kuraa.rendered": "1.0",
       "kuraa.document-types": "1.0",
       "kuraa.workspaces": "1.0",
-      "kuraa.compile-folder": "1.1",
+      "kuraa.compile-folder": "1.2",
       "kuraa.new-document": "1.0",
       "kuraa.send-back": "1.0",
       "kuraa.moved-in": "1.0",
-      "kuraa.draft-text": "1.0",
+      "kuraa.draft-text": "1.1",
       "kuraa.render-links": "1.0",
-      "kuraa.document-comments": "1.0",
+      "kuraa.document-comments": "1.1",
       "kuraa.outside-links": "1.0",
       "kuraa.folder-text": "1.0",
       "kuraa.commit-line": "1.0",
@@ -40,33 +40,33 @@
   "page-kit": {
     "points": {
       "kuraa.page": "6.2",
-      "kuraa.page.files": "1.8",
-      "kuraa.page.window": "1.4",
+      "kuraa.page.files": "1.11",
+      "kuraa.page.window": "1.5",
       "kuraa.drag": "1.0",
       "shell.surfaces": "2.9",
       "editor.footer": "1.0",
       "shown.places": "1.0",
-      "shown.view": "1.3",
+      "shown.view": "1.5",
       "kuraa.file-marks": "1.1",
-      "shell.menus": "2.2",
+      "shell.menus": "2.3",
       "shell.settings": "1.3",
-      "shell.tabs": "2.2",
+      "shell.tabs": "2.5",
       "shell.document-surface": "1.1",
-      "shell.views": "1.3",
+      "shell.views": "1.5",
       "shell.popup-menus": "1.0",
       "shell.citing": "1.0",
-      "shell.search": "1.1",
+      "shell.search": "1.2",
       "shell.open-link": "1.0",
       "shell.folder-text": "1.0",
       "shell.theme-editor": "1.3",
       "kuraa.documents": "1.1",
-      "kuraa.renders": "1.1",
+      "kuraa.renders": "1.2",
       "kuraa.tools": "1.0",
       "kuraa.code": "2.0",
       "kuraa.running": "1.0",
       "kuraa.publications": "1.0",
       "kuraa.sync-state": "1.4",
-      "kuraa.rooms": "2.1",
+      "kuraa.rooms": "2.2",
       "kuraa.formats": "2.1",
       "kuraa.blocks": "1.2",
       "kuraa.backups": "1.1"
@@ -138,13 +138,13 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.9"
+      "kuraa.prosemirror": "1.10"
     },
     "served": {}
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.14",
+      "kuraa.format": "4.17",
       "kuraa.block": "1.2"
     },
     "served": {}
@@ -154,7 +154,7 @@
       "kuraa.run.engines": "1.2",
       "kuraa.run.environments": "1.0",
       "kuraa.run.tools": "1.0",
-      "kuraa.run.renderers": "1.3"
+      "kuraa.run.renderers": "1.4"
     },
     "served": {}
   },
@@ -164,16 +164,16 @@
   },
   "editor": {
     "points": {
-      "editor.plugins": "1.3",
+      "editor.plugins": "1.4",
       "editor.overTitle": "1.1",
       "editor.underTitle": "1.0",
-      "editor.embed": "1.0"
+      "editor.embed": "1.2"
     },
     "served": {}
   },
   "annotations": {
     "points": {
-      "annotations.kinds": "1.1"
+      "annotations.kinds": "1.2"
     },
     "served": {}
   },
@@ -227,7 +227,7 @@
   "import": {
     "points": {
       "import.sources": "1.0",
-      "import.plans": "1.0"
+      "import.plans": "1.1"
     },
     "served": {}
   },
@@ -270,7 +270,7 @@
   },
   "references": {
     "points": {
-      "references.sources": "1.0",
+      "references.sources": "1.1",
       "references.libraries": "1.0"
     },
     "served": {}
@@ -297,6 +297,12 @@
       "shapes.definitions": "1.2",
       "shapes.workspace": "1.1",
       "shapes.set-aside": "1.0"
+    },
+    "served": {}
+  },
+  "templates": {
+    "points": {
+      "templates.folders": "1.0"
     },
     "served": {}
   },

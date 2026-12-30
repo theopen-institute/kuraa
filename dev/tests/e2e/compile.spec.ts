@@ -5,7 +5,10 @@
 // back; Export… on the folder's menu opens its panel. Where Podman runs: the
 // folder compiled to HTML, its chapters in order, without what is left out;
 // and to EPUB with a book's own settings (0106): its author, a cover, a table
-// of contents, chapters numbered, scenes without titles and a separator.
+// of contents, chapters numbered, scenes without titles and a separator. A
+// dedication as its front matter, and its figures numbered by chapter (1115); its
+// top folders as parts, and its chapters' numbers in words on lines of their own
+// (1116).
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -263,6 +266,79 @@ test('a folder compiled to Word with a template from the workspace, and to PDF w
   const pdf = await download;
   expect(readFileSync((await pdf.path())!).subarray(0, 5).toString()).toBe('%PDF-');
   expect(await renderLog('pdf')).toMatch(/--toc --number-sections/);
+});
+
+test('a dedication as front matter, before the contents and without its title, and figures numbered by chapter (1115)', async ({ page }) => {
+  test.skip(!pandocWasm(), 'pandoc has not been fetched');
+  test.setTimeout(600_000);
+  const folder = `front-${Date.now().toString(36)}`;
+  const figure = (name: string) => `![${name}](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==){#fig-${name.toLowerCase()}}`;
+  expect((await doc(`${folder}/a.md`, 'Arrival', figure('Quay'))).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Boats', `${figure('Boat')}\n\nSee @fig-boat.`)).status).toBe(201);
+  expect((await doc(`${folder}/d.md`, 'Dedication', 'For M.')).status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
+  await page.getByTestId('context:compile').click();
+  await page.getByTestId('compile-format:html').check();
+  await page.getByTestId('compile-toc').check();
+  // Offered once its chapters are numbered.
+  await expect(page.getByTestId('compile-figures-by-chapter')).toHaveCount(0);
+  await page.getByTestId('compile-numbering').selectOption('chapters');
+  await page.getByTestId('compile-figures-by-chapter').check();
+  const level = page.getByTestId(`compile-row:${folder}/d.md`).locator('.compile-level');
+  await expect(level).toHaveText('#');
+  await page.getByTestId(`compile-front:${folder}/d.md`).check();
+  await expect(level).toHaveText('–');
+  await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('front-matter:\n  - d.md\n');
+  await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain('figures-by-chapter: true\n');
+
+  const download = page.waitForEvent('download', { timeout: 590_000 });
+  await page.getByTestId('compile-button').click();
+  // (pandoc breaks its lines where they are long.)
+  const html = readFileSync((await (await download).path())!, 'utf8').replace(/\s+/g, ' ');
+  expect(html).toMatch(/For M\.[\s\S]*<nav id="TOC"[\s\S]*Chapter 1: Arrival[\s\S]*Chapter 2: Boats[\s\S]*<\/nav>/);
+  expect(html).not.toContain('Dedication');
+  expect(html).toContain('<strong>Figure 1.1:</strong> Quay');
+  expect(html).toContain('<strong>Figure 2.1:</strong> Boat');
+  expect(html).toContain('<a href="#fig-boat">Figure 2.1</a>');
+});
+
+test('top folders as parts, and chapter numbers in words on a line of their own, kept for the folder (1116)', async ({ page }) => {
+  test.skip(!pandocWasm(), 'pandoc has not been fetched');
+  test.setTimeout(600_000);
+  const folder = `parts-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/shore/a.md`, 'Arrival', 'We came.')).status).toBe(201);
+  expect((await doc(`${folder}/sea/b.md`, 'Departure', 'We left.')).status).toBe(201);
+  expect((await doc(`${folder}/z.md`, 'Epilogue', 'Home.')).status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
+  await page.getByTestId('context:compile').click();
+  await page.getByTestId('compile-format:html').check();
+  await page.getByTestId('compile-toc').check();
+  const level = (path: string) => page.getByTestId(`compile-row:${folder}/${path}`).locator('.compile-level');
+  await expect(level('shore')).toHaveText('#');
+  await expect(level('shore/a.md')).toHaveText('##');
+  await page.getByTestId('compile-parts').check();
+  await expect(level('shore')).toHaveText('Part');
+  await expect(level('shore/a.md')).toHaveText('#');
+  await expect(level('z.md')).toHaveText('#');
+  // Offered where its chapters are numbered.
+  await page.getByTestId('compile-numbering').selectOption('sections');
+  await expect(page.getByTestId('compile-chapter-words')).toHaveCount(0);
+  await page.getByTestId('compile-numbering').selectOption('chapters');
+  await page.getByTestId('compile-chapter-words').check();
+  await page.getByTestId('compile-chapter-line').check();
+  for (const said of ['parts: true\n', 'chapter-words: true\n', 'chapter-line: true\n']) await expect.poll(() => readIn(`${folder}/.kuraa-compile.yml`)).toContain(said);
+
+  const download = page.waitForEvent('download', { timeout: 590_000 });
+  await page.getByTestId('compile-button').click();
+  const html = readFileSync((await (await download).path())!, 'utf8').replace(/\s+/g, ' ');
+  expect(/<nav id="TOC"[\s\S]*?<\/nav>/.exec(html)![0].replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim())
+    .toBe('Part I: sea Chapter One: Departure Part II: shore Chapter Two: Arrival Chapter Three: Epilogue');
+  expect(html).toContain('Part I<br />sea</h1>');
+  expect(html).toContain('Chapter Three<br />Epilogue</h1>');
 });
 
 test('a single document rendered to EPUB too, Markdown and R Markdown (0106)', async () => {

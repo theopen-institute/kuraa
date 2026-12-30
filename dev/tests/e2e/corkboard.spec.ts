@@ -4,8 +4,10 @@
 // dragged before another, the folder's order following; the outline, a status
 // changed in its row; a document opened from it, in place of the view; a row moved
 // twice quickly, a file list asked for before the second move answering after it;
-// a status changed twice quickly, the cards asked for before the second answering after it. And labels and keywords in the
-// workspace's colours, a field by the workspace's name for it, the outline's columns chosen and sorted by (1118).
+// a status changed twice quickly, the cards asked for before the second answering after it; files chosen in the file
+// tree shown as cards and rows; several cards chosen, and moved, asked for a menu and undone together (1117). And labels
+// and keywords in the workspace's colours, a field by the workspace's name for it, the outline's columns chosen and
+// sorted by (1118).
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -294,6 +296,126 @@ test('a status changed while the cards asked for before it are on their way: the
   await expect(status).toHaveValue('Revised draft');
 });
 
+test('files and folders chosen in the file tree are shown as cards and as rows, the view last shown for them kept (1117)', async ({ page }) => {
+  const folder = `picked-${Date.now().toString(36)}`;
+  for (const [p, title, words] of [['a.md', 'Arrival', 'We came by sea.'], ['b.md', 'Boats', 'Little boats.'], ['coast/c.md', 'Cliffs', 'High.'], ['coast/d.md', 'Dunes', 'Sand.']] as const) {
+    expect((await doc(`${folder}/${p}`, `title: ${title}`, words)).status).toBe(201);
+  }
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.evaluate(() => ['kuraa:folder-view', 'kuraa:selection-view'].forEach((k) => localStorage.removeItem(k)));
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  await page.getByTestId(`file:${folder}/coast/c.md`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  // One text first, as ever; the corkboard among its views: those chosen, in the tree's order, each with what it holds.
+  await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
+  await page.getByTestId('one-text-view:corkboard:corkboard').click();
+  await expect(page.getByTestId('cork-title')).toHaveText('2 chosen');
+  await expect.poll(cardsIn(page)).toBe('c.md a.md');
+  await expect(page.getByTestId(`card:${folder}/a.md`)).toContainText('4 words');
+  await expect(page.getByTestId('cork-summary')).toHaveText('2 documents · 5 words');
+
+  // A folder chosen too: the corkboard still, the folder one card, the document in it not again beside it.
+  await page.getByTestId(`folder:${folder}/coast`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await expect(page.getByTestId('cork-title')).toHaveText('3 chosen');
+  await expect.poll(cardsIn(page)).toBe('coast a.md');
+  await expect(page.getByTestId(`card:${folder}/coast`)).toContainText('2 documents · 2 words');
+  // No folder's order to arrange: the keys move nothing.
+  await page.getByTestId(`card-open:${folder}/a.md`).focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(page.locator('.corkboard-card[draggable="true"]')).toHaveCount(0);
+
+  // As rows, edited in place as a folder's are; the folder's opens it in the same view.
+  await page.getByTestId('cork-view:corkboard:outline').click();
+  await expect(page.getByTestId('cork-title')).toHaveText('3 chosen');
+  await page.getByTestId(`row-status:${folder}/a.md`).fill('Revised draft');
+  await page.getByTestId(`row-status:${folder}/a.md`).press('Enter');
+  await expect.poll(() => readIn(`${folder}/a.md`)).toContain('status: Revised draft\n');
+  expect(readIn(`${folder}/.kuraa-order`)).toBe('');
+  // Sorted by a column too (1118), and back to the tree's order.
+  const rows = async () => (await page.locator('[data-testid^="row:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
+  await page.getByTestId('cork-head:title').click();
+  await expect.poll(rows).toBe('a.md coast');
+  await page.getByTestId('cork-head:title').click();
+  await expect.poll(rows).toBe('coast a.md');
+  await page.getByTestId('cork-head:title').click();
+  await expect(page.getByRole('columnheader', { name: 'Title' })).not.toHaveAttribute('aria-sort', /./);
+  await page.getByTestId(`row-open:${folder}/coast`).click();
+  await expect(page.getByTestId('cork-title')).toHaveText('coast');
+  await expect(page.getByTestId(`row:${folder}/coast/d.md`)).toBeVisible();
+});
+
+test('several cards chosen: dragged, moved by the keys and undone together, their menu for all of them, Escape choosing none (1117)', async ({ page }) => {
+  const folder = `several-${Date.now().toString(36)}`;
+  for (const p of ['a', 'b', 'c', 'd', 'e']) expect((await doc(`${folder}/${p}.md`, `title: T${p}`, 'Words.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(cardsIn(page)).toBe('a.md b.md c.md d.md e.md');
+  const card = (p: string) => page.getByTestId(`card:${folder}/${p}.md`);
+  const chosen = async () => (await page.locator('.corkboard-chosen').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!.slice(-4, -3)))).join('');
+
+  // A range, on the card or its title; one more, and one less.
+  await card('b').click({ modifiers: ['Shift'] });
+  await page.getByTestId(`card-open:${folder}/d.md`).click({ modifiers: ['Shift'] });
+  await expect.poll(chosen).toBe('bcd');
+  await card('c').click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await expect.poll(chosen).toBe('bd');
+  await expect(page.getByTestId('cork-title')).toHaveText(folder);
+
+  // One of them dragged before the first: both go, in the order they had, still chosen.
+  await card('d').dragTo(card('a'), { targetPosition: { x: 8, y: 40 } });
+  await expect.poll(orderOf(folder)).toBe('b.md d.md a.md c.md e.md');
+  await expect.poll(cardsIn(page)).toBe('b.md d.md a.md c.md e.md');
+  await expect.poll(chosen).toBe('bd');
+  // By the keys, a place on; and at once undone, all of them.
+  await page.getByTestId(`card-open:${folder}/b.md`).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(orderOf(folder)).toBe('a.md b.md d.md c.md e.md');
+  await expect(page.getByTestId(`card-open:${folder}/b.md`)).toBeFocused();
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.getByTestId('notice')).toContainText(/Undone: arrange/, { timeout: 1000 });
+  }).toPass();
+  await expect.poll(orderOf(folder)).toBe('b.md d.md a.md c.md e.md');
+
+  // The menu of one of them is for both; of another card, for that one.
+  await card('d').click({ button: 'right' });
+  await expect(page.getByTestId('context:delete')).toHaveText('Delete 2 items');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('context:delete')).toHaveCount(0);
+  await expect.poll(chosen).toBe('bd');
+  await card('c').click({ button: 'right' });
+  await expect(page.getByTestId('context:delete')).toHaveText('Delete');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('context:delete')).toHaveCount(0);
+
+  // Escape chooses none; a click then opens, as ever.
+  await page.keyboard.press('Escape');
+  await expect.poll(chosen).toBe('');
+  await page.getByTestId(`card-open:${folder}/c.md`).click();
+  await expect(page.getByTestId('editor')).toContainText('Words.');
+});
+
+test('several rows of the outline chosen: moved by the keys together, and deleted together by their menu (1117)', async ({ page }) => {
+  const folder = `rows-${Date.now().toString(36)}`;
+  for (const p of ['a.md', 'b.md', 'c.md']) expect((await doc(`${folder}/${p}`, `title: T${p[0]}`, 'Words.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.evaluate(() => localStorage.setItem('kuraa:folder-view', 'corkboard:outline'));
+  await page.getByTestId(`folder:${folder}`).click();
+  const open = (p: string) => page.getByTestId(`row-open:${folder}/${p}`);
+  await open('b.md').click({ modifiers: ['Shift'] });
+  // From the keyboard too: Shift+Enter on a title takes the range to it.
+  await open('c.md').focus();
+  await page.keyboard.press('Shift+Enter');
+  await expect(page.locator('.corkboard-chosen')).toHaveCount(2);
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect.poll(orderOf(folder)).toBe('b.md c.md a.md');
+  await open('c.md').click({ button: 'right' });
+  await page.getByTestId('context:delete').click();
+  await expect(page.getByTestId('notice')).toContainText('Deleted 2 items.');
+  await expect(page.locator('[data-testid^="row:"]')).toHaveCount(1);
+  await expect(page.getByTestId(`row:${folder}/a.md`)).toBeVisible();
+});
+
 test('labels and keywords in the workspace’s colours, the label by its own name; the outline’s columns chosen, and sorted by', async ({ page }) => {
   const folder = `columns-${Date.now().toString(36)}`;
   const by = { name: 'Writer', email: 'w@example.org', color: '#336699' };
@@ -342,9 +464,16 @@ test('labels and keywords in the workspace’s colours, the label by its own nam
     await page.getByTestId('cork-head:label').click();
     await expect.poll(rows).toBe('b.md a.md coast c.md');
     await expect(page.getByRole('columnheader', { name: 'POV' })).toHaveAttribute('aria-sort', 'ascending');
-    // Not arranged by hand meanwhile: neither the keys nor a drag say an order.
+    // Not arranged by hand meanwhile: neither the keys nor a drag say an order, of one row or of several chosen (a range as shown).
     await page.getByTestId(`row-open:${folder}/b.md`).focus();
     await page.keyboard.press('Alt+ArrowDown');
+    await page.getByTestId(`row-open:${folder}/b.md`).click({ modifiers: ['Shift'] });
+    await page.getByTestId(`row:${folder}/coast`).click({ modifiers: ['Shift'], position: { x: 4, y: 4 } });
+    await expect(page.locator('.corkboard-chosen')).toHaveCount(3);
+    await page.keyboard.press('Alt+ArrowDown');
+    await page.getByTestId(`row:${folder}/b.md`).dragTo(page.getByTestId(`row:${folder}/c.md`), { sourcePosition: { x: 4, y: 4 }, targetPosition: { x: 4, y: 4 } });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.corkboard-chosen')).toHaveCount(0);
     await page.getByTestId(`row:${folder}/a.md`).dragTo(page.getByTestId(`row:${folder}/b.md`), { sourcePosition: { x: 4, y: 4 }, targetPosition: { x: 4, y: 4 } });
     await expect.poll(rows).toBe('b.md a.md coast c.md');
     // A row changed stays where it is while you are in the rows, and takes its place after.

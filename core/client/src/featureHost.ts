@@ -105,11 +105,15 @@ export interface FeatureHostOptions {
   recentFiles?(): string[];
   /** Whether a file a link names is not this person's to read (0960: notYours.ts). */
   notYours?(path: string): boolean;
+  /** Whether you may make a file in a folder (0508: mayMake.ts). */
+  mayMakeIn?(folder: string): Promise<boolean>;
   /** The device's other workspaces, open, as a link may import a document of theirs (0415); null where there are none. */
   elsewhere?(): Elsewhere | null;
   moveFile(from: string, to: string): Promise<void>;
   /** Show a folder in the main area, in a folder view (0096, 0142): whether it was. */
   showFolder?(folder: string, view?: string, o?: { in?: OpenIn }): boolean;
+  /** Show several files together, in a folder view that offers selections (0150): whether they were. */
+  showFiles?(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   /** A feature's page in the main area (0179), and the one shown. */
   showPage?(feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   shownPage?(feature: string): { page: string; arg: Json } | null;
@@ -141,6 +145,7 @@ export interface FeatureHostOptions {
   /** Keys a component names (its own command's, an editor module's), as they are now (0526); as named if not known. */
   shownKeys?(keys: string): string;
   /** Do a feature's `editor` command in the open document (its `editor.plugins` contribution's `commands`). */
+  editorShown?(): boolean;
   runEditorCommand?(feature: string, id: string): boolean | undefined;
   /** What the open workspace's host runs, and where (0368): `kuraa.running`'s (1000 M2). */
   runInfo?(): RunInfo | undefined;
@@ -155,7 +160,7 @@ export interface FeatureHostOptions {
   place?(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile?(folder?: string): Promise<string | null>;
   addFiles?(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
-  deleteFile?(path: string): Promise<void>;
+  deleteFile?(path: string): Promise<(() => Promise<void>) | null>;
   /** A file shown by its format's view inside a contribution (0417 §3: `shown.view`). */
   shownView?(): ShownView | null;
   /** What this device offers (0369): the shell's services, and the browser's. */
@@ -227,6 +232,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     files: () => o.files?.() ?? [],
     recentFiles: () => o.recentFiles?.() ?? [],
     notYours: (p) => o.notYours?.(p) ?? false,
+    mayMakeIn: async (folder) => (await o.mayMakeIn?.(folder)) ?? true,
     elsewhere: () => o.elsewhere?.() ?? null,
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
     host: coreHost,
@@ -234,6 +240,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     keyLabel: (keys: string) => keyLabel(shownKeys(keys)),
     moveFile: (from, to) => o.moveFile(from, to),
     showFolder: (folder, view, how) => o.showFolder?.(folder, view, how) ?? false,
+    showFiles: (paths, view, how) => o.showFiles?.(paths, view, how) ?? false,
     showPage: (feature, page, arg, opts) => o.showPage?.(feature, page, arg, opts) ?? false,
     shownPage: (feature) => o.shownPage?.(feature) ?? null,
     waysToOpen: () => o.waysToOpen?.() ?? [],
@@ -278,7 +285,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     addFiles: async (folder, files, paths, emptyFolders) => (await o.addFiles?.(folder, files, paths, emptyFolders)) ?? [],
     deleteFile: async (path) => {
       if (!o.deleteFile) throw new Error('Files cannot be deleted from here.');
-      await o.deleteFile(path);
+      return o.deleteFile(path);
     },
     shownView: () => o.shownView?.() ?? null,
     platform: () => o.platform?.() ?? NO_PLATFORM,
@@ -528,7 +535,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     });
   }
 
-  const { shownFile } = useShownFrame({ api, features, menu: (at, items) => o.window.menu(at, items) });
+  const { shownFile, offerActions } = useShownFrame({ api, features, menu: (at, items) => o.window.menu(at, items) });
 
   /** A page part's points as its manifest passed with it says them (Kuraa's own), for before the host has said. */
   const manifestPoints = computed(() => {
@@ -678,7 +685,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, commandKey, typedKeys, menuItems, menuLines, runCommand,
-    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, shownFile, openLink, restoreKeeps, ownHeaderFields,
+    documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, shownFile, offerActions, openLink, restoreKeeps, ownHeaderFields,
     navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners, documentSurfaceOffered,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
     // Which file is a folder's own text (0147), as components are told it: for the way back from a document (0574).

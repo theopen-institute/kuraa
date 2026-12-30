@@ -436,6 +436,9 @@ test('comments exported to Word (0216): the document as Word, each comment Word�
   await editor.locator('p', { hasText: 'Nobody' }).click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Alt+k`);
   const panel = page.getByTestId('feature-panel-comments-surface:comments');
+  // Resolved: folded in the panel, and marked so in Word.
+  await panel.getByTestId('annotations-resolve').click();
+  await expect(panel.getByTestId('annotations-resolved')).toBeVisible();
   const saving = page.waitForEvent('download', { timeout: 60_000 });
   await panel.getByTestId('annotations-export-word').click();
   const download = await saving;
@@ -447,7 +450,7 @@ test('comments exported to Word (0216): the document as Word, each comment Word�
   await download.saveAs(join(dir, 'in.docx'));
   const back = await pandocRenderer.convert!({ scratch: dir, workspace: dir, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} } as never, { input: join(dir, 'in.docx'), comments: true });
   expect(back.markdown).toContain('⟦c:0⟧The sea came in at dawn.⟦/c:0⟧');
-  expect(back.comments).toEqual([expect.objectContaining({ author: 'Ada', body: 'Which dawn?' })]);
+  expect(back.comments).toEqual([expect.objectContaining({ author: 'Ada', body: 'Which dawn?', resolved: true })]);
   // The document itself as it was.
   expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe('# Tides\n\nThe sea came in at dawn.\n\nNobody watched.\n');
 

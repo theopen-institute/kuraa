@@ -12,17 +12,17 @@
 // `allow-same-origin`): foliate-js lays the chapter out from the page, through the frame's document, and listens there.
 import { EPUB } from 'foliate-js/epub.js';
 import { BlobReader, BlobWriter, configure, TextWriter, ZipReader } from 'foliate-js/vendor/zip.js';
-import { isLocked } from './where.js';
+import { CHAPTERS, essenceOf, HTML, isLocked, SVG, XHTML } from '../file.js';
 
 /** What the view needs of a book opened by foliate-js (its `EPUB`). */
 export interface Book {
   metadata?: { title?: unknown; language?: unknown };
   toc?: import('./where.js').ContentsItem[];
-  /** Its chapters, in the order the book is read (its spine): each parsed on its own, where it is, and whether in that order. */
-  sections: { createDocument?(): Promise<Document>; cfi?: string; linear?: string }[];
+  /** Its chapters, in the order the book is read (its spine): its file, each parsed on its own, where it is, and whether in that order. */
+  sections: { id?: string; createDocument?(): Promise<Document>; cfi?: string; linear?: string }[];
   rendition?: { layout?: string };
   /** Its files, as its package lists them, each with the media type it was given. */
-  resources?: { manifest?: { mediaType?: unknown }[] };
+  resources?: { manifest?: { href?: string; mediaType?: unknown }[] };
   destroy?(): void;
 }
 
@@ -33,13 +33,8 @@ export class Unreadable extends Error {
   }
 }
 
-const MARKUP = new Set(['application/xhtml+xml', 'text/html', 'image/svg+xml']);
+const MARKUP = new Set([XHTML, HTML, SVG]);
 const CSS = 'text/css';
-/**
- * A media type's essence, as a browser reads one: its case and its parameters left out, so that
- * `APPLICATION/XHTML+XML; charset=utf-8` is `application/xhtml+xml`, which a frame shows as XHTML (0972).
- */
-export const essenceOf = (type: string) => (type.split(';')[0] ?? '').trim().toLowerCase();
 /**
  * What a book's file is handed on as when it is neither markup nor a stylesheet: a picture (not an SVG, which is
  * markup), a sound, a film or a font, which run nothing.
@@ -211,6 +206,16 @@ export function guarded<B extends Book & { transformTarget?: EventTarget }>(book
   return book;
 }
 
+/**
+ * A chapter parsed as it is drawn: one of XHTML that is not well formed read again as HTML, as foliate-js does before
+ * it draws it (its own `createDocument` does not, and gave the parser's complaint as the chapter's text).
+ */
+function chapterParsed(text: string, type: string): Document {
+  const doc = new DOMParser().parseFromString(text, type as DOMParserSupportedType);
+  const broken = type === XHTML && (doc.querySelector('parsererror') || !doc.documentElement?.namespaceURI);
+  return broken ? new DOMParser().parseFromString(text, HTML) : doc;
+}
+
 /** The book in `file`, opened: rejects with `Unreadable` where it is locked or cannot be read as an EPUB. */
 export async function openBook(file: Blob): Promise<Book> {
   configure({ useWebWorkers: false });
@@ -236,7 +241,18 @@ export async function openBook(file: Blob): Promise<Book> {
     throw new Unreadable('damaged', e);
   }
   if (!book.sections?.length) throw new Unreadable('damaged');
-  return guarded(book);
+  guarded(book);
+  // Its chapters by their types now: foliate-js changes that of one not well formed as it draws it.
+  const types = new Map((book.resources?.manifest ?? []).map((item) => [item.href, String(item.mediaType)]));
+  for (const section of book.sections) {
+    const type = types.get(section.id) ?? '';
+    section.createDocument = async () => {
+      const text = CHAPTERS.has(type) ? await loadText(section.id!) : null;
+      if (text === null) throw new Error('no such chapter');
+      return chapterParsed(text, type);
+    };
+  }
+  return book;
 }
 
 /** A book's title, in its metadata as a string or a map of languages to strings (foliate-js); else none. */

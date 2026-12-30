@@ -108,8 +108,12 @@ export interface ShellMenus {
   help?: HelpItem[];
   /** Entries for the open document's ⋯ menu, in its group, made as the menu opens. */
   documentMenu?(document: DocumentMenuContext): FeatureMenuEntry[];
-  /** Entries for a file's right-click menu, or a folder's (its path ending in `/`). */
-  fileMenu?(path: string): FeatureMenuEntry[];
+  /**
+   * Entries for a file's right-click menu, or a folder's (its path ending in `/`). `together`: on a row chosen with
+   * others (0150), all of them, in the tree's order; an entry about one file alone is then not for them. An app before
+   * shell.menus 2.3 does not say it.
+   */
+  fileMenu?(path: string, together?: readonly string[]): FeatureMenuEntry[];
 }
 
 /** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */

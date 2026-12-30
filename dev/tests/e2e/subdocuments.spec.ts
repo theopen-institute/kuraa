@@ -163,3 +163,31 @@ test('Split at cursor (its keys) makes what follows a new document after this on
   await expect(editor).toContainText('More of it.');
   await expect.poll(() => on(`${folder}/the-second.md`)).toBe(false);
 });
+
+test('several documents chosen in the tree are merged into the first, in the list’s order; one Undo puts them back (1112)', async ({ page }) => {
+  const folder = `submerge-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'Alpha', 'First.[^1]\n\n[^1]: The first’s.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Beta', 'Second.[^1]\n\n[^1]: The second’s.')).status).toBe(201);
+  expect((await doc(`${folder}/c.md`, 'Gamma', 'Third.')).status).toBe(201);
+  await open(page);
+  const row = (n: string) => page.getByTestId(`file:${folder}/${n}.md`);
+  await row('a').click();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('First.');
+  await row('c').click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await row('b').click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await row('b').click({ button: 'right' });
+  await expect(page.getByTestId('context:merge')).toHaveText('Merge 3 documents');
+  await expect(page.getByTestId('context:new-inside')).toHaveCount(0);
+  await page.getByTestId('context:merge').click();
+  await page.getByTestId('ask').getByRole('button', { name: 'Merge' }).click();
+  // Those chosen are shown together, each in its editor; then the first alone is there.
+  await expect(editor).toHaveCount(1);
+  await expect(editor).toContainText('Third.');
+  await expect.poll(() => on(`${folder}/b.md`) || on(`${folder}/c.md`)).toBe(false);
+  await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).toMatch(/First\.\[\^1\][\s\S]*# Beta\n\nSecond\.\[\^1-2\][\s\S]*# Gamma\n\nThird\./);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => on(`${folder}/b.md`) && on(`${folder}/c.md`)).toBe(true);
+  await expect.poll(() => readIn(`${folder}/a.md`), { timeout: 15_000 }).not.toMatch(/Second|Third/);
+});

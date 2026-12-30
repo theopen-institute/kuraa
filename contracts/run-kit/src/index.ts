@@ -28,3 +28,4 @@
 export * from './base.js';
 export { TRANSLATIONS } from './translate/index.js';
 export * from './code.js';
+export * from './word-threads.js';

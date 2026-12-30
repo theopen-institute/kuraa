@@ -8,7 +8,7 @@
     "id": "subdocuments",
     "label": "Documents in documents",
     "after": "shapes",
-    "description": "Documents inside documents. Split one at the cursor, or merge two.",
+    "description": "Documents inside documents. Split one at the cursor, or merge several.",
     "scope": "workspace",
     "category": "organising",
     "host": "./src/index.ts",
@@ -18,12 +18,12 @@
       "features": ["subdocuments"]
     },
     "requires": {
-      "kuraa.host": "6.0",
+      "kuraa.host": "6.3",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.9",
       "kuraa.page.window": "1.0",
       "kuraa.prosemirror": "1.10",
-      "shell.menus": "2.0",
+      "shell.menus": "2.3",
       "shell.folder-text": "1.0"
     },
     "uses": {

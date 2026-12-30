@@ -6,7 +6,8 @@
 // captions, ruby's readings, and the chapters a book says are not in its reading order (`linear="no"`).
 //
 // Walked by childNodes, not a TreeWalker, so the same walk serves a chapter parsed on its own (all the book's text, at
-// once) and the chapter as foliate-js draws it (to mark it and hear where it is clicked); tested on a DOM of its own.
+// once), the chapter as foliate-js draws it (to mark it and hear where it is clicked), and the chapter as the host reads
+// it, without a DOM (./text.ts, for search: 0213), so that all three count places alike; tested on a DOM of its own.
 
 /** The OPS namespace, where `epub:type` is. */
 const OPS = 'http://www.idpf.org/2007/ops';
@@ -72,13 +73,18 @@ function unsaid(el: Element): boolean {
 
 const isSpace = (c: string) => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f';
 
+/** A chapter parsed: a document, or as much of one as the host makes. */
+export type Chapter = Pick<Document, 'body' | 'documentElement'>;
+
 /**
  * A chapter's text as drawn, from `t0` in the book's text (where it starts there). `pieces`: whether to say where each
  * stretch is in the chapter (to mark it); the text and what is not said are the same either way.
  */
-export function chapterText(doc: Document, t0: number, o: { pieces?: boolean; said?: boolean } = {}): ChapterText {
+export function chapterText(doc: Chapter, t0: number, o: { pieces?: boolean; said?: boolean } = {}): ChapterText {
   const wantPieces = o.pieces ?? true;
   let text = '';
+  /** The text's last character: kept, as looking for it in a text still being joined takes as long as the text is. */
+  let last = '';
   const pieces: Piece[] = [];
   const unsaidRanges: [number, number][] = [];
   /** A space seen and not yet put in: put in only before more text in the same line. */
@@ -86,18 +92,19 @@ export function chapterText(doc: Document, t0: number, o: { pieces?: boolean; sa
 
   const push = (s: string, node: Text | null, at: number, m: number) => {
     if (wantPieces) {
-      const last = pieces[pieces.length - 1];
+      const before = pieces[pieces.length - 1];
       // A copied stretch running on in the same node joins the one before it.
-      if (last && node && last.node === node && last.n === last.m && s.length === m && last.o + last.m === at && last.t + last.n === t0 + text.length) {
-        last.n += s.length;
-        last.m += m;
+      if (before && node && before.node === node && before.n === before.m && s.length === m && before.o + before.m === at && before.t + before.n === t0 + text.length) {
+        before.n += s.length;
+        before.m += m;
       } else pieces.push({ t: t0 + text.length, n: s.length, node, o: at, m });
     }
     text += s;
+    last = s.at(-1)!;
   };
   const lineEnd = () => {
     pending = null;
-    if (text && !text.endsWith('\n')) push('\n', null, 0, 0);
+    if (last && last !== '\n') push('\n', null, 0, 0);
   };
 
   const walk = (node: Node, pre: boolean, quiet: boolean) => {
@@ -113,7 +120,7 @@ export function chapterText(doc: Document, t0: number, o: { pieces?: boolean; sa
             if (isSpace(value[i]!)) {
               let j = i;
               while (j < value.length && isSpace(value[j]!)) j++;
-              if (text && !text.endsWith('\n') && !text.endsWith(' ') && !pending) pending = { node: child as Text, o: i, m: j - i };
+              if (last && last !== '\n' && last !== ' ' && !pending) pending = { node: child as Text, o: i, m: j - i };
               i = j;
             } else {
               let j = i;
@@ -179,14 +186,16 @@ export interface BookText {
 
 /**
  * The book's text from its chapters, in the order it is read (`linear` false: not in that order, never said). Each
- * chapter `load`ed as it comes (its own document: foliate-js's `createDocument`); one that cannot be had is empty.
+ * chapter `load`ed as it comes (its own document); one that cannot be had is empty. No more are read once there are
+ * `most` characters.
  */
-export async function bookText(chapters: { load(): Promise<Document>; linear: boolean }[], signal?: AbortSignal): Promise<BookText> {
+export async function bookText(chapters: readonly { load(): Promise<Chapter>; linear: boolean }[], signal?: AbortSignal, most = Infinity): Promise<BookText> {
   let text = '';
   const places: ChapterPlace[] = [];
   const unsaidAll: [number, number][] = [];
   for (const chapter of chapters) {
     if (signal?.aborted) throw signal.reason ?? new Error('aborted');
+    if (text.length >= most) break;
     const start = text.length;
     const doc = await chapter.load().catch(() => null);
     if (doc) {

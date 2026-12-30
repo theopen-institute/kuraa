@@ -5,7 +5,7 @@ area: formats
 # 0460 · EPUBs: a format shown as it is, read as a book
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1105](1105-small-open-items-the-page.md) and [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [1105](1105-small-open-items-the-page.md), [1106](1106-small-open-items-the-easy-ones.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
 <!-- /made -->
 
 **Status: built (step 1: read).** An EPUB in the workspace opens in Kuraa: clicked in the file list, it is shown in
@@ -93,11 +93,11 @@ asking, yet.)
 
 - **Search in books**: a shown type may give its text (`ShownType.text`, 0213), read on the host. A book's text is
   its chapters' XHTML, which the host would read without a DOM; and a place found would have to be one the view
-  brings into view (a CFI, or an offset its view counts). The next step.
+  brings into view (a CFI, or an offset its view counts). The next step. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
 - **Highlights and comments** on a book's passages, as on a PDF's (0202): foliate-js has an overlay for them, and
   places as EPUB CFIs, which `FilePlaces` would name. *Done in [0693](0693-books-and-office-documents-read-aloud.md).*
 - **Search within the open book** (foliate-js has one) and **reading aloud** a book (0254, foliate-js's TTS).
-  *Partly built in [0693](0693-books-and-office-documents-read-aloud.md); left: search within the open book.*
+  *Done in [0693](0693-books-and-office-documents-read-aloud.md) (read aloud) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md) (search).*
 - **The devices' and library's EPUBs** (0181, 0233), which Kuraa does not show but saves: this view could show them.
   *Done in [1106](1106-small-open-items-the-easy-ones.md).*
 - **Themes for the book itself** (sepia, a font of its own, line width) beyond the app's colour and a size.

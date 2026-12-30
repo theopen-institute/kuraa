@@ -105,7 +105,34 @@ describe('Documents in documents', () => {
     expect((await get(`subdocuments/neighbours?path=${encodeURIComponent('novel/one/boats.md')}`)).body.next).toBeNull();
     // A folder after it is no document to merge.
     expect((await get(`subdocuments/neighbours?path=${encodeURIComponent('novel/one/index.md')}`)).body.next).toBeNull();
-    expect((await get(`subdocuments/text?path=${encodeURIComponent('novel/one/boats.md')}`)).body.text).toContain('They lay');
-    expect((await get(`subdocuments/text?path=${encodeURIComponent('../etc/passwd')}`)).status).toBe(400);
+  });
+
+  it('copies the pictures a split’s new document uses beside it, those of a document merged beside the other, named from there (1112)', async () => {
+    const file = async (path: string, text: string) => expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: text }) })).status).toBe(201);
+    const picture = (path: string, bytes: string) => {
+      mkdirSync(join(dir, path, '..'), { recursive: true });
+      writeFileSync(join(dir, path), bytes);
+    };
+    picture('novel/one/arrival.md.files/bay.csv', 'the bay');
+    picture('novel/one/arrival.md.files/left.csv', 'not used in what goes');
+    const text = '---\ntitle: Harbour\n---\n\n[The bay](arrival.md.files/bay.csv), and [boats](boats.md).\n';
+    const made = await post('split', { path: 'novel/one/arrival.md', title: 'Harbour', text });
+    expect(made.body.path).toBe('novel/one/harbour.md');
+    expect(read('novel/one/harbour.md')).toContain('[The bay](harbour.md.files/bay.csv), and [boats](boats.md).');
+    expect(read('novel/one/harbour.md.files/bay.csv')).toBe('the bay');
+    expect(existsSync(join(dir, 'novel/one/harbour.md.files/left.csv'))).toBe(false);
+    // The one split keeps its own.
+    expect(read('novel/one/arrival.md.files/bay.csv')).toBe('the bay');
+
+    // Merged into another, where its name is taken by other bytes: numbered; the same bytes there: used as they are.
+    await file('novel/two/shore.md', '---\ntitle: Shore\n---\n\nHere.\n');
+    picture('novel/two/shore.md.files/bay.csv', 'another bay');
+    const bring = async () => (await post('bring', { path: 'novel/one/harbour.md', into: 'novel/two/shore.md' })).body.text;
+    const brought = '[The bay](shore.md.files/bay-2.csv), and [boats](../one/boats.md).';
+    expect(await bring()).toContain(brought);
+    expect(await bring()).toContain(brought);
+    expect(read('novel/two/shore.md.files/bay-2.csv')).toBe('the bay');
+    expect(existsSync(join(dir, 'novel/two/shore.md.files/bay-3.csv'))).toBe(false);
+    expect((await post('bring', { path: '../etc/passwd', into: 'novel/two/shore.md' })).status).toBe(400);
   });
 });

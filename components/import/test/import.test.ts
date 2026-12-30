@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { headingsUp, plainTitle, planWord } from '../src/word.js';
 import { anchorNotes, itemFiles, planScrivener, projectFile, readNotes, readProject, readProjectNotes } from '../src/scrivener.js';
 import { documentText, isoDate, writePlan, type PlannedFolder } from '../src/plan.js';
-import { readPage } from '@kuraa-writer/annotations/contract';
+import { readPage, resolvedIn, textOf } from '@kuraa-writer/annotations/contract';
 import { scrivenerWants } from '../src/choose.js';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
 
@@ -271,5 +271,25 @@ describe('a Word document’s comments (0199)', () => {
     const page = readPage(text(w.files, `Coast/coast.md.annotations/@${me}.jsonld`) ?? null);
     expect(page[0]).toMatchObject({ body: { value: 'Which *one*?\n\n— Ed, in Word' }, target: { selector: [{ exact: 'the old harbour' }] }, generator: { name: 'Word' } });
     expect(text(w.files, 'Coast/coast.md')).not.toContain('⟦');
+  });
+
+  it('keep their threads: replies to the comment they answer, in order, and that it is resolved said last', () => {
+    const me = 'b'.repeat(64);
+    const date = '2024-01-05T10:00:00Z';
+    const threads = [
+      { id: '0', body: 'Which?', author: 'Ed', date, resolved: true },
+      { id: '1', body: 'This one.', author: 'Ada', date, replyTo: '0' },
+      { id: '2', body: 'Thanks.', author: 'Ed', date, replyTo: '0' },
+      { id: '3', body: 'An answer to none here.', author: 'Ed', date: null, replyTo: '9' },
+    ];
+    const marked = 'We came to ⟦c:0⟧⟦c:1⟧⟦c:2⟧the harbour⟦/c:2⟧⟦/c:1⟧⟦/c:0⟧ at dawn⟦c:3⟧⟦/c:3⟧.\n';
+    const w = writePlan(planWord(marked, 'Coast', 'none', [], threads), '', [], { id: me, name: 'Ada' });
+    expect(w.comments).toBe(2);
+    const page = readPage(text(w.files, `Coast/coast.md.annotations/@${me}.jsonld`) ?? null).sort((a, b) => String(a.created).localeCompare(String(b.created)));
+    const first = page.find((i) => textOf(i) === 'Which?\n\n— Ed, in Word')!;
+    expect(first).toMatchObject({ motivation: 'commenting', created: '2024-01-05T10:00:00.000Z' });
+    expect(page.filter((i) => i.target === first.id).map((i) => [i.motivation, textOf(i)])).toEqual([['replying', 'This one.'], ['replying', 'Thanks.\n\n— Ed, in Word'], ['moderating', 'resolved']]);
+    expect([...resolvedIn(page)]).toEqual([first.id]);
+    expect(page.find((i) => textOf(i).startsWith('An answer'))).toMatchObject({ motivation: 'commenting', target: '../coast.md' });
   });
 });

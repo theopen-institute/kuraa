@@ -118,7 +118,7 @@ const DOC_NEW = 'doc:new';
 
 /** A comment, or a highlight kept from a device: what is drawn at its passage and listed as a thread. */
 const threaded = (kind: Shown['kind']) => kind === 'comment' || kind === 'highlight';
-/** One of these still open, not resolved: what the text, the margin and what is sent have. */
+/** One of these still open, not resolved: what the text, the margin and what a device is sent have. */
 const open = (s: Shown) => threaded(s.kind) && !s.resolved;
 
 /** A mark's colour as the text shows it. */
@@ -189,21 +189,24 @@ function keepMark(store: Doc, mark: DeviceMark): boolean {
 }
 
 /**
- * The document's threads as they are sent with it to a device (step 4): each comment or highlight kept, on its
- * passage or the document, with its replies; one whose passage is gone goes too, and is said to be not found; one
- * resolved does not.
+ * The document's threads as they are sent with it, to a device (step 4) or in a Word document (0216): each comment or
+ * highlight kept, on its passage or the document, with its replies; one whose passage is gone goes too, and is said to
+ * be not found; one resolved said to be.
  */
 function threadsToSend(ctx: PeopleContext, all: readonly Shown[]): SentComment[] {
   const replies = new Map<string, Shown[]>();
   for (const a of all) if (a.kind === 'reply' && a.about?.kind === 'annotation') replies.set(a.about.id, [...(replies.get(a.about.id) ?? []), a]);
-  return all.filter(open).sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity) || String(a.item.created).localeCompare(String(b.item.created))).map((a) => {
+  const dated = (a: Shown) => (a.item.created ? { date: String(a.item.created) } : {});
+  return all.filter((a) => threaded(a.kind)).sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity) || String(a.item.created).localeCompare(String(b.item.created))).map((a) => {
     const text = textOf(a.item);
     return {
       quote: a.about?.kind === 'passage' && a.about.exact ? { exact: a.about.exact, prefix: a.about.prefix, suffix: a.about.suffix } : null,
       by: whoMade(ctx, a).name,
       text: text || shownText(a.item),
       ...(a.kind === 'highlight' && !text ? { highlightOnly: true } : {}),
-      replies: (replies.get(a.id) ?? []).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created))).map((r) => ({ by: whoMade(ctx, r).name, text: shownText(r.item) })),
+      ...dated(a),
+      ...(a.resolved ? { resolved: true } : {}),
+      replies: (replies.get(a.id) ?? []).sort((x, y) => String(x.item.created).localeCompare(String(y.item.created))).map((r) => ({ by: whoMade(ctx, r).name, text: shownText(r.item), ...dated(r) })),
     };
   });
 }
@@ -1053,7 +1056,8 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
         state = (await ctx.service(KURAA_RENDERS).info(path)).renders.find((r) => r.format === 'pdf') ?? state;
       }
       if (state.state !== 'done') throw new Error(state.message || 'The PDF could not be made.');
-      const comments = threadsToSend(ctx, s.base.collect(view.state.doc));
+      // Those resolved left out: what is drawn on a page is not folded away.
+      const comments = threadsToSend(ctx, s.base.collect(view.state.doc)).filter((c) => !c.resolved);
       sending = `Sending to your ${d.label}…`;
       draw();
       const r = await ctx.service(DEVICE_SERVICE)!.send(d.id, path, comments);
@@ -1137,8 +1141,8 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     }, 'annotations-on-document') : null, el('label', { text: 'Show ' }, whose)));
     if (!state) body.append(el('p', { cls: 'annotations-note', text: 'Comments can’t be saved here.' }));
 
-    // The document as Word, with the comments shown here as Word's own (0216).
-    if (all.some(open)) {
+    // The document as Word, with the comments shown here as Word's own (0216), those resolved folded there as here.
+    if (all.some((a) => threaded(a.kind))) {
       const b = button('Export to Word with comments', () => void exportToWord(), 'annotations-export-word');
       b.title = 'Save as a Word document with these comments';
       body.append(el('div', { cls: 'annotations-bar comments-send' }, b));

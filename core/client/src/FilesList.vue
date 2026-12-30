@@ -31,7 +31,7 @@ interface Highlights {
   highlightFirstItem(): void;
 }
 const listbox = useTemplateRef<Highlights>('listbox');
-const nameOf = (f: TreeFile) => f.title || f.path.slice(f.path.lastIndexOf('/') + 1);
+const nameOf = (f: TreeFile) => f.title || f.called || f.path.slice(f.path.lastIndexOf('/') + 1);
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 /** The files the app opens, but its own (and git's placeholder), by name; those the filter's words are all in. */
 const shown = computed(() => {

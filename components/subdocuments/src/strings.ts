@@ -10,6 +10,8 @@ export const S = {
   split: 'Split at cursor',
   splitHelp: 'Move what follows the cursor into a new document',
   merge: 'Merge with next document',
+  /** Several chosen together in the tree (1112). */
+  mergeChosen: (n: number) => `Merge ${n} documents`,
   /** Asking, and saying what happened. */
   splitTitleAsk: 'Title of the new document',
   splitOk: 'Split',
@@ -22,6 +24,8 @@ export const S = {
   mergeAsk: (next: string) => `Merge ${q(next)} into this document? Its text is added at the end, and ${q(next)} is deleted.`,
   mergeOk: 'Merge',
   mergeDone: (next: string) => `Merged ${q(next)} into this document.`,
+  mergeChosenAsk: (n: number, into: string) => `Merge ${n === 1 ? 'the other document' : `the other ${n} documents`} into ${q(into)}? Their text is added at its end, in the list’s order, and they are deleted.`,
+  mergeChosenDone: (n: number, into: string) => `Merged ${n === 1 ? 'one document' : `${n} documents`} into ${q(into)}.`,
   mergeNotOpen: 'Open the document, then try again.',
   /** At a seam between two documents in the Text view (0192). */
   join: 'Join',

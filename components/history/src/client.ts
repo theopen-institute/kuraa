@@ -17,7 +17,7 @@ const SAVE = 'save-version';
 /** Keep the document as it is now as a version, by a name asked for (its title and today's date, to start with). */
 async function saveVersion(ctx: PageContext, path: string) {
   const file = ctx.files.list().find((f) => f.path === path);
-  const title = file?.title || path.slice(path.lastIndexOf('/') + 1);
+  const title = file?.title || file?.called || path.slice(path.lastIndexOf('/') + 1);
   const name = (await ctx.window.ask(S.namePrompt, S.defaultName(title), S.save))?.trim();
   if (!name) return;
   try {

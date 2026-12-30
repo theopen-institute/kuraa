@@ -134,6 +134,7 @@ export const shellStrings = {
     openBeside: 'Open in a pane beside',
     toCenter: 'Show in the middle',
     toSide: 'Show at the side',
+    width: 'Width of the peek',
     /** A file's menu, a link's (0490). */
     inSide: 'Open in a side peek',
     inCenter: 'Open in a centre peek',
@@ -244,7 +245,8 @@ export const shellStrings = {
     leavePageAloneLabel: 'Show everything again',
     /** The edge of navigation's column (0186), dragged to make it wider or narrower. */
     navigationWidth: 'Width of navigation',
-    navigationWidthTip: 'Drag to resize. Double-click to reset.',
+    inspectorWidth: 'Width of the inspector',
+    widthTip: 'Drag to resize. Double-click to reset.',
     cannotOpenFolder: 'Folders cannot be opened here.',
     versionMismatch: (label: string) => `This app and the host are on different versions, and read ${label} documents differently. Update the older one before editing.`,
     versionMismatchDetails: (label: string, mine: number, theirs: number) => `${label}: version ${mine} here, ${theirs} on the host.`,

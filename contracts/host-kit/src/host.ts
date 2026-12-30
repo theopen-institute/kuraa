@@ -410,8 +410,12 @@ export type ConvertedFile =
       ok: true;
       markdown: string;
       media: { name: string; bytes: Uint8Array }[];
-      /** The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`). */
-      comments?: { id: string; body: string; author: string | null; date: string | null }[];
+      /**
+       * The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`); a reply naming the
+       * comment its thread begins with (`replyTo`), and that one saying whether the thread is resolved (both
+       * `@since kuraa.host 6.9`).
+       */
+      comments?: { id: string; body: string; author: string | null; date: string | null; replyTo?: string; resolved?: boolean }[];
     }
   | { ok: false; message: string };
 
@@ -523,7 +527,8 @@ export interface NewFile {
   /**
    * The workspace file it is a copy of, where it is one (0604: a field memo begun as its observation): said in its
    * commit, so that what reads the history (the words written) counts it against that file, not as all new. A file
-   * that is not in the workspace is refused. @since kuraa.host 6.3
+   * that is not in the workspace is refused. Read by whoever reads that one, unless its folder says who (1112).
+   * @since kuraa.host 6.3
    */
   copiedFrom?: string;
 }

@@ -21,7 +21,8 @@ export const POINTS = Object.freeze({
   // 6.5: a route's reply streamed, its handler giving chunks as it makes them (`streamOf`, 0907). 6.6: whose a device on
   // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978). 6.7: the history's log bounded, the
   // newest at most (`FeatureHistory.log`'s `max`, 1000 K10). 6.8: the workspace's name (`workspaceName`).
-  'kuraa.host': '6.8', // service point
+  // 6.9: a converted file's comments' replies, and whether a thread is resolved (`ConvertedFile`).
+  'kuraa.host': '6.9', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,

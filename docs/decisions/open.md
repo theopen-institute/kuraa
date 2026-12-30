@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-232 not decided and 388 left for later, in 324 records.
+229 not decided and 376 left for later, in 322 records.
 
-- [Writing in the editor](#writing-in-the-editor): 28
-- [Formats and files](#formats-and-files): 42
-- [Reading and research](#reading-and-research): 90
-- [The window](#the-window): 106
+- [Writing in the editor](#writing-in-the-editor): 25
+- [Formats and files](#formats-and-files): 34
+- [Reading and research](#reading-and-research): 88
+- [The window](#the-window): 104
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -43,8 +43,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Not yet](0147-documents-in-documents.md#not-yet)):
 
 - Comments following a split (0146's `subdocuments.split`, its step 3).
-- A document's images in its own folder (`report.md.files/`) copied to the new document's when split: its text still points to the old document's.
-- Renaming a folder's text's title renaming the folder too (Rename… on its row renames the folder alone; the title is typed in the page); Delete on its row; Enter on its row opening its text.
 - Merging several chosen documents at once (the tree chooses one at a time), or with a folder after.
 - A Scrivener project's documents with documents in them imported as folders with text (0116 makes their text the folder's first, untitled document).
 - The top level's own text; a document set's (0142) folder text left out of its list.
@@ -59,7 +57,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0490-peeks-over-the-page.md#not-yet)):
 
-- A peek's width dragged, as Notion's side peek can be.
 - Peeks offered from other views (the corkboard, the outline, search) and by keys.
 
 ### [0495](0495-math-typeset-in-the-editor.md) Math typeset in the editor
@@ -182,8 +179,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0199-word-comments-imported.md#not-yet)):
 
-- Replies in a comment's thread, which come as comments of their own on the same words.
-- A comment marked resolved in Word, which comes as any other.
 - Tracked changes kept as suggestions, rather than accepted: Kuraa has no suggestions yet.
 - Comments in OpenDocument files.
 
@@ -217,26 +212,16 @@ not listed. See the [index](README.md) for the records themselves.
 - The engine in the page, and choosing where it runs.
 - An office document's own versions in History.
 
-### [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) PDFs shown by pdf.js's own viewer
-
-*Later* ([Left](0357-pdfs-shown-by-pdf-js-s-own-viewer.md#left)):
-
-- The outline (a PDF's bookmarks) and thumbnails: pdf.js has both; not asked for.
-
 ### [0460](0460-epubs-a-format-shown-as-it-is.md) EPUBs: a format shown as it is, read as a book
 
 *Not decided* ([Not decided](0460-epubs-a-format-shown-as-it-is.md#not-decided)):
 
-- Search in books: a shown type may give its text (`ShownType.text`, 0213), read on the host.
-- Search within the open book (foliate-js has one) and reading aloud a book (0254, foliate-js's TTS).
 - Themes for the book itself (sepia, a font of its own, line width) beyond the app's colour and a size.
 
 ### [0543](0543-an-image-copied.md) An image copied
 
 *Not decided* ([Not decided](0543-an-image-copied.md#not-decided)):
 
-- Text and images copied together: a selection of text holding images still gives the editor's HTML, the images by the document's addresses, pasted into another folder pointing at nothing.
-- Copy image: on the image's bar or a right-click menu.
 - Dragging an image out: of the text to another app (0469 drags workspace files from the file list).
 - Tried in a browser's tests only (Chromium, WebKit, Firefox, the clipboard stood in for), not yet in the desktop app against other apps.
 - Whether the desktop app's Edit › Copy clicked with the pointer counts as the person's gesture for WebKit's Clipboard API as ⌘C does: if it does not, it puts the HTML and Markdown on the clipboard, not the picture.
@@ -262,7 +247,6 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](0766-fields-and-settings-for-every-file.md#later)):
 
 - Fields of a file without a header read by what reads a document's: the workspace's index (sets' columns, a status in the outline, a link to a PDF by its id) reads a document's header alone; a PDF's fields are kept…
-- A PDF's or an image's title from its fields, shown in the file list in place of its file's name, as a document's is.
 - Undo for a file's fields: set from Document settings, as a header's change is undone in its document (0063).
 
 ### [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) A notes workspace's .txt notes read as Markdown
@@ -345,8 +329,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Not yet](0216-comments-exported-to-word.md#not-yet)):
 
-- Word's own threads (replies under the comment they answer), which pandoc does not write.
-- Resolved comments marked resolved; comments' dates.
 - An option in Export for it, beside the panel's button.
 
 ### [0233](0233-the-devices-view-is-for-browsing.md) The Devices view is for browsing; copy or link from there; handwriting where it was written
@@ -627,12 +609,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Meaning, not words: semantic search by local embeddings (a small multilingual model).
 - A language for each paragraph: a document in two languages is stemmed in one.
 
-### [0157](0157-quick-open.md) Quick open: a file by a few letters of its title
-
-*Later* ([Not yet](0157-quick-open.md#not-yet)):
-
-- Going to a heading: inside a document (`#` then the heading).
-
 ### [0164](0164-a-set-only-in-its-list.md) A document set is shown only as its list
 
 *Later* ([Not yet](0164-a-set-only-in-its-list.md#not-yet)):
@@ -671,7 +647,7 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Not decided* ([What is not decided here](0186-settings-in-the-strip-and-the-sidebars-width.md#what-is-not-decided-here)):
 
-- Whether the width should be kept per workspace, or with your settings so it follows you to other devices.
+- Whether the strip should take other things that are the window's rather than a view's (the panels' buttons in the header, say).
 
 ### [0192](0192-one-page-tabs-and-beside.md) One page, tabs by ⌘, two side by side, and each command where it belongs
 
@@ -702,7 +678,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Renaming the Label and Status fields themselves ("POV" for Label), and labels' colours chosen by hand.
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
 - Bookmarks dragged in from the file tree; a bookmark to a heading.
-- The inspector's width changed by dragging its edge.
 
 ### [0220](0220-saved-searches.md) Saved searches
 
@@ -934,12 +909,6 @@ not listed. See the [index](README.md) for the records themselves.
 - The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
 - The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or dropped, not moved.
 
-### [0955](0955-recent-files-first-in-go-to-file.md) Recent files first in Go to file
-
-*Later* ([Later](0955-recent-files-first-in-go-to-file.md#later)):
-
-- Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
-
 ### [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
 
 *Later* ([Later](0972-the-page-and-the-app-hold-what-they-are-given.md#later)):
@@ -988,6 +957,12 @@ not listed. See the [index](README.md) for the records themselves.
 
 - A private folder for people who are not admins: It would need a rule of the policy: a folder's readers set by whoever makes it, for a folder not there yet.
 - A copy pasted in another workspace, or in the Finder: For the Finder, a row can be dragged out (0469); to another workspace, moved (0393).
+
+### [1112](1112-ten-more-open-questions-headings-books-and-merging.md) Ten more open questions, on headings, books, Word's comments and merging
+
+*Not decided* ([Not decided](1112-ten-more-open-questions-headings-books-and-merging.md#not-decided)):
+
+- Pictures left behind: A split or a merge undone leaves the copies it made, and a split leaves the first document the pictures only the second uses.
 
 ## Rendering, export and publishing
 

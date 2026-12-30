@@ -711,10 +711,22 @@ interface SentComment {
     text: string;
     /** A highlight kept, with nothing written: only its passage highlighted, no box. */
     highlightOnly?: boolean;
+    /** Its replies, in order; `date`, when each was made (`@since kuraa.run.renderers 1.4`). */
     replies: {
         by: string;
         text: string;
+        date?: string;
     }[];
+    /**
+     * When it was made, ISO 8601.
+     * @since kuraa.run.renderers 1.4
+     */
+    date?: string;
+    /**
+     * Its thread is resolved: sent to what can mark it so (Word), and not to what cannot.
+     * @since kuraa.run.renderers 1.4
+     */
+    resolved?: boolean;
     /**
      * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
      * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins

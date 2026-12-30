@@ -21,7 +21,7 @@
 // runs for a host that runs none (0300: programs.ts); this is the same either way.
 import { appendFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
-import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from '@kuraa-writer/run-kit';
+import { writeWordThreads, type RenderFormat, type RenderRequest, type RenderResult, type RendererContext, type WordThread } from '@kuraa-writer/run-kit';
 import { headerOf, headerOptions } from './header.js';
 import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
 import { applyLooks, lookWordHeadings, lookWordStyles } from './looks.js';
@@ -173,8 +173,9 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   placeDrawings(tree, (req.drawings ?? []).filter((d) => drawn.has(d.file)), (d) => drawn.get(d.file)!);
 
   // A document's comments, as Word's own (0216, 0242), each on its words in the tree; a book's, each in its document's part (0999).
-  let commented: CommentsPut | undefined;
-  if (req.comments && ext === 'docx') commented = putComments(tree as { blocks: [] }, req.comments, req.parts);
+  let commented: Omit<CommentsPut, 'threads'> | undefined;
+  let threads: WordThread[] = [];
+  if (req.comments && ext === 'docx') ({ threads, ...commented } = putComments(tree as { blocks: [] }, req.comments, req.parts));
 
   // 2. What it refers to, copied in; the tree pointing at the copies.
   const images: Node[] = [];
@@ -304,7 +305,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // theirs (0439); the style's settings, where no Word template is named, the template's look being Word's own (0471).
   if (ext === 'docx') {
     const styledWord = style && !o.referenceDoc && !styled?.referenceDoc ? style.settings : null;
-    const left = await alignWordFile(join(out, 'document.docx'), styledWord, author);
+    const left = await alignWordFile(join(out, 'document.docx'), styledWord, author, threads);
     if (left.length) notes.push(`Of the style, left out of Word: ${left.join('; ')}.`);
   }
 
@@ -444,7 +445,7 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
  * their alignment (looks.ts), if pandoc made any, its images cropped by Word's own crop (crop.ts), and
  * `author` named in its properties where they name none (0458).
  */
-async function alignWordFile(file: string, styled: StyleSettings | null, author: string | null): Promise<string[]> {
+async function alignWordFile(file: string, styled: StyleSettings | null, author: string | null, threads: readonly WordThread[]): Promise<string[]> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
   let changed = false;
   const core = files['docProps/core.xml'];
@@ -480,6 +481,8 @@ async function alignWordFile(file: string, styled: StyleSettings | null, author:
     files[name] = strToU8(after);
     changed = true;
   }
+  // Its comments' threads, which pandoc writes none of: replies under what they answer, those resolved marked so.
+  if (writeWordThreads(files, threads)) changed = true;
   if (changed) await writeFile(file, zipSync(files, { level: 6 }));
   return left;
 }

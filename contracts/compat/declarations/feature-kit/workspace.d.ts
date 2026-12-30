@@ -1,6 +1,6 @@
 import { g as DocumentSemantics, h as DocumentHeaderBlock, i as DocumentLines } from './shared-index.d.js';
 import { DocumentType } from './index.js';
-export { j as MergeChunk, k as MergeHunk, l as MergeKey, m as countMarkers, n as diff3, p as filesFolderOf, q as hunksBy, r as isFormerLibraryChoice, s as isOwnFileName, t as mergeLines, u as relativeTarget, w as workspacePath } from './shared-index.d.js';
+export { j as MergeChunk, k as MergeHunk, l as MergeKey, m as countMarkers, n as diff3, p as filesFolderOf, q as hunksBy, r as isFormerLibraryChoice, s as isOwnFileName, t as mergeLines, u as relativeTarget, v as rewriteReferences, w as workspacePath } from './shared-index.d.js';
 import { Node } from 'prosemirror-model';
 
 /** What `liveWords` reads of a document's type: what its code is, and its header's block (0428). */
@@ -82,16 +82,19 @@ declare const isAppPath: (path: string) => boolean;
 /**
  * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files); and
  * when it last changed, where the workspace lists its newest first (1108), else absent.
- * @since feature-kit 5.0 (`modified`: 7.1)
+ * @since feature-kit 5.0 (`modified`: 7.1, `called`: 7.2)
  */
 interface OrderedFile {
     path: string;
     title?: string | null;
+    /** A file that is no document: the title given it in its fields (0766), where one was. */
+    called?: string;
     modified?: number;
 }
 /**
  * What the sidebar shows for a file: a document's title; for one without a title yet, when it was made, where its
- * name says so (0270: one New file made), else its filename; and a file that is not a document, its filename.
+ * name says so (0270: one New file made), else its filename; and a file that is not a document, the title given it
+ * (1112), else its filename.
  * @since feature-kit 5.0
  */
 declare const shownName: (f: OrderedFile) => string;

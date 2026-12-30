@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.8",
+      "kuraa.host": "6.9",
       "kuraa.host.person": "1.1",
       "kuraa.server": "1.0",
       "server.web": "1.1",
@@ -40,7 +40,7 @@
   "page-kit": {
     "points": {
       "kuraa.page": "6.2",
-      "kuraa.page.files": "1.9",
+      "kuraa.page.files": "1.10",
       "kuraa.page.window": "1.4",
       "kuraa.drag": "1.0",
       "shell.surfaces": "2.9",
@@ -48,7 +48,7 @@
       "shown.places": "1.0",
       "shown.view": "1.3",
       "kuraa.file-marks": "1.1",
-      "shell.menus": "2.2",
+      "shell.menus": "2.3",
       "shell.settings": "1.3",
       "shell.tabs": "2.3",
       "shell.document-surface": "1.1",
@@ -154,7 +154,7 @@
       "kuraa.run.engines": "1.2",
       "kuraa.run.environments": "1.0",
       "kuraa.run.tools": "1.0",
-      "kuraa.run.renderers": "1.3"
+      "kuraa.run.renderers": "1.4"
     },
     "served": {}
   },
@@ -225,7 +225,7 @@
   "import": {
     "points": {
       "import.sources": "1.0",
-      "import.plans": "1.0"
+      "import.plans": "1.1"
     },
     "served": {}
   },

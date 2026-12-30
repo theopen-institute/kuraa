@@ -87,10 +87,22 @@ interface SentComment {
     text: string;
     /** A highlight kept, with nothing written: only its passage highlighted, no box. */
     highlightOnly?: boolean;
+    /** Its replies, in order; `date`, when each was made (`@since kuraa.run.renderers 1.4`). */
     replies: {
         by: string;
         text: string;
+        date?: string;
     }[];
+    /**
+     * When it was made, ISO 8601.
+     * @since kuraa.run.renderers 1.4
+     */
+    date?: string;
+    /**
+     * Its thread is resolved: sent to what can mark it so (Word), and not to what cannot.
+     * @since kuraa.run.renderers 1.4
+     */
+    resolved?: boolean;
     /**
      * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
      * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins
@@ -1279,7 +1291,7 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.2";
-    readonly 'kuraa.page.files': "1.9";
+    readonly 'kuraa.page.files': "1.10";
     readonly 'kuraa.page.window': "1.4";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.9";
@@ -1287,7 +1299,7 @@ declare const POINTS: Readonly<{
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.3";
     readonly 'kuraa.file-marks': "1.1";
-    readonly 'shell.menus': "2.2";
+    readonly 'shell.menus': "2.3";
     readonly 'shell.settings': "1.3";
     readonly 'shell.tabs': "2.3";
     readonly 'shell.document-surface': "1.1";
@@ -1466,6 +1478,12 @@ interface NavigationFile {
     type: string | null;
     /** A document's title (null: it has none yet); absent for other files. */
     title?: string | null;
+    /**
+     * A file that is no document (a PDF, a picture): the title given it in Document settings, which it is shown by, as a
+     * document is by its own. Absent where none was.
+     * @since kuraa.page.files 1.10
+     */
+    called?: string;
     /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. */
     icon?: string;
     /** Conflicts a merge kept in it, to choose between: absent if none. */
@@ -2824,8 +2842,12 @@ interface ShellMenus {
     help?: HelpItem[];
     /** Entries for the open document's ⋯ menu, in its group, made as the menu opens. */
     documentMenu?(document: DocumentMenuContext): FeatureMenuEntry[];
-    /** Entries for a file's right-click menu, or a folder's (its path ending in `/`). */
-    fileMenu?(path: string): FeatureMenuEntry[];
+    /**
+     * Entries for a file's right-click menu, or a folder's (its path ending in `/`). `together`: on a row chosen with
+     * others (0150), all of them, in the tree's order; an entry about one file alone is then not for them. An app before
+     * shell.menus 2.3 does not say it.
+     */
+    fileMenu?(path: string, together?: readonly string[]): FeatureMenuEntry[];
 }
 /** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
 declare const SHELL_MENUS_2: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;

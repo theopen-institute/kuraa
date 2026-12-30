@@ -80,10 +80,22 @@ interface SentComment {
     text: string;
     /** A highlight kept, with nothing written: only its passage highlighted, no box. */
     highlightOnly?: boolean;
+    /** Its replies, in order; `date`, when each was made (`@since kuraa.run.renderers 1.4`). */
     replies: {
         by: string;
         text: string;
+        date?: string;
     }[];
+    /**
+     * When it was made, ISO 8601.
+     * @since kuraa.run.renderers 1.4
+     */
+    date?: string;
+    /**
+     * Its thread is resolved: sent to what can mark it so (Word), and not to what cannot.
+     * @since kuraa.run.renderers 1.4
+     */
+    resolved?: boolean;
     /**
      * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
      * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins
@@ -1636,12 +1648,18 @@ type ConvertedFile = {
         name: string;
         bytes: Uint8Array;
     }[];
-    /** The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`). */
+    /**
+     * The comments it held, where they were asked for, each marked in `markdown` (`commentMarks`); a reply naming the
+     * comment its thread begins with (`replyTo`), and that one saying whether the thread is resolved (both
+     * `@since kuraa.host 6.9`).
+     */
     comments?: {
         id: string;
         body: string;
         author: string | null;
         date: string | null;
+        replyTo?: string;
+        resolved?: boolean;
     }[];
 } | {
     ok: false;
@@ -1765,7 +1783,8 @@ interface NewFile {
     /**
      * The workspace file it is a copy of, where it is one (0604: a field memo begun as its observation): said in its
      * commit, so that what reads the history (the words written) counts it against that file, not as all new. A file
-     * that is not in the workspace is refused. @since kuraa.host 6.3
+     * that is not in the workspace is refused. Read by whoever reads that one, unless its folder says who (1112).
+     * @since kuraa.host 6.3
      */
     copiedFrom?: string;
 }
@@ -2884,7 +2903,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.8";
+    readonly 'kuraa.host': "6.9";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";

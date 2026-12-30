@@ -1,7 +1,8 @@
-// Navigation's column (App.vue's): put away and shown again (0168), and how wide it is drawn (0186), each kept for you
-// in this browser.
+// Navigation's column (App.vue's): put away and shown again (0168), kept for you in this browser; and how wide it, the
+// inspector's and a side peek are drawn (0186, 1112: keptWidth.ts).
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { browserStorage } from '@kuraa-writer/page-kit';
+import { useKeptWidth } from './keptWidth.js';
 import { useShellState } from './shellState.js';
 import { ONE_PANE_WIDTH, PHONE_QUERY, useNarrow } from './widths.js';
 
@@ -14,12 +15,8 @@ export interface NavColumnContext {
   focusPage: () => void;
 }
 
-// Navigation's width (0186): its column's edge dragged (NavDivider), between NAV_MIN and NAV_MAX (and never more
-// than leaves the page NAV_PAGE_MIN), kept for you in this browser; none chosen, the column's first width (--nav).
-const NAV_WIDTH_KEY = 'kuraa:navigation-width';
-export const NAV_MIN = 180;
-const NAV_MAX = 640;
-const NAV_PAGE_MIN = 360;
+/** What a column dragged wide leaves the page at least. */
+const PAGE_MIN = 360;
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
 
 export function useNavColumn(ctx: NavColumnContext) {
@@ -63,30 +60,26 @@ export function useNavColumn(ctx: NavColumnContext) {
       return false;
     },
   });
-  const readNavWidth = () => {
-    const n = Number(browserStorage().local.get(NAV_WIDTH_KEY) ?? NaN);
-    return Number.isFinite(n) && n >= NAV_MIN && n <= NAV_MAX ? n : null;
-  };
-  const navWidth = ref<number | null>(readNavWidth());
   const windowWidth = ref(window.innerWidth);
   const onWindowResize = () => (windowWidth.value = window.innerWidth);
   window.addEventListener('resize', onWindowResize);
   onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize));
-  const navMax = computed(() => Math.max(NAV_MIN, Math.min(NAV_MAX, windowWidth.value - NAV_PAGE_MIN)));
-  /** The column as drawn: the width chosen, else the first (280px; 236px in a narrow window, as the stylesheet has it). */
-  const navDrawn = computed(() => Math.min(navWidth.value ?? (windowWidth.value <= ONE_PANE_WIDTH ? 236 : 280), navMax.value));
-  /** The column's style: the width chosen, if any, while it is shown. */
-  const navStyle = computed(() => {
-    if (!ctx.drawn() || compact.value || navHidden.value) return undefined;
-    return navWidth.value !== null ? { '--nav': `${navDrawn.value}px` } : undefined;
+  // Its first width as the stylesheet has it: 280px; 236px in a narrow window.
+  const navWidth = useKeptWidth('kuraa:navigation-width', {
+    min: 180,
+    first: () => (windowWidth.value <= ONE_PANE_WIDTH ? 236 : 280),
+    most: () => Math.min(640, windowWidth.value - PAGE_MIN),
   });
-  function navWidthDone() {
-    if (navWidth.value === null) browserStorage().local.remove(NAV_WIDTH_KEY);
-    else browserStorage().local.set(NAV_WIDTH_KEY, String(navWidth.value));
-  }
-  function navWidthReset() {
-    navWidth.value = null;
-    navWidthDone();
-  }
-  return { navHidden, setNavHidden, compact, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset };
+  /** Navigation's room in the window now: none while it is put away, or a drawer over the page. */
+  const navRoom = computed(() => (!ctx.drawn() || compact.value || navHidden.value ? 0 : navWidth.drawn.value));
+  const inspectorWidth = useKeptWidth('kuraa:inspector-width', { min: 220, first: () => 272, most: () => Math.min(560, windowWidth.value - navRoom.value - PAGE_MIN) });
+  // A side peek's (0490): half the page, and no less than 560px; as wide as the page at most.
+  const peekWidth = useKeptWidth('kuraa:peek-width', { min: 360, first: () => Math.max(560, Math.round((windowWidth.value - navRoom.value) / 2)), most: () => windowWidth.value - navRoom.value });
+  /** The columns' style: each one's width chosen, if any (navigation's, while it is shown). */
+  const widthStyle = computed(() => ({
+    ...(navRoom.value && navWidth.chosen.value !== null ? { '--nav': `${navWidth.drawn.value}px` } : {}),
+    ...(inspectorWidth.chosen.value !== null ? { '--inspector': `${inspectorWidth.drawn.value}px` } : {}),
+    ...(peekWidth.chosen.value !== null ? { '--peek': `${peekWidth.drawn.value}px` } : {}),
+  }));
+  return { navHidden, setNavHidden, compact, navWidth, inspectorWidth, peekWidth, widthStyle };
 }

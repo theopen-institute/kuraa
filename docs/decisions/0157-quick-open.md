@@ -5,7 +5,7 @@ area: interface
 # 0157 · Quick open: a file by a few letters of its title
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0955](0955-recent-files-first-in-go-to-file.md).
+> Changed by [0955](0955-recent-files-first-in-go-to-file.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
 <!-- /made -->
 
 **Status: built.** **⌘P** (Ctrl+P elsewhere) opens **Go to file**, a dialog over the page. A few
@@ -47,4 +47,4 @@ only navigation views were given them. Both are optional, so `FEATURE_API_VERSIO
 
 - **Recent files first** before anything is typed (as editors list them). *Done in [0955](0955-recent-files-first-in-go-to-file.md).*
 - **Commands** in the same dialog (a command palette: `>` then a command's name). *Done in [0192](0192-one-page-tabs-and-beside.md).*
-- **Going to a heading** inside a document (`#` then the heading).
+- **Going to a heading** inside a document (`#` then the heading). *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*

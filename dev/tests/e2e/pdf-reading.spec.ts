@@ -126,3 +126,36 @@ test('a PDF’s comments and highlights in the Comments panel, each opened at it
     await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: false, by: ADA }) });
   }
 });
+
+test('a PDF’s own bookmarks are its contents: one chosen shows its page; a PDF with none has no list (1112)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `sources/contents-${id}.pdf`;
+  const plain = `sources/plain-${id}.pdf`;
+  mkdirSync(join(E2E.dir, 'sources'), { recursive: true });
+  const pages = [['Page one: the estuary'], ['Page two: the saltmarsh'], ['Page three: tidal flats in winter']];
+  writeFileSync(join(E2E.dir, path), pagesPdf(pages, { size: 24, width: 612, height: 792, outline: [{ title: 'The estuary', toPage: 1 }, { title: 'Tidal flats', toPage: 3 }] }));
+  pdfIn(plain);
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  const contents = page.getByTestId('pdf-contents');
+  await expect(contents.locator('option')).toContainText(['The estuary', 'Tidal flats']);
+  await contents.selectOption({ label: 'Tidal flats' });
+  await expect.poll(() => topPage(page)).toBe(3);
+
+  await page.getByTestId(`file:${plain}`).click();
+  await expect(page.getByTestId('pdf-pages')).toHaveText('3 pages');
+  await expect(contents).toHaveCount(0);
+});
+
+test('a PDF given a title in its fields is listed and shown by it, and found by it (1112)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `sources/smith-${id}.pdf`;
+  pdfIn(path);
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  const row = page.getByTestId(`file:${path}`);
+  await expect(row).toContainText(`smith-${id}.pdf`);
+  expect((await api('/api/fields', { method: 'POST', body: JSON.stringify({ path, text: `title: Keepers of the tide ${id}\n`, by: ADA }) })).status).toBe(200);
+  await expect(row).toContainText(`Keepers of the tide ${id}`);
+  await row.click();
+  await expect(page).toHaveTitle(new RegExp(`^Keepers of the tide ${id}`));
+});

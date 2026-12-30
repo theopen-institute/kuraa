@@ -10,16 +10,17 @@
 // Its passage is found as a reader sees the text (the kernel's `readable`: whitespace one space, typography plain):
 // exactly, the occurrence its prefix and suffix agree with best, else approximately. Inline code, math, a citation or
 // an image are not cut: a comment on part of one goes around it. Its replies are comments of their own on the same
-// words, by whoever wrote them, after it. A comment on the whole document, or one whose passage is not in this
-// version (or is in a code block), is on the start of the text (not in a heading), saying so. A highlight with nothing
-// written is left out: a Word comment has words.
+// words, by whoever wrote them, after it, as pandoc writes no threads: which are one, and which resolved, is given
+// back (`threads`), to put into the file pandoc wrote (render.ts, run-kit's writeWordThreads). A comment on the whole
+// document, or one whose passage is not in this version (or is in a code block), is on the start of the text (not in
+// a heading), saying so. A highlight with nothing written is left out: a Word comment has words.
 //
 // In a book joined from several documents (0999), each comment names where its document begins (`within`, the
 // identifier compile gave it, 0182): it is found only in that document's part, from there to where the next document
 // begins (the request's `parts`). One on the whole document goes at the start of that part; one whose words are not
 // there (its document left out, its words cut by the compile, or changed) is left out, and counted.
 import { findQuote } from '@kuraa-writer/feature-kit/workspace';
-import type { SentComment } from '@kuraa-writer/run-kit';
+import { wordDate, type SentComment, type WordThread } from '@kuraa-writer/run-kit';
 
 type Node = { t: string; c?: unknown };
 type Attr = [string, string[], [string, string][]];
@@ -190,6 +191,8 @@ export interface CommentsPut {
   placed: number;
   atStart: number;
   leftOut?: number;
+  /** Which of the comments put in are one thread, by the ids they were given, and which are resolved. */
+  threads: WordThread[];
 }
 
 /** The identifiers a node carries: a heading's, a span's, a division's. */
@@ -255,14 +258,19 @@ export function putComments(tree: { blocks: Node[] }, comments: readonly SentCom
   let placed = 0;
   let atStart = 0;
   let leftOut = 0;
+  const threads: WordThread[] = [];
   /** A comment put on its words (from, to), then each reply as a comment of its own on the same words. */
   const put = (c: SentComment, [from, to]: [Place, Place], said: string) => {
     const apart = !samePlace(from, to);
-    for (const [n, w] of [{ by: c.by, text: `${said}${c.text}` }, ...c.replies].entries()) {
+    const thread: WordThread = { ids: [], resolved: c.resolved === true };
+    threads.push(thread);
+    for (const [n, w] of [{ by: c.by, text: `${said}${c.text}`, date: c.date }, ...c.replies].entries()) {
       const one = String(id++);
+      thread.ids.push(one);
       const author = (w.by || 'Someone').replace(/\s+/g, ' ').trim();
+      const date = wordDate(w.date);
       const text = words(w.text);
-      const start: Node = { t: 'Span', c: [['', ['comment-start'], [['id', one], ['author', author]]] satisfies Attr, text.length || n ? text : words('Highlighted')] };
+      const start: Node = { t: 'Span', c: [['', ['comment-start'], [['id', one], ['author', author], ...(date ? [['date', date] satisfies [string, string]] : [])]] satisfies Attr, text.length || n ? text : words('Highlighted')] };
       const end: Node = { t: 'Span', c: [['', ['comment-end'], [['id', one]]] satisfies Attr, []] };
       // On no words (at the start, or a quote's mark alone): its start and end together, in that order.
       if (!apart) at(from).starts.push(start, end);
@@ -354,5 +362,5 @@ export function putComments(tree: { blocks: Node[] }, comments: readonly SentCom
     next.push(...out(gaps?.get(list.length)));
     list.splice(0, list.length, ...next);
   }
-  return { placed, atStart, ...(within ? { leftOut } : {}) };
+  return { placed, atStart, ...(within ? { leftOut } : {}), threads };
 }

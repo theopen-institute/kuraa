@@ -1412,7 +1412,7 @@ function menuItems(feature: string, entries: FeatureMenuEntry[]): FeatureMenuIte
 }
 
 /** The text's right-click menu's words (0791), in the language shown now. */
-const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, paste: S.menu.paste, noSuggestions: S.menu.noSuggestions, learn: S.menu.learn, changeBack: S.menu.changeBack });
+const menuWords = (): TextMenuWords => ({ cut: S.menu.cut, copy: S.menu.copy, copyImage: S.menu.copyImage, paste: S.menu.paste, noSuggestions: S.menu.noSuggestions, learn: S.menu.learn, changeBack: S.menu.changeBack });
 /**
  * The text's right-click menu (0791), at a point of the page, for the selection as it now is: the spelling of the word
  * there (the device's spell checker, where the page can ask it), Cut, Copy and Paste, what features offer with the

@@ -1,5 +1,6 @@
 import type { MarkSpec, NodeSpec } from 'prosemirror-model';
 import { attrValue, cssLength } from './attributes.js';
+import { COPIED_ATTR, saidOf } from './copiedImage.js';
 import { classesOf } from './looks.js';
 import { DOC_SCHEME, documentIdOf } from '@kuraa-writer/format-kit';
 
@@ -196,7 +197,11 @@ export const pandocNodes: Record<string, NodeSpec> = {
       tag: 'img[src]',
       getAttrs: (dom) => {
         const el = dom as HTMLElement;
-        return { src: el.getAttribute('src'), alt: el.getAttribute('alt') ?? '', title: el.getAttribute('title') };
+        const src = el.getAttribute('src');
+        const alt = el.getAttribute('alt') ?? '';
+        // Copied in Kuraa with the text around it (0543): cropped, turned and placed as it was.
+        const said = saidOf(el.getAttribute(COPIED_ATTR));
+        return { src, alt, title: el.getAttribute('title'), ...(said ? { attrs: said.attrs, altSource: said.altSource } : {}) };
       },
     }],
     toDOM: (node) => {

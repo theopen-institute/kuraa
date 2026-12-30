@@ -124,6 +124,12 @@ export interface NavigationFile {
   type: string | null;
   /** A document's title (null: it has none yet); absent for other files. */
   title?: string | null;
+  /**
+   * A file that is no document (a PDF, a picture): the title given it in Document settings, which it is shown by, as a
+   * document is by its own. Absent where none was.
+   * @since kuraa.page.files 1.10
+   */
+  called?: string;
   /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name): absent where it has none. */
   icon?: string;
   /** Conflicts a merge kept in it, to choose between: absent if none. */

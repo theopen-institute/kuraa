@@ -13,8 +13,12 @@
 // Each comment's text is put at the document's end as a div of its own
 // (`::: {#kuraa-comment-N .kuraa-comment}`), for pandoc to write as Markdown
 // with the rest, and taken out of the Markdown after (takeComments).
-import type { ConvertedComment } from '@kuraa-writer/run-kit';
-import { commentMarks } from '@kuraa-writer/run-kit';
+//
+// pandoc says nothing of Word's threads (which comment answers which, which are
+// resolved): they are read from the file itself (threadsIn).
+import type { ConvertedComment, WordThread } from '@kuraa-writer/run-kit';
+import { commentMarks, readWordThreads, WORD_THREAD_PARTS } from '@kuraa-writer/run-kit';
+import { unzipSync } from 'fflate';
 
 type Node = { t: string; c?: unknown };
 type Attr = [string, string[], [string, string][]];
@@ -24,11 +28,27 @@ export function docxHasComments(bytes: Uint8Array): boolean {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).includes('word/comments.xml');
 }
 
+/** The most a part that says the comments' threads may unpack to. */
+const MOST = 32 * 1024 * 1024;
+
+/** The threads of a .docx's comments; none where it says none, or cannot be read so far (each is then on its own). */
+export function threadsIn(bytes: Uint8Array): WordThread[] {
+  const names: string[] = Object.values(WORD_THREAD_PARTS);
+  try {
+    return readWordThreads(unzipSync(bytes, { filter: (f) => names.includes(f.name) && f.originalSize <= MOST }));
+  } catch {
+    return [];
+  }
+}
+
 const isNode = (v: unknown): v is Node => !!v && typeof v === 'object' && !Array.isArray(v) && typeof (v as Node).t === 'string';
 const JOINABLE = new Set(['Para', 'Plain']);
 
-/** The document made as if its changes were accepted, its comments marked (see the top of this file); its comments, without their text yet. */
-export function keepComments(doc: { blocks: Node[] }): Omit<ConvertedComment, 'body'>[] {
+/**
+ * The document made as if its changes were accepted, its comments marked (see the top of this file); its comments,
+ * without their text yet, each in the thread the file says it is in.
+ */
+export function keepComments(doc: { blocks: Node[] }, threads: readonly WordThread[] = []): Omit<ConvertedComment, 'body'>[] {
   const comments: (Omit<ConvertedComment, 'body'> & { inlines: unknown })[] = [];
   const byWordId = new Map<string, string>();
   /** Blocks that end where Word deleted the paragraph's mark: joined to the next. */
@@ -95,7 +115,16 @@ export function keepComments(doc: { blocks: Node[] }): Omit<ConvertedComment, 'b
   doc.blocks = list(doc.blocks) as Node[];
   // Each comment's text at the end, to be written as Markdown with the rest.
   for (const c of comments) doc.blocks.push({ t: 'Div', c: [[`kuraa-comment-${c.id}`, ['kuraa-comment'], []], [{ t: 'Para', c: c.inlines }]] });
-  return comments.map(({ id, author, date }) => ({ id, author, date }));
+  const replyTo = new Map<string, string>();
+  const resolved = new Set<string>();
+  for (const t of threads) {
+    const [first, ...replies] = t.ids.map((x) => byWordId.get(x));
+    // A comment the text does not have: what answers it is on its own.
+    if (first === undefined) continue;
+    if (t.resolved) resolved.add(first);
+    for (const r of replies) if (r !== undefined) replyTo.set(r, first);
+  }
+  return comments.map(({ id, author, date }) => ({ id, author, date, ...(replyTo.has(id) ? { replyTo: replyTo.get(id)! } : {}), ...(resolved.has(id) ? { resolved: true } : {}) }));
 }
 
 /** The comments' text, taken out of the Markdown pandoc wrote (their divs at its end), and the Markdown without them. */

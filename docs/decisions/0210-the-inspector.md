@@ -6,7 +6,7 @@ changes: [0094]
 # 0210 · The inspector
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1106](1106-small-open-items-the-easy-ones.md).
+> Changed by [1106](1106-small-open-items-the-easy-ones.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
 <!-- /made -->
 
 **Status: built.** A column of its own beside the document, open until it is closed, made of sections
@@ -159,4 +159,4 @@ Additions, so the major stays 2 (2.2 to 2.4 went to other changes merged first):
   heading.
 - Settings opened scrolled to Document details from the Fields section's *Add fields…*.
   *Done: Add fields… opens Settings at Document details.*
-- The inspector's width changed by dragging its edge.
+- The inspector's width changed by dragging its edge. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*

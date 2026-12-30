@@ -11,6 +11,7 @@
 .format-epub-bar-button { flex: none; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); cursor: pointer; }
 .format-epub-bar-button:hover:not(:disabled) { color: var(--text); background: var(--selected); }
 .format-epub-bar-button:disabled { opacity: 0.35; cursor: default; }
+.format-epub-bar .format-epub-bar-button.format-epub-bar-on { color: var(--text); background: var(--accent-soft); }
 .format-epub-bar-text { font-size: var(--fs-13); }
 .format-epub-bar-icon { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.875; stroke-linecap: round; stroke-linejoin: round; }
 .format-epub-bar-divider { flex: none; width: 1px; height: 18px; margin: 0 var(--sp-4); background: var(--border); }
@@ -22,6 +23,12 @@
 .format-epub-choice .format-epub-bar-icon { position: absolute; right: var(--sp-6); width: 14px; height: 14px; pointer-events: none; }
 .format-epub-choice:hover { color: var(--text); }
 .format-epub-choice:hover .format-epub-contents { background: var(--selected); }
+/* Find's row, under the bar, as long as it is open: as a PDF's is (0359). */
+.format-epub-find { flex: none; display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); }
+.format-epub-find input { flex: 1; min-width: 6rem; max-width: 20rem; font: inherit; padding: var(--sp-3) var(--sp-6); }
+.format-epub-find button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+.format-epub-find button.format-epub-active { background: var(--accent-soft); }
+.format-epub-find-count { min-width: 4.5em; color: var(--muted); }
 .format-epub-failed { margin: 0; padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); color: var(--warn, #b45309); }
 .format-epub-failed p { margin: 0 0 8px; }
 .format-epub-pane { flex: 1; min-height: 0; position: relative; outline: none; }

@@ -1,4 +1,4 @@
-// The places in a book as its view offers them (0693; FilePlaces, 0202): offsets in the book's text (places.ts), the
+// The places in a book as its view offers them (0693; FilePlaces, 0202): offsets in the book's text (../places.ts), the
 // passage selected in the chapter drawn, marks drawn over it by foliate-js's own overlay (highlights, comments' passages,
 // coded passages, the words read aloud), a mark clicked, a click on the text, and a place brought into view, the chapter
 // it is in drawn first where it is another.
@@ -10,7 +10,7 @@
 import type { FilePlaces, FileSelection, PassageMark } from '@kuraa-writer/format-kit';
 import type { View } from 'foliate-js/view.js';
 import { Overlayer } from 'foliate-js/overlayer.js';
-import { type BookText, chapterAt, chapterText, offsetAt, type Piece, pointAt, speechOf } from './places.js';
+import { type BookText, chapterAt, chapterText, offsetAt, type Piece, pointAt, speechOf } from '../places.js';
 
 /** What a W3C FragmentSelector naming a place in an EPUB conforms to: EPUB CFI. */
 export const EPUB_FRAGMENTS = 'http://www.idpf.org/epub/linking/cfi/epub-cfi.html';
@@ -32,12 +32,23 @@ interface Drawn {
   stop: () => void;
 }
 
+/** A mark as drawn here: a feature's, or a place found, drawn as strong as it says. */
+type Mark = PassageMark & { opacity?: number };
+/** What is found in the book (find.ts), a layer of its own. */
+const FOUND = 'find';
+/**
+ * How many of what is found are marked, about the one gone to: a letter is found thousands of times in a long chapter,
+ * each mark laid out on its own (15,000 took 3 seconds in Chromium, 9 in WebKit; 1,000 a tenth of one).
+ */
+const MOST_FOUND = 1000;
+
 /** How a mark is drawn, by its kind (as the PDF view's: a comment's passage underlined too, a coded one lighter). */
-function draw(mark: PassageMark) {
+function draw(mark: Mark) {
   return (rects: DOMRectList) => {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     const fill = Overlayer.highlight(rects, { color: mark.color });
     if (mark.kind === 'coding') fill.style.opacity = '0.16';
+    if (mark.opacity) fill.style.opacity = String(mark.opacity);
     g.append(fill);
     if (mark.kind === 'comment' || mark.kind === 'coding') g.append(Overlayer.underline(rects, { color: mark.color, width: 2 }));
     return g;
@@ -46,8 +57,8 @@ function draw(mark: PassageMark) {
 
 export class BookPlaces {
   private readonly drawn = new Map<number, Drawn>();
-  /** What features mark, layer by layer, in the order first marked. */
-  private readonly layers = new Map<string, PassageMark[]>();
+  /** What features mark, layer by layer, in the order first marked: over what is found, so that a click is still theirs. */
+  private readonly layers = new Map<string, Mark[]>([[FOUND, []]]);
   /** What is drawn over each chapter now, by its key: the range, to say where it is. */
   private readonly ranges = new Map<string, { index: number; range: Range }>();
   private selected: FileSelection | null = null;
@@ -108,6 +119,7 @@ export class BookPlaces {
       d.stop();
       this.drawn.delete(i);
     }
+    for (const [key, r] of [...this.ranges]) if (!now.has(r.index)) this.ranges.delete(key);
   }
 
   /** A chapter's overlay made (foliate-js's `create-overlay`): what is marked in it drawn. */
@@ -256,6 +268,26 @@ export class BookPlaces {
         return r;
       },
     });
+  }
+
+  /** What is found, marked in find's colours in a document (0160), the one gone to darker. */
+  found(places: readonly { from: number; to: number }[], current: number): void {
+    const first = Math.max(0, current - MOST_FOUND / 2);
+    this.layers.set(FOUND, places.slice(first, first + MOST_FOUND).map((p, i) => first + i === current
+      ? { ...p, id: 'current', color: '#faa015', opacity: 0.75 }
+      : { ...p, id: String(first + i), color: '#facc15', opacity: 0.45 }));
+    this.redraw();
+  }
+
+  /** The passage selected now, by its place in the text; null for none. */
+  get selection(): FileSelection | null {
+    return this.selected;
+  }
+
+  /** Where the start of what is shown (foliate-js's `relocate`) is in the book's text; null where it has none there. */
+  offsetOf(shown: Range): number | null {
+    const d = [...this.drawn.values()].find((c) => c.doc === shown.startContainer.ownerDocument);
+    return d ? offsetAt(d.pieces, shown.startContainer, shown.startOffset) : null;
   }
 
   /** The places, offered. */

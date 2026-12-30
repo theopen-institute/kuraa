@@ -92,3 +92,26 @@ test('after >, or by ⇧⌘P: the commands there are now, by name, with their ke
   await expect(dialog.locator('[data-testid^="quick-open-command:"]').first()).toContainText('Outline');
   await page.keyboard.press('Escape');
 });
+
+test('after #: the headings of the open document, by their words; Enter goes to one (1112)', async ({ page }) => {
+  const doc = `runs/headings-${Date.now().toString(36)}.md`;
+  const filler = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} of it.`).join('\n\n');
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: doc, content: `# Site\n\n${filler}\n\n## Season\n\nWinter.\n\n${filler}\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Opener&email=o%40example.org`);
+  await page.getByTestId(`file:${doc}`).click();
+  const heading = page.getByTestId('editor').getByRole('heading', { name: 'Season' });
+  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toContainText('Winter.');
+  await expect(heading).not.toBeInViewport();
+  await page.keyboard.press(`${MOD}+P`);
+  const dialog = page.getByTestId('quick-open');
+  await dialog.getByTestId('quick-open-input').fill('#');
+  await expect(dialog.locator('[data-testid^="quick-open-heading:"]')).toHaveCount(2);
+  await dialog.getByTestId('quick-open-input').fill('#sea');
+  await expect(dialog.getByTestId('quick-open-heading:Season')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(heading).toBeInViewport();
+  // The cursor is at the heading's end: what is typed goes there.
+  await page.keyboard.type('s');
+  await expect(page.getByTestId('editor').getByRole('heading', { name: 'Seasons' })).toBeVisible();
+});

@@ -8,7 +8,7 @@
     "id": "quickopen",
     "label": "Quick open",
     "after": "search",
-    "description": "Open a file by a few letters of its name (⌘P).",
+    "description": "Open a file by a few letters of its name, or go to a heading (⌘P).",
     "onByDefault": true,
     "scope": "person",
     "category": "organising",
@@ -26,8 +26,9 @@
     "requires": {
       "kuraa.host": "6.0",
       "kuraa.page": "6.0",
-      "kuraa.page.files": "1.5",
+      "kuraa.page.files": "1.10",
       "kuraa.page.window": "1.2",
+      "kuraa.prosemirror": "1.2",
       "shell.menus": "2.0",
       "shell.surfaces": "2.0"
     }
@@ -38,10 +39,14 @@
     "./client": "./src/client.ts"
   },
   "dependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "fuzzysort": "^4.0.2",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9",
     "vue": "^3.5.45"
   },
   "devDependencies": {

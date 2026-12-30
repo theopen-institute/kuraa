@@ -6,9 +6,10 @@ import { isUtf8 } from 'node:buffer';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Tree } from '@kuraa-writer/core-routes';
-import { documentOfFiles, filesFolderOf, noteTitle, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
+import { documentOfFiles, fieldsFileOf, filesFolderOf, noteTitle, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel/icons';
 import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST, unnameable } from './base/files.js';
+import { fieldsFromYaml } from './file-fields.js';
 import type { HostPorts } from './host-ports.js';
 import { conflictsIn } from './merging.js';
 import { readOrders } from './order.js';
@@ -25,6 +26,8 @@ export interface TreeEntry {
   type: string | null;
   /** Documents only: its title, or null if it has none. */
   title?: string | null;
+  /** A file shown as it is (a PDF, a picture): the title given it in its fields beside it (0766), where one was (1112). */
+  called?: string;
   /** A document's icon (0413), its header's `icon` as written (an emoji, or an icon's name), where it has one. */
   icon?: string;
   /** Why the app does not open it, when it is a file a type would open (a link, a file not in UTF-8). Its type is then null. */
@@ -112,7 +115,10 @@ export class FileList {
     const changed = this.host.parameters().order === 'newest' ? { modified: s.mtimeMs } : {};
     const type = this.host.typeFor(path);
     // A file shown as it is (0198: a PDF), where no document type claims it: never read here.
-    if (!type) return { path, type: shownTypeFor(this.host.shown, path)?.id ?? null, ...changed };
+    if (!type) {
+      const called = await this.calledIn(path);
+      return { path, type: shownTypeFor(this.host.shown, path)?.id ?? null, ...(called ? { called } : {}), ...changed };
+    }
     const entry: TreeEntry = { path, type: type.id, ...changed };
     const facts = (text: string) => ({ title: type.header?.title?.read(text) ?? null, icon: iconIn(text, type), conflicts: conflictsIn(text, type), cannotOpen: null as string | null });
     let found: Omit<FileFacts, 'stamp'>;
@@ -144,6 +150,25 @@ export class FileList {
     if (found.icon) entry.icon = found.icon;
     if (found.conflicts) entry.conflicts = found.conflicts;
     return entry;
+  }
+
+  /** The title a file's fields beside it give it (0766, 1112), read again only when they have changed; null for none. */
+  private async calledIn(path: string): Promise<string | null> {
+    const abs = join(this.host.dir, fieldsFileOf(path));
+    try {
+      const s = await lstat(abs);
+      if (!s.isFile() || s.size > TREE_READ_MOST) return null;
+      const stamp = `${s.mtimeMs}:${s.size}:fields`;
+      const hit = this.port.facts().get(path);
+      if (hit?.stamp === stamp) return hit.title;
+      const { title } = fieldsFromYaml(await readFile(abs, 'utf8'));
+      const found = typeof title === 'string' && title.trim() ? title.trim() : null;
+      this.port.facts().set(path, { stamp, title: found, icon: null, conflicts: 0, cannotOpen: null });
+      return found;
+      // eslint-disable-next-line kuraa/read-not-absent -- only shown: called by its name where it has none, or they cannot be read
+    } catch {
+      return null;
+    }
   }
 
   /** The file list's entries for these paths (every file listed), a few files read at a time (TREE_READS). */

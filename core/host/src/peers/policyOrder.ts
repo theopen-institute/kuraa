@@ -75,7 +75,9 @@ export interface SettledRecords {
  */
 export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>, judge?: ChainJudge): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
-  const checkpoints = pin ? checkpointsOf(records, workspace) : [];
+  // Its own log's alone: a device holds what is confirmed under other beginnings too, to know which to go to (elsewhere).
+  const own = pin ? followsFrom(records, workspace, pin).checkpoints : new Set<string>();
+  const checkpoints = pin ? checkpointsOf(records, workspace).filter((c) => own.has(c.id)) : [];
   // What a checkpoint may place and is held: each operation by its key. With the sign-outs a log of before 1052
   // places (log.ts, isSignOutPlaced).
   const held = new Map(mine.filter((r) => isEntry(r) || r.kind === 'revoke-key').map((r) => [recordKey(r), r]));
@@ -120,19 +122,20 @@ export function begunWith(records: readonly MemberRecord[], workspace: string, p
  * What of the records held follows from a genesis (1020): the operations that descend from it by their parents (not
  * another genesis, nor what descends from one), the checkpoints from one that places it, each after the one before;
  * and `before`, what each genesis held goes on from, from this one back. What a device pinned to it keeps of the log
- * (Identity.leaveBefore) and judges what comes by (records.ts, underBegun).
+ * (Identity.leaveBefore) and judges what comes by (records.ts, underBegun). `beside`: each other beginning held that is
+ * not on its line, with the checkpoints that follow from it, by which it knows who confirms changes there (elsewhere).
  */
-export function followsFrom(records: readonly MemberRecord[], workspace: string, genesis: string): { ops: Set<string>; checkpoints: Set<string>; before: Set<string>; from?: string } {
+export function followsFrom(records: readonly MemberRecord[], workspace: string, genesis: string): { ops: Set<string>; checkpoints: Set<string>; before: Set<string>; beside: Map<string, Set<string>>; from?: string } {
   const ours = records.filter((r) => r.workspace === workspace);
   const after = new Map<string, string | undefined>();
   const lacks = new Map<string, number>();
   const children = new Map<string, string[]>();
   const next = new Map<string, string[]>();
-  const firsts: string[] = [];
+  const firsts = new Map<string, string[]>();
   for (const r of ours) {
     if (r.kind === 'checkpoint') {
       if (r.previous) next.set(r.previous, [...(next.get(r.previous) ?? []), r.subject]);
-      else if (r.placed?.includes(`p:${genesis}`)) firsts.push(r.subject);
+      else for (const k of r.placed ?? []) if (k.startsWith('p:')) firsts.set(k.slice(2), [...(firsts.get(k.slice(2)) ?? []), r.subject]);
     }
     if (r.kind !== 'policy' || !r.op) continue;
     if (r.op.t === 'genesis') {
@@ -154,16 +157,20 @@ export function followsFrom(records: readonly MemberRecord[], workspace: string,
       todo.push(child);
     }
   }
-  const checkpoints = new Set<string>();
-  for (const todo = [...firsts]; todo.length;) {
-    const id = todo.pop()!;
-    if (checkpoints.has(id)) continue;
-    checkpoints.add(id);
-    todo.push(...(next.get(id) ?? []));
-  }
+  const chained = (of: string) => {
+    const ids = new Set<string>();
+    for (const todo = [...(firsts.get(of) ?? [])]; todo.length;) {
+      const id = todo.pop()!;
+      if (ids.has(id)) continue;
+      ids.add(id);
+      todo.push(...(next.get(id) ?? []));
+    }
+    return ids;
+  };
   const from = after.get(genesis);
   const before = lineOf(from, (id) => after.get(id));
-  return { ops, checkpoints, before, ...(from ? { from } : {}) };
+  const beside = new Map([...after.keys()].filter((id) => id !== genesis && !before.has(id)).map((id) => [id, chained(id)]));
+  return { ops, checkpoints: chained(genesis), before, beside, ...(from ? { from } : {}) };
 }
 
 /**

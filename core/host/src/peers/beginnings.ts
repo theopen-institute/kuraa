@@ -42,6 +42,43 @@ export function sameLine(a: string, b: string, from: (id: string) => string | un
   return [...lineOf(b, from)].some((g) => line.has(g));
 }
 
+/** How far the owner stands by a beginning (elsewhere): a device of theirs that is in made it (2), or confirms changes under it, or their word handing the workspace on made it (1), or none of these (0). */
+export type Stands = 0 | 1 | 2;
+
+/**
+ * Where the log was begun again more than one way, the beginning a device under `pin` is to cross to, or null where its
+ * own line is the one to stay on. The beginnings are a tree; at each place its line leaves for one of several, the way
+ * to go is the one the owner stands by furthest, counting all that goes on from it (`stands`), however many it is
+ * behind. Of two made by devices of the owner's that are in, the lesser ID, so that every device ends on the same. Of
+ * two under which changes are confirmed, whoever made them being out, neither: each has settled what the other would
+ * undo, so a device stays, both are said (Identity.linesBeside), and the owner tidies the one to keep.
+ */
+export function elsewhere(from: ReadonlyMap<string, string | undefined>, pin: string, stands: (id: string) => Stands): string | null {
+  const next = new Map<string, string[]>();
+  for (const [id, f] of from) if (f) next.set(f, [...(next.get(f) ?? []), id]);
+  const best = (id: string): Stands => {
+    let most: Stands = 0;
+    const seen = new Set<string>();
+    for (const todo = [id]; todo.length && most < 2;) {
+      const at = todo.pop()!;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      most = Math.max(most, stands(at)) as Stands;
+      todo.push(...(next.get(at) ?? []));
+    }
+    return most;
+  };
+  // From the first beginning on.
+  const line = [...lineOf(pin, (id) => from.get(id))].reverse();
+  for (const [i, own] of line.entries()) {
+    if (!i) continue;
+    const ways = (next.get(line[i - 1]!) ?? []).map((id) => ({ id, best: best(id) }));
+    const to = ways.reduce((a, b) => (b.best > a.best || (b.best === 2 && a.best === 2 && b.id < a.id) ? b : a), ways.find((w) => w.id === own)!);
+    if (to.id !== own) return to.id;
+  }
+  return null;
+}
+
 /** Whether a record is signed by a key that was `person`'s and is theirs no more. */
 export const byKeyOnceOf = (w: Who, r: MemberRecord, person: string): boolean =>
   personOfKey(w, r.signer!) === person && w.personOf.get(r.signer!)?.key !== person;

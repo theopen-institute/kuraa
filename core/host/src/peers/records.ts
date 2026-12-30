@@ -553,7 +553,7 @@ export interface Standing {
   ownerIdKeys?: ReadonlySet<string>;
 }
 
-export interface Begun { pin: string; from?: string; ops: Set<string>; checkpoints: Set<string>; before: Set<string> }
+export interface Begun { pin: string; from?: string; ops: Set<string>; checkpoints: Set<string>; before: Set<string>; beside: Map<string, Set<string>> }
 
 /**
  * Whether a genesis is one a device pinned to a log begun again holds (1020): the pinned one, one of those before it,
@@ -565,8 +565,8 @@ export interface Begun { pin: string; from?: string; ops: Set<string>; checkpoin
  * line of the workspace, said to its people (Identity.linesBeside), one record each. Anyone else's beside it is not
  * held: a member's, made by the thousand, stayed on every device.
  */
-export const genesisHeld = (subject: string, after: string | undefined, b: Pick<Begun, 'pin' | 'from' | 'before'>, owned: boolean): boolean =>
-  subject === b.pin || b.before.has(subject) || after === b.pin || (!!after && (after === b.from || b.before.has(after)) && owned);
+export const genesisHeld = (subject: string, after: string | undefined, b: Pick<Begun, 'pin' | 'before' | 'beside'>, owned: boolean): boolean =>
+  subject === b.pin || b.before.has(subject) || after === b.pin || (!!after && (b.before.has(after) || b.beside.has(after)) && owned);
 
 /**
  * Whether a beginning carries a handover's word that holds as far as its own signature goes (1050): signed by a key
@@ -595,7 +595,8 @@ function underBegun(r: MemberRecord, b: Begun, ownerKeys?: ReadonlySet<string>, 
     const e = policyEntry(r);
     return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b, !ownerKeys || ownerKeys.has(r.signer ?? '') || handedHolds(r, ownerIdKeys)) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
   }
-  if (r.kind === 'checkpoint') return r.previous ? b.checkpoints.has(r.previous) : !!r.placed?.includes(`p:${b.pin}`);
+  // One of another beginning held too: who confirms changes there says whether to go to it (beginnings.ts, elsewhere).
+  if (r.kind === 'checkpoint') return [[b.pin, b.checkpoints] as const, ...b.beside].some(([id, under]) => (r.previous ? under.has(r.previous) : !!r.placed?.includes(`p:${id}`)));
   if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under === b.pin;
   return true;
 }

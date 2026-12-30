@@ -25,7 +25,7 @@
 // counts (into the file KURAA_FUZZ_OUT names, where it names one).
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { another, clean, found, grant, letIn, meet, recover, removeP, revokeBy, someone, type Dev, type P } from './policySim.js';
 
 afterEach(clean);
@@ -34,6 +34,9 @@ const RUNS = Number(process.env.KURAA_FUZZ_RUNS ?? 12);
 const STEPS = Number(process.env.KURAA_FUZZ_STEPS ?? 18);
 const SEED = Number(process.env.KURAA_FUZZ_SEED ?? 1013);
 const SURVEY = !!process.env.KURAA_FUZZ_SURVEY;
+/** The rare moves (a term ended, taken up, the log begun again, a device signed out, one going off) made common, for the survey (1048, Later). */
+const RARE = !!process.env.KURAA_FUZZ_RARE;
+const w = (usual: number, rare: number) => (RARE ? rare : usual);
 
 type Step =
   | { t: 'meet'; a: number; b: number }
@@ -53,14 +56,14 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 9, arbitrary: fc.record({ t: fc.constant('meet' as const), a: n, b: n }) },
   { weight: 5, arbitrary: fc.record({ t: fc.constant('write' as const), a: n }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('letIn' as const), a: n }) },
-  { weight: 3, arbitrary: fc.record({ t: fc.constant('grant' as const), a: n, b: n, admin: fc.boolean() }) },
-  { weight: 2, arbitrary: fc.record({ t: fc.constant('remove' as const), a: n, b: n }) },
-  { weight: 3, arbitrary: fc.record({ t: fc.constant('take' as const), a: n }) },
-  { weight: 1, arbitrary: fc.record({ t: fc.constant('end' as const), a: n }) },
-  { weight: 1, arbitrary: fc.record({ t: fc.constant('begin' as const), a: n }) },
-  { weight: 2, arbitrary: fc.record({ t: fc.constant('signOut' as const), a: n, b: n }) },
+  { weight: w(3, 2), arbitrary: fc.record({ t: fc.constant('grant' as const), a: n, b: n, admin: fc.boolean() }) },
+  { weight: w(2, 1), arbitrary: fc.record({ t: fc.constant('remove' as const), a: n, b: n }) },
+  { weight: w(3, 5), arbitrary: fc.record({ t: fc.constant('take' as const), a: n }) },
+  { weight: w(1, 3), arbitrary: fc.record({ t: fc.constant('end' as const), a: n }) },
+  { weight: w(1, 5), arbitrary: fc.record({ t: fc.constant('begin' as const), a: n }) },
+  { weight: w(2, 4), arbitrary: fc.record({ t: fc.constant('signOut' as const), a: n, b: n }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('recover' as const), a: n }) },
-  { weight: 2, arbitrary: fc.record({ t: fc.constant('toggle' as const), a: n }) },
+  { weight: w(2, 3), arbitrary: fc.record({ t: fc.constant('toggle' as const), a: n }) },
 );
 
 /** What leaves two chains, by the rules: only after one of these may what was settled move. */
@@ -206,6 +209,10 @@ interface Outcome {
   moved: Moved[];
   /** Keys a device in at the end once read as settled, under the beginning it ends on, that are not settled there now. */
   unsettled: number;
+  /** Devices in at the end that hold a beginning they cannot follow, and say so (Identity.begunSaid). */
+  stuck: number;
+  /** How often the owner was asked to tidy, and did (1048). */
+  tidied: number;
   did: Step['t'][];
 }
 
@@ -220,13 +227,24 @@ async function outcome(steps: Step[]): Promise<Outcome> {
   for (const d of kept) if (await inNow(d)) { ref = d; break; }
   const cause = w.did.some((t) => VACATES.has(t));
   const movedWithoutCause = cause ? [] : w.moved;
-  if (!ref) return { ownerless: true, disagree: [], unplaced: 0, writerOut: false, dispute: false, movedWithoutCause, moved: w.moved, unsettled: 0, did: w.did };
+  if (!ref) return { ownerless: true, disagree: [], unplaced: 0, writerOut: false, dispute: false, movedWithoutCause, moved: w.moved, unsettled: 0, stuck: 0, tidied: 0, did: w.did };
   if ((await ref.cp.settling()).writer !== 'here') {
     let taken = false;
     for (const d of kept) if ((await inNow(d)) && (await quiet(() => d.cp.takeTerm()))) { taken = true; break; }
     if (taken) await settleDown(w, ref);
   }
   await settleDown(w, ref);
+  // Where the device that confirms changes says another beginning was made beside its own, with changes confirmed under
+  // it (1048), the owner does as Health asks: tidies the record there. Once for each, as each is said.
+  let tidied = 0;
+  for (let i = 0; i < 3; i++) {
+    let asks: Dev | undefined;
+    for (const d of kept) if ((await inNow(d)) && (await d.cp.settling()).besideBegun !== undefined) { asks = d; break; }
+    if (!asks || !(await quiet(() => asks.cp.beginAgain()))) break;
+    tidied++;
+    await settleDown(w, asks);
+    await settleDown(w, ref);
+  }
 
   const said = async (d: Dev) => {
     const read = await d.id.settled();
@@ -237,8 +255,11 @@ async function outcome(steps: Step[]): Promise<Outcome> {
   const refSaid = await said(ref);
   const disagree: string[] = [];
   let unsettled = 0;
+  let stuck = 0;
   for (const d of w.devices) {
     if (!refIn.has(d.self) || !(await inNow(d))) continue;
+    const held = await d.id.begunSaid();
+    if (held.missed || held.differs) stuck++;
     const mine = await said(d);
     if (JSON.stringify(mine) !== JSON.stringify(refSaid)) disagree.push(`${d.label}: ${JSON.stringify(mine)} against ${ref.label}: ${JSON.stringify(refSaid)}`);
     await w.look(d, Infinity, 'meet');
@@ -253,8 +274,23 @@ async function outcome(steps: Step[]): Promise<Outcome> {
     const key = await ref.id.signingKeyOf(d.self);
     if (key) keysIn.add(key);
   }
-  return { ownerless: false, disagree, unplaced: read.settles, writerOut: !!read.writer && !read.open && !keysIn.has(read.writer), dispute: read.dispute, movedWithoutCause, moved: w.moved, unsettled, did: w.did };
+  return { ownerless: false, disagree, unplaced: read.settles, writerOut: !!read.writer && !read.open && !keysIn.has(read.writer), dispute: read.dispute, movedWithoutCause, moved: w.moved, unsettled, stuck, tidied, did: w.did };
 }
+
+/**
+ * Histories that left devices under one beginning and the rest under another for good, found by the survey with the rare
+ * moves made common (1102): a device away while the log was begun again by one of the owner's devices that was signed
+ * out after; the log begun again more than once, or more than one way, with a device on a branch no one is left on.
+ */
+const LEFT_APART: Step[][] = [
+  [{ t: 'meet', a: 2, b: 1 }, { t: 'meet', a: 9, b: 1 }, { t: 'begin', a: 9 }, { t: 'signOut', a: 5, b: 2 }, { t: 'begin', a: 2 }, { t: 'begin', a: 0 }, { t: 'meet', a: 7, b: 1 }, { t: 'meet', a: 0, b: 9 }, { t: 'end', a: 10 }, { t: 'meet', a: 6, b: 7 }, { t: 'signOut', a: 10, b: 0 }, { t: 'meet', a: 2, b: 7 }, { t: 'meet', a: 9, b: 11 }, { t: 'take', a: 4 }, { t: 'meet', a: 8, b: 8 }, { t: 'toggle', a: 9 }, { t: 'write', a: 3 }, { t: 'begin', a: 4 }],
+  [{ t: 'toggle', a: 6 }, { t: 'write', a: 1 }, { t: 'meet', a: 9, b: 7 }, { t: 'meet', a: 8, b: 11 }, { t: 'begin', a: 4 }, { t: 'signOut', a: 11, b: 4 }, { t: 'write', a: 5 }, { t: 'grant', a: 3, b: 7, admin: true }, { t: 'meet', a: 2, b: 1 }, { t: 'take', a: 1 }, { t: 'take', a: 8 }, { t: 'take', a: 5 }, { t: 'toggle', a: 8 }],
+  [{ t: 'toggle', a: 2 }, { t: 'meet', a: 1, b: 7 }, { t: 'meet', a: 0, b: 4 }, { t: 'begin', a: 0 }, { t: 'meet', a: 8, b: 9 }, { t: 'grant', a: 2, b: 2, admin: true }, { t: 'take', a: 4 }, { t: 'remove', a: 10, b: 9 }, { t: 'meet', a: 8, b: 9 }, { t: 'letIn', a: 3 }, { t: 'meet', a: 5, b: 10 }, { t: 'meet', a: 1, b: 2 }, { t: 'signOut', a: 0, b: 7 }, { t: 'signOut', a: 5, b: 10 }, { t: 'meet', a: 6, b: 5 }, { t: 'meet', a: 0, b: 8 }, { t: 'take', a: 3 }],
+  [{ t: 'write', a: 5 }, { t: 'signOut', a: 2, b: 7 }, { t: 'begin', a: 0 }, { t: 'remove', a: 2, b: 7 }, { t: 'recover', a: 3 }, { t: 'grant', a: 11, b: 6, admin: true }, { t: 'begin', a: 0 }, { t: 'end', a: 0 }, { t: 'write', a: 9 }, { t: 'begin', a: 5 }, { t: 'signOut', a: 3, b: 7 }, { t: 'meet', a: 8, b: 0 }, { t: 'begin', a: 7 }, { t: 'begin', a: 8 }, { t: 'meet', a: 1, b: 3 }, { t: 'take', a: 5 }, { t: 'write', a: 8 }],
+  [{ t: 'meet', a: 9, b: 4 }, { t: 'begin', a: 0 }, { t: 'meet', a: 1, b: 0 }, { t: 'meet', a: 1, b: 1 }, { t: 'begin', a: 1 }, { t: 'end', a: 5 }, { t: 'begin', a: 2 }, { t: 'begin', a: 0 }, { t: 'begin', a: 5 }, { t: 'meet', a: 10, b: 0 }, { t: 'toggle', a: 2 }, { t: 'write', a: 1 }, { t: 'take', a: 11 }, { t: 'end', a: 10 }, { t: 'begin', a: 1 }, { t: 'meet', a: 6, b: 5 }, { t: 'take', a: 11 }, { t: 'take', a: 0 }],
+  [{ t: 'signOut', a: 11, b: 2 }, { t: 'remove', a: 2, b: 5 }, { t: 'end', a: 4 }, { t: 'remove', a: 4, b: 3 }, { t: 'meet', a: 1, b: 5 }, { t: 'meet', a: 5, b: 2 }, { t: 'meet', a: 2, b: 7 }, { t: 'take', a: 2 }, { t: 'begin', a: 0 }, { t: 'begin', a: 10 }, { t: 'write', a: 2 }],
+  [{ t: 'meet', a: 0, b: 7 }, { t: 'meet', a: 6, b: 5 }, { t: 'begin', a: 2 }, { t: 'grant', a: 0, b: 9, admin: false }, { t: 'take', a: 4 }, { t: 'begin', a: 5 }, { t: 'meet', a: 1, b: 0 }, { t: 'take', a: 1 }, { t: 'take', a: 0 }, { t: 'write', a: 6 }, { t: 'signOut', a: 7, b: 4 }],
+];
 
 const steps = fc.array(step, { minLength: 4, maxLength: STEPS });
 
@@ -274,9 +310,22 @@ describe('the writer’s rules, on histories made at random (1013, 1020, 1021)',
     );
   }, 600_000);
 
+  it('leave every device in under one beginning, in the histories that once did not (1102)', async () => {
+    for (const [i, history] of LEFT_APART.entries()) {
+      const o = await outcome(history);
+      clean();
+      expect(o.disagree, `history ${i}`).toEqual([]);
+      expect(o.stuck, `history ${i}: devices that say they cannot follow`).toBe(0);
+    }
+  }, 120_000);
+
   it.runIf(SURVEY)('counted: what the rules cost over as many histories', async () => {
-    const histories = fc.sample(steps, { seed: SEED + 1, numRuns: RUNS });
-    const count = { histories: 0, ownerless: 0, disagree: 0, unplaced: 0, writerOut: 0, dispute: 0, moved: 0, movedLost: 0, movedWithoutCause: 0, unsettled: 0, withCause: 0 };
+    // Those a survey found and kept (KURAA_FUZZ_CASES: a file of histories, one a line), each as many times, or as many made.
+    const again = process.env.KURAA_FUZZ_CASES;
+    const histories = again
+      ? readFileSync(again, 'utf8').split('\n').filter(Boolean).flatMap((l) => Array.from({ length: RUNS }, () => JSON.parse(l) as Step[]))
+      : fc.sample(steps, { seed: SEED + 1, numRuns: RUNS });
+    const count = { histories: 0, ownerless: 0, disagree: 0, unplaced: 0, writerOut: 0, dispute: 0, moved: 0, movedLost: 0, movedWithoutCause: 0, unsettled: 0, stuck: 0, tidied: 0, withCause: 0 };
     const cases: string[] = [];
     for (const history of histories) {
       const o = await outcome(history);
@@ -284,11 +333,11 @@ describe('the writer’s rules, on histories made at random (1013, 1020, 1021)',
       count.histories++;
       if (o.did.some((t) => VACATES.has(t))) count.withCause++;
       if (o.ownerless) count.ownerless++;
-      const bad = { disagree: o.disagree.length > 0, unplaced: o.unplaced > 0, writerOut: o.writerOut, dispute: o.dispute, moved: o.moved.length > 0, movedLost: o.moved.some((m) => m.lost > 0), movedWithoutCause: o.movedWithoutCause.length > 0, unsettled: o.unsettled > 0 };
+      const bad = { disagree: o.disagree.length > 0, unplaced: o.unplaced > 0, writerOut: o.writerOut, dispute: o.dispute, moved: o.moved.length > 0, movedLost: o.moved.some((m) => m.lost > 0), movedWithoutCause: o.movedWithoutCause.length > 0, unsettled: o.unsettled > 0, stuck: o.stuck > 0, tidied: o.tidied > 0 };
       for (const [k, v] of Object.entries(bad)) if (v) count[k as keyof typeof bad]++;
       if (bad.disagree || bad.unplaced || bad.writerOut || bad.movedWithoutCause) cases.push(JSON.stringify({ bad, history, disagree: o.disagree, moved: o.moved }));
     }
-    const lines = [`writer survey: ${JSON.stringify(count)}`, ...cases.slice(0, 12).map((c) => `writer survey case: ${c}`)];
+    const lines = [`writer survey: ${JSON.stringify(count)}`, ...cases.slice(0, 40).map((c) => `writer survey case: ${c}`)];
     if (process.env.KURAA_FUZZ_OUT) writeFileSync(process.env.KURAA_FUZZ_OUT, `${lines.join('\n')}\n`);
     else console.log(lines.join('\n'));
   }, 3_600_000);

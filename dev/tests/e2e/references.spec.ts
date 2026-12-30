@@ -591,6 +591,11 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await page.keyboard.press(KEYS.lineEnd);
   await page.getByTestId('tab:hall-2017.pdf · A file of your library').click();
   const words = page.getByTestId('file-page').getByTestId('pdf-page:1').locator('.textLayer span', { hasText: 'Hello from the PDF' }).first();
+  // The rest of it sent, where it is asked for again.
+  await expect(async () => {
+    PDF_COMING.rest();
+    await expect(words).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await words.evaluate((span) => {
     const r = document.createRange();
     r.setStart(span.firstChild!, 0);

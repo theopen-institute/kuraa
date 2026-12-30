@@ -50,6 +50,8 @@ The owner's iPhone's `host.log` (0.36, read from the device on 2026-12-21), with
 - Whether your settings' workspace's start (its look outside the app, its signing again of what is sealed in it, up to
   10 s of its queue on the phone) waits for the first screen as well; the page reads your settings for its first
   screen.
+  *Settled by [1094](1094-the-last-screen-shown-as-the-app-starts.md): tried, for little, and the page waits for them
+  since [1090](1090-settings-asked-for-as-they-open.md).*
 
 ## Later
 
@@ -57,5 +59,6 @@ The owner's iPhone's `host.log` (0.36, read from the device on 2026-12-21), with
   step.
 - What each workspace's opening reads and checks again at every start (saying whose this device is, the policy's
   records): 0981's *Later*.
+  *Settled: said in [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) too, and kept there.*
 - The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where
   the index's times would say most are as they were.

@@ -506,11 +506,13 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
     throw new Error('Invite Kuraa to these notes first (Sync › Invite a Device…).');
   }
   const offered = await requestKey(o.file);
+  // The key it has already, unless the notes say it was removed (keptToSay, person-acts.ts).
+  const kept = (await peers.mayComeBack()) ? undefined : keptSaid(offered);
   const { offerPairing } = await loadPairing();
   return new Promise((resolve, reject) => {
     let made: { name: string } | null = null;
     // With its X-Wing key and its word for it (0779), so the holder names it as it adds this app, as for any device.
-    const offer = offerPairing('device', deviceRequest(offered.key.publicKey.toString('hex'), o.name, offered.box, offered.xwing, keptSaid(offered)), {
+    const offer = offerPairing('device', deviceRequest(offered.key.publicKey.toString('hex'), o.name, offered.box, offered.xwing, kept), {
       bootstrap: o.bootstrap,
       answer: async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown };

@@ -124,9 +124,11 @@ they go with the kinds.
 
 - Whether the leaver's and the raced device's knowledge of the secret (above) is worth a secret made by another device
   after the fact, as 0670 and 0659 had it, or a removal of their key by an admin. None is known to have mattered.
+  *Settled by [1056](1056-a-workspaces-secret-that-stays.md): a workspace's secret stays.*
 - Whether a retired device's revocation should carry no secret in the person's other workspaces too (it does, by
   default: only the asking workspace knows it was retired). *Settled by [1029](1029-a-workspaces-new-secret-from-your-list.md).*
 
 ## Later
 
 - The transition (the `secret` and `rekey` kinds read, the old marks placed) goes at 0.36.
+  *Done in [1013](1013-one-log-read-from-the-top.md).*

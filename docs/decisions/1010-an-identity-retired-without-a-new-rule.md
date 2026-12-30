@@ -114,8 +114,9 @@ an admin*.
 
 - **Whether an admin's place should pass in two parts**: as a member at once, by themselves, with the owner asked for
   the admin's role alone. Quicker for them, and a second way to explain. As built: no.
+  *Dropped: this record is withdrawn.*
 - **Whether the old identity should say of itself that it is retired**, as a note that decides nothing, so that someone
-  who invites it by mistake is told who to invite instead.
+  who invites it by mistake is told who to invite instead. *Dropped: this record is withdrawn.*
 - **A handover undone by its giver's identity moving afterwards** ([1011](1011-three-weaknesses-in-the-policys-reading.md),
   2) is so for a workspace passed on here too, for a device that reads it anew. A retired identity is not moved by
   anyone but whoever has its recovery key. *Settled by [1012](1012-the-policy-reviewed-settled-work-judged-once.md): it stands.*

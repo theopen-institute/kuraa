@@ -1134,7 +1134,7 @@ export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: it
  * to this device's request too (vouchAnswer.ts: it holds the key made for the request and your settings' key), left
  * where the device stopped as it kept it (the audit of 27 December).
  */
-const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'recovery-undone.json', 'signing.json', 'revoked.json', 'revoked-seen.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'vouch-answer.json', 'person-key.json', 'person-key-named.json', 'person-key-offered.json'];
+const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'recovery-undone.json', 'signing.json', 'revoked.json', 'revoked-seen.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json', 'vouch-answer.json', 'person-key.json', 'person-key-named.json', 'person-key-offered.json', 'move-in.json', 'settings-taken.json', 'backup-xwing.json'];
 
 /**
  * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each

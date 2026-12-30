@@ -380,6 +380,7 @@ on real devices.
   by a device pinned to one of the two, so a device already under a third that goes on from the greater does not
   take the lesser, and the workspace stays in two, unsaid. It takes two of the owner's devices each tidying by
   hand without having met (by itself none begins before it has compared records with another). Not built.
+  *Done in [1102](1102-the-beginning-the-owner-stands-by.md).*
 
 ## Later
 

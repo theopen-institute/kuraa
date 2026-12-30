@@ -155,4 +155,5 @@ kind's.
 - One Kuraa on a computer keeping a site's link at a time, as 0581 does for a tablet's.
 - Sites in a server device (a browser signed in to a server).
 - A Sites view beside Devices, and linking from a folder's menu.
+  *Partly built in [1086](1086-connections-a-line-each.md); left: a Sites view, and linking from a folder's menu.*
 - A site made again from a workspace that holds it.

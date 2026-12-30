@@ -406,6 +406,7 @@ In full in this file's history. In short:
   whose owner reads as the giver after the update is handed on again.
 - **Whether the owner may make a server of theirs the writer** (always on: what is not placed would last seconds).
   Recommended after 0.37, as the owner's choice for a workspace, and not in a sealed one.
+  *Settled: said in [1021](1021-the-writer-is-the-device-its-owner-says.md) too, and kept there.*
 - **Whether an appointment made with the recovery key outranks one made without**, which would keep a recovery
   over a thief who signs the owner's devices out, for one more rule.
 - **Whether retiring an identity (1010) is offered or deleted**, at 0.38. *The owner, 24 December:* it stays in

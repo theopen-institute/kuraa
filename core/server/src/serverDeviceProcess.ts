@@ -29,7 +29,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { forServerDevice, forgetHeld, lastResort, lockForProcess, optionFlags, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type OptionValue, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
+import { forServerDevice, forgetHeld, forgetKeyFile, lastResort, lockForProcess, optionFlags, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type OptionValue, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
 import { ServerDeviceKeyStore } from './serverDeviceVault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
@@ -563,6 +563,10 @@ class DeviceSide {
     // A device of its person's, by their identity's statement for it (0702), never a key held for them.
     const who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile'> = { vouched, person: null, revokedFile: join(dir, 'revoked.json') };
     const run = s.runCode;
+    const deviceKeyOf = (workspace: string) => {
+      if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
+      return join(dir, 'devices', `${workspace}.json`);
+    };
     this.hub = await startHub({
       root: join(dir, 'workspaces'),
       // Its own folder its person's (0781): the box and X-Wing keys its statement names (box.json, xwing.json, beside its
@@ -579,10 +583,9 @@ class DeviceSide {
       deviceCredentials: { folder: join(dir, 'credentials') },
       deviceName: `On ${s.server}`,
       ...(s.staticDir ? { staticDir: s.staticDir } : {}),
-      deviceKeyFor: (workspace) => {
-        if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
-        return serverDeviceKey(join(dir, 'devices', `${workspace}.json`));
-      },
+      deviceKeyFor: (workspace) => serverDeviceKey(deviceKeyOf(workspace)),
+      // Taken out of it and invited back, it joins as a new device, as the server does (0933).
+      forgetDeviceKey: (workspace) => forgetKeyFile(deviceKeyOf(workspace)),
       // Formats and features to read with, and what renders (0427 §6: the features that run code, their engines on
       // only where the server runs code, 0368, for its person alone: 0073, step 4b). The kinds of device where server devices keep their people's
       // credentials (0385: a tablet's pairing, 0427 §4), each on as its person and the server's owner set it (0950). The

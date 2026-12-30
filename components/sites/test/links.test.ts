@@ -248,6 +248,15 @@ describe('a site linked to a place (0873)', () => {
     expect((await outside.statuses()).every((b) => b.path.startsWith('Blog/'))).toBe(true);
   });
 
+  it('asked for its banners again and again with nothing linked here, lists the workspace’s files once', async () => {
+    let listed = 0;
+    const list = t.host.list;
+    t.host.list = () => (listed++, list());
+    const outside = t.part.contributes!.find((c) => c.point.id === 'kuraa.outside-links')!.contribution as OutsideLinks;
+    for (let n = 0; n < 5; n++) expect(await outside.statuses()).toEqual([]);
+    expect(listed).toBe(1);
+  });
+
   it('follows a link made here when its place is moved whole, as on another computer (0967)', async () => {
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
     await t.keep();

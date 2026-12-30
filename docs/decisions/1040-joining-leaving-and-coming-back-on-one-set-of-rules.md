@@ -263,8 +263,10 @@ The build installed on the owner's Mac and iPhone, on their real workspaces, the
 
 - Whether a workspace's primary device follows its owner's devices by itself, now that it names a device that lasts,
   or a policy that needs none (step 5).
+  *Settled by [1053](1053-the-primary-device-passed-on-by-itself.md): the primary device names the next.*
 - A device with no internet on a local network finds the others there by the workspace's secret still (the local
   network's key): one that missed two secrets is not found there until it has been online once.
+  *Settled by [1056](1056-a-workspaces-secret-that-stays.md): no secret is missed, as none is made after the first.*
 - A fork made in place keeps its folder's key, and asks a device first for the fork, then for the workspace it came
   from: with a device that holds both under one key, it has the fork's link alone.
   *Settled by [1069](1069-a-fork-is-a-workspace-of-its-own.md): a fork no longer asks for the workspace it came from.*
@@ -277,7 +279,7 @@ The build installed on the owner's Mac and iPhone, on their real workspaces, the
   it is here, the IP address included, and a later act kept open that gives a device a new key, for someone who
   needs to be rid of a person removed (Later).*
 - Whether a second device of yours may add and remove devices, so that the one keeping your identity is not the only one
-  that can.
+  that can. *Settled by [1041](1041-a-persons-key-and-three-acts.md): not now.*
 
 ## Later
 
@@ -288,10 +290,11 @@ The build installed on the owner's Mac and iPhone, on their real workspaces, the
   [1069](1069-a-fork-is-a-workspace-of-its-own.md): what is left is two folders of one workspace.)
 - A device removed while it had no link for a workspace, its connection held by another workspace, stays carried
   that workspace's sealed pack logs (ciphertext of later packs only) until the connection closes. Not built.
+  *Settled by [0868](0868-sealed-packs-on-refs-of-their-own.md): no pack log is written any more.*
 - Killed after a join finished and before it is listed, the folder is removed and joined again, which needs a
   member on though the device is in: with the journal.
 
-- Step 1's rest, now that the folders of before are under the device's one key (3b).
+- Step 1's rest, now that the folders of before are under the device's one key (3b). *Done here (step 3b).*
 - One connection for TCP and the local network too, and the `also` tunnels deleted.
 - The limits before a device is let in (what it may send, how many wait) counted for a connection, not for each
   workspace on it.
@@ -338,18 +341,21 @@ The build installed on the owner's Mac and iPhone, on their real workspaces, the
 - **Before 1041 is built on it** (the owner, 2026-12-26): the transport half as it stands tried as a build that is
   not published, on copies of the owner's and Mateo's real state, with a server among them; and the trial on devices
   done once more on the whole before the release. What it needs is put to the owner first; nothing of theirs is
-  touched without their word.
+  touched without their word. *Done: tried on 26 December 2026, and released in 0.38.0.*
 - The trial on a copy of real state: `dev/scripts/trial-on-copy/` (its README says how the copy is made and kept
   apart, and how the Keychain is asked). *Run on the owner's Mac (2026-12-26) on one workspace shared with a second person
   and two servers: carried to the device's one key, opened with its 7 devices and 2 servers read as in, no one read
   as removed; a server of the trial's joined by a link and was sent every device's sealed packs. Every connection
   beyond the computer was refused. Not yet: the owner's other workspaces, the second person's Mac, and two real
   devices meeting, which a copy cannot show. Its README says the rest, and what went wrong with the Keychain first.*
+  *Done on 26 and 28 December 2026.*
 - **A computer restored from a backup, or moved to a new one** (found by the trial on a copy, 2026-12-26; older
   than this record): the logs sealed packs travel in (hypercore's, in each repository's `kuraa/pack-logs`) carry a
   mark of the disk they were made on, and refuse to open from a copy ("Invalid device file, was modified"), as two
   copies of one log must never both write. A Mac restored by Time Machine or brought over by Migration Assistant is
   such a copy: its sealed packs would then go to no one and come from no one, said only in the log. To decide: that
   device's logs begun anew under a key of their own as the mark is found wrong, and said in Health. Not built.
+  *Settled by [0868](0868-sealed-packs-on-refs-of-their-own.md): work travels on chains, which open from any copy.*
 - **No merge and no release** (the owner, 2026-12-26) until the trials have run as tests against the branch, and the
   owner's and Mateo's devices have been carried once from a copy of their real state, with a server among them.
+  *Done: the trials ran, and it is released in 0.38.0.*

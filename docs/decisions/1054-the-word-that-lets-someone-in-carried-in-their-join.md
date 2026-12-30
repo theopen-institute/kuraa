@@ -76,5 +76,6 @@ the link used for good, which a further rule then let its own holder past.
   a workspace with a policy only an admin's device makes a link, so the record adds nothing there; it is still what a
   workspace without a policy reads. It goes with those.
 - **One journal for a way in** ([1040](1040-joining-leaving-and-coming-back-on-one-set-of-rules.md), Later).
+  *Settled: said in [1064](1064-one-answer-each.md) too, and kept there.*
 - **A live ask to join without an admin's device on**, where there is no server: weighed as (b) in "Authority one
   way" and not taken, as it loosens 0711.

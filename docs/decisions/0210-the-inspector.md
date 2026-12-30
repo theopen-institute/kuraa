@@ -145,6 +145,8 @@ Additions, so the major stays 2 (2.2 to 2.4 went to other changes merged first):
 
 - Comments, footnotes and past versions (snapshots) as sections of the inspector: they are still the side
   panel's and the history's.
+  *Partly built in [0210](0210-the-inspector.md); left: comments, footnotes and past versions; History itself is a
+  section.*
 - A floating inspector in composition mode.
 - Renaming the Label and Status fields themselves ("POV" for Label), and labels' colours chosen by hand.
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.

@@ -82,4 +82,5 @@ shape needs.
 
 - Keys to move between panes (to the one left, right, above, below), and to move a pane by the keyboard alone, other
   than its menu's edges.
+  *Partly built in [0993](0993-keys-for-the-tabs-and-the-panes.md); left: keys by direction, and moving a pane.*
 - A pane dragged onto a pane's tab strip (its tabs into that pane).

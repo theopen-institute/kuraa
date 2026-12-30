@@ -104,3 +104,4 @@ is updated. Servers first.
   sentence between block and word would make them smaller; where sentences end depends on the language, so it
   wants a rule that is the same on every device.
 - **Moves and renames outside Kuraa**, of files (0222) and of folders: as before.
+  *Settled: said in [0222](0222-kuraa-makes-its-own-merges.md), and kept there.*

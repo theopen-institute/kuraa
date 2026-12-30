@@ -52,7 +52,7 @@ nothing is read from it or written by it.
 every app itself, for its app switcher. This one is in the app's caches, in no backup, readable only while the phone is
 unlocked, and deleted once the page is there in front.
 
-## What was tried and is not done
+## What was tried, for no gain
 
 - **Less of the host's code at the start.** The libraries for PDFs and fonts (6.7 MB) kept out of what is read, and the
   code packed so that Bare does not look through it for imports: 434, 432 and 434 ms to read it on a Mac, no gain.
@@ -81,5 +81,6 @@ unlocked, and deleted once the page is there in front.
 - Measured on an iPhone, by the log's lines. *Done in [1096](1096-no-picture-of-the-last-screen.md)*.
 - The desktop app's page loaded while its hub gets ready, as the hub now allows.
 - The page's files served by the app itself, before the host's code is read: a second or more on the iPhone.
+  *Settled: said in [1100](1100-the-page-starts-as-it-was-left.md) too, and kept there.*
 - Bare's TCP tells that a server has closed before it has let go of it, and refuses a new one made at the same place in
   memory meanwhile: its authors to be told. `portFree` waits a turn for it.

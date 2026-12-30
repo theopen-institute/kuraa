@@ -14,7 +14,7 @@ to go with the AGPL (`--check` fails on one).
 
 - Node 24 or later, and pnpm (`corepack enable pnpm`)
 - git, for the tests (they check what the host wrote with git itself); for the host, optional: it uses it, where it is
-  installed, for what the program does better (serving `/git`, tidying, remotes with your own sign-in, GPG signing:
+  installed, for what the program does better (serving `/git`, tidying, remotes with your own sign-in:
   [0248](../decisions/0248-libgit2-the-core-git-beside-it-on-servers.md))
 - pandoc, optional: the format oracle tests skip with a warning without it
 

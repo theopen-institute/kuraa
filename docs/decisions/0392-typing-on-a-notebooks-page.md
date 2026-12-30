@@ -5,6 +5,10 @@ changes: [0252]
 ---
 # 0392 · Typing on a notebook's page in the Devices view
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1104](1104-small-open-items-the-host.md).
+<!-- /made -->
+
 A text tool beside the pen and the eraser: a reMarkable notebook's typed text typed on where it is on the page, in
 the tablet's paragraph styles, written to the tablet as the linked notebook's text is
 ([0252](0252-a-tablets-pages-written-from-kuraa.md), step 5). Revises 0252's *A notebook's typed text: both ways,
@@ -69,3 +73,4 @@ Both were in 0252 step 5's `textEdit`, and touched a linked notebook too:
   tablet, not the same.
 - **A character outside the Basic Multilingual Plane** (an emoji) before an edit's place: the tablet counts ids by
   UTF-16 unit, the edit's character diff by code point; as for a linked notebook, untried.
+  *Done in [1104](1104-small-open-items-the-host.md).*

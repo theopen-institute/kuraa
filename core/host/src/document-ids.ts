@@ -15,6 +15,15 @@ const ID_FIELDS = new Set(Object.keys(documentIdFields('-')));
 /** What giving ids needs of the host. */
 export type DocumentIdsPort = Pick<HostPorts, 'features' | 'parameters' | 'typeFor' | 'belongsTo' | 'workspaceIndex' | 'log' | 'peers' | 'serial' | 'requireWritable' | 'setHeader' | 'commitPaths' | 'textAt' | 'refFor'>;
 
+/** The id a document's text carries, as its type reads its header; null for none. */
+export function idCarried(host: Pick<HostPorts, 'typeFor'>, path: string, text: string): string | null {
+  try {
+    return documentIdIn(host.typeFor(path)?.header?.read(text));
+  } catch {
+    return null;
+  }
+}
+
 /** The ids of a workspace's documents, given and kept unique. */
 export class DocumentIds {
   /** Copies on the disk looked at one at a time, in the order they were heard of: the second of two sees the first's. */
@@ -26,15 +35,6 @@ export class DocumentIds {
   private carries(path: string): boolean {
     if (this.host.parameters().naming === 'file') return false;
     return !!this.host.typeFor(path)?.header && this.host.belongsTo(path) === null;
-  }
-
-  /** The id a document's text carries, as its type reads its header; null for none. */
-  private idIn(path: string, text: string): string | null {
-    try {
-      return documentIdIn(this.host.typeFor(path)?.header?.read(text));
-    } catch {
-      return null;
-    }
   }
 
   /** The documents other than `path` that carry `id` now, as the workspace's index reads them. */
@@ -49,7 +49,7 @@ export class DocumentIds {
    */
   async fieldsFor(path: string, text: string, taken: Set<string> = new Set()): Promise<Record<string, string | null>> {
     if (!this.carries(path)) return {};
-    const own = this.idIn(path, text);
+    const own = idCarried(this.host, path, text);
     if (own && !taken.has(own) && !(await this.others(own, path)).length) {
       taken.add(own);
       return {};
@@ -87,7 +87,7 @@ export class DocumentIds {
     const id = (await index.document(path))?.id ?? null;
     if (!id) return;
     const committed = await this.host.textAt(this.host.refFor(path), path).catch(() => null);
-    if (committed !== null && this.idIn(path, committed) === id) return;
+    if (committed !== null && idCarried(this.host, path, committed) === id) return;
     // Each as it is now: one the index read before it moved is not the original.
     let of: string | null = null;
     for (const other of (await this.others(id, path)).sort()) {

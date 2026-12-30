@@ -55,4 +55,5 @@ were in. A server keeping the identity (0611) is one answer; another is for thos
   there, each deciding for themselves. *Done in [0688](0688-a-workspace-founded-again.md).*
 - **The mark elsewhere.** History, comments and authorship still show the old identity's name alone. Comments and
   annotations since [0689](0689-continuity-carried-further.md); history not.
+  *Partly built in [0689](0689-continuity-carried-further.md); left: History.*
 - **A request from the new identity**, rather than an admin choosing from the list: 0689. *Done in [0689](0689-continuity-carried-further.md).*

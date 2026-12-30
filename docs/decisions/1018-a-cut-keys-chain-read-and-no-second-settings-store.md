@@ -87,5 +87,6 @@ And two from the audit of the same day, *built*, both in 0.36 too:
 
 - Each try copies from the one device that vouched (or the server a recovery found). It could ask any device of
   yours, as a workspace's copy does (`also`), once the store's records name them.
+  *Done here: up to eight other devices of yours are asked beside it.*
 - A try looks for two minutes of every three while none is open. On a phone that may want a longer pause after the
-  first few.
+  first few. *Done here: the pause doubles with each try, up to 15 minutes.*

@@ -347,6 +347,7 @@ open tasks to continue"*):
 - Step 8: listed components of others, by hash, then by their own key off the iPhone.
 - Step 7: the iPhone under 4.7, then TestFlight's external review.
 - A ruleset for the app's own `v*` tags, as `component/*` has (*Component releases*): none is there yet.
+  *Done on 20 December 2026: the ruleset for `v*` is on GitHub (the wiki's Releasing).*
 - A component replaced inside a running host, without starting it again: the host keeping what each component brought
   (its routes, services, points' providers, rounds, formats), and taking it out. Not worth it while starting the host
   again takes a second.

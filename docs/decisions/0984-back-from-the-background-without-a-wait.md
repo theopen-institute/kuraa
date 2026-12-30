@@ -73,6 +73,8 @@ that answers, the page comes back in some 20 ms and twenty small requests. What 
 - What a second host does where the first had not ended in ten seconds: it may find the app's port still held and
   serve at another, where the page has kept nothing.
 - Whether Bare tells the host it is back where the app returns within its 25 s of lingering.
+  *Answered in [1083](1083-where-the-host-listens-let-go-of-as-the-app-leaves.md): it does, as tried in the
+  Simulator, away 1 and 20 seconds.*
 
 ## Later
 
@@ -86,4 +88,6 @@ that answers, the page comes back in some 20 ms and twenty small requests. What 
 - Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.
 - The render page looked at on coming back, as the app's page is.
 - The offline line shown 3.5 s after a connection is made anew, whatever the host is doing.
+  *Done in [1015](1015-the-iphones-reports-of-23-december.md): 12 seconds for the app's own host, counted from the
+  return.*
 - `Hub.suspend` and `resume` given a limit: a save or a device's connection that never ends holds the next.

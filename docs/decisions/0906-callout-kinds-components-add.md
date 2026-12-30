@@ -80,3 +80,5 @@ the editor draws and makes, beside one no component adds).
 - The page reads formats' own points from the manifests it is passed: Kuraa's own formats. A format from elsewhere
   that provides a point of its own has its contributions gathered on the host but not yet on the page.
 - The importers (Obsidian, Notion) still map their callouts to Quarto's five.
+  *Answered: neither does. Obsidian's callouts keep their own names ([0197](0197-importing-from-obsidian.md)), and
+  Notion's name no kind.*

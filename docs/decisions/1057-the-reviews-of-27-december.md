@@ -6,7 +6,7 @@ changes: [1048, 1050, 1052, 1053, 1054]
 # 1057 · The reviews of 27 December
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1061](1061-out-without-a-word-said.md) and [1064](1064-one-answer-each.md).
+> Changed by [1061](1061-out-without-a-word-said.md), [1064](1064-one-answer-each.md) and [1104](1104-small-open-items-the-host.md).
 <!-- /made -->
 
 **Status: done (2026-12-27).** Three reviews read what came after 0.38.0 (records 1043 to 1056): two of the policy
@@ -90,8 +90,9 @@ Comments that 1054 and 1056 made untrue are made true (`members.ts`, `continuity
   *Done in [1064](1064-one-answer-each.md), for the join that waits; a welcome to a device not joining is still dropped.*
 - The server sign-in and Kuraa Notes still offer a kept key from a device that knows it was removed; the Settings
   door and the CLI's recovery hold no backup key before the settings key is made anew.
+  *Done in [1104](1104-small-open-items-the-host.md); not in the CLI's recovery, on a host on its own, which keeps no settings.*
 - Other files a sign-out leaves (`move-in.json`, `moves-made.json`, `moved-without.json`, `settings-taken.json`,
-  `backup-xwing.json`): read which hold secrets.
+  `backup-xwing.json`): read which hold secrets. *Done in [1104](1104-small-open-items-the-host.md): none does; the three still written are deleted too.*
 - An appointment over a signed-out primary device is read by the records a device holds (`checkpoints.ts`): two
   devices holding different records can read it differently until they meet.
 - The architecture the third review asks for: facts the log rests on that only grow; one function for "was this

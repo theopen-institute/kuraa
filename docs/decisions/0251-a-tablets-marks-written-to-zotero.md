@@ -392,3 +392,4 @@ between, is not found whole by the glyphs drawn next to each other.
 - **Linked files** (an attachment Zotero keeps only on the person's computer): its web API cannot reach them; the
   desktop app's local API could (0177).
 - **Group libraries**: only where the key may write.
+  *Done here: written only where the key may write, and refused with the reason elsewhere.*

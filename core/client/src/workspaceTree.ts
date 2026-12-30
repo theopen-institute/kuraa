@@ -100,8 +100,9 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
    * The file list asked for again. `features`: whether which features are on may have changed with the files, so they
    * are asked again too (a merge, a sync, files brought in); not where nothing in `.kuraa/` changed, nor on the list's
    * first asking, when they are asked for beside it (0911: the features asked three times as a workspace opened).
+   * `keepError`: what was just said to be wrong stays said (1118), where a list read well otherwise takes it away.
    */
-  async function refreshTree(selectPath?: string | null, o: { features?: boolean } = {}) {
+  async function refreshTree(selectPath?: string | null, o: { features?: boolean; keepError?: boolean } = {}) {
     const asked = api.value;
     const from = state.path.value;
     const n = ++treeAsked;
@@ -116,7 +117,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         startMark('files');
         folderMarks.value = tree.folders ?? [];
         orders.value = tree.orders ?? {};
-        state.error.value = null;
+        if (!o.keepError) state.error.value = null;
         state.settleCutOff(new Set(tree.files.map((f) => f.path)), new Set(openPaths()));
         // From the list as the page last had it (1100), no tab is closed: the host's says what is gone, a moment later;
         // one that says the same is not taken again (onOtherwise, below), so its tabs are closed as it says so.
@@ -234,7 +235,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     const asked = done();
     if (!openPaths().some((open) => from.some((f) => open === f || open.startsWith(`${f}/`))) && !clash(from, folder)) for (const f of from) showMoved(f, folder, names);
     const ok = (await asked) ?? false;
-    if (!ok) await refreshTree();
+    if (!ok) await refreshTree(undefined, { keepError: true });
     return ok;
   }
   /** Whether two would have one path in the folder: two moved there, or one moved and one there already. */

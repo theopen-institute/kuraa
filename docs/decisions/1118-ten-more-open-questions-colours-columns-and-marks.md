@@ -63,3 +63,4 @@ changes: [0096, 0142, 0149, 0150, 0179, 0210, 0216, 0220, 0413, 0999]
 - A file moved to where one of its name is was shown there until refused, and could leave its row drawn twice. It is not
   shown there now.
 - A folder dropped on a set, which takes none, went to the end of the top level, whose order was then kept. It stays.
+- Why a move was refused was taken off the screen at once, as the file list was read again. It stays until it is closed.

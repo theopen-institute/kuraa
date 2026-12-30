@@ -390,6 +390,7 @@
       "components.page.noLevel": "Always on where this host has it.",
       "components.page.notInUse": "Its settings show here once it’s on.",
       "components.page.notInUseNoWorkspace": "Its settings show here once it’s on in an open workspace.",
+      "components.page.notifications": "Notifications",
       "components.page.off": "Off",
       "components.page.on": "On",
       "components.page.onForYou": "On for you",

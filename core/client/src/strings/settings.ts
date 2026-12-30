@@ -533,6 +533,8 @@ export const settingsStrings = {
       withIt: 'With it',
       whereOn: 'Where it is on',
       settings: 'Settings',
+      /** Its kinds of notification, a switch each (1114 §7). */
+      notifications: 'Notifications',
       keys: 'Your keys',
       thisComputer: 'On this computer',
       noLevel: 'Always on where this host has it.',

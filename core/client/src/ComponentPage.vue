@@ -129,6 +129,8 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       </ComponentPanel>
     </section>
 
+    <!-- Its kinds of notification, a switch each (1114 §7): yours, the same switches as under Notifications. -->
+    <slot name="kinds" />
     <!-- Your keys for it (0298): yours alone, whichever level it is on at. -->
     <section v-if="credentials.length" class="settings-part" data-testid="component-keys">
       <h4>{{ S.components.page.keys }}<HelpTip :text="credentialNote" :about="S.components.page.keys" /></h4>

@@ -1,6 +1,6 @@
 import { Node, Mark, Schema } from 'prosemirror-model';
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { Json, ServicePoint, AnyTranslation, Anchor, ContributionPoint, Contributed, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, Contribution, Offer, NotificationListed, NoticeKindGroup } from '../feature-kit/index.js';
+import { Json, ServicePoint, AnyTranslation, Anchor, ContributionPoint, Contributed, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, Contribution, Offer, NotificationListed } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { OpenDocumentHeader, ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles } from '../format-kit/index.js';
@@ -3998,11 +3998,6 @@ interface PageNotificationsService {
     open(key: string): boolean;
     /** The name of the workspace one is of, where that is not the one open in this window; null otherwise. */
     workspaceOf(key: string): string | null;
-    /**
-     * The kinds a person may turn off (1113 §4; 1114 §7), by the component that declares them, the core's first: for
-     * who draws their switches. Empty where the device keeps no list. @since kuraa.page.notifications 1.1
-     */
-    kinds(): Promise<readonly NoticeKindGroup[]>;
     /**
      * Whether this device interrupts its person (1114 §7: *Notifications on this device*: the system's notifications);
      * the list stays either way. Null where it is not this page's to say (the device keeps no settings of its own, or

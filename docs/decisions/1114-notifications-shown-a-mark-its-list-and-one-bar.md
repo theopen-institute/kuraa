@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; step 2; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; step 6 but for the switches on each component's own page.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; step 2; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5; step 6.**
 
 ## What there is
 
@@ -137,23 +137,21 @@ this device* is on.
    from the list as the page gives it, so wherever files are shown: beside each document of the open workspace
    that an event not yet seen is about, until it is seen (its document opened in front of you, or the list opened,
    as opening it is seeing) or dismissed. With the component off, no dot.*
-6. Settings › Notifications. *Built, of this: the kinds by component, a switch each, labels only, drawn by the
-   Notifications component from what the manifests in use declare (the hub's `/hub/api/notifications/kinds`, the
-   page's `kuraa.page.notifications` 1.1 `kinds()`), the core's first under "Kuraa"; and a kind turned off none at
-   all: the hub asks the notices' listeners in use which kinds are wanted (`wanted`, `kuraa.notices` 1.2: the
-   switches stay the component's to keep, in the person's settings, so the core names no component), gives its
-   pages none of a kind not wanted, and keeps no event of one, so that nothing is new on the day it is turned on
-   again; a condition is kept while true and given again then. What needs you (`needs`) has no switch and is never
-   asked about (my reading of 1113 §1's "some notifications must be seen"). With the component off there are no
-   switches and every kind is wanted. **Notifications on this device**: a setting of the device's, kept by its hub
+6. Settings › Notifications. *Built: the kinds, a switch each, labels only, are one of your settings, the core's to
+   keep (`noticeKinds`, carried between your devices as the others are; owner, 2026-12-30: the core keeps the
+   switches), and the core's to draw (`SettingsNoticeKinds.vue`): under Settings › Notifications every kind the
+   components in use declare, by component, the core's first under "Kuraa" (the hub's
+   `/hub/api/notifications/kinds`); and on each component's own page, its own (1027): one setting, shown twice. A
+   kind turned off is none at all: the hub tells the notices' listeners none of it, gives its pages none of it, and
+   keeps no event of it, so that nothing is new on the day it is turned on again; a condition is kept while true
+   and given again then. So with the Notifications component off, a kind off is still off. What needs you
+   (`needs`) has no switch. The switches as System notifications kept them before (among its own settings for you)
+   are still read, until 0.42. **Notifications on this device**: a setting of the device's, kept by its hub
    (`/hub/api/notifications/here`, its owner's to change), on unless turned off; off, the hub tells the notices'
-   listeners nothing (no system notification, nothing told to pages not in front) and looks for nothing to tell,
-   and the list stays; drawn first among the switches, where the page is the device's owner's. The component is
-   still a device's (Components › Device), and off there it takes the list with it: whether it becomes a person's,
-   now that the device has a switch of its own, is not decided. Left: the same switches on each component's own
-   page (1027); "not worked out" (a part asking whether its kind is
-   wanted before it works anything out); the window's own (an update, the recovery key), which no switch reaches
-   until the hub raises them.*
+   listeners nothing and looks for nothing to tell, and the list stays; drawn by the Notifications component in
+   its panel, with the system's permission (`kuraa.page.notifications` 1.1: `here`, `setHere`). Left: "not worked
+   out" (a part asking whether its kind is wanted before it works anything out); the window's own (an update),
+   which no switch reaches.*
 7. The number on the icon.
 
 ## Not decided

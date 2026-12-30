@@ -1,7 +1,6 @@
 // System notifications' page part (0391; 0417 §3): a device's feature (0417 §10), on or off in Settings › Components;
-// on its page there, your switches, one for each kind a component in use declares (1113 §4; yours: kept with your
-// settings, `ctx.you`, so the kinds you turned off are off on every device of yours that has it on: none at all there,
-// 1114 §7, as its host half says which are wanted), and asking you once,
+// on its page there, whether this device interrupts you (1114 §7; the kinds' switches are the core's, one of your
+// settings), and asking you once,
 // while Kuraa is in front, whether the system may show them (a phone asks only then; a browser only from a click, so
 // its panel has a button for it). Where the host has no app of its own (a server, a browser's), it tells the pages of
 // the workspace, and this shows it through the page's own notifications, only while the page is not in front. And the
@@ -11,7 +10,6 @@
 // Sealed (0426): it imports only the page's kit and its own files; what it draws is its own (`notifications-…`,
 // styles.css) or feature-ui's common classes (`pref-check`, `pref-hint`, `muted`, `empty`).
 // dev/tools/component-test/test/sealed.test.ts checks it as a component from elsewhere.
-import { noticeKindOn, type FeatureSettings, type NoticeKindDeclared } from '@kuraa-writer/feature-kit';
 import { contribute, definePage, KURAA_FILE_MARKS, KURAA_PAGE_NOTIFICATIONS, SHELL_NOTIFICATIONS, SHELL_SETTINGS, type FileMark, type PageContext, type PageNotificationsService } from '@kuraa-writer/page-kit';
 import type { SystemNotification } from '@kuraa-writer/platform-kit';
 import { freshPaths, mountList } from './list.js';
@@ -30,10 +28,7 @@ export function withdrawnOf(message: unknown): string | null {
   return typeof tag === 'string' && tag ? tag : null;
 }
 
-/**
- * Your switches (1113 §4; 1114 §7): one for each kind a component in use declares, under its component's name, a
- * label each; on unless turned off, or off until turned on, as declared. And asking the system where it can.
- */
+/** What is this device's (1114 §7): whether it interrupts you, and asking the system where it can. The kinds' switches are the core's. */
 function mountSettings(el: HTMLElement, ctx: PageContext, list: PageNotificationsService | null): () => void {
   el.classList.add('notifications-settings');
   let stopped = false;
@@ -59,34 +54,6 @@ function mountSettings(el: HTMLElement, ctx: PageContext, list: PageNotification
     },
     () => undefined,
   );
-  const kinds = document.createElement('div');
-  el.append(kinds);
-  let boxes: (readonly [NoticeKindDeclared, HTMLInputElement])[] = [];
-  void list?.kinds().then(
-    (groups) => {
-      if (stopped) return;
-      boxes = groups.flatMap((group) => {
-        if (!group.kinds.length) return [];
-        const name = document.createElement('p');
-        name.className = 'notifications-group';
-        name.textContent = group.name;
-        kinds.append(name);
-        return group.kinds.map((kind) => {
-          const row = document.createElement('label');
-          row.className = 'pref-check';
-          const box = document.createElement('input');
-          box.type = 'checkbox';
-          box.dataset.testid = `notifications-${kind.id}`;
-          box.addEventListener('change', () => ctx.you.set({ ...ctx.you.get(), [kind.id]: box.checked }));
-          row.append(box, ` ${kind.label}`);
-          kinds.append(row);
-          return [kind, box] as const;
-        });
-      });
-      show(ctx.you.get());
-    },
-    () => undefined,
-  );
   const notify = ctx.platform('notify');
   const said = document.createElement('p');
   said.className = 'pref-hint';
@@ -106,11 +73,8 @@ function mountSettings(el: HTMLElement, ctx: PageContext, list: PageNotification
     said.textContent = S.none;
   }
   el.append(said);
-  const show = (s: FeatureSettings) => boxes.forEach(([kind, box]) => (box.checked = noticeKindOn(s, kind.id, kind)));
-  const stop = ctx.you.onChanged(show);
   return () => {
     stopped = true;
-    stop();
   };
 }
 

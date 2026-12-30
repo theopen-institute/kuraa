@@ -256,6 +256,8 @@ declare const CORE_NOTICE_KINDS: readonly NoticeKindDeclared[];
 declare const noticeKindAlways: (kind: string) => boolean;
 /** A component's kinds, as their switches are shown together under its name (1113 §4; 1114 §7): the core's under the app's. */
 interface NoticeKindGroup {
+    /** Its component's id; null: the core's. */
+    component: string | null;
     name: string;
     kinds: NoticeKindDeclared[];
 }

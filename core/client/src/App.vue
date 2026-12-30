@@ -17,7 +17,7 @@ import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { isComplete, loadSettings, type Settings } from './settings.js';
 import { useNameInFiles } from './nameInFiles.js';
-import { makeYourSettings } from './yourSettings.js';
+import { makeYourSettings, YOUR_SETTINGS } from './yourSettings.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
@@ -154,6 +154,7 @@ for (const b of props.blocks ?? []) {
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
 /** Your settings as this browser keeps them, each a row of one table (1000 S8, yourSettings.ts); changed, sent with `you`. */
 const yours = makeYourSettings({ settings, changed: (some) => you.change(some) });
+provide(YOUR_SETTINGS, yours);
 const { editorsOff, editingIn, personFeatures, personFeaturesIn } = yours.value;
 // The formats: the app's own and components' (0196, step 7), those the host has on, which open as source for
 // this person, and a file's type by them (formats.ts).
@@ -1508,7 +1509,6 @@ const notificationsService: PageNotificationsService = {
     return !!n && openNotification(n, 'list');
   },
   workspaceOf: (key) => elsewhereName(allNotifications.value.find((l) => l.key === key)),
-  kinds: async () => (await hubApi.value?.notifications.kinds()) ?? [],
   here: async () => (await hubApi.value?.notifications.here()) ?? null,
   setHere: async (on) => void (await hubApi.value?.notifications.setHere(on)),
 };

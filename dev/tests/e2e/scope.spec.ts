@@ -58,9 +58,21 @@ test('Settings › Components, Device: a feature of this device’s, its setting
     await expect(on).toBeChecked();
     // Its settings for this device, on its page and in Notifications, the same card (1027); switched on its page.
     await openComponentPage(page, 'notifications');
-    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
+    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-here')).toBeVisible();
     await page.getByTestId('settings-tab-notifications').click();
-    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
+    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-here')).toBeVisible();
+    // The kinds of notification, yours, a switch each (1114): the core's part of the topic, kept with your settings.
+    const comments = page.getByTestId('notice-kinds').getByTestId('notice-kind:comments');
+    await expect(comments).toBeChecked();
+    await comments.uncheck();
+    await expect(comments).not.toBeChecked();
+    // One setting, shown twice: on the component's own page too.
+    await page.getByTestId('settings-tab-components').click();
+    await page.getByTestId('subpanel-back').click();
+    await componentsTab(page, 'workspace');
+    await openComponentPage(page, 'comments');
+    await expect(page.getByTestId('component-notice-kinds').getByTestId('notice-kind:comments')).not.toBeChecked();
+    await page.getByTestId('settings-tab-notifications').click();
     // There, whose card it is, and the way to its page.
     await expect(page.getByTestId('topic-from-notifications')).toHaveText('System notifications');
     await page.getByTestId('topic-from-notifications').click();
@@ -74,7 +86,7 @@ test('Settings › Components, Device: a feature of this device’s, its setting
     await expect(card).toContainText('System notifications');
     await expect(page.getByTestId('feature-device-notifications')).toHaveCount(0);
     await card.getByTestId('topic-turn-on-notifications').click();
-    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
+    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-here')).toBeVisible();
     await page.getByTestId('settings-tab-components').click();
     await expect(switched).toBeChecked();
     await switched.uncheck();

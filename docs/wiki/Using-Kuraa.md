@@ -337,7 +337,7 @@ component brings them, before **Components**, where all of them are turned on an
 - **Editor**: smart punctuation, the formatting bar, how each kind of document opens (as formatted text or as source), and Composition
   mode;
 - **Notifications**: which kinds of notification you want, a switch each, under the name of the component each
-  comes from (Kuraa's own first). A kind turned off is none at all: not in the list, not said by the system, on
+  comes from (Kuraa's own first); a component's own are on its page too. A kind turned off is none at all: not in the list, not said by the system, on
   every computer and phone of yours. What needs you (a question only you can answer, work of yours at risk) has no
   switch. First among them, **Notifications on this device**, for this computer or phone alone: off, it does not
   interrupt you (the system says nothing), and the list is still there;

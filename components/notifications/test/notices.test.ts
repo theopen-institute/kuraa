@@ -57,33 +57,11 @@ describe('notices (0391)', () => {
     expect(await tell(null, { kind: 'update', title: 'x' }, a.w)).toBe('unshown');
   });
 
-  it('says none of a kind turned off in its settings, nor one that is not a notice', async () => {
-    const kindOff = ways({ shows: true, settings: { comments: false } });
-    expect(await tell('w1', { kind: 'comments', title: 'x' }, kindOff.w)).toBe('off');
-    expect(await tell('w1', { kind: 'done', title: 'x' }, kindOff.w)).toBe('shown');
-    expect(await tell('w1', { kind: 'Made Up', title: 'x' }, kindOff.w)).toBe('off');
-    expect(await tell('w1', { kind: 'done', title: '  ' }, kindOff.w)).toBe('off');
-  });
-
-  it('says one of a kind declared off only once the person turned it on (1113 §4)', async () => {
-    const declared = { id: 'acme.cloud.synced', label: 'A sync finished', off: true };
-    expect(await tell('w1', { kind: 'acme.cloud.synced', title: 'Synced' }, ways({ shows: true }).w, declared)).toBe('off');
-    expect(await tell('w1', { kind: 'acme.cloud.synced', title: 'Synced' }, ways({ shows: true, settings: { 'acme.cloud.synced': true } }).w, declared)).toBe('shown');
-    // As the hub tells it: the kind's declaration with the notice said.
-    const viaHub = ways({ shows: true });
-    await noticesListener().heard({ kind: 'said', workspace: 'w1', notice: { kind: 'acme.cloud.synced', title: 'Synced' }, declared }, viaHub.w);
-    expect(viaHub.shown).toEqual([]);
-  });
-});
-
-describe('the kinds wanted (1114 §7)', () => {
-  it('are those not turned off, and those declared off only once turned on: what the hub asks before it lists or keeps one', async () => {
-    const wanted = noticesListener().wanted!;
-    const { w } = ways({ settings: { comments: false, 'acme.cloud.synced': true } });
-    expect(await wanted({ id: 'comments', label: 'Comments and replies' }, w)).toBe(false);
-    expect(await wanted({ id: 'done', label: 'Long renders and runs done' }, w)).toBe(true);
-    expect(await wanted({ id: 'acme.cloud.synced', label: 'A sync finished', off: true }, w)).toBe(true);
-    expect(await wanted({ id: 'acme.cloud.synced', label: 'A sync finished', off: true }, ways({}).w)).toBe(false);
+  it('says none that is not a notice; which kinds the person wants is the hub’s to say (1114 §7), whatever its own settings hold', async () => {
+    const a = ways({ shows: true, settings: { comments: false } });
+    expect(await tell('w1', { kind: 'comments', title: 'x' }, a.w)).toBe('shown');
+    expect(await tell('w1', { kind: 'Made Up', title: 'x' }, a.w)).toBe('off');
+    expect(await tell('w1', { kind: 'done', title: '  ' }, a.w)).toBe('off');
   });
 });
 

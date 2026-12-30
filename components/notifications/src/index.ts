@@ -1,8 +1,7 @@
 // System notifications' host half (0391; 0628): what becomes of the hub's events (host-kit's `NOTICES`). The hub tells
 // it every notice said (a comment on a document of yours, an update ready), every render and run of this device's that
 // ended, and how the open workspaces' sync stood each time it looked; this decides what the person hears of while Kuraa
-// is not in front: none of a kind they turned off (their settings of this component, kept with yours: and none of
-// that kind in the device's list either, as it tells the hub which are wanted, 1114 §7); a render or run
+// is not in front (none of a kind they turned off: the hub tells it none, 1114 §7); a render or run
 // only where it took long enough that they may have gone to something else; sync trouble only once it has lasted an
 // hour, and once for each time it starts, and taken away again once it is over (0651: it syncs again, and a warning
 // left in the system's list would say it does not). It shows each through the device's app (`notify`) where there is
@@ -12,7 +11,7 @@
 // A device's feature (0417 §10): the hub reads its listener where this device has it on, never on a server.
 //
 // Sealed (0426): it imports only the host's kit and its own words.
-import { contribute, defineHost, noticeKindOn, noticeOf, NOTICES, type Notice, type NoticeEvent, type NoticeKindDeclared, type NoticeListener, type NoticeWays, type ShownNotification, type SyncTrouble } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, noticeOf, NOTICES, type Notice, type NoticeEvent, type NoticeListener, type NoticeWays, type ShownNotification, type SyncTrouble } from '@kuraa-writer/host-kit';
 import { S } from './strings.js';
 
 /** How long a render or a run must take for its end to be told (`done`): long enough to have gone to something else. */
@@ -29,11 +28,10 @@ const tagOf = (notice: Notice) => notice.tag ?? `${notice.kind}:${Date.now().toS
 
 /**
  * A notice of a workspace's (a click opens its document), or of none (an update): shown, told to the pages, or not.
- * `declared`: its kind as declared (1113 §4), where it is off until the person turns it on.
  */
-export async function tell(workspace: string | null, given: Notice, ways: NoticeWays, declared?: NoticeKindDeclared): Promise<NoticeOutcome> {
+export async function tell(workspace: string | null, given: Notice, ways: NoticeWays): Promise<NoticeOutcome> {
   const notice = noticeOf(given);
-  if (!notice || !noticeKindOn(await ways.settings(), notice.kind, declared)) return 'off';
+  if (!notice) return 'off';
   const person = ways.person;
   const n: ShownNotification = {
     title: notice.title,
@@ -125,7 +123,7 @@ export function noticesListener(now: () => number = Date.now): NoticeListener {
   return {
     async heard(event: NoticeEvent, ways: NoticeWays) {
       if (event.kind === 'said') {
-        await tell(event.workspace, event.notice, ways, event.declared);
+        await tell(event.workspace, event.notice, ways);
       } else if (event.kind === 'done') {
         const n = doneNotice(event);
         if (n) await tell(event.workspace, n, ways);
@@ -142,8 +140,6 @@ export function noticesListener(now: () => number = Date.now): NoticeListener {
         watch.keepOnly(new Set(event.workspaces.map((w) => w.id)));
       }
     },
-    // A kind the person turned off (or never turned on, where it is off until then) is none at all (1114 §7).
-    wanted: async (kind, ways) => noticeKindOn(await ways.settings(), kind.id, kind),
   };
 }
 

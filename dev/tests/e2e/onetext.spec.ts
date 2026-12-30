@@ -72,7 +72,7 @@ test('a folder as one text: its documents as one text, each written in where it 
   await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('Boats');
 });
 
-test('shown again before the host has said which components are on, a folder as one text has its editors once it has (1096)', async ({ page }) => {
+test('shown again before the host has said which components are on, a folder as one text has its editors once it has (1097)', async ({ page }) => {
   // On a hub, as the app has: it says which components of yours are on, One text among them, before the workspace's host does.
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-onetext-'));
   const hub = await startHub({

@@ -3,7 +3,7 @@ status: done
 area: components
 changes: [0148, 0592]
 ---
-# 1096 · A service asked for as the components in use change
+# 1097 · A service asked for as the components in use change
 
 **Status: built (2026-12-29).** From the owner's iPhone on 0.39.2: a folder shown as one text said *"Update Kuraa to
 write here."*, and nothing else, on the newest Kuraa.

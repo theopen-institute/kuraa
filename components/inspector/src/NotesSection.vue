@@ -12,7 +12,7 @@ import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; document: string | null }>();
 const ctx = props.ctx;
-// The editor inside the section (`editor.embed`, 0417 §3), asked for as the components in use change (1096).
+// The editor inside the section (`editor.embed`, 0417 §3), asked for as the components in use change (1097).
 const embed = computed(() => ctx.service(EDITOR_EMBED));
 const path = props.document ? notesOf(props.document) : PROJECT_NOTES;
 const which = props.document ? { document: props.document } : {};

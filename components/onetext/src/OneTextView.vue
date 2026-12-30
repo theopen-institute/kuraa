@@ -73,7 +73,7 @@ const editors = new Map<string, EmbeddedEditor>();
 const targets = new Map<string, HTMLElement>();
 const made = ref(new Set<string>());
 // The editor inside the view (`editor.embed`, 0417 §3; the text editor's, 0423 step 4): asked for as the components in
-// use change, as this view, yours, may be drawn before the host has said that the workspace's text editor is on (1096).
+// use change, as this view, yours, may be drawn before the host has said that the workspace's text editor is on (1097).
 // Until it is, the documents' titles alone.
 const embed = computed(() => ctx.service(EDITOR_EMBED));
 

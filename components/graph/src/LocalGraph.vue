@@ -16,7 +16,7 @@ import { S } from './strings.js';
 
 const props = defineProps<{ page: PageContext; path: string }>();
 const { page, path } = props;
-/** Coding's codebook while it is in use: asked for as the components in use change, as this view, yours, may be drawn before the workspace's are (1096). */
+/** Coding's codebook while it is in use: asked for as the components in use change, as this view, yours, may be drawn before the workspace's are (1097). */
 const codebook = computed(() => page.service(CODEBOOK_SERVICE));
 
 // ── Your settings for the local graph ─────────────────────────────────────────

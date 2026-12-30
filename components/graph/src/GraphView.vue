@@ -60,7 +60,7 @@ function restore() {
 
 // ── What the host and Coding say ─────────────────────────────────────────────
 const workspace = shallowRef<Workspace | null>(null);
-/** Coding's codebook while it is in use: asked for as the components in use change, as this view, yours, may be drawn before the workspace's are (1096). */
+/** Coding's codebook while it is in use: asked for as the components in use change, as this view, yours, may be drawn before the workspace's are (1097). */
 const codebook = computed(() => page.service(CODEBOOK_SERVICE));
 const coding = shallowRef<Coding | null>(null);
 /** Coding's codings asked for: the graph of codes always, the graph of links where its codes are shown. */

@@ -715,6 +715,27 @@ says it is off until the person turns it on. A notice of a kind the manifest doe
 its kind as declared (`declared`, `kuraa.notices` 1.1), and reads whether it is on with `noticeKindOn(settings, kind,
 declared)`.
 
+A notice is said once and forgotten. What the person should be able to come back to is a notification, raised into the
+device's list (`ctx.notifications`, `kuraa.host` 6.11, under the same `may` and kinds):
+
+```ts
+// What happened, once: kept until the person dismisses it, thirty days at most.
+ctx.notifications.raise({ key: `reply/${reply.id}`, kind: 'acme.cloud.synced', title: 'Ana replied to your comment', about: { path, anchor }, by: reply.by });
+// What is true until it is not: raised while it is, withdrawn as it ends.
+ctx.notifications.raise({ key: 'full', kind: 'acme.cloud.full', nature: 'condition', title: 'Storage nearly full' });
+ctx.notifications.withdraw('full');
+```
+
+- **The key comes from the fact** (a comment's id, a document's path), not from the moment: raised again with the same
+  key a notification takes the earlier one's place, and the same again changes nothing, so a part may raise what it
+  works out each time it looks; and each of the person's devices, working out the same notification, gives it the same
+  key. A key is its component's own, in the workspace its part is for: the same key in two workspaces is two.
+- **A condition is true while its part says so**: gone as the part closes (the component turned off, the workspace
+  closed), so a part raises what is true as it starts. An event stays, across restarts.
+- **`importance`**: `passing` is told once and not kept; `urgent` is for what only the person can answer, or their
+  work at risk; unsaid, it is kept in the list and no more.
+- In a test, the fake's `raised` holds what the part has raised and not withdrawn.
+
 What a page part returns is checked as it starts, by page-kit's `checkedPagePart`, which the page, `check` and the fakes
 all use: a part whose function is `async` (a part is returned at once, and what takes time is started from it), or
 whose `contributes` is no list, could not start, said in the console; an entry of `contributes` that is no contribution

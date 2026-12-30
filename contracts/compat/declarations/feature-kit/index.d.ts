@@ -312,7 +312,10 @@ interface NotificationAbout {
 }
 /** A notification as a component gives it (`raise`). */
 interface NotificationGiven {
-    /** Stable, from the fact, within the component: raised again with the same key, it takes the earlier one's place. */
+    /**
+     * Stable, from the fact, within the component and the workspace it is raised in: raised again with the same key, it
+     * takes the earlier one's place.
+     */
     key: string;
     /** Its kind, one the component's manifest declares (`notices.kinds`), or the core's for the core's own. */
     kind: string;
@@ -335,7 +338,10 @@ interface NotificationGiven {
 }
 /** A notification as the list keeps it (not `Notification`, the browser's own): whose it is and since when, beside what was given. */
 interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'importance' | 'about'> {
-    /** Its key in the list: its source, a colon, and the key given ("comments:c_81f2"). */
+    /**
+     * Its key in the device's list (`notificationKey`): its source, the workspace it was raised in and the key given
+     * ("comments:field-notes:c_81f2"; of no workspace, "core::update"), so that the same key in two workspaces is two.
+     */
     key: string;
     /** The component that raised it, by its feature's id; `core` for the core's own. */
     source: string;
@@ -356,8 +362,11 @@ declare const NOTIFICATION_FOR_MOST = 200;
  * the contract says, its words cut to their length (a title 200 characters, a body 1000).
  */
 declare function notificationGivenOf(given: unknown): NotificationGiven | null;
-/** A notification's key in the list: its source, a colon, and the key given. */
-declare const notificationKey: (source: string, key: string) => string;
+/**
+ * A notification's key in the device's list: its source, the workspace it was raised in (as the device names it; none:
+ * empty) and the key given, with colons between. A source's id and a workspace's have no colon, so it reads one way.
+ */
+declare const notificationKey: (source: string, workspace: string | null, key: string) => string;
 
 /** A validator that speaks Standard Schema (zod 4, valibot, arktype). */
 interface StandardSchemaV1<Input = unknown, Output = Input> {

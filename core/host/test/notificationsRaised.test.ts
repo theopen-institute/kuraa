@@ -1,0 +1,89 @@
+// A component's notifications in the device's list (1113 §1, §2): raised by its part as its workspace's, kept by the
+// hub; its conditions over as the part closes (the component turned off, the workspace closed), its events kept across
+// a restart; all of a workspace's gone with it. A kind its manifest does not declare is refused.
+import { afterEach, describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineHost, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
+import { manifestOf } from './manifest-of.js';
+
+const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
+const temps: string[] = [];
+const closing: (() => Promise<unknown>)[] = [];
+afterEach(async () => {
+  for (const close of closing.splice(0)) await close().catch(() => undefined);
+  for (const d of temps.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+describe('a component’s notifications, kept by the hub (1113)', () => {
+  it('are its workspace’s in the device’s list; its conditions over as its part closes, its events kept', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-raised-'));
+    temps.push(base);
+    const app = join(base, 'app');
+    mkdirSync(app, { recursive: true });
+    const refused: string[] = [];
+    let part: WorkspaceContext | null = null;
+    // Raises as it opens: what is true (a condition), and what happened (an event) once.
+    let published = false;
+    const sites = defineHost({
+      id: 'sites',
+      workspace: (ctx) => {
+        part = ctx;
+        ctx.notifications.raise({ key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published', about: { path: 'index.md' } });
+        if (!published) ctx.notifications.raise({ key: 'published/1', kind: 'sites.published', title: 'Published' });
+        published = true;
+        try {
+          ctx.notifications.raise({ key: 'x', kind: 'comments', title: 'Another’s kind' });
+        } catch (e) {
+          refused.push((e as Error).message);
+        }
+        return {};
+      },
+    });
+    const manifest = { ...manifestOf('sites', { scope: 'person', onByDefault: true, may: ['notify'] }), notices: { kinds: [{ id: 'sites', label: 'Pages not published' }, { id: 'sites.published', label: 'Pages published' }] } };
+    const start = async (): Promise<RunningHub> => {
+      const h = await startHub({
+        defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+        you: { dir: join(base, 'you') },
+        hosts: { timings: FAST, features: [sites], manifests: [manifest] },
+      });
+      closing.push(() => h.close());
+      return h;
+    };
+    let h = await start();
+    const keys = () => h.hub.notifications!.current().map((n) => n.key);
+    const here = async (on: boolean | null) => {
+      const r = await fetch(`${h.url}/hub/api/person-here`, { method: 'PUT', body: JSON.stringify({ id: 'sites', on }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      expect(r.status).toBe(200);
+    };
+    const ws = (await h.hub.create('Notes')).id;
+    await expect.poll(keys).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/1`]);
+    expect(h.hub.notifications!.current()[0]).toMatchObject({ source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', about: { workspace: ws, path: 'index.md' }, title: '2 pages not published' });
+    expect(refused).toEqual([expect.stringMatching(/^The feature sites says a notice of a kind its manifest does not declare \("comments"/)]);
+    // Withdrawn by its key, as its fact ends; raised again, there again.
+    part!.notifications.withdraw('unpublished');
+    expect(keys()).toEqual([`sites:${ws}:published/1`]);
+    part!.notifications.raise({ key: 'unpublished', kind: 'sites', nature: 'condition', title: '1 page not published' });
+    expect(keys()).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/1`]);
+    // Turned off here: its part closes, and what it said was true is no longer said; what happened stays.
+    const was = part!;
+    await here(false);
+    await expect.poll(keys).toEqual([`sites:${ws}:published/1`]);
+    expect(() => was.notifications.raise({ key: 'late', kind: 'sites', title: 'After it closed' })).toThrow();
+    // On again: its part opens, and says what is true again.
+    await here(null);
+    await expect.poll(keys).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/1`]);
+    // Across a restart: the event from its file, the condition as its part says it again.
+    await h.close();
+    expect((JSON.parse(readFileSync(join(app, '.kuraa-notifications.json'), 'utf8')) as { events: { key: string }[] }).events.map((e) => e.key)).toEqual([`sites:${ws}:published/1`]);
+    h = await start();
+    await expect.poll(keys).toEqual([`sites:${ws}:unpublished`, `sites:${ws}:published/1`]);
+    // The workspace taken off this device: all that was raised in it goes with it.
+    await h.hub.remove(ws);
+    expect(keys()).toEqual([]);
+    await h.hub.notifications!.flush();
+    expect((JSON.parse(readFileSync(join(app, '.kuraa-notifications.json'), 'utf8')) as { events: unknown[] }).events).toEqual([]);
+  });
+});

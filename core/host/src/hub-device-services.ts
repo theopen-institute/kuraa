@@ -1,16 +1,19 @@
 // The device's own services as a hub uses them (hub.ts; 0391, 0400, 0629): what its person may want to hear of while
 // Kuraa is not in front (the notices, and the sync trouble looked for on the hub's own clock), the system's search as a
 // feature's person part is given it, and being woken by push. Each its person's alone (0479), and never a server's.
+import { dirname, join } from 'node:path';
 import { coreNoticeKind, type Notice } from '@kuraa-writer/feature-kit';
 import type { OnnxService, Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import { paced, type DeviceBudget, type Paced } from './budget.js';
 import { FIRST } from './devicePeople.js';
 import { Notices } from './notices.js';
+import { NotificationList } from './notificationList.js';
 import { personTag } from './person-word.js';
 import { troubleOf } from './syncNotices.js';
 import type { HubOptions, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
+import type { HostNotifications } from './host-ports.js';
 import type { YouKeeper } from './youStore.js';
 
 /** How long after the network is back the sync is looked at again (0651): its devices reached by then. */
@@ -20,12 +23,12 @@ const BACK_ONLINE_LOOK_MS = 60_000;
 export interface DeviceServicesPort {
   readonly o: Pick<HubOptions, 'hosts' | 'people' | 'systemSearch'>;
   /** Whether it uses the device's own services (hub-profile.ts): never a server's. */
-  readonly profile: Pick<HubProfile, 'usesDeviceServices'>;
+  readonly profile: Pick<HubProfile, 'usesDeviceServices' | 'oneFolder'>;
   /** What the device's app offers the host of the platform (0391). */
   readonly platform: Platform;
   /** What the device saves (0389): the sync clock paced by it. */
   readonly budget: DeviceBudget;
-  /** Where the hub keeps its list of workspaces: the system's search's old record beside it, by default. */
+  /** Where the hub keeps its list of workspaces: the system's search's old record beside it, by default, and the notifications kept. */
   readonly registry: string;
   /** The workspaces' hosts open now, by id. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
@@ -43,12 +46,21 @@ export interface DeviceServicesPort {
   log(m: string): void;
 }
 
+/** The file the device's notifications are kept in, beside the hub's list of workspaces. */
+export const NOTIFICATIONS_FILE = '.kuraa-notifications.json';
+
 export class DeviceServices {
   /**
    * What the person may want to hear of while Kuraa is not in front (0391), told to the features listening (0628: the
    * System notifications component), which decide what becomes a notification.
    */
   readonly notices: Notices;
+  /**
+   * The device's list of notifications (1113 §1): what the core and the components raise for its person, kept beside
+   * the list of workspaces (in memory alone for a hub of one folder, which keeps no list). None on a server: whose a
+   * notification is there is its people's, each worked out on their own devices.
+   */
+  readonly notifications: NotificationList | null;
 
   private syncClock: Paced | null = null;
   /** The look a minute after the network is back (0651). */
@@ -78,6 +90,9 @@ export class DeviceServices {
       },
       log: (m) => this.p.log(m),
     });
+    this.notifications = p.profile.usesDeviceServices
+      ? new NotificationList({ file: p.profile.oneFolder ? null : join(dirname(p.registry), NOTIFICATIONS_FILE), log: (m) => this.p.log(m) })
+      : null;
     // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
     // while saving battery, not while offline. Not a server's (its notices are its people's).
     if (p.profile.usesDeviceServices) {
@@ -226,6 +241,35 @@ export class DeviceServices {
   }
 
   /** The hub closing: its clocks stopped. */
+  /** The notifications kept from before read (1113 §3), as the hub starts. */
+  async loadNotifications(): Promise<void> {
+    await this.notifications?.load();
+  }
+
+  /** The device's list as a workspace's host reaches it (1113): what its parts raise is that workspace's, a person part's of none. */
+  notificationsOf(workspace: string): HostNotifications {
+    const list = this.notifications;
+    const of = (o?: { person?: boolean }): string | null => (o?.person ? null : workspace);
+    return {
+      raise: (source, given, o) => void list?.raise(source, of(o), given, { me: o?.me ?? null }),
+      withdraw: (source, key, o) => void list?.withdraw(source, of(o), key),
+      over: (source, o) => void list?.withdrawAll({ source, workspace: of(o), nature: 'condition' }),
+    };
+  }
+
+  /**
+   * A workspace's host closed: what was true there is no longer known to be, so its conditions go, whoever raised
+   * them. `gone`: the workspace taken off this device, and all that was raised in it with it.
+   */
+  workspaceClosed(workspace: string, o: { gone?: boolean } = {}): void {
+    this.notifications?.withdrawAll({ workspace, ...(o.gone ? {} : { nature: 'condition' as const }) });
+  }
+
+  /** Once the notifications raised so far are written (as the hub closes). */
+  async flushNotifications(): Promise<void> {
+    await this.notifications?.flush();
+  }
+
   close(): void {
     this.stopBudgetWatch?.();
     this.syncClock?.stop();

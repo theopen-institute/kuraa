@@ -53,7 +53,8 @@ describe('a notification as given (1113 §2)', () => {
     expect(n?.actions).toHaveLength(NOTIFICATION_ACTIONS_MOST);
   });
 
-  it('has its key in the list from its source', () => {
-    expect(notificationKey('comments', 'c_81f2')).toBe('comments:c_81f2');
+  it('has its key in the list from its source and its workspace', () => {
+    expect(notificationKey('comments', 'field-notes', 'c_81f2')).toBe('comments:field-notes:c_81f2');
+    expect(notificationKey('core', null, 'update')).toBe('core::update');
   });
 });

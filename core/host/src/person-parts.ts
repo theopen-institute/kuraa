@@ -30,7 +30,7 @@ import { mayOf } from './workspaces-here.js';
 import { closePart, openPart, partLife, waitedFor, type PartLife } from './part-lifetime.js';
 
 /** What a person's parts are given by each of their hosts (0792 R1: its port). */
-type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'device' | 'downloads' | 'features' | 'keys' | 'log' | 'notice' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
+type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'device' | 'downloads' | 'features' | 'keys' | 'log' | 'notice' | 'notifications' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
 
 /** A feature's settings for the person (0205, part 4), as their settings keep them: none where they keep none. */
 function settingsIn(yours: { features?: { [id: string]: unknown } } | null, id: string): FeatureSettings {
@@ -116,6 +116,12 @@ function basePort(host: PartsHost, parts: PersonParts, part: ServedPart): Compon
     onMemoryLow: (fn) => host.onMemoryLow(fn),
     // Of no workspace: a click opens Kuraa where the host it is said through has it.
     notice: ({ path: _path, ...n }) => host.notice(n),
+    // Of no workspace either, so about no document of one.
+    notifications: {
+      raise: (feature, { about: _about, ...given }) => host.notifications.raise(feature, given, { person: true, me: host.features.person() }),
+      withdraw: (feature, key) => host.notifications.withdraw(feature, key, { person: true }),
+      over: (feature) => host.notifications.over(feature, { person: true }),
+    },
     // The person's own, made through a host: in the major its manifest names (0434 §4).
     coreService: (point) => {
       if (part.off) return TAKEN_BACK.has(point) ? (host.options.devicePlatform?.(point.slice('platform.'.length), part.feature.id, { takeOut: true }) ?? null) : null;

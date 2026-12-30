@@ -3,7 +3,7 @@
 // it. Host implements HostPorts (host.ts): what each member does is said there, where it is built.
 import type { WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { DocumentType, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
-import type { Budget, Notice, PersonChoices } from '@kuraa-writer/feature-kit';
+import type { Budget, Notice, NotificationGiven, PersonChoices } from '@kuraa-writer/feature-kit';
 import type { DraftBy } from '@kuraa-writer/host-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { WebAssemblyJobs } from '@kuraa-writer/run-kit';
@@ -324,9 +324,22 @@ export interface HostServices {
   readonly budget: DeviceBudget;
   readonly coreServices: Map<string, () => object | null>;
   notice(n: Notice): void;
+  readonly notifications: HostNotifications;
   onBudget(fn: (b: Budget) => void): () => void;
   onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
 }
 
 /** Every port: what a module picks its members from. */
 export type HostPorts = HostCore & HostPaths & HostGit & HostCommits & HostRooms & HostFiles & HostServices;
+
+/**
+ * The device's list of notifications as a workspace's host reaches it (1113): the hub's, which says which workspace.
+ * `person`: a person part's, of no workspace. `me`: this host's person, by identity ID, for one raised for named
+ * persons.
+ */
+export interface HostNotifications {
+  raise(source: string, given: NotificationGiven, o?: { person?: boolean; me?: string | null }): void;
+  withdraw(source: string, key: string, o?: { person?: boolean }): void;
+  /** A part closed: the conditions it raised are over. */
+  over(source: string, o?: { person?: boolean }): void;
+}

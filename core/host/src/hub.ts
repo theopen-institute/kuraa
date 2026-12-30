@@ -58,6 +58,7 @@ import { errorKindOf, GONE, TakenElsewhere, WorkspaceTable } from './hub-workspa
 import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
+import type { NotificationList } from './notificationList.js';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubReports } from './hub-reports.js';
@@ -169,7 +170,12 @@ export class Hub implements HubServed, HubParts {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */
   private readonly table = new WorkspaceTable({
     registry: () => (this.profile.oneFolder ? null : this.registry),
-    told: (change) => void this.here.tell(change),
+    told: (change) => {
+      // Closed: what was true there is no longer known to be (1113 §2).
+      if (change.kind === 'closed') this.services.workspaceClosed(change.workspace);
+      void this.here.tell(change);
+    },
+    dropped: (id) => this.services.workspaceClosed(id, { gone: true }),
     log: (m) => this.log(m),
   });
   /** The workspaces' hosts open now, by id (the table's). */
@@ -423,6 +429,11 @@ export class Hub implements HubServed, HubParts {
    */
   readonly notices: Notices;
 
+  /** The device's list of notifications (1113 §1), raised into by the core and the components; none on a server. */
+  get notifications(): NotificationList | null {
+    return this.services.notifications;
+  }
+
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
     this.services.notice(n);
@@ -627,6 +638,8 @@ export class Hub implements HubServed, HubParts {
     // The environments loaded, so that a setting naming one no longer there is passed over; and what each engine and
     // environment is from, for its component's options.
     if (this.o.settings || this.renderPage || Object.keys(this.optionsGiven).length) await this.components.loadComponents();
+    // The notifications kept from before (1113 §3), before any workspace opens and raises its own.
+    await this.services.loadNotifications();
     if (this.o.folder) {
       const name = basename(this.root);
       // One folder: no list to save.
@@ -1193,6 +1206,8 @@ export class Hub implements HubServed, HubParts {
         ...(hostOptions.invites ? { invites: { ...hostOptions.invites, peers: { ...hostOptions.invites.peers, ...chosen } } } : {}),
         // What the person may want to hear of while Kuraa is not in front (0391, 0628), of this workspace.
         notice: (event) => void this.notices.tell({ ...event, workspace: e.id }).catch((err: Error) => this.log(`[${e.id}] a notice could not be said: ${err.message}`)),
+        // What its parts raise, kept in the device's list as this workspace's (1113).
+        notifications: this.services.notificationsOf(e.id),
         // A server's (0099): nothing edits its folders.
         ...(this.profile.watchesFiles ? {} : { watchFiles: false }),
         // A server's (0099): an access code of its own, told to no one (nothing is passed to it: headless).
@@ -1981,6 +1996,7 @@ export class Hub implements HubServed, HubParts {
       'its workspaces',
       Promise.all([...stops, this.you?.close({ quitting: o.quitting }).catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`)), this.servers?.close()]),
     );
+    await parts.time('its notifications', this.services.flushNotifications());
     // A save of the list no one waited for (a workspace renamed): written now, not over the list of a hub started after.
     await parts.time('its list being saved', this.table.saved());
     this.log(`stopped in ${Date.now() - began} ms${o.quitting ? ', quitting' : ''}${parts.said()}`);

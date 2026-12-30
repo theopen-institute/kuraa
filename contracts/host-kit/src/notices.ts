@@ -4,7 +4,26 @@
 // when sync trouble has lasted, the words), and shows it through the device's app (`notify`) or tells its own page
 // parts (`tellPages`) where the host has no app. A hub tells nothing on a server: whose a notice is there is its
 // people's, each told on their own devices.
-import { contributionPoint, type FeatureSettings, type Json, type Notice, type NoticeKindDeclared } from '@kuraa-writer/feature-kit';
+import { contributionPoint, type FeatureSettings, type Json, type Notice, type NoticeKindDeclared, type NotificationGiven } from '@kuraa-writer/feature-kit';
+
+/**
+ * The device's notifications as a feature's part raises them (1113 §2; `BaseContext.notifications`): kept in the
+ * device's list for its person, of the workspace a workspace part is for, of none a person part's. Where the device
+ * keeps no list (a server), nothing is kept.
+ */
+export interface FeatureNotifications {
+  /**
+   * Raise one. It stays in the list under its key until it is withdrawn, or (an event) the person dismisses it or it
+   * is thirty days old. Raised again with the same key it takes the earlier one's place, and the same again changes
+   * nothing: a part may raise what it works out each time it looks. A condition (`nature`) is true until withdrawn,
+   * and over as the part closes; a passing one (`importance`) is told once and not kept. Its kind is one its manifest
+   * declares (`notices.kinds`): one it does not declare is refused. What is no notification (a key, a kind, a title)
+   * is logged and not kept.
+   */
+  raise(notification: NotificationGiven): void;
+  /** Take away the one raised with this key, its fact over: nothing where there is none. */
+  withdraw(key: string): void;
+}
 
 /** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
 export interface SyncTrouble {

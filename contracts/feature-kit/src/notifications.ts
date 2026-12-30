@@ -32,7 +32,10 @@ export interface NotificationAbout {
 
 /** A notification as a component gives it (`raise`). */
 export interface NotificationGiven {
-  /** Stable, from the fact, within the component: raised again with the same key, it takes the earlier one's place. */
+  /**
+   * Stable, from the fact, within the component and the workspace it is raised in: raised again with the same key, it
+   * takes the earlier one's place.
+   */
   key: string;
   /** Its kind, one the component's manifest declares (`notices.kinds`), or the core's for the core's own. */
   kind: string;
@@ -56,7 +59,10 @@ export interface NotificationGiven {
 
 /** A notification as the list keeps it (not `Notification`, the browser's own): whose it is and since when, beside what was given. */
 export interface NotificationKept extends Omit<NotificationGiven, 'nature' | 'importance' | 'about'> {
-  /** Its key in the list: its source, a colon, and the key given ("comments:c_81f2"). */
+  /**
+   * Its key in the device's list (`notificationKey`): its source, the workspace it was raised in and the key given
+   * ("comments:field-notes:c_81f2"; of no workspace, "core::update"), so that the same key in two workspaces is two.
+   */
   key: string;
   /** The component that raised it, by its feature's id; `core` for the core's own. */
   source: string;
@@ -117,5 +123,8 @@ export function notificationGivenOf(given: unknown): NotificationGiven | null {
   };
 }
 
-/** A notification's key in the list: its source, a colon, and the key given. */
-export const notificationKey = (source: string, key: string): string => `${source}:${key}`;
+/**
+ * A notification's key in the device's list: its source, the workspace it was raised in (as the device names it; none:
+ * empty) and the key given, with colons between. A source's id and a workspace's have no colon, so it reads one way.
+ */
+export const notificationKey = (source: string, workspace: string | null, key: string): string => `${source}:${workspace ?? ''}:${key}`;

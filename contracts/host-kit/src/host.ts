@@ -9,6 +9,7 @@ import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { RouteError, checked, isBytes, isStream, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { FeatureCredential, GivenCredential } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';
+import type { FeatureNotifications } from './notices.js';
 import type { PersonContext, PersonOffContext, PersonPart } from './person.js';
 import type { ServerContext, ServerPart } from './server.js';
 
@@ -587,6 +588,13 @@ export interface BaseContext {
    * @may notify
    */
   notice(notice: Notice): void;
+  /**
+   * The device's notifications of this feature's (1113 §2): what its person should hear of and may come back to, kept
+   * in the device's list until its fact is over or they dismiss it, where `notice` is said once and forgotten.
+   * @may notify
+   * @since kuraa.host 6.11
+   */
+  notifications: FeatureNotifications;
   /**
    * Tell its page parts: a workspace part's, every page of its workspace (and with a path, `WorkspaceContext.tell`,
    * those with it open); a person part's, every page of the person's, on every host that manages them here

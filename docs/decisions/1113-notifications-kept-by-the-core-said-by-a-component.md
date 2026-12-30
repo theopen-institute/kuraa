@@ -75,6 +75,11 @@ interface Notification {
 
 `page.notify()` and `ctx.notice` stay, as a passing event with a key made for it: what calls them now goes on working.
 
+*As built:* a key is its source's own in the workspace it is raised in, so the list's key has the workspace between
+the two (`comments:field-notes:c_81f2`; of no workspace, `core::update`): a document's path, or a word like
+`unpublished`, is the same in two workspaces, and one must not take the other's place. The kept form is
+`NotificationKept`, as `Notification` is the browser's own.
+
 ## 3. Worked out, not sent; what is read, carried
 
 - **Each device works out its own notifications from what it holds**: the reply is in the comments, the trouble in the
@@ -220,13 +225,15 @@ read state checked in the extension, and other providers than Apple's until ther
 
 1. The manifest's kinds: declared (`notices.kinds`), a notice of a kind its feature does not declare refused, the
    core's three its own (`done`, `sync`, `update`), each notice told to listeners with its kind as declared
-   (`kuraa.host` 6.11, `kuraa.notices` 1.1). *Built.* The `Notification`, raising and withdrawing, and
-   `kuraa.notices` 2.0 with 1.0 translated come with the list they are raised into (step 2).
+   (`kuraa.host` 6.11, `kuraa.notices` 1.1). *Built.* The `Notification`, raising and withdrawing come with the list
+   they are raised into (step 2); `kuraa.notices` 2.0 with 1.0 translated, with the ways to tell (step 3).
 2. The core: each device's list, the read state carried in the person's own space (Yours, 0429), the place over the
    page, the toast for passing ones. *Built so far: what a notification is (feature-kit's `NotificationGiven`,
    `NotificationKept`), and the list (`notificationList.ts`): raised and withdrawn by key, events kept thirty days
-   across restarts, conditions while their source says so, passing ones told and not kept. Left: the hub holding one
-   and components raising into it (`kuraa.notices` 2.0), the read state, the page's part.*
+   across restarts, conditions while their source says so, passing ones told and not kept; the hub's list, kept beside
+   its list of workspaces, none on a server; a component's part raising into it and withdrawing (`ctx.notifications`,
+   `kuraa.host` 6.11), its conditions over as the part closes, a workspace's as it closes, and all of a workspace's
+   as it is taken off the device. Left: the read state, the page's part.*
 3. Notifications, grown from System notifications: the system's notifications as a way to tell, the switches under
    the Notifications topic and on each component's page. Its list waits for the UI record.
 4. The conditions moved (§5): sync, changes not kept, update, newer server, recovery key. The document's bars stay.

@@ -2,7 +2,8 @@
 // budget and the clock the test's. Its part is made from it as the host makes one (`feature.workspace(ctx)`), and
 // asked by its routes with `callRoute`. What the host checks beyond `may` (which files are a feature's own, who may
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
-import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
+import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ContributionPoint, type FeatureSettings, type Json, type Notice, type NotificationGiven, type Person } from '@kuraa-writer/feature-kit';
+import { notificationGivenOf } from '@kuraa-writer/feature-kit';
 import { hostListed, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
 import type { BaseContext, BroughtExportStyle, OtherWorkspaceFiles, OtherWorkspaceStyle, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
 import { KEPT_NAME } from '@kuraa-writer/host-kit';
@@ -47,6 +48,12 @@ export interface FakeBase {
   readonly logs: string[];
   /** The notices it gave the person. */
   readonly notices: Notice[];
+  /**
+   * The notifications it has raised and not withdrawn (1113), as it gave them, in the order raised: one raised again
+   * with a key takes the earlier one's place, where it was; a passing one is here until withdrawn too, so that a test
+   * may read it.
+   */
+  readonly raised: NotificationGiven[];
   /** What it told its page halves, and the path each was about (null: every page). */
   readonly told: { message: Json; path: string | null }[];
   /** What it keeps, by name, as text. */
@@ -99,6 +106,7 @@ function fakeBase(o: FakeBaseOptions) {
       credentialsTold.tell();
     },
     notices: [] as Notice[],
+    raised: [] as NotificationGiven[],
     told: [] as { message: Json; path: string | null }[],
     keptFiles,
     setBudget: b.setBudget,
@@ -123,6 +131,21 @@ function fakeBase(o: FakeBaseOptions) {
     notice: (n) => {
       check('notify', 'tells the person something');
       fake.notices.push(n);
+    },
+    notifications: {
+      raise: (given) => {
+        check('notify', 'raises a notification');
+        // As the host reads it: what is no notification is not kept.
+        const n = notificationGivenOf(given);
+        if (!n) return void logs.push(`${id} raised what is no notification (a key, a kind and a title)`);
+        const at = fake.raised.findIndex((x) => x.key === n.key);
+        if (at < 0) fake.raised.push(n);
+        else fake.raised[at] = n;
+      },
+      withdraw: (key) => {
+        const at = fake.raised.findIndex((x) => x.key === key);
+        if (at >= 0) fake.raised.splice(at, 1);
+      },
     },
     tell: (message) => void fake.told.push({ message, path: null }),
     // By its point's token (0468: `kuraa.runs`) or by name (`runs`, before it); the fake's own given under either.

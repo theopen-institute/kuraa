@@ -60,6 +60,8 @@ export interface FeaturePort {
   onMemoryLow?(fn: (level: MemoryLevel) => void): () => void;
   /** The person told something while Kuraa is not in front (0391); none said where absent. */
   notice?(n: Notice): void;
+  /** The device's list of notifications (1113), as the host reaches it; none kept where absent. */
+  notifications?: import('./host-ports.js').HostNotifications;
   /** One of a feature's downloads as its part has it (Downloads.given): the host's; the process's device's where absent. */
   download?(f: { id: string; downloads?: Download[] }, id: string): GivenDownload;
   /** A feature's person part's routes, where it runs here (0298): a workspace part's that could be the same are refused. */
@@ -1298,6 +1300,11 @@ export class HostFeatures {
     onBudget: (fn) => this.port.onBudget?.(fn) ?? (() => undefined),
     onMemoryLow: (fn) => this.port.onMemoryLow?.(fn) ?? (() => undefined),
     notice: (n) => this.port.notice?.(n),
+    notifications: {
+      raise: (feature, given) => this.port.notifications?.raise(feature, given, { me: this.me }),
+      withdraw: (feature, key) => this.port.notifications?.withdraw(feature, key),
+      over: (feature) => this.port.notifications?.over(feature),
+    },
     coreService: (point) => this.port.coreService(point),
     // A workspace part's on here, else a person part's (0427 §5): where it runs for this host's person, whatever this
     // workspace has on.

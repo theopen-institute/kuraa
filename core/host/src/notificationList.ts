@@ -23,8 +23,6 @@ export type ListChange = { kind: 'raised'; notification: NotificationKept; fresh
 export interface NotificationListOptions {
   /** The file its events are kept in, among the device's state; null: kept in memory alone (a test's, a server's). */
   file: string | null;
-  /** Whose the list is, by identity ID, where known: one raised for others alone (`for`) is not listed. */
-  person?: () => string | null;
   now?: () => number;
   log(message: string): void;
 }
@@ -74,17 +72,18 @@ export class NotificationList {
   /**
    * One raised by a source (a feature's id, or `core`), of a workspace (by its id) or of none. With a key the list has,
    * it takes that one's place: a condition keeps when it was first raised, and one raised again the same changes
-   * nothing. Null where it is no notification, is for others alone, or its source has too many conditions.
+   * nothing. `me`: whose the device's list is, by identity ID, where known: one for named persons (`for`) is listed
+   * only where they are among them. Null where it is no notification, is for others alone, or its source has too many
+   * conditions.
    */
-  raise(source: string, workspace: string | null, given: unknown): NotificationKept | null {
+  raise(source: string, workspace: string | null, given: unknown, o: { me?: string | null } = {}): NotificationKept | null {
     const g: NotificationGiven | null = notificationGivenOf(given);
     if (!g) {
       this.o.log(`${source} raised what is no notification (a key, a kind and a title)`);
       return null;
     }
-    const me = this.o.person?.() ?? null;
-    if (g.for && (!me || !g.for.includes(me))) return null;
-    const key = notificationKey(source, g.key);
+    if (g.for && (!o.me || !g.for.includes(o.me))) return null;
+    const key = notificationKey(source, workspace, g.key);
     const was = this.kept.get(key);
     const nature = g.nature ?? 'event';
     const { about, nature: _nature, importance: _importance, ...rest } = g;
@@ -116,14 +115,19 @@ export class NotificationList {
     return n;
   }
 
-  /** One taken away by its source, its fact over: false where the list has none of that key. */
-  withdraw(source: string, key: string): boolean {
-    return this.remove(notificationKey(source, key));
+  /** One taken away by its source, its fact over: false where the list has none of that key, raised in that workspace (null: in none). */
+  withdraw(source: string, workspace: string | null, key: string): boolean {
+    return this.remove(notificationKey(source, workspace, key));
   }
 
-  /** Every one a source raised, of a workspace (by its id) or, with none said, of all: its component turned off, a workspace closed. */
-  withdrawAll(source: string, o: { workspace?: string; nature?: NotificationKept['nature'] } = {}): number {
-    const gone = [...this.kept.values()].filter((n) => n.source === source && (o.workspace === undefined || n.about?.workspace === o.workspace) && (o.nature === undefined || n.nature === o.nature));
+  /**
+   * Several taken away at once: a source's (its component turned off), a workspace's (by its id; null: those of none),
+   * of one nature (a workspace closed, a part closed: what was true there is no longer known to be), or any of these
+   * together. With nothing said, none: the whole list is never emptied by a slip.
+   */
+  withdrawAll(o: { source?: string; workspace?: string | null; nature?: NotificationKept['nature'] }): number {
+    if (o.source === undefined && o.workspace === undefined) return 0;
+    const gone = [...this.kept.values()].filter((n) => (o.source === undefined || n.source === o.source) && (o.workspace === undefined || (n.about?.workspace ?? null) === o.workspace) && (o.nature === undefined || n.nature === o.nature));
     for (const n of gone) this.remove(n.key);
     return gone.length;
   }

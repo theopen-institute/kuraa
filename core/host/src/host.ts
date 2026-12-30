@@ -90,7 +90,7 @@ import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
-import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
+import type { HostNotifications, HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
 import type { Backups, BackupStore } from './backups.js';
 import { BackupsKept } from './backups-kept.js';
 import { inState, makeStateFolders, stateDirIn } from './base/stateFolder.js';
@@ -194,6 +194,8 @@ export interface HostOptions extends PortOptions {
    * workspace, whose listeners decide what becomes a notification. Default: none told.
    */
   notice?: (event: HostNoticeEvent) => void;
+  /** The device's list of notifications (1113), what this workspace's parts raise kept in it. Default: none kept. */
+  notifications?: HostNotifications;
   identity?: { name: string; email: string };
   /**
    * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
@@ -2175,6 +2177,21 @@ export class Host implements HostPorts, HostServed {
     this.noticeEvent({ kind: 'said', notice: n });
   }
 
+  /** The device's list of notifications (1113), where this host is given one: what its parts raise, as this workspace's. */
+  readonly notifications: HostNotifications = {
+    raise: (source, given, o) => this.notifying(() => this.options.notifications?.raise(source, given, o)),
+    withdraw: (source, key, o) => this.notifying(() => this.options.notifications?.withdraw(source, key, o)),
+    over: (source, o) => this.notifying(() => this.options.notifications?.over(source, o)),
+  };
+
+  private notifying(run: () => void): void {
+    try {
+      run();
+    } catch (e) {
+      this.log(`a notification could not be kept: ${(e as Error).message}`);
+    }
+  }
+
   private noticeEvent(event: HostNoticeEvent): void {
     try {
       this.options.notice?.(event);
@@ -2222,6 +2239,7 @@ export class Host implements HostPorts, HostServed {
       onBudget: (fn) => this.onBudget(fn),
       onMemoryLow: (fn) => this.onMemoryLow(fn),
       notice: (n) => this.notice(n),
+      notifications: this.notifications,
       personRoutes: (id) => this.personRoutes?.(id),
       personService: (name, from) => this.personService?.(name, from),
       personContributes: (id) => this.personContributes?.(id) ?? [],

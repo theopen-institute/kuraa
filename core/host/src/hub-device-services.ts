@@ -12,7 +12,7 @@ import { NotificationList } from './notificationList.js';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { ReadCarrier, type ReadKeys } from './readCarried.js';
 import { personTag } from './person-word.js';
-import { troubleOf } from './syncNotices.js';
+import { SYNC_KEY, SyncLasting, syncCondition, troubleOf } from './syncNotices.js';
 import type { HubOptions, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
@@ -135,8 +135,10 @@ export class DeviceServices {
       if (change.kind === 'read' && change.by !== 'taken') this.carrier?.changedHere(change.by);
       // News (an event not said before, or a later fact under its key; a passing one, said once): told to the
       // notices' listeners as a notice is (0391), which say it by the system where Kuraa is not in front. So what a
-      // part raises it does not also say with `notice`. A condition is not news each time its part says it again.
-      if (change.kind === 'raised' && change.fresh && (change.notification.nature === 'event' || change.notification.importance === 'passing')) this.news(change.notification);
+      // part raises it does not also say with `notice`. A condition is news as it becomes true, not each time its
+      // part says it again; and once it is over, what the system showed of it is taken away (0651).
+      if (change.kind === 'raised' && change.fresh) this.news(change.notification);
+      if (change.kind === 'withdrawn' && change.notification.nature === 'condition') this.newsOver(change.notification);
       // An event of a kind its person turned off (1114 §7) is none at all: not kept, so that none of them is new on
       // the day the kind is turned on again. (A condition is kept while true, and not given: `listedNotifications`.)
       if (change.kind === 'raised' && change.notification.nature === 'event' && change.notification.importance !== 'passing') {
@@ -167,20 +169,36 @@ export class DeviceServices {
     }
   }
 
-  /** Every open workspace's sync as it stands, told to the notices' listeners (0391, 0628), where any listens. */
+  /** Since when each open workspace's sync trouble has been seen. */
+  private readonly syncLasting = new SyncLasting();
+
+  /**
+   * Every open workspace's sync as it stands (0391): trouble that has lasted an hour raised in the device's list as
+   * that workspace's condition, the core's (1114 §3), which the system says once where Kuraa is not in front; taken
+   * away as soon as it syncs again.
+   */
   private async lookForSyncTrouble(): Promise<void> {
-    if (!this.notices.listening) return;
+    const list = this.notifications;
+    if (!list) return;
     const names = new Map(this.p.list().map((w) => [w.id, w.name]));
     const yours = new Set(((await this.p.yourServers?.().catch(() => null)) ?? []).filter((s) => s.role).map((s) => s.key));
-    const workspaces: { id: string; name: string; trouble: ReturnType<typeof troubleOf> }[] = [];
+    const now = Date.now();
     for (const [id, running] of this.p.hosts) {
       const h = running.host;
       const status = h.peers ? await h.peers.status().catch(() => null) : null;
       const errors: string[] = [];
       for (const t of (await h.backups?.list().catch(() => [])) ?? []) if (t.error) errors.push(t.error);
-      workspaces.push({ id, name: names.get(id) ?? '', trouble: troubleOf(status, errors, yours) });
+      const trouble = troubleOf(status, errors, yours);
+      // Closed meanwhile: its conditions went with it.
+      if (!this.p.hosts.has(id)) continue;
+      if (trouble && this.syncLasting.look(id, trouble, now)) list.raise('core', id, syncCondition(names.get(id) ?? '', trouble));
+      else if (!trouble) {
+        this.syncLasting.look(id, null, now);
+        // None raised here: one the system showed before the hub last started is taken away all the same.
+        if (!list.withdraw('core', id, SYNC_KEY)) this.newsOver({ key: notificationKey('core', id, SYNC_KEY), about: { workspace: id } });
+      }
     }
-    await this.notices.tell({ kind: 'sync', workspaces });
+    this.syncLasting.keepOnly(new Set(this.p.hosts.keys()));
   }
 
   /**
@@ -338,7 +356,8 @@ export class DeviceServices {
    * all it has to say now (the end of its turn), not after a time.
    */
   private news(n: NotificationKept): void {
-    const tag = n.about?.path ? `${n.source}:${n.about.workspace ?? ''}:${n.about.path}` : n.key;
+    // A condition under its own key, by which it is taken away again.
+    const tag = n.nature === 'condition' ? n.key : this.tagOf(n);
     if (!this.newsWaiting.size) {
       queueMicrotask(() => {
         const all = [...this.newsWaiting];
@@ -351,6 +370,16 @@ export class DeviceServices {
     }
     const was = this.newsWaiting.get(tag);
     if (!was || n.at >= was.at) this.newsWaiting.set(tag, n);
+  }
+
+  /** The tag the system shows one under: what it is about (a document), else itself. */
+  private tagOf(n: Pick<NotificationKept, 'key' | 'source' | 'about'>): string {
+    return n.about?.path ? `${n.source}:${n.about.workspace ?? ''}:${n.about.path}` : n.key;
+  }
+
+  /** A condition over: what the system showed of it taken away by the notices' listeners (0651). */
+  private newsOver(n: Pick<NotificationKept, 'key' | 'about'>): void {
+    void this.notices.tell({ kind: 'over', workspace: n.about?.workspace ?? null, tag: n.key }).catch((e: Error) => this.p.log(`a notification could not be taken away: ${e.message}`));
   }
 
   /**

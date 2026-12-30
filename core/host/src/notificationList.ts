@@ -35,7 +35,8 @@ export interface ReadEntry {
 export type ReadEntries = Record<string, ReadEntry>;
 
 /**
- * What became of the list. `fresh`: none of its key was there (one raised again with other words is not). `read`:
+ * What became of the list. `fresh`: none of its key was there (one raised again with other words is not, nor a
+ * condition that says no time of its own and was true here before its part closed). `read`:
  * what its person has made of these changed (seen, dismissed), here or on another device of theirs.
  */
 export type ListChange =
@@ -144,8 +145,9 @@ export class NotificationList {
       ...(workspace || about ? { about: { ...(workspace ? { workspace } : {}), ...about } } : {}),
       at: Math.min(g.at ?? (nature === 'condition' ? ((was?.nature === 'condition' ? was.at : undefined) ?? this.since.get(key)) : undefined) ?? this.now(), this.now()),
     };
-    // News again: none of its key was there, or its fact is a later one.
-    const fresh = !was || (nature === 'event' && n.at > was.at);
+    // News again: none of its key was there, or its fact is a later one. Not a condition known to be true since
+    // before (its part closed and opened again, the hub started again): the one it was.
+    const fresh = was ? nature === 'event' && n.at > was.at : !(nature === 'condition' && g.at === undefined && this.since.has(key));
     if (n.importance === 'passing') {
       // Told, not kept; one kept under its key before goes.
       if (was) this.kept.delete(key);

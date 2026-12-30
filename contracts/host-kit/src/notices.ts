@@ -32,12 +32,6 @@ export interface FeatureNotifications {
   onAction(fn: (key: string, action: string) => void | Promise<void>): () => void;
 }
 
-/** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
-export interface SyncTrouble {
-  line: string;
-  since: number | null;
-}
-
 /** One of the hub's events (`kuraa.notices` 1.x). */
 export type NoticeEvent =
   /**
@@ -50,11 +44,12 @@ export type NoticeEvent =
   /** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
   | { kind: 'done'; workspace: string; what: 'render' | 'run'; path: string; ok: boolean; ms: number; format?: string }
   /**
-   * The open workspaces' sync as the hub looked at it on its clock (every ten minutes, half-hourly while saving battery,
-   * not while offline): each by its id and name, with what keeps it from syncing now (null: nothing). One not listed is
-   * not open.
+   * Since 1.2: what a notice told of is over (a condition in the device's list no longer true, 1114 §3: a workspace
+   * syncs again), by the tag it was said with, so that what the system shows of it is taken away. Sync trouble itself
+   * is a notice like any other now, said once it has lasted (before 1.2, an event of its own, `sync`, each time the
+   * hub looked: told no more).
    */
-  | { kind: 'sync'; workspaces: { id: string; name: string; trouble: SyncTrouble | null }[] };
+  | { kind: 'over'; workspace: string | null; tag: string };
 
 /**
  * A notification as the device's app shows it: platform-kit's `SystemNotification`, said again here, as host-kit takes

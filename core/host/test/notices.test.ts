@@ -6,7 +6,7 @@ import { contribute, defineHost, NOTICES, type NoticeEvent, type NoticeWays } fr
 import { makePlatform, NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { Notices } from '../src/notices.js';
 import { syncTroubleWords } from '@kuraa-writer/core-routes';
-import { troubleOf } from '../src/syncNotices.js';
+import { LASTING_MS, SyncLasting, syncCondition, troubleOf } from '../src/syncNotices.js';
 import type { PeersStatus } from '../src/peers/peers.js';
 import type { YouSettings } from '../src/you.js';
 import { manifestOf } from './manifest-of.js';
@@ -72,7 +72,7 @@ describe("the hub's notices (0628)", () => {
       log: (m) => logs.push(m),
     });
     expect(n.listening).toBe(false);
-    await n.tell({ kind: 'sync', workspaces: [] });
+    await n.tell({ kind: 'over', workspace: 'w1', tag: 'core:w1:sync' });
     expect([quiet, unnamed, unallowed].map((l) => l.heard.length)).toEqual([0, 0, 0]);
     expect(logs).toEqual([
       'the feature unnamed listens to kuraa.notices, which its manifest does not name: passed over',
@@ -125,10 +125,13 @@ describe("the hub's notices (0628)", () => {
     expect(n.listening).toBe(false);
     await n.tell(event);
     expect(a.heard).toEqual([]);
+    // What is over is taken away all the same: that interrupts nobody.
+    await n.tell({ kind: 'over', workspace: 'w1', tag: 'core:w1:sync' });
+    expect(a.heard.map((h) => h.event.kind)).toEqual(['over']);
     interrupts = true;
     expect(n.listening).toBe(true);
     await n.tell(event);
-    expect(a.heard).toHaveLength(1);
+    expect(a.heard).toHaveLength(2);
   });
 
   it('gives null for notify where the device has no app, none of the settings where none are kept, and logs what a listener throws', async () => {
@@ -144,6 +147,25 @@ describe("the hub's notices (0628)", () => {
 });
 
 describe('sync trouble (0391)', () => {
+  it('has lasted once it has been seen for an hour, or is known to have begun an hour before; anew once it is over (1114 §3)', () => {
+    const w = new SyncLasting();
+    const t = { line: 'x', since: null };
+    expect(w.look('w1', t, 0)).toBe(false);
+    expect(w.look('w1', t, LASTING_MS - 1)).toBe(false);
+    expect(w.look('w1', t, LASTING_MS)).toBe(true);
+    expect(w.look('w1', t, LASTING_MS * 2)).toBe(true);
+    // Over, and begun again: an hour from then.
+    expect(w.look('w1', null, LASTING_MS * 3)).toBe(false);
+    expect(w.look('w1', t, LASTING_MS * 3 + 1)).toBe(false);
+    // Known to have begun long before it was first seen: at once.
+    expect(w.look('w2', { line: 'y', since: 0 }, LASTING_MS * 4)).toBe(true);
+    // No longer open: seen as new when it is again.
+    w.keepOnly(new Set(['w1']));
+    expect(w.look('w2', t, LASTING_MS * 4 + 1)).toBe(false);
+    expect(syncCondition('Notes', t)).toEqual({ key: 'sync', kind: 'sync', nature: 'condition', title: 'Notes is not syncing', body: 'x' });
+    expect(syncCondition('', t).title).toBe('A workspace is not syncing');
+  });
+
   type Device = Partial<PeersStatus['devices'][number]>;
   const status = (o: Omit<Partial<PeersStatus>, 'devices'> & { devices?: Device[] }) =>
     ({ removed: false, noContactSince: null, network: { kind: 'open', tcp: null, lan: false }, ...o, devices: (o.devices ?? []).map((d: Device) => ({ name: 'Server', server: false, online: false, ...d })) }) as unknown as PeersStatus;

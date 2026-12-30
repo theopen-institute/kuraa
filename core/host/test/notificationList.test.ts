@@ -260,6 +260,8 @@ describe('the device’s list of notifications (1113)', () => {
   it('keeps a condition dismissed across its part closing and a restart: it is the one that was true', async () => {
     const file = fileIn();
     const { l, clock } = list({ file });
+    const fresh: boolean[] = [];
+    l.onChange((c) => void (c.kind === 'raised' && fresh.push(c.fresh)));
     l.raise('sites', 'w1', { key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published' });
     clock.now += 1000;
     l.dismiss('sites:w1:unpublished');
@@ -270,18 +272,24 @@ describe('the device’s list of notifications (1113)', () => {
     clock.now += 1000;
     expect(l.raise('sites', 'w1', { key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published' })?.at).toBe(1_000_000);
     expect(l.listed()[0]?.dismissed).toBe(true);
+    // News as it became true, not as its part says it again.
+    expect(fresh).toEqual([true, false]);
     // The hub restarted: its part says it again, and it is dismissed still.
     await l.flush();
     const after = list({ file, at: clock.now + 60_000 });
     await after.l.load();
     expect(after.l.current()).toEqual([]);
+    const freshAfter: boolean[] = [];
+    after.l.onChange((c) => void (c.kind === 'raised' && freshAfter.push(c.fresh)));
     after.l.raise('sites', 'w1', { key: 'unpublished', kind: 'sites', nature: 'condition', title: '2 pages not published' });
     expect(after.l.listed()).toMatchObject([{ key: 'sites:w1:unpublished', at: 1_000_000, dismissed: true }]);
+    expect(freshAfter).toEqual([false]);
     // Withdrawn by its source, its fact over; true again later, another: said anew, across a restart too.
     after.l.withdraw('sites', 'w1', 'unpublished');
     after.clock.now += 1000;
     after.l.raise('sites', 'w1', { key: 'unpublished', kind: 'sites', nature: 'condition', title: '1 page not published' });
     expect(after.l.listed()[0]?.dismissed).toBeUndefined();
+    expect(freshAfter).toEqual([false, true]);
     // Where its source says since when (as the data has it), that; dismissed on another device after it, dismissed here.
     after.l.raise('sites', 'w1', { key: 'held', kind: 'sites', nature: 'condition', title: 'Held', at: 500_000 });
     after.l.takeRead({ 'sites:w1:held': { dismissed: 600_000 } });

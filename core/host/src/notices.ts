@@ -131,22 +131,23 @@ export class Notices {
     return out;
   }
 
-  /** The kind an event would be told as: a notice's own, a render's or a run's end, sync trouble. */
-  private kindOf(event: NoticeEvent): string {
+  /** The kind an event would be told as: a notice's own, a render's or a run's end. */
+  private kindOf(event: Exclude<NoticeEvent, { kind: 'over' }>): string {
     return event.kind === 'said' ? String((event.notice as { kind?: unknown } | null)?.kind) : event.kind;
   }
 
   /** Tell every listener in use of an event, one after another; what one throws is logged. */
   async tell(said: NoticeEvent): Promise<void> {
-    if (this.o.interrupts?.() === false) return;
+    // Taking away what was shown interrupts nobody.
+    if (said.kind !== 'over' && this.o.interrupts?.() === false) return;
     const now = this.all.filter((l) => this.o.on(l.id));
     if (!now.length) return;
     // None of a kind the person turned off (1114 §7): the listeners decide the rest (how long, when, the words).
     // The person's settings read once for the event, here and where a listener asks.
     let yours: Promise<YouSettings | null> | undefined;
     const read = () => (yours ??= this.o.you().catch(() => null));
-    const kind = this.kindOf(said);
-    if (!(await this.wanted([kind], read)).has(kind)) return;
+    const kind = said.kind === 'over' ? null : this.kindOf(said);
+    if (kind !== null && !(await this.wanted([kind], read)).has(kind)) return;
     // A notice said, with its kind as declared (1113 §4), for the listener to read whether it is off until turned on.
     const declared = said.kind === 'said' ? this.kinds.get(String((said.notice as { kind?: unknown } | null)?.kind)) : undefined;
     const event: NoticeEvent = said.kind === 'said' && declared && !said.declared ? { ...said, declared } : said;

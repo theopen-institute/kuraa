@@ -85,7 +85,9 @@ export const POINTS = Object.freeze({
   // the open workspaces' sync; the listeners a device's features contribute decide what becomes a notification.
   // 1.1: a notice said comes with its kind as declared (`declared`, 1113 §4): its label, and whether it is off until
   // turned on.
-  'kuraa.notices': '1.1', // contribution point
+  // 1.2: what a notice told of is over (`over`: taken away from what the system shows); sync trouble is a notice said
+  // once it has lasted (1114 §3), no event of its own.
+  'kuraa.notices': '1.2', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

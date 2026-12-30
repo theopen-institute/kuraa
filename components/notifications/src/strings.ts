@@ -21,5 +21,4 @@ export const S = {
   ran: (name: string) => `The run in ${name} is done`,
   runFailed: (name: string) => `The run in ${name} failed`,
   after: (name: string, seconds: number) => `${name}, after ${seconds} s`,
-  notSyncing: (name: string) => `${name || 'A workspace'} is not syncing`,
 };

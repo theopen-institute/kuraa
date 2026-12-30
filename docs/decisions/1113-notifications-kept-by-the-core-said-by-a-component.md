@@ -304,8 +304,8 @@ read state checked in the extension, and other providers than Apple's until ther
    See them… and Dismiss as before, and not said of the document open. The rule that comes of it: who knows the
    fact and answers its buttons raises it, a workspace's host or the window, and the person sees one list either
    way. Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own
-   (1114's step 2). Left: an update and the recovery key from the hub,
-   a newer server, sync trouble (with 1114's step 6, as the hour's rule is the component's today); and the host's
+   (1114's step 2). Sync trouble that has lasted an hour is the core's condition, raised by the hub as it looks
+   (1114's step 2). Left: the recovery key from the hub, a newer server; and the host's
    routes the moved bars asked, which no page asks now.*
 5. The comments' notifications worked out from changes, in the host half until §7 gives background parts. *Built:
    someone else's comment on a document of yours, and their reply to a comment of yours, raised from what a merge

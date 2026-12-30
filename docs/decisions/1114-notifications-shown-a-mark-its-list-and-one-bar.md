@@ -110,7 +110,15 @@ this device* is on.
    another device are an event in the list (1113's step 4). Separate copies, a claim of ownership and a backup wanted are in the mark, as the window's own that wait
    (*Separate copies*, *Ownership claimed*, *No backup*: my words, the sentence each bar said beneath in the
    list, with See People or Add a backup…); dismissed in this browser as before, out of the mark, in the list
-   while true. Their bars are gone.*
+   while true. Their bars are gone. Sync trouble that lasts is the core's condition (owner, 2026-12-30): each
+   time the hub looks at its open workspaces' sync (every ten minutes), trouble seen for an hour is raised as that
+   workspace's (`core`, `sync`: *Notes is not syncing*, and the light's line), in the mark, and withdrawn as soon
+   as it syncs again. The hour's rule was the Notifications component's; it is the core's now (`syncNotices.ts`),
+   so the list has it with that component off. The system's notification follows from the raise: a condition is
+   told to the notices' listeners as it becomes true (once: not as its part says it again, nor after a restart
+   while it was true before), and when it is over they are told so (`kuraa.notices` 1.2, `over`) and take away
+   what the system showed (0651). So deletions held and a damaged history are said by the system too, while Kuraa
+   is not in front. The hub's `sync` event, each time it looked, is told no more.*
 3. The list: popover and sheet, seen on opening, dismissing, grouping. *Built: the list is the Notifications
    component's (still named System notifications until step 6), drawn in a frame the shell opens (`shell.notifications`
    1.0: a popover from the mark, a sheet at a phone's width, closed by Escape, a press elsewhere or the mark again)

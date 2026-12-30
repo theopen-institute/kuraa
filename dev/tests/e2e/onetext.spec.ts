@@ -95,7 +95,11 @@ test('shown again before the host has said which components are on, a folder as 
     const a = page.getByTestId('one-text:trip/a.md');
     await expect(a).toContainText('We came by sea.');
 
-    // The page loaded again, the host's answer held back: the view, yours, is drawn, the workspace's text editor not yet on.
+    // The page loaded again with nothing kept of how it was left (1100: as a server's page is, or one first loaded), the
+    // host's answer held back: the view, yours, is drawn, the workspace's text editor not yet on.
+    await page.addInitScript(() => {
+      for (const key of Object.keys(localStorage)) if (key.includes('kuraa:last-answers')) localStorage.removeItem(key);
+    });
     let answer = () => {};
     const held = new Promise<void>((r) => (answer = r));
     await page.route((url) => url.pathname === `/w/${id}/api/features`, async (route) => {

@@ -5,6 +5,10 @@ changes: [0266]
 ---
 # 0739 · libgit2 on a few workers, each folder on one
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1099](1099-a-start-held-up-by-its-own-queues.md).
+<!-- /made -->
+
 > Changes [0266](0266-libgit2-on-threads-of-its-own.md), whose every call went to one worker (and the few long ones to a
 > second).
 

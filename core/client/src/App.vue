@@ -87,6 +87,7 @@ import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import type SettingsWindowView from './SettingsWindow.vue';
 import { later } from './later.js';
+import { keepLast } from './lastAnswers.js';
 import { tellStart } from './startMarks.js';
 // Settings on their own, the first time the welcome: with the page, the first thing it may show.
 import SettingsDialog from './SettingsDialog.vue';
@@ -256,6 +257,25 @@ const docs = useDocumentTabs({
   setLiveConflicts: (p, n) => setLiveConflicts(p, n),
   surfaces: () => fh.documentTabs.value,
   scope: () => scope.value,
+});
+// The page kept as it is left (1100), for the next one to start from: what its first screen asked, and the documents shown.
+function keepAsLeft() {
+  if (!ready.value || editingSettings.value) return;
+  const left = Object.keys(layout.value.groups).flatMap((group) => {
+    const doc = docs.of(group);
+    const text = doc && !drafts.value.has(doc.path) ? doc.text() : null;
+    return doc && text !== null ? [{ path: doc.path, text, may: !readOnlyIn(group) }] : [];
+  });
+  keepLast(api.value.baseUrl, left);
+}
+const keepAsHidden = () => {
+  if (document.visibilityState === 'hidden') keepAsLeft();
+};
+document.addEventListener('visibilitychange', keepAsHidden);
+window.addEventListener('pagehide', keepAsLeft);
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', keepAsHidden);
+  window.removeEventListener('pagehide', keepAsLeft);
 });
 /** The open document (the active pane's), as its surface gave it, once it is open. */
 const activeDoc = computed(() => docs.of(layout.value.active));

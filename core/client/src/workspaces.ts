@@ -11,7 +11,8 @@
 // history) reloads when they do, so changing your name or colour, or the hub's
 // list being read again, must not make new ones.
 import { keptAs } from './keptAs.js';
-import { computed, markRaw, ref, shallowRef, watch, type Ref } from 'vue';
+import { computed, markRaw, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
+import { onOtherwise } from './lastAnswers.js';
 import { HostApi, HubApi, type HubWorkspace } from './api.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { Settings } from './settings.js';
@@ -172,6 +173,10 @@ export function useWorkspaces(options: {
   watch([hubApi, active], () => {
     if (active()) void load();
   }, { immediate: true });
+  // Begun from the list as the page last had it (1100), and the host's is another, or did not come: read again.
+  onScopeDispose(onOtherwise((at) => {
+    if (at.endsWith('/hub/api/workspaces') && active()) void load();
+  }));
   watch(chosen, (id) => {
     if (id && !direct.value && options.remember !== false) browserStorage().local.set(chosenKey(), id);
   });

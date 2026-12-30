@@ -104,7 +104,11 @@ name, a coded passage is tinted in its code's colour and has a **#** beside it (
 codes): tap it for a card that names each code and who coded it, with **Remove**, **Everything coded …** and **Add a
 code**, as a comment's bubble opens its thread. A document can be typed
 in, the bar over it, as soon as its text shows, even while it is still connecting to a server far away
-([decision 0653](../decisions/0653-typed-in-as-it-opens.md)). Lists numbered by letters
+([decision 0653](../decisions/0653-typed-in-as-it-opens.md)). In the app, or a browser on the computer Kuraa runs on, the
+page starts with the files and the documents as you left them, and a Markdown document can be typed in before Kuraa has
+finished starting; if it was changed elsewhere meanwhile, what you typed is merged with that, and where both changed
+the same words both are kept, side by side, for you to choose
+([decision 1100](../decisions/1100-the-page-starts-as-it-was-left.md)). Lists numbered by letters
 or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their
 numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved so that Pandoc reads it as one too
 ([decision 0522](../decisions/0522-lettered-lists-as-pandoc-reads-them.md)).

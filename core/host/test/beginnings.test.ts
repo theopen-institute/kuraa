@@ -1,4 +1,4 @@
-// Which of several beginnings of a workspace's log a device goes to (1086: beginnings.ts, elsewhere), on trees alone.
+// Which of several beginnings of a workspace's log a device goes to (1102: beginnings.ts, elsewhere), on trees alone.
 import { describe, expect, it } from 'vitest';
 import { elsewhere, type Stands } from '../src/peers/beginnings.js';
 

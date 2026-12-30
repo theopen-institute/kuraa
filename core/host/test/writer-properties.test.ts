@@ -279,7 +279,7 @@ async function outcome(steps: Step[]): Promise<Outcome> {
 
 /**
  * Histories that left devices under one beginning and the rest under another for good, found by the survey with the rare
- * moves made common (1086): a device away while the log was begun again by one of the owner's devices that was signed
+ * moves made common (1102): a device away while the log was begun again by one of the owner's devices that was signed
  * out after; the log begun again more than once, or more than one way, with a device on a branch no one is left on.
  */
 const LEFT_APART: Step[][] = [
@@ -310,7 +310,7 @@ describe('the writer’s rules, on histories made at random (1013, 1020, 1021)',
     );
   }, 600_000);
 
-  it('leave every device in under one beginning, in the histories that once did not (1086)', async () => {
+  it('leave every device in under one beginning, in the histories that once did not (1102)', async () => {
     for (const [i, history] of LEFT_APART.entries()) {
       const o = await outcome(history);
       clean();

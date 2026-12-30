@@ -166,7 +166,7 @@ new owner's device has written no checkpoint yet.
   it, at once where nothing was settled under the other beginning, by asking the owner otherwise, never where the
   workspace was handed over there. Not built.
 - **Whether a device offering a beginning also offers the chain up to where it goes on from** (1039's first finding),
-  which would mend the fourth split. Reasoned only. *Decided against: tried, and it healed none ([1086](1086-the-beginning-the-owner-stands-by.md)).*
+  which would mend the fourth split. Reasoned only. *Decided against: tried, and it healed none ([1102](1102-the-beginning-the-owner-stands-by.md)).*
 - **Parts 1 and 2 as a protocol**: shelved in both reviews' view, twice: for their cost, and as the handover can be
   undone through the giver's log.
 - **The identity's signature on today's appointing checkpoint**, inside the chain: one review's way to keep "the

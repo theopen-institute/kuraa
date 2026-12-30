@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [1020, 1048, 1050]
 ---
-# 1086 · Of several beginnings, the one the owner stands by
+# 1102 · Of several beginnings, the one the owner stands by
 
 **Status: done (2026-12-29).** Asked for by the owner, from the open items, on the condition that it take special cases out
 and not add one.

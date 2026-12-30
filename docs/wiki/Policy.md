@@ -411,7 +411,7 @@ all the same and Health says so for a week ([1059](../decisions/1059-nothing-los
 What a device had made that the beginning did not keep (the primary device had not heard of it: someone let in by a
 link, a role, a rule) it makes again by itself under the new beginning, where its person still may. Where the log was begun again more than one way, by devices apart, a device goes to
 the way the owner stands by, however many beginnings back it parts from its own
-([1086](../decisions/1086-the-beginning-the-owner-stands-by.md)): one made by a device of theirs that is in (of two, the
+([1102](../decisions/1102-the-beginning-the-owner-stands-by.md)): one made by a device of theirs that is in (of two, the
 lesser ID, so that every device ends on the same), else one under which such a device confirms changes. Where each of two
 has changes confirmed under it, no device is moved, and Health asks the owner to tidy the one to keep. The owner does this by hand (Settings › Workspace, Statistics: *Tidy the record of changes…*), and the
 primary device by itself once only, for a log from before protocol 34, when it has met every device in the workspace

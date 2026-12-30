@@ -8,9 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-362 not decided and 586 left for later, in 436 records.
-364 not decided and 601 left for later, in 441 records.
-364 not decided and 600 left for later, in 441 records.
+363 not decided and 598 left for later, in 441 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -18,10 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 158
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 143
-- [Identity, keys and permissions](#identity-keys-and-permissions): 194
 - [Sync, history and backups](#sync-history-and-backups): 149
-- [Identity, keys and permissions](#identity-keys-and-permissions): 197
+- [Identity, keys and permissions](#identity-keys-and-permissions): 194
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 73
@@ -2615,9 +2611,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Seen on one of your devices, seen on them all: each browser keeps what it has shown.
 - Kuraa Notes says nothing of them.
 
-### [1086](1086-the-beginning-the-owner-stands-by.md) Of several beginnings, the one the owner stands by
+### [1102](1102-the-beginning-the-owner-stands-by.md) Of several beginnings, the one the owner stands by
 
-*Not decided* ([Not decided](1086-the-beginning-the-owner-stands-by.md#not-decided)):
+*Not decided* ([Not decided](1102-the-beginning-the-owner-stands-by.md#not-decided)):
 
 - The message for a device that cannot follow stays, for what this does not reach: a beginning whose state its own record contradicts.
 

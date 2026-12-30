@@ -15,7 +15,7 @@ import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { FileUndo, togetherStep, type FileStep } from './fileUndo.js';
+import { FileUndo, togetherStep, UndoneInPart, type FileStep } from './fileUndo.js';
 import { fileTypeChoices, type FileTypeChoice } from './tree.js';
 import { createdStamp, noteFileName, pathForTitle, slugify } from './filenames.js';
 import { S } from './strings.js';
@@ -151,7 +151,7 @@ const NAMES = scopeKind('the names given here', () => ({ byHand: new Set<string>
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 /** Files and folders (a folder's perhaps ending in `/`) without those in a folder among them, which go with it. */
-function outermost(paths: readonly string[]): string[] {
+export function outermost(paths: readonly string[]): string[] {
   const all = paths.map((p) => p.replace(/\/+$/, ''));
   return all.filter((p) => !all.some((f) => f !== p && p.startsWith(`${f}/`)));
 }
@@ -210,11 +210,11 @@ export interface FileOperations {
   removeChosen(path: string): Promise<void>;
   move(from: string, folder: string): Promise<boolean>;
   place(from: string, folder: string, names: string[]): Promise<boolean>;
+  /** Several moved into a folder, its order made `names` where they are given (1118), as one change; one, as `move` or `place` does. */
+  moveAll(from: readonly string[], folder: string, names?: readonly string[]): Promise<boolean>;
   sortByName(folder: string): Promise<void>;
   /** The menu for a file, a folder or the top level; for those `together`, where a view says which of its own are chosen (1117). */
   fileMenu(path: string, at: { x: number; y: number }, together?: readonly string[]): Promise<void>;
-  /** What a drag of this file or folder takes out of the page (1115): the others chosen with it too, those in a folder chosen with that folder. */
-  draggedWith(path: string): string[];
   /** A file's fields were changed in its settings (0766): what they were, as YAML, kept to undo (1115). */
   fieldsSet(path: string, was: string | null): void;
   newMenu(at: HTMLElement, first?: WindowMenuItem[]): Promise<void>;
@@ -377,6 +377,33 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
           changedIn(here, selected());
         }
         return orderStep(said, folder, now);
+      },
+    };
+  }
+
+  /**
+   * Several moved together (`step`), the folders' orders made as they were (`before`) once all of them are back, and as
+   * they are now once all of them are moved again (1118): one at a time, each would leave its folder the order of those
+   * there meanwhile.
+   */
+  function withOrders(step: FileStep, before: Orders): FileStep {
+    const api = o.api();
+    return {
+      said: step.said,
+      back: async () => {
+        const now = ordersOf([...before.keys()]);
+        const here = state.scope.value;
+        try {
+          const again = await step.back();
+          return again && withOrders(again, now);
+        } catch (e) {
+          // In part: those that failed, tried again, have the orders of before to go back to; those done, of now.
+          if (e instanceof UndoneInPart) throw new UndoneInPart(e.message, e.done && withOrders(e.done, now), withOrders(e.left, before), { cause: e });
+          throw e;
+        } finally {
+          await putOrders(api, before, now);
+          changedIn(here, selected());
+        }
       },
     };
   }
@@ -1028,8 +1055,6 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     return chosen && chosen.length > 1 && chosen.includes(path) ? [...chosen] : null;
   }
 
-  const draggedWith = (path: string): string[] => outermost(chosenWith(path) ?? chosenWith(`${path}/`) ?? [path]);
-
   /**
    * Several chosen together moved into another of the host's workspaces (0393): each checked there before any goes, so
    * one refused (a name taken there) moves none. Said as one is.
@@ -1059,19 +1084,24 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
 
   /**
    * Several chosen together moved into a folder ('' the top) of this workspace, as each would be (a rename): refused
-   * before any is moved where two have one name, or a name is taken there; those already there stay. Undone together.
+   * before any is moved where two have one name, or a name is taken there; those already there stay, unless the folder is
+   * given an order they are in too (`names`, 1118: dropped between its rows). Undone together. Whether all of it was done.
    */
-  async function moveAll(from: string[], folder: string): Promise<void> {
+  async function moveAll(from: readonly string[], folder: string, names?: readonly string[]): Promise<boolean> {
     folder = folder.replace(/\/+$/, '');
+    if (from.length === 1) return names ? place(from[0]!, folder, [...names]) : move(from[0]!, folder);
     const going = from.filter((f) => canMove(f, folder));
-    if (!going.length) return;
+    if (!going.length) return names && from.length ? place(from[0]!, folder, [...names]) : false;
     const to = (f: string) => `${folder ? `${folder}/` : ''}${nameOf(f)}`;
     const taken = (p: string) => paths.value.some((q) => q.toLowerCase() === p.toLowerCase() || q.toLowerCase().startsWith(`${p.toLowerCase()}/`));
-    const names = new Set<string>();
+    const given = new Set<string>();
     for (const f of going) {
       const dest = to(f).toLowerCase();
-      if (names.has(dest) || taken(dest)) return void tell.error(new Error(S.moveTo.nameTaken(nameOf(f))));
-      names.add(dest);
+      if (given.has(dest) || taken(dest)) {
+        tell.error(new Error(S.moveTo.nameTaken(nameOf(f))));
+        return false;
+      }
+      given.add(dest);
     }
     if (folder) tell.reveal(`${folder}/`);
     const was = selected();
@@ -1079,6 +1109,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const before = ordersOf([...going.map(folderOf), folder]);
     const done: FileStep[] = [];
     const left: string[] = [];
+    let all = false;
     // Each moved in the workspace it was asked in, though another is chosen meanwhile; said, and kept to undo, only while
     // it is still the one open (1000 R6).
     const api = o.api();
@@ -1089,15 +1120,18 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         const r = (await api.renameFile(f, to(f))) as { left?: unknown } | undefined;
         if (Array.isArray(r?.left)) left.push(...(r.left as string[]));
         if (follow === f || follow?.startsWith(`${f}/`)) follow = to(f) + follow.slice(f.length);
-        done.push(renameStep(renameSaid(f, to(f)), f, to(f), [], before));
+        done.push(renameStep(renameSaid(f, to(f)), f, to(f), [], new Map()));
       }
+      if (names) await api.setOrder(folder, [...names]);
+      all = true;
     } catch (e) {
       if (here.isOpen()) tell.error(e);
     }
-    if (!here.isOpen()) return;
+    if (!here.isOpen()) return false;
     if (left.length) tell.notice(S.tree.referencesLeft([...new Set(left)]));
     changed(was, follow);
-    if (done.length) undoing.push(together(S.fileUndo.moveSeveral, done));
+    if (done.length) undoing.push(withOrders(done.length === 1 ? done[0]! : together(S.fileUndo.moveSeveral, done), before));
+    return all;
   }
 
   /** What the components of the workspace moved into did as it arrived (0798: codes brought), each a sentence after the note. */
@@ -1342,9 +1376,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     removeChosen,
     move,
     place,
+    moveAll,
     sortByName,
     fileMenu,
-    draggedWith,
     fieldsSet: (path, was) => undoing.push(fieldsStep(path, was)),
     newMenu,
     newMenuOpen,
@@ -1411,8 +1445,8 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     removeChosen: (path) => now.value?.removeChosen(path) ?? Promise.resolve(),
     move: (from, folder) => now.value?.move(from, folder) ?? Promise.resolve(false),
     place: (from, folder, names) => now.value?.place(from, folder, names) ?? Promise.resolve(false),
+    moveAll: (from, folder, names) => now.value?.moveAll(from, folder, names) ?? Promise.resolve(false),
     sortByName: (folder) => now.value?.sortByName(folder) ?? Promise.resolve(),
-    draggedWith: (path) => now.value?.draggedWith(path) ?? [path],
     fieldsSet: (path, was) => now.value?.fieldsSet(path, was),
     fileMenu: (path, at, together) => now.value?.fileMenu(path, at, together) ?? Promise.resolve(),
     newMenu: (at, first) => now.value?.newMenu(at, first) ?? Promise.resolve(),

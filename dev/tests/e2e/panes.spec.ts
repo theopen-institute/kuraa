@@ -274,6 +274,20 @@ test('tabs and files dragged into a pane or to a new pane beside; dividers dragg
   await drag(page, page.getByTestId(`tab:${folder}/c.md`), pane(0).locator('.pane-body'));
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Arrival', 'Cliffs*'] }, { active: false, tabs: ['Boats*'] }]);
 
+  // One of several chosen in the file list dragged (1118): all of them, as they are shown together, in the pane it is
+  // dropped on.
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  await page.getByTestId(`file:${folder}/c.md`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await expect(pane(0).getByTestId('one-text-title')).toHaveText('2 chosen');
+  await drag(page, page.getByTestId(`file:${folder}/c.md`), pane(1).locator('.pane-body'));
+  await expect(pane(1).getByTestId('one-text-title')).toHaveText('2 chosen');
+  await expect(pane(1).getByTestId('one-text')).toContainText('High and white.');
+  await expect(pane(1).locator('.tab')).toHaveCount(2);
+  await pane(1).locator('.tab').last().locator('.tab-close').click();
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  await pane(0).getByTestId(`tab:${folder}/c.md`).click();
+  await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Arrival', 'Cliffs*'] }, { active: false, tabs: ['Boats*'] }]);
+
   // The divider dragged: the first pane wider.
   const box = async (i: number) => (await pane(i).boundingBox())!;
   const before = (await box(0)).width;

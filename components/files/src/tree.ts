@@ -199,8 +199,8 @@ export interface TreeContext {
   select(e: RowEvent, path: string): void;
   /** reka-ui's tree opening or closing a folder (a click, → or ←): cancelled, and → and ← done in the tree's folds. */
   toggle(e: RowEvent, folder: string): void;
-  /** What is being dragged, and the folder it would land in ('' for the top level). */
-  dragging: Ref<string | null>;
+  /** What is being dragged (one, or several chosen together, 1118), and the folder it would land in ('' for the top level). */
+  dragging: Ref<readonly string[]>;
   over: Ref<string | null>;
   /** Where the line is drawn by the row it would land beside (0093): on which row, which side, from which level. */
   line: ComputedRef<{ path: string; side: 'before' | 'after'; level: number } | null>;
@@ -263,13 +263,13 @@ export interface DropAt {
 export const TREE: InjectionKey<TreeContext> = Symbol('tree');
 
 /**
- * Where a row dropped on the space below a folder's rows goes (0780): after the last of them, where the folder is
+ * Where a row, or several together (1118), dropped on the space below a folder's rows goes (0780): after the last of them, where the folder is
  * arranged by hand or the row is one of its own (moved to its end, which arranges it); null where the folder's sort
  * places it (one from elsewhere into a sorted folder), or where it has no other row.
  */
-export function afterLastRow(names: readonly string[], folder: string, from: string, arranged: boolean): string | null {
-  const own = folderOf(from) === folder;
-  if (!arranged && !own) return null;
-  const last = names.filter((n) => !own || n !== from.slice(from.lastIndexOf('/') + 1)).at(-1);
+export function afterLastRow(names: readonly string[], folder: string, from: readonly string[], arranged: boolean): string | null {
+  const own = new Set(from.filter((f) => folderOf(f) === folder).map((f) => f.slice(f.lastIndexOf('/') + 1)));
+  if (!arranged && !own.size) return null;
+  const last = names.filter((n) => !own.has(n)).at(-1);
   return last === undefined ? null : folder ? `${folder}/${last}` : last;
 }

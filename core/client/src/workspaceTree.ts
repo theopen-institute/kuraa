@@ -218,20 +218,20 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   }, { immediate: true });
 
   /**
-   * A file or folder moved, or a folder arranged, shown at once (0093): the file
+   * A file or folder moved (or several, 1118), or a folder arranged, shown at once (0093): the file
    * list and the folders' orders as they will be, while the host moves it,
    * commits it and keeps the order; then the host's own list, as after any
    * change (refreshTree). Where it fails, the list as the host has it again, and
    * why (FileActions says). Not where the open document moves with it: the
    * editor follows it once the host has moved it, as before.
    */
-  async function movedAtOnce(from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined): Promise<boolean> {
-    from = from.replace(/\/+$/, '');
+  async function movedAtOnce(from: readonly string[], folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined): Promise<boolean> {
+    from = from.map((f) => f.replace(/\/+$/, ''));
     folder = folder.replace(/\/+$/, '');
     // Begun before it is shown: what undoes it takes the files and the orders as they were (fileOps.ts), and taken once
     // the move was shown, they were the moved ones: undone, it came back at the top, or an arranging was not undone.
     const asked = done();
-    if (!openPaths().some((open) => open === from || open.startsWith(`${from}/`))) showMoved(from, folder, names);
+    if (!openPaths().some((open) => from.some((f) => open === f || open.startsWith(`${f}/`)))) for (const f of from) showMoved(f, folder, names);
     const ok = (await asked) ?? false;
     if (!ok) await refreshTree();
     return ok;
@@ -253,7 +253,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     for (const [k, v] of Object.entries(orders.value)) next[to !== from ? moved(k) : k] = v;
     if (fromDir !== folder && next[fromDir]) next[fromDir] = next[fromDir].filter((n) => n !== name);
     if (names) next[folder] = names;
-    else if (next[folder] && !next[folder].includes(name)) next[folder] = [name, ...next[folder]];
+    else if (to !== from && next[folder] && !next[folder].includes(name)) next[folder] = [name, ...next[folder]];
     orders.value = next;
     // Shown as the newest: refreshes asked before it are passed over when they answer (above refreshTree).
     treeShown = ++treeAsked;

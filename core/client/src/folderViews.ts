@@ -174,9 +174,10 @@ export function useFolderViews(ctx: FolderViewsContext) {
   /**
    * The way back from a document (0167, 0574): the folders above it, from the workspace down, the workspace itself left
    * out (it is navigation's). A folder with text of its own (0147: a document with documents in it) is named by its
-   * text's title and opens it; one without is shown in its view. Only for a document in a set (0167) or in another
-   * document (0574: a folder above it has text of its own); none for a document in any other folder. A folder's own
-   * text is that folder, as a document: its way back starts above it.
+   * text's title and opens it; one without is shown in its view. Only for a document in a set (0167), in a folder of
+   * one too (1118: the file tree opens no set to show it), or in another document (0574: a folder above it has text of
+   * its own); none for a document in any other folder. A folder's own text is that folder, as a document: its way back
+   * starts above it.
    */
   function crumbsOf(p: string | null): Crumb[] {
     if (!p || p.lastIndexOf('/') < 0) return [];
@@ -211,7 +212,7 @@ export function useFolderViews(ctx: FolderViewsContext) {
       const icon = fileAt(text)?.icon;
       return { path, name: nameOf(text), opens: text, ...(icon ? { icon } : {}) };
     });
-    return crumbs.some((c) => c.opens) || ownView(folder) ? crumbs : [];
+    return crumbs.some((c) => c.opens || ownView(c.path)) ? crumbs : [];
   }
   /** A crumb clicked (0574): the document it names opened, else its folder shown. */
   function followCrumb(c: Crumb): void {

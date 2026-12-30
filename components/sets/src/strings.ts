@@ -24,6 +24,8 @@ export const S = {
   mark: 'Document set',
   top: 'Workspace',
   crumbs: 'The folders above it',
+  /** The folders in a set's own (1118), above its documents. */
+  folders: 'Folders in it',
   // A folder's menu.
   makeSet: 'Make a document set',
   // The top level's menu, ＋'s (0571): a new folder that is a set, its name asked.

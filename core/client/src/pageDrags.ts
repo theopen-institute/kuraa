@@ -16,7 +16,10 @@ import { attachClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/clos
 import { extractClosestEdge } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge/extract-closest-edge';
 import { attachInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/attach-instruction';
 import { extractInstruction } from '@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item/extract-instruction';
+import { setCustomNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview';
+import { pointerOutsideOfPreview } from '@atlaskit/pragmatic-drag-and-drop/element/pointer-outside-of-preview';
 import { droppedItems, FILE_DRAG, type DragHitbox, type DragItem, type DragTarget, type Dragged, type DroppedItem, type DropPlace, type PageDrag } from '@kuraa-writer/page-kit';
+import { S } from './strings.js';
 
 /** Where an item's component and its own data are kept in a drag's data (in the page). */
 const ITEM = Symbol('kuraa-item');
@@ -28,12 +31,27 @@ type Data = Record<string | symbol, unknown>;
 /** Where a drag is, as Pragmatic tells its targets and monitors: the targets taking it, the innermost first, and the pointer. */
 type Location = { current: { dropTargets: { element: Element; data: Data }[]; input: Input } };
 
+/** What goes with a file's drag where several are dragged at once (1118), kept in the page as its path is. */
+const togetherOf = (data: Data): readonly string[] | undefined => (Array.isArray(data.together) && data.together.length ? (data.together as readonly string[]) : undefined);
+/** Every workspace file and folder a drag carries: several dragged at once, or the one; none for a drag of anything else. */
+export const filesDragged = (data: Data): readonly string[] =>
+  data.kind === FILE_DRAG && typeof data.path === 'string' ? togetherOf(data) ?? [data.path] : [];
+
+/** The image of several files dragged at once (1118): how many, where one's is its own row's. */
+function manyDragged(n: number): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'drag-many';
+  el.textContent = S.tree.dragged(n);
+  return el;
+}
+
 /** A drag of the page as one component's target or monitor is told of it: its own data only where the item is its own. */
 function draggedOf(owner: string, data: Data, input: Input, items: readonly DroppedItem[] = []): Dragged {
   const item = data[ITEM] as { owner: string; data: unknown } | undefined;
   const own = item?.owner === owner && item.data !== undefined ? { data: item.data } : {};
   const file = data.kind === FILE_DRAG && typeof data.path === 'string' ? data.path : null;
-  return { ...own, file, outside: false, items, altKey: input.altKey, x: input.clientX, y: input.clientY };
+  const together = file === null ? undefined : togetherOf(data);
+  return { ...own, file, ...(together ? { together } : {}), outside: false, items, altKey: input.altKey, x: input.clientX, y: input.clientY };
 }
 
 /** Files from the computer, as a target is told of them (`items` only at the drop). */
@@ -67,9 +85,19 @@ export function pageDrag(owner: string): PageDrag {
         const data = typeof item.data === 'function' ? (item.data as () => unknown)() : item.data;
         const file = typeof item.file === 'function' ? item.file() : item.file ?? null;
         if (data === undefined && file === null) return null;
-        return { ...(data === undefined ? {} : { [ITEM]: { owner, data } }), ...(file === null ? {} : { kind: FILE_DRAG, path: file }) };
+        const together = file === null ? undefined : item.together?.();
+        return { ...(data === undefined ? {} : { [ITEM]: { owner, data } }), ...(file === null ? {} : { kind: FILE_DRAG, path: file }), ...(together ? { together } : {}) };
       };
-      return draggable({ element, canDrag: () => carried() !== null, getInitialData: () => carried() ?? {} });
+      return draggable({
+        element,
+        canDrag: () => carried() !== null,
+        getInitialData: () => carried() ?? {},
+        onGenerateDragPreview: ({ source, nativeSetDragImage }) => {
+          const n = togetherOf(source.data)?.length ?? 0;
+          if (n < 2) return;
+          setCustomNativeDragPreview({ nativeSetDragImage, getOffset: pointerOutsideOfPreview({ x: '12px', y: '8px' }), render: ({ container }) => container.append(manyDragged(n)) });
+        },
+      });
     },
 
     target(element, target: DragTarget) {

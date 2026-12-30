@@ -18,6 +18,12 @@
 /* Each drops something down, so has a chevron (1028), as a select has: a button without one does what it says. */
 .sets-tools > button[aria-haspopup]::after { content: ''; display: inline-block; width: 4px; height: 4px; margin-left: var(--sp-6); border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
 .sets-tools > button.sets-on, .sets-tools > button[aria-expanded='true'] { background: var(--selected); }
+/* The folders in the set's own (1118), above its documents: as many on a line as fit. */
+.sets-folders { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0 calc(-1 * var(--sp-6)) var(--sp-8); }
+.sets-folders > button { display: inline-flex; align-items: center; gap: var(--sp-6); max-width: 100%; min-width: 0; padding: var(--sp-3) var(--sp-6); border: 0; background: none; }
+.sets-folders > button:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sets-folders > button > .file-icon { flex: none; color: var(--muted); }
+.sets-folders > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* New document (1002): the one to press, at the toolbar's end, in the accent; it takes you to the field. */
 .sets-chip { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-10); background: var(--panel); color: var(--text); cursor: default; }
 button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }

@@ -17,11 +17,11 @@
       "features": ["files"]
     },
     "requires": {
-      "kuraa.drag": "1.0",
+      "kuraa.drag": "1.1",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.10",
       "shell.menus": "2.0",
-      "shell.views": "1.5"
+      "shell.views": "1.6"
     },
     "uses": {
       "kuraa.file-marks": "1.1"

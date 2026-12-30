@@ -667,6 +667,8 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
    dragged stays where it was, faint, until it is dropped. */
 .touch-drag-ghost { position: fixed; z-index: 10000; margin: 0; pointer-events: none; background: var(--surface); border-radius: var(--r-6); box-shadow: 0 6px 20px rgb(0 0 0 / 0.22); opacity: 0.92; overflow: hidden; }
 .touch-dragged { opacity: 0.4; }
+/* Beside the pointer, how many files are dragged at once (1118: pageDrags.ts). */
+.drag-many { padding: var(--sp-4) var(--sp-10); font: 500 var(--fs-13) var(--font); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-6); white-space: nowrap; }
 
 /* A touch screen (0294): what shows on hover is shown, as there is nothing to point with; a text field's text at 16px,
    so iOS does not zoom the page into it. */

@@ -1,6 +1,6 @@
 // New files: an untitled document, its title typed in the page and its filename
 // made from that. Renaming a document changes its title and its filename, and
-// any file's kind. The sidebar: folders, moving by dragging, renaming folders.
+// any file's kind. The sidebar: folders, moving by dragging, several chosen at once (1118), renaming folders.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -383,6 +383,103 @@ test('dragging moves files into folders, and folders to the top level', async ({
   await expect(page.getByTestId(`file:${top}`)).toBeVisible();
   expect(existsSync(join(E2E.dir, top))).toBe(true);
   expect(existsSync(join(E2E.dir, folder))).toBe(false);
+});
+
+test('several chosen are dragged together: into a folder, between rows and to the top level, in their order, undone as one; a row not among them alone (1118)', async ({ page }) => {
+  const stamp = Date.now().toString(36);
+  const base = `several-${stamp}`;
+  const name = (n: string) => `${n}-${stamp}.md`;
+  const inside = (p: string) => existsSync(join(E2E.dir, base, p));
+  const orderIn = (folder: string) => () => {
+    const file = join(E2E.dir, base, folder, '.kuraa-order');
+    return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).join(' ') : '';
+  };
+  for (const path of [name('a'), name('b'), name('c'), `in/${name('x')}`, `in/${name('y')}`, `other/${name('z')}`]) {
+    const res = await fetch(`${E2E.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: `${base}/${path}`, content: `Text of ${path[0]}.\n` }) });
+    expect(res.status).toBe(201);
+  }
+  // What each drag's image says, as the browser is given it.
+  await page.addInitScript(() => {
+    const said: string[] = [];
+    (window as unknown as { dragSaid: string[] }).dragSaid = said;
+    const set = DataTransfer.prototype.setDragImage;
+    DataTransfer.prototype.setDragImage = function (this: DataTransfer, image: Element, x: number, y: number) {
+      said.push(image.textContent ?? '');
+      set.call(this, image, x, y);
+    };
+  });
+  const said = () => page.evaluate(() => (window as unknown as { dragSaid: string[] }).dragSaid.splice(0));
+  await openApp(page);
+  const file = (p: string) => page.getByTestId(`file:${base}/${p}`);
+  const folder = (p: string) => page.getByTestId(`folder:${base}/${p}`);
+  const chosen = () => page.locator('.files-chosen').evaluateAll((els, b) => els.map((e) => (e as HTMLElement).dataset.path!.slice(b.length + 1)).join(' '), base);
+  const more = { modifiers: ['ControlOrMeta' as const, 'Shift' as const] };
+  /** ⌘Z, on the tree: what was undone, said. */
+  const undo = async (what: RegExp) => {
+    await expect(async () => {
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(page.getByTestId('notice')).toContainText(what, { timeout: 1500 });
+    }).toPass();
+  };
+
+  // Two chosen, one of them dragged onto a folder: both go, and stay chosen and shown together.
+  await file(name('a')).click();
+  await file(name('c')).click(more);
+  await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
+  await file(name('c')).dragTo(folder('other'));
+  await expect(file(`other/${name('a')}`)).toBeVisible();
+  await expect(file(`other/${name('c')}`)).toBeVisible();
+  await expect.poll(() => inside(`other/${name('a')}`) && inside(`other/${name('c')}`) && !inside(name('a')) && inside(name('b'))).toBe(true);
+  expect(await said()).toEqual(['2 items']);
+  await expect.poll(chosen).toBe(`other/${name('a')} other/${name('c')}`);
+  await expect(page.getByTestId('one-text')).toContainText('Text of a.');
+  await undo(/Undone: move 2 items/);
+  await expect(file(name('a'))).toBeVisible();
+  await expect.poll(() => inside(name('a')) && inside(name('c')) && !inside(`other/${name('a')}`)).toBe(true);
+
+  // A folder, a file in it (which goes with it, counted once) and another: dropped above a row, they are before it in
+  // the order they had.
+  await file(name('b')).click();
+  await folder('in').click(more);
+  await file(`in/${name('x')}`).click(more);
+  await expect.poll(chosen).toBe(`in in/${name('x')} ${name('b')}`);
+  await file(name('b')).dragTo(file(`other/${name('z')}`), { targetPosition: { x: 20, y: 2 } });
+  await expect.poll(orderIn('other')).toBe(`in ${name('b')} ${name('z')}`);
+  expect(await said()).toEqual(['2 items']);
+  await expect.poll(() => inside(`other/in/${name('x')}`) && inside(`other/in/${name('y')}`) && inside(`other/${name('b')}`) && !inside('in')).toBe(true);
+  // At once undone, all of it, the order too; and done again.
+  await undo(/Undone: move 2 items/);
+  await expect.poll(orderIn('other')).toBe('');
+  await expect.poll(() => inside(`in/${name('x')}`) && inside(name('b')) && !inside('other/in')).toBe(true);
+  await expect(file(`in/${name('x')}`)).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(page.getByTestId('notice')).toContainText(/Redone: move 2 items/);
+  await expect.poll(orderIn('other')).toBe(`in ${name('b')} ${name('z')}`);
+  await expect.poll(() => inside(`other/in/${name('x')}`) && inside(`other/${name('b')}`)).toBe(true);
+
+  // Those chosen in one folder moved a place by the keys, together.
+  await file(name('a')).click();
+  await file(`other/${name('b')}`).click();
+  await folder('other/in').click(more);
+  await expect.poll(chosen).toBe(`other/in other/${name('b')}`);
+  await page.locator(`[role="treeitem"][data-path="${base}/other/${name('b')}"]`).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(orderIn('other')).toBe(`${name('z')} in ${name('b')}`);
+
+  // A row that is not among them goes alone, and they stay chosen.
+  await file(name('a')).dragTo(folder('other'));
+  await expect.poll(orderIn('other')).toBe(`${name('a')} ${name('z')} in ${name('b')}`);
+  expect(await said()).toEqual([]);
+  await expect.poll(chosen).toBe(`other/in other/${name('b')}`);
+
+  // Onto the workspace's name: to the top level, both.
+  await file(name('c')).click();
+  await file(`other/${name('b')}`).click(more);
+  await file(name('c')).dragTo(page.getByTestId('workspace-name'));
+  await expect.poll(() => existsSync(join(E2E.dir, name('b'))) && existsSync(join(E2E.dir, name('c')))).toBe(true);
+  await undo(/Undone: move 2 items/);
+  await expect.poll(() => inside(name('c')) && inside(`other/${name('b')}`) && !existsSync(join(E2E.dir, name('b')))).toBe(true);
+  await expect.poll(orderIn('other')).toBe(`${name('a')} ${name('z')} in ${name('b')}`);
 });
 
 test('a closed folder held over in a drag opens, and shuts again once the drag has gone on and dropped elsewhere (0905)', async ({ page }) => {

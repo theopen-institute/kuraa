@@ -4,9 +4,9 @@
 // now, looked up by its id, 0182) or a web page, opened by a click (⌘: in a tab
 // of its own; ⌥: beside); × takes one away. A bookmark is added by a document's
 // title (the list as `[[` shows it) or a web address, typed in the field; or by a
-// document dragged onto them, from the file tree or a set's rows.
+// document dragged onto them (or several at once, 1118), from the file tree or a set's rows.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
-import { openIn, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { openIn, type Dragged, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import { documentHref } from '@kuraa-writer/feature-kit/workspace';
 import { BOOKMARKS_FIELD, bookmarkKind, readBookmarks, typedBookmark } from './bookmarks.js';
@@ -84,7 +84,10 @@ async function save(next: string[]) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }
 }
-const add = (b: string) => (list.value.includes(b) ? undefined : void save([...list.value, b]));
+function add(...found: string[]) {
+  const more = found.filter((b) => !list.value.includes(b));
+  if (more.length) void save([...list.value, ...more]);
+}
 const remove = (b: string) => void save(list.value.filter((x) => x !== b));
 
 const shown = computed(() => {
@@ -108,20 +111,26 @@ function focusField() {
 }
 async function choose(f: NavigationFile) {
   typed.value = '';
-  const id = await props.idOf(f);
-  add(id ? documentHref(id) : f.path);
+  await chooseAll([f]);
 }
-// A document dragged onto them: bookmarked as one chosen is.
+async function chooseAll(chosen: readonly NavigationFile[]) {
+  const found: string[] = [];
+  for (const f of chosen) {
+    const id = await props.idOf(f);
+    found.push(id ? documentHref(id) : f.path);
+  }
+  add(...found);
+}
+// A document dragged onto them, or several (1118: folders among them passed over): bookmarked as one chosen is.
 const root = useTemplateRef<HTMLElement>('root');
 const over = ref(false);
-const dragged = (file: string | null) => (file && file !== path ? ctx.files.list().find((f) => f.path === file && !!f.type) : undefined);
+const dragged = (d: Dragged) => (d.together ?? [d.file]).flatMap((file) => (file && file !== path ? ctx.files.list().find((f) => f.path === file && !!f.type) ?? [] : []));
 onMounted(() => stops.push(ctx.drag.target(root.value!, {
-  accepts: (d) => !!dragged(d.file),
+  accepts: (d) => dragged(d).length > 0,
   over: (where) => (over.value = !!where),
   drop: (d) => {
     over.value = false;
-    const f = dragged(d.file);
-    if (f) void choose(f);
+    void chooseAll(dragged(d));
   },
 })));
 function enter() {

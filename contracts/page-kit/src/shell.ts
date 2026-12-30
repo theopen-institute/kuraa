@@ -275,8 +275,11 @@ export interface TabNavigation {
   renameInPlace(path: string, name: string): Promise<string | null>;
   /** Delete a file, once the person says so. */
   remove(path: string): void;
-  /** Move a file or folder into a folder ('' for the top). */
-  move(path: string, folder: string): void;
+  /**
+   * Move a file or folder into a folder ('' for the top). `together`: several at once, `path` one of them, as one change
+   * to undo; those there already stay. Since shell.views 1.6 and shell.tabs 2.6 (1118): a core before them moves `path` alone.
+   */
+  move(path: string, folder: string, together?: readonly string[]): void;
   /**
    * A folder's order (0093), as people arranged it: the names of its files and
    * folders ('' for the top level); null where it has none (shown by name).
@@ -287,9 +290,9 @@ export interface TabNavigation {
    * Put a file or folder in a folder ('' for the top) at a place: moved there
    * if it is elsewhere, and the folder's order made `names` (the names of all
    * in it, as they are to be shown, its own among them). Whether it was done
-   * (what went wrong is said).
+   * (what went wrong is said). `together`: several at once, as `move`'s, all their names in `names`.
    */
-  place(path: string, folder: string, names: string[]): Promise<boolean>;
+  place(path: string, folder: string, names: string[], together?: readonly string[]): Promise<boolean>;
   /** A folder's order forgotten: shown by name again. */
   sortByName(folder: string): void;
   /** Features' marks on a file or a folder (`path` ending in `/`), as they are now (0093). */

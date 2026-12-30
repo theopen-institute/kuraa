@@ -4,6 +4,7 @@
 // that draw navigation, make files and show folders. Each member reads the app as it is when called.
 import type { ConnectionInfo, OpenIn } from '@kuraa-writer/page-kit';
 import type { FeatureHost } from './featureHost.js';
+import { outermost } from './fileOps.js';
 import { APP_KEYS } from './keys.js';
 import { viewNavigation, type NavigationApp, type NavigationEvents, type Prefetcher } from './navigation.js';
 import type { ShellState } from './shellState.js';
@@ -53,6 +54,8 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
   /** What is done to files (fileOps.ts): those of the workspace open. */
   const files = () => state.fileOps();
   const draft = (p: string) => state.drafts().has(p);
+  /** What a move takes: the one moved, or all those with it (1118), none in a folder among them; not a draft (0378), which has no file yet. */
+  const moving = (p: string, together?: readonly string[]) => outermost(together?.length ? together : [p]).filter((x) => !draft(x));
   const app: NavigationApp = {
     workspace: () => ({ name: parts.title(), open: state.ready.value, menu: !!state.hub.value, id: state.ready.value ? (state.chosen.value ?? undefined) : undefined, search: state.workspace.value?.parameters?.search ?? 'view' }),
     connection: () => parts.connection(),
@@ -121,9 +124,15 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     rename: (p) => (draft(p) ? undefined : files().rename(p)),
     renameInPlace: async (p, name) => (draft(p) ? null : files().renameInPlace(p, name)),
     remove: (p) => void (draft(p) ? undefined : files().removeChosen(p)),
-    move: (p, folder) => void (draft(p) ? undefined : state.movedAtOnce(p, folder, null, () => files().move(p, folder))),
+    move: (p, folder, together) => {
+      const going = moving(p, together);
+      if (going.length) void state.movedAtOnce(going, folder, null, () => files().moveAll(going, folder));
+    },
     order: (folder) => parts.orders()[folder.replace(/\/+$/, '')] ?? null,
-    place: (p, folder, names) => (draft(p) ? Promise.resolve(false) : state.movedAtOnce(p, folder, names, () => files().place(p, folder, names))),
+    place: (p, folder, names, together) => {
+      const going = moving(p, together);
+      return going.length ? state.movedAtOnce(going, folder, names, () => files().moveAll(going, folder, names)) : Promise.resolve(false);
+    },
     sortByName: (folder) => void files().sortByName(folder),
     marks: (p) => fh.fileMarks(p),
     fileMenu: (p, at, together) => (draft(p) ? undefined : files().fileMenu(p, at, together?.filter((x) => !draft(x)))),

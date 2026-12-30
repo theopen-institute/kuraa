@@ -8,14 +8,15 @@ import { combine } from '@atlaskit/pragmatic-drag-and-drop/utils/combine';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/adapter/element-adapter';
 import { FILE_DRAG } from '@kuraa-writer/page-kit';
 import type { Rect, Side } from './layout.js';
+import { filesDragged } from './pageDrags.js';
 
 /** What a tab's drag carries, kept in the page. */
 export const TAB_DRAG = 'kuraa-tab';
 /** What a pane's drag carries (0489: by its grip), kept in the page. */
 export const PANE_DRAG = 'kuraa-pane';
 
-/** What is dragged: a tab of a pane, a workspace file, or a pane, whole. */
-export type Dragged = { kind: 'tab'; group: string; tab: string } | { kind: 'file'; path: string } | { kind: 'pane'; group: string };
+/** What is dragged: a tab of a pane, a workspace file (`together`: by one of several chosen, all of them, 1118), or a pane, whole. */
+export type Dragged = { kind: 'tab'; group: string; tab: string } | { kind: 'file'; path: string; together?: true } | { kind: 'pane'; group: string };
 
 /** Where a drop lands: a pane's middle or one of its sides, or an edge of the whole area (0489). */
 export type Where = { group: string; side: Side | 'middle' } | { edge: Side };
@@ -32,6 +33,7 @@ const SIDES: readonly Side[] = ['left', 'right', 'up', 'down'];
 export function draggedOf(data: Record<string | symbol, unknown>): Dragged | null {
   if (data.kind === TAB_DRAG && typeof data.group === 'string' && typeof data.tab === 'string') return { kind: 'tab', group: data.group, tab: data.tab };
   if (data.kind === PANE_DRAG && typeof data.group === 'string') return { kind: 'pane', group: data.group };
+  if (filesDragged(data).length > 1) return { kind: 'file', path: data.path as string, together: true };
   if (data.kind === FILE_DRAG && typeof data.path === 'string' && !data.path.endsWith('/')) return { kind: 'file', path: data.path };
   return null;
 }

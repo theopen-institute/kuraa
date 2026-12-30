@@ -5,6 +5,7 @@ import { ref } from 'vue';
 import type { HubWorkspace } from '../src/api.js';
 import type { Settings } from '../src/settings.js';
 import { keptAs } from '../src/keptAs.js';
+import { forgetLast, keepLast, lastOr } from '../src/lastAnswers.js';
 import { useWorkspaces } from '../src/workspaces.js';
 
 describe('the workspace last open', () => {
@@ -101,5 +102,52 @@ describe('a workspace taken off the hub since its list was read (0536)', () => {
     await w.api.value.tree().catch(() => undefined);
     await vi.advanceTimersByTimeAsync(1000);
     expect(listed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the workspaces as the page last had them (1100)', () => {
+  const HUB = 'http://127.0.0.1:47213';
+  const workspace = (id: string): HubWorkspace => ({ id, name: id, path: '', peers: false });
+  const said = (...ids: string[]) => ({ workspaces: ids.map(workspace), canAdd: true, canInvite: true });
+  const browser = new Map<string, string>();
+
+  afterEach(() => {
+    browser.clear();
+    forgetLast();
+    vi.unstubAllGlobals();
+  });
+
+  /** A page that starts from a list with `mine` alone, told to open `opens`; `answer` has the host answer. */
+  async function started(opens: string) {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => browser.get(k) ?? null, setItem: (k: string, v: string) => void browser.set(k, v), removeItem: (k: string) => void browser.delete(k) });
+    await lastOr(`${HUB}/hub/api/workspaces`, async () => said('mine'));
+    keepLast(`${HUB}/w/mine`, []);
+    forgetLast();
+    let answer = () => {};
+    const held = new Promise<void>((r) => (answer = r));
+    vi.stubGlobal('fetch', async () => {
+      await held;
+      return new Response(JSON.stringify(said('mine', 'added')), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const w = useWorkspaces({ settings: ref({ hostUrl: HUB, token: 'code' } as Settings), active: () => true, preferred: () => opens, onError: () => undefined });
+    return { w, answer };
+  }
+
+  it('opens the one it is to open at once where the list has it', async () => {
+    const { w, answer } = await started('mine');
+    await vi.waitFor(() => expect(w.ready.value).toBe(true));
+    expect(w.chosen.value).toBe('mine');
+    answer();
+    await vi.waitFor(() => expect(w.workspaces.value?.length).toBe(2));
+    expect(w.chosen.value).toBe('mine');
+  });
+
+  it('waits for the host where the list lacks it (added since), and opens no other in its place', async () => {
+    const { w, answer } = await started('added');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(w.chosen.value).toBeNull();
+    expect(w.ready.value).toBe(false);
+    answer();
+    await vi.waitFor(() => expect(w.chosen.value).toBe('added'));
   });
 });

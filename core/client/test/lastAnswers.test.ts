@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetLast, isLast, keepLast, lastOr, lastText, onOtherwise, type LeftDocument } from '../src/lastAnswers.js';
+import { forgetLast, isLast, keepLast, lastOr, lastText, onOtherwise, saidSame, type LeftDocument } from '../src/lastAnswers.js';
 
 const browser = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => browser.get(k) ?? null, setItem: (k: string, v: string) => void browser.set(k, v), removeItem: (k: string) => void browser.delete(k) });
@@ -31,6 +31,7 @@ describe('the page started from what it last had (1100)', () => {
     answer({ files: ['a.md'] });
     await new Promise((r) => setTimeout(r, 0));
     expect(otherwise).not.toHaveBeenCalled();
+    expect(await saidSame(first)).toBe(true);
     // Asked again: the host's own.
     const second = await lastOr(TREE, async () => ({ files: ['b.md'] }));
     expect(second).toEqual({ files: ['b.md'] });
@@ -42,7 +43,9 @@ describe('the page started from what it last had (1100)', () => {
       await left({ files: ['a.md'] });
       const otherwise = vi.fn();
       onOtherwise(otherwise);
-      expect(await lastOr(TREE, ask)).toEqual({ files: ['a.md'] });
+      const first = await lastOr<{ files: string[] }>(TREE, ask);
+      expect(first).toEqual({ files: ['a.md'] });
+      expect(await saidSame(first)).toBe(false);
       await vi.waitFor(() => expect(otherwise).toHaveBeenCalledWith(TREE));
       browser.clear();
       forgetLast();

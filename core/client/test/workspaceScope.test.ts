@@ -171,6 +171,7 @@ function aTree(state: ReturnType<typeof testShellState>, shown: string[]) {
   const tree = app.runWithContext(() => scope.run(() => withShellState(state, () => useWorkspaceTree({
     folderMarks: shallowRef([]),
     orders: shallowRef({}),
+    closingKept: () => undefined,
     openPaths: () => shown,
     shownAt: () => true,
     loadFeatures: async () => undefined,

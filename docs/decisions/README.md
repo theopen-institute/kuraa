@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 164 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 216 records, 11 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 217 records, 11 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 79 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 76 records
@@ -947,8 +947,9 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1075](1075-a-claim-joined-beside-the-copy-here.md) | A claim joined beside the copy here, and who is in each | done; changed by [1077](1077-a-backup-of-its-own-for-each-copy.md) |
 | [1076](1076-a-fork-backed-up-in-a-place-of-its-own.md) | A fork backed up in a place of its own | replaced by [1077](1077-a-backup-of-its-own-for-each-copy.md) |
 | [1077](1077-a-backup-of-its-own-for-each-copy.md) | A backup of its own for each copy | done |
-| [1084](1084-changes-not-kept-said-wherever-you-are.md) | Changes of yours not kept, said wherever you are | done |
+| [1084](1084-changes-not-kept-said-wherever-you-are.md) | Changes of yours not kept, said wherever you are | done; changed by [1098](1098-only-lost-text-said-as-not-kept.md) |
 | [1095](1095-a-device-removed-where-it-can-be.md) | A device removed only where it can be | done |
+| [1098](1098-only-lost-text-said-as-not-kept.md) | Only a change whose text is lost is said to be not kept | done |
 
 ## Hosts, hubs and servers
 

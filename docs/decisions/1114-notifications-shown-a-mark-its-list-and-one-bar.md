@@ -120,7 +120,7 @@ this device* is on.
    what the system showed (0651). So deletions held and a damaged history are said by the system too, while Kuraa
    is not in front. The hub's `sync` event, each time it looked, is told no more.*
 3. The list: popover and sheet, seen on opening, dismissing, grouping. *Built: the list is the Notifications
-   component's (still named System notifications until step 6), drawn in a frame the shell opens (`shell.notifications`
+   component's (named System notifications until step 6), drawn in a frame the shell opens (`shell.notifications`
    1.0: a popover from the mark, a sheet at a phone's width, closed by Escape, a press elsewhere or the mark again)
    from the device's list as the page gives it to a part that may read it (`kuraa.page.notifications` 1.0, behind a
    new `may`, `notifications.read`: the list is every workspace's and every component's). Needs you, with each one's
@@ -159,14 +159,10 @@ this device* is on.
    listeners nothing and looks for nothing to tell, and the list stays; drawn by the Notifications component in
    its panel, with the system's permission (`kuraa.page.notifications` 1.1: `here`, `setHere`). Left: "not worked
    out" (a part asking whether its kind is wanted before it works anything out); the window's own (an update),
-   which no switch reaches.*
+   which no switch reaches. The component is a person's (owner, 2026-12-30), named Notifications: on for you on
+   every device of yours, under Components › You; what is a device's is the one switch, Notifications on this
+   device, which its panel keeps for the device. The hub reads its listener where its person has it on.*
 7. The number on the icon.
-
-## Not decided
-
-- Whether the Notifications component becomes a person's (on for you everywhere) rather than a device's, now that
-  *Notifications on this device* is a switch of the device's own: today, off in Components › Device, it takes the
-  list with it on that device.
 
 ## Later
 

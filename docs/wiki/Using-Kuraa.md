@@ -321,9 +321,9 @@ Each feature is switched at one level, by where it is relevant and to whom
   or Coding off, a document that has comments or codings says how many under its title, with the way to their page
   in Settings. To read without comments yourself, the document's ⋯ menu has **Hide comments**, for every document in
   this browser: each then says how many it has, with **Show** ([0680](../decisions/0680-comments-not-there-unseen.md)).
-- **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
-  and notifications: on or off for it alone, in the *Device* tab. An iPhone draws the menus itself at first; a computer's app does once
-  *System pop-up menus* is on. Which notifications this device shows is in
+- **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus and taps felt on a
+  phone: on or off for it alone, in the *Device* tab. An iPhone draws the menus itself at first; a computer's app does once
+  *System pop-up menus* is on. Notifications is yours, on every computer and phone; whether this one interrupts you is in
   **Settings › Notifications**. A feature the device cannot run (the
   menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
 
@@ -995,7 +995,7 @@ each once, under its document. While Kuraa is in front, something new is a note 
 it is not, the system says it, the newest for a document. What is new about the document you have open in front of
 you is not said at all, and counts as seen. A document something new is about has a dot beside its name in the file
 list until then. (With the
-System notifications component off there is no list, and the mark opens the first that waits.) What you dismiss on one of your computers
+Notifications component off there is no list, and the mark opens the first that waits.) What you dismiss on one of your computers
 or phones is dismissed on your others at once, and what you have seen is no longer new there a little later; not in a
 browser on a server, which keeps a list of its own. It is there only while something waits or is new;
 where the sidebar is put away, and in a window as narrow as a phone, the button that brings the sidebar back carries a

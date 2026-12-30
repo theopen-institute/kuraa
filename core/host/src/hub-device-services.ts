@@ -86,9 +86,9 @@ export class DeviceServices {
     this.notices = new Notices({
       features: o.hosts?.features ?? [],
       manifests: o.hosts?.manifests ?? [],
-      // A device's feature (0417 §10) where this device has it on, any other where it is here. Not a server's: whose
-      // they are is its people's, each told on their own devices.
-      on: (id) => this.p.profile.usesDeviceServices && this.p.runsHere(id),
+      // A device's feature (0417 §10) where this device has it on, a person's where they have it on (1114 §6), any
+      // other where it is here. Not a server's: whose they are is its people's, each told on their own devices.
+      on: (id) => this.p.profile.usesDeviceServices && this.p.runsHere(id) && this.p.onForYou(id),
       interrupts: () => this.p.interrupts(),
       platform: p.platform,
       // Whose they are (0479): a click opens them as their person's, and signing out clears theirs alone.

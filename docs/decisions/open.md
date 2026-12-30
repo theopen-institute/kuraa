@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-226 not decided and 368 left for later, in 318 records.
+225 not decided and 368 left for later, in 318 records.
 
 - [Writing in the editor](#writing-in-the-editor): 23
 - [Formats and files](#formats-and-files): 26
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 96
+- [The window](#the-window): 95
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
@@ -911,10 +911,6 @@ not listed. See the [index](README.md) for the records themselves.
 - Pictures left behind: A split or a merge undone leaves the copies it made, and a split leaves the first document the pictures only the second uses.
 
 ### [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) Notifications shown: a mark, its list, and one bar
-
-*Not decided* ([Not decided](1114-notifications-shown-a-mark-its-list-and-one-bar.md#not-decided)):
-
-- Whether the Notifications component becomes a person's (on for you everywhere) rather than a device's, now that Notifications on this device is a switch of the device's own: today, off in Components › Device, it…
 
 *Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
 

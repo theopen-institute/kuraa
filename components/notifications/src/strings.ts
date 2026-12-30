@@ -1,6 +1,6 @@
-// System notifications' words (0391).
+// Notifications' words (0391).
 export const S = {
-  label: 'System notifications',
+  label: 'Notifications',
   /** The device's one switch (1114 §7): whether it interrupts you. */
   here: 'Notifications on this device',
   allow: 'Allow notifications…',

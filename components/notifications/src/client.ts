@@ -1,4 +1,4 @@
-// System notifications' page part (0391; 0417 §3): a device's feature (0417 §10), on or off in Settings › Components;
+// Notifications' page part (0391; 0417 §3): a person's feature (1114 §6), on or off in Settings › Components;
 // on its page there, whether this device interrupts you (1114 §7; the kinds' switches are the core's, one of your
 // settings), and asking you once,
 // while Kuraa is in front, whether the system may show them (a phone asks only then; a browser only from a click, so

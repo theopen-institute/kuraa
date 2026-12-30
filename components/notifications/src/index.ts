@@ -1,4 +1,4 @@
-// System notifications' host half (0391; 0628): what becomes of the hub's events (host-kit's `NOTICES`). The hub tells
+// Notifications' host half (0391; 0628): what becomes of the hub's events (host-kit's `NOTICES`). The hub tells
 // it every notice said (a comment on a document of yours, an update ready), every render and run of this device's that
 // ended, and what is over; this decides what the person hears of while Kuraa is not in front (none of a kind they
 // turned off: the hub tells it none, 1114 §7); a render or run only where it took long enough that they may have
@@ -6,7 +6,7 @@
 // it does not) is taken away. It shows each through the device's app (`notify`) where there is one, else tells the
 // workspace's pages, where this component's page part shows it through the page's own (client.ts).
 //
-// A device's feature (0417 §10): the hub reads its listener where this device has it on, never on a server.
+// A person's feature (1114 §6): the hub reads its listener where its person has it on, never on a server.
 //
 // Sealed (0426): it imports only the host's kit and its own words.
 import { contribute, defineHost, noticeOf, NOTICES, type Notice, type NoticeEvent, type NoticeListener, type NoticeWays, type ShownNotification } from '@kuraa-writer/host-kit';

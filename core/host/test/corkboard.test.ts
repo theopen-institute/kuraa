@@ -50,9 +50,13 @@ describe('the corkboard', () => {
     const r = await api(`/api/features/corkboard/cards?folder=${encodeURIComponent('novel')}`);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({
-      documents: { 'novel/a.md': { synopsis: 'They come.', label: 'Chapter', status: 'First draft', words: 4, target: 2000 } },
+      documents: { 'novel/a.md': { synopsis: 'They come.', label: 'Chapter', status: 'First draft', keywords: [], words: 4, target: 2000, fields: {} } },
       folders: { 'novel/coast': { documents: 2, words: 4 } },
     });
+    // The fields of its header asked for (1118: the outline's columns), those it has.
+    writeFileSync(join(dir, 'novel/b.md'), '---\nkeywords: [sea, night]\nseen: 2026-12-30\ndrafted: true\n---\n\nBoats.\n');
+    const own = (await (await api('/api/features/corkboard/cards?folder=novel&fields=seen,drafted,pov')).json()) as { documents: { [path: string]: object } };
+    expect(own.documents['novel/b.md']).toEqual({ synopsis: null, label: null, status: null, keywords: ['sea', 'night'], words: 1, target: null, fields: { seen: expect.stringMatching(/^2026-12-30/) as string, drafted: true } });
   });
 
   it('sets a document’s header fields, committed and credited; refuses what is not a document', async () => {

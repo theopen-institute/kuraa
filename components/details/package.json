@@ -28,7 +28,11 @@
     "uses": {
       "kuraa.documents": "1.0",
       "kuraa.file-marks": "1.0",
-      "inspector.sections": "1.0"
+      "inspector.sections": "1.0",
+      "search.properties": "1.1"
+    },
+    "provides": {
+      "details.fields": "1.0"
     },
     "may": ["notify"]
   },
@@ -59,6 +63,7 @@
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/inspector": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/search": "workspace:*",
     "@kuraa-writer/sets": "workspace:*",
     "vue": "^3.5.45",
     "zod": "4.6.7"

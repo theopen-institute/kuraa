@@ -274,11 +274,23 @@ export class WorkspaceIndex {
   private async listProperties(): Promise<PropertyList> {
     await this.build();
     const sets = await this.sets();
-    const list = propertyList([...this.entries].map(([path, e]) => ({ path, ...e.facts })), sets);
+    const list = propertyList([...this.entries].map(([path, e]) => ({ path, ...e.facts })), sets, this.names());
     const added = this.added();
     if (!added.size) return list;
     const values = await this.addedValues([...added.values()], [...this.entries.keys()]);
     return { ...list, added: addedList([...added.values()], values) };
+  }
+
+  /** What the components in use call headers' fields (1118), by key: the first to name one is followed. */
+  private names(): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const { value } of this.ctx.contributions?.(PROPERTIES) ?? []) {
+      for (const [key, name] of Object.entries(value?.names?.() ?? {})) {
+        const k = key.toLowerCase();
+        if (!out.has(k) && typeof name === 'string' && name.trim()) out.set(k, name.trim());
+      }
+    }
+    return out;
   }
 
   /**

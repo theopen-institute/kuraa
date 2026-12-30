@@ -15,13 +15,13 @@
 // values after it as they read, pressed for a sheet of its fields. A picture or a PDF in the folder has a row too
 // (1108): its name, which opens it, and no fields.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Directive } from 'vue';
-import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, openIn, servicePoint, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
 import { openChoiceOf, openChoices } from './opens.js';
 import { arranged, columnsOf, moved, useColumnDrag } from './arrange.js';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
-import { fieldsFor, filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
+import { fieldsFor, filtered, isFinished, nextSort, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
@@ -526,6 +526,12 @@ function updateColumns(p: { properties?: Property[]; titleAt?: number; body?: bo
   }
   change({ ...(p.properties ? { properties: p.properties } : {}), list });
 }
+/**
+ * What Document details calls headers' fields here (its `details.fields`, 1118), for a column made of one: `label` added as
+ * POV, where that is its name. (The point named here: Document details' contract is made with this component's.)
+ */
+const DETAILS_FIELDS = servicePoint<{ names(): { [key: string]: string } }>('details.fields', 1);
+const nameOfField = (key: string) => ctx.service(DETAILS_FIELDS)?.names()[key] ?? null;
 const sortName = computed(() => {
   const s = set.value?.list.sort;
   if (!s) return null;
@@ -533,8 +539,7 @@ const sortName = computed(() => {
 });
 /** A column's heading clicked: sorted by it, the other way, then the folder's order again. */
 function sortBy(key: string) {
-  const s = set.value?.list.sort;
-  change({ list: { sort: s?.key !== key ? { key, descending: false } : !s.descending ? { key, descending: true } : null } });
+  change({ list: { sort: nextSort(set.value?.list.sort ?? null, key) } });
 }
 const sortMark = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? ' ▼' : ' ▲') : '');
 const ariaSort = (key: string) => (set.value?.list.sort?.key === key ? (set.value.list.sort.descending ? 'descending' : 'ascending') : undefined);
@@ -1008,7 +1013,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
       </div>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />
-        <SetColumns v-else-if="dropped === 'columns'" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" />
+        <SetColumns v-else-if="dropped === 'columns'" :set="set" :items="items" :drag="ctx.drag" :name-of="nameOfField" @update="updateColumns" />
         <SetFields
           v-else-if="dropped === 'fields' && fieldsItem"
           :key="fieldsItem.path"

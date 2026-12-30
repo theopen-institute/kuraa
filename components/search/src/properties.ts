@@ -304,7 +304,7 @@ export function plainFields(fields: { [key: string]: unknown }): { [key: string]
 /** A header field the workspace's files have, or a set's property, as the field suggests it (0217). */
 export interface PropertyInfo {
   key: string;
-  /** What a set calls it (its column's name: Importance to Mateo for `importance-to-mateo`), shown in its key's place; absent where no set has it. */
+  /** What it is called (by Document details, 1118, or its set, its column's name: Importance to Mateo for `importance-to-mateo`), shown in its key's place; absent where nothing names it. */
   name?: string;
   /** How many files have it with a value (a set's default counted for its documents). */
   count: number;
@@ -347,9 +347,10 @@ const KIND_OF_TYPE: { [type: string]: PropertyKind } = { checkbox: 'checkbox', n
 /**
  * The workspace's fields, folders and types, from its files' facts and its sets' properties, for suggestions (0217).
  * A set's property is of the kind its set says, its default counted for the set's documents without the field, a
- * choice's options offered.
+ * choice's options offered. A field another component names (`names`, by its key in small letters: 1118) goes by that name, a
+ * set's column's or not.
  */
-export function propertyList(files: readonly Fact[], sets: ReadonlyMap<string, readonly Property[]>): PropertyList {
+export function propertyList(files: readonly Fact[], sets: ReadonlyMap<string, readonly Property[]>, names: ReadonlyMap<string, string> = new Map()): PropertyList {
   type Gathered = { key: string; raw: unknown[]; declared: Property | null; names: Map<string, number>; values: Map<string, { value: string; count: number }> };
   const byKey = new Map<string, Gathered>();
   const entry = (key: string): Gathered => {
@@ -399,7 +400,7 @@ export function propertyList(files: readonly Fact[], sets: ReadonlyMap<string, r
   }
   const fields = [...byKey.values()].map((e): PropertyInfo => {
     const kind = e.declared ? KIND_OF_TYPE[e.declared.type]! : kindOf(e.raw);
-    const name = [...e.names].reduce<[string, number] | null>((best, n) => (!best || n[1] > best[1] ? n : best), null)?.[0];
+    const name = names.get(e.key.toLowerCase()) ?? [...e.names].reduce<[string, number] | null>((best, n) => (!best || n[1] > best[1] ? n : best), null)?.[0];
     return { key: e.key, ...(name ? { name } : {}), count: e.raw.length, kind, values: offered(kind, e.values) };
   });
   fields.sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));

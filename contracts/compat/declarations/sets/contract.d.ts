@@ -120,6 +120,10 @@ declare function shown(v: Value): string;
  * read days alike.
  */
 declare function dayOf(v: unknown): string | null;
+/** The sort a column's heading pressed asks for: by it, then the other way, then none (the folder's order again). */
+declare const nextSort: (sort: Sort | null, key: string) => Sort | null;
+/** In a sort's order (those without a value last, whichever way; a box not checked is unchecked), else as they came (the folder's order). */
+declare function sorted(items: readonly SetItem[], sort: Sort | null, properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[];
 
 /**
  * Each document's first and last change, from the commits newest first and what each changed. A document is
@@ -133,5 +137,5 @@ declare function historiesFrom(paths: readonly string[], log: readonly HistoryCo
 /** What is open and not committed yet, over what the history says: changed now, by those changing it; made now where it was not there. */
 declare function withEdited(histories: Map<string, FileHistory>, edited: readonly EditedDocument[], now?: Date): Map<string, FileHistory>;
 
-export { KEY, PROPERTY_TYPES, SET_FILE, coerce, dayOf, historiesFrom, keyFor, nameFor, readProperty, readSet, setFolder, shown, valueOf, withEdited };
-export type { DocumentSet, FileHistory, Property, PropertyType, Stamp, Value };
+export { KEY, PROPERTY_TYPES, SET_FILE, coerce, dayOf, historiesFrom, keyFor, nameFor, nextSort, readProperty, readSet, setFolder, shown, sorted, valueOf, withEdited };
+export type { DocumentSet, FileHistory, Property, PropertyType, SetItem, Sort, Stamp, Value };

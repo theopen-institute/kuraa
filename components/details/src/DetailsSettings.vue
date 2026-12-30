@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // Document details' settings for the workspace (0094, 0210), for everyone in it:
-// its statuses; its own fields, every document's (a name, a kind, a choice's
-// choices, a default), kept as a set's properties are (0142); and the colours of
-// its keywords. Each saved as it is changed.
+// what the label and the status are called (1118); its statuses; its own fields,
+// every document's (a name, a kind, a choice's choices, a default), kept as a set's
+// properties are (0142); and the colours of its labels and its keywords. Each saved
+// as it is changed.
 import { computed, ref } from 'vue';
 import type { PageContext, FeatureSettings } from '@kuraa-writer/page-kit';
 import { coerce, keyFor, PROPERTY_TYPES, type Property, type PropertyType } from '@kuraa-writer/sets/contract';
-import { COLOURS, keywordColourOf } from './details.js';
-import { fieldsOf, keywordColours, reservedField, statusesOf, used } from './store.js';
+import { COLOURS, colourOf } from './details.js';
+import { RENAMED, chosenNames, reservedField } from './settings.js';
+import { fieldsOf, keywordColours, labelColours, namesOf, statusesOf, used } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext }>();
@@ -20,6 +22,15 @@ async function save(change: FeatureSettings) {
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }
+}
+
+// What the label and the status are called: an empty name, their own. Their fields in the header stay `label` and `status`.
+const names = computed(() => namesOf(ctx));
+const named = computed(() => chosenNames(ctx.status().settings));
+function rename(key: (typeof RENAMED)[number], name: string) {
+  const all = { ...named.value, [key]: name.trim() };
+  const kept = Object.fromEntries(Object.entries(all).filter(([k, n]) => n && n !== S[k as typeof key]));
+  void save({ names: Object.keys(kept).length ? kept : null });
 }
 
 // Statuses: a line, separated by commas.
@@ -65,21 +76,40 @@ function add() {
 const remove = (p: Property) => void saveFields(fields.value.filter((f) => f.key !== p.key));
 const defaultText = (p: Property) => (p.default === null ? '' : Array.isArray(p.default) ? p.default.join(', ') : String(p.default));
 
-// Keywords: those used, each in its colour.
-const keywords = computed(() => used((d) => d.keywords));
-const chosen = computed(() => keywordColours(ctx));
-function colour(k: string, c: string) {
-  const all = { ...chosen.value };
-  if (c) all[k] = c;
-  else delete all[k];
-  void save({ keywordColours: Object.keys(all).length ? all : null });
+// Labels and keywords: those used, each in its colour.
+const coloured = computed(() => [
+  { key: 'labelColours' as const, testid: 'details-labels-setting', heading: S.labelsSetting(names.value.label), none: S.noLabels(names.value.label), used: used((d) => [d.label]), chosen: labelColours(ctx) },
+  { key: 'keywordColours' as const, testid: 'details-keywords-setting', heading: S.keywordsSetting, none: S.noKeywords, used: used((d) => d.keywords), chosen: keywordColours(ctx) },
+]);
+function colour(of: (typeof coloured.value)[number], name: string, c: string) {
+  const all = { ...of.chosen };
+  if (c) all[name] = c;
+  else delete all[name];
+  void save({ [of.key]: Object.keys(all).length ? all : null });
 }
 </script>
 
 <template>
   <div class="details-settings">
+    <div class="details-setting" data-testid="details-names-setting">
+      <span>{{ S.namesSetting }}</span>
+      <div class="details-names">
+        <input
+          v-for="k in RENAMED"
+          :key="k"
+          :value="named[k] ?? ''"
+          type="text"
+          :placeholder="S[k]"
+          :aria-label="S.nameOf(S[k])"
+          :disabled="!mayChange"
+          :data-testid="`details-name-${k}`"
+          @change="rename(k, ($event.target as HTMLInputElement).value)"
+        />
+      </div>
+    </div>
+
     <label class="details-setting">
-      <span>{{ S.statusesSetting }}</span>
+      <span>{{ S.statusesSetting(names.status) }}</span>
       <input v-model="statuses" type="text" data-testid="details-statuses" :placeholder="statusesShown" :disabled="!mayChange" @change="saveStatuses" />
     </label>
 
@@ -121,13 +151,13 @@ function colour(k: string, c: string) {
       </form>
     </div>
 
-    <div class="details-setting" data-testid="details-keywords-setting">
-      <span>{{ S.keywordsSetting }}</span>
-      <p v-if="!keywords.length" class="details-setting-about">{{ S.noKeywords }}</p>
-      <div v-for="k in keywords" :key="k" class="details-keyword-row">
-        <span class="details-keyword-dot" :style="{ backgroundColor: keywordColourOf(k, chosen) }" />
-        <span class="details-keyword-name">{{ k }}</span>
-        <select :value="chosen[k] ?? ''" :aria-label="S.colourOf(k)" :disabled="!mayChange" @change="colour(k, ($event.target as HTMLSelectElement).value)">
+    <div v-for="of in coloured" :key="of.key" class="details-setting" :data-testid="of.testid">
+      <span>{{ of.heading }}</span>
+      <p v-if="!of.used.length" class="details-setting-about">{{ of.none }}</p>
+      <div v-for="k in of.used" :key="k" class="details-colour-row">
+        <span class="details-colour-dot" :style="{ backgroundColor: colourOf(k, of.chosen) }" />
+        <span class="details-colour-name">{{ k }}</span>
+        <select :value="of.chosen[k] ?? ''" :aria-label="S.colourOf(k)" :disabled="!mayChange" @change="colour(of, k, ($event.target as HTMLSelectElement).value)">
           <option value="">{{ S.colourAuto }}</option>
           <option v-for="c in COLOURS" :key="c" :value="c" :style="{ color: c }">● {{ c }}</option>
         </select>

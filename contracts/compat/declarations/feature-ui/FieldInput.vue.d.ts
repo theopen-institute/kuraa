@@ -17,8 +17,10 @@ type __VLS_Props = {
     disabled?: boolean;
     /** A date: a time of day may follow the day. */
     time?: boolean;
-    /** A tag's colour (CSS), or null for none. */
+    /** A tag's colour (CSS), or null for none: its dot, to be pressed where `colour` is listened for. */
     colourOf?: (tag: string) => string | null;
+    /** Tags: only shown, without their box, their × and what is typed in. */
+    plain?: boolean;
     testid?: string;
     /** Its first box's id, for a `<label for>` beside it: a press on the field's name goes to it. */
     inputId?: string;

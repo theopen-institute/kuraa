@@ -1,18 +1,24 @@
 <script setup lang="ts">
 // A folder in the main area (0096), as index cards (the corkboard) or as rows
 // (the outline): what is in it, in the file tree's order (its .kuraa-order, then
-// by name), each document with its synopsis, label, status and words; each
+// by name), each document with its synopsis, label, status, keywords and words; each
 // folder with its documents and words. Drag a card or a row to arrange them,
 // or Alt+↑/↓ on one (the folder's order, the file tree's too). A document's title opens it, as its card does
 // wherever nothing is edited; a folder's, that folder here. A synopsis (on a card, and in the outline), a
 // label, a status and a target are edited in place, into the document's
-// header, open or not.
+// header, open or not. Labels and keywords are in the workspace's colours, its fields
+// by what it calls them (Document details', 1118). The outline's columns are chosen
+// under Columns, and it is sorted by one by pressing its heading; sorted, its rows are
+// not arranged by hand.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, type Directive } from 'vue';
-import { KURAA_DOCUMENTS, droppedTree, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, droppedTree, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, shownName, type Folder } from '@kuraa-writer/feature-kit/workspace';
+import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
-import { DEFAULT_STATUSES, labelColour } from '@kuraa-writer/details/contract';
+import { DEFAULT_STATUSES, DETAILS_FIELDS, labelColour } from '@kuraa-writer/details/contract';
+import { valueOf, type Property, type SetItem, type Value } from '@kuraa-writer/sets/contract';
 import type { DocumentCard, FolderCard } from './index.js';
+import { columnsOf, headed, inOrder, keepOutline, readOutline, TARGET, toggled, WORDS, type Outline } from './outline.js';
 import { S } from './strings.js';
 import { CARDS } from './routes.js';
 
@@ -39,6 +45,43 @@ const stopChange = nav.onChange((file) => {
   void loadCards();
 });
 
+// What Document details says of the workspace's fields (1118): their names, their colours; its own ways where it is not in use.
+const details = computed(() => page.service(DETAILS_FIELDS));
+const colourOfLabel = (label: string) => details.value?.labelColour(label) ?? labelColour(label);
+const colourOfKeyword = (keyword: string) => details.value?.keywordColour(keyword) ?? labelColour(keyword);
+
+// The outline's columns, those shown, and its sort (outline.ts).
+const outline = ref<Outline>(readOutline());
+const allColumns = computed(() => columnsOf(details.value?.names() ?? {}, details.value?.own() ?? []));
+const columns = computed(() => allColumns.value.filter((c) => outline.value.columns.includes(c.key)));
+/** What it is sorted by: a column here (another workspace's field is none), or the title. */
+const sort = computed(() => {
+  const s = outline.value.sort;
+  return s && (s.key === 'title' || columns.value.some((c) => c.key === s.key)) ? s : null;
+});
+function putOutline(next: Outline) {
+  outline.value = next;
+  held.value = new Map();
+  keepOutline(next);
+}
+const columnsButton = useTemplateRef<HTMLButtonElement>('columnsButton');
+function chooseColumns() {
+  const items: WindowMenuItem[] = allColumns.value.map((c) => ({
+    label: c.name,
+    checked: outline.value.columns.includes(c.key),
+    testid: `cork-column:${c.key}`,
+    run: () => putOutline(toggled(outline.value, c.key)),
+  }));
+  void page.window.menu(columnsButton.value!, items);
+}
+const sortMark = (key: string) => (sort.value?.key === key ? (sort.value.descending ? ' ▼' : ' ▲') : '');
+const ariaSort = (key: string) => (sort.value?.key === key ? (sort.value.descending ? 'descending' : 'ascending') : undefined);
+/** The columns' widths: the title's and the words', shares of the row; the numbers', their own. */
+const tracks = computed(() => ['minmax(8em, 3fr)', ...columns.value.map((c) => (c.key === TARGET ? '7em' : c.type === 'number' || c.type === 'checkbox' ? '6em' : 'minmax(0, 2fr)'))].join(' '));
+/** The workspace's own fields shown, asked of the host with the cards. */
+const asksFor = computed(() => (props.mode === 'rows' ? columns.value.filter((c) => details.value?.own().some((p) => p.key === c.key)).map((c) => c.key).join(',') : ''));
+watch(asksFor, () => void loadCards());
+
 /** What the host says of each card: details, words, targets. */
 const cards = shallowRef<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }>({ documents: {}, folders: {} });
 /** Whether the host has said: until then no counts are shown, not 0 words for each (0895). */
@@ -47,7 +90,7 @@ let asked = 0;
 async function loadCards() {
   const n = ++asked;
   try {
-    const r = await page.route(CARDS, { query: { folder } });
+    const r = await page.route(CARDS, { query: { folder, ...(asksFor.value ? { fields: asksFor.value } : {}) } });
     if (n === asked) {
       cards.value = withWriting(r);
       loaded.value = true;
@@ -57,18 +100,26 @@ async function loadCards() {
   }
 }
 /**
- * The fields saved here that the host has not yet said it wrote, by path, then field. Cards answering meanwhile (asked
+ * The fields saved here that the host has not yet said it wrote, by path, then their key in the header. Cards answering meanwhile (asked
  * before the field was saved, or read by the host before it had it) are shown with them laid over, so they never put
  * back the value they replace (a status just changed, the old one again until the next answer).
  */
 const writing = new Map<string, Map<string, { value: unknown; n: number }>>();
 let written = 0;
+/** Where a card has a field of the header, by its key: the details' and the target apart, the workspace's own among `fields`. */
+const APART: { [key: string]: 'synopsis' | 'label' | 'status' | 'keywords' | 'target' | undefined } = { synopsis: 'synopsis', label: 'label', status: 'status', keywords: 'keywords', [TARGET]: 'target' };
+const fieldOf = (card: DocumentCard | null, key: string): unknown => (card ? (APART[key] ? card[APART[key]] : card.fields[key]) ?? null : null);
+function withField(card: DocumentCard, key: string, value: unknown): DocumentCard {
+  const apart = APART[key];
+  if (apart) return { ...card, [apart]: apart === 'keywords' ? (value ?? []) : value };
+  return { ...card, fields: { ...card.fields, [key]: value as DocumentCard['fields'][string] } };
+}
 function withWriting(r: typeof cards.value): typeof cards.value {
   if (!writing.size) return r;
   const documents = { ...r.documents };
   for (const [path, w] of writing) {
     const card = documents[path];
-    if (card) documents[path] = { ...card, ...Object.fromEntries([...w].map(([field, { value }]) => [field, value])) };
+    if (card) documents[path] = [...w].reduce((c, [key, { value }]) => withField(c, key, value), card);
   }
   return { ...r, documents };
 }
@@ -106,6 +157,44 @@ const items = computed(() => {
 });
 type Item = (typeof items.value)[number];
 
+/** A card as a set's list has a document, to be sorted as one, and its fields read as their kinds have them. */
+function asRow(i: Item): SetItem {
+  const row = { path: i.path, title: i.title, body: '' };
+  if (i.kind === 'document') {
+    const c = docCard(i);
+    return { ...row, fields: c ? { ...c.fields, label: c.label, status: c.status, keywords: c.keywords, [WORDS]: c.words, [TARGET]: c.target } : {} };
+  }
+  // No field of a document's, nor its default: a folder has its words alone.
+  return sort.value?.key === WORDS && i.kind === 'folder' ? { ...row, fields: { [WORDS]: folderCard(i)?.words ?? null } } : { ...row, fields: {}, file: true };
+}
+/**
+ * The rows changed here while the outline is sorted, each as it was before (as a set's, 0540, 0650): sorted by that, so
+ * that none goes from under the pointer or the keys as its value changes; until you are done in the rows (settle).
+ */
+const held = shallowRef(new Map<string, SetItem>());
+/** The outline's rows: in the folder's order, or sorted. */
+const rows = computed(() => {
+  if (!sort.value) return items.value;
+  const by = new Map(items.value.map((i) => [i.path, i]));
+  return inOrder(items.value.map((i) => held.value.get(i.path) ?? asRow(i)), sort.value, columns.value).map((r) => by.get(r.path)!);
+});
+/** Done in the rows, the pointer and the keys elsewhere: those held take their places. */
+let pointerIn = false;
+function pointerAt(e: PointerEvent, inside: boolean) {
+  if (e.pointerType === 'touch') return;
+  pointerIn = inside;
+  if (!inside && !rowsEl.value?.contains(document.activeElement)) settle();
+}
+function focusLeft(e: FocusEvent) {
+  if (!pointerIn && !rowsEl.value?.contains(e.relatedTarget as Node | null)) settle();
+}
+function settle() {
+  if (held.value.size) held.value = new Map();
+}
+const rowsEl = useTemplateRef<HTMLElement>('rowsEl');
+/** Whether what is shown may be arranged by hand: not while it is sorted. */
+const arrangeable = computed(() => props.mode === 'cards' || !sort.value);
+
 const summary = computed(() => {
   const docs = items.value.filter((i) => i.kind === 'document');
   const subs = items.value.filter((i) => i.kind === 'folder');
@@ -131,11 +220,11 @@ function openItem(i: Item, e?: MouseEvent) {
 /** Whether something was being edited as the card was pressed: the press then only ends that, and opens nothing. */
 let endsEdit = false;
 function pressed() {
-  endsEdit = !!editing.value || !!document.activeElement?.closest('.corkboard-view input');
+  endsEdit = !!editing.value || !!document.activeElement?.closest('.corkboard-view input:not([type="checkbox"])');
 }
 /** A card or a row clicked where nothing of its own is (its title, its synopsis, a field): opened, as by its title. */
 function openAround(i: Item, e: MouseEvent) {
-  if (endsEdit || (e.target as Element).closest('button, input, textarea')) return;
+  if (endsEdit || (e.target as Element).closest('button, input, textarea, select, .corkboard-field')) return;
   openItem(i, e);
 }
 /** Whether it opens at all: a file Kuraa has no way to show does not. */
@@ -158,28 +247,42 @@ const draftKey = (i: Item, field: string) => `${i.path}|${field}`;
 function fieldValue(i: Item, field: string): string {
   const key = draftKey(i, field);
   if (key in drafts.value) return drafts.value[key]!;
-  const v = (docCard(i) as unknown as Record<string, unknown> | null)?.[field];
-  return v === null || v === undefined ? '' : String(v);
+  const v = fieldOf(docCard(i), field);
+  return v === null ? '' : String(v);
 }
+/** A field as its kind has it, a workspace's own by its default where the document has none (said faintly, not written). */
+const cell = (i: Item, c: Property) => valueOf(asRow(i), c);
+/** The row being edited: the keywords in use are offered in its field alone, not listed again for every row. */
+const editedRow = ref<string | null>(null);
 function typed(i: Item, field: string, value: string) {
   drafts.value = { ...drafts.value, [draftKey(i, field)]: value };
 }
+/** What was typed, as the header has it: a target a whole number, the rest trimmed; nothing, no field at all. */
+function asKept(field: string, value: unknown): unknown {
+  if (field === TARGET) {
+    const n = Number(String(value).replace(/[,_ ]/g, ''));
+    return n >= 1 ? Math.round(n) : null;
+  }
+  if (typeof value === 'string') return value.trim() || null;
+  return Array.isArray(value) && !value.length ? null : (value ?? null);
+}
+/** A field of the header (by its key there) saved: what is typed, or a value of its kind. */
 async function save(i: Item, field: string, value: unknown) {
   if (editing.value?.path === i.path && editing.value.field === field) editing.value = null;
   const rest = { ...drafts.value };
   delete rest[draftKey(i, field)];
   drafts.value = rest;
   const card = i.card as DocumentCard | null;
-  const key = field === 'target' ? 'target-words' : field;
-  const was = card ? (card as unknown as Record<string, unknown>)[field] ?? null : null;
+  const was = asKept(field, fieldOf(card, field));
   const next = field === 'target' ? (Number(String(value).replace(/[,_ ]/g, '')) >= 1 ? Math.round(Number(String(value).replace(/[,_ ]/g, ''))) : null) : String(value ?? '').trim() || null;
-  if (next === was) return;
+  if (JSON.stringify(next) === JSON.stringify(was)) return;
+  if (sort.value && props.mode === 'rows' && !held.value.has(i.path)) held.value = new Map(held.value).set(i.path, asRow(i));
   // Shown at once; the host's word follows.
   const n = ++written;
   writing.set(i.path, (writing.get(i.path) ?? new Map()).set(field, { value: next, n }));
   cards.value = withWriting(cards.value);
   try {
-    await page.service(KURAA_DOCUMENTS).setHeader(i.path, { [key]: next });
+    await page.service(KURAA_DOCUMENTS).setHeader(i.path, { [field]: next });
   } catch (e) {
     page.notify(S.saveFailed(page.explain(e).text), 'warn');
   } finally {
@@ -190,7 +293,8 @@ async function save(i: Item, field: string, value: unknown) {
   }
   void loadCards();
 }
-const statuses = computed(() => [...new Set([...DEFAULT_STATUSES, ...Object.values(cards.value.documents).map((c) => c.status).filter((s): s is string => !!s)])]);
+const statuses = computed(() => [...new Set([...(details.value?.statuses() ?? DEFAULT_STATUSES), ...Object.values(cards.value.documents).map((c) => c.status).filter((s): s is string => !!s)])]);
+const keywords = computed(() => [...new Set(Object.values(cards.value.documents).flatMap((c) => c.keywords))].sort((a, b) => a.localeCompare(b)));
 const labels = computed(() => [...new Set(Object.values(cards.value.documents).map((c) => c.label).filter((s): s is string => !!s))]);
 
 // Arranging: dragged between cards (before or after one, by the side the pointer is on) or rows (above or below).
@@ -213,7 +317,7 @@ const vArrange: Directive<HTMLElement, string> = {
     pathOf.set(el, value);
     const stopItem = page.drag.item(el, { data: () => ({ board, path: pathOf.get(el)! }) });
     const stopTarget = page.drag.target(el, {
-      accepts: (d) => ours(d.data) && d.data.path !== pathOf.get(el),
+      accepts: (d) => arrangeable.value && ours(d.data) && d.data.path !== pathOf.get(el),
       sticky: true,
       hitbox: () => (props.mode === 'cards' ? 'horizontal' : 'vertical'),
       // Shown while it is where the drag would land; let go of only by the card that showed it.
@@ -225,7 +329,7 @@ const vArrange: Directive<HTMLElement, string> = {
       },
       drop: (d, where) => {
         const side = sideOf(where.edge);
-        if (ours(d.data) && side) arrange(d.data.path, { path: pathOf.get(el)!, side });
+        if (arrangeable.value && ours(d.data) && side) arrange(d.data.path, { path: pathOf.get(el)!, side });
       },
     });
     stops.set(el, () => {
@@ -302,7 +406,7 @@ function arrange(from: string, at: { path: string; side: 'before' | 'after' }) {
 const root = useTemplateRef<HTMLElement>('root');
 function nudge(e: KeyboardEvent, i: Item) {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
-  if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+  if (!arrangeable.value || (e.target as HTMLElement).closest('input, textarea, select')) return;
   e.preventDefault();
   const names = nudgeName(items.value.map((x) => x.name), i.name, e.key === 'ArrowUp' ? -1 : 1);
   if (!names) return;
@@ -344,6 +448,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         <h2 data-testid="cork-title">{{ title }}</h2>
       </nav>
       <span v-if="loaded" class="corkboard-summary" data-testid="cork-summary">{{ summary }}</span>
+      <button v-if="mode === 'rows'" ref="columnsButton" type="button" class="corkboard-columns" aria-haspopup="menu" data-testid="cork-columns" @click="chooseColumns">{{ S.chooseColumns }}</button>
       <span v-if="views.length > 1" class="corkboard-views">
         <button
           v-for="v in views"
@@ -364,7 +469,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         :key="i.path"
         v-arrange="i.path"
         :class="['corkboard-card', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging === i.path, 'corkboard-opens': opens(i) }]"
-        :style="docCard(i)?.label ? { '--label': labelColour(docCard(i)!.label!) } : undefined"
+        :style="docCard(i)?.label ? { '--label': colourOfLabel(docCard(i)!.label!) } : undefined"
         :data-testid="`card:${i.path}`"
         :data-path="i.path"
         @pointerdown.capture="pressed"
@@ -389,6 +494,9 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
             <span v-if="docCard(i)?.synopsis">{{ docCard(i)!.synopsis }}</span>
             <span v-else class="corkboard-muted">{{ S.noSynopsis }}</span>
           </button>
+          <div v-if="docCard(i)?.keywords.length" class="corkboard-keywords">
+            <FieldInput plain kind="tags" :value="docCard(i)!.keywords" :label="S.columns.keywords" :colour-of="colourOfKeyword" :testid="`card-keywords:${i.path}`" />
+          </div>
           <footer class="corkboard-card-foot">
             <span v-if="docCard(i)?.label" class="corkboard-label">{{ docCard(i)!.label }}</span>
             <span v-if="docCard(i)?.status" class="corkboard-status">{{ docCard(i)!.status }}</span>
@@ -412,12 +520,25 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
     </ul>
 
     <!-- The outline: two lines for each: its title and its details in columns; below, its synopsis, indented. Edited in place. -->
-    <div v-else v-board class="corkboard-rows" role="table">
+    <div
+      v-else
+      ref="rowsEl"
+      v-board
+      :class="['corkboard-rows', { 'corkboard-arrangeable': arrangeable }]"
+      role="table"
+      :aria-label="title"
+      :style="{ '--corkboard-columns': tracks }"
+      @pointermove="pointerAt($event, true)"
+      @pointerleave="pointerAt($event, false)"
+      @focusout="focusLeft"
+    >
       <div class="corkboard-rows-head" role="row">
-        <span role="columnheader">{{ S.columns.title }}</span><span role="columnheader">{{ S.columns.label }}</span><span role="columnheader">{{ S.columns.status }}</span><span role="columnheader" class="corkboard-num">{{ S.columns.words }}</span><span role="columnheader" class="corkboard-num">{{ S.columns.target }}</span>
+        <span v-for="c in [{ key: 'title', name: S.columns.title, type: 'text' as const }, ...columns]" :key="c.key" role="columnheader" :class="[`corkboard-is-${c.type}`, { 'corkboard-num': c.type === 'number' }]" :aria-sort="ariaSort(c.key)">
+          <button type="button" :title="S.sortHeader(c.name)" :data-testid="`cork-head:${c.key}`" @click="putOutline(headed(outline, sort, c.key))">{{ c.name }}{{ sortMark(c.key) }}</button>
+        </span>
       </div>
       <div
-        v-for="i in items"
+        v-for="i in rows"
         :key="i.path"
         v-arrange="i.path"
         :class="['corkboard-row', `corkboard-${i.kind}`, dropClass(i), { 'corkboard-dragging': dragging === i.path, 'corkboard-opens': opens(i) }]"
@@ -425,30 +546,37 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         :data-testid="`row:${i.path}`"
         :data-path="i.path"
         @pointerdown.capture="pressed"
+        @focusin="editedRow = i.path"
         @click="openAround(i, $event)"
         @keydown="nudge($event, i)"
       >
         <span class="corkboard-row-title" role="cell">
-          <span v-if="docCard(i)?.label" class="corkboard-dot" :style="{ backgroundColor: labelColour(docCard(i)!.label!) }" :title="docCard(i)!.label!" />
+          <span v-if="docCard(i)?.label" class="corkboard-dot" :style="{ backgroundColor: colourOfLabel(docCard(i)!.label!) }" :title="docCard(i)!.label!" />
           <button type="button" :data-testid="`row-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
         </span>
-        <template v-if="i.kind === 'document'">
-          <span role="cell"><input :value="fieldValue(i, 'label')" list="cork-labels" :aria-label="S.columns.label" :data-testid="`row-label:${i.path}`" @input="typed(i, 'label', ($event.target as HTMLInputElement).value)" @change="save(i, 'label', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'label', ($event.target as HTMLInputElement).value)" /></span>
-          <span role="cell"><input :value="fieldValue(i, 'status')" list="cork-statuses" :aria-label="S.columns.status" :data-testid="`row-status:${i.path}`" @input="typed(i, 'status', ($event.target as HTMLInputElement).value)" @change="save(i, 'status', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'status', ($event.target as HTMLInputElement).value)" /></span>
-          <span role="cell" class="corkboard-num" :data-testid="`row-words:${i.path}`">{{ loaded ? (docCard(i)?.words ?? 0).toLocaleString() : '' }}</span>
-          <span role="cell" class="corkboard-num"><input class="corkboard-num" :value="fieldValue(i, 'target')" inputmode="numeric" :aria-label="S.columns.target" :data-testid="`row-target:${i.path}`" @input="typed(i, 'target', ($event.target as HTMLInputElement).value)" @change="save(i, 'target', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'target', ($event.target as HTMLInputElement).value)" /></span>
-          <span role="cell" class="corkboard-row-synopsis"><input :value="fieldValue(i, 'synopsis')" :placeholder="S.synopsisPlaceholder" :aria-label="S.columns.synopsis" :data-testid="`row-synopsis:${i.path}`" @input="typed(i, 'synopsis', ($event.target as HTMLInputElement).value)" @change="save(i, 'synopsis', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'synopsis', ($event.target as HTMLInputElement).value)" /></span>
+        <template v-for="c in columns" :key="c.key">
+          <span v-if="c.key === WORDS" role="cell" class="corkboard-num corkboard-is-number" :data-testid="`row-words:${i.path}`">{{ loaded && i.kind !== 'file' ? ((i.kind === 'folder' ? folderCard(i) : docCard(i))?.words ?? 0).toLocaleString() : '' }}</span>
+          <span v-else-if="i.kind !== 'document'" role="cell" :class="`corkboard-is-${c.type}`" />
+          <span v-else-if="c.key === 'label'" role="cell" class="corkboard-is-text"><input :value="fieldValue(i, 'label')" list="cork-labels" :aria-label="c.name" :data-testid="`row-label:${i.path}`" @input="typed(i, 'label', ($event.target as HTMLInputElement).value)" @change="save(i, 'label', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'label', ($event.target as HTMLInputElement).value)" /></span>
+          <span v-else-if="c.key === 'status'" role="cell" class="corkboard-is-text"><input :value="fieldValue(i, 'status')" list="cork-statuses" :aria-label="c.name" :data-testid="`row-status:${i.path}`" @input="typed(i, 'status', ($event.target as HTMLInputElement).value)" @change="save(i, 'status', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'status', ($event.target as HTMLInputElement).value)" /></span>
+          <span v-else-if="c.key === TARGET" role="cell" class="corkboard-num corkboard-is-number"><input class="corkboard-num" :value="fieldValue(i, TARGET)" inputmode="numeric" :aria-label="c.name" :data-testid="`row-target:${i.path}`" @input="typed(i, TARGET, ($event.target as HTMLInputElement).value)" @change="save(i, TARGET, ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, TARGET, ($event.target as HTMLInputElement).value)" /></span>
+          <!-- The keywords, and the workspace's own fields: each edited as the inspector edits it. -->
+          <span v-else role="cell" :class="['corkboard-field', `corkboard-is-${c.type}`]">
+            <FieldInput
+              :kind="c.type"
+              :value="cell(i, c).value"
+              :imputed="cell(i, c).imputed && cell(i, c).value !== null"
+              :options="c.options"
+              :suggestions="c.key === 'keywords' && editedRow === i.path ? keywords : undefined"
+              :label="c.name"
+              :colour-of="c.key === 'keywords' ? colourOfKeyword : undefined"
+              :testid="`row-field:${c.key}:${i.path}`"
+              @set="(v: Value) => save(i, c.key, v)"
+            />
+          </span>
         </template>
-        <template v-else-if="i.kind === 'folder'">
-          <span role="cell" />
-          <span role="cell" />
-          <span role="cell" class="corkboard-num">{{ loaded ? (folderCard(i)?.words ?? 0).toLocaleString() : '' }}</span>
-          <span role="cell" />
-          <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ loaded ? S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) : '' }}</span>
-        </template>
-        <template v-else>
-          <span role="cell" class="corkboard-row-synopsis corkboard-muted">{{ S.file }}</span>
-        </template>
+        <span v-if="i.kind === 'document'" role="cell" class="corkboard-row-synopsis"><input :value="fieldValue(i, 'synopsis')" :placeholder="S.synopsisPlaceholder" :aria-label="S.columns.synopsis" :data-testid="`row-synopsis:${i.path}`" @input="typed(i, 'synopsis', ($event.target as HTMLInputElement).value)" @change="save(i, 'synopsis', ($event.target as HTMLInputElement).value)" @keydown.enter.prevent="save(i, 'synopsis', ($event.target as HTMLInputElement).value)" /></span>
+        <span v-else role="cell" class="corkboard-row-synopsis corkboard-muted">{{ i.kind === 'file' ? S.file : loaded ? S.folderCard(folderCard(i)?.documents ?? 0, folderCard(i)?.words ?? 0) : '' }}</span>
       </div>
     </div>
     <datalist id="cork-labels"><option v-for="l in labels" :key="l" :value="l" /></datalist>

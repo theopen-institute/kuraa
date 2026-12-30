@@ -1,23 +1,25 @@
 // The corkboard and the outline (docs/decisions/0096-corkboard-and-outline.md):
 // a folder's documents and folders, in the file tree's order, as index cards or
 // as rows, in the main area. Its host half gives what they show of each: a
-// document's synopsis, label and status (its header: Document details', 0094),
+// document's synopsis, label, status and keywords (its header: Document details', 0094),
 // its words and its target; a folder's documents and words, all through it.
 // It tells its client halves when a document there is saved, or files move.
 //
-//   its routes   GET cards?folder= (./routes.ts)
-import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
+//   its routes   GET cards?folder=&fields= (./routes.ts)
+import { defineHost, route, type Json, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { detailsOfText } from '@kuraa-writer/details/contract';
 import { proseWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
 import { CARDS } from './routes.js';
 
-/** A document's card: its details, words and target. */
+/** A document's card: its details, words and target; and the fields of its header that were asked for, as YAML has them. */
 export interface DocumentCard {
   synopsis: string | null;
   label: string | null;
   status: string | null;
+  keywords: string[];
   words: number;
   target: number | null;
+  fields: { [key: string]: Json };
 }
 
 /** A folder's card: its documents and their words, all through it; its own text's synopsis, where it has text (0147). */
@@ -27,8 +29,8 @@ export interface FolderCard {
   synopsis?: string | null;
 }
 
-/** What a folder's cards show ('' the top level): its documents', and its folders'. */
-export async function cards(ctx: WorkspaceContext, folder: string): Promise<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }> {
+/** What a folder's cards show ('' the top level): its documents', with these fields of their headers, and its folders'. */
+export async function cards(ctx: WorkspaceContext, folder: string, fields: readonly string[] = []): Promise<{ documents: Record<string, DocumentCard>; folders: Record<string, FolderCard> }> {
   const prefix = folder ? `${folder}/` : '';
   const documents: Record<string, DocumentCard> = {};
   const folders: Record<string, FolderCard> = {};
@@ -54,7 +56,9 @@ export async function cards(ctx: WorkspaceContext, folder: string): Promise<{ do
     const words = proseWords(type, text) ?? 0;
     if (slash < 0) {
       const d = detailsOfText(type, text);
-      documents[p] = { synopsis: d.synopsis, label: d.label, status: d.status, words, target: targetOf(type.header?.read(text)?.['target-words']) };
+      const header = type.header?.read(text) ?? {};
+      const own = Object.fromEntries(fields.filter((k) => Object.hasOwn(header, k) && header[k] !== null && header[k] !== undefined).map((k) => [k, header[k]]));
+      documents[p] = { ...d, words, target: targetOf(header['target-words']), fields: JSON.parse(JSON.stringify(own)) as DocumentCard['fields'] };
     } else {
       const sub = prefix + rest.slice(0, slash);
       const f = folders[sub] ?? { documents: 0, words: 0 };
@@ -74,7 +78,7 @@ export const corkboardFeature = defineHost({
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     return {
-      routes: [route(CARDS, ({ query }) => cards(ctx, (query.folder ?? '').replace(/^\/+|\/+$/g, '')))],
+      routes: [route(CARDS, ({ query }) => cards(ctx, (query.folder ?? '').replace(/^\/+|\/+$/g, ''), (query.fields ?? '').split(',').filter(Boolean)))],
       close: () => stops.forEach((s) => s()),
     };
   },

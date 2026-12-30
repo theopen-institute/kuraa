@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
-import { COLOURS, detailsOfText, hasDetails, isEmpty, keywordColourOf, keywordsOf, labelColour, readKeywordColours } from '../src/details.js';
+import { COLOURS, detailsOfText, hasDetails, isEmpty, colourOf, keywordsOf, labelColour, readColours } from '../src/details.js';
+import { chosenNames, fieldNames, ownFields } from '../src/settings.js';
 
 /** A type whose header is a line of `key=value` pairs (0123: any type's header will do). */
 const plain = {
@@ -37,11 +38,20 @@ describe('a document’s details (0094)', () => {
   });
 
   it('colour a keyword as the workspace chose (any case), else always the same one for its name (0210)', () => {
-    const chosen = readKeywordColours({ Harbour: '#8e44ad', bad: 'red; x', '': '#000', night: 3 });
+    const chosen = readColours({ Harbour: '#8e44ad', bad: 'red; x', '': '#000', night: 3 });
     expect(chosen).toEqual({ Harbour: '#8e44ad' });
-    expect(keywordColourOf('harbour', chosen)).toBe('#8e44ad');
-    expect(keywordColourOf('night', chosen)).toBe(labelColour('night'));
-    expect(COLOURS).toContain(keywordColourOf('night', {}));
-    expect(readKeywordColours(null)).toEqual({});
+    expect(colourOf('harbour', chosen)).toBe('#8e44ad');
+    expect(colourOf('night', chosen)).toBe(labelColour('night'));
+    expect(COLOURS).toContain(colourOf('night', {}));
+    expect(readColours(null)).toEqual({});
+  });
+
+  it('are called what the workspace calls them (1118): an empty name, or none that is a text, their own', () => {
+    expect(chosenNames({ names: { label: ' POV ', status: ' ', synopsis: 'Summary' } })).toEqual({ label: 'POV' });
+    expect(chosenNames({})).toEqual({});
+    expect(chosenNames({ names: ['POV'] })).toEqual({});
+    const settings = { names: { status: 'Stage' }, fields: [{ key: 'pov', name: 'Point of view', type: 'text' }, { key: 'label', name: 'Mine', type: 'text' }] };
+    expect(ownFields(settings).map((f) => f.key)).toEqual(['pov']);
+    expect(fieldNames(settings)).toEqual({ pov: 'Point of view', status: 'Stage' });
   });
 });

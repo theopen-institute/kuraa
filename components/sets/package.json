@@ -28,6 +28,7 @@
       "shell.tabs": "2.0"
     },
     "uses": {
+      "details.fields": "1.0",
       "kuraa.commit-line": "1.0",
       "kuraa.documents": "1.0",
       "kuraa.file-marks": "1.0",

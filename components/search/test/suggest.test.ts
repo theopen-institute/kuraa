@@ -153,6 +153,8 @@ describe('what the workspace can be narrowed by', () => {
     const files = [file('a/1.md', {}), file('b/1.md', {}), file('b/2.md', {})];
     const list = propertyList(files, new Map([['a', [p('Importance to Mateo')]], ['b', [p('Mateo’s priority')]], ['c', [p('  ')]]]));
     expect(list.fields.find((f) => f.key === 'importance-to-mateo')?.name).toBe('Mateo’s priority');
+    // As another component names it (Document details, 1118), before any set.
+    expect(propertyList(files, new Map([['a', [p('Importance to Mateo')]]]), new Map([['importance-to-mateo', 'Weight']])).fields[0]?.name).toBe('Weight');
     // A field no set has: no name.
     expect(propertyList([file('x.md', { mood: 'calm' })], new Map()).fields[0]).not.toHaveProperty('name');
   });

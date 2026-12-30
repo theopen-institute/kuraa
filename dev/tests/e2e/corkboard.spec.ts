@@ -332,10 +332,10 @@ test('labels and keywords in the workspace’s colours, the label by its own nam
     await expect(page.getByTestId(`row-label:${folder}/b.md`)).toHaveAccessibleName('POV');
     await expect(page.getByTestId(`row-field:keywords:${folder}/a.md`).locator('.field-input-tag-dot').first()).toHaveCSS('background-color', 'rgb(142, 68, 173)');
     const keywords = page.getByTestId(`row-field:keywords:${folder}/c.md`).locator('input');
-    await keywords.fill('storm');
+    await keywords.fill('storm, wind');
     await keywords.press('Enter');
-    await expect.poll(() => readIn(`${folder}/c.md`)).toMatch(/keywords:[\s\S]*storm/);
-    await expect(page.getByTestId(`row-field:keywords:${folder}/c.md-tag`)).toHaveText('storm×');
+    await expect.poll(() => readIn(`${folder}/c.md`)).toMatch(/keywords:\s*(\[storm, wind\]|- storm\s+- wind)\n/);
+    await expect(page.getByTestId(`row-field:keywords:${folder}/c.md-tag`)).toHaveText(['storm×', 'wind×']);
 
     // Sorted by a heading: up, down, back to the folder's order; those without a value last.
     await expect.poll(rows).toBe('coast a.md b.md c.md');

@@ -52,7 +52,8 @@ const chooses = !!getCurrentInstance()?.vnode.props?.onColour;
 const listId = `field-${Math.random().toString(36).slice(2, 9)}`;
 const text = ref('');
 const asText = (v: Value) => (v === null ? '' : Array.isArray(v) ? '' : String(v));
-watch(() => props.value, (v) => (text.value = asText(v)), { immediate: true });
+// (A tag being typed is not the value: kept as the tags, or a new list of the same ones, are given.)
+watch(() => (props.kind === 'tags' ? null : props.value), (v) => (text.value = asText(v)), { immediate: true });
 
 /** A date's day and time of day, as written (`2026-12-09 14:30`, `2026-12-09T14:30:00`). */
 const dayTime = computed(() => {
@@ -121,7 +122,7 @@ function tagKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div :class="['field-input', `field-input-${kind}`, { 'field-input-imputed': imputed, 'field-input-tags-plain': plain && kind === 'tags' }]" :data-testid="testid">
+  <div :class="['field-input', `field-input-${kind}`, { 'field-input-imputed': imputed, 'field-input-plain': plain }]" :data-testid="testid">
     <label v-if="kind === 'checkbox'" class="field-input-check">
       <input :id="inputId" type="checkbox" :checked="value === true" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLInputElement).checked)" />
     </label>
@@ -228,10 +229,11 @@ input:focus + .field-input-date-placeholder { display: none; }
 /* Where the engine draws its own empty date (Firefox's dd/mm/yyyy), that alone. */
 @supports not selector(::-webkit-datetime-edit) { .field-input-date-placeholder { display: none; } }
 .field-input-check { display: flex; align-items: center; min-height: 24px; }
-.field-input-tags-plain { flex-wrap: wrap; }
+.field-input-plain { flex-wrap: wrap; }
 .field-input-clear { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); font-size: var(--fs-14); line-height: 1; }
 .field-input-clear:hover { color: var(--text); }
-.field-input-tags {
+/* The tags' box: the one inside, not the field itself, whose class by its kind is the same. */
+:where(.field-input) > .field-input-tags {
   flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--border); border-radius: var(--r-6); background: var(--bg); cursor: text;
 }

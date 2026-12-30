@@ -119,6 +119,8 @@ export const detailsFeature = defineHost({
       })),
       ctx.on('delete', ({ path }) => follow(() => drop(path))),
       ctx.on('merge', ({ paths }) => follow(() => reread(paths))),
+      // Made here with its details, or its header changed without its room (the outline's label, 1118): neither is a save.
+      ctx.on('commit', ({ paths }) => follow(() => reread(paths))),
     ];
     return {
       routes: [route(DOCUMENTS, async () => ({ documents: Object.fromEntries(await all()) }))],

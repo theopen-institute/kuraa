@@ -15,9 +15,10 @@
 // values after it as they read, pressed for a sheet of its fields. A picture or a PDF in the folder has a row too
 // (1108): its name, which opens it, and no fields.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Directive } from 'vue';
-import { KURAA_DOCUMENTS, openIn, servicePoint, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
+import { DETAILS_FIELDS } from '@kuraa-writer/details/contract';
 import { openChoiceOf, openChoices } from './opens.js';
 import { arranged, columnsOf, moved, useColumnDrag } from './arrange.js';
 import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
@@ -526,11 +527,7 @@ function updateColumns(p: { properties?: Property[]; titleAt?: number; body?: bo
   }
   change({ ...(p.properties ? { properties: p.properties } : {}), list });
 }
-/**
- * What Document details calls headers' fields here (its `details.fields`, 1118), for a column made of one: `label` added as
- * POV, where that is its name. (The point named here: Document details' contract is made with this component's.)
- */
-const DETAILS_FIELDS = servicePoint<{ names(): { [key: string]: string } }>('details.fields', 1);
+/** What Document details calls a header's field here (1118), for a column made of one: `label` added as POV, where that is its name. */
 const nameOfField = (key: string) => ctx.service(DETAILS_FIELDS)?.names()[key] ?? null;
 const sortName = computed(() => {
   const s = set.value?.list.sort;

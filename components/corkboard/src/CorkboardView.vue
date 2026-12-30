@@ -76,8 +76,8 @@ function chooseColumns() {
 }
 const sortMark = (key: string) => (sort.value?.key === key ? (sort.value.descending ? ' ▼' : ' ▲') : '');
 const ariaSort = (key: string) => (sort.value?.key === key ? (sort.value.descending ? 'descending' : 'ascending') : undefined);
-/** The columns' widths: the title's and the words', shares of the row; the numbers', their own. */
-const tracks = computed(() => ['minmax(8em, 3fr)', ...columns.value.map((c) => (c.key === TARGET ? '7em' : c.type === 'number' || c.type === 'checkbox' ? '6em' : 'minmax(0, 2fr)'))].join(' '));
+/** The columns' widths: a number's or a box's its own (in px, as the headings' text is smaller than the rows'), the rest shares of the row. */
+const tracks = computed(() => ['minmax(150px, 3fr)', ...columns.value.map((c) => (c.key === TARGET ? '90px' : c.type === 'number' || c.type === 'checkbox' ? '78px' : 'minmax(0, 2fr)'))].join(' '));
 /** The workspace's own fields shown, asked of the host with the cards. */
 const asksFor = computed(() => (props.mode === 'rows' ? columns.value.filter((c) => details.value?.own().some((p) => p.key === c.key)).map((c) => c.key).join(',') : ''));
 watch(asksFor, () => void loadCards());
@@ -274,7 +274,7 @@ async function save(i: Item, field: string, value: unknown) {
   drafts.value = rest;
   const card = i.card as DocumentCard | null;
   const was = asKept(field, fieldOf(card, field));
-  const next = field === 'target' ? (Number(String(value).replace(/[,_ ]/g, '')) >= 1 ? Math.round(Number(String(value).replace(/[,_ ]/g, ''))) : null) : String(value ?? '').trim() || null;
+  const next = asKept(field, value);
   if (JSON.stringify(next) === JSON.stringify(was)) return;
   if (sort.value && props.mode === 'rows' && !held.value.has(i.path)) held.value = new Map(held.value).set(i.path, asRow(i));
   // Shown at once; the host's word follows.

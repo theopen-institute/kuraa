@@ -80,19 +80,21 @@
 .corkboard-rows [role='cell'] > input:hover, .corkboard-rows [role='cell'] > input:focus { border-color: var(--border); background: var(--panel); }
 .corkboard-rows [role='cell'] > input.corkboard-num { text-align: right; }
 /* The keywords and the workspace's own fields, drawn by the inspector's field: as quiet as the others until pointed at. */
-.corkboard-field :is(input, select) { background: none; }
+.corkboard-field :is(input:not([type='checkbox']), select) { border: 1px solid var(--border); border-radius: var(--r-4); background: none; color: inherit; font: inherit; padding: var(--sp-2) var(--sp-4); }
+/* The room to type another keyword in, after those there are: none until it is typed in, so a row is no taller for it. */
+.corkboard-rows .corkboard-field:not(:focus-within) div > span ~ input[type='text'] { position: absolute; width: 0; min-width: 0; padding: 0; border: 0; }
 @media (hover: hover) {
-  .corkboard-field:not(:hover, :focus-within) { --border: transparent; }
+  .corkboard-field:not(:hover, :focus-within) { --border: transparent; --bg: transparent; }
 }
 /* The synopsis: a second line of its own, under the title, indented. */
 .corkboard-row-synopsis { grid-column: 1 / -1; padding-left: var(--sp-22); }
 .corkboard-row-synopsis input { color: var(--muted); font-size: var(--fs-12); }
 .corkboard-row-synopsis input:focus { color: var(--text); }
 .corkboard-row-synopsis.corkboard-muted { padding-top: var(--sp-2); }
-.corkboard-row-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.corkboard-row-title button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer; color: var(--text); }
+.corkboard-row-title { display: flex; align-items: center; }
+.corkboard-row-title button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; cursor: pointer; color: var(--text); }
 .corkboard-row-title button:hover { text-decoration: underline; }
-.corkboard-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.corkboard-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .corkboard-row.corkboard-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .corkboard-row.corkboard-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 /* A narrow pane (a phone's, 0348): two cards a row, as a board of index cards is, each no taller than it needs; one

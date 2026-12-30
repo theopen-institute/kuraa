@@ -60,6 +60,16 @@ export function partsOf(list: readonly NotificationListed[], fresh: ReadonlySet<
   };
 }
 
+/**
+ * The documents something new is about (1114 §5), by their paths: of the open workspace's, as `elsewhere` tells the
+ * others apart (the workspace one is of, by its name, where it is not the one open).
+ */
+export function freshPaths(list: readonly NotificationListed[], elsewhere: (key: string) => string | null): Set<string> {
+  const out = new Set<string>();
+  for (const n of list) if (n.nature === 'event' && n.unseen && n.about?.path && elsewhere(n.key) === null) out.add(n.about.path);
+  return out;
+}
+
 /** A document's name, from its path: its file's, without the folders and the ending. */
 export function nameOf(path: string): string {
   const file = path.slice(path.lastIndexOf('/') + 1);

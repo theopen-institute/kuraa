@@ -182,3 +182,19 @@ test('while you are looking: something new is a note in the corner, with Open; a
   await expect(page.getByText('Ben commented')).toHaveCount(0);
   await expect(page.getByTestId('window-waiting')).toHaveCount(0);
 });
+
+test('a dot in the file list beside a document something new is about, until it is seen (1114)', async ({ page }) => {
+  const path = `dotted-${Date.now().toString(36)}.md`;
+  const made = await fetch(`${E2E.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: NOTES }) });
+  expect(made.status).toBe(201);
+  const list = { now: [{ key: 'comments::d1', source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: 'Ana commented', about: { path }, at: NOW - 1000, unseen: true }] as Listed[] };
+  const { seen } = await answer(page, list);
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  await page.bringToFront();
+  const dot = page.getByTestId(`new:${path}`);
+  await expect(dot).toHaveCount(1);
+  // Its document opened in front of you: looked at, so seen, and the dot goes.
+  await page.getByTestId(`file:${path}`).click();
+  await expect.poll(() => seen).toEqual([['comments::d1']]);
+  await expect(dot).toHaveCount(0);
+});

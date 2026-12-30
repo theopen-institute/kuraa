@@ -2,13 +2,27 @@
 // the older ones. Drawn, it is the browser spec's (notifications.spec.ts).
 import { describe, expect, it } from 'vitest';
 import type { NotificationListed } from '@kuraa-writer/page-kit';
-import { grouped, nameOf, partsOf, RECENT_MS, whenOf } from '../src/list.js';
+import { freshPaths, grouped, nameOf, partsOf, RECENT_MS, whenOf } from '../src/list.js';
 
 const NOW = Date.UTC(2026, 11, 30, 12);
 const DAY = 24 * 60 * 60 * 1000;
 const event = (key: string, at: number, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title: key, at, ...more });
 const condition = (key: string, more: Partial<NotificationListed> = {}): NotificationListed => ({ key, source: 'sites', kind: 'sites', nature: 'condition', importance: 'normal', title: key, at: NOW - DAY, ...more });
 const keys = (gs: { path: string | null; entries: NotificationListed[] }[]) => gs.map((g) => [g.path, ...g.entries.map((n) => n.key)]);
+
+describe('the documents something new is about (1114 §5)', () => {
+  it('are those of the open workspace’s events not yet seen: no condition, none seen, none of another workspace', () => {
+    const list = [
+      event('a', NOW, { unseen: true, about: { path: 'a.md' } }),
+      event('a2', NOW, { unseen: true, about: { path: 'a.md' } }),
+      event('seen', NOW, { about: { path: 'seen.md' } }),
+      event('other', NOW, { unseen: true, about: { path: 'other.md' } }),
+      event('nowhere', NOW, { unseen: true }),
+      condition('true', { about: { path: 'true.md' } }),
+    ];
+    expect([...freshPaths(list, (key) => (key === 'other' ? 'Field notes' : null))]).toEqual(['a.md']);
+  });
+});
 
 describe('the list of notifications, in its parts (1114 §2)', () => {
   it('puts what needs you first, those dismissed after; what is new; what was seen; the older ones apart', () => {

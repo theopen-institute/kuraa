@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar; step 3, the list, but for its grouped words and a row swiped away; step 4.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar, and today's bars moved but for separate copies and a backup wanted; step 3, the list, but for its grouped words and a row swiped away; steps 4 and 5.**
 
 ## What there is
 
@@ -131,7 +131,10 @@ this device* is on.
    notification, as the notices' listeners already say it (1113's step 5: one for a document). What was new before
    a window opened is not said in it: the mark has it. "The comment in view" is not told from "its document open":
    the document open in front is looking.*
-5. The dot in the file list.
+5. The dot in the file list. *Built: a mark on the file (`kuraa.file-marks`), given by the Notifications component
+   from the list as the page gives it, so wherever files are shown: beside each document of the open workspace
+   that an event not yet seen is about, until it is seen (its document opened in front of you, or the list opened,
+   as opening it is seeing) or dismissed. With the component off, no dot.*
 6. Settings › Notifications.
 7. The number on the icon.
 

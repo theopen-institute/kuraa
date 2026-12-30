@@ -19,6 +19,8 @@ export const S = {
   // The list (1114 §2).
   needsYou: 'Needs you',
   fresh: 'New',
+  /** On a file, beside its name (1114 §5): something new is about it. */
+  freshHere: 'Something new',
   earlier: 'Earlier',
   nothing: 'Nothing new',
   dismiss: 'Dismiss',

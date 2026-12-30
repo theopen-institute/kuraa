@@ -4,15 +4,16 @@
 // while Kuraa is in front, whether the system may show them (a phone asks only then; a browser only from a click, so
 // its panel has a button for it). Where the host has no app of its own (a server, a browser's), it tells the pages of
 // the workspace, and this shows it through the page's own notifications, only while the page is not in front. And the
-// list of the device's notifications (1114 §2; list.ts), drawn in the frame the shell opens from its mark.
+// list of the device's notifications (1114 §2; list.ts), drawn in the frame the shell opens from its mark; and a dot
+// in the file list beside each document something new is about (§5), as a mark on its file.
 //
 // Sealed (0426): it imports only the page's kit and its own files; what it draws is its own (`notifications-…`,
 // styles.css) or feature-ui's common classes (`pref-check`, `pref-hint`, `muted`, `empty`).
 // dev/tools/component-test/test/sealed.test.ts checks it as a component from elsewhere.
 import { NOTICE_KINDS, noticeKindOn, type FeatureSettings } from '@kuraa-writer/feature-kit';
-import { contribute, definePage, KURAA_PAGE_NOTIFICATIONS, SHELL_NOTIFICATIONS, SHELL_SETTINGS, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, KURAA_FILE_MARKS, KURAA_PAGE_NOTIFICATIONS, SHELL_NOTIFICATIONS, SHELL_SETTINGS, type FileMark, type PageContext, type PageNotificationsService } from '@kuraa-writer/page-kit';
 import type { SystemNotification } from '@kuraa-writer/platform-kit';
-import { mountList } from './list.js';
+import { freshPaths, mountList } from './list.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -84,8 +85,20 @@ export const notificationsClient = definePage('notifications', (ctx) => {
     const tag = withdrawnOf(message);
     if (tag) void ctx.platform('notify')?.withdraw?.(tag);
   });
+  // The documents something new is about (1114 §5), of the open workspace: marked wherever files are shown, until
+  // each is seen (its document opened, the list opened) or dismissed.
+  // Where the page gives no list (the fakes, unsaid), none is marked.
+  const list: PageNotificationsService | null = ctx.service(KURAA_PAGE_NOTIFICATIONS);
+  let fresh = list ? freshPaths(list.now(), list.workspaceOf) : new Set<string>();
+  list?.onChange((now) => {
+    const next = freshPaths(now, list.workspaceOf);
+    const same = next.size === fresh.size && [...next].every((p) => fresh.has(p));
+    fresh = next;
+    if (!same) ctx.files.marksChanged();
+  });
   return {
     contributes: [
+      contribute(KURAA_FILE_MARKS, { mark: (path): FileMark | null => (fresh.has(path) ? { label: S.freshHere, color: 'var(--accent)', testid: `new:${path}` } : null) }),
       contribute(SHELL_SETTINGS, { place: 'device', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx) }),
       // The list (1114 §2): the device's notifications, asked for as it is opened.
       contribute(SHELL_NOTIFICATIONS, { mount: (el, frame) => mountList(el, frame, ctx.service(KURAA_PAGE_NOTIFICATIONS)) }),

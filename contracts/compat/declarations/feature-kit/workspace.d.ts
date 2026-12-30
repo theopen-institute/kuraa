@@ -179,7 +179,7 @@ declare function buildTree<F extends OrderedFile>(files: readonly F[], orders?: 
  * in it is not given again on its own.
  * @since feature-kit 7.2
  */
-declare function chosenIn<F extends OrderedFile>(root: Folder<F>, chosen: readonly string[]): Child<F>[];
+declare function chosenIn<D extends Folder>(root: D, chosen: readonly string[]): D['children'];
 /** How a row is chosen (`chooseRows`): a click, one more or one less, or a range. @since feature-kit 7.2 */
 type ChooseMode = 'plain' | 'toggle' | 'range';
 /**

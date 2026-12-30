@@ -171,9 +171,9 @@ export function buildTree<F extends OrderedFile>(files: readonly F[], orders: Or
  * in it is not given again on its own.
  * @since feature-kit 7.2
  */
-export function chosenIn<F extends OrderedFile>(root: Folder<F>, chosen: readonly string[]): Child<F>[] {
+export function chosenIn<D extends Folder>(root: D, chosen: readonly string[]): D['children'] {
   const set = new Set(chosen);
-  const pick = (dir: Folder<F>): Child<F>[] => [
+  const pick = (dir: Folder): Child[] => [
     ...(dir.text && set.has(dir.text.path) ? [{ name: nameOf(dir.text.path), file: dir.text }] : []),
     ...dir.children.flatMap((c) => {
       if (c.folder) return set.has(`${c.folder.path}/`) ? [c] : pick(c.folder);

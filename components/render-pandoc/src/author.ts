@@ -28,6 +28,13 @@ export function wordAuthor(core: string, name: string): string | null {
   return core.includes('</cp:coreProperties>') ? core.replace('</cp:coreProperties>', () => `${creator}</cp:coreProperties>`) : null;
 }
 
+/** An EPUB's files as one: the mimetype first, stored as it is, what a reader looks for to know the file for a book (EPUB's OCF). */
+export function zipEpub(files: Record<string, Uint8Array>): Uint8Array {
+  const zipped: Zippable = files.mimetype ? { mimetype: [files.mimetype, { level: 0 }] } : {};
+  for (const [k, v] of Object.entries(files)) if (k !== 'mimetype') zipped[k] = v;
+  return zipSync(zipped, { level: 6 });
+}
+
 /** An EPUB with `name` as a dc:creator of its package document; null where it names one, or it could not be read. */
 export function epubAuthor(bytes: Uint8Array, name: string): Uint8Array | null {
   try {
@@ -39,10 +46,7 @@ export function epubAuthor(bytes: Uint8Array, name: string): Uint8Array | null {
     const text = strFromU8(opf);
     if (/<dc:creator[\s>]/.test(text) || !text.includes('</metadata>')) return null;
     files[path] = strToU8(text.replace('</metadata>', () => `  <dc:creator id="kuraa-author">${xml(name)}</dc:creator>\n  </metadata>`));
-    // The mimetype first, stored as it is: what a reader looks for to know the file for a book (EPUB's OCF).
-    const zipped: Zippable = { mimetype: [files.mimetype, { level: 0 }] };
-    for (const [k, v] of Object.entries(files)) if (k !== 'mimetype') zipped[k] = v;
-    return zipSync(zipped, { level: 6 });
+    return zipEpub(files);
   } catch {
     return null;
   }

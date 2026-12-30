@@ -6,7 +6,7 @@
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { sourceMapOf } from '@kuraa-writer/format-kit';
 import type { Contributed, FeatureState, Room } from '@kuraa-writer/page-kit';
-import type { EditorParts, EditorPlugins } from '@kuraa-writer/editor/contract';
+import type { DocumentsTogether, EditorParts, EditorPlugins } from '@kuraa-writer/editor/contract';
 import type { FormatCommands } from '@kuraa-writer/prosemirror-kit';
 import type { Plugin, Transaction } from 'prosemirror-state';
 import { guardPlugin } from './guardPlugin.js';
@@ -32,6 +32,8 @@ export interface RoomFeaturesContext {
   format: FormatCommands;
   /** Whether a transaction came from the room or from undo and redo (the room's ProseMirror binding's). */
   isRemote: (tr: Transaction) => boolean;
+  /** The documents shown as one text with it (1115), inside a component's view that shows several so. */
+  together?: DocumentsTogether;
 }
 
 /**
@@ -67,6 +69,7 @@ export function openRoomFeatures(ctx: RoomFeaturesContext) {
         openLink: (href) => ctx.openLink(href),
         format: ctx.format,
         isRemote: (tr) => ctx.isRemote(tr),
+        ...(ctx.together ? { together: ctx.together } : {}),
       });
       if (!editor) return [];
       if (r.followed) return [{ id: feature.id, editor, state }];

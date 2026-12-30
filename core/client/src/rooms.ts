@@ -116,6 +116,7 @@ export function roomView(room: Room): Room {
     onWord: (word, fn) => room.onWord(word, fn),
     mayChange: () => room.mayChange(),
     onMayChange: (fn) => room.onMayChange(fn),
+    mayChangeSaid: room.mayChangeSaid,
     fileText: () => room.fileText(),
     companions: (suffix) => room.companions(suffix),
     onReplaced: (fn) => room.onReplaced(fn),
@@ -307,6 +308,8 @@ export function useRooms(ctx: RoomsContext) {
       tell(told.may, now);
     };
     let stopMay = () => {};
+    /** The host has said it, or could not be asked. */
+    let maySaid = Promise.resolve();
     if (holder !== null) {
       may = ctx.paneMayChange(holder, path) ?? true;
       stopMay = watch(() => ctx.paneMayChange(holder, path), (now) => {
@@ -332,7 +335,7 @@ export function useRooms(ctx: RoomsContext) {
           askAgain();
         }, state.savingBattery() ? 60_000 : 10_000);
       };
-      void ask();
+      maySaid = ask();
       askAgain();
       stopMay = () => clearTimeout(timer);
     }
@@ -374,6 +377,7 @@ export function useRooms(ctx: RoomsContext) {
         told.may.add(fn);
         return () => void told.may.delete(fn);
       },
+      mayChangeSaid: maySaid,
       // As it was left, where the page starts on it (1100): what is typed in it is merged into the room, whatever that
       // holds. Only of a format with a merge of its own, which keeps both where both changed the same words; another's
       // is waited for, as what was typed would be let go of there.

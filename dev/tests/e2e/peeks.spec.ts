@@ -214,3 +214,35 @@ test('a side peek and the inspector are as wide as their edges are dragged, kept
   await peekFromTree(page, `${folder}/light.md`, 'side');
   await expect.poll(() => widthOf('peek')).toBe(peek - 100);
 });
+
+test('a peek from a card, a row of the outline and a search result, by its menu (1115)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `peekfrom-${id}`;
+  expect((await doc(`${folder}/light.md`, 'Lighthouse', `The keeper climbs${id}.`)).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const peek = page.getByTestId('peek');
+  const closed = async () => {
+    await expect(peek.locator('h1.editor-title')).toHaveText('Lighthouse');
+    await page.keyboard.press('Escape');
+    await expect(peek).toBeHidden();
+  };
+  await page.evaluate(() => localStorage.setItem('kuraa:folder-view', 'corkboard:corkboard'));
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId(`card:${folder}/light.md`).click({ button: 'right' });
+  await page.getByTestId('context:open-side-peek').click();
+  await expect(peek).toHaveAttribute('data-how', 'side');
+  await closed();
+  await page.getByTestId('cork-view:corkboard:outline').click();
+  await page.getByTestId(`row-open:${folder}/light.md`).click({ button: 'right' });
+  await page.getByTestId('context:open-center-peek').click();
+  await expect(peek).toHaveAttribute('data-how', 'center');
+  await closed();
+
+  await page.getByTestId('sidebar-search').click();
+  await page.getByTestId('search-input').fill(`climbs${id}`);
+  await page.getByTestId(`search-file:${folder}/light.md`).getByTestId('search-match').click({ button: 'right' });
+  await page.getByTestId('search-open-side-peek').click();
+  await closed();
+  // The folder it was opened from is still there, under it.
+  await expect(page.getByTestId('cork-title')).toHaveText(folder);
+});

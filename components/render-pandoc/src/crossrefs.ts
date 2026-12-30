@@ -14,6 +14,10 @@
 //   lists                of figures and of tables, where the header asks (`lof`, `lot`), at the document's start,
 //                        and where `::: lof` and `::: lot` are (0499), after what they hold (their title);
 //   a glossary's term    `@gls-entropy` (0499): the term's words, a link to it.
+//
+// Each kind is counted through the document, or, where the header asks (Quarto's `crossref: chapters`, a book's Export:
+// 1115), within each chapter, as "Figure 2.3": a chapter is a heading of the first level that is numbered. As LaTeX has
+// it, one that is not (`{-}`) goes on from the chapter before it, and before the first there is no chapter to name.
 
 /** A glossary term's label (0499), as format-pandoc's crossrefs.ts makes it (a test keeps them the same). */
 export function glossaryId(term: string): string {
@@ -63,6 +67,8 @@ export interface CrossrefOptions {
   /** Lists of figures and of tables at the start (the header's `lof`, `lot`). */
   lof?: boolean;
   lot?: boolean;
+  /** Counted within each chapter (the header's `crossref: chapters`: 1115). */
+  byChapter?: boolean;
 }
 
 /** What was done, for the render's notes: references to labels the document has none of. */
@@ -116,15 +122,16 @@ function prefixCaption(caption: [unknown, Block[]], said: Inline[]): void {
 
 /**
  * The tree's labels numbered and its references to them made words, as said at the top. Numbers count each kind
- * through the document; a section is numbered by its place among the headings (`2.1`).
+ * through the document, or within each chapter; a section is numbered by its place among the headings (`2.1`).
  */
 export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions): CrossrefsDone {
   const found = new Map<string, Numbered>();
   const counts = new Map<string, number>();
+  let chapter = 0;
   const next = (kind: string) => {
     const n = (counts.get(kind) ?? 0) + 1;
     counts.set(kind, n);
-    return String(n);
+    return chapter ? `${chapter}.${n}` : String(n);
   };
   const sections: number[] = [];
   const add = (n: Numbered) => {
@@ -150,6 +157,10 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
         sections.length = level;
         for (let i = 0; i < level - 1; i++) sections[i] ??= 0;
         sections[level - 1] = (sections[level - 1] ?? 0) + 1;
+        if (o.byChapter && level === 1 && !attr[1].includes('unnumbered')) {
+          chapter++;
+          counts.clear();
+        }
         if (kindOf(attr[0]) === 'sec') add({ id: attr[0], kind: 'sec', number: sections.join('.'), sub: false, caption: (b.c as [number, Attr, Inline[]])[2] });
         return [b];
       }

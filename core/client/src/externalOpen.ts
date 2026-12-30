@@ -80,6 +80,7 @@ export function useExternalOpen(o: ExternalOpenOptions) {
     followDragsOut({
       service: () => (state.workspace.value?.opensFiles ? (o.platform()?.get('dragOut') ?? null) : null),
       where: (p) => state.api.value.dragOut(p),
+      draggedWith: (p) => state.fileOps().draggedWith(p),
     }),
   );
 

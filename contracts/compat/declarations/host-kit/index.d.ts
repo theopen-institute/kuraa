@@ -1837,7 +1837,7 @@ interface BaseContext {
      * (`NOTICES`, 0628: the System notifications component shows it as the system's notification, where it is on for the
      * device and the person has not turned the notice's kind off); a click opens its document (`path`, of the workspace
      * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown. Its kind
-     * is one its component's manifest declares (`"notices": { "kinds": [{ "id", "label" }] }`, 1113 §4; since host 6.10 any
+     * is one its component's manifest declares (`"notices": { "kinds": [{ "id", "label" }] }`, 1113 §4; since host 6.11 any
      * id of its feature's own, the person's to turn off): one it does not declare is refused, as an entry "may" leaves out is.
      * @may notify
      */
@@ -1997,6 +1997,15 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      * which may take a while (one file at a time), and kept there: asked again, it is quick.
      */
     shownText(path: string): Promise<ShownText | null>;
+    /**
+     * A file's fields wherever it keeps them (0766): a document's in its header (as its open room has it), an Office
+     * file's in the file, any other's (a PDF's, a picture's) beside it. `{}` where it has none; null where there is no
+     * such file here, or they cannot be read.
+     * @since kuraa.host 6.10
+     */
+    fields(path: string): Promise<{
+        [field: string]: Json;
+    } | null>;
     /**
      * Write one of its own files (this host's person's own file beside a
      * document that exists, or one it declared), whole, or remove it (null):
@@ -2911,7 +2920,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.10";
+    readonly 'kuraa.host': "6.11";
     readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";

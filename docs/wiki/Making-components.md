@@ -700,7 +700,7 @@ Node's network modules) without `network`, which the host cannot check in its pr
 
 A notice its host part says (`ctx.notice({ kind, title, … })`, what the person hears of while Kuraa is not in front) is
 of a kind its manifest declares ([1113](../decisions/1113-notifications-kept-by-the-core-said-by-a-component.md) §4,
-`kuraa.host` 6.10), so that the person has a switch for it:
+`kuraa.host` 6.11), so that the person has a switch for it:
 
 ```json
 "may": ["notify"],

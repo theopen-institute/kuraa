@@ -10,6 +10,8 @@
 //   exclude:                what in this folder is left out of any compile
 //     - notes.md
 //     - research
+//   front-matter:           documents in it between a book's title page and its contents (1115)
+//     - dedication.md
 //
 // and the book's own (0106), when this folder is compiled:
 //
@@ -18,13 +20,14 @@
 //   toc: true               a table of contents
 //   lof: true               a list of figures (0501), and lot: true a list of tables
 //   numbering: chapters     Chapter 1: …; or sections: 1, 1.1, …
+//   figures-by-chapter: true    Figure 2.3, where its chapters are numbered (1115)
 //   separator: "#"          between documents with no heading between them
 //   style: manuscript       its export style (0471: .kuraa/styles/manuscript/)
 //   reference-doc: templates/manuscript.docx    a Word book's styles (workspace path)
 //   cover-image: art/cover.jpg                  an EPUB's cover (workspace path)
 //
-// What is left out is named as the folder's order names it: by name, in its
-// own folder. A document left out is left out of every compile that would
+// What is left out, and what is front matter, is named as the folder's order
+// names it: by name, in its own folder. A document left out is left out of every compile that would
 // have it: whether it is in a book is the document's own.
 import { interchangeOf } from '@kuraa-writer/feature-kit/workspace';
 import { isMap, isScalar, parseDocument, stringify, type Scalar } from 'yaml';
@@ -76,6 +79,8 @@ export interface FolderCompile {
   format: CompileFormat | null;
   /** Names in the folder left out of any compile. */
   exclude: string[];
+  /** Names of the documents in the folder that are front matter: between a book's title page and its contents (1115). */
+  frontMatter: string[];
   /** Whether its documents' titles are headings (false: they run on, a separator between: 0106). */
   titles: boolean;
   /** The book's own, when this folder is compiled (0106). */
@@ -86,6 +91,8 @@ export interface FolderCompile {
   lof: boolean;
   lot: boolean;
   numbering: Numbering | null;
+  /** Its figures, tables and equations numbered within each chapter (Figure 2.3), where its chapters are numbered (1115). */
+  figuresByChapter: boolean;
   separator: string | null;
   /** Its export style's id (0471), in place of the workspace's default. */
   style: string | null;
@@ -96,8 +103,8 @@ export interface FolderCompile {
 
 /** A folder Compile says nothing of. */
 export const emptyCompile = (folder: string): FolderCompile => ({
-  folder, title: null, format: null, heading: true, target: null, exclude: [],
-  titles: true, subtitle: null, author: null, toc: false, lof: false, lot: false, numbering: null, separator: null, style: null, referenceDoc: null, cover: null,
+  folder, title: null, format: null, heading: true, target: null, exclude: [], frontMatter: [],
+  titles: true, subtitle: null, author: null, toc: false, lof: false, lot: false, numbering: null, figuresByChapter: false, separator: null, style: null, referenceDoc: null, cover: null,
 });
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -123,12 +130,12 @@ export function readCompile(folder: string, text: string): FolderCompile {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
   const title = typeof o.title === 'string' && o.title.trim() ? o.title.trim() : null;
   const format = FORMATS.includes(o.format as CompileFormat) ? (o.format as CompileFormat) : null;
-  const exclude = Array.isArray(o.exclude) ? o.exclude.filter((x): x is string => typeof x === 'string' && !!x.trim() && !x.includes('/')).map((x) => x.trim()) : [];
+  const names = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!x.trim() && !x.includes('/')).map((x) => x.trim()))] : []);
   const target = typeof o['target-words'] === 'number' && o['target-words'] >= 1 ? Math.round(o['target-words']) : null;
   const words = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null);
   const path = (v: unknown, kind: (p: string) => boolean) => (typeof v === 'string' && kind(v.trim()) && !v.split('/').includes('..') ? v.trim().replace(/^\/+/, '') : null);
   return {
-    folder, title, format, heading: o.heading !== false, target, exclude: [...new Set(exclude)],
+    folder, title, format, heading: o.heading !== false, target, exclude: names(o.exclude), frontMatter: names(o['front-matter']),
     titles: o.titles !== false,
     subtitle: words(o.subtitle),
     author: words(o.author),
@@ -136,6 +143,7 @@ export function readCompile(folder: string, text: string): FolderCompile {
     lof: o.lof === true,
     lot: o.lot === true,
     numbering: NUMBERINGS.includes(o.numbering as Numbering) ? (o.numbering as Numbering) : null,
+    figuresByChapter: o['figures-by-chapter'] === true,
     separator: words(o.separator),
     style: typeof o.style === 'string' && STYLE_ID.test(o.style.trim()) ? o.style.trim() : null,
     referenceDoc: path(o['reference-doc'], isTemplate),
@@ -154,6 +162,7 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
   if (c.lof) body.lof = true;
   if (c.lot) body.lot = true;
   if (c.numbering) body.numbering = c.numbering;
+  if (c.figuresByChapter) body['figures-by-chapter'] = true;
   if (c.separator) body.separator = c.separator;
   if (c.style) body.style = c.style;
   if (c.referenceDoc) body['reference-doc'] = c.referenceDoc;
@@ -162,11 +171,12 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
   if (!c.titles) body.titles = false;
   if (c.target) body['target-words'] = c.target;
   if (c.exclude.length) body.exclude = [...c.exclude].sort();
+  if (c.frontMatter.length) body['front-matter'] = [...c.frontMatter].sort();
   return body;
 }
 
 /** The keys Compile writes; any other in the file is whoever wrote it's. */
-const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude'] as const;
+const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'figures-by-chapter', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude', 'front-matter'] as const;
 
 /**
  * A folder's Compile file; null (none) where it says nothing.
@@ -230,8 +240,19 @@ export function withIncluded(c: FolderCompile, name: string, include: boolean): 
   return { ...c, exclude: include ? c.exclude.filter((n) => n !== name) : [...new Set([...c.exclude, name])] };
 }
 
+/** The documents that are front matter (paths: 1115). */
+export const frontMatterPaths = (all: readonly FolderCompile[]): string[] => all.flatMap((c) => c.frontMatter.map((n) => inFolder(c.folder, n)));
+
+/** The settings with a document made front matter, or no longer (in its folder's: 1115). */
+export function withFrontMatter(c: FolderCompile, name: string, front: boolean): FolderCompile {
+  return { ...c, frontMatter: front ? [...new Set([...c.frontMatter, name])] : c.frontMatter.filter((n) => n !== name) };
+}
+
 /** A path under a rename: where it is now, if `from` (it, or a folder it is in) moved to `to`. */
 const moved = (path: string, from: string, to: string): string | null => (path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : null);
+
+/** The settings naming a file or folder no more. */
+const forgetting = (c: FolderCompile, name: string): FolderCompile => withFrontMatter(withIncluded(c, name, true), name, false);
 
 /** The folders whose settings change: those in `first`, then any `change` changes (given each folder's settings as `first` left them). */
 function changed(byFolder: ReadonlyMap<string, FolderCompile>, first: FolderCompile[], change: (c: FolderCompile) => FolderCompile): FolderCompile[] {
@@ -245,18 +266,25 @@ function changed(byFolder: ReadonlyMap<string, FolderCompile>, first: FolderComp
 
 /**
  * The folders' settings that change when a file or folder is renamed or moved:
- * left out, it stays left out, under its new name in its new folder (the
- * document's own). A folder moving takes its own file along.
+ * left out, or front matter, it stays so, under its new name in its new folder
+ * (the document's own). A folder moving takes its own file along.
  * A book's Word template or cover renamed or moved (or a folder it is in) is
  * followed there (0106).
  */
 export function afterRename(byFolder: ReadonlyMap<string, FolderCompile>, from: string, to: string): FolderCompile[] {
   const first: FolderCompile[] = [];
   const was = byFolder.get(folderOf(from));
-  if (was?.exclude.includes(nameOf(from))) {
+  const [out, front] = [!!was?.exclude.includes(nameOf(from)), !!was?.frontMatter.includes(nameOf(from))];
+  if (was && (out || front)) {
     const [fromDir, toDir] = [folderOf(from), folderOf(to)];
-    if (fromDir === toDir) first.push({ ...was, exclude: was.exclude.map((n) => (n === nameOf(from) ? nameOf(to) : n)) });
-    else first.push(withIncluded(was, nameOf(from), true), withIncluded(byFolder.get(toDir) ?? emptyCompile(toDir), nameOf(to), false));
+    const renamed = (names: string[]) => names.map((n) => (n === nameOf(from) ? nameOf(to) : n));
+    if (fromDir === toDir) first.push({ ...was, exclude: renamed(was.exclude), frontMatter: renamed(was.frontMatter) });
+    else {
+      let there = byFolder.get(toDir) ?? emptyCompile(toDir);
+      if (out) there = withIncluded(there, nameOf(to), false);
+      if (front) there = withFrontMatter(there, nameOf(to), true);
+      first.push(forgetting(was, nameOf(from)), there);
+    }
   }
   return changed(byFolder, first, (c) => {
     const referenceDoc = c.referenceDoc && moved(c.referenceDoc, from, to);
@@ -268,7 +296,7 @@ export function afterRename(byFolder: ReadonlyMap<string, FolderCompile>, from: 
 /** The folders' settings that change when a file or folder is deleted: it is no longer named, nor a book's template or cover. */
 export function afterDelete(byFolder: ReadonlyMap<string, FolderCompile>, path: string): FolderCompile[] {
   const was = byFolder.get(folderOf(path));
-  const first = was?.exclude.includes(nameOf(path)) ? [withIncluded(was, nameOf(path), true)] : [];
+  const first = was && (was.exclude.includes(nameOf(path)) || was.frontMatter.includes(nameOf(path))) ? [forgetting(was, nameOf(path))] : [];
   const gone = (p: string | null) => !!p && moved(p, path, path) !== null;
   return changed(byFolder, first, (c) => (gone(c.referenceDoc) || gone(c.cover) ? { ...c, referenceDoc: gone(c.referenceDoc) ? null : c.referenceDoc, cover: gone(c.cover) ? null : c.cover } : c));
 }

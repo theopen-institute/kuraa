@@ -694,6 +694,7 @@ const fileOps = useFileOps({
   featureItems: (p, together) => fh.fileMenu(p, together),
   newItems: () => viewItems(),
   orders: () => orders.value,
+  folderText: (folder, names) => fh.folderText(folder, names),
   ways: () => waysToOpen(room()),
   reveals: () => !!workspace.value?.opensFiles,
   isWhole: (folder) => fh.fileMarks(`${folder}/`).some((m) => m.whole),

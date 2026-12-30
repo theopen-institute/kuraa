@@ -5,7 +5,7 @@ area: editor
 # 0490 · Peeks over the page: a side peek and a centre peek
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0596](0596-a-links-one-peek.md), [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md) and [1112](1112-ten-more-open-questions-headings-books-and-merging.md).
+> Changed by [0596](0596-a-links-one-peek.md), [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md), [1112](1112-ten-more-open-questions-headings-books-and-merging.md) and [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); built.** It adds two ways of opening to
@@ -70,5 +70,5 @@ databases have, and the menus; ⌘ and ⌥ keep their meaning.
 
 - A peek's width dragged, as Notion's side peek can be. *Done in [1112](1112-ten-more-open-questions-headings-books-and-merging.md).*
 - Peeks offered from other views (the corkboard, the outline, search) and by keys.
-  *Partly built in [0572](0572-the-graph.md) and [1016](1016-the-ways-of-opening-one-list.md); left: the corkboard,
-  the outline and search, and keys.*
+  *Partly built in [0572](0572-the-graph.md) and [1016](1016-the-ways-of-opening-one-list.md), and in
+  [1115](1115-ten-more-open-questions-books-fields-and-gestures.md); left: keys.*

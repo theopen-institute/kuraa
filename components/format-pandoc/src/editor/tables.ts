@@ -202,10 +202,13 @@ function needed(table: PMNode, col: number): number {
   return Math.max(3, most + 2);
 }
 
+/** The dashes each column needs. */
+export const neededWidths = (table: PMNode): number[] => Array.from({ length: TableMap.get(table).width }, (_, c) => needed(table, c));
+
 /** Each column's width as the table would be written: as kept (a grid table's dashes), and never under what it needs. */
-function widthsNow(table: PMNode): number[] {
+export function widthsNow(table: PMNode): number[] {
   const kept = String(table.attrs.widths ?? '').split(' ').filter(Boolean).map(Number);
-  return Array.from({ length: TableMap.get(table).width }, (_, c) => Math.max(needed(table, c), kept[c] || 0));
+  return neededWidths(table).map((w, c) => Math.max(w, kept[c] || 0));
 }
 
 /**

@@ -12,6 +12,7 @@ const FolderCompile = z.object({
   target: z.number().nullable(),
   format: z.enum(FORMATS).nullable(),
   exclude: z.array(z.string()),
+  frontMatter: z.array(z.string()),
   titles: z.boolean(),
   subtitle: z.string().nullable(),
   author: z.string().nullable(),
@@ -19,6 +20,7 @@ const FolderCompile = z.object({
   lof: z.boolean(),
   lot: z.boolean(),
   numbering: z.enum(NUMBERINGS).nullable(),
+  figuresByChapter: z.boolean(),
   separator: z.string().nullable(),
   style: z.string().nullable(),
   referenceDoc: z.string().nullable(),
@@ -55,6 +57,15 @@ export const INCLUDE = defineRoute({
   reply: z.object({ path: z.string() }),
 });
 
+const FRONT_SAID = 'path and front: which document, and whether it is front matter';
+/** A document made front matter, between a book's title page and its contents, or no longer (1115). */
+export const FRONT = defineRoute({
+  method: 'POST',
+  path: 'front-matter',
+  body: z.object({ path: z.string(FRONT_SAID), front: z.boolean(FRONT_SAID) }),
+  reply: z.object({ path: z.string() }),
+});
+
 /** A book's settings as the panel changes them: what the body names changes (null: none). */
 const Settings = z.object({
   folder: z.string('folder: the folder'),
@@ -66,6 +77,7 @@ const Settings = z.object({
   lof: z.boolean().optional(),
   lot: z.boolean().optional(),
   numbering: z.enum(NUMBERINGS).nullable().optional(),
+  figuresByChapter: z.boolean().optional(),
   separator: z.string().nullable().optional(),
   style: z.string().nullable().optional(),
   referenceDoc: z.string().nullable().optional(),

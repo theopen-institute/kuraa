@@ -9,7 +9,7 @@
 // what went wrong. App.vue makes them (`useFileOps`) and gives them to it (`fileOps`), for navigation, the panes, the
 // keys and new files to call: those of the workspace open, none while none is.
 import { computed, effectScope, onScopeDispose, ref, shallowRef, watch, type ComputedRef, type EffectScope, type Ref, type ShallowRef } from 'vue';
-import { documentOfFiles, inAppFolder, type TypeRegistry } from '@kuraa-writer/kernel';
+import { buildTree, documentOfFiles, inAppFolder, placeName, type Folder, type TypeRegistry } from '@kuraa-writer/kernel';
 import type { FeatureMenuItem, OpenIn, WayToOpen, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
@@ -73,6 +73,8 @@ export interface FileOpsOptions {
   newItems?: () => FeatureMenuItem[];
   /** Folders' orders, as people arranged them (0093), by folder ('' the top). */
   orders: () => Record<string, string[]> | undefined;
+  /** The name of a folder's own text among the names in it (0147): a document with documents in it is that folder. */
+  folderText?: (folder: string, names: readonly string[]) => string | null;
   /** The ways a file can be opened in the window as it is now (1016). */
   ways: () => WayToOpen[];
   /**
@@ -148,6 +150,11 @@ const NAMES = scopeKind('the names given here', () => ({ byHand: new Set<string>
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+/** Files and folders (a folder's perhaps ending in `/`) without those in a folder among them, which go with it. */
+function outermost(paths: readonly string[]): string[] {
+  const all = paths.map((p) => p.replace(/\/+$/, ''));
+  return all.filter((p) => !all.some((f) => f !== p && p.startsWith(`${f}/`)));
+}
 /** More files than this deleted together are asked first (0989), as 0821 counts deletions made outside the app many. */
 const MANY_AT_ONCE = 10;
 
@@ -205,6 +212,10 @@ export interface FileOperations {
   place(from: string, folder: string, names: string[]): Promise<boolean>;
   sortByName(folder: string): Promise<void>;
   fileMenu(path: string, at: { x: number; y: number }): Promise<void>;
+  /** What a drag of this file or folder takes out of the page (1115): the others chosen with it too, those in a folder chosen with that folder. */
+  draggedWith(path: string): string[];
+  /** A file's fields were changed in its settings (0766): what they were, as YAML, kept to undo (1115). */
+  fieldsSet(path: string, was: string | null): void;
   newMenu(at: HTMLElement, first?: WindowMenuItem[]): Promise<void>;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */
   newMenuOpen: ComputedRef<boolean>;
@@ -365,6 +376,22 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
           changedIn(here, selected());
         }
         return orderStep(said, folder, now);
+      },
+    };
+  }
+
+  /** A file's fields changed (0766, 1115), undone by writing them as they were (`was`, as YAML; null for none). */
+  function fieldsStep(path: string, was: string | null): FileStep {
+    const api = o.api();
+    const said = S.fileUndo.fields(labelOf(path));
+    return {
+      said,
+      back: async () => {
+        const here = state.scope.value;
+        const now = (await api.fields(path)).text;
+        await api.setFields(path, was, state.person());
+        changedIn(here, selected());
+        return fieldsStep(path, now);
       },
     };
   }
@@ -582,9 +609,28 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (!(await act(() => o.api().renameFile(path, to), selected()))) names.delete(to);
   }
 
+  /** The place New document after… (1115) asked for, while its dialog is open: right after `name` in its folder. */
+  let placeAfter: { folder: string; name: string } | null = null;
+
   // New file…, from a menu: the kind chosen, and a document's title or a file's name (NewFileDialog).
-  async function newFile(folder: string) {
-    if (await mayMake(folder)) creating.value = folder ? `${folder}/` : '';
+  async function newFile(folder: string, after: string | null = null) {
+    if (!(await mayMake(folder))) return;
+    placeAfter = after === null ? null : { folder, name: after };
+    creating.value = folder ? `${folder}/` : '';
+  }
+
+  /** What is in a folder ('' the top), as the file list has it: its names in the order shown. */
+  function namesIn(folder: string): string[] {
+    let dir: Folder<TreeFile> | undefined = buildTree(o.files().filter((f) => !f.of), (f) => o.orders()?.[f] ?? null, o.folderText);
+    for (const part of folder ? folder.split('/') : []) dir = dir?.folders.get(part);
+    return dir?.children.map((c) => c.name) ?? [];
+  }
+
+  /** New document after… (1115): one made beside a document, right after it. One with documents in it is its folder (0147), so after that. */
+  function newAfter(path: string) {
+    const folder = folderOf(path);
+    const own = folder && !namesIn(folder).includes(nameOf(path));
+    void newFile(own ? folderOf(folder) : folder, nameOf(own ? folder : path));
   }
   async function made(file: { path: string; type: string; title: string | null }): Promise<boolean> {
     creating.value = null;
@@ -594,8 +640,18 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const titled = type?.header?.title;
     const content = file.title && titled && o.naming?.() !== 'file' ? titled.write('', file.title) : '';
     tell.reveal(file.path);
-    if (!(await act(() => o.api().createFile(file.path, content), file.path))) return false;
-    undoing.push(madeStep(S.fileUndo.newFile(file.title || nameOf(file.path)), file.path, false));
+    const said = S.fileUndo.newFile(file.title || nameOf(file.path));
+    const at = placeAfter?.folder === folderOf(file.path) ? placeAfter : null;
+    const before = ordersOf(at ? [at.folder] : []);
+    const api = o.api();
+    if (!(await act(async () => {
+      await api.createFile(file.path, content);
+      if (!at) return;
+      const names = namesIn(at.folder).filter((n) => n !== nameOf(file.path));
+      await api.setOrder(at.folder, placeName(names, nameOf(file.path), names[names.indexOf(at.name) + 1] ?? null));
+    }, file.path))) return false;
+    const step = madeStep(said, file.path, false);
+    undoing.push(at ? together(() => said, [step, orderStep(said, at.folder, before)]) : step);
     return true;
   }
 
@@ -810,8 +866,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    * in turn; one that fails stops the rest, those deleted staying so. Said once, and undone together.
    */
   async function removeAll(paths: string[]) {
-    const all = paths.map((p) => p.replace(/\/+$/, ''));
-    const outer = all.filter((p) => !all.some((f) => f !== p && p.startsWith(`${f}/`)));
+    const outer = outermost(paths);
     if (outer.length === 1) return remove(paths.find((p) => p.replace(/\/+$/, '') === outer[0])!);
     const folders = new Set(outer.filter((p) => paths.includes(`${p}/`) || o.files().some((f) => f.path.startsWith(`${p}/`))));
     const files = outer.reduce((n, p) => n + (folders.has(p) ? o.files().filter((f) => f.path.startsWith(`${p}/`)).length : 1), 0);
@@ -949,8 +1004,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   }
   /** Move to… for several chosen together (0150): those inside a folder chosen go with it, not on their own. */
   function moveAllTo(from: string[]) {
-    const all = from.map((p) => p.replace(/\/+$/, ''));
-    const outer = all.filter((p) => !all.some((f) => f !== p && p.startsWith(`${f}/`)));
+    const outer = outermost(from);
     if (outer.length === 1) return moveTo(outer[0]!);
     moving.value = { from: outer, name: '' };
   }
@@ -972,6 +1026,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const chosen = o.chosen();
     return chosen && chosen.length > 1 && chosen.includes(path) ? chosen : null;
   }
+
+  const draggedWith = (path: string): string[] => outermost(chosenWith(path) ?? chosenWith(`${path}/`) ?? [path]);
 
   /**
    * Several chosen together moved into another of the host's workspaces (0393): each checked there before any goes, so
@@ -1130,7 +1186,11 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         // Where it is on this computer (0768): a file there already, not a new document with nothing in it yet (0097).
         o.reveals() && file ? [{ label: showInLabel(), run: () => reveal(path), testid: 'context:reveal' }] : [],
         file && o.openIn?.offers(path) ? [{ label: S.openIn.menu, run: () => o.openIn!.open(path), testid: 'context:open-in' }] : [],
-        (o.featureItems?.(path, together ?? undefined) ?? []).map((item) => ({ ...item })),
+        [
+          // Right after it in its folder (1115); not where the newest are listed first (1108), which have no order of their own.
+          ...(file?.type && !together && state.workspace.value?.parameters?.order !== 'newest' ? [{ label: S.tree.newAfter, run: () => newAfter(path), testid: 'context:new-after' }] : []),
+          ...(o.featureItems?.(path, together ?? undefined) ?? []).map((item) => ({ ...item })),
+        ],
         [
           { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },
           // On a row chosen with others (0150): all of them.
@@ -1283,6 +1343,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     place,
     sortByName,
     fileMenu,
+    draggedWith,
+    fieldsSet: (path, was) => undoing.push(fieldsStep(path, was)),
     newMenu,
     newMenuOpen,
     undo,
@@ -1349,6 +1411,8 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     move: (from, folder) => now.value?.move(from, folder) ?? Promise.resolve(false),
     place: (from, folder, names) => now.value?.place(from, folder, names) ?? Promise.resolve(false),
     sortByName: (folder) => now.value?.sortByName(folder) ?? Promise.resolve(),
+    draggedWith: (path) => now.value?.draggedWith(path) ?? [path],
+    fieldsSet: (path, was) => now.value?.fieldsSet(path, was),
     fileMenu: (path, at) => now.value?.fileMenu(path, at) ?? Promise.resolve(),
     newMenu: (at, first) => now.value?.newMenu(at, first) ?? Promise.resolve(),
     newMenuOpen: computed(() => !!now.value?.newMenuOpen.value),

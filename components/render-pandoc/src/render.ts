@@ -34,6 +34,7 @@ import { resolveLinks } from './links.js';
 import { chunksAsClasses, placeDrawings } from './drawings.js';
 import { numberCrossrefs } from './crossrefs.js';
 import { shapeBlocks } from './blocks.js';
+import { contentsAfterFrontMatter, epubFrontMatter, placeFrontMatter, unlistFrontMatter } from './front-matter.js';
 import { CALLOUT_KINDS, readCallouts } from '@kuraa-writer/format-pandoc/contract';
 import { epubAuthor, namesAuthor, typstAuthor, wordAuthor, xml } from './author.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
@@ -212,13 +213,16 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // Files the header names are given as flags, pointing at the copies: pandoc is not to look for them itself. Its
   // style is Kuraa's to read (0471), not a variable of pandoc's.
   const meta = ((tree as { meta?: Record<string, unknown> }).meta ??= {});
-  for (const k of ['bibliography', 'csl', 'css', 'reference-doc', 'cover-image', 'style']) delete meta[k];
+  // Its lists of figures and tables are Kuraa's too (0501): pandoc gave Word a second of each, empty (1115).
+  for (const k of ['bibliography', 'csl', 'css', 'reference-doc', 'cover-image', 'style', 'lof', 'lot']) delete meta[k];
   // The style it takes (0471): its header's, else the workspace's default; its settings where the header has none.
   const style = await styleOf(ctx, header.style, fromWorkspace ? posix.dirname(toPosix(relative(workspace, input))).replace(/^\.$/, '') : '', ext, notes);
   const styled = style ? await styleInto(style, ext, { work, meta, read: ctx.read, copy: (p) => provideOwn(join(workspace, p)), notes }) : null;
+  // A book's front matter (1115) is not among its chapters: no heading in it is numbered.
+  unlistFrontMatter(tree as { blocks?: [] });
   // Figures, tables, equations, sections and theorems numbered, and references to them made words (0501), before
   // citeproc, which would take `@fig-harbour` for a key, and before the layout, which lays an equation's number beside it.
-  const crossrefs = numberCrossrefs(tree as { blocks?: [] }, { format: ext, lof: o.lof, lot: o.lot });
+  const crossrefs = numberCrossrefs(tree as { blocks?: [] }, { format: ext, lof: o.lof, lot: o.lot, byChapter: o.byChapter });
   if (crossrefs.unknown.length) notes.push(`Nothing in the document is labelled ${crossrefs.unknown.slice(0, 5).map((id) => `#${id}`).join(', ')}${crossrefs.unknown.length > 5 ? ', …' : ''}. ${crossrefs.unknown.length === 1 ? 'Its reference shows' : 'Their references show'} as ?@… .`);
   // Callouts, proofs and epigraphs (0498), before the looks, which colour a callout's title; the callout kinds the
   // workspace's components add among them (0906), as the host gives them, each checked as the editor checks it.
@@ -237,6 +241,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   });
   if (uncropped) notes.push(`${uncropped === 1 ? 'An image' : `${uncropped} images`} could not be cropped or turned.`);
   if (missing.size) notes.push(`${missing.size === 1 ? 'An image' : `${missing.size} images`} ${missing.size === 1 ? 'was' : 'were'} not found: ${[...missing].slice(0, 5).join(', ')}${missing.size > 5 ? ', …' : ''}.`);
+  // A book's front matter (1115) between its title and its contents: put first here, the contents moved after it below.
+  const front = placeFrontMatter(tree as { blocks?: [] }, ext);
   await writeFile(join(out, 'tree.json'), JSON.stringify(tree));
 
   const files = async (flag: string, refs: string[]) => {
@@ -309,10 +315,16 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     if (left.length) notes.push(`Of the style, left out of Word: ${left.join('; ')}.`);
   }
 
-  if (ext === 'epub' && author) {
+  if (ext === 'epub' && (author || front)) {
     const file = join(out, 'document.epub');
-    const named = epubAuthor(new Uint8Array(await readFile(file)), author);
-    if (named) await writeFile(file, named);
+    const made = new Uint8Array(await readFile(file));
+    const placed = front ? epubFrontMatter(made) : made;
+    await writeFile(file, (author && epubAuthor(placed, author)) || placed);
+  }
+
+  if (ext === 'html' && front) {
+    const file = join(out, 'document.html');
+    await writeFile(file, contentsAfterFrontMatter(await readFile(file, 'utf8'), 'html'));
   }
 
   // 4. A PDF: Typst, on what pandoc wrote.
@@ -325,7 +337,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     // Numbered as the other formats number them (0501), in words: Typst's own numbers for figures left out.
     const numbering = crossrefs.numbered ? '#set figure(numbering: none)\n' : '';
     // Its author first, so that one the style's template sets takes its place.
-    await writeFile(typ, `${author ? typstAuthor(author) : ''}#show figure.where(kind: table): set block(breakable: true)\n${numbering}\n${await readFile(typ, 'utf8')}`);
+    await writeFile(typ, `${author ? typstAuthor(author) : ''}#show figure.where(kind: table): set block(breakable: true)\n${numbering}\n${contentsAfterFrontMatter(await readFile(typ, 'utf8'), 'pdf')}`);
     ctx.status('Making the PDF…');
     const typst = await programs.typst({ scratch: ctx.scratch, timeLimitMs: left(), signal: ctx.signal });
     await writeFile(logFile, `${await readFile(logFile, 'utf8')}\n${typst.said}`);
@@ -442,8 +454,8 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
 
 /**
  * A Word file with its placement styles aligned (layout.ts), its looks' styles given their look and its headings
- * their alignment (looks.ts), if pandoc made any, its images cropped by Word's own crop (crop.ts), and
- * `author` named in its properties where they name none (0458).
+ * their alignment (looks.ts), if pandoc made any, its images cropped by Word's own crop (crop.ts), its contents after
+ * a book's front matter (front-matter.ts), and `author` named in its properties where they name none (0458).
  */
 async function alignWordFile(file: string, styled: StyleSettings | null, author: string | null, threads: readonly WordThread[]): Promise<string[]> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
@@ -464,6 +476,7 @@ async function alignWordFile(file: string, styled: StyleSettings | null, author:
     if (/^word\/theme\/[^/]+\.xml$/.test(name)) after = fixedThemeColours(before);
     // An export style's settings, where no Word template is named (0471, step 2).
     if (styled && name === 'word/styles.xml') after = styleWordStyles(after, styled);
+    if (name === 'word/document.xml') after = contentsAfterFrontMatter(after, 'docx');
     if (styled && name === 'word/document.xml') {
       const page = styleWordPage(after, styled);
       after = page.document;

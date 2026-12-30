@@ -190,6 +190,8 @@ export interface FakeHostOptions extends FakeBaseOptions {
   /** What the components in use contribute to its own points, by the point's id. */
   contributions?: { [point: string]: Contributed<unknown>[] };
   shownText?: { [path: string]: ShownText };
+  /** The fields of files that are not documents, by path. */
+  fileFields?: { [path: string]: { [field: string]: Json } };
   history?: FeatureHistory;
   edited?: EditedDocument[];
   deviceData?: DeviceDataShelf | null;
@@ -302,6 +304,12 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       },
     },
     shownText: async (path) => o.shownText?.[path] ?? null,
+    fields: async (path) => {
+      const text = files.get(path);
+      if (text === undefined) return null;
+      const header = o.typeOf?.(path)?.header;
+      return header && typeof text === 'string' ? ((header.read(text) ?? {}) as { [field: string]: Json }) : (o.fileFields?.[path] ?? {});
+    },
     write: async (path, text, w) => {
       check(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${path}` : `writes ${path}`);
       const before = files.get(path) ?? null;

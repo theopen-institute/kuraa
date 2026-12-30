@@ -39,6 +39,7 @@ describe('a PDF going into the index (0213)', () => {
       belongsTo: () => null,
       live: async () => null,
       read: async (p: string) => (p === 'notes.md' ? 'The lugworm again.\n' : null),
+      fields: async () => ({}),
       shownText: async (p: string) => {
         if (p !== 'survey.pdf') return null;
         await pdfText.gate.wait();

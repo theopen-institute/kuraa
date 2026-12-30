@@ -271,7 +271,7 @@ paragraphs left, centred, right or justified. The file keeps them as named class
 (`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
 and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
 ([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
-makes a table (Tab between cells, right-click for rows and columns, and to make a column wider or narrower: its dashes in
+makes a table (Tab between cells, right-click for rows and columns, and to make a column wider or narrower, as dragging its edge with the mouse does ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)): its dashes in
 the file, which Pandoc makes the columns' relative widths, [0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md); **Insert table** in the menu);
 `$$` then Enter starts display math, and `$x$` puts math in the line: each is typeset as you write (click a formula,
 or move into it, to change its TeX; double-click one in a line), and may use what the document defines with
@@ -451,7 +451,7 @@ the order does not name is shown first, by name ([0306](../decisions/0306-whats-
 **Sort by name** on the folder's menu forgets the order. **Export…** on any folder's
 menu (or the top level's: ▾ at the view's name, after **Import…**) makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
-down ([0529](../decisions/0529-compile-is-export.md)). It opens as a dialog over the page, closed once the book is made ([0816](../decisions/0816-export-is-a-dialog.md)): the book's settings at the left, and at the right the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
+down ([0529](../decisions/0529-compile-is-export.md)). It opens as a dialog over the page, closed once the book is made ([0816](../decisions/0816-export-is-a-dialog.md)): the book's settings at the left, and at the right the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. Tick a document's **Front matter** (a dedication, an epigraph) to put it after the title page and before the contents, on a page of its own, without its title ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …; with it, **Figures numbered by chapter**, *Figure 2.3*, tables and equations too), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
 A Word book can carry its documents' comments: tick **With comments** (asked each time, not kept), and everyone's comments
 on them are Word's own, each on its words in its own document; one whose words are not in the book (its document left
@@ -564,7 +564,7 @@ workspace's notes (`.kuraa-notes.md`) ([0210](../decisions/0210-the-inspector.md
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
 `index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; a folder's Export
 heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
-dropping a document onto another's row put documents in it; **Add text to this folder** gives a folder its text. **Split
+dropping a document onto another's row put documents in it; **New document after…** puts one just below it ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)); **Add text to this folder** gives a folder its text. **Split
 at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
 it begins with, its footnotes, label, status and keywords with it, and copies of the pictures it uses; **Merge with next document** (a document's menu in the
 file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
@@ -604,6 +604,8 @@ dashboard, nor offered when you link to a concept map ([0591](../decisions/0591-
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
 another as one text, each written in where it stands (its own file, its own room); ↓ at the end of one goes on into the
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](../decisions/0148-a-folder-as-one-text.md)).
+⌘F in one of them finds and replaces in all of them, **Replace all** asking first
+([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)).
 Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
 or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)).
 The menu of a row chosen with others acts on all of them: **Move N items to…**
@@ -649,7 +651,8 @@ first width again. Each is kept on this device.
 A **peek** opens a document over the page without leaving it: **Open in a side peek** (a sheet at the page's right) or
 **Open in a centre peek** (a card in its middle, the page dimmed), on a document's menu in the file tree; or **Peek** on
 the bubble of a link to a document, which shows it the way your last peek was shown, at the side at first
-([0596](../decisions/0596-a-links-one-peek.md)). What is in the peek is the open document, to write in as any other; links clicked in it
+([0596](../decisions/0596-a-links-one-peek.md)). A card of the corkboard, a row of the outline and a result of Search have
+them on their right-click menus too ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). What is in the peek is the open document, to write in as any other; links clicked in it
 open in it, ‹ going back. The buttons at its top right show it the other way, open it in a pane beside or as a page (in
 place of the one under it, ‹ back to that), and close it (×). Esc, a click on the page or in the sidebar also close it. A peek is not kept when
 the app is reloaded ([0490](../decisions/0490-peeks-over-the-page.md)). On a phone there is one peek, a sheet from the foot of the
@@ -736,8 +739,9 @@ Return again, nothing typed, opens it (as a click on it would; ⌘ and ⌥ too).
 into **New document…** makes a document with the picture in it, called what you typed (or *Picture*). To
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Pictures, PDFs and
-other files Kuraa shows are listed too, by their names, with no values
-([1108](../decisions/1108-ten-open-questions-answered.md)). Filter and Columns drop down from their
+other files Kuraa shows are listed too, by their titles or names
+([1108](../decisions/1108-ten-open-questions-answered.md)), with the values their fields give, which are changed in their
+**Document settings** ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). Filter and Columns drop down from their
 buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again
 ([0535](../decisions/0535-a-sets-toolbar-drops-down.md)). Where its columns don't fit the width there is (a phone, a
 narrow pane), the list is no table to scroll across: each document is its title, the first checkbox column before it, and
@@ -1034,7 +1038,8 @@ you can drop into a folder inside it; once the drag ends, it closes again unless
 ([decision 0905](../decisions/0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md)). In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
-([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). To open what is in front of you in another app (a
+([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). Where several are chosen, dragging one takes them
+all ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)). To open what is in front of you in another app (a
 PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu, or from its menu in the file list (a PDF's, an image's and a book's too): on a computer, a list of the apps
 that open it, the usual one first (on Windows, the system's own *Open with*); on an iPhone or iPad, the system's Open
 In… sheet. The other app gets the file as it is, with what you just typed in it
@@ -1078,7 +1083,8 @@ file keeps them in itself, as its custom properties, where Word and LibreOffice 
 value each, text, a number, or yes or no. Any other file (a PDF, an image, a text file) keeps them beside it, in its own
 files' folder, `report.pdf.files/fields.yml`, which moves, is copied and is deleted with it, and with a **title** there it
 is shown by that in the file list, its tab and Go to file ([1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md)). They are saved as Settings
-closes.
+closes, and ⌘Z (Ctrl+Z) undoes the change. Document sets, the corkboard, the outline and Search use them as they do a
+document's ([1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md)).
 
 ## The document menu and Search
 
@@ -1090,8 +1096,8 @@ and **History**, ticked when shown; **Export…** (below); **Find and replace…
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
-typed, and the text of PDFs and books, read in the background and kept on this device, a result opening the PDF or the book at the match:
-[0213](../decisions/0213-search-finds-text-in-pdfs.md), [1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
+typed, and the text of PDFs, books and Office files, read in the background and kept on this device, a result opening the PDF or the book at the match, an Office file at its start:
+[0213](../decisions/0213-search-finds-text-in-pdfs.md), [1112](../decisions/1112-ten-more-open-questions-headings-books-and-merging.md), [1115](../decisions/1115-ten-more-open-questions-books-fields-and-gestures.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
 properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
 [0203](../decisions/0203-search-by-properties.md), suggested as they are typed, and listed while nothing is
 ([0217](../decisions/0217-search-suggests-properties.md)), a set's property shown by its name and found by any of its

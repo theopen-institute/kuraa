@@ -202,7 +202,8 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-card-innate { color: var(--muted); }
 .sets-card-chip.sets-imputed { font-style: italic; color: var(--muted); }
 .sets-card-none { color: var(--muted); font-style: italic; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sets-card-values:hover .sets-card-chip:not(.sets-card-choice, .sets-card-tag), .sets-card-values:focus-visible .sets-card-chip:not(.sets-card-choice, .sets-card-tag) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+.sets-card-values.sets-card-read { cursor: default; }
+.sets-card-values:not(.sets-card-read):hover .sets-card-chip:not(.sets-card-choice, .sets-card-tag), .sets-card-values:focus-visible .sets-card-chip:not(.sets-card-choice, .sets-card-tag) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
 .sets-card-values:hover .sets-card-choice, .sets-card-values:hover .sets-card-tag { border-color: var(--muted); }
 .sets-narrow .sets-body { grid-area: body; grid-row: auto; padding: 0; }
 .sets-row.sets-row-finished > .sets-card-values { opacity: 0.5; }

@@ -109,6 +109,8 @@ export interface FeaturePort {
   isShown(path: string): boolean;
   /** A file shown as it is as text, where its format reads one (0213), read on this device and kept. */
   shownText(path: string): Promise<ShownText | null>;
+  /** The fields of a file that is not a document, wherever it keeps them (0766, 1115). */
+  fileFields(path: string): Promise<{ [field: string]: Json } | null>;
   /** The workspace's history, read only (0125). */
   history: FeatureHistory;
   /** Documents changed in their rooms here since their last commit, and by whom (0125). */
@@ -954,7 +956,7 @@ export class HostFeatures {
   saysNoticeKind(id: string, kind: unknown): boolean {
     if (typeof kind !== 'string') return false;
     const declared = this.loaded.get(id)?.noticeKinds ?? [];
-    // TRANSITION(1113, until 0.42): a component written before kinds were declared (kuraa.host 6.9 and before), its
+    // TRANSITION(1113, until 0.42): a component written before kinds were declared (kuraa.host 6.10 and before), its
     // manifest declaring none, says the four of before, as it could.
     if (!declared.length) return (NOTICE_KINDS as readonly string[]).includes(kind);
     return declared.some((k) => k.id === kind);

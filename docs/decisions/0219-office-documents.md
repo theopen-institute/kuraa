@@ -5,7 +5,7 @@ area: formats
 # 0219 · Office documents, opened and edited by LibreOffice
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).
+> Changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) and [1115](1115-ten-more-open-questions-books-fields-and-gestures.md).
 <!-- /made -->
 
 **Status: built** for text documents, spreadsheets and presentations (LibreOffice 26.8.3.1, published as
@@ -155,6 +155,7 @@ renamed asked for again).
   shown as a slideshow.
 - Two devices editing the same file: each its own LibreOffice, and a file changed on both kept as two.
   *Answered in the item itself, and built so (merging.ts keeps both).*
-- Comments (0082) on an office document, and its text in Search.
+- Comments (0082) on an office document, and its text in Search. *Partly built in
+  [1115](1115-ten-more-open-questions-books-fields-and-gestures.md); left: comments.*
 - The engine in the page, and choosing where it runs.
 - An office document's own versions in History.

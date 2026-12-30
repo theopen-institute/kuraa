@@ -67,6 +67,15 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(await compileFolder(ctx, 'novel', { exclude: ['novel'] }, 'html')).toMatch(/no documents to compile that are not left out/);
   });
 
+  it('puts the documents that are front matter first, wherever they are, in the tree’s order, and a folder of nothing else gives no heading (1115)', async () => {
+    const book = await compileFolder(fakeContext(files), 'novel', { frontMatter: ['novel/a.md', 'novel/coast/cliffs.md'] }, 'html');
+    if (typeof book === 'string') throw new Error(book);
+    expect(book.text).toBe('---\ntitle: "novel"\n---\n\n::: {#kuraa-document-1 .kuraa-front-matter}\nHigh.\n:::\n\n::: {#kuraa-document-2 .kuraa-front-matter}\nWe came.\n:::\n\n# Boats {#kuraa-document-3}\n\nThe boats.\n');
+    expect(book.anchors).toEqual({ 'novel/coast/cliffs.md': 'kuraa-document-1', 'novel/a.md': 'kuraa-document-2', 'novel/b.md': 'kuraa-document-3' });
+    const without = await compileFolder(fakeContext(files), 'novel', { frontMatter: ['novel/a.md'], exclude: ['novel/a.md'] }, 'html');
+    expect(typeof without === 'string' ? without : without.text).not.toContain('We came');
+  });
+
   it('asks for its documents’ comments for a Word book where asked, and for no other (0999)', async () => {
     const ctx = fakeContext(files);
     const word = await compileFolder(ctx, 'novel', { comments: true }, 'docx');

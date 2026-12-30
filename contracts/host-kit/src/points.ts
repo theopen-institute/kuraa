@@ -21,10 +21,11 @@ export const POINTS = Object.freeze({
   // 6.5: a route's reply streamed, its handler giving chunks as it makes them (`streamOf`, 0907). 6.6: whose a device on
   // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978). 6.7: the history's log bounded, the
   // newest at most (`FeatureHistory.log`'s `max`, 1000 K10). 6.8: the workspace's name (`workspaceName`).
-  // 6.9: a converted file's comments' replies, and whether a thread is resolved (`ConvertedFile`).
-  // 6.10: a notice's kind is one its manifest declares (`notices.kinds`, 1113 §4), any id of its own in place of the
+  // 6.9: a converted file's comments' replies, and whether a thread is resolved (`ConvertedFile`). 6.10: a file's fields
+  // wherever it keeps them (`fields`, 1115).
+  // 6.11: a notice's kind is one its manifest declares (`notices.kinds`, 1113 §4), any id of its own in place of the
   // four of before; one it does not declare is refused.
-  'kuraa.host': '6.10', // service point
+  'kuraa.host': '6.11', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,

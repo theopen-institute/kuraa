@@ -1317,7 +1317,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.running': "1.0";
     readonly 'kuraa.publications': "1.0";
     readonly 'kuraa.sync-state': "1.4";
-    readonly 'kuraa.rooms': "2.1";
+    readonly 'kuraa.rooms': "2.2";
     readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";
     readonly 'kuraa.backups': "1.1";
@@ -3556,6 +3556,12 @@ interface Room {
     mayChange(): boolean;
     /** Be told as that changes. Returns how to stop. */
     onMayChange(fn: (may: boolean) => void): () => void;
+    /**
+     * Resolves once the host has said whether the person may change it, or could not be asked: `mayChange` is what holds
+     * from then on, no longer what is shown until it is known. For what changes a document just opened (1115).
+     * @since kuraa.rooms 2.2
+     */
+    readonly mayChangeSaid: Promise<void>;
     /** The file as it is on disk (the preview while the room connects, the Source view's base); '' for a draft. */
     fileText(): Promise<string>;
     /** Each person's companion file of this document with this suffix (0082), as their own files hold them. */

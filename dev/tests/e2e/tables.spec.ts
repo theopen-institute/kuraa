@@ -86,3 +86,51 @@ test('a typed table is edited with Tab and the right-click menu, and written as 
   await expect.poll(() => readFileSync(file, 'utf8'), { timeout: 10_000 }).toContain('After the table.');
   expect(readFileSync(file, 'utf8')).toContain('| Roof | Bees | Year |\n|---|---|---|\n| North | 12 |  |\n| South roof | 7 |  |\n\nAfter the table.');
 });
+
+test('a column’s edge dragged changes its width, written as a grid table’s, and one ⌘Z undoes it (1115)', async ({ page }) => {
+  const path = `edges-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: '| Roof | Bees |\n|---|---|\n| North | 12 |\n' }),
+  });
+  expect(res.status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Table%20Tester&email=tables%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  const editor = page.getByTestId('editor');
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const first = editor.locator('table th', { hasText: 'Roof' });
+  const handle = page.getByTestId('table-edge');
+  const width = async () => (await first.boundingBox())!.width;
+  /** The mouse at the first column's right edge, where its handle is. */
+  const toEdge = async () => {
+    const b = (await first.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await expect(handle).toHaveCount(0);
+    await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2);
+    await expect(handle).toBeVisible();
+    return { x: b.x + b.width - 1, y: b.y + b.height / 2 };
+  };
+  const was = await width();
+  const at = await toEdge();
+  await page.mouse.down();
+  await page.mouse.move(at.x + 60, at.y, { steps: 6 });
+  await page.mouse.move(at.x + 120, at.y, { steps: 6 });
+  await page.mouse.up();
+  // As wide as it was let go of, to a letter or so.
+  await expect.poll(async () => Math.abs((await width()) - was - 120)).toBeLessThan(20);
+  await expect(handle).toHaveCount(0);
+  const file = join(E2E.dir, path);
+  await expect.poll(() => readFileSync(file, 'utf8'), { timeout: 10_000 }).toMatch(/^\+-{12,}\+-+\+\n\| Roof/);
+
+  // Again, from the width it has: narrower, and not under its words.
+  const wide = await width();
+  const from = await toEdge();
+  await page.mouse.down();
+  await page.mouse.move(from.x - 50, from.y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs(wide - 50 - (await width()))).toBeLessThan(20);
+  await editor.locator('table td', { hasText: 'North' }).click();
+  await page.keyboard.press(MAC ? 'Meta+z' : 'Control+z');
+  await expect.poll(async () => Math.abs((await width()) - wide)).toBeLessThan(2);
+});

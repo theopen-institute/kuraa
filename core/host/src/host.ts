@@ -65,6 +65,7 @@ import { gitHistory } from './history.js';
 import type { TreeWatcher } from './watch.js';
 import { FormatServices, formatServicesMay } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
+import { fieldsOf, type FieldsKept } from './file-fields.js';
 import { ShownTexts } from './shown-text.js';
 import { Committer, creditFor, type OnBase } from './committer.js';
 import { Syncing } from './syncing.js';
@@ -421,6 +422,8 @@ export class Host implements HostPorts, HostServed {
     return went;
   }
   /** The text of files shown as they are, read by their formats and kept on this device (0213: search finds words in PDFs). */
+  /** Fields read of files that are not documents (1115). */
+  private readonly fieldsKept: FieldsKept = new Map();
   readonly shownTexts = new ShownTexts({ dir: async () => inState(stateDirIn(await this.git.gitDir()), 'text'), log: (m) => this.log(m) });
   /** What the file list shows of files not open in a room, by path, with the file's size and time when read. */
   private readonly factsCache = new Map<string, FileFacts>();
@@ -2270,6 +2273,7 @@ export class Host implements HostPorts, HostServed {
       exportStyles: () => this.options.exportStyles ?? [],
       ...(this.options.otherStyles ? { otherStyles: this.options.otherStyles } : {}),
       shownText: (p) => this.shownText(p),
+      fileFields: (p) => fieldsOf(this, p, this.fieldsKept),
       isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
       // About a document: the pages with it open, through its rooms. About none: every page, through the change feed
       // (0305), a document open or not (a set's list, the corkboard, nothing at all); the rooms only where there is no

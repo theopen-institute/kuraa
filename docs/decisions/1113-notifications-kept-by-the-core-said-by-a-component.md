@@ -220,7 +220,7 @@ read state checked in the extension, and other providers than Apple's until ther
 
 1. The manifest's kinds: declared (`notices.kinds`), a notice of a kind its feature does not declare refused, the
    core's three its own (`done`, `sync`, `update`), each notice told to listeners with its kind as declared
-   (`kuraa.host` 6.10, `kuraa.notices` 1.1). *Built.* The `Notification`, raising and withdrawing, and
+   (`kuraa.host` 6.11, `kuraa.notices` 1.1). *Built.* The `Notification`, raising and withdrawing, and
    `kuraa.notices` 2.0 with 1.0 translated come with the list they are raised into (step 2).
 2. The core: each device's list, the read state carried in the person's own space (Yours, 0429), the place over the
    page, the toast for passing ones.

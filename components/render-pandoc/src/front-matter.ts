@@ -46,8 +46,10 @@ const CONTENTS: Record<keyof typeof HERE, RegExp> = {
   docx: /<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Table of Contents" \/>[\s\S]*?<\/w:sdt>\s*/,
   pdf: /#outline\(\n {2}title: auto,\n[^)]*\);\n/,
 };
+/** A page's end in Word, as a paragraph. */
+export const WORD_BREAK = '<w:p><w:r><w:br w:type="page" /></w:r></w:p>';
 const PAGE_BREAK = {
-  docx: raw('openxml', '<w:p><w:r><w:br w:type="page" /></w:r></w:p>'),
+  docx: raw('openxml', WORD_BREAK),
   pdf: raw('typst', '#pagebreak()'),
 };
 

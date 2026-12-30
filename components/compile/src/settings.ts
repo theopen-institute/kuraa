@@ -20,7 +20,10 @@
 //   toc: true               a table of contents
 //   lof: true               a list of figures (0501), and lot: true a list of tables
 //   numbering: chapters     Chapter 1: …; or sections: 1, 1.1, …
+//   chapter-words: true     Chapter One: …, where its chapters are numbered so (1116)
+//   chapter-line: true      the number on a line above the title, there too
 //   figures-by-chapter: true    Figure 2.3, where its chapters are numbered (1115)
+//   parts: true             its top folders as parts: Part I, on a page of its own (1116)
 //   separator: "#"          between documents with no heading between them
 //   style: manuscript       its export style (0471: .kuraa/styles/manuscript/)
 //   reference-doc: templates/manuscript.docx    a Word book's styles (workspace path)
@@ -91,8 +94,13 @@ export interface FolderCompile {
   lof: boolean;
   lot: boolean;
   numbering: Numbering | null;
+  /** Its chapters' numbers in words (Chapter One), and on a line above the title, where it numbers them as chapters (1116). */
+  chapterWords: boolean;
+  chapterLine: boolean;
   /** Its figures, tables and equations numbered within each chapter (Figure 2.3), where its chapters are numbered (1115). */
   figuresByChapter: boolean;
+  /** Its top folders as parts (Part I), what is in them its chapters (1116). */
+  parts: boolean;
   separator: string | null;
   /** Its export style's id (0471), in place of the workspace's default. */
   style: string | null;
@@ -104,7 +112,7 @@ export interface FolderCompile {
 /** A folder Compile says nothing of. */
 export const emptyCompile = (folder: string): FolderCompile => ({
   folder, title: null, format: null, heading: true, target: null, exclude: [], frontMatter: [],
-  titles: true, subtitle: null, author: null, toc: false, lof: false, lot: false, numbering: null, figuresByChapter: false, separator: null, style: null, referenceDoc: null, cover: null,
+  titles: true, subtitle: null, author: null, toc: false, lof: false, lot: false, numbering: null, chapterWords: false, chapterLine: false, figuresByChapter: false, parts: false, separator: null, style: null, referenceDoc: null, cover: null,
 });
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -143,7 +151,10 @@ export function readCompile(folder: string, text: string): FolderCompile {
     lof: o.lof === true,
     lot: o.lot === true,
     numbering: NUMBERINGS.includes(o.numbering as Numbering) ? (o.numbering as Numbering) : null,
+    chapterWords: o['chapter-words'] === true,
+    chapterLine: o['chapter-line'] === true,
     figuresByChapter: o['figures-by-chapter'] === true,
+    parts: o.parts === true,
     separator: words(o.separator),
     style: typeof o.style === 'string' && STYLE_ID.test(o.style.trim()) ? o.style.trim() : null,
     referenceDoc: path(o['reference-doc'], isTemplate),
@@ -162,7 +173,10 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
   if (c.lof) body.lof = true;
   if (c.lot) body.lot = true;
   if (c.numbering) body.numbering = c.numbering;
+  if (c.chapterWords) body['chapter-words'] = true;
+  if (c.chapterLine) body['chapter-line'] = true;
   if (c.figuresByChapter) body['figures-by-chapter'] = true;
+  if (c.parts) body.parts = true;
   if (c.separator) body.separator = c.separator;
   if (c.style) body.style = c.style;
   if (c.referenceDoc) body['reference-doc'] = c.referenceDoc;
@@ -176,7 +190,7 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
 }
 
 /** The keys Compile writes; any other in the file is whoever wrote it's. */
-const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'figures-by-chapter', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude', 'front-matter'] as const;
+const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'chapter-words', 'chapter-line', 'figures-by-chapter', 'parts', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude', 'front-matter'] as const;
 
 /**
  * A folder's Compile file; null (none) where it says nothing.

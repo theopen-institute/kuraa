@@ -5,7 +5,7 @@ area: sync
 # 0400 · Waking a phone to sync
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0969](0969-the-servers-limits-against-strangers.md) and [0970](0970-what-a-device-serves-and-what-it-takes-first.md).
+> Changed by [0969](0969-the-servers-limits-against-strangers.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) and [1113](1113-notifications-kept-by-the-core-said-by-a-component.md).
 <!-- /made -->
 
 > The second of the mobile architecture threads (2026-12-04): waking a phone by a silent push, so that work done

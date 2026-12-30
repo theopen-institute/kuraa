@@ -1,0 +1,112 @@
+---
+status: decided
+area: interface
+changes: [0351, 0514, 0949]
+---
+# 1114 · Notifications shown: a mark, its list, and one bar
+
+> The look and use that [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) left for a record of its
+> own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
+> with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
+
+**Status: decided by the owner (2026-12-30). Nothing built.**
+
+## What there is
+
+- **What waits for you** (0514): a quiet word in the window's row, over navigation, only while something does: an
+  update, a recovery key not saved (0949). At the window's lower right where the row is not along the top. Not shown
+  at a phone's width.
+- **Bars over the page**, one for each thing, stacked: the page refused, offline, not saving, deletions held, the
+  history damaged, a file deleted elsewhere, changes not kept, separate copies, a backup wanted, an error. Ten at most.
+- **A note in the corner** (0351), one at a time; **the system's notification**, while Kuraa is not in front.
+
+## Decided
+
+### 1. The mark
+
+What waits for you, made general: 0514's place, not a bell.
+
+- **It says the most pressing thing in a word, and how many more**: *Changes not kept +3*; where nothing waits but
+  something is new, *2 new*.
+- **Only while something waits or is new.** Otherwise the row is as empty as now, and the list opens from the menu
+  and by a key.
+- **Where navigation is put away** (a phone's width, or put away on a computer): the button that brings it back
+  carries a dot, and the mark is in its row once it is open. No mark floats over the page.
+- Pressed, it opens the list.
+
+### 2. The list
+
+A popover from the mark on a computer, a sheet at a phone's width: one component, the Notifications component's
+(1113 §1). Two parts under plain headings:
+
+- **Needs you**: the conditions, the most urgent first, each with its own buttons (*See them…*, *Restart to update*).
+  A condition is there while it is true.
+- **New**: the events since the list was last opened, newest first, grouped by what they are about (*Mateo and Ana
+  commented · 3*, under the document's name). Pressed, an entry opens its document at its place. Under them, quiet,
+  those seen before; older ones folded under *Earlier*, for thirty days (1113 §3).
+- **One list for all your workspaces.** An entry of another workspace says its name, and pressing it goes there.
+- **Opening the list is seeing it**: what was new is no longer counted in the mark.
+- **A component gives words and buttons; the list draws them.** No component draws its own row.
+
+### 3. One bar
+
+- **Only what is urgent takes the bar**: what asks you something only you can answer, or work of yours at risk.
+  The most urgent one, with its own buttons, and *and 1 more*, which opens the list.
+- **What becomes of today's bars:**
+
+  | Today | Becomes |
+  |---|---|
+  | The page refused, offline, not saving, an error | Stay as they are: the window cannot work, which is no news |
+  | Deletions held (0821, 0822) | An urgent condition: *Delete*, *Restore* |
+  | The history damaged (0860) | An urgent condition |
+  | Changes of yours not kept (1084) | An urgent condition: *See them…* |
+  | Files deleted on another device (0822, 0824) | An event: *Put back* |
+  | Separate copies (1074), a backup wanted (1077) | Conditions, in the mark |
+  | An update (0514), a recovery key not saved (0949), a newer server (0951) | Conditions, in the mark |
+  | Sync trouble that lasts | A condition, in the mark; the light says it as now (0666) |
+
+- The bar and the mark are the core's (1113 §5): seen with the component off, when the mark opens what it names in
+  place of the list.
+
+### 4. While you are looking
+
+- **Kuraa in front**: something new is a note in the corner (0351), with *Open*. No system notification.
+- **Kuraa not in front**: the system's notification.
+- **Looking at the thing itself** (the document open, the comment in view): nothing, and it is seen.
+
+### 5. On the document
+
+A small dot in the file list beside a document something new is about, until it is opened or its entry dismissed.
+
+### 6. Dismissing
+
+- **An event dismissed** is gone, on every device of yours (1113 §3). On a touch screen, a row swiped away.
+- **A condition dismissed** leaves the mark and the bar, and stays in the list while it is true. Nothing true is
+  hidden altogether.
+
+### 7. Settings › Notifications
+
+- **Notifications on this device**, one switch, the device's: whether this device interrupts you (the system's
+  notifications, pushes, the number on the icon). The list stays.
+- **The kinds, by component, a switch each**, labels only (1113 §4). **A kind turned off is none at all**: not
+  worked out, not in the list, not pushed. Two levels, no table of ways for each kind.
+
+### 8. The number on the app's icon
+
+The count of new events for you; nothing for conditions. Where the platform offers one, and while *Notifications on
+this device* is on.
+
+## Steps
+
+1. The mark from the core's list (1113's step 2): in the row, at the lower right, and the dot on navigation's button.
+2. The one bar, and today's bars moved as the table says.
+3. The list: popover and sheet, seen on opening, dismissing, grouping.
+4. In front, not in front, looking at it.
+5. The dot in the file list.
+6. Settings › Notifications.
+7. The number on the icon.
+
+## Later
+
+- A component drawing its own row in the list.
+- Something put off until later (*Remind me tomorrow*).

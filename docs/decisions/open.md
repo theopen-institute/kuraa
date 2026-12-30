@@ -8,18 +8,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why* or *Known limit*. A replaced record's items are
 not listed. See the [index](README.md) for the records themselves.
 
-229 not decided and 376 left for later, in 322 records.
+230 not decided and 381 left for later, in 324 records.
 
 - [Writing in the editor](#writing-in-the-editor): 25
 - [Formats and files](#formats-and-files): 34
 - [Reading and research](#reading-and-research): 88
-- [The window](#the-window): 104
+- [The window](#the-window): 106
 - [Rendering, export and publishing](#rendering-export-and-publishing): 13
 - [Running code](#running-code): 5
 - [Sync, history and backups](#sync-history-and-backups): 91
-- [Identity, keys and permissions](#identity-keys-and-permissions): 98
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 28
-- [Components and the core](#components-and-the-core): 47
+- [Components and the core](#components-and-the-core): 52
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44
 - [How Kuraa is made](#how-kuraa-is-made): 28
 
@@ -964,6 +964,13 @@ not listed. See the [index](README.md) for the records themselves.
 
 - Pictures left behind: A split or a merge undone leaves the copies it made, and a split leaves the first document the pictures only the second uses.
 
+### [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md) Notifications shown: a mark, its list, and one bar
+
+*Later* ([Later](1114-notifications-shown-a-mark-its-list-and-one-bar.md#later)):
+
+- A component drawing its own row in the list.
+- Something put off until later (Remind me tomorrow).
+
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -1803,7 +1810,6 @@ not listed. See the [index](README.md) for the records themselves.
 
 *Later* ([Later](1084-changes-not-kept-said-wherever-you-are.md#later)):
 
-- Seen on one of your devices, seen on them all: each browser keeps what it has shown.
 - Kuraa Notes says nothing of them.
 
 ## Hosts, hubs and servers
@@ -2078,6 +2084,19 @@ not listed. See the [index](README.md) for the records themselves.
 *Later* ([Later](1001-a-server-takes-components.md#later)):
 
 - A server's components' settings on that server's page in the app, for its owner alone (Not decided's second item, settled).
+
+### [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) Notifications: kept by the core, said by a component, reaching a phone that sleeps
+
+*Not decided* ([Not decided](1113-notifications-kept-by-the-core-said-by-a-component.md#not-decided)):
+
+- §8's step B, the words sealed in the push, with Apple's filtering entitlement asked for then: only if step A's plain words prove too little in use.
+
+*Later* ([Later](1113-notifications-kept-by-the-core-said-by-a-component.md#later)):
+
+- Android, through FCM or UnifiedPush, once there is an Android app.
+- Web Push, for a browser with no tab open.
+- A digest, by mail or otherwise, as another way to tell.
+- A widget reading the shelf's list.
 
 ## The desktop and phone apps
 

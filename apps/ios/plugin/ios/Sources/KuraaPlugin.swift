@@ -38,8 +38,6 @@ class KuraaPlugin: Plugin {
   private var page: URL?
   /** The page loaded before its host was ready (1094), which has not said yet that it is. */
   private var opening = false
-  /** The screen as it was left, over the page until its own first screen is there (1094). */
-  private var lastScreen: LastScreen?
   /** What the app tells the page (the device's facts as they change, a notification clicked, links waiting). */
   private var teller: PlatformTeller?
   private var observers: [NSObjectProtocol] = []
@@ -66,19 +64,11 @@ class KuraaPlugin: Plugin {
     SystemNotifications.shared.listen()
     Arrivals.listen()
     let centre = NotificationCenter.default
-    observers.append(centre.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated {
-        KuraaHost.shared.toBackground()
-        // The host told first, which has the least time.
-        self?.keepScreen()
-      }
+    observers.append(centre.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+      MainActor.assumeIsolated { KuraaHost.shared.toBackground() }
     })
-    observers.append(centre.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-      MainActor.assumeIsolated {
-        // Still over the page, it is kept until it goes: left again before then, it is the next start's too.
-        if self?.lastScreen?.over != true { LastScreen.forget() }
-        KuraaHost.shared.toForeground()
-      }
+    observers.append(centre.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+      MainActor.assumeIsolated { KuraaHost.shared.toForeground() }
     })
     observers.append(centre.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
       appLog.warning("memory warning: \(Memory.said, privacy: .public)")
@@ -104,10 +94,10 @@ class KuraaPlugin: Plugin {
       webview.backgroundColor = colour
       webview.scrollView.backgroundColor = colour
     }
-    MainActor.assumeIsolated {
-      lastScreen = LastScreen.show(over: webview)
-      // Said once it is on the screen: the main thread free again, the app's launch behind it.
-      if lastScreen != nil { DispatchQueue.main.async { MainActor.assumeIsolated { KuraaHost.shared.tellStart("the last screen shown") } } }
+    // TRANSITION(1096, until 0.41): the picture of the last screen that 0.39.2 kept, which may show a document, deleted.
+    if let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
+      try? FileManager.default.removeItem(at: caches.appendingPathComponent("last-screen.jpg"))
+      UserDefaults.standard.removeObject(forKey: "lastScreenOf")
     }
     webview.allowsBackForwardNavigationGestures = false
     // A long press on a link is the page's (0342: its menu, or a word selected in the text), not Safari's preview of
@@ -150,12 +140,6 @@ class KuraaPlugin: Plugin {
     }
   }
 
-  /** The screen kept as the app goes to the background (1094), but not a picture of the last one, still over it. */
-  @MainActor private func keepScreen() {
-    guard let view, page != nil, lastScreen?.over != true else { return }
-    LastScreen.keep(view)
-  }
-
   /** What the host says, shown: its page, or why there is none. */
   private func heard(_ said: KuraaHost.Said) {
     guard let view else { return }
@@ -194,11 +178,9 @@ class KuraaPlugin: Plugin {
     case .failed(let why):
       if opening { self.page = nil }
       opening = false
-      MainActor.assumeIsolated { lastScreen?.goAway() }
       view.loadHTMLString(Self.said("Kuraa could not start", why), baseURL: nil)
     case .measured(let measured):
       // The host measured (KURAA_BENCH, 0327), in place of the page.
-      MainActor.assumeIsolated { lastScreen?.goAway() }
       view.loadHTMLString(Self.said("Measured", measured), baseURL: nil)
     }
   }

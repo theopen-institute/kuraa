@@ -5,7 +5,7 @@
 // P2. What was set last at a place stands (as settings-random.test.ts's R3).
 // P3. A page shows what was just set on it.
 // P4. Nothing stays held.
-// P2 does not always hold where the host's answer to a change was lost (1109, Later): counted, not failed on.
+// P2 does not always hold where the host's answer to a change was lost (1110, Later): counted, not failed on.
 import { appendFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, shallowRef } from 'vue';

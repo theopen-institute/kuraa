@@ -131,7 +131,7 @@ export async function saveTheme(host: ThemesHost, id: string, theme: unknown, fo
 }
 
 /**
- * The themes of another store of yours (`from`: a lost identity's, 0752, or one put aside, 1109) kept in this one too,
+ * The themes of another store of yours (`from`: a lost identity's, 0752, or one put aside, 1110) kept in this one too,
  * each in a commit of its own, where it has none by that id: how many. One that cannot be kept is said (`log`), and the
  * rest are kept.
  */

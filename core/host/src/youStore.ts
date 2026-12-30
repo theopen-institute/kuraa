@@ -119,7 +119,7 @@ export interface YouKeeperOptions {
     cut?: () => Promise<Set<string>>;
     /** The keys a recovery on this computer let go of, a while after it (0830: settingsTaken.ts, Judge.leftBehind). */
     leftBehind?: () => Promise<Set<string>>;
-    /** Syncing being started again on this device (signed in again), while whose keys are yours is not known here (1109). */
+    /** Syncing being started again on this device (signed in again), while whose keys are yours is not known here (1110). */
     startingAgain?: () => Promise<void> | null;
   };
 }
@@ -384,7 +384,7 @@ export class YouKeeper {
   }
 
   /**
-   * Whether whose keys are yours is known here (1109). It is read of the workspaces' syncing, your settings' store's
+   * Whether whose keys are yours is known here (1110). It is read of the workspaces' syncing, your settings' store's
    * first: while that starts again, only this computer's own is, and your settings would be read, and changed, without
    * what your other devices set in them.
    */
@@ -560,7 +560,7 @@ export class YouKeeper {
 
   /**
    * The stores put aside whose settings, themes and backups are still to be filled into the one here, by their folders
-   * (`you.filling.json`, 1109): kept until each is, as a copy still waiting for its history takes nothing (0846), and
+   * (`you.filling.json`, 1110): kept until each is, as a copy still waiting for its history takes nothing (0846), and
    * Kuraa may stop first.
    */
   private get fillingFile(): string {
@@ -666,7 +666,7 @@ export class YouKeeper {
 
   /**
    * A change written into your store and committed at once, where it changes anything: worked out in the store's turn, so
-   * that two at once both stand, over what this device takes of the store and so shows (1109), and each setting it
+   * that two at once both stand, over what this device takes of the store and so shows (1110), and each setting it
    * changes signed by this computer (0673); on a server device, those a page of its person's may ask for by its own key,
    * a device of yours too (0702). `overFile`: over all the file has, taken here or not, for what is only added where the
    * file has none as late (what was put aside filled in, a carry). Whether it changed anything.

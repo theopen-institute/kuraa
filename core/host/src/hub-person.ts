@@ -445,7 +445,7 @@ export class HubPerson {
     await Promise.all(this.allHosts().map((h) => h.peers?.lostHere(r).catch((e: Error) => this.p.log(`a device lost: ${e.message}`))));
   }
 
-  /** Syncing being started again here (comeBack), for what reads whose keys are yours to wait for (1109); null where none is. */
+  /** Syncing being started again here (comeBack), for what reads whose keys are yours to wait for (1110); null where none is. */
   startingAgain: Promise<void> | null = null;
 
   /**

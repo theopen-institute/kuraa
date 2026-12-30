@@ -6,7 +6,7 @@ changes: [0669, 1000, 1018, 1088, 1090, 1092]
 # 1093 · A change to your settings is what was changed, not the list it is in
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1109](1109-your-settings-on-random-histories.md).
+> Changed by [1110](1110-your-settings-on-random-histories.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-29), after an audit of 1088, 1090 and 1092. Built.** Not yet tried on the

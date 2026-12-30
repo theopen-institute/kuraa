@@ -394,7 +394,7 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
 /**
  * The file with the steps of a change made at `at` (1093), each over what it holds now. `late`, made before now: not one
  * whose setting was set since then, unless its own place is still as it was: another of its list was changed since, and
- * both stand; or it is dated later by a device whose clock is ahead, and nobody changed it (1109).
+ * both stand; or it is dated later by a device whose clock is ahead, and nobody changed it (1110).
  */
 export function stepYou(textOf: string, steps: readonly YouStep[], at: number, late = false): string {
   const e = entries(textOf);
@@ -411,7 +411,7 @@ export function stepYou(textOf: string, steps: readonly YouStep[], at: number, l
 
 /**
  * The later of two entries of one setting: dated alike, by the value and then by who said it (0673). The one rule, for the
- * merge and for what a computer takes of the store (settingsTaken.ts), so that every device comes to the same (1109).
+ * merge and for what a computer takes of the store (settingsTaken.ts), so that every device comes to the same (1110).
  */
 export function laterOf(p: Kept, q: Kept): Kept {
   if (p.at !== q.at) return p.at > q.at ? p : q;

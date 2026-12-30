@@ -127,7 +127,7 @@ export interface CarryInto {
 /**
  * What is the person's own carried over from the lost identity's folder (`from`, beside its identity's file) into the
  * new one's, once: their settings, themes and credentials. What was, by count; the note says so after. Where the new
- * store takes nothing now, it fails, and is done again as your settings next change (1109).
+ * store takes nothing now, it fails, and is done again as your settings next change (1110).
  */
 export async function carryOver(from: string, folder: string, into: CarryInto, name: string): Promise<Carried> {
   const youFrom = join(from, 'you');

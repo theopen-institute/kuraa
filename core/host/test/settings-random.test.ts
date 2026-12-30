@@ -3,7 +3,7 @@
 // R2. Once every device has met, all show the same settings.
 // R3. What was set last at a place stands: a change gives way only to one made by someone who had it, or apart from it.
 // R4. The devices come to rest: nothing is written back and forth.
-// Not held yet (1109), counted and not failed on: R3 for one place of a list set apart from another of it.
+// Not held yet (1110), counted and not failed on: R3 for one place of a list set apart from another of it.
 // KURAA_TRIAL_RUNS histories of KURAA_TRIAL_STEPS steps from KURAA_TRIAL_SEED; KURAA_TRIAL_OUT, a file for the counts.
 import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

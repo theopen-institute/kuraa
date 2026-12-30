@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0752, 1093]
 ---
-# 1109 · Your settings on random histories, and what does not hold
+# 1110 · Your settings on random histories, and what does not hold
 
 **Status: audit asked for by the owner (2026-12-30), and the first three of its mends ("Yes, build the first three
 fixes"): built.** The fourth waits for the owner.

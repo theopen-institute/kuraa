@@ -175,7 +175,7 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge): Ta
 
 
 /**
- * The store as a change made here is made over it (1109): what this computer takes of it, as its pages show it, never what
+ * The store as a change made here is made over it (1110): what this computer takes of it, as its pages show it, never what
  * it passes over; each setting dated no earlier than the store's, so that what is changed is dated after that too.
  */
 export function takenText(file: string, keptHere: Record<string, Kept>, j: Judge): string {

@@ -109,7 +109,10 @@ export const compileFeature = defineHost({
         if ('lof' in body) now.lof = body.lof === true;
         if ('lot' in body) now.lot = body.lot === true;
         if ('numbering' in body) now.numbering = body.numbering ?? null;
+        if ('chapterWords' in body) now.chapterWords = body.chapterWords === true;
+        if ('chapterLine' in body) now.chapterLine = body.chapterLine === true;
         if ('figuresByChapter' in body) now.figuresByChapter = body.figuresByChapter === true;
+        if ('parts' in body) now.parts = body.parts === true;
         if ('separator' in body) now.separator = text(body.separator, 100);
         if ('style' in body) {
           const id = body.style?.trim() || null;

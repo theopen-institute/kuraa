@@ -72,17 +72,18 @@ const root = ref<HTMLElement | null>(null);
 const editors = new Map<string, EmbeddedEditor>();
 const targets = new Map<string, HTMLElement>();
 const made = ref(new Set<string>());
-// The editor inside the view (`editor.embed`, 0417 §3; the text editor's, 0423 step 4).
-const embed = ctx.service(EDITOR_EMBED);
-const cannot = !embed;
+// The editor inside the view (`editor.embed`, 0417 §3; the text editor's, 0423 step 4): asked for as the components in
+// use change, as this view, yours, may be drawn before the host has said that the workspace's text editor is on (1096).
+// Until it is, the documents' titles alone.
+const embed = computed(() => ctx.service(EDITOR_EMBED));
 
 function make(path: string): EmbeddedEditor | null {
   const have = editors.get(path);
   if (have) return have;
   const el = targets.get(path);
-  if (!el || !embed) return null;
+  if (!el || !embed.value) return null;
   try {
-    const e = embed.document(el, path, { onGone: () => changes.value++ });
+    const e = embed.value.document(el, path, { onGone: () => changes.value++ });
     editors.set(path, e);
     made.value = new Set([...made.value, path]);
     return e;
@@ -120,6 +121,15 @@ onMounted(() => {
     }
   }, { root: scrollerOf(root.value), rootMargin: '800px 0px' });
   for (const el of targets.values()) observer.observe(el);
+});
+// The editor come: those near the screen are said again, and made.
+watch(embed, (now) => {
+  if (!now || !observer) return;
+  for (const [path, el] of targets) {
+    if (editors.has(path)) continue;
+    observer.unobserve(el);
+    observer.observe(el);
+  }
 });
 
 // A document gone from the folder (moved, deleted): its editor taken down.
@@ -198,8 +208,7 @@ function onKey(e: KeyboardEvent) {
         >{{ v.label }}</button>
       </span>
     </header>
-    <p v-if="cannot" class="onetext-empty">{{ S.cannot }}</p>
-    <p v-else-if="!documents" class="onetext-empty" data-testid="one-text-empty">{{ S.empty }}</p>
+    <p v-if="!documents" class="onetext-empty" data-testid="one-text-empty">{{ S.empty }}</p>
     <ol v-else class="onetext-list">
       <li v-for="(s, i) in list" :key="`${s.kind}:${s.path}`" :class="['onetext-section', `onetext-${s.kind}`]" :data-testid="`one-text:${s.path}`">
         <h3 v-if="s.kind === 'folder'" class="onetext-folder" :style="{ '--depth': s.depth }">{{ s.name }}</h3>
@@ -210,7 +219,7 @@ function onKey(e: KeyboardEvent) {
           </div>
           <button type="button" class="onetext-open" :title="S.open(s.title)" :aria-label="S.open(s.title)" :data-testid="`one-text-open:${s.path}`" @click="nav.open(s.path, { in: openIn($event) })">↗</button>
           <!-- Until its editor is made: its title, holding its place. The editor is drawn into the element below, which this view leaves alone. -->
-          <div v-if="!made.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span class="onetext-waiting-note">{{ S.opening }}</span></div>
+          <div v-if="!made.has(s.path)" class="onetext-waiting" aria-hidden="true"><span class="onetext-waiting-title">{{ s.title }}</span><span v-if="embed" class="onetext-waiting-note">{{ S.opening }}</span></div>
           <div :ref="(el) => target(s.path, el as Element | null)" class="onetext-mount" data-onetext :data-path="s.path" />
         </template>
       </li>

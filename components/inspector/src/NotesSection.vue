@@ -3,7 +3,7 @@
 // the workspace's (`.kuraa-notes.md`), a document of its own edited live here
 // with the core's editor, as any document is, by everyone in it at once. Until
 // something is written there is no file: a line to click, which makes it.
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_EMBED, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
 import { notesOf, PROJECT_NOTES } from './contract.js';
@@ -12,8 +12,8 @@ import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; document: string | null }>();
 const ctx = props.ctx;
-// The core's editor inside the section (`editor.embed`, 0417 §3).
-const embed = ctx.service(EDITOR_EMBED);
+// The editor inside the section (`editor.embed`, 0417 §3), asked for as the components in use change (1096).
+const embed = computed(() => ctx.service(EDITOR_EMBED));
 const path = props.document ? notesOf(props.document) : PROJECT_NOTES;
 const which = props.document ? { document: props.document } : {};
 
@@ -25,15 +25,15 @@ let gone = false;
 
 /** The notes' editor drawn, once the file list has the file (just made, it may not yet): tried a few seconds. */
 async function draw(focus: boolean) {
-  if (!embed) {
+  if (!embed.value) {
     state.value = 'cannot';
     return;
   }
   state.value = 'there';
   for (let i = 0; i < 50 && !gone; i++) {
     try {
-      if (!target.value) throw new Error('not drawn yet');
-      editor = embed.document(target.value, path, {
+      if (!target.value || !embed.value) throw new Error('not drawn yet');
+      editor = embed.value.document(target.value, path, {
         compact: true,
         onGone: () => {
           editor?.destroy();
@@ -79,6 +79,9 @@ async function make() {
 }
 
 onMounted(() => void ask());
+watch(embed, (now) => {
+  if (now && state.value === 'cannot') void ask();
+});
 // A draft's file made comes with the host's list, not with one file edited alone (0834: a title typed).
 const stopFiles = ctx.files.onChange((file) => {
   if (!file && state.value === 'draft') void ask();

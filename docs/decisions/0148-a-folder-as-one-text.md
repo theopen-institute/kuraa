@@ -4,6 +4,10 @@ area: interface
 ---
 # 0148 · A folder as one text
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1096](1096-a-service-asked-for-as-components-change.md).
+<!-- /made -->
+
 **Status: built.** A component, **One text** (`@kuraa/onetext`, on by default): a folder view, **Text**, beside the
 corkboard and the outline, showing a folder's documents, all through it, one after another as one text,
 each written in where it stands. And one addition to the contract: a component may draw the core's own

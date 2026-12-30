@@ -4,8 +4,12 @@
 // goes on into the next one's title, ↑ from a title back to the end of the one
 // before; a document opened on its own from it.
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startHub } from '../../../core/host/test/kuraa-host.js';
+import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { E2E, KEYS } from './env.js';
 
 const api = (path: string, init: RequestInit = {}) =>
@@ -66,6 +70,48 @@ test('a folder as one text: its documents as one text, each written in where it 
   await page.getByTestId(`one-text-open:${folder}/b.md`).click();
   await expect(view).toHaveCount(0);
   await expect(page.getByTestId('editor').locator('h1.editor-title')).toHaveText('Boats');
+});
+
+test('shown again before the host has said which components are on, a folder as one text has its editors once it has (1096)', async ({ page }) => {
+  // On a hub, as the app has: it says which components of yours are on, One text among them, before the workspace's host does.
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-onetext-'));
+  const hub = await startHub({
+    defaultRoot: join(base, 'workspaces'),
+    registry: join(base, 'app', 'workspaces.json'),
+    staticDir: fileURLToPath(new URL('../../../apps/web/dist', import.meta.url)),
+    hosts: { features: standardFeatures, manifests: standardManifests, timings: { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 } },
+  });
+  try {
+    const { id } = await hub.hub.create('Notes');
+    const made = await fetch(`${hub.url}/w/${id}/api/files`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ path: 'trip/a.md', content: '---\ntitle: Arrival\n---\n\nWe came by sea.\n' }),
+    });
+    expect(made.status).toBe(201);
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Writer`);
+    await page.getByTestId('folder:trip').click();
+    await page.getByTestId('cork-view:onetext:text').click();
+    const a = page.getByTestId('one-text:trip/a.md');
+    await expect(a).toContainText('We came by sea.');
+
+    // The page loaded again, the host's answer held back: the view, yours, is drawn, the workspace's text editor not yet on.
+    let answer = () => {};
+    const held = new Promise<void>((r) => (answer = r));
+    await page.route((url) => url.pathname === `/w/${id}/api/features`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.reload();
+    await expect(a).toContainText('Arrival');
+    await expect(a.locator('.ProseMirror')).toHaveCount(0);
+    answer();
+    await expect(a).toContainText('We came by sea.');
+    await expect(a.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+  } finally {
+    await hub.close();
+    rmSync(base, { recursive: true, force: true });
+  }
 });
 
 test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the keyboard, are one text together (0150, 0192)', async ({ page }) => {

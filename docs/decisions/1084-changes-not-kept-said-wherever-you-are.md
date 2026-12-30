@@ -6,7 +6,7 @@ changes: [0072, 0744, 1005]
 # 1084 · Changes of yours not kept, said wherever you are
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1098](1098-only-lost-text-said-as-not-kept.md).
+> Changed by [1098](1098-only-lost-text-said-as-not-kept.md) and [1113](1113-notifications-kept-by-the-core-said-by-a-component.md).
 <!-- /made -->
 
 **Status: done (2026-12-29).** Asked for by the owner, from the open items, on the condition that the mend improve the
@@ -41,5 +41,5 @@ device puts back.
 
 ## Later
 
-- Seen on one of your devices, seen on them all: each browser keeps what it has shown.
+- Seen on one of your devices, seen on them all: each browser keeps what it has shown. *Settled by [1113](1113-notifications-kept-by-the-core-said-by-a-component.md): changes not kept become a condition, and the read state is carried between a person's devices.*
 - Kuraa Notes says nothing of them.

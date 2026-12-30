@@ -4,6 +4,10 @@ area: interface
 ---
 # 0351 · Notes in passing, on reka-ui's toast
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1113](1113-notifications-kept-by-the-core-said-by-a-component.md) and [1114](1114-notifications-shown-a-mark-its-list-and-one-bar.md).
+<!-- /made -->
+
 > Follows [0350](0350-the-reviews-library-rows-weighed.md): a row of the second review of the core (3 December 2026)
 > that its order did not place. As [0160](0160-dialogs-menus-and-find-from-libraries.md) put dialogs and menus on
 > reka-ui, the note in the editor's corner (NoticeToast, since the status bar's words moved there) goes onto reka-ui's

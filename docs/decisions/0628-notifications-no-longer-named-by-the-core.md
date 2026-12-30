@@ -4,6 +4,10 @@ area: components
 ---
 # 0628 · Notifications no longer named by the core
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1113](1113-notifications-kept-by-the-core-said-by-a-component.md).
+<!-- /made -->
+
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.3 ("Notifications: the core no longer names the
 > `notifications` feature"), by [0418](0418-the-core-the-shell-and-surfaces.md)'s line between fundamentals and built-in
 > elements and its three kinds of hook (§2). Moves what [0391](0391-the-platform-for-the-host.md) step 1 built into the

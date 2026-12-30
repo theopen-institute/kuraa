@@ -414,12 +414,10 @@ test('several chosen are dragged together: into a folder, between rows and to th
   const folder = (p: string) => page.getByTestId(`folder:${base}/${p}`);
   const chosen = () => page.locator('.files-chosen').evaluateAll((els, b) => els.map((e) => (e as HTMLElement).dataset.path!.slice(b.length + 1)).join(' '), base);
   const more = { modifiers: ['ControlOrMeta' as const, 'Shift' as const] };
-  /** ⌘Z, on the tree: what was undone, said. */
+  /** ⌘Z, on the tree, at once after what is undone (which may still be being done): what was undone, said. */
   const undo = async (what: RegExp) => {
-    await expect(async () => {
-      await page.keyboard.press('ControlOrMeta+z');
-      await expect(page.getByTestId('notice')).toContainText(what, { timeout: 1500 });
-    }).toPass();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(page.getByTestId('notice')).toContainText(what);
   };
 
   // Two chosen, one of them dragged onto a folder: both go, and stay chosen and shown together.
@@ -452,8 +450,11 @@ test('several chosen are dragged together: into a folder, between rows and to th
   await expect.poll(orderIn('other')).toBe('');
   await expect.poll(() => inside(`in/${name('x')}`) && inside(name('b')) && !inside('other/in')).toBe(true);
   await expect(file(`in/${name('x')}`)).toBeVisible();
-  await page.keyboard.press('ControlOrMeta+Shift+z');
-  await expect(page.getByTestId('notice')).toContainText(/Redone: move 2 items/);
+  // (Not taken while the undo is still under way.)
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(page.getByTestId('notice')).toContainText(/Redone: move 2 items/, { timeout: 1500 });
+  }).toPass();
   await expect.poll(orderIn('other')).toBe(`in ${name('b')} ${name('z')}`);
   await expect.poll(() => inside(`other/in/${name('x')}`) && inside(`other/${name('b')}`)).toBe(true);
 

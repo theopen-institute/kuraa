@@ -104,6 +104,7 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     }
     await expect(kept).toHaveCount(had);
     await page.getByTestId(`file:${a}`).click();
+    await expect(page.getByTestId('bookmarks')).toBeVisible();
 
     // The workspace's notes, at its top.
     await page.getByTestId('inspector-heading-inspector:project-notes').click();

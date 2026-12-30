@@ -208,9 +208,7 @@ export interface FileOperations {
   remove(path: string): Promise<void>;
   /** Delete a row as the file view does (its Delete key): with the others chosen with it, where it is one (0989). */
   removeChosen(path: string): Promise<void>;
-  move(from: string, folder: string): Promise<boolean>;
-  place(from: string, folder: string, names: string[]): Promise<boolean>;
-  /** Several moved into a folder, its order made `names` where they are given (1118), as one change; one, as `move` or `place` does. */
+  /** A file or folder, or several (1118), moved into a folder, its order made `names` where they are given: undone as one. */
   moveAll(from: readonly string[], folder: string, names?: readonly string[]): Promise<boolean>;
   sortByName(folder: string): Promise<void>;
   /** The menu for a file, a folder or the top level; for those `together`, where a view says which of its own are chosen (1117). */
@@ -1039,11 +1037,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   function movedTo(folder: string, workspace?: string) {
     const { from, name } = moving.value!;
     moving.value = null;
-    if (from.length > 1) {
-      if (workspace) void moveAllAcross(from, workspace, folder);
-      else void moveAll(from, folder);
-    } else if (workspace) void moveAcross(from[0]!, name, workspace, folder);
-    else void move(from[0]!, folder);
+    if (!workspace) void moveAll(from, folder);
+    else if (from.length > 1) void moveAllAcross(from, workspace, folder);
+    else void moveAcross(from[0]!, name, workspace, folder);
   }
 
   /**
@@ -1087,7 +1083,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    * before any is moved where two have one name, or a name is taken there; those already there stay, unless the folder is
    * given an order they are in too (`names`, 1118: dropped between its rows). Undone together. Whether all of it was done.
    */
-  async function moveAll(from: readonly string[], folder: string, names?: readonly string[]): Promise<boolean> {
+  const moveAll = (from: readonly string[], folder: string, names?: readonly string[]) => undoing.during(moveEach(from, folder, names));
+  async function moveEach(from: readonly string[], folder: string, names?: readonly string[]): Promise<boolean> {
     folder = folder.replace(/\/+$/, '');
     if (from.length === 1) return names ? place(from[0]!, folder, [...names]) : move(from[0]!, folder);
     const going = from.filter((f) => canMove(f, folder));
@@ -1374,8 +1371,6 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     copyInto,
     remove,
     removeChosen,
-    move,
-    place,
     moveAll,
     sortByName,
     fileMenu,
@@ -1443,8 +1438,6 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     copyInto: (from, folder) => now.value?.copyInto(from, folder) ?? Promise.resolve([]),
     remove: (path) => now.value?.remove(path) ?? Promise.resolve(),
     removeChosen: (path) => now.value?.removeChosen(path) ?? Promise.resolve(),
-    move: (from, folder) => now.value?.move(from, folder) ?? Promise.resolve(false),
-    place: (from, folder, names) => now.value?.place(from, folder, names) ?? Promise.resolve(false),
     moveAll: (from, folder, names) => now.value?.moveAll(from, folder, names) ?? Promise.resolve(false),
     sortByName: (folder) => now.value?.sortByName(folder) ?? Promise.resolve(),
     fieldsSet: (path, was) => now.value?.fieldsSet(path, was),

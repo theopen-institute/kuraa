@@ -58,6 +58,8 @@ export class FileUndo {
   private done: FileStep[] = [];
   private undone: FileStep[] = [];
   private busy = false;
+  /** What is being done, its step to come. */
+  private doing = new Set<Promise<unknown>>();
 
   /** `most`: how many steps are kept to undo, the oldest let go of beyond. */
   constructor(private readonly most = 50) {}
@@ -69,15 +71,27 @@ export class FileUndo {
     this.undone = [];
   }
 
+  /**
+   * Something being done, which gives its step once it is (1118: a move, shown at once, the host still writing it): an
+   * undo asked for meanwhile is of it, not of what was done before it.
+   */
+  during<T>(work: Promise<T>): Promise<T> {
+    const over = () => void this.doing.delete(work);
+    this.doing.add(work);
+    work.then(over, over);
+    return work;
+  }
+
   /** Everything let go of (another workspace opened). */
   clear(): void {
+    this.doing.clear();
     this.done = [];
     this.undone = [];
   }
 
-  /** Whether there is something to undo (or redo), and nothing under way. */
+  /** Whether there is something to undo (or redo), being done yet or not, and no undo under way. */
   can(redo = false): boolean {
-    return !this.busy && (redo ? this.undone : this.done).length > 0;
+    return !this.busy && (redo ? this.undone.length > 0 : this.done.length + this.doing.size > 0);
   }
 
   /** Whether `step` is the last done, still to undo (a note's Undo, for that step only). */
@@ -88,14 +102,24 @@ export class FileUndo {
   /**
    * Undo the last step (or redo the last undone): null where there was none, or another is under way. A step that
    * fails is let go of, and its error thrown: it would fail again. Steps done together and undone in part
-   * (UndoneInPart): those undone are kept to redo, those that failed to try again, and why thrown.
+   * (UndoneInPart): those undone are kept to redo, those that failed to try again, and why thrown. What is still being
+   * done is undone once it is; where nothing came of it (a move refused), nothing is.
    */
   async step(redo = false): Promise<FileUndone | null> {
     if (!this.can(redo)) return null;
+    this.busy = true;
+    if (!redo && this.doing.size) {
+      const { done } = this;
+      const last = done.at(-1);
+      await Promise.allSettled(this.doing);
+      if (this.done !== done || done.at(-1) === last) {
+        this.busy = false;
+        return null;
+      }
+    }
     const from = redo ? this.undone : this.done;
     const to = redo ? this.done : this.undone;
     const step = from.pop()!;
-    this.busy = true;
     try {
       const opposite = await step.back();
       if (opposite) to.push(opposite);

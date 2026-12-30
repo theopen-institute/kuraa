@@ -327,15 +327,18 @@ const lastIn = (path: string) => folderAt(folderOf(path))?.children.at(-1)?.name
 
 /** Where a drop would land: in a folder, beside a row (or at the folder's end), onto a document for a component to take, or nowhere. */
 type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null; onto?: string };
+/** Whether a row is dragged itself, or is in a folder that is. */
+const isDragged = (from: readonly string[], { row }: DropAt) => !!row && from.some((f) => row.path === f || row.path.startsWith(`${f}/`));
 /**
- * Where a drop would land on a row, or the space below the rows: on what is dragged itself, or a row in it, nowhere (it
- * stays where it is). Another row that would not take it passes it to the folders it is in, the innermost that would take it, at its end: as each open folder's
- * rows were drawn inside it, a target of its own, before the rows were one list (0512).
+ * Where a drop would land on a row, or the space below the rows: on what is dragged itself, or a row in it, nowhere
+ * (it stays where it is). Another row that would not take it passes it to the folders it is in, the innermost that
+ * would take it, at its end: as each open folder's rows were drawn inside it, a target of its own, before the rows
+ * were one list (0512).
  */
 function landing(from: readonly string[], at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const on = landingOn(from, at, where, pointerY, el);
   const row = at.row;
-  if (on || !row || from.some((f) => row.path === f || row.path.startsWith(`${f}/`))) return on;
+  if (on || !row || isDragged(from, at)) return on;
   for (let folder = folderOf(row.path); ; folder = folderOf(folder)) {
     if (canDrop(from, folder)) return { folder, beside: null };
     if (!folder) return null;
@@ -414,7 +417,8 @@ function attachRow(el: HTMLElement, get: () => DropAt): () => void {
     ctx.drag.target(el, {
       ...(get().row ? { hitbox: () => hitboxOf(get()) } : {}),
       outside: true,
-      accepts: (d, where) => d.outside || !!at(d, where),
+      // What is dragged takes itself, and lands nowhere: refused, the list below would take it, to the top level.
+      accepts: (d, where) => d.outside || isDragged(carried(d), get()) || !!at(d, where),
       over: (where, d) => {
         if (where && d) {
           current = { el, get, where };

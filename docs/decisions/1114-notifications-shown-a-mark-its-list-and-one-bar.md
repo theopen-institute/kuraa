@@ -9,7 +9,7 @@ changes: [0351, 0514, 0949]
 > own. Shown a sketch (the mark and its list, the one bar, a phone's sheet, the settings page) and four choices, each
 > with a recommendation, the owner (2026-12-30): *"Yes, move forward with your recommendations"*.
 
-**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar; step 3, the list, but for its grouped words and a row swiped away.**
+**Status: decided by the owner (2026-12-30). Step 1 built but for a phone's open navigation; of step 2, the bar; step 3, the list, but for its grouped words and a row swiped away; step 4.**
 
 ## What there is
 
@@ -122,7 +122,13 @@ this device* is on.
    component that raised them; a row swiped away on a touch screen; a row opening its place in the document
    (`about.anchor`), with the comments' (1113's step 5); the mark in navigation's own row at a phone's width, where
    the list opens from the commands and the bar.*
-4. In front, not in front, looking at it.
+4. In front, not in front, looking at it. *Built: in the window in front, something new since it last looked is a
+   note in the corner (0351) with Open (its document; where several are new at once, how many, and Open is the
+   list), fading as a note does; what is new about the document open in front of you is seen at once, with no note,
+   and so is what was new about a document as you open it or come back to its window. Not in front, the system's
+   notification, as the notices' listeners already say it (1113's step 5: one for a document). What was new before
+   a window opened is not said in it: the mark has it. "The comment in view" is not told from "its document open":
+   the document open in front is looking.*
 5. The dot in the file list.
 6. Settings › Notifications.
 7. The number on the icon.

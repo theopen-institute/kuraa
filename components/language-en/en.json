@@ -232,6 +232,7 @@
       "app.noEditorVersion": "No editor in use shows past versions of this document here.",
       "app.noWorkspaces": "No workspaces yet",
       "app.noneOpen": "No workspace here can be opened now.",
+      "app.notificationOpen": "Open",
       "app.openFolder": "Open a folder…",
       "app.recoverySign": "Save recovery key",
       "app.releaseNotes": "Release notes",

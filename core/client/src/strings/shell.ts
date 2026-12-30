@@ -239,6 +239,8 @@ export const shellStrings = {
     andMore: (n: number) => `and ${n} more`,
     /** Something of another workspace, said in this one's window (1114 §2): its name before it. */
     inWorkspace: (workspace: string, what: string) => `${workspace}: ${what}`,
+    /** On the note in the corner for something new (1114 §4): its document, or the list where several are new. */
+    notificationOpen: 'Open',
     /** Nothing waits, and something is new (1114 §1). */
     notificationsNew: (n: number) => `${n} new`,
     /** Navigation's button, while something waits or is new and navigation is put away (1114 §1). */

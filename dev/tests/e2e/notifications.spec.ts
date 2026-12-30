@@ -154,3 +154,31 @@ test('what is urgent takes one bar over the page, with its own buttons, and is n
   await page.getByTestId('notification-bar-dismiss').click();
   await expect(bar).toHaveCount(0);
 });
+
+test('while you are looking: something new is a note in the corner, with Open; about the document open in front of you, it is seen and nothing is said (1114)', async ({ page }) => {
+  const path = `runs/looking-${Date.now().toString(36)}.md`;
+  const made = await fetch(`${E2E.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content: NOTES }) });
+  expect(made.status).toBe(201);
+  const urgent = (key: string, title: string): Listed => ({ key, source: 'core', kind: 'history', nature: 'condition', importance: 'urgent', title, at: NOW - 1000 });
+  const comment = (key: string, title: string): Listed => ({ key, source: 'comments', kind: 'comments', nature: 'event', importance: 'normal', title, about: { path }, at: Date.now(), unseen: true });
+  const list = { now: [urgent('core::a', 'First held'), urgent('core::b', 'Second held')] };
+  const { seen } = await answer(page, list);
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  await page.bringToFront();
+  const bar = page.getByTestId('notification-bar');
+  await expect(bar).toContainText('First held');
+  // Something new reaches the list: the hub's feed would say so; here it comes with the answer to a dismissal.
+  list.now = [...list.now, comment('comments::n1', 'Ana replied to your comment')];
+  await page.getByTestId('notification-bar-dismiss').click();
+  await expect(page.getByTestId('notice')).toContainText('Ana replied to your comment');
+  await page.getByTestId('notification-open').click();
+  await expect(page.getByTestId('editor')).toContainText('The tide was already on the turn');
+  await expect.poll(() => seen).toEqual([['comments::n1']]);
+  // Another, about the document now open in front of you: seen, and nothing said of it.
+  await expect(bar).toContainText('Second held');
+  list.now = [...list.now, comment('comments::n2', 'Ben commented')];
+  await page.getByTestId('notification-bar-dismiss').click();
+  await expect.poll(() => seen).toEqual([['comments::n1'], ['comments::n2']]);
+  await expect(page.getByText('Ben commented')).toHaveCount(0);
+  await expect(page.getByTestId('window-waiting')).toHaveCount(0);
+});

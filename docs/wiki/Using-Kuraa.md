@@ -972,7 +972,9 @@ seeing it: what was new is no longer counted in the mark. One list for all your 
 its name, and pressing it goes there. In a window as narrow as a phone the list is a sheet from the window's foot.
 With nothing in the mark, **Notifications** among the commands opens it, by a shortcut if you give it one. Someone
 else's comment on a document of yours, and their reply to a comment of yours, are there as they reach this device,
-each once, under its document; where Kuraa is not in front the system says the newest for the document too. (With the
+each once, under its document. While Kuraa is in front, something new is a note in the corner with **Open**; while
+it is not, the system says it, the newest for a document. What is new about the document you have open in front of
+you is not said at all, and counts as seen. (With the
 System notifications component off there is no list, and the mark opens the first that waits.) What you dismiss on one of your computers
 or phones is dismissed on your others at once, and what you have seen is no longer new there a little later; not in a
 browser on a server, which keeps a list of its own. It is there only while something waits or is new;

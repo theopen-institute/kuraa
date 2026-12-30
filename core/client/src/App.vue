@@ -39,7 +39,7 @@ import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { fedBy } from './feedSays.js';
-import { useNotificationList, waitingOf } from './notificationList.js';
+import { useNotificationList, useWhileLooking, waitingOf } from './notificationList.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
@@ -1509,6 +1509,27 @@ function openNotificationList(): boolean {
   }
   return true;
 }
+// While you are looking (1114 §4): what is new about the document open in front of you is seen, and nothing said;
+// what else is new is a note in the corner, with Open, while this window is in front (not in front, the system's).
+useWhileLooking({
+  listed: notifications.listed,
+  known: notifications.known,
+  workspace: () => chosen.value,
+  path: () => path.value,
+  seen: notifications.seen,
+  say: (news) => {
+    const n = news[0]!;
+    const elsewhere = elsewhereName(n);
+    // One: its words, opened where it is about a document; several: how many, and the list.
+    const open = news.length > 1 ? pressMark : n.about?.path || elsewhere ? () => void openNotification(n) : null;
+    notice.value = {
+      kind: 'info',
+      text: news.length > 1 ? S.app.notificationsNew(news.length) : elsewhere ? S.app.inWorkspace(elsewhere, n.title) : n.title,
+      ...(open ? { actions: [{ label: S.app.notificationOpen, run: open, testid: 'notification-open' }] } : {}),
+      fades: true,
+    };
+  },
+});
 /** The mark pressed: the list; with no part to draw one, the first that waits opened. */
 function pressMark() {
   if (!openNotificationList()) sayWaiting();

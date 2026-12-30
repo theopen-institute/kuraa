@@ -3,7 +3,7 @@
 // workspace open, a host of an earlier release); and what the person makes of each, kept by the hub and so carried to
 // their other windows and devices: seen, dismissed. One answer however many parts show it (0363), kept under the hub it
 // is from; where the hub cannot be asked for a moment, the last answer stays.
-import type { Ref } from 'vue';
+import { onBeforeUnmount, watch, type Ref } from 'vue';
 import type { NotificationListed } from '@kuraa-writer/feature-kit';
 import { pollUnlessFed } from './feedSays.js';
 import { useForApi } from './forApi.js';
@@ -22,6 +22,56 @@ export function waitingOf(listed: readonly NotificationListed[]): { urgent: Noti
   return { urgent: conditions.filter((n) => n.importance === 'urgent'), waits: conditions.filter((n) => n.importance !== 'urgent'), news: listed.filter((n) => n.nature === 'event' && n.unseen) };
 }
 
+/**
+ * While you are looking (1114 §4), of the list as it is now: what is new about the document open in front of you is
+ * seen, and nothing is said of it (`seen`); what else is new since the list was last looked at here is said, in the
+ * window, only while it is in front (`say`, the newest first; not in front, the system says it); `had`, what was new
+ * as of now, for the next look. `had` null: the first answer, of which nothing is said (it was new before the window
+ * opened: the mark says it).
+ */
+export function lookedAt(
+  listed: readonly NotificationListed[],
+  o: { had: ReadonlySet<string> | null; inFront: boolean; workspace: string | null; path: string | null },
+): { seen: string[]; say: NotificationListed[]; had: Set<string> } {
+  const news = listed.filter((n) => n.nature === 'event' && n.unseen);
+  const here = (n: NotificationListed) => o.inFront && !!o.path && n.about?.path === o.path && (n.about?.workspace ?? null) === o.workspace;
+  return {
+    seen: news.filter(here).map((n) => n.key),
+    say: o.had && o.inFront ? news.filter((n) => !o.had!.has(n.key) && !here(n)) : [],
+    had: new Set(news.map((n) => n.key)),
+  };
+}
+
+export interface WhileLookingOptions {
+  listed: Readonly<Ref<readonly NotificationListed[]>>;
+  /** Whether the hub has answered: nothing is made of a list not yet read. */
+  known: Readonly<Ref<boolean>>;
+  /** The workspace open in this window, by its id on the device, and the document open in it; null for none. */
+  workspace: () => string | null;
+  path: () => string | null;
+  seen: (keys: readonly string[]) => Promise<void>;
+  /** Said in the window: what is new since it last looked, the newest first. */
+  say: (news: NotificationListed[]) => void;
+}
+
+/**
+ * While you are looking (1114 §4): looked at again as the list changes, as another document or workspace is opened,
+ * and as the window comes in front.
+ */
+export function useWhileLooking(o: WhileLookingOptions): void {
+  let had: Set<string> | null = null;
+  const look = () => {
+    if (!o.known.value) return void (had = null);
+    const now = lookedAt(o.listed.value, { had, inFront: document.visibilityState === 'visible' && document.hasFocus(), workspace: o.workspace(), path: o.path() });
+    had = now.had;
+    if (now.seen.length) void o.seen(now.seen);
+    if (now.say.length) o.say(now.say);
+  };
+  watch([o.listed, o.known, o.workspace, o.path], look, { immediate: true });
+  window.addEventListener('focus', look);
+  onBeforeUnmount(() => window.removeEventListener('focus', look));
+}
+
 export interface NotificationListOptions {
   /** The hub's API; null where the address is no hub's. */
   hub: () => HubApi | null;
@@ -32,6 +82,8 @@ export interface NotificationListOptions {
 /** The device's list, and what is made of it. */
 export function useNotificationList(o: NotificationListOptions): {
   listed: Readonly<Ref<NotificationListed[]>>;
+  /** Whether the hub has answered yet. */
+  known: Readonly<Ref<boolean>>;
   /** Asked again now (the feed said it changed). */
   load: () => Promise<void>;
   /** These seen: no longer new, here and on the person's other devices. */
@@ -41,7 +93,7 @@ export function useNotificationList(o: NotificationListOptions): {
   /** A button of one pressed, answered by who raised it: why it did nothing, where it did not (as the hub says it), else null. */
   act: (key: string, action: string) => Promise<string | null>;
 } {
-  const { value: listed, load, set } = useForApi<NotificationListed[], HubApi>('notifications', o.hub, async (h) => (await h.notifications.list()) ?? [], () => [], {
+  const { value: listed, known, load, set } = useForApi<NotificationListed[], HubApi>('notifications', o.hub, async (h) => (await h.notifications.list()) ?? [], () => [], {
     pollMs: pollUnlessFed(o.host, 'notifications', NOTIFICATIONS_POLL_MS),
   });
   /** What the hub answered put in place; where it refused (one gone meanwhile, the hub away), the list asked again. */
@@ -55,11 +107,21 @@ export function useNotificationList(o: NotificationListOptions): {
       await load().catch(() => undefined);
     }
   }
+  /** Those being said seen now: not said again meanwhile (opened from a note, and looked at as its document opens). */
+  const seeing = new Set<string>();
   return {
     listed,
+    known,
     load,
     seen: async (keys) => {
-      if (keys.length) await made((h) => h.notifications.seen(keys));
+      const now = keys.filter((key) => !seeing.has(key));
+      if (!now.length) return;
+      for (const key of now) seeing.add(key);
+      try {
+        await made((h) => h.notifications.seen(now));
+      } finally {
+        for (const key of now) seeing.delete(key);
+      }
     },
     dismiss: (key) => made((h) => h.notifications.dismiss(key)),
     act: async (key, action) => {
